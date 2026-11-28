@@ -71,8 +71,8 @@
     if (document.hidden || !s.paced?.("grid", now)) return; // ~60 a second on any display (colours.js)
     if (!grids) scan();
     if (!grids.length) return;
-    const dur = s.loopDuration(), t = s.getCtx().currentTime - s.loopStart();
-    const loopBars = bpm() ? Math.max(1, Math.round((dur * bpm()) / 240)) : 0;
+    const dur = s.loopDuration(), t = (s.heardTime?.() ?? s.getCtx().currentTime) - s.loopStart(); // as the speakers are at it
+    const loopBars = bpm() ? Math.max(1, Math.round((dur * bpm()) / (60 * (s.barBeats?.() || 4)))) : 0; // the meter's bar, not 4/4's
     for (const x of grids) {
       // the loop's position in bars, folded onto this grid's own length
       const own = x.bars && loopBars ? ((((t / dur) % 1) * loopBars) % x.bars) / x.bars : (t / dur) % 1;

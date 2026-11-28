@@ -508,6 +508,13 @@ inside keeps its tail (section chunks rely on it). The transport shows
 **grid.js** (island 15): per-grid playheads — each grid maps the loop's
 phase onto its own `data-bars` (audio.js writes only the loopbar's;
 the song drawer's grid stays song.js's) — and step LEDs (`.cell.now`,
+**every clock on the loop reads heard time and the meter's bar**: the
+playheads, the deck's "bar n / N" and the launcher's rings take
+`synthlab.heardTime()` (the context's time less the output latency — on
+`currentTime` they ran ahead of the speakers by it, 100-300 ms on some
+outputs) and a bar is `barBeats() x 60 / bpm` (a 4/4 bar, 240 / bpm,
+counted a 4-bar 3/4 loop as 3 bars and swept the playhead over three
+quarters of the grid; `tests/browser/test_meter.py`);
 on the hits under the playhead alone: lighting the whole column
 restyled ~60 cells a step, ~550 a second on a 4-bar loop, and the
 playhead already marks it);

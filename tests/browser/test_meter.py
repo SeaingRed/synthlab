@@ -127,3 +127,47 @@ def test_a_ramp_is_pressed_on_in_the_section_menu(studio):
     assert schema.conform(studio.server.state.song, schema.nodes().SONG)["sections"][3][
         "ramp"
     ]
+
+
+def test_a_three_four_loops_playhead_and_bar_count_follow_its_bar(studio):
+    # The loop's clock read a bar as 4/4's (240 / bpm s): a 4-bar 3/4 loop
+    # counted "bar n / 3" and the note grid's playhead swept three of its
+    # four bars, then jumped back — out of step with what was heard.
+    from dataclasses import replace
+
+    s = studio.server.state
+    s.arrangement = replace(s.arrangement, bars=4, steps_per_bar=16, cells=[["A3", 0]])
+    page = studio.open("perform")
+    studio.settle()
+    page.select_option('select[name="meter"]', "3/4")
+    page.wait_for_function(
+        """() => document.querySelectorAll('input[name^="drum.kick."]').length === 12"""
+    )
+    page.click("#play")
+    page.wait_for_function(
+        "() => window.synthlab.isPlaying?.() && window.synthlab.loopStart?.() != null",
+        timeout=20_000,
+    )
+    # the deck's count, read where the deck reads it (audio.js `posAt`)
+    page.wait_for_function(
+        """() => (window.synthlab.transport.list()
+            .find((x) => !x.layer && x.state === 'playing')
+            ?.pos?.()?.text || '').endsWith(' / 4')""",
+        timeout=10_000,
+    )
+    # the note grid's playhead reaches its last bar within one pass
+    page.evaluate(
+        """() => {
+          window.__ph = 0;
+          const h = document.querySelector('.grid .playhead');
+          const f = () => {
+            const v = parseFloat(h.style.getPropertyValue('--phase')) || 0;
+            window.__ph = Math.max(window.__ph, v);
+            requestAnimationFrame(f);
+          };
+          f();
+        }"""
+    )
+    dur = page.evaluate("() => window.synthlab.loopDuration()")
+    page.wait_for_timeout(int(dur * 1000) + 500)
+    assert page.evaluate("() => window.__ph") > 0.9

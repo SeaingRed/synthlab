@@ -108,9 +108,11 @@ def schema() -> dict:
             "heard": {"type": "string"},
             "fixes": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
             "option": {"type": "string"},
+            # no maxItems on the edits: Gemini compiles the schema into a
+            # grammar, and 64 copies of an object this wide is "too many
+            # states" (400 INVALID_ARGUMENT). `apply` holds MAX_EDITS.
             "edits": {
                 "type": "array",
-                "maxItems": MAX_EDITS,
                 "items": {
                     "type": "object",
                     "properties": {

@@ -151,7 +151,7 @@
     const song = start == null ? S.songClock?.() : null;
     if (song?.playing) { const e = song.live?.findLast?.((x) => x.at <= t); if (e) start = e.at - (e.offset || 0); }
     if (start == null || !(bpm >= 20)) return -1;
-    const p = (t - start) / (240 / bpm);
+    const p = (t - start) / (((S.barBeats?.() || 4) * 60) / bpm); // the meter's bar
     return p < 0 ? -1 : p - Math.floor(p);
   }
   function sample(now) {
