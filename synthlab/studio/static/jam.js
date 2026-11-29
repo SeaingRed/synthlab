@@ -7,7 +7,8 @@
 //   (GET /song/cell/{section}/{track}.wav: that track alone, at its level in
 //   the mix, no master chain), through the track's own gain and analyser
 //   (a real meter on the row) into audio.js's master bus. No second render
-//   path and no plan: a bar is 240 / bpm seconds, a loop its buffer.
+//   path and no plan: a bar is the song's meter's (#jam data-bar-beats, 3 in
+//   3/4) x 60 / bpm seconds, a loop its buffer.
 // - Launching: a pad queues its cell, a scene head every track's cell of
 //   that section (a track with none there stops), a row's stop its track —
 //   each for the next quantise point: the next bar, the next fourth bar, or
@@ -42,9 +43,9 @@
   const S = window.synthlab;
 
   // ---- the schedule (pure) -------------------------------------------------
-  // c: {t0, bar, q, ref} — the ctx time of the jam's bar 0 (null while
-  // nothing sounds), seconds a bar, the quantise (1 | 4 | "end") and, for
-  // "end", the loop it waits for ({at, dur}; none: the bar)
+  // c: {t0, bar, q, ref, beats} — the ctx time of the jam's bar 0 (null while
+  // nothing sounds), seconds a bar, the quantise (1 | 4 | "end"), for
+  // "end" the loop it waits for ({at, dur}; none: the bar), the bar's beats (4)
   const EPS = 1e-6;
   const grid = (c) => (c.q === "end" ? (c.ref ? [c.ref.at, c.ref.dur] : [c.t0, c.bar]) : [c.t0, c.bar * c.q]);
   // the first quantise point at or after `now`; from silence, now
@@ -56,7 +57,7 @@
   // a launch whose buffer missed its point: the following one
   const defer = (at, c) => (c.t0 == null ? at : at + grid(c)[1]);
   const barAt = (at, c) => Math.round((at - c.t0) / c.bar);
-  const beats = (now, at, c) => Math.max(0, Math.ceil(((at - now) / c.bar) * 4 - EPS));
+  const beats = (now, at, c) => Math.max(0, Math.ceil(((at - now) / c.bar) * (c.beats || 4) - EPS));
   S.jamSchedule = { point, defer, barAt, beats };
   if (typeof document === "undefined") return;
 
@@ -65,11 +66,11 @@
   // queue: tid -> {sid | null, grp}; grp: {at, scene, size} — `scene` is the
   // section a whole-column press named (null: stop all, undefined: pads)
   const LEAD = 0.06, LOOK = 0.12, TICK = 25, FADE = 0.006, STORE = "synthlab.jam", KEEP = 64, SOLO = '[data-cell-solo][aria-pressed="true"]';
-  let on = false, t0 = null, held = 0, timer = 0, raf = 0, log = [], bpm = 0, cur = "", inGrid = false, chain = Promise.resolve();
+  let on = false, t0 = null, held = 0, timer = 0, raf = 0, log = [], bpm = 0, bb = 4, cur = "", inGrid = false, chain = Promise.resolve();
   const tracks = new Map(), queue = new Map(), strips = new Map(), bufs = new Map(), ready = new Map();
   const $ = (id) => document.getElementById(id), el = () => $("jam"), cx = () => S.getCtx();
   const fail = (err) => S.toast?.(String(err?.message || err), "error");
-  const bar = () => 240 / bpm, url = (sid, tid) => `/song/cell/${encodeURIComponent(sid)}/${encodeURIComponent(tid)}.wav`;
+  const bar = () => (bb * 60) / bpm, url = (sid, tid) => `/song/cell/${encodeURIComponent(sid)}/${encodeURIComponent(tid)}.wav`;
   const conf = (tid) => ({ t0, bar: bar(), q: $("jam-q")?.value === "end" ? "end" : +$("jam-q")?.value || 1,
     ref: tracks.get(tid) || [...tracks.values()].sort((a, b) => b.dur - a.dur)[0] });
   const pref = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
@@ -174,7 +175,7 @@
   const scn = (sid) => $(`jam-scene-${sid}`)?.querySelector(".jam-scene-name")?.textContent.replace("▶ ", "").trim() || "";
   const JAM = { kind: "Jam", stop: () => stopAll(true), label: () => [...new Set([...tracks.values()].map((t) => scn(t.sid)))].join(" + "),
     pos: () => { const b = t0 == null ? -1 : Math.max(0, (cx().currentTime - t0) / bar()); // bars into the jam: the line is the bar
-      return b >= 0 && { text: `bar ${Math.floor(b + EPS) + 1}`, frac: b % 1, beat: (b * 4) % 1 }; } };
+      return b >= 0 && { text: `bar ${Math.floor(b + EPS) + 1}`, frac: b % 1, beat: (b * bb) % 1 }; } };
   const forget = () => { stopAll(); log = []; held = 0; paint(); };
   function capture() {
     if (!events().length) return S.toast?.("Nothing to capture yet: press a pad first.", "error");
@@ -216,12 +217,12 @@
       $(`jam-meter-${tid}`)?.style.setProperty("--level", `${Math.min(100, pk * 100).toFixed(0)}%`);
     }
     for (const [tid, t] of tracks) $(`jam-pad-${t.sid}-${tid}`)?.style.setProperty("--p", (now < t.at ? 0 : ((now - t.at) % t.dur) / t.dur).toFixed(3));
-    const beat = t0 == null || now < t0 ? -1 : Math.floor((((now - t0) / bar()) % 1) * 4);
+    const beat = t0 == null || now < t0 ? -1 : Math.floor((((now - t0) / bar()) % 1) * bb);
     root.querySelectorAll(".jam-clock .led").forEach((led, i) => { if (i === beat) led.dataset.on = next ? "armed" : ""; else delete led.dataset.on; });
     const name = next && (next.grp.scene ? $(`jam-scene-${next.grp.scene}`)?.querySelector(".jam-scene-name")?.textContent.replace("▶ ", "")
       : next.sid ? $(`jam-pad-${next.sid}-${[...queue].find(([, x]) => x === next)[0]}`)?.textContent.trim() : "stop");
-    const n = next && t0 != null ? beats(c.currentTime, next.grp.at, { bar: bar() }) : 0;
-    S.transport?.queue("jam", next && { label: name || "stop", at: t0 == null ? null : next.grp.at, beat: bar() / 4, sel: "#jam .queued", cancel: () => stopAll() });
+    const n = next && t0 != null ? beats(c.currentTime, next.grp.at, { bar: bar(), beats: bb }) : 0;
+    S.transport?.queue("jam", next && { label: name || "stop", at: t0 == null ? null : next.grp.at, beat: 60 / bpm, sel: "#jam .queued", cancel: () => stopAll() });
     const says = next ? (t0 == null ? `loading ${name}…` : `next: ${name} in ${n} beat${n === 1 ? "" : "s"}`)
       : tracks.size && t0 != null ? `bar ${Math.max(1, Math.floor((now - t0) / bar() + EPS) + 1)}` : events().length ? "stopped · capture it, or play on" : "Press a pad: it plays.";
     if ($("jam-says") && $("jam-says").textContent !== says) $("jam-says").textContent = says;
@@ -240,8 +241,9 @@
     document.getElementById("view")?.classList.toggle("jam-on", on);
     btn.setAttribute("aria-pressed", String(on));
     if (!root) return;
-    if (bpm && +root.dataset.bpm !== bpm) forget(); // another tempo: the log's bars are not these bars
-    bpm = +root.dataset.bpm || 120;
+    const nb = +root.dataset.barBeats || 4; // another tempo or meter: the log's bars are not these bars
+    if (bpm && (+root.dataset.bpm !== bpm || nb !== bb)) forget();
+    bpm = +root.dataset.bpm || 120; bb = nb;
     if ($("jam-q") && pref().q) $("jam-q").value = pref().q;
     const at = (cur && $(cur)) || root.querySelector(".jam-pad, .jam-scene");
     root.querySelectorAll(".jam-grid button").forEach((b) => { b.tabIndex = b === at ? 0 : -1; });

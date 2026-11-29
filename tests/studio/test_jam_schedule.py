@@ -143,3 +143,11 @@ def test_the_countdown_counts_beats(tmp_path):
         tmp_path,
     )
     assert got == [4, 2, 1, 0, 0]
+
+
+def test_the_countdown_counts_the_meters_beats(tmp_path):
+    # a 3/4 bar holds three beats: a launch one bar away is three beats off
+    # (the jam's bar was 240 / bpm, a 4/4 bar, whatever the song's meter)
+    three = {**ctx(), "bar": 1.5, "beats": 3}
+    got = run([["beats", 10.0, 11.5, three], ["beats", 11.0, 11.5, three]], tmp_path)
+    assert got == [3, 1]

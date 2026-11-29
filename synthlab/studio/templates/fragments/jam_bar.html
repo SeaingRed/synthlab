@@ -19,10 +19,11 @@
    and the log are the page's. One tab stop (the grid: jam.js gives it a
    roving cursor); every action is a `data-cmd`. #}
 {% set rows = song.tracks | rejectattr("kind", "equalto", "audio") | list %}
-<div id="jam" class="jam" data-bpm="{{ song.bpm }}" data-max-events="{{ limits.MAX_JAM_EVENTS }}">
+{%- set jam_beats = meter.bar_beats(song.get("meter") or "4/4") -%}
+<div id="jam" class="jam" data-bpm="{{ song.bpm }}" data-bar-beats="{{ jam_beats }}" data-max-events="{{ limits.MAX_JAM_EVENTS }}">
   <div class="jam-bar module" role="toolbar" aria-label="Jam">
     {#- the bar clock: the beat of the jam's bar, and what lands next -#}
-    <span class="jam-clock" aria-hidden="true"><i class="led"></i><i class="led"></i><i class="led"></i><i class="led"></i></span>
+    <span class="jam-clock" aria-hidden="true">{% for _ in range(jam_beats | round(0, "ceil") | int) %}<i class="led"></i>{% endfor %}</span>
     <output id="jam-says" class="jam-says" aria-live="polite">Press a pad: it plays.</output>
     <label class="song-field" title="When a pad you press starts: on the next bar line, on the next fourth bar, or when the loop that is sounding comes round">quantise
       <select id="jam-q" class="field field-s" aria-label="jam quantise" data-cmd="Jam: quantise to" data-cmd-group="Jam">
