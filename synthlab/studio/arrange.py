@@ -962,10 +962,29 @@ def _pattern_timeline(
     sounds `gate` of its step (`dur` is that over `NOTE_GATE`); its
     velocity is the grid's lane at the step it falls on times the step's
     `vel`; the grid's chance lane rolls there too, after the step's own."""
-    pat = arppattern.of(arr)
+    out: list[tuple] = []
+    chance = getattr(arr, "note_chance", None)
+    for _i, base, rate, g, hits in _pattern_walk(by_pitch, arr, step_beats, arp):
+        vel = arr.velocities.get(str(g), 0.9)
+        for off, m, scale, gate in hits:
+            if chance and not note_plays(chance, g, (m,)):
+                continue
+            at = base + off * rate
+            dur = gate / NOTE_GATE * rate
+            out.append((at, dur, name_of(m), vel * scale, False))
+    return out
+
+
+def _pattern_walk(by_pitch, arr: Arrangement, step_beats: float, arp: tuple, pat=None):
+    """The pattern's walk over the loop, step by step — what
+    `_pattern_timeline` plays and the roll draws (`arp_view`): for every
+    step from the loop's start, (its index in the pattern, where it starts
+    in beats with the swing, the step's length in beats, the grid step it
+    falls on, its hits — `arppattern.step`'s)."""
+    pat = pat or arppattern.of(arr)
     held = [midi(p) for p in (arp[0] if arp else played_order(by_pitch))]
     if not held:
-        return []
+        return
     spb = int(arr.steps_per_bar)
     beats = bar_beats(arr)
     rate = arppattern.rate_beats(pat, step_beats)
@@ -976,9 +995,8 @@ def _pattern_timeline(
         if len(arp) >= 5:  # a trimmed block: from its first bar, silent past it
             lo, hi = int(arp[3]) // spb, int(arp[4]) // spb
     key = arppattern.key_of(arr.root, arr.scale_name)
-    chance = getattr(arr, "note_chance", None)
     run = arppattern.Run()
-    out: list[tuple] = []
+    n = len(pat["steps"])
     for bar in range(lo, start_bar + arr.bars):
         if hi is not None and bar >= hi:
             break
@@ -987,20 +1005,67 @@ def _pattern_timeline(
         ):
             run.restart()
         for j in range(per_bar):
+            i = run.k % n
             hits = arppattern.step(run, held, pat, key)
-            if bar < start_bar or not hits:
+            if bar < start_bar:
                 continue
             base = (bar - start_bar) * beats + j * rate
             shift = arr.swing * rate if j % 2 else 0.0
             g = int(base / step_beats + 1e-9)  # the grid step it falls on
-            vel = arr.velocities.get(str(g), 0.9)
-            for off, m, scale, gate in hits:
-                if chance and not note_plays(chance, g, (m,)):
-                    continue
-                at = base + shift + off * rate
-                dur = gate / NOTE_GATE * rate
-                out.append((at, dur, name_of(m), vel * scale, False))
-    return out
+            yield i, base + shift, rate, g, hits
+
+
+def arp_view(arr: Arrangement) -> dict | None:
+    """The grid arp's pattern as the roll draws it (grids.html `note_grid`'s
+    `arp`): every hit of the loop over the chord, tagged with its pattern
+    step — the walk `_pattern_timeline` plays, each step's own chance shown
+    (`maybe`), never rolled. None unless the edited lane's arp plays a
+    pattern of its own (a held take's arp is the keys', not drawn).
+    Positions in grid steps: a hit spans `span` cells from `col` (0-based),
+    its start `fx` and length `fw` shares of that span."""
+    if arr.arp_mode != "pattern":
+        return None
+    pat = arppattern.of(arr)
+    if pat.get("held"):
+        return None
+    shown = pat | {"steps": [st | {"chance": 1.0} for st in pat["steps"]]}
+    step_beats = bar_beats(arr) / arr.steps_per_bar
+    total = arr.bars * arr.steps_per_bar
+    rows: dict[str, list[dict]] = {}
+    count = 0
+    for i, base, rate, g, hits in _pattern_walk(
+        _playing_steps(arr), arr, step_beats, (), shown
+    ):
+        st = pat["steps"][i]
+        for off, m, scale, gate in hits:
+            at = (base + off * rate) / step_beats
+            ln = max(0.15, gate * rate / step_beats)
+            if at >= total:
+                continue
+            col = int(at)
+            end = min(total, max(col + 1, math.ceil(at + ln - 1e-9)))
+            span = end - col
+            rows.setdefault(name_of(m), []).append(
+                {
+                    "i": i,
+                    "col": col,
+                    "span": span,
+                    "fx": round((at - col) / span, 4),
+                    "fw": round(min(ln, end - at) / span, 4),
+                    "vel": round(arr.velocities.get(str(g), 0.9) * scale, 3),
+                    "maybe": float(st["chance"]) < 1.0,
+                }
+            )
+            count += 1
+    return {
+        "rows": rows,
+        "pattern": pat,
+        "count": count,
+        "rates": list(arppattern.RATES),
+        "modes": [(m, arppattern.GLYPHS[m]) for m in arppattern.MODES],
+        "retrigs": arppattern.RETRIGS,
+        "steps_max": arppattern.STEPS_MAX,
+    }
 
 
 # the keys arp's clock (static/arp.js): a note struck up to this long after

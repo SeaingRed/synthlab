@@ -107,6 +107,12 @@
           <button type="button" data-key-how="replace" aria-pressed="false" title="the selected cell, replaced: the take's loop takes it and plays from it (the old loop stays in the Loops)">replace</button>
         </span>
         <output class="deck-lands dim" aria-live="polite"></output>
+        {#- the line offset (audio.js `lineTime`, per browser): moves every
+            playhead and lit step off the loop's clock — what the eye needs
+            past the delay the browser reports; no name, so no form posts it -#}
+        <label class="deck-line" title="Move the playheads and lit steps against the sound, in ms: − if the line trails what you hear, + if it runs ahead (this browser only)">line offset
+          <input type="number" id="line-offset" class="field field-s" min="-300" max="300" step="5" value="0" inputmode="numeric" aria-label="line offset in milliseconds"
+                 data-cmd="Line offset: the playheads against the sound" data-cmd-group="Transport"> ms</label>
         <hr class="menu-sep">
         <button type="button" class="menu-item" data-key-capture popovertarget="deck-rec-menu" popovertargetaction="hide"
                 data-cmd="Keep what I just played" data-cmd-group="Transport"

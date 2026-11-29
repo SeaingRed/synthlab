@@ -17,6 +17,7 @@ from dataclasses import replace
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
+from ...sequencer import midi
 from .. import arppattern as ap
 from .. import schema
 from ..routing import StrForm, Svc, studio_router
@@ -69,9 +70,16 @@ def pattern_from_form(form: StrForm, was: dict) -> dict:
 @router.post("/fragment/arp/pattern")
 def arp_pattern(request: Request, form: StrForm, svc: Svc) -> Response:
     """The editor's change: the edited lane's pattern (`action=clear`: none
-    again — the default plays where one is asked for)."""
+    again — the default plays where one is asked for; `action=grid`: the
+    grid arp turned to it, the roll's Arp switch — the #transport form's own
+    post would not redraw the roll it came from)."""
     s: StudioState = svc.state
     a = s.arrangement
+    if form.get("action") == "grid":
+        if a.arp_mode == "pattern":
+            return HTMLResponse("")
+        s.arrangement = replace(a, arp_mode="pattern")
+        return svc.do_render(request)
     if form.get("action") == "clear":
         pat = {}
     else:
@@ -121,3 +129,46 @@ def arp_slot(request: Request, form: StrForm, svc: Svc) -> Response:
         else f"Arp slot {i + 1} cleared."
     )
     return with_toast(HTMLResponse(""), said)
+
+
+@router.post("/fragment/arp/step")
+def arp_step(request: Request, form: StrForm, svc: Svc) -> Response:
+    """One step of the edited lane's pattern, from its notes on the roll
+    (roll.js's Arp mode, the step strip under it): `i` the step and one
+    field — `on` (0 / 1: a rest or not), `vel` / `gate` / `chance` (shares),
+    `rep`, or a move: `from` and `to` (two rows' pitches), the step's
+    transpose moved by the tones of the key between them."""
+    s: StudioState = svc.state
+    a = s.arrangement
+    pat = ap.of(a)
+    try:
+        i = int(form.get("i", ""))
+    except ValueError:
+        return Response(status_code=422)
+    if not 0 <= i < len(pat["steps"]):
+        return Response(status_code=422)
+    if "from" in form and "to" in form:
+        try:
+            key = ap.key_of(a.root, a.scale_name)
+            by = ap.degree(midi(form["to"]), key) - ap.degree(midi(form["from"]), key)
+        except (KeyError, ValueError):
+            return Response(status_code=422)
+        field, value = "tr", int(pat["steps"][i]["tr"]) + by
+    else:
+        field = next((f for f in ap.FIELDS if f in form), None)
+        if field is None:
+            return Response(status_code=422)
+        value = _num(form, field, 0.0)
+        if field == "on":
+            value = value > 0
+    new = ap.set_step(pat, i, field, value)
+    if new is None or new == pat:
+        return HTMLResponse("")
+    new = schema.conform(new, schema.nodes().ARP_PATTERN) | {
+        k: pat[k] for k in ("held", "swing") if k in pat
+    }
+    s.arrangement = replace(a, arp_pattern=new)
+    if a.arp_mode != "pattern":
+        s.save_soon()
+        return HTMLResponse("")
+    return svc.do_render(request)

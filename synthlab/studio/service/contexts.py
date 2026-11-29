@@ -688,6 +688,8 @@ class Contexts:
                 chords=tones,
                 chord_track=bool(tones),
             ),
+            # the grid arp's notes over the chord (Arp mode edits them)
+            "arp_view": arrange.arp_view(a),
             "chord_lane": self.loop_chord_lane(),
             "root_rows": {r for r in rows if r.rstrip("-0123456789") == tonic},
             "hidden_notes": sum(

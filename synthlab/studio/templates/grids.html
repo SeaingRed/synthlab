@@ -23,7 +23,7 @@
    macros roll_tools is made of (roll_switch, roll_op, roll_stamp_opts,
    roll_rows, roll_ghosts, roll_zoom). #}
 
-{% macro note_grid(pitch_rows, total_steps, cells, slides, velocities, root_rows=(), steps_per_bar=0, cuts=(), roll=none, zoom="perform", span=0, oct=0, bar_meter="4/4", chords=none, chance=none, nudge=none, feel=none) -%}
+{% macro note_grid(pitch_rows, total_steps, cells, slides, velocities, root_rows=(), steps_per_bar=0, cuts=(), roll=none, zoom="perform", span=0, oct=0, bar_meter="4/4", chords=none, chance=none, nudge=none, feel=none, arp=none) -%}
 {#- another meter's bar (meter.py): its beats and its groups' heads, from
     `meter.accents`; 4/4 marks every fourth step, as it always did -#}
 {%- set acc = meter.grid_accents(bar_meter, steps_per_bar) if steps_per_bar else none -%}
@@ -53,6 +53,10 @@
       {%- set nd = nudge.get(step | string) if nudge and not fm and [pitch, step] in cells and ([pitch, step - 1] not in cells or [pitch, step] in cuts) else none -%}
       <input type="checkbox" name="cell.{{ pitch }}.{{ step }}" class="cell{% if acc is none %}{% if step % 4 == 0 %} beat{% endif %}{% else %}{{ meter.mark(acc, step, ' ') }}{% endif %}{% if steps_per_bar and step and step % steps_per_bar == 0 %} bar{% endif %}{% if (pitch, step) in marks %} {{ marks[(pitch, step)] }}{% endif %}{% if nd %} nudged{% endif %}{% if fm %} {{ fm[0] }}{% endif %}"{% if nd %} style="--nudge: {{ nd }}" title="{{ '%+d' | format((nd * 100) | round | int) }}% of a step {{ 'late' if nd > 0 else 'early' }}: played off the grid"{% endif %}{% if fm %} style="{{ fm[1] }}"{% if fm[2] %} title="{{ fm[2] }}"{% endif %}{% endif %}{% if [pitch, step] in cuts %} value="cut"{% endif %}{% if [pitch, step] in cells %} checked{% endif %} aria-label="{{ pitch }} step {{ step + 1 }}">
       {%- endfor %}
+      {#- the grid arp's notes over the chord (`arrange.arp_view`): placed on
+          the row's own step columns, the start and length shares of the
+          cells they span; Arp mode (roll.js) makes them the handles -#}
+      {%- if arp %}{% for h in arp.rows.get(pitch, ()) %}<i class="arp-hit{% if h.maybe %} maybe{% endif %}" data-i="{{ h.i }}" data-pitch="{{ pitch }}" aria-hidden="true" title="arp step {{ h.i + 1 }}" style="grid-column: {{ h.col + 2 }} / span {{ h.span }}; --ax: {{ h.fx }}; --aw: {{ h.fw }}; --av: {{ h.vel }}"></i>{% endfor %}{% endif %}
     </div>
     {% endfor %}
     <div class="gridrow sliderow" role="group" aria-label="slide row" title="Slide: this step glides in from the previous note (303-style)">

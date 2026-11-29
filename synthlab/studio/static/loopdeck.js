@@ -169,7 +169,7 @@
     // the page's :has() rules see (frontend.md, "Page weight")
     const pos = d.querySelector(".deck-pos");
     if (pos && pos.textContent !== text) { if (pos.firstChild?.nodeType === 3) pos.firstChild.data = text; else pos.textContent = text; }
-    rings(S.heardTime?.() ?? now); // the rings as heard, as the playheads
+    rings(S.lineTime?.() ?? now); // the rings as the playheads (heard, + the line offset)
     if (rec || main) raf = requestAnimationFrame(frame);
   }
   document.addEventListener("transport-change", () => {

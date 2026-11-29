@@ -67,6 +67,7 @@
   {# song creation: the piano roll's tools and its zoom, the step
      sequencer's selected row #}
   <script src="{{ asset('/static/roll.js') }}" defer></script>
+  <script src="{{ asset('/static/arpgrid.js') }}" defer></script>
   <script src="{{ asset('/static/zoom.js') }}" defer></script>
   <script src="{{ asset('/static/steps.js') }}" defer></script>
   {# Kit's pads: each voice's one-shot drawn on its pad, its numbers (kitpads.js) #}
@@ -354,5 +355,8 @@
   <div id="tip" class="tip" popover="manual" role="tooltip"></div>
   {# S.post's source (audio.js): connected, with no field under it #}
   <i id="post-from" hidden></i>
+  {#- the arp's edits on the roll (arpgrid.js) queue, every one: a bar
+      dragged while the last step's render runs must not be dropped -#}
+  <i id="arp-post-from" hidden hx-sync="this:queue all"></i>
 </body>
 </html>

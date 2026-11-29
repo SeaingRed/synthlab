@@ -7579,3 +7579,42 @@ button.mm-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .art-cell:not([data-art])::after { content: none; }
 .artrow .lane-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--fs-2xs); color: var(--text-dim); }
+
+/* ---------- 50. The arp on the grid (arpgrid.js, `arrange.arp_view`) ----------
+   The grid arp's notes over the chord: each placed on its pitch row's own
+   step columns (an absolutely placed grid item: its row is the containing
+   block), its start and length shares of the cells it spans, its level the
+   step's velocity. Chord mode: drawn, inert. Arp mode: the chord dims and
+   the hits are the handles; the strip under the roll shows. */
+.roll > .gridrow { position: relative; }
+.arp-hit { position: absolute; top: 20%; bottom: 20%; z-index: 1; pointer-events: none;
+  left: calc(var(--ax) * 100%); width: max(4px, calc(var(--aw) * 100%)); border-radius: 3px;
+  background: color-mix(in oklch, var(--signal), transparent calc((1 - var(--av)) * 60%));
+  box-shadow: 0 0 6px color-mix(in oklch, var(--signal), transparent 60%); }
+.arp-hit.maybe { background-image: repeating-linear-gradient(135deg, transparent 0 3px,
+  color-mix(in oklab, var(--bg), transparent 45%) 3px 5px); }
+.arp-hit.sib { outline: 1px solid var(--text); outline-offset: 1px; }
+html[data-arp-edit="arp"] .arp-hit { pointer-events: auto; cursor: grab; }
+html[data-arp-edit="arp"] .arp-hit::after { content: ""; position: absolute; top: 0; bottom: 0; right: -2px;
+  width: 8px; cursor: ew-resize; }
+.arp-hit.dragging { cursor: grabbing; z-index: 3; }
+html[data-arp-edit="arp"] .grid.roll .gridrow:not(.sliderow) .cell { pointer-events: none; }
+html[data-arp-edit="arp"] .grid.roll .gridrow:not(.sliderow) .cell:checked { opacity: 0.32; }
+/* the strip under the roll: the pattern's settings, a column a step */
+.arp-strip { display: none; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--s1) var(--s3);
+  padding: var(--s1) 0 0; border-top: 1px solid var(--line); }
+html[data-arp-edit="arp"] .arp-strip { display: grid; }
+.arp-set { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); font-size: var(--fs-xs); max-width: 34rem; }
+.arp-set .arp-n { display: inline-flex; align-items: center; gap: 2px; }
+.arp-set .arp-n output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+/* one line: a step's number over a short bar (the strip must never squeeze the roll) */
+.arp-steps { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(20px, 44px)); gap: 3px; }
+.arp-step { display: grid; grid-template-rows: auto 26px; gap: 1px; }
+.arp-step .arp-on { font-size: var(--fs-2xs); padding: 0; min-width: 0; min-height: 0; line-height: 1.4; }
+.arp-step .arp-on[aria-pressed="false"] { color: var(--text-dim); text-decoration: line-through; }
+.arp-bar { position: relative; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg-inset);
+  cursor: ns-resize; touch-action: none; }
+.arp-bar::before { content: ""; position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 2px;
+  height: calc(var(--v, 0) * (100% - 4px)); background: var(--signal); }
+.arp-step.rest .arp-bar { opacity: 0.35; }
+.arp-step.lit .arp-bar, .arp-bar:focus-visible { border-color: var(--text); }
