@@ -90,13 +90,18 @@ def _launch(svc: StudioService, picks: dict, rows: dict, said: str, setup=None):
 def _scene_picks(s: StudioState, row: int) -> tuple[dict, dict]:
     """A row as a scene launch: each lane's slot's loop — an empty slot
     (or a loop gone from the store) stops its lane, as an empty slot of a
-    scene does in every launcher."""
-    slots = (s.slot_rows()[row]["slots"] if row < len(s.slot_rows()) else None) or []
+    scene does in every launcher. A lane with no loop in any scene is not
+    the launcher's: it is left playing what it plays (the drums off the
+    beat grid were taken out of the mix by every scene, and stayed out)."""
+    rows = s.slot_rows()
+    slots = (rows[row]["slots"] if row < len(rows) else None) or []
+    used = {i for r in rows for i, n in enumerate(r["slots"] or []) if n}
     picks = {}
     for lane in range(s.SLOT_LANES):
         name = slots[lane] if lane < len(slots) else None
-        picks[lane] = loops.load(s.data_dir, name) if name else None
-    return picks, dict.fromkeys(range(s.SLOT_LANES), row)
+        if name or lane in used:
+            picks[lane] = loops.load(s.data_dir, name) if name else None
+    return picks, {lane: row for lane in picks}
 
 
 # --- the grid ----------------------------------------------------------------------

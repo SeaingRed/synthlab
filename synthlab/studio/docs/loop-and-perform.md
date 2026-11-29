@@ -1838,7 +1838,10 @@ one working loop.
   cell's row) launches every lane's slot at once —
   **one render, one undo step**; a lane whose slot there is empty stops
   (as an empty slot of a scene does in every launcher; a slot with no
-  sound has nothing to stop). **■** a lane (its head, beside its lamp —
+  sound has nothing to stop) — **but a lane with no loop in any scene is
+  left alone**: it is not the launcher's (the drums played off the beat
+  grid were taken out of the mix by every scene launch, and stayed out;
+  `test_slots.py`). **■** a lane (its head, beside its lamp —
   the STOP row is gone; Delete on a slot;
   "■ all", Alt+0) stops it at the quantise point: a layer slot muted, the
   drums out of `perform_parts` — its notes stay, a slot plays it again.
