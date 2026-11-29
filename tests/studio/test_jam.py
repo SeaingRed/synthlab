@@ -416,3 +416,18 @@ def test_capture_refuses_a_jam_past_the_songs_length(client):
     r = post(client, [{"bar": 0, "scene": "s1"}], bars)
     assert r.status_code == 422
     assert s.song == before
+
+
+def test_the_jams_bar_is_the_songs_meters(tmp_path):
+    # the jam read every bar as 4/4's (240 / bpm): a 3/4 song's pads
+    # launched a beat off its bar lines, and the cap counted 4/4 bars
+    three = wide() | {"meter": "3/4"}
+    assert jam._cap(wide()) == 60  # 120 s of 2 s bars
+    assert jam._cap(three) == 64  # 1.5 s bars: MAX_SECTION_BARS first
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        use_song(c, three)
+        html = c.get("/view/song").text
+    jam_bar = html[html.index('id="jam"') :]
+    assert 'data-bar-beats="3' in jam_bar[:200]
+    clock = jam_bar[jam_bar.index('class="jam-clock"') :]
+    assert clock[: clock.index("</span>")].count('class="led"') == 3

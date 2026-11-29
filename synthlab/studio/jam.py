@@ -65,6 +65,7 @@ from __future__ import annotations
 import math
 
 from . import limits
+from . import meter as _meter
 from . import song_model as sm
 from . import songops as so
 from .song_model import SongError
@@ -148,8 +149,8 @@ def timeline(
 
 def _cap(song: dict) -> int:
     """The longest part one section holds: `MAX_SECTION_BARS` and
-    `MAX_SECTION_SECONDS` at the song's tempo, in whole fours."""
-    bar = 4.0 * 60.0 / float(song["bpm"])
+    `MAX_SECTION_SECONDS` at the song's tempo and meter, in whole fours."""
+    bar = _meter.bar_beats(sm.section_meter(song, None)) * 60.0 / float(song["bpm"])
     most = min(limits.MAX_SECTION_BARS, int(limits.MAX_SECTION_SECONDS / bar))
     return max(4, most - most % 4)
 

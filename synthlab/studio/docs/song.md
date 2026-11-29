@@ -1338,7 +1338,8 @@ open; this is the same swap from where the hands are.
 ### The jam
 
 **A section with its own meter or tempo is not in the jam**:
-the jam plays every pad on the song's one bar clock (240 / bpm), so the
+the jam plays every pad on the song's one bar clock (the song's meter's
+bar x 60 / bpm), so the
 scene and its pads are `aria-disabled` and their titles say why
 (`song_timed` in the context).
 
@@ -1369,7 +1370,11 @@ and is said on the page ("tracks before the master chain"): no master
 chain and no returns; a ducked bass ducks to its own section's kick;
 takes and whole stems do not play; mute and solo are ignored (the cell
 render ignores them); a pad plays at the track's level and has no fader.
-A bar is `240 / bpm` seconds and a loop is its decoded buffer — the
+A bar is the song's meter's (`#jam` `data-bar-beats`: 3 in 3/4, 3.5 in
+7/8) x 60 / bpm seconds — it was 240 / bpm, a 4/4 bar, so a 3/4 song's
+pads launched a beat off the bar line and its log's bars were not its
+bars — its beat lamps and countdown count that bar's beats; a change of
+meter, as of tempo, forgets the log — and a loop is its decoded buffer — the
 launcher never reads `/song/plan.json`.
 
 **Launching is quantised, in groups** (`jamSchedule`, the pure half, run
