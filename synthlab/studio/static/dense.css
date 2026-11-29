@@ -660,7 +660,7 @@ body { line-height: 1.35; }
    Sections 1-23 are frozen but for promotions to section 15. */
 .roll > :is(.gridrow, .velrow, .ruler, .chordrow) { gap: 2px; grid-template-columns: 40px repeat(var(--steps, 16), var(--step-w, minmax(var(--step-min), var(--step-max, 1fr)))); }
 .roll > .ruler b { line-height: 10px; }
-.roll > .playhead { left: 42px; }
+.roll > .playhead { left: 42px; max-width: calc(var(--steps) * (var(--step-w) + 2px) - 2px); } /* zoomed: the steps' own width, at this gap (style.css) */
 .lane-seg button { max-width: 11em; }
 @media (min-width: 1200px) {
   /* the roll's rows share the pane's height less the ruler, the slide row and the lane */

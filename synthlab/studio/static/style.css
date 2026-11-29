@@ -5623,7 +5623,12 @@ html[data-motion="calm"] {
   grid-template-columns: 44px repeat(var(--steps, 16), var(--step-w, minmax(var(--step-min), var(--step-max, 1fr)))); }
 .roll .rowlabel { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex;
   align-items: center; background: var(--roll-bg); }
-.roll > .playhead { grid-column: 1 / -1; z-index: 1; }
+.roll > .playhead { grid-column: 1 / -1; z-index: 1;
+  /* zoomed (zoom.js: a step a fixed width), the steps stop short of the
+     pane: the track is theirs, never the pane's — it ran on past the last
+     step, the line far ahead of the note sounding. At "fit" --step-w is
+     unset, the cap is void (none) and the steps fill the pane as the track does */
+  max-width: calc(var(--steps) * (var(--step-w) + 3px) - 3px); }
 /* the bar ruler: stuck to the top of the pane while the rows scroll under it */
 .roll > .ruler { position: sticky; top: 0; z-index: 3; background: var(--roll-bg); }
 .roll > .ruler .rowlabel { z-index: 4; }
