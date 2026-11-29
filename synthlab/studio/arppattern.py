@@ -171,6 +171,41 @@ def scale_shift(m: int, tr: int, key: tuple[int, tuple[int, ...]]) -> int:
     return root + 12 * o2 + iv[d2] + off
 
 
+def degree(m: int, key: tuple[int, tuple[int, ...]]) -> int:
+    """`m`'s place counted in tones of the key (the tone at or under it):
+    how far apart two rows are in `tr`'s units."""
+    root, iv = key
+    rel = m - root
+    return (rel // 12) * len(iv) + max(i for i, x in enumerate(iv) if x <= rel % 12)
+
+
+FIELDS = ("on", "vel", "tr", "gate", "chance", "rep")
+
+
+def set_step(pat: dict, i: int, field: str, value) -> dict:
+    """`pat` with step `i`'s `field` set (clamped to its range; "on" a
+    bool); a step past the pattern's end is refused (None)."""
+    if not 0 <= i < len(pat["steps"]) or field not in FIELDS:
+        return None
+    lo_hi = {
+        "vel": (0.0, 1.0),
+        "tr": TR_RANGE,
+        "gate": GATE_RANGE,
+        "chance": (0.0, 1.0),
+        "rep": REP_RANGE,
+    }
+    if field == "on":
+        v = bool(value)
+    else:
+        lo, hi = lo_hi[field]
+        v = min(hi, max(lo, float(value)))
+        if field in ("tr", "rep"):
+            v = int(round(v))
+    steps = [dict(st) for st in pat["steps"]]
+    steps[i][field] = v
+    return pat | {"steps": steps}
+
+
 def roll(i: int, c: int) -> float:
     """Step `i`'s chance roll on the pattern's `c`-th pass: 0 <= x < 1, a
     32-bit hash (`core.hash_u`, which JS's Math.imul repeats bit for bit)."""

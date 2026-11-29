@@ -230,8 +230,11 @@ def test_every_island_states_a_budget_and_keeps_it():
     # loopdeck.js is the Loops page's deck (its source Loop | Scene | Song,
     # ▶'s choice, the bar meter and the cells' rings, a cell's loop played
     # alone): it owns no player, and slots.js, audio.js and transport.js
-    # were at their budgets — 84
-    assert len(islands) == 84, [p.name for p in islands]
+    # were at their budgets — 84;
+    # arpgrid.js is the arp on the grid (its notes over the chord as handles,
+    # the Chord | Arp switch, the pattern's strip under the roll): roll.js
+    # was at its budget, and the gestures are the arp's alone — 85
+    assert len(islands) == 85, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -280,7 +283,7 @@ def test_island_served_and_within_budget(tmp_path):
     # crossfade, log sliders, dock filter, curve scroll).
     # 580 -> 625 (performance FX): loopFx over the sounding buffer — rate
     # ramps, loop-window stutter/freeze, reversed-buffer swap.
-    assert len(lines) <= 762, f"audio.js is {len(lines)} code lines (budget 762)"
+    assert len(lines) <= 764, f"audio.js is {len(lines)} code lines (budget 764)"
 
 
 def test_xy_pad_reaches_sounding_voices():
@@ -331,6 +334,7 @@ def test_no_other_scripts_in_page(tmp_path):
         srcs.append("/static/gsap.min.js")
     assert sorted(srcs) == [
         "/static/arp.js",
+        "/static/arpgrid.js",
         "/static/arppat.js",
         "/static/audio.js",
         "/static/bench.js",

@@ -146,7 +146,7 @@
   function barPhase(now) {
     if (!S.getCtx?.()) return -1;
     if (now - bpmAt > 500) { bpmAt = now; bpm = S.tempo?.() || 0; }
-    const t = S.heardTime();
+    const t = S.lineTime?.() ?? S.heardTime();
     let start = S.isPlaying?.() ? S.loopStart?.() : null;
     const song = start == null ? S.songClock?.() : null;
     if (song?.playing) { const e = song.live?.findLast?.((x) => x.at <= t); if (e) start = e.at - (e.offset || 0); }

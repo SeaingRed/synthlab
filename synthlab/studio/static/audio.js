@@ -60,7 +60,9 @@
 // 762 (kept): the Loops page's deck — its ▶ keeps its glyph beside its ■, it
 // takes its own ▶ click first, and `deckHold` lets it hold a preview while
 // it plays a cell's loop alone (loopdeck.js).
-// Budget: <= 762 code lines.
+// 762 -> 764: the line offset (`lineTime`: every playhead and lit step moved
+// against the sound by the ms the deck's Rec ▾ menu sets, per browser).
+// Budget: <= 764 code lines.
 
 (() => {
   "use strict";
@@ -353,6 +355,14 @@
   // a take is cut, and a playhead drawn, in heard time.
   const outLatency = () => (ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0);
   const heardTime = () => (ctx ? ctx.currentTime - outLatency() : 0);
+  // what the playheads draw: heard time moved by the line offset (ms, this
+  // browser's: the Rec ▾ menu's #line-offset; − the line earlier) — never a take's cut
+  let lineMs = 0; try { lineMs = Number(localStorage.getItem("synthlab.lineOffset")) || 0; } catch { /* blocked */ }
+  const lineTime = () => heardTime() + lineMs / 1000;
+  window.addEventListener("input", (e) => { if (e.target.id === "line-offset") e.stopPropagation(); }, true); // never the deck form's post
+  window.addEventListener("change", (e) => { if (e.target.id !== "line-offset") return; e.stopPropagation(); lineMs = Math.max(-300, Math.min(300, Number(e.target.value) || 0)); try { localStorage.setItem("synthlab.lineOffset", String(lineMs)); } catch { /* blocked */ } }, true);
+  const showLine = () => { const f = document.getElementById("line-offset"); if (f && !f.matches(":focus")) f.value = String(lineMs); };
+  document.addEventListener("htmx:after:settle", showLine); document.addEventListener("DOMContentLoaded", showLine);
   // Launch quantise: a queued loop starts on the next BAR line, never at
   // the end of the current clip — a 4-bar beat must not make you wait 8s
   // to switch away from it. Every loop is a whole number of bars at one
@@ -452,7 +462,7 @@
   // where a looped player begun at t0 (on its bar grid) is: the loop's, ▶ beat's
   function posAt(t0, dur) {
     const bar = (barBeats() * 60) / (tempo() || 120), n = Math.max(1, Math.round(dur / bar)); // the meter's bar (3/4: 3 beats)
-    const t = Math.max(0, heardTime() - t0), ph = (t % dur) / dur;
+    const t = Math.max(0, lineTime() - t0), ph = (t % dur) / dur;
     return { text: `bar ${Math.min(n, Math.floor(ph * n) + 1)} / ${n}`, frac: ph, beat: ((t / bar) * barBeats()) % 1 };
   }
   const loopPos = () => (current ? posAt(current.startedAt, current.cycle) : null);
@@ -521,7 +531,7 @@
     if (!current || !playing) return stopPlayhead();
     phRAF = requestAnimationFrame(tickPlayhead);
     if (document.hidden || !window.synthlab?.paced?.("playhead", now)) return; // ~60 a second on any display (colours.js)
-    const phase = ((heardTime() - current.startedAt) / current.cycle) % 1; // one pass of the grid, as heard
+    const phase = ((lineTime() - current.startedAt) / current.cycle) % 1; // one pass of the grid, as heard (+ the line offset)
     if (phase >= 0 && Math.abs(phase - lastPhase) > 0.003) {
       lastPhase = phase;
       for (const h of playheads()) h.style.setProperty("--phase", phase.toFixed(3));
@@ -1118,7 +1128,7 @@
     loopDuration: () => (current ? current.cycle : null),
     // when the playing loop began, on the context's clock (null when stopped)
     loopStart: () => (current ? current.startedAt : null),
-    tempo, barBeats, heardTime, outLatency, nextBar, toastOf, // the shared clock, and a 422's words
+    tempo, barBeats, heardTime, lineTime, outLatency, nextBar, toastOf, // the shared clock, and a 422's words
     // a post of just `values`: htmx.ajax from <body> sweeps in every named
     // input on the page (frontend.md, "htmx.ajax posts the whole page")
     post: (path, values, opts) => htmx.ajax("POST", path, { values, source: document.getElementById("post-from"), swap: "none", ...opts }),

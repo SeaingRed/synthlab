@@ -838,6 +838,13 @@ CASES: list[Case] = [
     C("/fragment/arp/pattern", "editor", _ARP_POST),
     C("/fragment/arp/pattern", "perform", _ARP_POST, _grid_arp_pattern),
     C("/fragment/arp/pattern", "perform", {"action": "clear"}, _arp_pattern_set),
+    C("/fragment/arp/step", "perform", {"i": "0", "on": "0"}, _grid_arp_pattern),
+    C(
+        "/fragment/arp/step",
+        "perform",
+        {"i": "1", "from": "A2", "to": "C3"},
+        _grid_arp_pattern,
+    ),
     C("/fragment/arp/slot", "editor", {"slot": "2", "action": "save"}),
     C(
         "/fragment/arp/slot",

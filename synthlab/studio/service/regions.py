@@ -463,6 +463,10 @@ def _w_transport(svc: StudioService, view: str) -> str:
         a.swing,
         a.arp_mode,
         a.arp_octaves,
+        # the arp's notes drawn on the roll (`arrange.arp_view`): only while drawn
+        a.arp_pattern
+        if a.arp_mode == "pattern" and not (a.arp_pattern or {}).get("held")
+        else None,
         a.strum,
         a.cells,
         a.cuts,

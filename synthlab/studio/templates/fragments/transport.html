@@ -108,6 +108,15 @@
   <input type="hidden" name="oct" value="{{ grid_oct }}">
   <div class="pattern-tools" role="toolbar" aria-label="Note pattern tools">
     {{ roll_switch() }}
+    {#- what the roll edits (arpgrid.js, per browser on <html data-arp-edit>):
+        the chord, or the grid arp's notes drawn over it — Arp turns the
+        grid arp to its pattern when it is not there -#}
+    <div class="pt-group seg arp-edit" role="group" aria-label="what the roll edits">
+      <button type="button" data-arp-edit="chord" aria-pressed="true" data-cmd="Roll edits: the chord" data-cmd-group="Pattern"
+              title="Chord: draw the notes the arp walks (the grid as always)">chord</button>
+      <button type="button" data-arp-edit="arp" aria-pressed="false" data-cmd="Roll edits: the arp" data-cmd-group="Pattern"
+              title="Arp: the arp's notes over the chord are the handles — drag one up or down to move its step in key, drag its end for its gate, click to rest it; the bars under the roll set each step (turns the grid arp to ▦ pattern)">arp</button>
+    </div>
     <div class="pt-group pt-snap" role="group" aria-label="snap and quantise">
       {{ roll_op("/fragment/pattern/notes/", "snap") }}
       {%- if here and loop_edit.row and loop_edit.row.played %}
@@ -240,6 +249,51 @@
       </span>
     </div>
   </div>
-  {{ note_grid(pitch_rows, total_steps, arrangement.cells, arrangement.slides, velocities, root_rows=root_rows, steps_per_bar=arrangement.steps_per_bar, cuts=arrangement.cuts, roll=roll, zoom="perform", span=grid_span, oct=grid_oct, bar_meter=arrangement.meter, chords=chord_lane, chance=arrangement.note_chance, nudge=arrangement.note_nudge, feel=arrangement.note_feel) }}
+  {{ note_grid(pitch_rows, total_steps, arrangement.cells, arrangement.slides, velocities, root_rows=root_rows, steps_per_bar=arrangement.steps_per_bar, cuts=arrangement.cuts, roll=roll, zoom="perform", span=grid_span, oct=grid_oct, bar_meter=arrangement.meter, chords=chord_lane, chance=arrangement.note_chance, nudge=arrangement.note_nudge, feel=arrangement.note_feel, arp=arp_view) }}
+  {#- the arp on the grid (Arp mode, arpgrid.js): the pattern's settings and
+      a column a step under the roll — its on / rest and one of vel / gate /
+      chance / repeats as a bar. No control is named: nothing here posts
+      with this form (arpgrid.js posts /fragment/arp/pattern and /step) -#}
+  {% if arp_view %}{% set ap = arp_view.pattern %}
+  <div class="arp-strip" role="group" aria-label="the arp pattern on the grid">
+    <div class="arp-set">
+      <span class="label-text">arp</span>
+      <span class="arp-n" title="How many steps before the pattern starts again (1–{{ arp_view.steps_max }})">steps
+        <button type="button" class="btn btn-s btn-icon" data-arp-n="-1" aria-label="one step fewer" data-cmd="Arp: one step fewer" data-cmd-group="Pattern">−</button>
+        <output>{{ ap.steps | length }}</output>
+        <button type="button" class="btn btn-s btn-icon" data-arp-n="1" aria-label="one step more" data-cmd="Arp: one step more" data-cmd-group="Pattern">+</button></span>
+      <label title="A step every…: “grid” is the note grid's own step">rate
+        <select class="field field-s" data-arp-set="rate" aria-label="arp rate">
+          {% for r in arp_view.rates %}<option value="{{ r }}" {% if ap.rate == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select></label>
+      <label title="The order the chord's notes are taken in">dir
+        <select class="field field-s" data-arp-set="mode" aria-label="arp direction">
+          {% for m, g in arp_view.modes %}<option value="{{ m }}" {% if ap.mode == m %}selected{% endif %}>{{ g }} {{ m }}</option>{% endfor %}
+        </select></label>
+      <label title="How many octaves the chord is carried up">oct
+        <select class="field field-s" data-arp-set="oct" aria-label="arp octaves">
+          {% for o in range(1, 5) %}<option {% if ap.oct == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+        </select></label>
+      <label title="When the walk starts again: when the chord is struck (each pass of the loop), every bar, or never">retrig
+        <select class="field field-s" data-arp-set="retrig" aria-label="arp retrigger">
+          {% for r in arp_view.retrigs %}<option {% if ap.retrig == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select></label>
+      <span class="seg arp-lanes" role="group" aria-label="what the bars set">
+        {% for l, word in (("vel", "vel"), ("gate", "gate"), ("chance", "chance"), ("rep", "repeats")) %}<button type="button" data-arp-lane="{{ l }}" aria-pressed="{{ 'true' if l == 'vel' else 'false' }}" data-cmd="Arp bars: {{ word }}" data-cmd-group="Pattern">{{ word }}</button>{% endfor %}
+      </span>
+      <button type="button" class="btn btn-s btn-ghost" popovertarget="arp-pat" data-cmd="Arp pattern: numbers and slots" data-cmd-group="Pattern"
+              title="The pattern as numbers, and its 12 slots">▦ slots…</button>
+    </div>
+    <div class="arp-steps" style="--n: {{ ap.steps | length }}">
+      {% for st in ap.steps %}
+      <div class="arp-step{% if not st.on %} rest{% endif %}" data-i="{{ loop.index0 }}" data-vel="{{ st.vel }}" data-gate="{{ st.gate }}" data-chance="{{ st.chance }}" data-rep="{{ st.rep }}" data-tr="{{ st.tr }}">
+        <button type="button" class="btn btn-s arp-on" aria-pressed="{{ 'true' if st.on else 'false' }}" aria-label="step {{ loop.index }}: {{ 'on' if st.on else 'a rest' }}"
+                title="Step {{ loop.index }}{% if st.tr %} · {{ '%+d' | format(st.tr) }} in key{% endif %} — click: {{ 'rest it' if st.on else 'play it again' }}">{{ loop.index }}</button>
+        <div class="arp-bar" role="slider" tabindex="0" aria-label="step {{ loop.index }}" aria-valuemin="0" aria-valuemax="1"></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
   {% include "fragments/loop_chords.html" %}
 </form>

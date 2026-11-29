@@ -510,7 +510,10 @@ phase onto its own `data-bars` (audio.js writes only the loopbar's;
 the song drawer's grid stays song.js's) — and step LEDs (`.cell.now`,
 **every clock on the loop reads heard time and the meter's bar**: the
 playheads, the deck's "bar n / N" and the launcher's rings take
-`synthlab.heardTime()` (the context's time less the output latency — on
+`synthlab.lineTime()` — heard time plus the **line offset** (the deck's
+Rec ▾ menu, `#line-offset`, ms, per browser: what the eye needs past the
+delay the browser reports; never a take's cut, which stays on
+`synthlab.heardTime()`) (the context's time less the output latency — on
 `currentTime` they ran ahead of the speakers by it, 100-300 ms on some
 outputs) and a bar is `barBeats() x 60 / bpm` (a 4/4 bar, 240 / bpm,
 counted a 4-bar 3/4 loop as 3 bars and swept the playhead over three
@@ -1104,6 +1107,46 @@ played, random), **oct** (1-4) and **retrig** (note, bar, free).
 
 `tests/studio/test_arp_pattern.py`; `tests/browser/test_arp_pattern.py`.
 **Nobody has listened**: whether a pattern grooves.
+
+### The arp on the grid
+
+The owner's ask: shape the grid arp by sight — the chord drawn, the arp's
+notes seen over it, the arp edited by touching them. **What is edited is
+the pattern** (one note on the roll is one step of it, every pass of that
+step moves together); a one-off change is "print the arp" (below), and
+per-hit exceptions are not built.
+
+- **The notes** (`arrange.arp_view`, grids.html `note_grid`'s `arp`, the
+  `.arp-hit`s): when the edited lane's grid arp plays a pattern of its own
+  (`arp_mode` "pattern", not a held take's), every hit of the loop is drawn
+  on its pitch row at its real time and length — rate, swing, gate,
+  repeats — tagged with its step. **One schedule**: `_pattern_walk` is the
+  walk `_pattern_timeline` plays, read by both; a step's own chance is drawn
+  (`maybe`, hatched), never rolled. A hit is an absolutely placed item of
+  its row's grid (the row is its containing block): `grid-column` the cells
+  it spans, `--ax` / `--aw` its start and length shares of them, so it
+  holds at any zoom or scroll. Rows outside the window draw none.
+- **Chord | Arp** (the roll's toolbar; arpgrid.js, per browser on `html
+  [data-arp-edit]`): Chord is the grid as always, the hits drawn but inert;
+  Arp dims the chord, takes the pointer off its cells and makes the hits
+  the handles — and turns the grid arp to "▦ pattern" when it is not (the
+  default pattern is the "up" arp note for note).
+- **A hit's gestures** (Arp): drag up / down — its step's `tr` moved by the
+  tones of the key between the two rows (`POST /fragment/arp/step` with
+  `from` / `to`; `arppattern.degree`); drag its end — the step's gate,
+  scaled by the width; a click — the step rests. Hovering a hit lights
+  every hit of its step and its column in the strip.
+- **The strip under the roll** (transport.html `.arp-strip`, Arp only):
+  steps −/+, rate, dir, oct, retrig, the bars' switch (vel / gate / chance
+  / repeats) and "▦ slots…" (the popover: the numbers and the 12 slots);
+  a column a step — its number toggles on / rest (how a rest comes back),
+  its bar dragged or ↑ ↓ / Home / End. **No control is named**: the strip
+  sits in `#transport`, whose form posts on every input, so arpgrid.js
+  stops their events and posts the step (`/fragment/arp/step`: `i` and one
+  of on / vel / gate / chance / rep, or `from` / `to`) or the settings
+  (`/fragment/arp/pattern`, which keeps what it is not sent) itself.
+- The transport region watches `arp_pattern`, so the hits follow every
+  edit. `tests/studio/test_arp_grid.py`.
 
 ### The lane heads (Perform)
 
