@@ -380,6 +380,10 @@ def test_roll_wheel_scrolls_and_zooms_and_never_changes_a_value(studio, server):
     assert start["zoom"] == ""
     # Ctrl+wheel up: wider steps, about the pointer
     target = cell("A2", 20)
+    # (its row in the middle of the pane: at its edge the pointer meets the
+    # module below, and the wheel is not the roll's)
+    page.locator(target).evaluate("(e) => e.scrollIntoView({ block: 'center' })")
+    start = page.evaluate(geo)
     x_before = page.locator(target).bounding_box()["x"]
     m.wheel(target, dy=-120, key="Control")
     m.wheel(target, dy=-120, key="Control")
@@ -411,6 +415,15 @@ def test_roll_wheel_scrolls_and_zooms_and_never_changes_a_value(studio, server):
     # Ctrl+wheel down, then "fit": back to the pane's own width
     m.wheel(cell("A2", 34), dy=120, key="Control")
     assert float(page.evaluate(geo)["zoom"][:-2]) < float(zoomed["zoom"][:-2])
+    # zoomed out until the steps stop short of the pane: the track stops with
+    # them (it ran on to the pane's edge, the line far ahead of the note heard)
+    page.evaluate(
+        "() => document.documentElement.style.setProperty('--zoom-perform', '12px')"
+    )
+    narrow = page.evaluate(geo)
+    pane = page.locator(ROLL).bounding_box()
+    assert narrow["last"] < pane["x"] + pane["width"] - 50
+    assert abs(narrow["head"][1] - narrow["last"]) <= 3
     more(page, '#transport [data-zoom-by="0"]')
     assert page.evaluate(geo)["zoom"] == ""
     # nothing was edited: no value moved, no post, no undo step

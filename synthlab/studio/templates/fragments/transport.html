@@ -79,6 +79,15 @@
       <button type="button" class="btn btn-s btn-icon" popovertarget="arp-pat" aria-label="edit the arp pattern"
               data-cmd="Grid arp: edit the arp pattern" data-cmd-group="Pattern"
               title="The arp pattern (▦): steps with on, velocity, transpose, gate, chance and repeats, its rate, direction, octaves, retrigger and 12 slots — the grid arp plays it in its “▦ pattern” mode, the keys arp in its ▦ mode">▦</button>
+      {#- what the roll edits (arpgrid.js, per browser on <html data-arp-edit>):
+          the chord, or the grid arp's notes drawn over it — Arp turns the
+          grid arp to its pattern when it is not there -#}
+      <div class="seg arp-edit" role="group" aria-label="what the roll edits">
+        <button type="button" data-arp-edit="chord" aria-pressed="true" data-cmd="Roll edits: the chord" data-cmd-group="Pattern"
+                title="Chord: draw the notes the arp walks (the grid as always)">chord</button>
+        <button type="button" data-arp-edit="arp" aria-pressed="false" data-cmd="Roll edits: the arp" data-cmd-group="Pattern"
+                title="Arp: the arp's notes over the chord are the handles — drag one up or down to move its step in key, drag its end for its gate, click to rest it; the bars under the roll set each step (turns the grid arp to ▦ pattern)">arp</button>
+      </div>
       <label>oct <select class="field field-s" name="arp_octaves">
         {% for o in [1, 2, 3] %}
         <option {% if arrangement.arp_octaves == o %}selected{% endif %}>{{ o }}</option>
@@ -108,15 +117,6 @@
   <input type="hidden" name="oct" value="{{ grid_oct }}">
   <div class="pattern-tools" role="toolbar" aria-label="Note pattern tools">
     {{ roll_switch() }}
-    {#- what the roll edits (arpgrid.js, per browser on <html data-arp-edit>):
-        the chord, or the grid arp's notes drawn over it — Arp turns the
-        grid arp to its pattern when it is not there -#}
-    <div class="pt-group seg arp-edit" role="group" aria-label="what the roll edits">
-      <button type="button" data-arp-edit="chord" aria-pressed="true" data-cmd="Roll edits: the chord" data-cmd-group="Pattern"
-              title="Chord: draw the notes the arp walks (the grid as always)">chord</button>
-      <button type="button" data-arp-edit="arp" aria-pressed="false" data-cmd="Roll edits: the arp" data-cmd-group="Pattern"
-              title="Arp: the arp's notes over the chord are the handles — drag one up or down to move its step in key, drag its end for its gate, click to rest it; the bars under the roll set each step (turns the grid arp to ▦ pattern)">arp</button>
-    </div>
     <div class="pt-group pt-snap" role="group" aria-label="snap and quantise">
       {{ roll_op("/fragment/pattern/notes/", "snap") }}
       {%- if here and loop_edit.row and loop_edit.row.played %}
