@@ -215,7 +215,7 @@
     if (!btn) return;
     const sec = Math.floor(ctx.currentTime - t0);
     let txt = `⏺ REC ${Math.floor(sec / 60)}:${pad2(sec % 60)}`;
-    const barSec = 240 / (tempo() || 120);
+    const barSec = (barBeats() * 60) / (tempo() || 120);
     if (current && playing) {
       const n = Math.max(1, Math.round(current.duration / barSec));
       const pos = (((ctx.currentTime - current.startedAt) % current.duration) + current.duration) % current.duration;
@@ -451,9 +451,9 @@
   }
   // where a looped player begun at t0 (on its bar grid) is: the loop's, ▶ beat's
   function posAt(t0, dur) {
-    const bar = 240 / (tempo() || 120), n = Math.max(1, Math.round(dur / bar));
-    const t = Math.max(0, ctx.currentTime - t0), ph = (t % dur) / dur;
-    return { text: `bar ${Math.min(n, Math.floor(ph * n) + 1)} / ${n}`, frac: ph, beat: ((t / bar) * 4) % 1 };
+    const bar = (barBeats() * 60) / (tempo() || 120), n = Math.max(1, Math.round(dur / bar)); // the meter's bar (3/4: 3 beats)
+    const t = Math.max(0, heardTime() - t0), ph = (t % dur) / dur;
+    return { text: `bar ${Math.min(n, Math.floor(ph * n) + 1)} / ${n}`, frac: ph, beat: ((t / bar) * barBeats()) % 1 };
   }
   const loopPos = () => (current ? posAt(current.startedAt, current.cycle) : null);
 
@@ -521,7 +521,7 @@
     if (!current || !playing) return stopPlayhead();
     phRAF = requestAnimationFrame(tickPlayhead);
     if (document.hidden || !window.synthlab?.paced?.("playhead", now)) return; // ~60 a second on any display (colours.js)
-    const phase = ((ctx.currentTime - current.startedAt) / current.cycle) % 1; // one pass of the grid
+    const phase = ((heardTime() - current.startedAt) / current.cycle) % 1; // one pass of the grid, as heard
     if (phase >= 0 && Math.abs(phase - lastPhase) > 0.003) {
       lastPhase = phase;
       for (const h of playheads()) h.style.setProperty("--phase", phase.toFixed(3));

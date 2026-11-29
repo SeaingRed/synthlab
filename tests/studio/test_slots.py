@@ -248,9 +248,12 @@ def test_a_scene_is_one_launch_one_render_and_one_undo_and_an_empty_slot_stops(c
     s.set_follow(1, None)
     s.layers[1]["cells"] = [["E2", 0]]
     _loop(s, "lead", [["C3", 2]], sound="Lead")
+    _loop(s, "pad", [["E3", 0]], sound="Pad")
     _beat(s)
     for lane, name in ((0, "lead"), (DRUMS, "techno")):
         _post(client, "slot/place", lane=str(lane), row="1", name=name)
+    # lane 2 holds a loop in another scene: an empty slot here stops it
+    _post(client, "slot/place", lane="1", row="0", name="pad")
     ring = len(s._pattern_undo)
     renders = []
     real = client.app.state.svc.render
@@ -276,6 +279,27 @@ def test_a_scene_is_one_launch_one_render_and_one_undo_and_an_empty_slot_stops(c
     client.post("/fragment/pattern/undo", headers=_hx())
     assert s.arrangement.cells == [["A1", 0]] and not s.layers[1].get("muted")
     assert not s.loop_edit
+
+
+def test_a_scene_leaves_alone_a_lane_with_no_loop_in_the_launcher(client):
+    # The drums played from the beat grid, never from a slot: every scene
+    # launch took them out of the mix (an empty slot stops its lane) and
+    # they stayed out. A lane with no loop in any scene is not the
+    # launcher's to stop; one with a loop elsewhere still stops.
+    s = _st(client)
+    s.arrangement = replace(
+        s.arrangement, bars=1, steps_per_bar=16, cells=[["A1", 0]], drums=[["kick", 0]]
+    )
+    _beat(s)
+    s.perform_parts = ["synth", "drums"]
+    _loop(s, "lead", [["C3", 2]], sound="Lead")
+    _post(client, "slot/place", lane="0", row="0", name="lead")
+    _queued(_post(client, "scene/launch", row="0"))
+    assert "drums" in s.perform_parts and s.arrangement.drums
+    # a beat in another scene: now an empty drums slot does stop them
+    _post(client, "slot/place", lane=str(DRUMS), row="1", name="techno")
+    _queued(_post(client, "scene/launch", row="0"))
+    assert "drums" not in s.perform_parts
 
 
 def test_the_playing_slot_is_open_and_an_edit_saves_only_the_lane_that_moved(client):

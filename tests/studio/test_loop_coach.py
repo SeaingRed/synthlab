@@ -943,3 +943,11 @@ def test_a_lane_never_selected_keeps_its_arp_when_the_edited_one_changes(client)
     lc.write(s, doc)
     assert s.arrangement.arp_mode == "up"
     assert s.layers[1]["seq"]["arp_mode"] == "off"
+
+
+def test_the_chat_schema_puts_no_length_on_the_edits():
+    # Gemini turns the schema into a grammar: maxItems 64 over an edit this
+    # wide was refused as "too many states" (400 INVALID_ARGUMENT), and every
+    # message failed. `apply` holds MAX_EDITS instead.
+    edits = loopchat.schema()["properties"]["edits"]
+    assert "maxItems" not in edits

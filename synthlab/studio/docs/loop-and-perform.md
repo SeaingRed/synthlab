@@ -508,6 +508,13 @@ inside keeps its tail (section chunks rely on it). The transport shows
 **grid.js** (island 15): per-grid playheads — each grid maps the loop's
 phase onto its own `data-bars` (audio.js writes only the loopbar's;
 the song drawer's grid stays song.js's) — and step LEDs (`.cell.now`,
+**every clock on the loop reads heard time and the meter's bar**: the
+playheads, the deck's "bar n / N" and the launcher's rings take
+`synthlab.heardTime()` (the context's time less the output latency — on
+`currentTime` they ran ahead of the speakers by it, 100-300 ms on some
+outputs) and a bar is `barBeats() x 60 / bpm` (a 4/4 bar, 240 / bpm,
+counted a 4-bar 3/4 loop as 3 bars and swept the playhead over three
+quarters of the grid; `tests/browser/test_meter.py`);
 on the hits under the playhead alone: lighting the whole column
 restyled ~60 cells a step, ~550 a second on a 4-bar loop, and the
 playhead already marks it);
@@ -1831,7 +1838,10 @@ one working loop.
   cell's row) launches every lane's slot at once —
   **one render, one undo step**; a lane whose slot there is empty stops
   (as an empty slot of a scene does in every launcher; a slot with no
-  sound has nothing to stop). **■** a lane (its head, beside its lamp —
+  sound has nothing to stop) — **but a lane with no loop in any scene is
+  left alone**: it is not the launcher's (the drums played off the beat
+  grid were taken out of the mix by every scene launch, and stayed out;
+  `test_slots.py`). **■** a lane (its head, beside its lamp —
   the STOP row is gone; Delete on a slot;
   "■ all", Alt+0) stops it at the quantise point: a layer slot muted, the
   drums out of `perform_parts` — its notes stay, a slot plays it again.
