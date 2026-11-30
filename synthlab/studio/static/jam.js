@@ -214,7 +214,7 @@
     for (const [tid, s] of strips) { // the rows' meters: each track's own peak
       s.an.getFloatTimeDomainData(s.buf);
       let pk = 0; for (const v of s.buf) pk = Math.max(pk, Math.abs(v));
-      $(`jam-meter-${tid}`)?.style.setProperty("--level", `${Math.min(100, pk * 100).toFixed(0)}%`);
+      const jm = $(`jam-meter-${tid}`); if (jm) S.meterPut ? S.meterPut(jm, "--level", pk) : jm.style.setProperty("--level", `${Math.min(100, pk * 100).toFixed(0)}%`);
     }
     for (const [tid, t] of tracks) $(`jam-pad-${t.sid}-${tid}`)?.style.setProperty("--p", (now < t.at ? 0 : ((now - t.at) % t.dur) / t.dur).toFixed(3));
     const beat = t0 == null || now < t0 ? -1 : Math.floor((((now - t0) / bar()) % 1) * bb);

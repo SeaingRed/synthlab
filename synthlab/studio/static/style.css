@@ -574,12 +574,17 @@ html[data-viz-size="2"] .vizbar :is(#scope, #spectrum) { height: 56px; }
 @keyframes rail-sweep { to { translate: 110% 0; } }
 html[data-motion="calm"] .views .view.active::after { display: none; }
 .view.disabled { opacity: 0.4; }
-#audio-led { width: 8px; height: 8px; border-radius: 50%;
-  background: color-mix(in oklch, var(--signal), transparent calc(100% - var(--live-eff) * 90% - 10%));
-  box-shadow: 0 0 calc(2px + var(--live-eff) * 10px) color-mix(in oklch, var(--signal), transparent 40%); }
+#audio-led { position: relative; width: 8px; height: 8px; border-radius: 50%;
+  background: color-mix(in oklch, var(--signal), transparent 90%); }
+/* lit by the level: the lens and its glow fixed, on a layer whose OPACITY is
+   the level (a colour and a shadow sized by it repainted the top bar) */
+#audio-led::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  --live-eff: inherit; will-change: opacity; background: var(--signal);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--signal), transparent 40%); opacity: var(--live-eff); }
   /* (no transition: --live is smoothed in motion.js, and one restarted on
      every write ran a main-thread animation the whole time a loop played) */
 #audio-led[data-state="off"] { background: var(--line); box-shadow: none; }
+#audio-led:is([data-state="off"], .busy, .err)::after { display: none; } /* its own colour: no level over it */
 /* request in flight: amber pulse; network error: solid red until the next
    response arrives (audio.js htmx:error / before:response) */
 #audio-led.busy { background: var(--accent); animation: led-busy 0.9s ease-in-out infinite; }
@@ -2634,7 +2639,8 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
    so the cursor cell carries its focus ring), and a pool pattern's drop
    target while it is dragged */
 .song-playhead { position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; width: 2px;
-  pointer-events: none; background: var(--signal); box-shadow: 0 0 8px var(--signal); }
+  pointer-events: none; background: var(--signal); box-shadow: 0 0 8px var(--signal);
+  will-change: translate; } /* its own layer: a move never repaints the arranger it sits in */
 .arr-section.playing .sec-block { box-shadow: inset 0 -3px 0 var(--signal); }
 .arr-section.selected .sec-block { outline: 2px solid var(--text); outline-offset: 1px; }
 .arranger-grid:focus-visible { outline: none; }
@@ -3679,7 +3685,16 @@ ws-float > .coach { background: var(--bg-raised); border: 1px solid var(--line);
   background: radial-gradient(circle at 38% 34%, color-mix(in oklab, var(--lamp), var(--white) 70%),
     var(--lamp) 55%, color-mix(in oklab, var(--lamp), var(--black) 25%));
   box-shadow: 0 0 calc(var(--glow-r) * 0.7) var(--lamp),
-    0 0 calc(var(--glow-r) * 2 + var(--kick-eff) * 10px + var(--live-eff) * 4px) color-mix(in oklab, var(--lamp), transparent calc(50% - var(--kick-eff) * 20%)); }
+    0 0 calc(var(--glow-r) * 2) color-mix(in oklab, var(--lamp), transparent 50%); }
+/* ...and its pump: a fixed, wider bloom on a layer of its own whose OPACITY
+   follows the kick and the level (a bloom sized by them repainted the
+   button, and re-layered the page, on every write) */
+.btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec):is([aria-pressed="true"], [data-state="on"])::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 6px; height: 6px; border-radius: var(--r-round);
+  pointer-events: none; --kick-eff: inherit; --live-eff: inherit; will-change: opacity;
+  box-shadow: 0 0 calc(var(--glow-r) * 2 + 12px) color-mix(in oklab, var(--lamp), transparent 35%);
+  opacity: min(1, calc(var(--kick-eff) * 0.9 + var(--live-eff) * 0.35)); }
+.btn-s:is(.btn-play, .btn-pause, .btn-stop, .btn-rec)::after { top: 2px; left: 2px; width: 4px; height: 4px; }
 .btn.btn-rec[aria-pressed="true"]::before { animation: rec-pulse 1.2s ease-in-out infinite; }
 html[data-motion="calm"] .btn.btn-rec[aria-pressed="true"]::before { animation: none; }
 /* a toggle's two faces: "▶ Play" while stopped, "■ Stop" while it plays */
@@ -3953,9 +3968,15 @@ html[data-motion="calm"] {
   background: color-mix(in oklab, var(--signal), var(--bg-inset) 86%);
   -webkit-mask: repeating-linear-gradient(90deg, var(--black) 0 calc(var(--seg) - 1px), transparent 0 var(--seg));
   mask: repeating-linear-gradient(90deg, var(--black) 0 calc(var(--seg) - 1px), transparent 0 var(--seg)); }
-.meter i { position: absolute; inset: 0; display: block; width: auto; height: auto;
-  clip-path: inset(0 calc(100% - var(--level)) 0 0); /* no transition: the level is smoothed in JS */
+/* the lit bar stands still; a cover in the unlit colour slides off it by the
+   level, on a layer of its own (`translate`: the compositor moves it). A
+   clip-path sized by --level repainted the meter on every write, and each
+   repaint re-layered the whole page (the Song page's largest cost). */
+.meter i { position: absolute; inset: 0; display: block; width: auto; height: auto; overflow: hidden;
   background: linear-gradient(90deg, var(--signal) 0 70%, var(--accent) 70% 90%, var(--danger) 90%); }
+.meter i::after { content: ""; position: absolute; inset: 0; will-change: translate;
+  background: color-mix(in oklab, var(--signal), var(--bg-inset) 86%);
+  translate: var(--level) 0; } /* no transition: the level is smoothed in JS */
 .meter b { position: absolute; inset: 0 0 0 auto; width: calc(var(--seg) * 2);
   background: transparent; border: 0; border-radius: 0; }
 .meter.clipped b { background: var(--danger); box-shadow: none; }
@@ -3965,8 +3986,8 @@ html[data-motion="calm"] {
 .meter-v { width: 8px; height: 96px;
   -webkit-mask: repeating-linear-gradient(0deg, var(--black) 0 calc(var(--seg) - 1px), transparent 0 var(--seg));
   mask: repeating-linear-gradient(0deg, var(--black) 0 calc(var(--seg) - 1px), transparent 0 var(--seg)); }
-.meter-v i { clip-path: inset(calc(100% - var(--level)) 0 0 0);
-  background: linear-gradient(0deg, var(--signal) 0 70%, var(--accent) 70% 90%, var(--danger) 90%); }
+.meter-v i { background: linear-gradient(0deg, var(--signal) 0 70%, var(--accent) 70% 90%, var(--danger) 90%); }
+.meter-v i::after { translate: 0 calc(var(--level) * -1); }
 .meter-v b { inset: 0 0 auto 0; width: auto; height: calc(var(--seg) * 2); }
 .meter-v::after { top: auto; left: 0; right: 0; width: auto; height: calc(var(--seg) - 1px);
   bottom: calc(var(--peak, -10%) - var(--seg)); }
@@ -4206,8 +4227,11 @@ select.field { padding-right: 20px; }
 .np { display: inline-flex; align-items: center; gap: var(--s15); min-width: 0; flex: 0 100 auto;
   padding: var(--s0) var(--s0) var(--s0) var(--s15); border: 1px solid var(--line); border-radius: var(--r-pill);
   background: var(--bg-inset); color: var(--text-dim); }
-.np-led { flex: none; width: 10px; height: 10px; border-radius: var(--r-round); background: var(--line-strong);
-  box-shadow: 0 0 calc(var(--np-pulse, 0) * 10px) calc(var(--np-pulse, 0) * 2px) var(--go); }
+.np-led { position: relative; flex: none; width: 10px; height: 10px; border-radius: var(--r-round); background: var(--line-strong); }
+/* the beat's glow: fixed, on its own layer, its opacity the pulse (a shadow
+   sized by --np-pulse repainted the page round the LED every frame) */
+.np-led::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 10px 2px var(--go); opacity: var(--np-pulse, 0); will-change: opacity; }
 .np-kind { flex: none; }
 .np-label { min-width: 0; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: var(--fw-b); }
 .np-pos, .np-next, .np-also { flex: none; white-space: nowrap; }
@@ -4217,7 +4241,8 @@ select.field { padding-right: 20px; }
 .np-bar { flex: none; width: 56px; height: 3px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 /* --np-at (0..1, every frame) is a scale, never a width: a width laid the
    whole page out once a frame while anything played */
-.np-bar > i { display: block; height: 100%; scale: var(--np-at, 0) 1; transform-origin: left; background: var(--go); }
+.np-bar > i { display: block; height: 100%; scale: var(--np-at, 0) 1; transform-origin: left; background: var(--go);
+  will-change: scale; } /* its own layer: a scale moved there never repaints the strip */
 .np .btn { flex: none; }
 .np[data-state="playing"], .np[data-state="count-in"] { border-color: color-mix(in oklch, var(--go), transparent 45%); }
 .np[data-state="playing"] .np-led { background: var(--go); }
@@ -6155,8 +6180,14 @@ body::after { content: ""; position: fixed; inset: 0; z-index: var(--z-toast); p
   scale var(--t-slow) var(--ease), filter var(--t-slow) var(--ease); }
 @starting-style { .pop:popover-open { opacity: 0; translate: 0 -6px; scale: 0.97; filter: blur(6px); } }
 /* (the transport pumps on the kick in its pilot lamp: section 15) */
-.song-playhead { box-shadow: 0 0 calc(6px + var(--kick-eff) * 18px) var(--signal),
-  0 0 calc(18px + var(--kick-eff) * 40px) color-mix(in oklch, var(--signal), transparent 70%); }
+/* the kick's bloom: a fixed glow on a layer of its own, its OPACITY following
+   the kick (a box-shadow sized by --kick-eff repainted the line on every
+   kick write, and every repaint re-layered the whole page: Layerize was the
+   Song page's largest cost while it played) */
+.song-playhead { box-shadow: 0 0 6px var(--signal), 0 0 18px color-mix(in oklch, var(--signal), transparent 70%); }
+.song-playhead::after { content: ""; position: absolute; inset: 0; pointer-events: none; will-change: opacity;
+  box-shadow: 0 0 24px var(--signal), 0 0 58px color-mix(in oklch, var(--signal), transparent 70%);
+  opacity: calc(var(--kick-eff) * 0.9); }
 /* a sweep of light across the section the song has just entered */
 .arr-section.playing .sec-block { position: relative; overflow: hidden; }
 .arr-section.playing .sec-block::after { content: ""; position: absolute; inset: 0; pointer-events: none;

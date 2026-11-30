@@ -1015,10 +1015,11 @@ def test_song_island_is_served_budgeted_and_loads_after_the_key_voice(tmp_path):
     # +cached playhead geometry (310); +swapNow, the sound dock's swap (328)
     # +want: a stale fetch's failure is not said (329); +the transport's
     # claim, wait and held ⏸, and ■ back to where ▶ started (340); a ramped
-    # section's bars by its own bar lines (352)
-    assert len(_code_lines(SONG)) <= 352
+    # section's bars by its own bar lines (352); the playhead glides on the
+    # compositor, never a translate a frame (360)
+    assert len(_code_lines(SONG)) <= 360
     js = SONG.read_text(encoding="utf-8")
-    assert "Budget: <= 352 code lines" in js
+    assert "Budget: <= 360 code lines" in js
     # it reads audio.js's context and master bus, and piano.js's key gate
     html = client.get("/").text
     order = [html.index(f"/static/{n}.js") for n in ("audio", "keys", "piano", "song")]

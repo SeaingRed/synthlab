@@ -47,7 +47,10 @@
 // 260 -> 265: calm is the Motion setting (colours.js), not the
 // OS's reduced motion, and switching to it takes the light down at once.
 // (The view entrance is pagemotion.js's, the page transition.)
-// Budget: <= 265 code lines.
+// 265 -> 270: a meter's level moves its cover on the compositor (`level`: a
+// paused animation seeked to the level), never through a style write;
+// `meterLevel` reads it back (271).
+// Budget: <= 271 code lines.
 
 (() => {
   "use strict";
@@ -250,9 +253,28 @@
     S().visuals?.render(F, scope, spec);
   }
   let held = 0, heldAt = 0;
+  // a meter's level moves its cover ON THE COMPOSITOR: a paused animation of
+  // the cover (its i::after: style.css .meter) whose time is the level — a
+  // style write, even of a translate, re-layered the whole page each frame
+  // (the Song page's largest cost while it played)
+  const LV = new WeakMap();
+  function level(el, v) {
+    let a = LV.get(el);
+    if (!a || !a.effect.target.isConnected) {
+      const i = el.querySelector(":scope > i"), up = el.classList.contains("meter-v");
+      if (!i?.animate) return false;
+      a = i.animate([{ translate: "0 0" }, { translate: up ? "0 -100%" : "100% 0" }], { duration: 1000, fill: "both", pseudoElement: "::after" });
+      a.pause(); LV.set(el, a);
+    }
+    const ms = Math.round(Math.min(1, Math.max(0, v)) * 1000);
+    if (a.currentTime !== ms) a.currentTime = ms;
+    return true;
+  }
   // a level in whole percent, written only when it moves: each write restyles
-  const put = (el, k, v) => { const t = `${Math.round(Math.min(1, v) * 100)}%`; if (el.style.getPropertyValue(k) !== t) el.style.setProperty(k, t); };
+  const put = (el, k, v) => { if (k === "--level" && level(el, v)) return; const t = `${Math.round(Math.min(1, v) * 100)}%`; if (el.style.getPropertyValue(k) !== t) el.style.setProperty(k, t); };
   (window.synthlab ??= {}).meterPut = put; // mixer.js's L / R meters too
+  // a meter's level 0..1, however it is drawn (a test or a deck reads it)
+  window.synthlab.meterLevel = (el) => (LV.has(el) ? LV.get(el).currentTime / 1000 : parseFloat(el?.style.getPropertyValue("--level")) / 100 || 0);
   function meter(pk) {
     const m = document.getElementById("meter");
     if (!m) return;

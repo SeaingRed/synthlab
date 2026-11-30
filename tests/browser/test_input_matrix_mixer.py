@@ -482,8 +482,7 @@ def test_the_mix_view_lights_its_meters_plays_and_a_mute_is_heard(studio, server
     _wait(
         page,
         lambda: page.evaluate(
-            "() => parseFloat(document.getElementById('mix-out-l')"
-            ".style.getPropertyValue('--level')) > 0"
+            "() => window.synthlab.meterLevel(document.getElementById('mix-out-l')) > 0"
         ),
         "the master meter",
     )

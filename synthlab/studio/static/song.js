@@ -42,7 +42,9 @@
 // held ⏸ — and ■ takes the marker back to where ▶ started (`back`).
 // 340 -> 352: a ramped section's bars are its own bar lines (the
 // plan's `bar_starts`): the playhead, the position and a start mid-section.
-// Budget: <= 352 code lines.
+// 352 -> 360: the playhead glides on the compositor (`glide`: an animation
+// a moment ahead, restarted on drift), never a translate written each frame.
+// Budget: <= 360 code lines.
 
 (() => {
   "use strict";
@@ -310,9 +312,32 @@
   const regeo = () => { geo = null; };
   for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, regeo);
   document.addEventListener("htmx:after:settle", regeo);
-  function frame() {
+  // The line moves on the COMPOSITOR: a linear animation from where it is to
+  // where it will be a moment ahead (the plan's own bars: a ramp is
+  // followed), restarted when it nears its end, drifts a pixel and a half,
+  // or the section changes. A translate written each frame re-layered the
+  // whole page every frame (the arranger's cells: the Song page's largest
+  // cost while it played); now the page is touched about once a second and
+  // the line still moves at the display's own rate.
+  let run = null; // {ph, e, sid, x0, x1, t0, d, anim}
+  function glide(ph, x, t, e, loc) {
+    if (run && run.ph === ph && run.e === e && run.sid === loc.sid) {
+      const k = (t - run.t0) / run.d;
+      if (k < 0.85 && Math.abs(run.x0 + (run.x1 - run.x0) * k - x) < 1.5) return;
+    }
+    let d = 0, x1 = x;
+    for (const dt of [1, 0.5, 0.25, 0.1]) { // ahead in the same section, never round a repeat's wrap
+      const a = locate(plan, e, t + dt);
+      if (a && a.sid === loc.sid && a.at >= loc.at) { d = dt; x1 = geo.x + a.at * geo.per; break; }
+    }
+    run?.anim.cancel();
+    ph.style.translate = `${x.toFixed(1)}px 0`; // where it is (songline.js reads it to page back to it)
+    const anim = d ? ph.animate([{ translate: `${x.toFixed(1)}px 0` }, { translate: `${x1.toFixed(1)}px 0` }], { duration: d * 1000, easing: "linear", fill: "forwards" }) : null;
+    run = anim && { ph, e, sid: loc.sid, x0: x, x1, t0: t, d, anim };
+  }
+  function frame(now) {
     requestAnimationFrame(frame);
-    if (!playing || !plan) return;
+    if (!playing || !plan || (S.paced && !S.paced("song", now))) return; // ~60 a second on any display (colours.js)
     const c = ctx(); // stop if interrupted (a call, a suspended tab)
     if (c.state !== "running") return stop();
     // what is heard now left the graph an output latency ago
@@ -334,8 +359,8 @@
         document.querySelectorAll(".arr-section.playing").forEach((x) => x.classList.toggle("playing", x === th));
         th.classList.add("playing");
       }
-      ph.hidden = false; // empty, so silent to assistive tech; moved by translate only
-      ph.style.translate = `${(geo.x + loc.at * geo.per).toFixed(1)}px 0`;
+      ph.hidden = false; // empty, so silent to assistive tech
+      glide(ph, geo.x + loc.at * geo.per, t, e, loc);
     }
     // the open cell's pattern grid follows along (audio.js's --phase line,
     // written on the .playhead itself, never the inherited-by-every-cell .grid)
@@ -354,6 +379,7 @@
     for (const id of ["song-loop", "mix-loop"]) $(id)?.setAttribute("aria-pressed", String(!!loop));
     document.querySelectorAll(".arr-section").forEach((th) => th.classList.toggle("selected", th.dataset.sectionId === sel));
     if (playing) return;
+    run?.anim.cancel(); run = null;
     document.querySelectorAll(".song-playhead").forEach((ph) => { ph.hidden = true; });
     document.querySelectorAll(".arr-section.playing").forEach((x) => x.classList.remove("playing"));
     document.querySelector("#song-drawer .grid .playhead")?.style.removeProperty("--phase");
