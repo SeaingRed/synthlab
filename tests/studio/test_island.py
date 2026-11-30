@@ -233,8 +233,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # were at their budgets — 84;
     # arpgrid.js is the arp on the grid (its notes over the chord as handles,
     # the Chord | Arp switch, the pattern's strip under the roll): roll.js
-    # was at its budget, and the gestures are the arp's alone — 85
-    assert len(islands) == 85, [p.name for p in islands]
+    # was at its budget, and the gestures are the arp's alone — 85;
+    # locks.js is the lock lane (its field menu, its bars dragged, cleared
+    # and stepped): roll.js and audio.js were at their budgets — 86
+    assert len(islands) == 86, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -367,6 +369,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/letters.js",
         "/static/library.js",
         "/static/livefx.js",
+        "/static/locks.js",
         "/static/loopdeck.js",
         "/static/loopspanel.js",
         "/static/menu.js",

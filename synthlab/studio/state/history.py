@@ -223,6 +223,8 @@ class History:
         "note_nudge",
         # each note's own feel (a take as played): likewise
         "note_feel",
+        # parameter locks: likewise
+        "note_locks",
     )
 
     def pattern_snapshot(self) -> dict:
@@ -337,7 +339,10 @@ class History:
             return {k: copy.deepcopy(getattr(a, k)) for k in DRUM_LOOP_FIELDS}
         if lane == self.active_layer:
             out = {k: copy.deepcopy(getattr(a, k)) for k in NOTE_LANE}
-            return out | {"note_chance": dict(a.note_chance)}
+            return out | {
+                "note_chance": dict(a.note_chance),
+                "note_locks": copy.deepcopy(a.note_locks),
+            }
         lay = self.layers[lane]
         seq = lay.get("seq") or {}
         return {
@@ -350,6 +355,7 @@ class History:
             "note_nudge": dict(seq.get("note_nudge") or {}),
             "note_chance": dict(seq.get("note_chance") or {}),
             "note_feel": copy.deepcopy(seq.get("note_feel") or {}),
+            "note_locks": copy.deepcopy(seq.get("note_locks") or {}),
         }
 
     def _edit_state(self, e: dict) -> dict:
@@ -451,7 +457,8 @@ class History:
                 changes = {"beat": beat, "arr": {"bars": beat["bars"]}, "edited": True}
             else:
                 moved = any(
-                    now.get(k) != e["base"].get(k) for k in (*NOTE_LANE, "note_chance")
+                    now.get(k) != e["base"].get(k)
+                    for k in (*NOTE_LANE, "note_chance", "note_locks")
                 )
                 arr = self._written_lane(e, now)
                 changes = {"arr": arr, "edited": True} if moved else {"arr": arr}

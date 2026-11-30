@@ -483,6 +483,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/layer/solo"),
     (["POST"], "/fragment/library/load"),
     (["POST"], "/fragment/load"),
+    # the lock lane (routes/pattern.py `note_lock`)
+    (["POST"], "/fragment/locks"),
     (["POST"], "/fragment/macro/{index}"),
     (["POST"], "/fragment/macro/{index}/assign"),
     (["POST"], "/fragment/meter"),  # the loop's meter (meter.py)

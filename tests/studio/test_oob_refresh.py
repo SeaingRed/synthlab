@@ -845,6 +845,9 @@ CASES: list[Case] = [
         {"i": "1", "from": "A2", "to": "C3"},
         _grid_arp_pattern,
     ),
+    # the lock lane: a step's lock moves the loop (the default loop has a
+    # note on step 0)
+    C("/fragment/locks", "perform", {"step": "0", "field": "cutoff", "x": "0.3"}),
     C("/fragment/arp/slot", "editor", {"slot": "2", "action": "save"}),
     C(
         "/fragment/arp/slot",

@@ -249,7 +249,7 @@
       </span>
     </div>
   </div>
-  {{ note_grid(pitch_rows, total_steps, arrangement.cells, arrangement.slides, velocities, root_rows=root_rows, steps_per_bar=arrangement.steps_per_bar, cuts=arrangement.cuts, roll=roll, zoom="perform", span=grid_span, oct=grid_oct, bar_meter=arrangement.meter, chords=chord_lane, chance=arrangement.note_chance, nudge=arrangement.note_nudge, feel=arrangement.note_feel, arp=arp_view) }}
+  {{ note_grid(pitch_rows, total_steps, arrangement.cells, arrangement.slides, velocities, root_rows=root_rows, steps_per_bar=arrangement.steps_per_bar, cuts=arrangement.cuts, roll=roll, zoom="perform", span=grid_span, oct=grid_oct, bar_meter=arrangement.meter, chords=chord_lane, chance=arrangement.note_chance, nudge=arrangement.note_nudge, feel=arrangement.note_feel, arp=arp_view, locks=lock_view | default(none)) }}
   {#- the arp on the grid (Arp mode, arpgrid.js): the pattern's settings and
       a column a step under the roll — its on / rest and one of vel / gate /
       chance / repeats as a bar. No control is named: nothing here posts

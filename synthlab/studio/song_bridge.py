@@ -47,7 +47,14 @@ _NOTE_FIELDS = (
 # ... and what a pattern holds only when set (`schema` drops it at 0)
 # (timing inside a step and the chance lane too: a song pattern plays
 # exactly what its loop plays)
-_NOTE_OPTIONAL = ("strum", "note_nudge", "note_chance", "arp_pattern", "note_feel")
+_NOTE_OPTIONAL = (
+    "strum",
+    "note_nudge",
+    "note_chance",
+    "arp_pattern",
+    "note_feel",
+    "note_locks",
+)
 SONG_WIDE = ("bpm", "root", "scale_name", "swing", "drum_swing", "drum_humanize")
 KIT = ("drum_params", "drum_mix", "drum_samples")
 # a lane's own sequencing: velocities, slides, arp (state.LAYER_SEQ_KEYS)
@@ -398,6 +405,7 @@ def lane_render(seq: dict, cells, main_vel: dict | None, total: int) -> dict:
       only when it plays one (arp_mode "pattern").
     - `strum`: only when set, and never under an arp (one note a step).
     - `note_chance`: on the steps it reads, only when any.
+    - `note_locks`: likewise.
     - `note_feel`: each of its notes' own feel (on a note's start among its
       cells), only when any and never under an arp.
     """
@@ -444,6 +452,11 @@ def lane_render(seq: dict, cells, main_vel: dict | None, total: int) -> dict:
     chance = {str(x): chance[str(x)] for x in heard if str(x) in chance}
     if chance:
         out["note_chance"] = chance
+    # parameter locks: on the steps it reads (as its chance), absent when none
+    locks = seq.get("note_locks") or {}
+    locks = {str(x): locks[str(x)] for x in heard if str(x) in locks}
+    if locks:
+        out["note_locks"] = copy.deepcopy(locks)
     return out
 
 
@@ -461,6 +474,10 @@ def pattern_seq(pat: dict, spb: int) -> dict:
     for k, v in (pat.get("note_chance") or {}).items():
         for x in _regrid_steps([k], b, s, spb):
             chance.setdefault(str(x), v)
+    locks: dict = {}  # a lock stays on the first step its note starts on
+    for k, v in (pat.get("note_locks") or {}).items():
+        for x in _regrid_steps([k], b, s, spb)[:1]:
+            locks.setdefault(str(x), v)
     nudge = _regrid_nudge(pat, spb)
     feel = notefeel.regrid(
         pat.get("note_feel"), b, s, spb, pat.get("cells") or [], pat.get("cuts") or ()
@@ -478,6 +495,7 @@ def pattern_seq(pat: dict, spb: int) -> dict:
         **({"note_nudge": nudge} if nudge else {}),
         **({"note_chance": chance} if chance else {}),
         **({"note_feel": feel} if feel else {}),
+        **({"note_locks": locks} if locks else {}),
     }
 
 
@@ -874,6 +892,11 @@ def _lane_seq(pat: dict, spb: int, period: int, total: int, main_vel: dict) -> d
             if seq.get("note_feel")
             else {}
         ),
+        **(
+            {"note_locks": sm._tile_keys(seq["note_locks"], period, total)}
+            if seq.get("note_locks")
+            else {}
+        ),
     }
 
 
@@ -922,7 +945,7 @@ def to_loop(song: dict, p: dict) -> None:
         arr["slides"] = [
             x for _z, x in sm._tile([[0, x] for x in arr["slides"]], period, total)
         ]
-        for k in ("note_nudge", "note_chance"):  # absent when the lane has none
+        for k in ("note_nudge", "note_chance", "note_locks"):  # absent when none
             if arr.get(k):
                 arr[k] = sm._tile_keys(arr[k], period, total)
         if arr.get("note_feel"):

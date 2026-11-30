@@ -1,0 +1,112 @@
+"""Parameter locks (studio docs/loop-and-perform.md, "The lock lane"): a
+note lane's `Arrangement.note_locks`, step -> {Patch field: value}. A note
+starting on a locked step plays its lane's patch with those fields set,
+for its whole length and release (`arrange._lane_timeline` puts the step's
+locks on the note, `_timeline_notes` renders it so) — the lock rides the
+note, as an Elektron trig's does, never the time.
+
+What may be locked: every field a curve may draw (`curves.CURVABLE`) and
+the two envelopes' times and levels — a lock is one value a note, so a
+field the engine reads once a note (a release) is as good as one it reads
+per sample. Each held to its range: a curve's, else its Param's bounds.
+"""
+
+from __future__ import annotations
+
+import math
+
+from ..params import PARAMS
+from .curves import CURVABLE
+from .paramui import UI
+
+# the envelope fields a lock may set beside the curvable ones (scalars: one
+# value a note is all a lock is)
+ENV_FIELDS = (
+    "attack",
+    "decay",
+    "sustain",
+    "release",
+    "filter_attack",
+    "filter_decay",
+    "filter_sustain",
+    "filter_release",
+    "glide",
+)
+# the menu's first: what a lock is mostly for
+FIRST = ("cutoff", "resonance", "filter_env", "decay", "release", "drive")
+
+RANGES: dict[str, tuple[float, float]] = {
+    **CURVABLE,
+    **{k: tuple(PARAMS[k].bounds) for k in ENV_FIELDS},
+}
+FIELDS: tuple[str, ...] = (*FIRST, *(k for k in RANGES if k not in FIRST))
+
+
+def label(field: str) -> str:
+    return UI[field].label if field in UI else field
+
+
+def _log(field: str) -> bool:
+    lo, _hi = RANGES[field]
+    return PARAMS[field].kind == "log" and lo > 0
+
+
+def share(field: str, value: float) -> float:
+    """`value` as a 0..1 place in the field's range (log-tapered for a log
+    field: a cutoff's bar halfway is its middle octave)."""
+    lo, hi = RANGES[field]
+    if hi == lo:
+        return 0.0
+    if _log(field):
+        x = math.log(max(value, lo) / lo) / math.log(hi / lo)
+    else:
+        x = (value - lo) / (hi - lo)
+    return min(1.0, max(0.0, x))
+
+
+def value(field: str, x: float) -> float:
+    """The inverse of `share` (x clamped to 0..1)."""
+    lo, hi = RANGES[field]
+    x = min(1.0, max(0.0, float(x)))
+    return lo * (hi / lo) ** x if _log(field) else lo + x * (hi - lo)
+
+
+def said(field: str, v: float) -> str:
+    unit = UI[field].unit if field in UI else ""
+    text = f"{v:.0f}" if abs(v) >= 100 else f"{v:.2f}".rstrip("0").rstrip(".")
+    return f"{text} {unit}".strip()
+
+
+def set_lock(locks: dict, step: int, field: str, v: float | None) -> dict:
+    """`locks` with `field` on `step` set to `v` (None: that lock gone; a
+    step left with none is dropped)."""
+    out = {k: dict(s) for k, s in (locks or {}).items()}
+    at = dict(out.get(str(step)) or {})
+    if v is None:
+        at.pop(field, None)
+    else:
+        lo, hi = RANGES[field]
+        at[field] = min(hi, max(lo, float(v)))
+    if at:
+        out[str(step)] = at
+    else:
+        out.pop(str(step), None)
+    return out
+
+
+def view(arr) -> dict:
+    """The lock lane as the roll draws it: the fields (the locked ones
+    first, then `FIELDS`) and, per locked field, its steps' shares and
+    read-outs. An unlocked step plays the patch's value, which the lane
+    does not draw (the patch's panel shows it)."""
+    locks = getattr(arr, "note_locks", None) or {}
+    used: dict[str, dict] = {}
+    for step, fields in sorted(locks.items(), key=lambda kv: int(kv[0])):
+        for f, v in fields.items():
+            if f in RANGES:
+                used.setdefault(f, {})[step] = {
+                    "x": round(share(f, v), 4),
+                    "t": said(f, v),
+                }
+    order = [*used, *(f for f in FIELDS if f not in used)]
+    return {"fields": [(f, label(f)) for f in order], "used": used}

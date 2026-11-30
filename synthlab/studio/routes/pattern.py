@@ -23,7 +23,7 @@ from fastapi import Request, Response
 
 from ... import midifile
 from ...sequencer import SCALES, midi, name_of
-from .. import drumops, limits, midi_bridge, schema, songops
+from .. import drumops, limits, locks, midi_bridge, schema, songops
 from .. import meter as _meter
 from .. import patternops as po
 from .. import song_model as sm
@@ -73,6 +73,7 @@ def pattern_notes(request: Request, op: str, form: StrForm, svc: Svc) -> Respons
     lane = {k: getattr(a, k) for k in NOTE_LANE}
     # the working loop's chance lane moves with its notes (no pattern has one)
     lane["note_chance"] = a.note_chance
+    lane["note_locks"] = a.note_locks  # parameter locks: likewise
     now = None  # the roll's selection after the edit (roll.js follows it)
     try:
         if po.is_roll(op, form):
@@ -108,6 +109,49 @@ def pattern_notes(request: Request, op: str, form: StrForm, svc: Svc) -> Respons
         trig = json.loads(resp.headers.get("HX-Trigger") or "{}")
         resp.headers["HX-Trigger"] = json.dumps(trig | {"roll-sel": {"sel": now}})
     return with_toast(resp, note) if note else resp
+
+
+@router.post("/fragment/locks")
+@pattern_edit
+def note_lock(request: Request, form: StrForm, svc: Svc) -> Response:
+    """The lock lane (locks.py): steps' locks on one field — `step` (one,
+    or several comma-separated: a drag across the lane is one post),
+    `field` and `x` (a share of the field's range a step, `locks.value`),
+    or `clear=1` (those locks gone; with no `field`, every lock on the
+    steps). A lock needs a note on its step: refused, with a word, where
+    none sits. One pattern undo step; the loop renders again."""
+    s: StudioState = svc.state
+    a = s.arrangement
+    raw = str(form.get("step", "")).split(",")[: limits.MAX_GRID_STEPS]
+    field = form.get("field", "")
+    if not all(r.isdigit() and len(r) <= 6 for r in raw) or (
+        field and field not in locks.RANGES
+    ):
+        return Response(status_code=422)
+    steps = [int(r) for r in raw]
+    new = a.note_locks
+    if field and "clear" not in form:
+        try:
+            xs = [float(x) for x in str(form.get("x", "")).split(",")]
+        except ValueError:
+            return Response(status_code=422)
+        if len(xs) != len(steps) or not all(0.0 <= x <= 1.0 for x in xs):
+            return Response(status_code=422)
+        on = {int(c[1]) for c in a.cells}
+        if not set(steps) <= on:
+            return svc.toast("A lock sits on a note: draw one on that step first.")
+        for st, x in zip(steps, xs, strict=True):
+            new = locks.set_lock(new, st, field, locks.value(field, x))
+    else:
+        for st in steps:
+            if field:
+                new = locks.set_lock(new, st, field, None)
+            else:
+                new = {k: v for k, v in new.items() if k != str(st)}
+    if new == a.note_locks:
+        return Response(status_code=204)
+    s.arrangement = replace(a, note_locks=new)
+    return svc.do_render(request)
 
 
 def _track_tones(a, form: dict, rows: list[str]) -> list[str]:

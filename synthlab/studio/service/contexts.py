@@ -39,6 +39,7 @@ from .. import (
     labchops,
     labmake,
     limits,
+    locks,
     longaudio,
     meter,
     rollview,
@@ -690,6 +691,8 @@ class Contexts:
             ),
             # the grid arp's notes over the chord (Arp mode edits them)
             "arp_view": arrange.arp_view(a),
+            # the lock lane under the roll (locks.py)
+            "lock_view": locks.view(a),
             "chord_lane": self.loop_chord_lane(),
             "root_rows": {r for r in rows if r.rstrip("-0123456789") == tonic},
             "hidden_notes": sum(

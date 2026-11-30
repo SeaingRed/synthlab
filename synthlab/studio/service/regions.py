@@ -473,6 +473,7 @@ def _w_transport(svc: StudioService, view: str) -> str:
         a.slides,
         a.velocities,
         a.note_chance,  # the chance lane under the velocities
+        a.note_locks,  # the lock lane, likewise
         a.chords,  # the chord lane over the roll (its tones are in the marks)
         svc.loop_editing(),  # the saved loop the grid edits: its banner
     )

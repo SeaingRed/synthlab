@@ -7654,3 +7654,29 @@ html[data-arp-edit="arp"] .arp-strip { display: grid; }
   height: calc(var(--v, 0) * (100% - 4px)); background: var(--signal); }
 .arp-step.rest .arp-bar { opacity: 0.35; }
 .arp-step.lit .arp-bar, .arp-bar:focus-visible { border-color: var(--text); }
+
+/* ---------- 51. The lock lane (locks.js, `locks.view`) ----------
+   Perform's roll: a step's lock on one parameter, in the velocity lane's
+   PLACE as the chance lane (section 43): `html[data-roll-lane="lock"]`.
+   A bar is a lock (the hand's amber, a diamond cap: it is a value set, not
+   a level); a step with a note and no lock is an empty well with a dashed
+   floor — it plays the sound as it is. The label is the field's menu. */
+.grid.roll > .lockrow,
+html[data-roll-lane="lock"] .grid.roll[data-chance] > .velrow:not(.lockrow) { display: none; }
+html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
+.lock-lane { position: relative; height: 40px; background: var(--bg-inset); border: 1px solid var(--line);
+  border-radius: 4px; touch-action: none; cursor: ns-resize; }
+.lock-lane.idle { cursor: default; opacity: .45; }
+.lock-lane:not(.locked, .idle)::before { content: ""; position: absolute; inset: auto 3px 3px;
+  border-top: 1px dashed var(--line-ctl); }
+.lock-bar { position: absolute; inset: 0 24%; display: none; transform-origin: 50% 100%;
+  scale: 1 max(var(--v, 0), 0.06); border-radius: 2px 2px 0 0;
+  background: linear-gradient(to top, color-mix(in oklch, var(--accent), transparent 80%), color-mix(in oklch, var(--accent), transparent 25%));
+  box-shadow: inset 0 2px 0 var(--accent); }
+.lock-lane.locked .lock-bar { display: block; }
+.lock-lane.locked::after { content: "◆"; position: absolute; left: 50%; translate: -50% 0; top: -1px;
+  font-size: 7px; line-height: 1; color: var(--accent-text); pointer-events: none; }
+.lock-lane:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.rowlabel.lock-field { appearance: none; border: 0; padding: 0 2px; max-width: 100%; background: none;
+  font: inherit; font-size: var(--fs-xs); color: var(--accent-text); cursor: pointer;
+  text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }

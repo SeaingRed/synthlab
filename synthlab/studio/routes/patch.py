@@ -117,6 +117,8 @@ def _merge_arrangement(svc: StudioService, form: dict) -> Arrangement:
     keep["note_feel"] = schema.clean_feel(
         s.arrangement.note_feel, keep["cells"], keep["cuts"]
     )
+    # ... and a step's locks a note on its step (their own route sets them)
+    keep["note_locks"] = schema.clean_locks(s.arrangement.note_locks, keep["cells"])
     if "bpm" not in form:
         keep["bpm"] = s.arrangement.bpm
     if "bars" not in form and "steps" not in form:
@@ -180,6 +182,7 @@ def _grow(
         cuts=po.repeat_into(new.cuts, old, total, rows),
         velocities=po.repeat_lane(new.velocities, old, total),
         note_chance=po.repeat_lane(new.note_chance, old, total),
+        note_locks=po.repeat_lane(new.note_locks, old, total),
         slides=po.repeat_steps(new.slides, old, total),
     )
 

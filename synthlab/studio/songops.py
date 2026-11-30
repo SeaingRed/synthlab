@@ -181,7 +181,7 @@ def window(p: dict, phase: int, bars: int) -> dict:
             out[k] = p[k]
     # timing inside a step and the chance lane follow their steps (absent
     # when none: a window of a pattern without them gains no key)
-    for k in ("note_nudge", "note_chance"):
+    for k in ("note_nudge", "note_chance", "note_locks"):
         if moved := keyed(p.get(k) or {}):
             out[k] = moved
     # each note's own feel follows its start (a note the window cuts into
