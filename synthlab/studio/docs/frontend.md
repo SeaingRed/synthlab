@@ -1708,6 +1708,23 @@ playhead's — re-ran the `:has()` over the module's whole subtree (the
 note grid: ~2,400 elements). Mark such state with a data attribute
 (`data-h`, `data-drawer-h`).
 
+**What moves every frame moves on the compositor, never by a style
+write.** Any repaint, and any style change to a layer's transform — even a
+`translate` read from a custom property on a `will-change` element —
+re-layers the WHOLE page (Chrome's Layerize), and its cost grows with the
+page: the Song page's arranger made it 120 ms a second while a song played
+(43 % of the main thread; 21 % after). So: the Song playhead glides on a
+Web Animation from where it is to where it will be a moment ahead
+(song.js `glide`, restarted on drift or a new section; it still moves at
+the display's own rate); a meter's level seeks a paused animation of its
+cover (motion.js `meterPut` → `level`, read back by
+`synthlab.meterLevel`); a glow that pumps is a FIXED glow on a layer of its
+own whose `opacity` follows the level (the ▶ lamp's `::after`, the
+playhead's, the LED's, `#audio-led::after`) — never a `box-shadow`, a
+`clip-path` or a colour sized by it; a progress bar is a `scale` on a
+`will-change` element. A loop that draws asks for its frames through
+`synthlab.paced` (~60 a second on any display).
+
 **What it costs**: the page's frame cost while playing is measured
 (headless Chromium, 1920 × 1080, CDP `Performance.getMetrics` per frame
 over 5 s, and a trace with invalidation tracking). Two storms to avoid: a

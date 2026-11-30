@@ -169,8 +169,8 @@ def test_jam_by_mouse_launch_switch_scene_stop_capture_undo(studio, server):
     _wait(
         page,
         lambda: page.evaluate(
-            "() => parseFloat(document.querySelector('#jam-meter-t1')"
-            ".style.getPropertyValue('--level')) > 0"
+            "() => window.synthlab.meterLevel("
+            "document.querySelector('#jam-meter-t1')) > 0"
         ),
         "the row's meter",
     )
