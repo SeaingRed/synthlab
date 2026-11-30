@@ -21,8 +21,12 @@
   "use strict";
   const root = document.documentElement, S = () => window.synthlab || {};
   // its own source, queued (base.html #arp-post-from): the shared one drops a post while one is out
-  const post = (path, values) => S().post?.(path, values, { source: document.getElementById("arp-post-from") });
-  const keep = (v) => { try { return v === undefined ? localStorage.getItem("synthlab.arpEdit") : localStorage.setItem("synthlab.arpEdit", v); } catch { return null; } };
+  const send = (path, values) => S().post?.(path, values, { source: document.getElementById("arp-post-from") });
+  const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  const keep = (v) => store("synthlab.arpEdit", v);
+  // the mode the switch turned the grid arp from: Chord puts it back unless the arp was edited since
+  const from = (v) => store("synthlab.arpFrom", v);
+  const post = (path, values) => { from(null); return send(path, values); };
   const RANGE = { vel: [0, 1], gate: [0.05, 1], chance: [0, 1], rep: [1, 4] };
   let lane = "vel", drag = null, bar = null;
   const stepEl = (i) => document.querySelector(`.arp-step[data-i="${i}"]`);
@@ -63,7 +67,8 @@
     if (sw) {
       keep(sw.dataset.arpEdit); mode(sw.dataset.arpEdit);
       const sel = document.querySelector('#transport select[name="arp_mode"]');
-      if (sw.dataset.arpEdit === "arp" && sel && sel.value !== "pattern") post("/fragment/arp/pattern", { action: "grid" });
+      if (sw.dataset.arpEdit === "arp" && sel && sel.value !== "pattern") { send("/fragment/arp/pattern", { action: "grid" }); from(sel.value); }
+      else if (sw.dataset.arpEdit === "chord" && from()) { send("/fragment/arp/pattern", { action: "ungrid", to: from() }); from(null); }
       return;
     }
     const ln = e.target.closest?.("[data-arp-lane]");
@@ -80,6 +85,7 @@
   // the settings post on their own: the #transport form never sees them
   window.addEventListener("input", (e) => { if (e.target.closest?.(".arp-strip")) e.stopPropagation(); }, true);
   window.addEventListener("change", (e) => {
+    if (e.target.name === "arp_mode") from(null); // the mode set by hand: the switch no longer owns it
     const f = e.target.closest?.("[data-arp-set]");
     if (!f) return;
     e.stopPropagation();

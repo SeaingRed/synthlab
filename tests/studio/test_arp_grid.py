@@ -124,6 +124,28 @@ def test_the_step_route_sets_one_field(client):
     assert s.arrangement.arp_pattern == before
 
 
+def test_the_switch_says_it_turns_the_arp_on_and_chord_puts_it_back(client):
+    s = client.app.state.studio
+    s.arrangement = replace(TRIAD, arp_mode="up")
+    r = client.post("/fragment/arp/pattern", data={"action": "grid"}, headers=HX)
+    assert s.arrangement.arp_mode == "pattern"
+    assert "pattern" in r.headers.get("HX-Trigger", "") + r.text  # the toast says so
+    # back to the mode it came from; a mode outside the list is refused
+    client.post(
+        "/fragment/arp/pattern", data={"action": "ungrid", "to": "bogus"}, headers=HX
+    )
+    assert s.arrangement.arp_mode == "pattern"
+    client.post(
+        "/fragment/arp/pattern", data={"action": "ungrid", "to": "up"}, headers=HX
+    )
+    assert s.arrangement.arp_mode == "up"
+    # not on pattern (set by hand since): ungrid leaves it alone
+    client.post(
+        "/fragment/arp/pattern", data={"action": "ungrid", "to": "off"}, headers=HX
+    )
+    assert s.arrangement.arp_mode == "up"
+
+
 def test_the_roll_draws_the_hits_and_the_strip(client):
     s = _st(client)
     s.arrangement = replace(
