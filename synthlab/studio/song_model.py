@@ -1629,6 +1629,7 @@ class SectionParts:
             note_nudge=_crop_nudge(a.note_nudge, lo, hi, whole),
             note_chance=_crop_keys(a.note_chance, lo, hi),
             note_feel=feel,
+            note_locks=_crop_keys(a.note_locks, lo, hi),
         )
         c = f.cycle_bars
         return replace(
@@ -2021,6 +2022,8 @@ def _flat(
         note_chance=chance_tile(a.note_chance, main_p, cycle * s, lo, hi),
         # each note's own feel follows it (empty for a lane without)
         note_feel=notefeel.tile(a.note_feel, main_p, cycle * s, lo, hi),
+        # parameter locks follow their notes (empty for a lane without)
+        note_locks=_tile_keys(a.note_locks, main_p, cycle * s, lo, hi),
     )
     gate = (lo, hi) if where.get("main") else ()
     return replace(
@@ -2184,6 +2187,8 @@ def _tile_layer(lay: dict, period: int, total: int, block=None) -> dict:
         out["note_feel"] = notefeel.tile(lay["note_feel"], period, total, lo, hi)
     if lay.get("note_chance"):  # every pass rolls afresh (`chance_tile`)
         out["note_chance"] = chance_tile(lay["note_chance"], period, total, lo, hi)
+    if lay.get("note_locks"):
+        out["note_locks"] = _tile_keys(lay["note_locks"], period, total, lo, hi)
     mode = lay.get("arp_mode", "off")
     if mode != "off" and (
         pitches := _arp_pitches(lay.get("cells") or [], period, mode == "pattern")
@@ -2234,6 +2239,8 @@ def _crop_layer(
         out["note_nudge"] = _crop_nudge(lay["note_nudge"], lo, hi, whole)
     if lay.get("note_chance"):  # its values keep their pass: the roll holds
         out["note_chance"] = _crop_keys(lay["note_chance"], lo, hi)
+    if lay.get("note_locks"):
+        out["note_locks"] = _crop_keys(lay["note_locks"], lo, hi)
     if lay.get("arp"):
         pitches, start, *rest = lay["arp"]  # rest: the period, a block's gate
         out["arp"] = [pitches, start + lo, *rest]

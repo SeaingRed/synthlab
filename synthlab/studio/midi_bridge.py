@@ -143,7 +143,7 @@ def _lane_notes(events: list[tuple], offset: float) -> list[mf.Note]:
     """`note_schedule` events as notes, `offset` beats on. A pitch outside
     MIDI's 0..127 has no key and is left out."""
     out = []
-    for start, dur, pitch, vel, _slide in events:
+    for start, dur, pitch, vel, _slide, *_locks in events:
         number = midi_number(pitch)
         if 0 <= number <= 127:
             out.append(mf.Note(offset + start, dur * NOTE_GATE, number, _velocity(vel)))

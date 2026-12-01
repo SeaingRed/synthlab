@@ -1546,9 +1546,10 @@ style.css section 1 so every theme, night and day, has its own version:
   `transition-duration: 0s`, decaying over `--t-slow` as it comes up); a
   latched key stays sunk, a disabled one never moves. **A struck thing is a
   filament**: a pad (`--filament`: a bloom and an inner glow in the glow),
-  a piano key (the accent with the glow round it), a lit step the playhead
-  strikes (`.cell.now:checked`) flare at once and cool over ~0.5 s — the
-  decay is the transition back, so nothing runs while nothing is struck.
+  a piano key (the accent with the glow round it) flare at once and cool
+  over ~0.5 s — the decay is the transition back, so nothing runs while
+  nothing is struck. (The step grids' lit column is not a filament: it is
+  the playhead's glass, below.)
   **A value that moved** (a knob, a fader, a slider, a step — by hand, a
   dial, a CC: tweak.js sends the same `input`) leaves an afterglow:
   motion.js adds `.afterglow` and tweens `--after` 1 → 0 over 0.7 s (a
@@ -1612,8 +1613,23 @@ says**:
   were written for 60 Hz and are again. The song's player (song.js) and
   the jam (jam.js) keep every frame: they schedule audio there. **A CSS
   transition of a painted property** (a box-shadow, a background) runs at
-  the display's rate whatever the script does: the step LEDs' cooling
-  glow is `steps(8)` — 16 repaints a cell in its half second, not 120.
+  the display's rate whatever the script does; so does a RUNNING
+  animation, even a compositor-only one — the compositor draws every
+  refresh (200 a second measured) where the paced writes draw ~60.
+- **The step grids' playheads are paused animations** (grid.js): the line
+  (the playhead's `::before`) and the lit column (its `::after`, a step
+  wide, `steps(n)`: a glass over the step, brightest on the notes) are
+  WAAPI animations over one pass of the grid, kept paused and moved by
+  `currentTime` from the heard clock at the paced rate — no style write,
+  so no restyle, no page re-layerize and no repaint a frame. They were a
+  `--phase` written a frame (a re-layerize of the page each time) and a
+  `.now` class on each lit cell (a repaint of the page's layer each step):
+  on the owner's 2560 px Loops page, measured with Chrome's own trace,
+  painting fell from 18 to 1.4 ms a second, raster from 13 to 4, and the
+  frames drawn from ~95 to ~71 a second. The playhead sits above
+  everything in its grid (`z-index: 4`): whatever painted over a moving
+  layer is promoted to a layer of its own — every cell and arp note under
+  the line was, 75 layers where 47 do.
 - **A value a frame writes is written where it is read, rounded, and only
   when it moves.** Any style change in a frame costs a style pass and a
   re-layerize of the page's 60-90 layers, so a frame with no change in it

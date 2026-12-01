@@ -20,6 +20,7 @@ from fastapi.responses import HTMLResponse
 from ...sequencer import midi
 from .. import arppattern as ap
 from .. import schema
+from ..arrange import ARP_MODES
 from ..routing import StrForm, Svc, studio_router
 from ..state import StudioState
 from .pattern import with_toast
@@ -72,14 +73,26 @@ def arp_pattern(request: Request, form: StrForm, svc: Svc) -> Response:
     """The editor's change: the edited lane's pattern (`action=clear`: none
     again — the default plays where one is asked for; `action=grid`: the
     grid arp turned to it, the roll's Arp switch — the #transport form's own
-    post would not redraw the roll it came from)."""
+    post would not redraw the roll it came from, and it says so: it changes
+    what the loop plays; `action=ungrid&to=<mode>`: back to the mode it
+    turned from, the switch back to Chord with no arp edit between)."""
     s: StudioState = svc.state
     a = s.arrangement
     if form.get("action") == "grid":
         if a.arp_mode == "pattern":
             return HTMLResponse("")
         s.arrangement = replace(a, arp_mode="pattern")
-        return svc.do_render(request)
+        said = "Grid arp on (▦ pattern): Chord turns it back off."
+        if a.arp_mode != "off":
+            said = f"Grid arp {a.arp_mode} → ▦ pattern: Chord puts it back."
+        return with_toast(svc.do_render(request), said)
+    if form.get("action") == "ungrid":
+        to = form.get("to", "off")
+        if a.arp_mode != "pattern" or to not in ARP_MODES or to == "pattern":
+            return HTMLResponse("")
+        s.arrangement = replace(a, arp_mode=to)
+        said = "Grid arp off again." if to == "off" else f"Grid arp back to {to}."
+        return with_toast(svc.do_render(request), said)
     if form.get("action") == "clear":
         pat = {}
     else:

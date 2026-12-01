@@ -77,6 +77,8 @@ ARR_OPTIONAL = (
     # a note's own feel (notefeel.py: a take as played): absent while no
     # note has one
     "note_feel",
+    # parameter locks (locks.py): absent while no step has one
+    "note_locks",
 )
 # an optional field whose unset value is not falsy: the meter, unset at 4/4
 # (`meter.py`; a loop or a section in another meter, and a section's ramp,
@@ -116,6 +118,37 @@ def _feel_value(x) -> list:
     if v is None:
         raise Invalid("not a feel value")
     return v
+
+
+def _lock_set(x) -> dict:
+    """One step's locks: {field: value}, each held to its range
+    (`locks.RANGES`); a field outside it is dropped."""
+    from .locks import RANGES
+
+    if not isinstance(x, dict):
+        raise Invalid("not a lock set")
+    out = {}
+    for k, v in x.items():
+        if k not in RANGES or isinstance(v, bool):
+            continue
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if f == f:  # not NaN
+            lo, hi = RANGES[k]
+            out[k] = min(hi, max(lo, f))
+    if not out:
+        raise Invalid("an empty lock set")
+    return out
+
+
+def clean_locks(locks, cells) -> dict:
+    """A note lane's parameter locks (`Arrangement.note_locks`) as they are
+    kept: only on a step a note of `cells` starts on or sits on — the
+    nudge's rule — and never an empty set."""
+    on = {str(int(c[1])) for c in cells or ()}
+    return {str(k): dict(v) for k, v in (locks or {}).items() if str(k) in on and v}
 
 
 def clean_nudge(nudge, cells) -> dict:
@@ -968,6 +1001,13 @@ def nodes() -> SimpleNamespace:
         Num(-0.5, 0.5, example=0.25),
         max_len=limits.MAX_GRID_STEPS,
     )
+    # parameter locks (`Arrangement.note_locks`, locks.py): step -> {Patch
+    # field: value}; a set on no note's step is dropped by the posts below
+    note_locks = MapOf(
+        Leaf(_step_key, example="0"),
+        Leaf(_lock_set, dict, example={"cutoff": 2400.0}),
+        max_len=limits.MAX_GRID_STEPS,
+    )
     # a note's own feel (`Arrangement.note_feel`, notefeel.py): "<pitch>.
     # <step>" -> [start, end, share], each clamped; a key on no note's start
     # is dropped by the posts below (`clean_feel`)
@@ -1078,6 +1118,8 @@ def nodes() -> SimpleNamespace:
         "note_chance": note_chance,
         # a note's own feel: absent when unset (`ARR_OPTIONAL`)
         "note_feel": note_feel,
+        # parameter locks: absent when unset (`ARR_OPTIONAL`)
+        "note_locks": note_locks,
         "drums": ListOf(
             Tuple(drum_voice, step), max_len=limits.MAX_DRUM_CELLS, unique=tuple
         ),
@@ -1166,6 +1208,8 @@ def nodes() -> SimpleNamespace:
             out["note_nudge"] = clean_nudge(out["note_nudge"], out["cells"])
         if out.get("note_feel"):  # a note's feel needs its note's start
             out["note_feel"] = clean_feel(out["note_feel"], out["cells"], out["cuts"])
+        if out.get("note_locks"):  # a lock needs a note on its step
+            out["note_locks"] = clean_locks(out["note_locks"], out["cells"])
         _fit_steps(out, out.get("meter", _meter.DEFAULT))
         # 8 or 16 bars only while bars x steps fits the grid: past it, the
         # longest that does (a 1-4 bar grid always fits: nothing moves)
@@ -1211,7 +1255,14 @@ def nodes() -> SimpleNamespace:
         return out
 
     def seq_post(out: dict) -> dict:
-        for k in ("strum", "note_nudge", "note_chance", "arp_pattern", "note_feel"):
+        for k in (
+            "strum",
+            "note_nudge",
+            "note_chance",
+            "arp_pattern",
+            "note_feel",
+            "note_locks",
+        ):
             if not out.get(k):
                 out.pop(k, None)
         return out
@@ -1246,6 +1297,7 @@ def nodes() -> SimpleNamespace:
                         "note_chance": Opt(arr_fields["note_chance"]),
                         "arp_pattern": Opt(arr_fields["arp_pattern"]),
                         "note_feel": Opt(arr_fields["note_feel"]),
+                        "note_locks": Opt(arr_fields["note_locks"]),
                     },
                     post=lambda out, raw: seq_post(out),
                 )
@@ -1524,10 +1576,12 @@ def nodes() -> SimpleNamespace:
             out["note_feel"] = clean_feel(
                 out["note_feel"], out["cells"], out.get("cuts")
             )
+        if out.get("note_locks"):  # a lock needs a note on its step
+            out["note_locks"] = clean_locks(out["note_locks"], out["cells"])
         return _unset(
             out,
             *("gen", "fam", "var", "strum", "hits", "swing", "kit", "mics"),
-            *("note_nudge", "note_chance", "arp_pattern", "note_feel"),
+            *("note_nudge", "note_chance", "arp_pattern", "note_feel", "note_locks"),
         )
 
     def pattern_kind(kind: str, extra: dict[str, Node]) -> Node:
@@ -1585,6 +1639,8 @@ def nodes() -> SimpleNamespace:
             "note_feel": note_feel,
             # the arp pattern a loop's grid arp plays (absent when unset)
             "arp_pattern": arr_fields["arp_pattern"],
+            # parameter locks (absent when unset)
+            "note_locks": note_locks,
         },
     )
     song_pattern = Tagged("kind", {"drums": pattern_drums, "notes": pattern_notes})

@@ -37,9 +37,18 @@
   };
 
   // ---- playheads + step LEDs ------------------------------------------------
-  // Grids are cached per settle: each with its playhead, its bar count and
-  // its cells by column. The song drawer's grid runs on the song's clock
-  // (song.js), so it is left alone.
+  // Each grid maps the loop's phase onto its OWN length. The line (the
+  // playhead's ::before) and the lit column (its ::after, a step wide,
+  // `steps(n)`) are PAUSED animations moved by `currentTime` from the heard
+  // clock (`lineTime`), ~60 times a second (`paced`): no style write, so no
+  // restyle, no layer rebuild and no repaint a frame (a --phase written a
+  // frame rebuilt the page's layers; a class a lit cell repainted the page
+  // — together ~20-50 % of a core in Chrome's GPU process on a 2560 px
+  // Loops page). Never RUNNING animations: on a 240 Hz screen a running one
+  // has the compositor draw every refresh, 200 a second, where this draws
+  // at most 60 (frontend.md, "The energy"). Grids are cached per settle.
+  // The song drawer's grid runs on the song's clock (song.js), so it is
+  // left alone.
   // the tempo input is found with the grids, once a settle: a search a frame
   // walked the whole page (37 ms a second on Synths, where there is none)
   let grids = null, raf = 0, tempo = null;
@@ -47,21 +56,24 @@
   function scan() {
     tempo = document.querySelector("#perform-transport [name=bpm], #drum-transport [name=bpm]");
     grids = [...document.querySelectorAll(".grid")].filter((g) => !g.closest("#song-drawer")).map((g) => {
-      const cols = [];
-      for (const row of g.querySelectorAll(".gridrow:not(.sliderow)")) {
-        row.querySelectorAll(".cell").forEach((c, i) => (cols[i] ??= []).push(c));
-      }
-      return { g, head: g.querySelector(".playhead"), bars: Number(g.dataset.bars) || 0, cols, lit: -1 };
+      const row = g.querySelector(".gridrow:not(.sliderow)"), cells = row ? [...row.querySelectorAll(".cell")] : [];
+      return { g, head: g.querySelector(".playhead"), bars: Number(g.dataset.bars) || 0, n: cells.length, c0: cells[0], c1: cells[1], tick: 0 };
     });
   }
-  // only the hits light (a handful a step): the whole column was ~60 cells
-  // restyled a step, ~550 a second on a 4-bar loop; the playhead marks it
-  function light(x, step) {
-    if (step === x.lit) return;
-    for (const c of x.on || []) c.classList.remove("now");
-    x.on = (x.cols[step] || []).filter((c) => c.checked);
-    for (const c of x.on) c.classList.add("now");
-    x.lit = step;
+  // the line and the column over one pass of the grid (`ms` long), paused
+  function build(x, ms) {
+    const h = x.head, w = h.clientWidth, r0 = x.c0?.getBoundingClientRect(), hr = h.getBoundingClientRect();
+    const pitch = x.c1 && r0 ? x.c1.getBoundingClientRect().left - r0.left : w / Math.max(1, x.n);
+    for (const a of [x.line, x.led]) a?.cancel();
+    x.line = h.animate({ translate: ["0px", `${w}px`] }, { duration: ms, fill: "both", pseudoElement: "::before" });
+    x.led = null;
+    if (!calm() && x.n) {
+      h.style.setProperty("--led-x", `${(r0 ? r0.left - hr.left : 0).toFixed(1)}px`); // once a build, never a frame
+      h.style.setProperty("--led-w", `${(r0?.width || pitch).toFixed(1)}px`);
+      x.led = h.animate({ translate: ["0px", `${x.n * pitch}px`] }, { duration: ms, fill: "both", easing: `steps(${x.n}, end)`, pseudoElement: "::after" });
+    }
+    for (const a of [x.line, x.led]) a?.pause();
+    x.ms = ms; x.w = w; x.calm = calm();
   }
   function tick(now) {
     raf = 0;
@@ -70,21 +82,24 @@
     raf = requestAnimationFrame(tick);
     if (document.hidden || !s.paced?.("grid", now)) return; // ~60 a second on any display (colours.js)
     if (!grids) scan();
-    if (!grids.length) return;
     const dur = s.loopDuration(), t = (s.lineTime?.() ?? s.getCtx().currentTime) - s.loopStart(); // as heard, + the line offset
     const loopBars = bpm() ? Math.max(1, Math.round((dur * bpm()) / (60 * (s.barBeats?.() || 4)))) : 0; // the meter's bar, not 4/4's
     for (const x of grids) {
+      if (!x.head) continue;
       // the loop's position in bars, folded onto this grid's own length
+      const ms = dur * (x.bars && loopBars ? x.bars / loopBars : 1) * 1000;
       const own = x.bars && loopBars ? ((((t / dur) % 1) * loopBars) % x.bars) / x.bars : (t / dur) % 1;
-      if (!(own >= 0)) continue;
-      x.head?.style.setProperty("--phase", own.toFixed(4));
+      if (!(own >= 0) || !(ms > 0)) continue;
       // set once while it runs, never per frame: its module's lit edge (style.css 39)
       if (!x.running) x.running = !!x.g.toggleAttribute("data-running", true);
-      if (!calm()) light(x, Math.floor(own * x.cols.length));
+      if (!x.line || Math.abs(x.ms - ms) > 1 || x.calm !== calm() || (!(x.tick++ % 30) && x.w !== x.head.clientWidth)) build(x, ms);
+      const at = Math.min(own * ms, ms - 0.01);
+      x.line.currentTime = at;
+      if (x.led) x.led.currentTime = at;
     }
   }
   function rest() {
-    for (const x of grids || []) { x.head?.style.removeProperty("--phase"); light(x, -1); x.running = x.g.toggleAttribute("data-running", false); }
+    for (const x of grids || []) { x.line?.cancel(); x.led?.cancel(); x.line = x.led = null; x.running = x.g.toggleAttribute("data-running", false); }
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
   document.addEventListener("htmx:after:settle", () => { rest(); grids = null; wake(); });

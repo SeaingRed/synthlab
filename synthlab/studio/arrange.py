@@ -632,18 +632,21 @@ def _timeline_notes(
     jobs: dict = {}
     placed: list = []
     strike = Strikes(patch)  # a zone map's round robin (0 for any other)
-    for start, dur_beats, pitch, vel, slide in (
+    for start, dur_beats, pitch, vel, slide, *lk in (
         timeline if ordered else sorted(timeline)
     ):
         dur = _secs(song, start, dur_beats)
-        span = note_span(dur, patch)
+        locked = _locked(patch, lk)  # its step's locks: for the whole note
+        span = note_span(dur, locked)
         note_n = n_samples(span, SR)
         start_sample = song.beats_to_samples(start)
+        held = dict(lk[0]) if lk else {}
         tweaks = {
             param: _curve_slice(full_arr, start_sample, note_n)
             for param, full_arr in curve_arrays.items()
+            if param not in held  # a lock wins over a curve on its field
         }
-        p = patch.tweak(**tweaks) if tweaks else patch
+        p = locked.tweak(**tweaks) if tweaks else locked
         if slide and prev is not None and p.glide <= 0:
             p = p.tweak(glide=0.06)  # a slide must audibly glide
         from_pitch = prev if slide else None
@@ -654,6 +657,7 @@ def _timeline_notes(
             if tweaks
             # under a ramp a beat's length depends on where it is
             else (pitch, dur if ramped else dur_beats, vel, from_pitch, p.glide, rr)
+            + (tuple(lk) if lk else ())
         )
         if key not in jobs:
             jobs[key] = partial(
@@ -691,28 +695,32 @@ def _mono_timeline(
         c = song.clock
         events = [
             (c.at(s), c.span(s, d), c.span(s, d) * NOTE_GATE, pitch, bool(slide))
-            for s, d, pitch, _vel, slide in items
+            for s, d, pitch, _vel, slide, *_lk in items
         ]
     else:
         bs = song.beat_seconds
         events = [
             (start * bs, dur * bs, dur * bs * NOTE_GATE, pitch, bool(slide))
-            for start, dur, pitch, _vel, slide in items
+            for start, dur, pitch, _vel, slide, *_lk in items
         ]
     lines = mono_lines(events, patch, lead)
     jobs: dict = {}
     placed: list = []
     strike = Strikes(patch)  # each line one strike of its first key
     for k, ln in enumerate(lines):
-        start, _dur, pitch, vel, _slide = items[ln.first]
+        start, _dur, pitch, vel, _slide, *lk = items[ln.first]
         rr = strike(pitch)
-        span = note_span(ln.dur, patch)
+        locked = _locked(patch, lk)  # the line's first note's step locks
+        span = note_span(ln.dur, locked)
         n = n_samples(span, SR)
         at = song.beats_to_samples(start)
+        held = dict(lk[0]) if lk else {}
         tweaks = {
-            param: _curve_slice(full, at, n) for param, full in curve_arrays.items()
+            param: _curve_slice(full, at, n)
+            for param, full in curve_arrays.items()
+            if param not in held
         }
-        p = patch.tweak(**tweaks) if tweaks else patch
+        p = locked.tweak(**tweaks) if tweaks else locked
         if ln.slide and p.glide <= 0:
             p = p.tweak(glide=0.06)  # a slide must audibly glide
         # the cut in samples between the two starts, as the keys hear it
@@ -734,6 +742,7 @@ def _mono_timeline(
                 cut,
                 rr,
             )
+            + (tuple(lk) if lk else ())
         )
         if key not in jobs:
             jobs[key] = (
@@ -805,9 +814,30 @@ def _uses_timeline(
         or bool(arr.strum)
         or bool(nudge_of(arr))
         or bool(notefeel.of(arr))
+        or bool(locks_of(arr))
         or mono
         or ramp
     )
+
+
+def locks_of(arr) -> dict:
+    """The lane's parameter locks (`Arrangement.note_locks`: step ->
+    {Patch field: value}), {} when none."""
+    return getattr(arr, "note_locks", None) or {}
+
+
+def _lock_ev(ev: tuple, locks: dict, step: int) -> tuple:
+    """A timeline note with its step's locks as a 6th element — a sorted
+    tuple of (field, value), so the tuples still sort — when the step
+    (the grid step it starts on) has any; else the 5-tuple as it was, so
+    a lane without locks renders as it always did."""
+    lk = locks.get(str(step)) if locks else None
+    return (*ev[:5], tuple(sorted(lk.items()))) if lk else ev
+
+
+def _locked(patch: Patch, lk) -> Patch:
+    """`patch` with a note's locks set (`_lock_ev`'s 6th element)."""
+    return patch.tweak(**dict(lk[0])) if lk and lk[0] else patch
 
 
 def nudge_of(arr) -> dict:
@@ -879,6 +909,7 @@ def _lane_timeline(
     notes its roll says (`note_plays`): under an arp, step by step."""
     timeline: list[tuple] = []
     chance = getattr(arr, "note_chance", None)
+    locks = locks_of(arr)  # a note's step locks ride as a 6th element
     if arr.arp_mode == "pattern":
         if arppattern.of(arr).get("held"):  # the keys held: a take's arp
             return _held_timeline(by_pitch, arr, step_beats, breaks)
@@ -897,7 +928,8 @@ def _lane_timeline(
             pitch = seq[phase % len(seq)]
             if chance and not note_plays(chance, s_i, (midi(pitch),)):
                 continue
-            timeline.append((s_i * step_beats + shift, dur, pitch, vel, False))
+            ev = (s_i * step_beats + shift, dur, pitch, vel, False)
+            timeline.append(_lock_ev(ev, locks, s_i))
         return timeline
     by_pitch = _chanced(by_pitch, arr, breaks)
     slide_steps = set(arr.slides)
@@ -931,7 +963,8 @@ def _lane_timeline(
                 at = start * step_beats + shift + n
             if at < 0.0:  # before the loop's first beat: its last (a circle)
                 at += loop_beats
-            timeline.append((at, dur, pitch, vel, start in slide_steps))
+            ev = (at, dur, pitch, vel, start in slide_steps)
+            timeline.append(_lock_ev(ev, locks, start))
     if gap := strum_beats(arr):
         return _strummed(timeline, gap, step_beats / 8)
     return timeline
@@ -964,6 +997,7 @@ def _pattern_timeline(
     `vel`; the grid's chance lane rolls there too, after the step's own."""
     out: list[tuple] = []
     chance = getattr(arr, "note_chance", None)
+    locks = locks_of(arr)
     for _i, base, rate, g, hits in _pattern_walk(by_pitch, arr, step_beats, arp):
         vel = arr.velocities.get(str(g), 0.9)
         for off, m, scale, gate in hits:
@@ -971,7 +1005,7 @@ def _pattern_timeline(
                 continue
             at = base + off * rate
             dur = gate / NOTE_GATE * rate
-            out.append((at, dur, name_of(m), vel * scale, False))
+            out.append(_lock_ev((at, dur, name_of(m), vel * scale, False), locks, g))
     return out
 
 
@@ -1132,6 +1166,7 @@ def _held_timeline(
     swing = float(pat.get("swing", arr.swing))
     key = arppattern.key_of(arr.root, arr.scale_name)
     plain = pat["held"] == "plain"
+    locks = locks_of(arr)
     # the runs: the stretches some key is down
     runs: list[list[float]] = []
     for at, end, _m, _v in notes:
@@ -1176,11 +1211,11 @@ def _held_timeline(
             hits = arppattern.step(run, [x[2] for x in held], pat, key)
             vel = max(held, key=lambda x: x[0])[3]  # the newest note's
             shift = swing * rate if j % 2 else 0.0
+            g = int(b / step_beats + 1e-9)  # the grid step it falls on
             for off, m, scale, gate in hits:
                 at = b + shift + off * rate
-                out.append(
-                    (at, gate / NOTE_GATE * rate, name_of(m), vel * scale, False)
-                )
+                ev = (at, gate / NOTE_GATE * rate, name_of(m), vel * scale, False)
+                out.append(_lock_ev(ev, locks, g))
     return out
 
 
@@ -1273,6 +1308,9 @@ def follow_layer(
         out["note_chance"] = dict(arr.note_chance)
     else:
         out.pop("note_chance", None)
+    # its own sound: the main lane's locks set the main lane's patch, not
+    # the follower's (a layer's locks are its own slot's)
+    out.pop("note_locks", None)
     if breaks:
         out["breaks"] = sorted(breaks)
     if arp and arp[0]:
@@ -1288,7 +1326,7 @@ def layer_arrangement(arr: Arrangement, lay: dict) -> Arrangement:
     layer's own sequencing. A layer dict carries `velocities` only when
     they differ from the main lane's (`song_bridge.lane_render`; without
     them it plays the main lane's), and `slides`/`arp_mode`/`arp_octaves`/
-    `arp_pattern`/`strum`/`note_chance`/`note_feel` only when set — never
+    `arp_pattern`/`strum`/`note_chance`/`note_feel`/`note_locks` only when set — never
     the main lane's."""
     vel = lay.get("velocities")
     return replace(
@@ -1303,6 +1341,7 @@ def layer_arrangement(arr: Arrangement, lay: dict) -> Arrangement:
         note_chance=dict(lay.get("note_chance") or {}),
         arp_pattern=dict(lay.get("arp_pattern") or {}),
         note_feel=dict(lay.get("note_feel") or {}),
+        note_locks=dict(lay.get("note_locks") or {}),
     )
 
 

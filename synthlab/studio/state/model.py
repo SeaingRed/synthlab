@@ -131,6 +131,7 @@ RESET_SCOPES: dict[str, tuple[str, tuple[str, ...]]] = {
             "arr.note_nudge",
             "arr.note_feel",
             "arr.note_chance",
+            "arr.note_locks",
             "arr.chords",
             # Perform's launcher (its rows of slots; absent when unset, as
             # the optional arrangement fields are: `scopes.OPTIONAL`)
@@ -294,6 +295,12 @@ class Arrangement:
     # plays as it always did. ABSENT when unset wherever an arrangement is
     # written down, as the ones above
     note_feel: dict[str, list] = field(default_factory=dict, metadata=_lane("cell"))
+    # parameter locks (the lock lane): step -> {Patch field: value} — a
+    # note starting on the step plays its lane's patch with these set, for
+    # its whole length (`arrange._lane_timeline`; `locks.py`). Sits on the
+    # START step, as a velocity. ABSENT when unset wherever an arrangement
+    # is written down, as the ones above
+    note_locks: dict[str, dict] = field(default_factory=dict, metadata=_lane("cell"))
 
     @classmethod
     def from_dict(cls, d: dict) -> Arrangement:
@@ -619,6 +626,7 @@ LAYER_SEQ_OPTIONAL: tuple[str, ...] = (
     "note_nudge",
     "arp_pattern",  # the arp pattern, {} when not there
     "note_feel",  # a note's own feel (notefeel.py), {} when not there
+    "note_locks",  # parameter locks (locks.py), {} when not there
 )
 
 
@@ -638,6 +646,7 @@ def seq_changes(seq: dict) -> dict:
     out["note_nudge"] = dict(seq.get("note_nudge") or {})
     out["note_feel"] = copy.deepcopy(seq.get("note_feel") or {})
     out["arp_pattern"] = copy.deepcopy(seq.get("arp_pattern") or {})
+    out["note_locks"] = copy.deepcopy(seq.get("note_locks") or {})
     return out
 
 
@@ -664,6 +673,12 @@ def loop_window(lane: dict, bars: int) -> dict:
         **(
             {"note_chance": sm._tile_keys(lane["note_chance"] or {}, period, total)}
             if "note_chance" in lane
+            else {}
+        ),
+        # parameter locks, as velocities (a lane state carries them, {} when none)
+        **(
+            {"note_locks": sm._tile_keys(lane["note_locks"] or {}, period, total)}
+            if "note_locks" in lane
             else {}
         ),
         # a loop's own grid arp (a take of "the keys I held"), when it has one
@@ -719,6 +734,17 @@ def regrid_lane(lane: dict, to: int) -> dict:
                 }
             }
             if lane.get("note_chance")
+            else {}
+        ),
+        **(
+            {
+                "note_locks": {
+                    str(s): v
+                    for k, v in lane["note_locks"].items()
+                    for s in starts(k)[:1]
+                }
+            }
+            if "note_locks" in lane
             else {}
         ),
     }
@@ -809,6 +835,7 @@ def materialise(lay: dict, arr: Arrangement) -> dict:
         **({"strum": arr.strum} if arr.strum else {}),
         **({"note_nudge": dict(arr.note_nudge)} if arr.note_nudge else {}),
         **({"note_chance": dict(arr.note_chance)} if arr.note_chance else {}),
+        **({"note_locks": copy.deepcopy(arr.note_locks)} if arr.note_locks else {}),
         **(
             {"note_feel": copy.deepcopy(plain["note_feel"])}
             if plain.get("note_feel")

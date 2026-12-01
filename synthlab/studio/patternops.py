@@ -402,18 +402,18 @@ def notes_tool(
             "velocities": remap_lane(lane["velocities"], total, fn),
             "slides": remap_steps(lane["slides"], total, fn),
         }
-        if "note_chance" in lane:
-            out["note_chance"] = remap_lane(lane["note_chance"], total, fn)
+        for k in ("note_chance", "note_locks"):
+            if k in lane:
+                out[k] = remap_lane(lane[k], total, fn)
         if op == "reverse" and not arp_on:
             moved = reversed_starts(cells, cuts, total, rows)
             out |= {
                 "velocities": reverse_note_lane(lane["velocities"], total, moved),
                 "slides": reverse_note_steps(lane["slides"], total, moved),
             }
-            if "note_chance" in lane:
-                out["note_chance"] = reverse_note_lane(
-                    lane["note_chance"], total, moved
-                )
+            for k in ("note_chance", "note_locks"):
+                if k in lane:
+                    out[k] = reverse_note_lane(lane[k], total, moved)
     elif op == "duplicate":
         if not can_duplicate(bars, choices):
             raise ToolRefused(
@@ -426,8 +426,9 @@ def notes_tool(
             "velocities": duplicate_lane(lane["velocities"], total),
             "slides": duplicate_steps(lane["slides"], total),
         }
-        if "note_chance" in lane:
-            out["note_chance"] = duplicate_lane(lane["note_chance"], total)
+        for k in ("note_chance", "note_locks"):
+            if k in lane:
+                out[k] = duplicate_lane(lane[k], total)
     elif op == "clear":
         out |= {
             "cells": clear(cells, total, rows),
@@ -435,8 +436,9 @@ def notes_tool(
             "velocities": reset_lane(lane["velocities"], total),
             "slides": [x for x in lane["slides"] if not 0 <= int(x) < total],
         }
-        if "note_chance" in lane:
-            out["note_chance"] = reset_lane(lane["note_chance"], total)
+        for k in ("note_chance", "note_locks"):
+            if k in lane:
+                out[k] = reset_lane(lane[k], total)
     elif op in ("up", "down", "oct_up", "oct_down"):
         by = octave if op.startswith("oct") else 1
         by = by if op.endswith("up") else -by
@@ -655,15 +657,23 @@ def _write(lane: dict, total: int, rows, stay, moved, origin=()) -> dict:
     # a step's chance (the working loop's chance lane) travels as its velocity
     was_chance = lane.get("note_chance") or {}
     chance = dict(was_chance)
+    was_locks = lane.get("note_locks") or {}  # parameter locks: likewise
+    locks = dict(was_locks)
     for s in set(origin) - starts:
         vel.pop(str(s), None)
         nudge.pop(str(s), None)
         chance.pop(str(s), None)
+        locks.pop(str(s), None)
         slides.discard(s)
     for _row, a, _b, frm, *_feel in moved:
         if frm is None or not 0 <= a < total:
             continue
-        for was, now in ((was_vel, vel), (was_nudge, nudge), (was_chance, chance)):
+        for was, now in (
+            (was_vel, vel),
+            (was_nudge, nudge),
+            (was_chance, chance),
+            (was_locks, locks),
+        ):
             if str(frm) in was:
                 now[str(a)] = was[str(frm)]
             else:
@@ -701,6 +711,11 @@ def _write(lane: dict, total: int, rows, stay, moved, origin=()) -> dict:
         ),
         **({"note_chance": chance} if "note_chance" in lane else {}),
         **({"note_feel": felt} if "note_feel" in lane else {}),
+        **(
+            {"note_locks": schema.clean_locks(locks, cells)}
+            if "note_locks" in lane
+            else {}
+        ),
     }
 
 

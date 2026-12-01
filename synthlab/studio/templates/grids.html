@@ -23,7 +23,7 @@
    macros roll_tools is made of (roll_switch, roll_op, roll_stamp_opts,
    roll_rows, roll_ghosts, roll_zoom). #}
 
-{% macro note_grid(pitch_rows, total_steps, cells, slides, velocities, root_rows=(), steps_per_bar=0, cuts=(), roll=none, zoom="perform", span=0, oct=0, bar_meter="4/4", chords=none, chance=none, nudge=none, feel=none, arp=none) -%}
+{% macro note_grid(pitch_rows, total_steps, cells, slides, velocities, root_rows=(), steps_per_bar=0, cuts=(), roll=none, zoom="perform", span=0, oct=0, bar_meter="4/4", chords=none, chance=none, nudge=none, feel=none, arp=none, locks=none) -%}
 {#- another meter's bar (meter.py): its beats and its groups' heads, from
     `meter.accents`; 4/4 marks every fourth step, as it always did -#}
 {%- set acc = meter.grid_accents(bar_meter, steps_per_bar) if steps_per_bar else none -%}
@@ -96,11 +96,37 @@
         PageDown / PageUp in a lane), so the roll's rows lose no height.
         Its fields always post. A step at 100 % is not stored. -#}
     <div class="velrow chancerow" data-lane="p" role="group" aria-label="chance row" title="Chance: the odds that the notes starting on a step play. Each pass of the loop rolls afresh; a re-render, the Song and the MIDI file play the same rolls. 100 % always plays">
+      {% if locks is not none -%}
+      <button type="button" class="rowlabel lane-flip" data-roll-lane="lock" tabindex="-1" aria-label="show the lock lane" title="chance — press (or PageDown in the lane) for the lock lane{% if locks.used %}: {{ locks.used | length }} parameter{{ 's' if locks.used | length != 1 }} locked{% endif %}">chance{% if locks.used %}<small>◆</small>{% endif %}</button>
+      {%- else -%}
       <button type="button" class="rowlabel lane-flip" data-roll-lane="" tabindex="-1" aria-label="show the velocity lane" title="chance — press (or PageUp in the lane) for the velocities">chance</button>
+      {%- endif %}
       {%- set starts = cells | map(attribute=1) | list %}
       {% for step in range(total_steps) -%}
       {%- set p = chance.get(step|string, 1) -%}
       <div class="vel-lane{% if step not in starts %} idle{% endif %}" data-step="{{ step }}" role="slider" tabindex="-1" aria-label="chance step {{ step + 1 }}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="{{ p }}"><div class="vel-bar" style="--v: {{ p|round(3) }}"></div><input type="hidden" name="nchance.{{ step }}" value="{{ p }}"></div>
+      {%- endfor %}
+    </div>
+    {% endif %}
+    {% if locks is not none %}
+    {#- the lock lane (Perform's working loop, locks.py): a step's lock on
+        one parameter — a note starting there plays the lane's sound with
+        it set, for the whole note. The field menu is the row's label (its
+        first item flips back to the velocities); a bar is a lock, a step
+        with a note and no bar plays the sound as it is. locks.js draws the
+        chosen field's bars from `data-locks` and posts each change on its
+        own (`/fragment/locks`): nothing here is named, so the grid's form
+        never carries it. In the velocity lane's PLACE, as the chance's. -#}
+    <div class="velrow lockrow" data-lane="lock" role="group" aria-label="lock row" data-locks="{{ locks.used | tojson | forceescape }}" title="Lock: a step's own value of one parameter — a note starting there plays with it, the whole note. Drag a bar; Delete or a double-click clears it">
+      <select class="rowlabel lock-field" aria-label="the locked parameter" title="the parameter this lane locks — or back to the velocities">
+        <option value="">vel</option>
+        {% for f, label in locks.fields -%}
+        <option value="{{ f }}"{% if loop.first %} selected{% endif %}>{{ label }}{% if f in locks.used %} ◆{% endif %}</option>
+        {% endfor -%}
+      </select>
+      {%- set starts = cells | map(attribute=1) | list %}
+      {% for step in range(total_steps) -%}
+      <div class="lock-lane{% if step not in starts %} idle{% endif %}" data-step="{{ step }}" role="slider" tabindex="-1" aria-label="lock step {{ step + 1 }}" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div>
       {%- endfor %}
     </div>
     {% endif %}

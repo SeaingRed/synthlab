@@ -214,6 +214,7 @@ class RenderInputs:
             arr_d["cells"], arr_d["velocities"], arr_d["slides"] = [], {}, []
             arr_d.pop("note_chance", None)  # the note grid's, as its velocities
             arr_d.pop("note_feel", None)
+            arr_d.pop("note_locks", None)
         if "synth" not in parts or self.arr.arp_mode != "pattern":
             # the arp pattern is heard only from the grid arp's "pattern"
             # mode: one kept for the keys arp alone re-keys nothing
@@ -811,6 +812,8 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 # absent when no step has a chance: every stem
                 # key from before the chance lane holds
                 **({"note_chance": arr.note_chance} if arr.note_chance else {}),
+                # parameter locks: absent when none (no older key moves)
+                **({"note_locks": arr.note_locks} if arr.note_locks else {}),
                 "curves": inp.curves or {},
                 **_timing(arr),
                 **({"breaks": sorted(breaks)} if breaks else {}),

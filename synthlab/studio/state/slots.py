@@ -319,7 +319,7 @@ class Slots:
         if lane == self.active_layer:
             own = {
                 k: copy.deepcopy(fields.get(k) or {})
-                for k in ("note_nudge", "note_feel")
+                for k in ("note_nudge", "note_feel", "note_locks")
             }
             own |= {k: copy.deepcopy(fields[k]) for k in NOTE_LANE[2:] if k not in own}
             own |= _arp_fields(fields, self.arrangement.arp_pattern)
@@ -336,6 +336,9 @@ class Slots:
             seq["note_feel"] = copy.deepcopy(fields["note_feel"])
         seq.pop("note_chance", None)
         seq |= {"note_chance": chance} if chance else {}
+        seq.pop("note_locks", None)  # parameter locks: the fields' own
+        if fields.get("note_locks"):
+            seq["note_locks"] = copy.deepcopy(fields["note_locks"])
         arp = _arp_fields(fields, seq.get("arp_pattern"))
         seq |= arp
         if not arp.get("arp_pattern", True):
@@ -368,6 +371,7 @@ class Slots:
                     "note_nudge": po.repeat_lane(f.get("note_nudge") or {}, was, total),
                     "note_feel": notefeel.repeat(f.get("note_feel") or {}, was, total),
                     "note_chance": po.repeat_lane(f["note_chance"], was, total),
+                    "note_locks": po.repeat_lane(f.get("note_locks") or {}, was, total),
                 }
             self._put_lane(lane, f)
         self.arrangement = replace(self.arrangement, bars=bars, steps_per_bar=spb)

@@ -507,7 +507,9 @@ inside keeps its tail (section chunks rely on it). The transport shows
 
 **grid.js** (island 15): per-grid playheads — each grid maps the loop's
 phase onto its own `data-bars` (audio.js writes only the loopbar's;
-the song drawer's grid stays song.js's) — and step LEDs (`.cell.now`,
+the song drawer's grid stays song.js's) — and the step LEDs (a lit
+column, the playhead's `::after`; both are paused animations moved from
+the clock: frontend.md, "The energy");
 **every clock on the loop reads heard time and the meter's bar**: the
 playheads, the deck's "bar n / N" and the launcher's rings take
 `synthlab.lineTime()` — heard time plus the **line offset** (the deck's
@@ -518,9 +520,6 @@ delay the browser reports; never a take's cut, which stays on
 outputs) and a bar is `barBeats() x 60 / bpm` (a 4/4 bar, 240 / bpm,
 counted a 4-bar 3/4 loop as 3 bars and swept the playhead over three
 quarters of the grid; `tests/browser/test_meter.py`);
-on the hits under the playhead alone: lighting the whole column
-restyled ~60 cells a step, ~550 a second on a 4-bar loop, and the
-playhead already marks it);
 playable row labels (a pitch through `window.synthlab.piano`, a drum
 through its `.hit-pad`'s URL); a lone right-click erases (a right-drag
 erases in audio.js's stroke: `paintVal` false for button 2, the pen's
@@ -868,7 +867,8 @@ with the focus in the grid. **The playhead is exact at every zoom**: the
 grid is one column as wide as the pattern
 (`grid-template-columns: minmax(max-content, 1fr)`) and the playhead is
 placed in it and across every row (its inline `grid-row`), so its
-`100cqw` track is the pattern, not the pane; the step LEDs are classes.
+`100cqw` track is the pattern, not the pane, and grid.js's paused animations
+measure the track and the step pitch from the cells themselves.
 
 ### The keyboard
 
@@ -1130,7 +1130,12 @@ per-hit exceptions are not built.
   [data-arp-edit]`): Chord is the grid as always, the hits drawn but inert;
   Arp dims the chord, takes the pointer off its cells and makes the hits
   the handles — and turns the grid arp to "▦ pattern" when it is not (the
-  default pattern is the "up" arp note for note).
+  default pattern is the "up" arp note for note), **and says so** (a toast:
+  it changes what the loop plays). The mode it turned from is kept (per
+  browser, `synthlab.arpFrom`): **back to Chord puts it back**
+  (`/fragment/arp/pattern` `action=ungrid&to=<mode>`) unless the arp was
+  edited since or the mode set by hand — so a look at the arp never leaves
+  a loop arpeggiated.
 - **A hit's gestures** (Arp): drag up / down — its step's `tr` moved by the
   tones of the key between the two rows (`POST /fragment/arp/step` with
   `from` / `to`; `arppattern.degree`); drag its end — the step's gate,
@@ -1147,6 +1152,48 @@ per-hit exceptions are not built.
   (`/fragment/arp/pattern`, which keeps what it is not sent) itself.
 - The transport region watches `arp_pattern`, so the hits follow every
   edit. `tests/studio/test_arp_grid.py`.
+
+### The lock lane
+
+**A parameter lock** (Elektron's p-lock, `locks.py`): a step's own value
+of one parameter. `Arrangement.note_locks`, `{step: {field: value}}`, the
+edited lane's (a layer slot keeps its own in its `seq`:
+`LAYER_SEQ_OPTIONAL`).
+
+- **What it plays**: a note STARTING on a locked step plays its lane's
+  patch with the step's fields set — for its whole length and release (the
+  lock rides the note, never the time: a release lock sets how long it
+  rings). An arp note takes the lock of the grid step it falls on; a mono
+  line its first note's. A lock wins over a drawn curve on its field. A
+  locked lane takes the timeline path (`_uses_timeline`); `_lane_timeline`
+  puts the step's locks on a note as a 6th element (`_lock_ev`: a sorted
+  tuple, so the tuples still sort; a note with none stays a 5-tuple), and
+  `_timeline_notes` / `_mono_timeline` render it with `_locked`. A
+  follower never takes the main lane's (its own sound). The MIDI file has
+  the notes, the live keys the patch: neither plays a lock.
+- **What may be locked** (`locks.RANGES`): every curvable field and the
+  two envelopes' times and levels, and the glide — a lock is one value a
+  note, so a field the engine reads once a note is as good as a curve's.
+  Each held to its range (the schema's `_lock_set`).
+- **On the roll**: a row "lock" in the velocity lane's place, as the chance
+  lane (`html[data-roll-lane="lock"]`; the chance row's label flips to it,
+  the lock row's label is its field menu, whose first item, "vel", flips
+  back; PageUp in it to the chance lane). locks.js draws the chosen field's
+  bars from the row's `data-locks` (`locks.view`: shares of the range, log
+  for a cutoff), a drag across the lane sets each step it crosses in ONE
+  post, a double-click or Delete clears, ↑ ↓ step 5 %. `POST
+  /fragment/locks` (`step`, one or comma-separated; `field`; `x` a share a
+  step, or `clear=1`): a step with no note is refused with a word. Nothing
+  in the row is named (the grid's form never carries it).
+- **Absent means absent** (`schema.ARR_OPTIONAL`): no key, file, slot or
+  pattern gains the field while no step has a lock, and the audio is the
+  old one to the sample — no `RENDER_REV`.
+- **Moves with its notes**: as the chance lane — the pattern tools, the
+  roll's move / copy, ×2, a longer grid, a pattern undo step, a saved
+  loop, the launcher's windows and regrids, the Song's patterns and
+  chunks; a note drawn off drops its lock (`schema.clean_locks`).
+
+`tests/studio/test_note_locks.py`.
 
 ### The lane heads (Perform)
 

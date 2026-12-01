@@ -161,7 +161,11 @@ def test_a_three_four_loops_playhead_and_bar_count_follow_its_bar(studio):
           window.__ph = 0;
           const h = document.querySelector('.grid .playhead');
           const f = () => {
-            const v = parseFloat(h.style.getPropertyValue('--phase')) || 0;
+            // the line is a paused animation over one pass (grid.js)
+            const a = h.getAnimations({ subtree: true })
+              .find((x) => x.effect?.pseudoElement === '::before');
+            const d = a?.effect.getTiming().duration || 1;
+            const v = a ? (a.currentTime % d) / d : 0;
             window.__ph = Math.max(window.__ph, v);
             requestAnimationFrame(f);
           };

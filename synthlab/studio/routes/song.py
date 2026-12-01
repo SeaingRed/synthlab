@@ -1400,6 +1400,7 @@ def _notes_grid(song: dict, p: dict, form: dict) -> None:
         },
         # each note's own feel stays on the notes still starting where it is
         note_feel=schema.clean_feel(p.get("note_feel"), p["cells"], p.get("cuts")),
+        note_locks=schema.clean_locks(p.get("note_locks"), p["cells"]),
     )
 
 
@@ -1531,6 +1532,7 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
                 for k in NOTE_LANE
             }
             lane["note_chance"] = dict(p.get("note_chance") or {})
+            lane["note_locks"] = dict(p.get("note_locks") or {})
             if p.get("note_feel"):  # each note's own feel travels with it
                 lane["note_feel"] = dict(p["note_feel"])
             # the window the drawer shows this pattern at (a roll edit
@@ -1556,7 +1558,8 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
                     arp_on=p.get("arp_mode", "off") != "off",
                 )
             optional = {
-                k: lane.pop(k, None) for k in ("note_nudge", "note_chance", "note_feel")
+                k: lane.pop(k, None)
+                for k in ("note_nudge", "note_chance", "note_feel", "note_locks")
             }
             p.update(lane)
             _set_optional(
@@ -1566,6 +1569,7 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
                 note_feel=schema.clean_feel(
                     optional["note_feel"], p["cells"], p.get("cuts")
                 ),
+                note_locks=schema.clean_locks(optional["note_locks"], p["cells"]),
             )
         except po.ToolRefused as err:
             raise sm.SongError(str(err)) from None

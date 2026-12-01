@@ -51,6 +51,7 @@ the session, and the one Loops list is `looplib.py`'s.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import re
@@ -632,6 +633,7 @@ def save(
         # the chance lane only when a step has one (`schema.ARR_OPTIONAL`)
         "arr": {k: full[k] for k in SAVED}
         | ({"note_chance": full["note_chance"]} if full["note_chance"] else {})
+        | ({"note_locks": full["note_locks"]} if full["note_locks"] else {})
         # its grid arp only when it plays one (a take of "the keys I held")
         | {k: full[k] for k in ARP_FIELDS if arr.arp_mode != "off" and full[k]},
         "sound": {k: v for k, v in (sound or {}).items() if k != "format"} or None,
@@ -712,6 +714,7 @@ def load(data_dir: Path, name: str) -> dict | None:
         # (and its chance lane, {} when it has none: absent from the file)
         "lane": {k: arr.get(k, {}) for k in NOTE_LANE}  # (note_nudge: absent unset)
         | {"note_chance": dict(arr.get("note_chance") or {})}
+        | {"note_locks": copy.deepcopy(arr.get("note_locks") or {})}
         # its grid arp, when it plays one (absent otherwise: the lane's own stays)
         | arp_of(arr),
         "key": {k: arr[k] for k in KEY},

@@ -105,7 +105,7 @@ body { line-height: 1.35; }
 :is(.gridrow, .velrow) { gap: 2px; }
 .cell { height: 17px; border-radius: 2px; }
 .sliderow .cell { height: 10px; }
-.vel-lane { height: 26px; border-radius: 2px; }
+:is(.vel-lane, .lock-lane) { height: 26px; border-radius: 2px; }
 .rowbtn { width: 20px; height: 18px; border-radius: 2px; font-size: 10px; }
 .drum-grid-8 :is(.gridrow, .velrow) {
   grid-template-columns: 112px repeat(var(--steps, 16), minmax(var(--step-min), var(--step-max, 1fr))); }
