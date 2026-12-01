@@ -250,9 +250,13 @@ def test_roll_mouse_draws_lengthens_moves_copies_and_deletes(studio, server):
     sync(page, server)
     more(page, '#transport [hx-post$="/notes/remove"]')
     wait(page, lambda: notes(server) == [("E2", 6, 9)], "the copy deleted")
-    # a right click erases a step in any tool (grid.js)
+    # a right click erases a step in any tool (grid.js) — on the grid the
+    # delete's redraw drew (a click on the one it replaces is lost)
+    sync(page, server)
     page.click(cell("E2", 8), button="right")
-    wait(page, lambda: notes(server) == [("E2", 6, 8)], "the erased step")
+    wait(
+        page, lambda: notes(server) == [("E2", 6, 8)], "the erased step", server=server
+    )
     # every gesture above was one pattern-undo step: Ctrl+Z walks them back
     # (draw, lengthen, shorten, move, copy, delete, erase: seven)
     wait(page, lambda: undo_steps(server) == 7, "seven undo steps")

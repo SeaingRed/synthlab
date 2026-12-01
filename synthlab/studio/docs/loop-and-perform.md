@@ -507,7 +507,9 @@ inside keeps its tail (section chunks rely on it). The transport shows
 
 **grid.js** (island 15): per-grid playheads — each grid maps the loop's
 phase onto its own `data-bars` (audio.js writes only the loopbar's;
-the song drawer's grid stays song.js's) — and step LEDs (`.cell.now`,
+the song drawer's grid stays song.js's) — and the step LEDs (a lit
+column, the playhead's `::after`; both are paused animations moved from
+the clock: frontend.md, "The energy");
 **every clock on the loop reads heard time and the meter's bar**: the
 playheads, the deck's "bar n / N" and the launcher's rings take
 `synthlab.lineTime()` — heard time plus the **line offset** (the deck's
@@ -518,9 +520,6 @@ delay the browser reports; never a take's cut, which stays on
 outputs) and a bar is `barBeats() x 60 / bpm` (a 4/4 bar, 240 / bpm,
 counted a 4-bar 3/4 loop as 3 bars and swept the playhead over three
 quarters of the grid; `tests/browser/test_meter.py`);
-on the hits under the playhead alone: lighting the whole column
-restyled ~60 cells a step, ~550 a second on a 4-bar loop, and the
-playhead already marks it);
 playable row labels (a pitch through `window.synthlab.piano`, a drum
 through its `.hit-pad`'s URL); a lone right-click erases (a right-drag
 erases in audio.js's stroke: `paintVal` false for button 2, the pen's
@@ -868,7 +867,8 @@ with the focus in the grid. **The playhead is exact at every zoom**: the
 grid is one column as wide as the pattern
 (`grid-template-columns: minmax(max-content, 1fr)`) and the playhead is
 placed in it and across every row (its inline `grid-row`), so its
-`100cqw` track is the pattern, not the pane; the step LEDs are classes.
+`100cqw` track is the pattern, not the pane, and grid.js's paused animations
+measure the track and the step pitch from the cells themselves.
 
 ### The keyboard
 

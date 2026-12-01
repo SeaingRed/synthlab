@@ -1420,17 +1420,30 @@ html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey.down::afte
    28px coarse) so 32 steps x 4 bars stays reachable on a phone. */
 .grid { display: grid; gap: 3px; user-select: none; overflow-x: auto; min-width: 0;
   --step-min: 20px; position: relative; }
-/* Loop playhead: audio.js writes --phase (0..1) on the .playhead itself
-   while the loop runs — never on the .grid, where an inherited custom
-   property restyled every step cell per frame; the line moves with
-   translate inside a container-unit track, so a frame costs one compositor
-   transform — no layout, no paint. */
-.grid .playhead { position: absolute; top: 0; bottom: 0; left: 47px; right: 0;
+/* Loop playhead. On the Loops and Drums pages grid.js runs it as two
+   compositor animations while the loop plays (`.grid[data-running]`): the
+   line (::before) slides across one pass of the grid, the lit column
+   (::after, one step wide from --led-x / --led-w) steps along it — no
+   style write, layer rebuild or repaint a frame. The Song drawer's grid
+   writes --phase (0..1) on the .playhead itself (song.js / songedit.js):
+   the line moves with translate inside a container-unit track. */
+/* above everything in the grid (z-index 4: over the cells, the arp's
+   notes and the sticky velocity row): whatever painted OVER a moving layer
+   would be promoted to a layer of its own — every lit cell and arp note
+   under the line was one, 75 layers on Loops where 47 do */
+.grid .playhead { position: absolute; top: 0; bottom: 0; left: 47px; right: 0; z-index: 4;
   pointer-events: none; container-type: inline-size; display: none; }
-.grid .playhead[style*="--phase"] { display: block; }
-.grid .playhead::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 2px;
+.grid .playhead[style*="--phase"], .grid[data-running] > .playhead { display: block; }
+.grid .playhead::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; z-index: 1;
   border-radius: 1px; background: var(--signal); box-shadow: 0 0 8px var(--signal);
   translate: calc(var(--phase) * 100cqw); will-change: translate; }
+/* the step LEDs: the column under the playhead lights, the way a channel
+   rack walks its steps — a translucent glass over the step, brightest on
+   the notes it passes; stepped whole steps by grid.js's animation */
+.grid[data-running] > .playhead::after { content: ""; position: absolute; top: 0; bottom: 0;
+  left: var(--led-x, 0px); width: var(--led-w, 0px); border-radius: 2px;
+  background: linear-gradient(to bottom, oklch(from var(--signal) l c h / 0.16), oklch(from var(--signal) l c h / 0.07));
+  box-shadow: inset 0 0 0 1px oklch(from var(--signal) l c h / 0.35); will-change: translate; }
 html[data-motion="calm"] .grid .playhead { display: none !important; }
 .gridrow, .velrow { display: grid;
   grid-template-columns: 44px repeat(var(--steps, 16), minmax(var(--step-min), var(--step-max, 1fr))); gap: 3px; }
@@ -1553,20 +1566,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
 .grid:not(.drum-grid-8) .gridrow:not(.sliderow) .cell[value="cut"]:checked {
   border-top-left-radius: 4px; border-bottom-left-radius: 4px; box-shadow: none !important; /* over the compact join */
   border-left: 3px solid color-mix(in oklch, var(--accent), var(--white) 45%); }
-/* the step LEDs (grid.js): the column under the playhead lights, the way a
-   channel rack walks its steps; a lit cell that plays flashes brighter */
-.cell.now { outline: 1px solid color-mix(in oklch, var(--signal), transparent 35%); outline-offset: -1px; }
-/* a lit step the playhead strikes flares like a filament
-   in the theme's glow and cools after it passes: its glow is the one
-   transition, and only on a lit step (a handful a column), so a step
-   painted by hand still lands at once. It cools in 8 steps: a box-shadow
-   repaints its cell on every display frame it moves (240 a second on a
-   240 Hz screen, ~25 cells cooling at once on a busy loop); stepped, 16
-   (frontend.md, "Motion: full or calm") */
-.cell:checked:not(.now) { transition: box-shadow .5s steps(8, end); }
-.cell.now:checked { background: color-mix(in oklch, var(--accent), var(--white) 30%);
-  box-shadow: 0 0 12px 1px oklch(from var(--glow) l c h / calc(0.7 * var(--a-halo))), 0 0 10px -3px var(--accent); }
-html[data-motion="calm"] .cell.now { outline: none; }
+
 
 /* ---------- 9. Toasts ---------- */
 /* A toast says what happened in the colour of what it is (audio.js
