@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fixed: the FX racks' leads could stop redrawing after a busy
+  session**, with `Cannot read properties of null (reading 'isConnected')`
+  repeating in the console: a module a swap had just removed still
+  reported one resize, queued a rack that was not there, and the throw
+  left it queued for every frame after. Removed modules are no longer
+  queued, and the queue is emptied before drawing.
 - **A take with the keys arp lands on the grid it was played on**: the
   note grid has triplets — 1/8T and 1/16T (12 and 24 steps a bar in 4/4;
   9 and 18 in 3/4; none in 6/8, 7/8 or 12/8, whose eighths already are
