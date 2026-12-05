@@ -102,8 +102,11 @@ def test_the_fields_are_appended_hand_made_and_out_of_older_keys():
     from synthlab.studio.render import KEY_ADDED_FIELDS, keyed_patch
 
     names = list(PARAMS)
-    # appended as one run at the end of the registry
-    assert names[-len(SPECTRAL_FIELDS) :] == SPECTRAL_FIELDS
+    # appended as one run, in order (the playing feel's run was appended
+    # after it)
+    at = names.index(SPECTRAL_FIELDS[0])
+    assert names[at : at + len(SPECTRAL_FIELDS)] == SPECTRAL_FIELDS
+    assert names[at + len(SPECTRAL_FIELDS)] == "vel_tone"
     for name in SPECTRAL_FIELDS:
         assert PARAMS[name].gene is None and PARAMS[name].nogene
         assert KEY_ADDED_FIELDS[name] == getattr(Patch(), name)

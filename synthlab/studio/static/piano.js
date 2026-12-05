@@ -39,7 +39,9 @@
 // voice that does not sound (its holds still the key, pedal and latch), a
 // note it plays is due at a context time (`at`), and its chord sounds as
 // it is held when the arp goes off (`sound`, `arpHeld`, `arpOff`).
-// Budget: <= 730 code lines.
+// 730 -> 745: the typing keys' velocity (`typedVel`, the dock's #kbd-vel and
+// #kbd-human, kept per browser), which chords.js / letters.js / columns.js read too.
+// Budget: <= 745 code lines.
 
 (() => {
   "use strict";
@@ -130,6 +132,22 @@
   // Pen pressure -> velocity. A mouse reports exactly 0.5, which is "no
   // pressure info", not "half pressure" — those play at full velocity.
   const velOf = (e) => (e.pressure > 0 && e.pressure !== 0.5 ? Math.min(1, 0.25 + e.pressure) : 1);
+  // The typing keys' velocity (the dock's #kbd-vel, kept per browser; #kbd-human:
+  // each typed note up to 0.08 either side). Every typed note reads it; MIDI and the pen keep their own.
+  const typedVel = () => {
+    const v = Number(localStorage.getItem("synthlab.kbdVel")) || 1;
+    return localStorage.getItem("synthlab.kbdHuman") === "1" ? Math.min(1, Math.max(0.1, v + (Math.random() * 2 - 1) * 0.08)) : v;
+  };
+  window.synthlab.typedVel = typedVel; // chords.js, letters.js, columns.js
+  const velPick = document.getElementById("kbd-vel"), humanBtn = document.getElementById("kbd-human");
+  if (velPick) velPick.value = localStorage.getItem("synthlab.kbdVel") || "1";
+  humanBtn?.setAttribute("aria-pressed", String(localStorage.getItem("synthlab.kbdHuman") === "1"));
+  velPick?.addEventListener("change", () => localStorage.setItem("synthlab.kbdVel", velPick.value));
+  humanBtn?.addEventListener("click", () => {
+    const on = humanBtn.getAttribute("aria-pressed") !== "true";
+    humanBtn.setAttribute("aria-pressed", String(on));
+    localStorage.setItem("synthlab.kbdHuman", on ? "1" : "0");
+  });
 
   function pitchOf(noteIndex, octOffset = 0) {
     return `${NOTE_NAMES[noteIndex]}${octave + octOffset}`;
@@ -273,6 +291,7 @@
     pedal = false;
     document.documentElement.toggleAttribute("data-pedal", false);
     dropAll("pedal");
+    window.synthlab.pedalRes?.("shift", false); // the strings' resonance falls (pedalres.js)
   }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Shift" || e.repeat || !typing(e)) return;
@@ -280,6 +299,7 @@
     if (pedal) return;
     pedal = true;
     document.documentElement.toggleAttribute("data-pedal", true);
+    window.synthlab.pedalRes?.("shift", true);
   }, true);
   document.addEventListener("keyup", (e) => { if (e.key === "Shift" && e.code !== "ShiftRight") pedalUp(); }, true);
   document.addEventListener("click", (e) => { if (e.target.closest?.("#latch-btn")) latchTap(); }); // the dock's latch: a tap of Right Shift
@@ -481,7 +501,7 @@
     const el = e.target.closest?.(".pkey");
     if (!el || e.repeat || !ACT_KEY.test(e.key)) return;
     e.preventDefault();
-    noteOn(`focus:${el.dataset.note}:${el.dataset.rel}`, el, 1);
+    noteOn(`focus:${el.dataset.note}:${el.dataset.rel}`, el, typedVel());
   });
   // (focusout: focus moved on mid-press, so the keyup lands somewhere else)
   const focusOff = (e) => {
@@ -506,7 +526,7 @@
     if (key === "x") { setOctave(octave + 1); return; }
     if (!(key in KEYMAP)) return;
     const n = KEYMAP[key] % 12, rel = Math.floor(KEYMAP[key] / 12);
-    noteOn(`kbd:${e.code || key}`, keyEl(n, rel) || ghostKey(n, rel), 1);
+    noteOn(`kbd:${e.code || key}`, keyEl(n, rel) || ghostKey(n, rel), typedVel());
   }, true);
   // released by physical key: AltGr/Option pressed mid-hold changes e.key, and the note hung
   document.addEventListener("keyup", (e) => noteOff(`kbd:${e.code || e.key.toLowerCase()}`), true);

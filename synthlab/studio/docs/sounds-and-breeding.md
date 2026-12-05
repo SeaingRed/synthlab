@@ -472,6 +472,17 @@ tremolo depth, the organs', reeds' and poly keys' vibrato, the pianos'
 cutoff (the harpsichord's tremolo), the filterless bell keys' FM
 brightness, the clavs' filter envelope. Nobody has listened yet.
 
+
+**The keys shelf plays with feel** (`recipes_keys.feel`, applied by
+`recipes._with_knobs`; `tests/studio/test_keys_macros.py`): each of the
+28 sounds takes its family's playing feel (`docs/engine.md`, "Playing
+feel") and pedal resonance — the pianos darken, slow, vary and ring the
+most; the tine and reed pianos a little less; the clavs and the
+harpsichord click as their jack comes off; the bells barely darken and
+never ring; the organs never darken or slow (a drawbar has no velocity)
+and keep a faint key click; the reeds a soft valve. A hard first strike
+is the sound as made, but for its key noise.
+
 ## Breeding
 
 **Breeding** (`explore/breed.py`, `explore/probe.py`,

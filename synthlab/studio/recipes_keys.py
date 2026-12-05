@@ -17,7 +17,15 @@ The mod wheel is one route in slot 1 (`WHEEL`, by family): the tine and
 reed pianos' tremolo, the organs' and the reeds' vibrato, the pianos' cutoff
 (the harpsichord's tremolo: its cutoff sits at the route's ceiling), the
 bell keys with no filter their FM brightness, the clavs' filter envelope.
-At wheel 0 a route adds nothing, so the sound at rest is the sound."""
+At wheel 0 a route adds nothing, so the sound at rest is the sound.
+
+The playing feel (`feel`, by family; docs/engine.md, "Playing feel"): how
+far a soft strike darkens and slows, how much a repeat varies, the key's
+noise coming up and the strings the pedal lets ring. The pianos respond
+most and resonate most; the tine and reed pianos a little less; the clavs
+and the harpsichord answer with their jack's click; the bells barely
+darken and never resonate; the organs never darken or slow (a drawbar
+has no velocity) and keep a faint key click; the reeds a soft valve."""
 
 from __future__ import annotations
 
@@ -267,6 +275,50 @@ KNOBS: dict[str, tuple[list[tuple], str]] = {
         "vibrato_depth",
     ),
 }
+
+# the playing feel by family: (vel_tone, vel_attack, strike_var, rel_noise,
+# rel_noise_tone, pedal_res)
+_FAMILY = {
+    "piano": (0.6, 0.15, 0.35, 0.3, 0.45, 0.4),
+    "ep": (0.5, 0.2, 0.3, 0.25, 0.3, 0.25),
+    "clav": (0.55, 0.0, 0.3, 0.35, 0.6, 0.0),
+    "harpsichord": (0.15, 0.0, 0.3, 0.4, 0.65, 0.0),
+    "bell": (0.4, 0.0, 0.25, 0.1, 0.7, 0.0),
+    "organ": (0.0, 0.0, 0.1, 0.12, 0.75, 0.0),
+    "reed": (0.0, 0.0, 0.15, 0.08, 0.3, 0.0),
+    "synth": (0.4, 0.2, 0.2, 0.0, 0.4, 0.0),
+}
+_FAMILY_OF = {
+    **dict.fromkeys(
+        ["Felt Piano Keys", "Electric Grand", "Upright Piano", "Honky-Tonk Piano"],
+        "piano",
+    ),
+    **dict.fromkeys(
+        ["Tine EP", "Reed EP", "FM Bell EP", "Soft Tine EP", "Stage Tine EP"]
+        + ["Phased Tine EP", "Amp Reed EP", "Dusty Keys"],
+        "ep",
+    ),
+    **dict.fromkeys(["Funk Clav", "Wah Clav"], "clav"),
+    "Harpsichord": "harpsichord",
+    **dict.fromkeys(["Music Box", "Celesta", "Toy Piano"], "bell"),
+    **dict.fromkeys(
+        ["House Organ", "Drawbar Organ", "Rotary Organ", "Jazz Organ"]
+        + ["Gospel Organ", "Church Organ", "Combo Organ"],
+        "organ",
+    ),
+    **dict.fromkeys(["Harmonium", "Musette Accordion"], "reed"),
+    "Poly Keys": "synth",
+}
+_FEEL_FIELDS = (
+    "vel_tone", "vel_attack", "strike_var", "rel_noise", "rel_noise_tone", "pedal_res"
+)  # fmt: skip
+
+
+def feel(name: str) -> dict:
+    """A keys sound's playing-feel fields (its family's), or {}."""
+    fam = _FAMILY_OF.get(name)
+    return dict(zip(_FEEL_FIELDS, _FAMILY[fam], strict=True)) if fam else {}
+
 
 # how far the wheel moves its target, a fraction of the target's route span
 WHEEL_AMOUNT = {

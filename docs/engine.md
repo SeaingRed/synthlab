@@ -523,6 +523,32 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   amount, as hard sync, fm4 and drift all are on their switches:
   `tests/test_osc_sync_fm4_drift.py` fails a render of any patch that leaves them
   off yet reaches their code).
+- **Playing feel** (`synthlab/feel.py`, Patch `vel_tone`, `vel_attack`,
+  `strike_var`, `rel_noise`, `rel_noise_tone`; `tests/test_feel.py`): a
+  keys sound's response to how it is played, every touch known at note-on
+  (the causal contract holds). `vel_tone`: softer is darker — `cutoff` and
+  `filter2_cutoff` x 2^(-4 vel_tone (1 - v)), `fm_index` and
+  `fm4_level2..4` x (1 - vel_tone (1 - v)). `vel_attack`: softer is slower
+  — `attack` x (1 + 3 vel_attack (1 - v)). `strike_var`: strike k > 0 of
+  a key draws three `hash_u` values from crc32("strike:<key>") — up to 8
+  cents, 1.5 dB and a quarter octave of cutoff, x strike_var; the level
+  rides the amp gain, before the drive. The strike is the round robin's
+  count (`sampler.Strikes`, now for a `strike_var` patch too: a count,
+  never a random draw). `rel_noise`: from the gate, `hash_u` noise from
+  crc32("release:<key>") through one RBJ band-pass at 200 x 2^(4 tone) Hz
+  (Q 1.2) under a 15 ms decay, 60 ms long, at rel_noise x 0.25 x sqrt(v),
+  cut where the note's buffer ends. **Full velocity and the first strike
+  are the sound as made** (`at_note` hands the patch back), so typing at
+  velocity 1, the `/note` keys and a loop's full steps render exactly as
+  before; the release noise is the one touch that plays at velocity 1. All
+  five are `nogene`, appended, `KEY_ADDED_FIELDS` at their defaults: no
+  `RENDER_REV` bump. **Live**: `EXACT` on both engines (a voice with a
+  feel of its own runs the JS control pass; the key-up noise is JS
+  bursts in the node, outliving the voice); the corpus's `feel_*` cases,
+  and `tests/studio/test_live_feel.py` holds the burst sample for sample,
+  which the corpus's whole-note metrics cannot see. `pedal_res` is a
+  Patch field the engine never reads: the live keys' pedal resonance
+  (studio `docs/keys-and-midi.md`, "Velocity and the pedal").
 - **Phase warp** (`core.warp_phase` / `warped`,
   Patch `osc1_warp` / `osc1_warp_amt`, `osc2_warp` / `osc2_warp_amt`,
   `tests/test_osc_warp_wavetables.py`): the phase bent before the shape reads it,

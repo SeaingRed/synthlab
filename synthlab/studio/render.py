@@ -454,6 +454,13 @@ KEY_ADDED_FIELDS = {
             "spectral_low spectral_high spectral_transient"
         ).split()
     },
+    # the playing feel: at these, nothing plays it — every older key stands
+    **{
+        name: getattr(Patch(), name)
+        for name in (
+            "vel_tone vel_attack strike_var rel_noise rel_noise_tone pedal_res"
+        ).split()
+    },
 }
 
 

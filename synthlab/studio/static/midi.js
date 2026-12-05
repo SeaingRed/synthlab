@@ -36,7 +36,7 @@
   // Let go of what a port holds (no port: everything) — a keyboard that was
   // unplugged, or MIDI switched off, never sends its note-offs or pedal-up.
   function release(port) {
-    if (port === undefined || sustain === port) sustain = null;
+    if (port === undefined || sustain === port) { sustain = null; window.synthlab.pedalRes?.("midi", false); }
     for (const [n, from] of [...held]) {
       if (port !== undefined && from !== port) continue;
       held.delete(n); pending.delete(n);
@@ -81,6 +81,7 @@
       p.mod("cutoff", modOut);
     } else if (kind === 0xb0 && d1 === 64) {
       sustain = d2 >= 64 ? port : null;
+      window.synthlab.pedalRes?.("midi", sustain !== null); // the strings' resonance (pedalres.js)
       if (sustain === null) { for (const n of pending) noteOff(n); pending.clear(); }
     } else if (kind === 0xb0 && (d1 === 120 || d1 === 123)) {
       for (const n of held.keys()) piano()?.noteOff(`midi:${n}`);

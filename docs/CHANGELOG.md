@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The keys play with feel**: the keyboard dock's Velocity (hard,
+  medium, soft, and a human touch) gives typing dynamics. On the keys
+  shelf a softer note is darker and slower to speak, a repeated note is
+  never quite the same (the same every time it is played back), a key
+  makes its small noise as it comes up, and with the sustain pedal down
+  (Left Shift or a pedal) the pianos' other strings ring along. A hard
+  first strike is each sound as it was. All of it plays live.
 - **A sound brings its own knobs**: the keys shelf's 28 sounds load with
   Tone, Room, Drive and Width on the macro rack (three where the sound has
   no unit for one; the Church Organ's Swell, the clavs' Snap and Wah),

@@ -65,7 +65,7 @@
     const [name, iv] = PLAY[r === "num" ? num : r], id = `col:${code}`;
     const m = 12 * (S.piano.octave() + 1) + STEP[i];
     held.set(code, id);
-    S.plays.chordOn(id, iv.map((x) => m + x), 1, name === null ? undefined : S.keys.NOTE_NAMES[m % 12] + name);
+    S.plays.chordOn(id, iv.map((x) => m + x), (S.typedVel?.() ?? 1), name === null ? undefined : S.keys.NOTE_NAMES[m % 12] + name);
   }
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyN" && e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && on() && document.getElementById("kbd-colnum") && !S.isTypingTarget?.(e.target)) {

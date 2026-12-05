@@ -351,14 +351,14 @@
     e.stopImmediatePropagation();
     if (rm === "piano") {
       const m = rowMidi(r, i); // no pads to tile
-      chordOn(id, chordy() ? chordAt(m) : [m], 1);
+      chordOn(id, chordy() ? chordAt(m) : [m], (window.synthlab.typedVel?.() ?? 1));
       return;
     }
     const hit = padAt(padsFor(rm), at(r, i));
     if (!hit) return;
     const { pad: p, lift } = hit;
     rowPads.set(id, p);
-    if (p.classList.contains("chord-pad")) { p.classList.add("down"); chordOn(id, padNotes(p, lift), 1); }
+    if (p.classList.contains("chord-pad")) { p.classList.add("down"); chordOn(id, padNotes(p, lift), (window.synthlab.typedVel?.() ?? 1)); }
     else padOn(p, id, lift);
   }, true);
   window.addEventListener("keyup", (e) => {
@@ -378,12 +378,12 @@
     const key = e.key.toLowerCase(), focused = e.target.closest?.(".pkey");
     if (focused && ACT_KEY.test(e.key)) { // Enter/Space on a focused key
       e.stopImmediatePropagation(); e.preventDefault();
-      chordOn(`focus:${focused.dataset.note}:${focused.dataset.rel}`, chordAt(piano().midiOf(focused)), 1);
+      chordOn(`focus:${focused.dataset.note}:${focused.dataset.rel}`, chordAt(piano().midiOf(focused)), (window.synthlab.typedVel?.() ?? 1));
       return;
     }
     if (!(key in KEYMAP) || !typing(e)) return;
     e.stopImmediatePropagation();
-    chordOn(`kbd:${e.code || key}`, chordAt(midiOfKey(key)), 1); // by code: AltGr mid-hold renames e.key
+    chordOn(`kbd:${e.code || key}`, chordAt(midiOfKey(key)), (window.synthlab.typedVel?.() ?? 1)); // by code: AltGr mid-hold renames e.key
   }, true);
   window.addEventListener("keyup", (e) => {
     const focused = e.target.closest?.(".pkey");
