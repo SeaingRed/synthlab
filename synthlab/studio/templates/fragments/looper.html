@@ -1,13 +1,14 @@
 {# synthlab/studio/templates/fragments/looper.html #}
 {# The live looper (static/looper.js; docs synths.md, "The looper"): twelve
-   slots, A-L, each a loop of what the keys played, on the loop's bar lines,
-   playing round until stopped, at its own level. Space records on the
-   selected empty slot and stops it on the bar line ahead (while "Space
-   records" is lit); on a filled slot it plays / stops it at the next bar.
-   The set (what each slot did, bar by bar) goes to the Song page as
-   sections, a lane a slot ("Keep set → Song": POST /looper/song). No
-   region and no server state: the slots and the log are the page's
-   (localStorage), each loop kept as a keys take (POST /take/keys). A module
+   slots, A-L, each a loop of everything heard (or the keys alone:
+   "Records:"), on the bar lines, playing round until stopped, at its own
+   level. Space — always the looper's on this page, never the phrase —
+   records on the selected empty slot and stops it on the bar line ahead;
+   on a filled slot it plays / stops it at the next bar. The set (what
+   each slot did, bar by bar) goes to the Song page as sections, a lane a
+   slot ("Keep set → Song": POST /looper/song). No region and no server
+   state: a page load starts clean, each loop kept as a keys take (POST
+   /take/keys). A module
    of the Synths page (`synths.looper`). #}
 <section id="looper" class="looper panel module" data-module="synths.looper" aria-label="Looper"
          data-meter="{{ arrangement.meter if arrangement is defined and arrangement.meter else '4/4' }}"
@@ -15,9 +16,9 @@
   <h3 class="caps module-head" title="Record loops of what you play, on the bar lines; each plays round until stopped, at its own level — a whole live song, kept to the Song page">Looper
     <span class="summary-sub" id="looper-clock" aria-live="off">no set</span>
     <span class="module-tools">
-      <button type="button" class="btn btn-s" id="looper-space" aria-pressed="false" data-looper="space"
-              data-cmd="Looper: Space records / plays the selected slot" data-cmd-group="Looper"
-              title="While lit, Space records on the selected empty slot (and stops it on the bar line ahead), or plays / stops a filled one at the next bar. Shift+Space still stops everything."><span class="led" aria-hidden="true"></span> Space records</button>
+      <button type="button" class="btn btn-s" id="looper-source" data-looper="source" data-src="everything"
+              data-cmd="Looper: record everything heard / the keys only" data-cmd-group="Looper"
+              title="What a loop records: everything heard (the keys, the drums, the pads, a loop you play — never the looper's own loops) or the keys alone. Space on this page is always the looper's: it records on the selected empty slot, or plays / stops a filled one; Shift+Space stops everything.">Records: everything</button>
       <button type="button" class="btn btn-s" data-looper="keep" disabled
               data-cmd="Looper: keep the set as song sections" data-cmd-group="Looper"
               title="The set as sections at the end of the song: each slot its own audio lane over the bars it played, its level moves as the lane's level (one undo step on the Song page)">Keep set → Song</button>

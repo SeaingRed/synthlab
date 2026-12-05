@@ -480,7 +480,7 @@ does not offer one, an assignment and the agent's `set_macro` drop it,
 **The looper** (`fragments/looper.html`, `static/looper.js`, its recorder
 `static/looprec-worklet.js`; the module `synths.looper`, in the Perform
 rack beside the macros and the XY pad): twelve slots, A-L, each a loop of
-what the keys played, recorded on the loop's bar lines and played round
+everything heard (or the keys alone), recorded on the loop's bar lines and played round
 until stopped, at its own level — a whole song played live, layer on
 layer. No route of its own but the set's (`POST /looper/song`, song.md,
 "The looper's set") and no server state. **A page load starts clean**: no
@@ -492,23 +492,32 @@ loop's bar lines; otherwise it runs its own silent clock at the page's
 tempo, bar 1 where its first take or play starts, which the metronome
 (click.js, `S.looperClock`) ticks.
 
-- **Space**, while "Space records" is lit (`synthlab.looperSpace`, off):
-  on the selected empty slot it records, the take starting on the next
+- **Space** on the Synths page is always the looper's — never the
+  phrase (its ▶ is a click; the status line says what Space does,
+  `S.looper.idle`), the letters layout's Space tap too (letters.js asks
+  `S.looper.space` before the transport): on the selected empty slot it
+  records, the take starting on the next
   bar line (nothing playing: the looper's own clock); again, it stops on the
   bar line ahead — or on the one just gone, as heard, when the press is
   within an eighth of a bar past it (whole bars, never past
   `limits.MAX_KEY_TAKE_SECONDS`) — and the selection moves to the next
   empty slot — Space, Space, Space builds layers. On a filled slot Space
   plays or stops it at the next bar line. A click selects a slot; the
-  arrows move along the pads. Never from a field, a button, a dialog, a
-  grid or the letters layout's held Space (letters.js `takesSpace`);
+  arrows move along the pads. Never from a field, a dialog, a grid or the
+  keys (a focused button's Space is the looper's, as the transport took it);
   Shift+Space (or the rail's stop) stops every loop and the looper's
   clock, then goes on to the transport's stop-everything. looper.js loads
   before transport.js so its window listener runs first.
-- **What it hears**: the key bus (keys.js `keyTap`, or the talkbox's voice
-  while it speaks for the keys), as ⏺ Rec does — never the beat, never
-  the loops themselves (they play to the master, `S.getMaster()`, which
-  the key bus feeds: no loop records itself).
+- **What it hears**: "Records: everything" (the default;
+  `synthlab.looperSource`) is the master — the keys, the drums, the pads,
+  a loop the player started — and "Records: keys" the key bus (keys.js
+  `keyTap`, or the talkbox's voice while it speaks for the keys), as ⏺ Rec
+  does. Never the loops themselves: they play in after the master
+  (`S.getOut()`, audio.js: master -> the volume -> the limiter), so no
+  loop records itself; the metronome goes to the destination, never
+  recorded. The master is at unity now — the volume is `out`, after it —
+  so a take "with the beat" (keyrec.js) is no longer scaled by the
+  monitor volume.
 - **Its own recorder**: an AudioWorklet node holding the raw samples
   between two context frames — from the take's first bar line plus the
   output latency (cut as heard, as keyrec.js cuts a take) for its whole

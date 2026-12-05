@@ -113,7 +113,7 @@
       const sp = mods.space;
       mods.space = null;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!sp.used && !sp.e.ctrlKey) S.transport?.space?.(sp.e); // a tap: the transport's Space, on its keyup
+      if (!sp.used && !sp.e.ctrlKey && !S.looper?.space?.(sp.e)) S.transport?.space?.(sp.e); // a tap: the looper's Space on Synths, else the transport's, on its keyup
     }
   }, true);
   window.addEventListener("blur", () => { held.clear(); Object.assign(mods, { shift: false, tab: false, space: null }); });

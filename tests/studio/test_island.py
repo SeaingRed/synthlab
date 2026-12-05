@@ -299,7 +299,7 @@ def test_island_served_and_within_budget(tmp_path):
     # crossfade, log sliders, dock filter, curve scroll).
     # 580 -> 625 (performance FX): loopFx over the sounding buffer — rate
     # ramps, loop-window stutter/freeze, reversed-buffer swap.
-    assert len(lines) <= 764, f"audio.js is {len(lines)} code lines (budget 764)"
+    assert len(lines) <= 766, f"audio.js is {len(lines)} code lines (budget 766)"
 
 
 def test_xy_pad_reaches_sounding_voices():
@@ -742,7 +742,7 @@ def test_nav_sync_in_island(tmp_path):
 def test_master_bus_is_limited():
     js = ISLAND.read_text(encoding="utf-8")
     assert "DynamicsCompressorNode" in js
-    assert "master.connect(limiter)" in js
+    assert "master.connect(out).connect(limiter)" in js  # the volume between
 
 
 def test_sliders_do_not_swallow_live_keys():
