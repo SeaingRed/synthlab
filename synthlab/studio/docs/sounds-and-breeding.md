@@ -1484,7 +1484,7 @@ whistle and the theremin). Synthesis only, generic names (a brand only as
 `how` says "-ish" and what it is not. Existing units and Patch fields
 only.
 
-- **49 recipes** (tag `core`, appended to `recipes.RECIPES`: 160 in all;
+- **65 recipes** (tag `core`, appended to `recipes.RECIPES`: 176 in all;
   `recipes.CORE_BPM` 120, the tempo their synced parts resolve against;
   `core` is in `recipes.GENRES` — a recipe's one pack tag — though it is
   not a style). Bass: *Ladder Lead Bass*, *Synth-Pop Bass*, *FM Slap
@@ -1512,9 +1512,26 @@ only.
   for it: an *Orchestra Hit* noise burst fails the corpus's statistical
   bands (1.9-6.9 dB) and a narrow band-pass on the *Wind* its envelope
   (1.5 dB) — so the hit is saws and a square, the wind a wider band.
+- **The keys, topped up** (16 more, appended at the end of
+  `recipes.RECIPES` after the bass-music twelve; the keys shelf 12 ->
+  28): the tine piano three more ways — *Soft Tine EP* (the tine quiet,
+  an auto-pan tremolo), *Stage Tine EP* (hit hard, driven, a 1.8 kHz
+  lift), *Phased Tine EP* — and *Amp Reed EP* (the reed's bark into a
+  tube drive, its tremolo, a spring); pianos from plucked strings,
+  *Electric Grand* (a 2:1 FM edge, two copies chorused), *Upright Piano*
+  (two strings 3 cents apart, a strike-opened low-pass) and *Honky-Tonk
+  Piano* (14 cents apart), *Toy Piano* (fm4 `additive` at a rod's
+  partials); organs, *Jazz Organ* (fm4 `additive`: the first three
+  drawbars and the third-harmonic percussion, a slow rotary), *Gospel
+  Organ* (the `organ` table pushed through a fast rotary, a limiter),
+  *Church Organ* (three ranks of the table, slow speech, a long hall),
+  *Combo Organ* (two squares and a fast vibrato); *Harmonium*,
+  *Musette Accordion* (three saw reeds, ±12 cents), *Wah Clav* (the
+  Funk Clav through the auto-filter's envelope) and *Poly Keys*. Synth
+  pianos, not sampled ones; every one plays live with its FX.
 - **The Core shelf** (`recipes.CORE_SHELF`, `core_cards()`): a shelf a
   category — bass, lead, keys, **mallets**, **orchestral**, pluck, pad, fx
-  — first on the Library, each dark -> bright. **83 cards: the 49, and
+  — first on the Library, each dark -> bright. **99 cards: the 65, and
   what already IS the thing, listed rather than copied** — 31 genre
   recipes (the *808 Long* for the 808 slide, the *Wobble Bass*, the
   *Slap Pluck Bass* for the pluck bass, the *Sine Sub*, the *Sync

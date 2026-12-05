@@ -46,7 +46,7 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
     synthwave, future bass) and twenty-three (lo-fi hip-hop, ambient /
     cinematic, chiptune, hardstyle, phonk), and the core library's
     forty-nine, and the bass-music twelve."""
-    assert len(NAMES) == 172
+    assert len(NAMES) == 188
     assert NAMES[:12] == [
         "Cinematic Gate Lead",
         "Rolling Sidechained Sub",
@@ -224,6 +224,23 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
         "Drop Chord Stab",
         "Snare Riser",
         "Fall Sub",
+        # the core keys, topped up (test_core_library.py)
+        "Soft Tine EP",
+        "Stage Tine EP",
+        "Phased Tine EP",
+        "Amp Reed EP",
+        "Electric Grand",
+        "Upright Piano",
+        "Honky-Tonk Piano",
+        "Toy Piano",
+        "Jazz Organ",
+        "Gospel Organ",
+        "Church Organ",
+        "Combo Organ",
+        "Harmonium",
+        "Musette Accordion",
+        "Wah Clav",
+        "Poly Keys",
     ]
     assert recipes.GENRES == (
         "techno",

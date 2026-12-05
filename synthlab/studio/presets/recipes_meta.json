@@ -57,7 +57,7 @@
    0.0
   ],
   "centroid": 52,
-  "brightness": 0.006
+  "brightness": 0.005
  },
  "808 Long": {
   "spectrum": [
@@ -117,7 +117,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.017
+  "brightness": 0.016
  },
  "Sine Sub": {
   "spectrum": [
@@ -147,7 +147,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.023
+  "brightness": 0.021
  },
  "Fall Sub": {
   "spectrum": [
@@ -177,7 +177,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.029
+  "brightness": 0.026
  },
  "Half-Time Sub": {
   "spectrum": [
@@ -207,7 +207,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.034
+  "brightness": 0.032
  },
  "Rolling DnB Sub": {
   "spectrum": [
@@ -237,7 +237,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.04
+  "brightness": 0.037
  },
  "Ducked Slide Sub": {
   "spectrum": [
@@ -267,7 +267,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.046
+  "brightness": 0.042
  },
  "Rolling Sub": {
   "spectrum": [
@@ -297,7 +297,7 @@
    0.094
   ],
   "centroid": 55,
-  "brightness": 0.052
+  "brightness": 0.047
  },
  "Rolling Sidechained Sub": {
   "spectrum": [
@@ -327,7 +327,7 @@
    0.0
   ],
   "centroid": 55,
-  "brightness": 0.057
+  "brightness": 0.053
  },
  "Triangle Bass": {
   "spectrum": [
@@ -357,7 +357,7 @@
    1.0
   ],
   "centroid": 72,
-  "brightness": 0.063
+  "brightness": 0.058
  },
  "Rubber Bass": {
   "spectrum": [
@@ -387,7 +387,7 @@
    0.0
   ],
   "centroid": 72,
-  "brightness": 0.069
+  "brightness": 0.063
  },
  "Slap Pluck Bass": {
   "spectrum": [
@@ -417,7 +417,7 @@
    0.0
   ],
   "centroid": 80,
-  "brightness": 0.075
+  "brightness": 0.068
  },
  "factory:Acid Alley": {
   "spectrum": [
@@ -447,7 +447,7 @@
    0.0
   ],
   "centroid": 92,
-  "brightness": 0.08
+  "brightness": 0.074
  },
  "Round Bass": {
   "spectrum": [
@@ -477,7 +477,7 @@
    0.0
   ],
   "centroid": 94,
-  "brightness": 0.086
+  "brightness": 0.079
  },
  "Two-Saw Top Bass": {
   "spectrum": [
@@ -507,7 +507,7 @@
    0.0
   ],
   "centroid": 96,
-  "brightness": 0.092
+  "brightness": 0.084
  },
  "Slide Funk Bass": {
   "spectrum": [
@@ -537,7 +537,7 @@
    0.0
   ],
   "centroid": 101,
-  "brightness": 0.098
+  "brightness": 0.089
  },
  "808 Distorted": {
   "spectrum": [
@@ -567,7 +567,7 @@
    0.725
   ],
   "centroid": 101,
-  "brightness": 0.103
+  "brightness": 0.095
  },
  "Synth-Pop Bass": {
   "spectrum": [
@@ -597,7 +597,7 @@
    0.0
   ],
   "centroid": 106,
-  "brightness": 0.109
+  "brightness": 0.1
  },
  "Deep Drone": {
   "spectrum": [
@@ -627,7 +627,7 @@
    0.0
   ],
   "centroid": 108,
-  "brightness": 0.115
+  "brightness": 0.105
  },
  "Phonk 808": {
   "spectrum": [
@@ -657,7 +657,7 @@
    1.0
   ],
   "centroid": 111,
-  "brightness": 0.121
+  "brightness": 0.111
  },
  "Reverse Bass": {
   "spectrum": [
@@ -687,7 +687,7 @@
    0.771
   ],
   "centroid": 113,
-  "brightness": 0.126
+  "brightness": 0.116
  },
  "FM Slap Bass": {
   "spectrum": [
@@ -717,7 +717,7 @@
    0.0
   ],
   "centroid": 138,
-  "brightness": 0.132
+  "brightness": 0.121
  },
  "Chop Bed Pad": {
   "spectrum": [
@@ -747,7 +747,7 @@
    0.435
   ],
   "centroid": 141,
-  "brightness": 0.138
+  "brightness": 0.126
  },
  "Chorus Fuzz Bass": {
   "spectrum": [
@@ -777,7 +777,7 @@
    0.0
   ],
   "centroid": 150,
-  "brightness": 0.144
+  "brightness": 0.132
  },
  "Soft Pad": {
   "spectrum": [
@@ -807,7 +807,7 @@
    0.0
   ],
   "centroid": 172,
-  "brightness": 0.149
+  "brightness": 0.137
  },
  "Wobble Bass": {
   "spectrum": [
@@ -837,7 +837,7 @@
    0.636
   ],
   "centroid": 179,
-  "brightness": 0.155
+  "brightness": 0.142
  },
  "Ladder Lead Bass": {
   "spectrum": [
@@ -867,7 +867,7 @@
    0.0
   ],
   "centroid": 180,
-  "brightness": 0.161
+  "brightness": 0.147
  },
  "Jazz Chord Pad": {
   "spectrum": [
@@ -897,7 +897,7 @@
    0.292
   ],
   "centroid": 182,
-  "brightness": 0.167
+  "brightness": 0.153
  },
  "Reese Bass": {
   "spectrum": [
@@ -927,7 +927,7 @@
    0.0
   ],
   "centroid": 185,
-  "brightness": 0.172
+  "brightness": 0.158
  },
  "Cinematic Braam": {
   "spectrum": [
@@ -957,7 +957,7 @@
    0.0
   ],
   "centroid": 189,
-  "brightness": 0.178
+  "brightness": 0.163
  },
  "Grinding Bass": {
   "spectrum": [
@@ -987,7 +987,7 @@
    1.0
   ],
   "centroid": 192,
-  "brightness": 0.184
+  "brightness": 0.168
  },
  "Washy Texture Pad": {
   "spectrum": [
@@ -1017,7 +1017,7 @@
    0.0
   ],
   "centroid": 199,
-  "brightness": 0.19
+  "brightness": 0.174
  },
  "Soft Horns": {
   "spectrum": [
@@ -1047,7 +1047,7 @@
    0.0
   ],
   "centroid": 207,
-  "brightness": 0.195
+  "brightness": 0.179
  },
  "Eighties Arp Bass": {
   "spectrum": [
@@ -1077,7 +1077,7 @@
    0.0
   ],
   "centroid": 211,
-  "brightness": 0.201
+  "brightness": 0.184
  },
  "Neuro Reese": {
   "spectrum": [
@@ -1107,7 +1107,7 @@
    0.927
   ],
   "centroid": 218,
-  "brightness": 0.207
+  "brightness": 0.189
  },
  "Crushed Saw Bass": {
   "spectrum": [
@@ -1137,7 +1137,7 @@
    0.618
   ],
   "centroid": 224,
-  "brightness": 0.213
+  "brightness": 0.195
  },
  "Triple Growl": {
   "spectrum": [
@@ -1167,7 +1167,37 @@
    0.49
   ],
   "centroid": 243,
-  "brightness": 0.218
+  "brightness": 0.2
+ },
+ "Jazz Organ": {
+  "spectrum": [
+   0.233,
+   0.172,
+   0.192,
+   0.218,
+   0.379,
+   0.599,
+   1.0,
+   0.647,
+   1.0,
+   0.73,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.688,
+   0.37,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "centroid": 245,
+  "brightness": 0.205
  },
  "Shimmer Bed": {
   "spectrum": [
@@ -1197,7 +1227,7 @@
    0.0
   ],
   "centroid": 262,
-  "brightness": 0.224
+  "brightness": 0.211
  },
  "Theremin Lead": {
   "spectrum": [
@@ -1227,7 +1257,7 @@
    0.311
   ],
   "centroid": 262,
-  "brightness": 0.23
+  "brightness": 0.216
  },
  "Kalimba": {
   "spectrum": [
@@ -1257,7 +1287,37 @@
    0.0
   ],
   "centroid": 264,
-  "brightness": 0.236
+  "brightness": 0.221
+ },
+ "Electric Grand": {
+  "spectrum": [
+   0.0,
+   0.0,
+   0.121,
+   0.385,
+   0.46,
+   0.551,
+   0.534,
+   0.739,
+   1.0,
+   0.792,
+   0.62,
+   0.911,
+   1.0,
+   0.769,
+   0.862,
+   0.756,
+   0.689,
+   0.67,
+   0.651,
+   0.607,
+   0.45,
+   0.305,
+   0.0,
+   0.0
+  ],
+  "centroid": 264,
+  "brightness": 0.226
  },
  "Marimba": {
   "spectrum": [
@@ -1287,7 +1347,7 @@
    0.0
   ],
   "centroid": 265,
-  "brightness": 0.241
+  "brightness": 0.232
  },
  "Felt Piano Keys": {
   "spectrum": [
@@ -1314,6 +1374,66 @@
    0.39,
    0.331,
    0.213,
+   0.0
+  ],
+  "centroid": 266,
+  "brightness": 0.237
+ },
+ "Soft Tine EP": {
+  "spectrum": [
+   0.055,
+   0.174,
+   0.286,
+   0.445,
+   0.536,
+   0.713,
+   0.7,
+   0.765,
+   1.0,
+   0.931,
+   0.736,
+   1.0,
+   0.938,
+   0.565,
+   0.157,
+   0.013,
+   0.0,
+   0.529,
+   0.541,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "centroid": 266,
+  "brightness": 0.242
+ },
+ "Stage Tine EP": {
+  "spectrum": [
+   0.0,
+   0.126,
+   0.213,
+   0.282,
+   0.422,
+   0.53,
+   0.607,
+   0.654,
+   1.0,
+   0.764,
+   0.747,
+   1.0,
+   1.0,
+   1.0,
+   0.806,
+   0.615,
+   0.574,
+   1.0,
+   0.967,
+   0.279,
+   0.658,
+   0.23,
+   0.0,
    0.0
   ],
   "centroid": 266,
@@ -1349,6 +1469,36 @@
   "centroid": 267,
   "brightness": 0.253
  },
+ "Phased Tine EP": {
+  "spectrum": [
+   0.122,
+   0.223,
+   0.424,
+   0.513,
+   0.555,
+   0.711,
+   0.734,
+   0.751,
+   1.0,
+   0.723,
+   0.708,
+   1.0,
+   1.0,
+   0.889,
+   0.524,
+   0.079,
+   0.061,
+   0.703,
+   0.734,
+   0.0,
+   0.429,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "centroid": 269,
+  "brightness": 0.258
+ },
  "Impact": {
   "spectrum": [
    0.985,
@@ -1377,7 +1527,7 @@
    1.0
   ],
   "centroid": 270,
-  "brightness": 0.259
+  "brightness": 0.263
  },
  "Soft Sine Lead": {
   "spectrum": [
@@ -1407,7 +1557,7 @@
    0.0
   ],
   "centroid": 271,
-  "brightness": 0.264
+  "brightness": 0.268
  },
  "Rolling Mid Bass": {
   "spectrum": [
@@ -1437,7 +1587,7 @@
    0.0
   ],
   "centroid": 271,
-  "brightness": 0.27
+  "brightness": 0.274
  },
  "Wobble Keys": {
   "spectrum": [
@@ -1467,7 +1617,7 @@
    0.0
   ],
   "centroid": 272,
-  "brightness": 0.276
+  "brightness": 0.279
  },
  "Tine EP": {
   "spectrum": [
@@ -1497,7 +1647,7 @@
    0.0
   ],
   "centroid": 272,
-  "brightness": 0.282
+  "brightness": 0.284
  },
  "Dusty Keys": {
   "spectrum": [
@@ -1527,7 +1677,7 @@
    0.295
   ],
   "centroid": 272,
-  "brightness": 0.287
+  "brightness": 0.289
  },
  "Felt Keys": {
   "spectrum": [
@@ -1557,7 +1707,7 @@
    1.0
   ],
   "centroid": 277,
-  "brightness": 0.293
+  "brightness": 0.295
  },
  "Tape Flute": {
   "spectrum": [
@@ -1587,7 +1737,7 @@
    0.0
   ],
   "centroid": 277,
-  "brightness": 0.299
+  "brightness": 0.3
  },
  "Harp": {
   "spectrum": [
@@ -1647,7 +1797,7 @@
    0.0
   ],
   "centroid": 297,
-  "brightness": 0.31
+  "brightness": 0.311
  },
  "Talking Bass": {
   "spectrum": [
@@ -1707,7 +1857,37 @@
    0.869
   ],
   "centroid": 305,
-  "brightness": 0.322
+  "brightness": 0.321
+ },
+ "Amp Reed EP": {
+  "spectrum": [
+   0.044,
+   0.317,
+   0.366,
+   0.532,
+   0.637,
+   0.682,
+   0.683,
+   0.812,
+   1.0,
+   1.0,
+   0.871,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.955,
+   0.892,
+   0.714,
+   0.529,
+   0.327,
+   0.104,
+   0.0,
+   0.0
+  ],
+  "centroid": 311,
+  "brightness": 0.326
  },
  "Rotary Organ": {
   "spectrum": [
@@ -1737,7 +1917,7 @@
    0.0
   ],
   "centroid": 311,
-  "brightness": 0.328
+  "brightness": 0.332
  },
  "Split Growl": {
   "spectrum": [
@@ -1767,7 +1947,7 @@
    0.808
   ],
   "centroid": 320,
-  "brightness": 0.333
+  "brightness": 0.337
  },
  "Vowel Wobble Bass": {
   "spectrum": [
@@ -1797,7 +1977,7 @@
    0.972
   ],
   "centroid": 327,
-  "brightness": 0.339
+  "brightness": 0.342
  },
  "Reed EP": {
   "spectrum": [
@@ -1827,7 +2007,7 @@
    0.0
   ],
   "centroid": 329,
-  "brightness": 0.345
+  "brightness": 0.347
  },
  "Ghost Keys": {
   "spectrum": [
@@ -1857,7 +2037,7 @@
    0.0
   ],
   "centroid": 330,
-  "brightness": 0.351
+  "brightness": 0.353
  },
  "Stack Pad": {
   "spectrum": [
@@ -1887,7 +2067,7 @@
    0.076
   ],
   "centroid": 331,
-  "brightness": 0.356
+  "brightness": 0.358
  },
  "Envelope Funk Bass": {
   "spectrum": [
@@ -1917,7 +2097,7 @@
    0.243
   ],
   "centroid": 331,
-  "brightness": 0.362
+  "brightness": 0.363
  },
  "FM Bell EP": {
   "spectrum": [
@@ -2037,7 +2217,7 @@
    0.052
   ],
   "centroid": 353,
-  "brightness": 0.385
+  "brightness": 0.384
  },
  "House Organ": {
   "spectrum": [
@@ -2067,7 +2247,7 @@
    0.0
   ],
   "centroid": 357,
-  "brightness": 0.391
+  "brightness": 0.389
  },
  "PWM Pad": {
   "spectrum": [
@@ -2097,7 +2277,7 @@
    0.007
   ],
   "centroid": 370,
-  "brightness": 0.397
+  "brightness": 0.395
  },
  "Lush Strings": {
   "spectrum": [
@@ -2127,7 +2307,7 @@
    0.073
   ],
   "centroid": 372,
-  "brightness": 0.402
+  "brightness": 0.4
  },
  "Haze Pad": {
   "spectrum": [
@@ -2157,7 +2337,7 @@
    0.0
   ],
   "centroid": 386,
-  "brightness": 0.408
+  "brightness": 0.405
  },
  "Warm Garage Keys": {
   "spectrum": [
@@ -2187,7 +2367,7 @@
    0.0
   ],
   "centroid": 392,
-  "brightness": 0.414
+  "brightness": 0.411
  },
  "Pairs Growl": {
   "spectrum": [
@@ -2217,7 +2397,7 @@
    0.868
   ],
   "centroid": 413,
-  "brightness": 0.42
+  "brightness": 0.416
  },
  "Sweep Pad": {
   "spectrum": [
@@ -2247,7 +2427,37 @@
    0.0
   ],
   "centroid": 419,
-  "brightness": 0.425
+  "brightness": 0.421
+ },
+ "Harmonium": {
+  "spectrum": [
+   0.0,
+   0.007,
+   0.122,
+   0.236,
+   0.363,
+   0.477,
+   0.594,
+   0.74,
+   1.0,
+   0.93,
+   0.656,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.935,
+   0.765,
+   0.584,
+   0.385,
+   0.082
+  ],
+  "centroid": 423,
+  "brightness": 0.426
  },
  "Synth Strings": {
   "spectrum": [
@@ -2277,7 +2487,7 @@
    0.0
   ],
   "centroid": 423,
-  "brightness": 0.431
+  "brightness": 0.432
  },
  "Metal Bass": {
   "spectrum": [
@@ -2337,7 +2547,7 @@
    0.057
   ],
   "centroid": 431,
-  "brightness": 0.443
+  "brightness": 0.442
  },
  "String Machine": {
   "spectrum": [
@@ -2367,7 +2577,7 @@
    0.13
   ],
   "centroid": 435,
-  "brightness": 0.448
+  "brightness": 0.447
  },
  "Dark Vowel Pad": {
   "spectrum": [
@@ -2397,7 +2607,7 @@
    0.137
   ],
   "centroid": 446,
-  "brightness": 0.454
+  "brightness": 0.453
  },
  "Warm Analog Pad": {
   "spectrum": [
@@ -2427,7 +2637,7 @@
    0.0
   ],
   "centroid": 458,
-  "brightness": 0.46
+  "brightness": 0.458
  },
  "Phased Fuzz Lead": {
   "spectrum": [
@@ -2457,7 +2667,7 @@
    1.0
   ],
   "centroid": 461,
-  "brightness": 0.466
+  "brightness": 0.463
  },
  "Dark Bell Keys": {
   "spectrum": [
@@ -2487,7 +2697,7 @@
    0.0
   ],
   "centroid": 471,
-  "brightness": 0.471
+  "brightness": 0.468
  },
  "Drop Chord Stab": {
   "spectrum": [
@@ -2517,7 +2727,7 @@
    0.0
   ],
   "centroid": 481,
-  "brightness": 0.477
+  "brightness": 0.474
  },
  "Drawbar Organ": {
   "spectrum": [
@@ -2547,7 +2757,7 @@
    0.0
   ],
   "centroid": 491,
-  "brightness": 0.483
+  "brightness": 0.479
  },
  "Synth Pluck": {
   "spectrum": [
@@ -2577,7 +2787,7 @@
    0.0
   ],
   "centroid": 492,
-  "brightness": 0.489
+  "brightness": 0.484
  },
  "Static Drone": {
   "spectrum": [
@@ -2607,7 +2817,7 @@
    0.4
   ],
   "centroid": 494,
-  "brightness": 0.494
+  "brightness": 0.489
  },
  "Gated Pad": {
   "spectrum": [
@@ -2637,7 +2847,7 @@
    0.124
   ],
   "centroid": 495,
-  "brightness": 0.5
+  "brightness": 0.495
  },
  "Glass Pad": {
   "spectrum": [
@@ -2667,7 +2877,7 @@
    0.0
   ],
   "centroid": 514,
-  "brightness": 0.506
+  "brightness": 0.5
  },
  "Atmos Pad": {
   "spectrum": [
@@ -2697,7 +2907,7 @@
    0.041
   ],
   "centroid": 522,
-  "brightness": 0.511
+  "brightness": 0.505
  },
  "Portamento Whistle": {
   "spectrum": [
@@ -2727,7 +2937,7 @@
    0.0
   ],
   "centroid": 523,
-  "brightness": 0.517
+  "brightness": 0.511
  },
  "Music Box": {
   "spectrum": [
@@ -2757,7 +2967,67 @@
    0.0
   ],
   "centroid": 527,
-  "brightness": 0.523
+  "brightness": 0.516
+ },
+ "Church Organ": {
+  "spectrum": [
+   0.307,
+   0.415,
+   0.519,
+   0.621,
+   0.739,
+   0.978,
+   1.0,
+   0.813,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.477,
+   1.0,
+   0.112,
+   0.035,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "centroid": 535,
+  "brightness": 0.521
+ },
+ "Toy Piano": {
+  "spectrum": [
+   0.0,
+   0.0,
+   0.084,
+   0.317,
+   0.371,
+   0.523,
+   0.575,
+   0.525,
+   0.526,
+   0.682,
+   0.725,
+   1.0,
+   0.571,
+   0.421,
+   0.315,
+   1.0,
+   0.488,
+   0.047,
+   0.767,
+   0.138,
+   0.467,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "centroid": 549,
+  "brightness": 0.526
  },
  "Celesta": {
   "spectrum": [
@@ -2787,7 +3057,7 @@
    0.0
   ],
   "centroid": 560,
-  "brightness": 0.529
+  "brightness": 0.532
  },
  "Airy Flute Lead": {
   "spectrum": [
@@ -2817,7 +3087,7 @@
    0.036
   ],
   "centroid": 565,
-  "brightness": 0.534
+  "brightness": 0.537
  },
  "Xylophone": {
   "spectrum": [
@@ -2847,7 +3117,7 @@
    0.0
   ],
   "centroid": 566,
-  "brightness": 0.54
+  "brightness": 0.542
  },
  "Gated Choir Pad": {
   "spectrum": [
@@ -2877,7 +3147,7 @@
    0.0
   ],
   "centroid": 567,
-  "brightness": 0.546
+  "brightness": 0.547
  },
  "Vocal Chop Lead": {
   "spectrum": [
@@ -2907,7 +3177,7 @@
    0.0
   ],
   "centroid": 593,
-  "brightness": 0.552
+  "brightness": 0.553
  },
  "Euphoric Pad": {
   "spectrum": [
@@ -2937,7 +3207,7 @@
    0.056
   ],
   "centroid": 595,
-  "brightness": 0.557
+  "brightness": 0.558
  },
  "Sci-fi Blips": {
   "spectrum": [
@@ -2997,7 +3267,7 @@
    0.0
   ],
   "centroid": 601,
-  "brightness": 0.569
+  "brightness": 0.568
  },
  "Tape Strings": {
   "spectrum": [
@@ -3027,7 +3297,7 @@
    0.0
   ],
   "centroid": 604,
-  "brightness": 0.575
+  "brightness": 0.574
  },
  "Brass Lead": {
   "spectrum": [
@@ -3057,7 +3327,7 @@
    0.211
   ],
   "centroid": 607,
-  "brightness": 0.58
+  "brightness": 0.579
  },
  "Cinematic Choir Lead": {
   "spectrum": [
@@ -3087,7 +3357,7 @@
    0.0
   ],
   "centroid": 616,
-  "brightness": 0.586
+  "brightness": 0.584
  },
  "Squashed Vocal Pad": {
   "spectrum": [
@@ -3117,7 +3387,7 @@
    0.0
   ],
   "centroid": 622,
-  "brightness": 0.592
+  "brightness": 0.589
  },
  "Talkbox Carrier": {
   "spectrum": [
@@ -3147,7 +3417,7 @@
    0.711
   ],
   "centroid": 623,
-  "brightness": 0.598
+  "brightness": 0.595
  },
  "Cinematic Gate Lead": {
   "spectrum": [
@@ -3177,7 +3447,7 @@
    0.37
   ],
   "centroid": 628,
-  "brightness": 0.603
+  "brightness": 0.6
  },
  "PWM Lead": {
   "spectrum": [
@@ -3207,7 +3477,7 @@
    0.326
   ],
   "centroid": 630,
-  "brightness": 0.609
+  "brightness": 0.605
  },
  "Gated Disco Stab": {
   "spectrum": [
@@ -3237,7 +3507,7 @@
    0.0
   ],
   "centroid": 647,
-  "brightness": 0.615
+  "brightness": 0.611
  },
  "Growl Bass": {
   "spectrum": [
@@ -3267,7 +3537,7 @@
    1.0
   ],
   "centroid": 648,
-  "brightness": 0.621
+  "brightness": 0.616
  },
  "Phase Arp": {
   "spectrum": [
@@ -3297,6 +3567,36 @@
    0.0
   ],
   "centroid": 650,
+  "brightness": 0.621
+ },
+ "Poly Keys": {
+  "spectrum": [
+   0.269,
+   0.386,
+   0.678,
+   0.791,
+   0.739,
+   0.94,
+   0.944,
+   0.958,
+   1.0,
+   0.957,
+   0.869,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.907,
+   0.744,
+   0.576,
+   0.361,
+   0.045
+  ],
+  "centroid": 651,
   "brightness": 0.626
  },
  "Synth Brass": {
@@ -3357,7 +3657,37 @@
    0.0
   ],
   "centroid": 661,
-  "brightness": 0.638
+  "brightness": 0.637
+ },
+ "Combo Organ": {
+  "spectrum": [
+   0.0,
+   0.306,
+   0.344,
+   0.527,
+   0.676,
+   0.778,
+   0.865,
+   0.963,
+   1.0,
+   1.0,
+   0.907,
+   1.0,
+   1.0,
+   0.559,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.948,
+   0.738,
+   0.425
+  ],
+  "centroid": 680,
+  "brightness": 0.642
  },
  "Chopped Stab Loop": {
   "spectrum": [
@@ -3387,7 +3717,7 @@
    0.0
   ],
   "centroid": 686,
-  "brightness": 0.644
+  "brightness": 0.647
  },
  "Liquid Stab": {
   "spectrum": [
@@ -3417,7 +3747,7 @@
    0.0
   ],
   "centroid": 687,
-  "brightness": 0.649
+  "brightness": 0.653
  },
  "Orchestra Hit": {
   "spectrum": [
@@ -3447,7 +3777,7 @@
    0.0
   ],
   "centroid": 693,
-  "brightness": 0.655
+  "brightness": 0.658
  },
  "Vox Pluck": {
   "spectrum": [
@@ -3477,7 +3807,7 @@
    0.0
   ],
   "centroid": 697,
-  "brightness": 0.661
+  "brightness": 0.663
  },
  "Dark Choir Pad": {
   "spectrum": [
@@ -3507,7 +3837,7 @@
    0.0
   ],
   "centroid": 703,
-  "brightness": 0.667
+  "brightness": 0.668
  },
  "factory:Nylon Pluck": {
   "spectrum": [
@@ -3537,7 +3867,7 @@
    0.0
   ],
   "centroid": 752,
-  "brightness": 0.672
+  "brightness": 0.674
  },
  "Bent Pluck": {
   "spectrum": [
@@ -3567,7 +3897,7 @@
    0.0
   ],
   "centroid": 754,
-  "brightness": 0.678
+  "brightness": 0.679
  },
  "Glockenspiel": {
   "spectrum": [
@@ -3599,6 +3929,36 @@
   "centroid": 760,
   "brightness": 0.684
  },
+ "Musette Accordion": {
+  "spectrum": [
+   0.0,
+   0.047,
+   0.027,
+   0.22,
+   0.292,
+   0.273,
+   0.336,
+   0.427,
+   1.0,
+   0.669,
+   0.608,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.911,
+   0.736,
+   0.52,
+   0.216
+  ],
+  "centroid": 774,
+  "brightness": 0.689
+ },
  "Long Cinema Pad": {
   "spectrum": [
    0.554,
@@ -3627,7 +3987,7 @@
    1.0
   ],
   "centroid": 789,
-  "brightness": 0.69
+  "brightness": 0.695
  },
  "Trance Pluck Lead": {
   "spectrum": [
@@ -3657,7 +4017,7 @@
    0.026
   ],
   "centroid": 791,
-  "brightness": 0.695
+  "brightness": 0.7
  },
  "Anthem Supersaw": {
   "spectrum": [
@@ -3687,7 +4047,7 @@
    0.523
   ],
   "centroid": 803,
-  "brightness": 0.701
+  "brightness": 0.705
  },
  "Scanning Pad": {
   "spectrum": [
@@ -3717,7 +4077,7 @@
    0.0
   ],
   "centroid": 809,
-  "brightness": 0.707
+  "brightness": 0.711
  },
  "Vowel Drift Pad": {
   "spectrum": [
@@ -3747,7 +4107,37 @@
    0.16
   ],
   "centroid": 809,
-  "brightness": 0.713
+  "brightness": 0.716
+ },
+ "Gospel Organ": {
+  "spectrum": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.932,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.938,
+   0.707,
+   0.418,
+   0.081,
+   0.0
+  ],
+  "centroid": 821,
+  "brightness": 0.721
  },
  "Steel String Pluck": {
   "spectrum": [
@@ -3777,7 +4167,7 @@
    0.0
   ],
   "centroid": 832,
-  "brightness": 0.718
+  "brightness": 0.726
  },
  "Wide Unison Stab": {
   "spectrum": [
@@ -3807,7 +4197,7 @@
    0.0
   ],
   "centroid": 841,
-  "brightness": 0.724
+  "brightness": 0.732
  },
  "Future Pad": {
   "spectrum": [
@@ -3837,7 +4227,7 @@
    0.04
   ],
   "centroid": 847,
-  "brightness": 0.73
+  "brightness": 0.737
  },
  "Metal FM Shot": {
   "spectrum": [
@@ -3867,7 +4257,7 @@
    0.418
   ],
   "centroid": 857,
-  "brightness": 0.736
+  "brightness": 0.742
  },
  "Harpsichord": {
   "spectrum": [
@@ -3897,7 +4287,7 @@
    0.0
   ],
   "centroid": 864,
-  "brightness": 0.741
+  "brightness": 0.747
  },
  "Bell Pluck": {
   "spectrum": [
@@ -3927,7 +4317,7 @@
    0.0
   ],
   "centroid": 870,
-  "brightness": 0.747
+  "brightness": 0.753
  },
  "Big Room Pad": {
   "spectrum": [
@@ -3957,7 +4347,7 @@
    0.251
   ],
   "centroid": 875,
-  "brightness": 0.753
+  "brightness": 0.758
  },
  "Square Lead": {
   "spectrum": [
@@ -3987,7 +4377,7 @@
    1.0
   ],
   "centroid": 885,
-  "brightness": 0.759
+  "brightness": 0.763
  },
  "Synth Choir": {
   "spectrum": [
@@ -4017,7 +4407,37 @@
    0.0
   ],
   "centroid": 886,
-  "brightness": 0.764
+  "brightness": 0.768
+ },
+ "Wah Clav": {
+  "spectrum": [
+   0.661,
+   0.505,
+   0.442,
+   0.471,
+   0.857,
+   0.928,
+   0.514,
+   0.839,
+   1.0,
+   0.944,
+   0.775,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.998,
+   0.711,
+   0.496,
+   0.304,
+   0.062,
+   0.0
+  ],
+  "centroid": 905,
+  "brightness": 0.774
  },
  "Offbeat Stab": {
   "spectrum": [
@@ -4047,7 +4467,7 @@
    0.0
   ],
   "centroid": 912,
-  "brightness": 0.77
+  "brightness": 0.779
  },
  "Glitch": {
   "spectrum": [
@@ -4077,7 +4497,7 @@
    1.0
   ],
   "centroid": 921,
-  "brightness": 0.776
+  "brightness": 0.784
  },
  "Poly Brass Stab": {
   "spectrum": [
@@ -4107,7 +4527,37 @@
    0.056
   ],
   "centroid": 933,
-  "brightness": 0.782
+  "brightness": 0.789
+ },
+ "Honky-Tonk Piano": {
+  "spectrum": [
+   0.0,
+   0.001,
+   0.157,
+   0.281,
+   0.369,
+   0.435,
+   0.491,
+   0.388,
+   1.0,
+   0.513,
+   0.533,
+   1.0,
+   1.0,
+   0.935,
+   0.958,
+   0.94,
+   0.8,
+   0.659,
+   0.547,
+   0.415,
+   0.284,
+   0.187,
+   0.0,
+   0.0
+  ],
+  "centroid": 935,
+  "brightness": 0.795
  },
  "Glass Bell Texture": {
   "spectrum": [
@@ -4137,7 +4587,7 @@
    0.0
   ],
   "centroid": 944,
-  "brightness": 0.787
+  "brightness": 0.8
  },
  "Brass Stab": {
   "spectrum": [
@@ -4167,7 +4617,7 @@
    0.0
   ],
   "centroid": 944,
-  "brightness": 0.793
+  "brightness": 0.805
  },
  "Koto": {
   "spectrum": [
@@ -4197,7 +4647,7 @@
    0.0
   ],
   "centroid": 945,
-  "brightness": 0.799
+  "brightness": 0.811
  },
  "Muted Pluck": {
   "spectrum": [
@@ -4227,7 +4677,7 @@
    0.0
   ],
   "centroid": 946,
-  "brightness": 0.805
+  "brightness": 0.816
  },
  "Tape Swell": {
   "spectrum": [
@@ -4257,7 +4707,7 @@
    0.362
   ],
   "centroid": 948,
-  "brightness": 0.81
+  "brightness": 0.821
  },
  "Bright Saw Lead": {
   "spectrum": [
@@ -4287,7 +4737,7 @@
    0.306
   ],
   "centroid": 952,
-  "brightness": 0.816
+  "brightness": 0.826
  },
  "Euphoric Supersaw": {
   "spectrum": [
@@ -4317,7 +4767,7 @@
    0.486
   ],
   "centroid": 977,
-  "brightness": 0.822
+  "brightness": 0.832
  },
  "Dark Arp Pluck": {
   "spectrum": [
@@ -4347,7 +4797,7 @@
    0.0
   ],
   "centroid": 1012,
-  "brightness": 0.828
+  "brightness": 0.837
  },
  "Phonk Cowbell": {
   "spectrum": [
@@ -4377,7 +4827,7 @@
    0.0
   ],
   "centroid": 1031,
-  "brightness": 0.833
+  "brightness": 0.842
  },
  "Funk Clav": {
   "spectrum": [
@@ -4407,7 +4857,7 @@
    0.355
   ],
   "centroid": 1060,
-  "brightness": 0.839
+  "brightness": 0.847
  },
  "Ambience Bed": {
   "spectrum": [
@@ -4437,7 +4887,37 @@
    0.694
   ],
   "centroid": 1079,
-  "brightness": 0.845
+  "brightness": 0.853
+ },
+ "Upright Piano": {
+  "spectrum": [
+   0.0,
+   0.0,
+   0.053,
+   0.123,
+   0.264,
+   0.357,
+   0.416,
+   0.422,
+   0.944,
+   0.528,
+   0.505,
+   1.0,
+   0.963,
+   0.886,
+   0.954,
+   0.858,
+   0.708,
+   0.579,
+   0.423,
+   0.215,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "centroid": 1084,
+  "brightness": 0.858
  },
  "Dotted Pluck": {
   "spectrum": [
@@ -4467,7 +4947,7 @@
    0.0
   ],
   "centroid": 1096,
-  "brightness": 0.851
+  "brightness": 0.863
  },
  "Double Track Lead": {
   "spectrum": [
@@ -4497,7 +4977,7 @@
    0.651
   ],
   "centroid": 1114,
-  "brightness": 0.856
+  "brightness": 0.868
  },
  "Sitar Pluck": {
   "spectrum": [
@@ -4527,7 +5007,7 @@
    0.0
   ],
   "centroid": 1140,
-  "brightness": 0.862
+  "brightness": 0.874
  },
  "Fuzz Lead": {
   "spectrum": [
@@ -4557,7 +5037,7 @@
    1.0
   ],
   "centroid": 1168,
-  "brightness": 0.868
+  "brightness": 0.879
  },
  "Pulse Lead": {
   "spectrum": [
@@ -4587,7 +5067,7 @@
    1.0
   ],
   "centroid": 1169,
-  "brightness": 0.874
+  "brightness": 0.884
  },
  "Hard Phonk Lead": {
   "spectrum": [
@@ -4617,7 +5097,7 @@
    1.0
   ],
   "centroid": 1193,
-  "brightness": 0.879
+  "brightness": 0.889
  },
  "Blown Lead": {
   "spectrum": [
@@ -4647,7 +5127,7 @@
    1.0
   ],
   "centroid": 1303,
-  "brightness": 0.885
+  "brightness": 0.895
  },
  "Alarm": {
   "spectrum": [
@@ -4677,7 +5157,7 @@
    0.559
   ],
   "centroid": 1342,
-  "brightness": 0.891
+  "brightness": 0.9
  },
  "Evolving Pluck": {
   "spectrum": [
@@ -4707,7 +5187,7 @@
    0.0
   ],
   "centroid": 1422,
-  "brightness": 0.897
+  "brightness": 0.905
  },
  "Supersaw Chord Stab": {
   "spectrum": [
@@ -4737,7 +5217,7 @@
    0.509
   ],
   "centroid": 1464,
-  "brightness": 0.902
+  "brightness": 0.911
  },
  "Sync Screech": {
   "spectrum": [
@@ -4767,7 +5247,7 @@
    1.0
   ],
   "centroid": 1493,
-  "brightness": 0.908
+  "brightness": 0.916
  },
  "Crush Lead": {
   "spectrum": [
@@ -4797,7 +5277,7 @@
    1.0
   ],
   "centroid": 1569,
-  "brightness": 0.914
+  "brightness": 0.921
  },
  "Thin Pulse Arp": {
   "spectrum": [
@@ -4827,7 +5307,7 @@
    0.0
   ],
   "centroid": 1696,
-  "brightness": 0.92
+  "brightness": 0.926
  },
  "Wind": {
   "spectrum": [
@@ -4857,7 +5337,7 @@
    1.0
   ],
   "centroid": 1818,
-  "brightness": 0.925
+  "brightness": 0.932
  },
  "Machine Pulse": {
   "spectrum": [
@@ -4887,7 +5367,7 @@
    0.097
   ],
   "centroid": 1830,
-  "brightness": 0.931
+  "brightness": 0.937
  },
  "Pizzicato": {
   "spectrum": [
@@ -4917,7 +5397,7 @@
    0.0
   ],
   "centroid": 1879,
-  "brightness": 0.937
+  "brightness": 0.942
  },
  "Struck Metal": {
   "spectrum": [
@@ -4947,7 +5427,7 @@
    0.0
   ],
   "centroid": 1904,
-  "brightness": 0.943
+  "brightness": 0.947
  },
  "Sync Sweep Lead": {
   "spectrum": [
@@ -4977,7 +5457,7 @@
    0.84
   ],
   "centroid": 2356,
-  "brightness": 0.948
+  "brightness": 0.953
  },
  "factory:Laser Zap": {
   "spectrum": [
@@ -5007,7 +5487,7 @@
    0.0
   ],
   "centroid": 2367,
-  "brightness": 0.954
+  "brightness": 0.958
  },
  "Screech Lead": {
   "spectrum": [
@@ -5037,7 +5517,7 @@
    0.842
   ],
   "centroid": 2451,
-  "brightness": 0.96
+  "brightness": 0.963
  },
  "Sync Saw Lead": {
   "spectrum": [
@@ -5067,7 +5547,7 @@
    1.0
   ],
   "centroid": 3094,
-  "brightness": 0.966
+  "brightness": 0.968
  },
  "Siren Riser": {
   "spectrum": [
@@ -5097,7 +5577,7 @@
    0.807
   ],
   "centroid": 7161,
-  "brightness": 0.971
+  "brightness": 0.974
  },
  "Rising Air": {
   "spectrum": [
@@ -5127,7 +5607,7 @@
    1.0
   ],
   "centroid": 7601,
-  "brightness": 0.977
+  "brightness": 0.979
  },
  "Snare Riser": {
   "spectrum": [
@@ -5157,7 +5637,7 @@
    1.0
   ],
   "centroid": 8565,
-  "brightness": 0.983
+  "brightness": 0.984
  },
  "Noise Downlifter": {
   "spectrum": [
@@ -5217,7 +5697,7 @@
    1.0
   ],
   "centroid": 12643,
-  "brightness": 0.994
+  "brightness": 0.995
  },
  "Backwards Cymbal": {
   "spectrum": [

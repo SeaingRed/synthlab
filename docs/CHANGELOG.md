@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Sixteen more keys on the Core shelf** (12 -> 28): Soft, Stage and
+  Phased Tine EP, Amp Reed EP, Electric Grand, Upright Piano, Honky-Tonk
+  Piano, Toy Piano, Jazz, Gospel, Church and Combo Organ, Harmonium,
+  Musette Accordion, Wah Clav and Poly Keys. Built from the existing
+  engine (fm4, plucked strings, the organ table, the rotary, the
+  auto-filter's envelope); every one plays live with its FX.
 - **Adding an effect never starts the loop**: an empty FX rack's
   "＋ Reverb ▶" (a layer's, the master, a Song track's) put the reverb
   on and started the transport with the working loop, whatever was in it.
