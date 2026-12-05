@@ -264,6 +264,8 @@ class Page:
             # (+ the beat's render key: ▶ beat refetches only when it moves)
             "beat_pick": {**beatpick.context(s), "key": self.beat_key()},
             "voicings": list(chords.VOICINGS),
+            # every chord type, the keys' "more chords" menu (piano.html)
+            "chord_types": chords.quality_menu(),
             "total_steps": s.arrangement.bars * s.arrangement.steps_per_bar,
             "velocities": s.arrangement.velocities,
             "breed_wildness": getattr(s, "breed_wildness", "normal"),

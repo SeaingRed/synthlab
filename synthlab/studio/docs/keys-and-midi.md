@@ -149,7 +149,7 @@ captioned boxes (`.kbd-grp`), always in this order —
 
 | group | holds |
 |---|---|
-| **Play** | what each key plays (`#kbd-plays`: note · triad · 7th · 9th · power · oct), keys strum, hold, latch, the keys arp (its switch and ⚙: "The keys arp" below), the octave (− C4 +) |
+| **Play** | what each key plays (`#kbd-plays`: note · triad · 7th · 9th · power · oct, and `more…`: any chord type on the key), keys strum, hold, latch, the keys arp (its switch and ⚙: "The keys arp" below), the octave (− C4 +) |
 | **QWERTY** | typing (`#keys-toggle`), on Perform typing → keys \| pads (`#kbd-typeto`), the typing rows' strip (`#kr-strip`, it opens their panel) — in the letters layout the letters' modifiers in its place, in the columns layout what its rows play ("A C · Q maj · Z min · 1 7") |
 | **Rec** | ⏺ Rec (the Loops page's deck has this same ⏺ Rec, its ▾ the same settings), where it lands on the Loops page (new · overdub \| replace, while a launcher cell is selected), ⟲ (keys capture, Alt+T), count-in, the take's length — "to ■" (until stopped), 1–8 bars, or **free** (from the first note to ■, no bars: free record, below; an option of the select, so the group is no wider) — and + beat. Its caption is read, not drawn (⏺ Rec names the group, which leaves room for ⟲ — at 1920 comfy Synths has 14 px to spare) |
 | **Talk** | 🎙 talk ⚙ (the talkbox), 🎙 vocal (the live vocal chain, `vocal.js`: its panel is every page's `#vox-pop`) |
@@ -172,7 +172,13 @@ choice in sight and ONE click, both "note ↔ chord" and "which chord"
 change from a note two). Chord mode is anything but a note: the
 on-screen keys, MIDI, typing rows of piano keys and rows of notes play
 the chord in key on the key played (`chordAt`). An older stored
-`kbd-mode` "chord" comes back as a triad. ONE control, one place: the
+`kbd-mode` "chord" comes back as a triad. **Any chord type** is the
+`more…` menu beside the segments (`#kbd-quality`, `chords.quality_menu`:
+every `QUALITIES` entry by family — m9, 7#9, dim7, 6/9, 7alt… — but "5",
+the power segment): picked, `synthlab.plays` holds `q:<suffix>` and each
+key plays that exact chord **on itself**, not in key (a C 7#9 on C; the
+read-out names it, `` ` `` comes back to it, Alt+` steps the segments
+only; a stored type the menu no longer has is a note again). ONE control, one place: the
 typing rows' panel reads it back (*Keys & MIDI*, `#kr-keys`), it does not
 offer it again. **`` ` ``** switches note ↔ the last chord the keys played
 (`synthlab.playsChord`; a triad the first time), **Alt+`** steps the chord

@@ -49,7 +49,7 @@
     if (e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.repeat || !P() || !$("kbd-plays") || S.keysBlocked?.(e.target)) return;
     e.preventDefault();
     const now = P().get(), chords = P().list().filter((v) => v !== "note");
-    const last = chords.includes(localStorage.getItem(LAST)) ? localStorage.getItem(LAST) : chords[0];
+    const l = localStorage.getItem(LAST), last = chords.includes(l) || l?.startsWith("q:") ? l : chords[0]; // (q: a chord type from the menu)
     P().set(now === "note" ? last : e.altKey ? chords[(chords.indexOf(now) + 1) % chords.length] : "note");
     const on = document.querySelector('#kbd-plays [aria-pressed="true"]');
     if (on && !on.checkVisibility()) S.toast?.(`${on.dataset.cmd} (\` note / chord, Alt+\` the next chord)`);
@@ -81,7 +81,7 @@
     const out = $("kbd-now");
     if (!out) return;
     const n = [...notes.values()].pop(), h = [...held.values()].pop() || (n !== undefined ? { name: noteName(n) } : null);
-    const c = h || hovC, on = document.querySelector('#kbd-plays [aria-pressed="true"]'), rest = on?.textContent.trim() || "note";
+    const c = h || hovC, on = document.querySelector('#kbd-plays [aria-pressed="true"]'), rest = on?.textContent.trim() || P()?.get().replace(/^q:$/, "maj").replace(/^q:/, "") || "note";
     out.dataset.state = h ? "held" : hovC ? "hover" : "rest";
     out.value = c?.name || rest;
     if (on && $("kr-keys")) $("kr-keys").textContent = `${on.dataset.cmd.replace(/^.*: /, "")} (Play)`; // the rows' panel: the keys & MIDI row

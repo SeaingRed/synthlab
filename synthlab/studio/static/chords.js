@@ -36,7 +36,9 @@
 // 370 -> 390: "chords in key" follow the loop's chords (its
 // chord track, Perform's chord lane: the chord under the playhead, its pad
 // lit — `under`, `paintFollow`), and the bridge passes the keys arp's `at`.
-// Budget: <= 390 code lines.
+// 390 -> 400: any chord type on the key, from Play's "more…" menu
+// (#kbd-quality, "q:<suffix>": `quality`).
+// Budget: <= 400 code lines.
 
 (() => {
   "use strict";
@@ -56,6 +58,8 @@
   const held = new Map(); // id -> [voice ids]
 
   function voicing() { return chordy() ? plays : "triad"; }
+  // a chord type from the "more…" menu (#kbd-quality, "q:<suffix>"): that exact chord on the key, not in key
+  const quality = () => plays.startsWith("q:") ? [...document.querySelectorAll("#kbd-quality option")].find((o) => o.value === plays) : null;
   function table() {
     try { return JSON.parse(bar()?.dataset.chords || "{}"); } catch { return {}; }
   }
@@ -63,6 +67,8 @@
   // nearest scale tone (mirrors chords.chord_for_midi, client-side) — its
   // notes, and its name and degree (keysbar.js shows them: "Am7", "vi")
   function chordOf(m) {
+    const q = quality();
+    if (q) return { notes: q.dataset.iv.split(",").map((i) => m + Number(i)), name: `${NOTE_NAMES[((m % 12) + 12) % 12]}${plays.slice(2)}` };
     const f = under(); // following the loop's chords: the one under the playhead, its root nearest m
     if (f) { const k = Math.round((m - f[5][0]) / 12); return { notes: f[5].map((n) => n + 12 * k), name: f[3], roman: f[4] }; }
     const set = table()[voicing()] || [];
@@ -137,8 +143,10 @@
   const choices = () => [...document.querySelectorAll("#kbd-plays [data-plays]")];
   function syncMode() {
     const seg = choices();
-    if (seg.length && !seg.some((b) => b.dataset.plays === plays)) plays = "note"; // a voicing the server no longer has
+    if (seg.length && !seg.some((b) => b.dataset.plays === plays) && !quality()) plays = "note"; // a voicing the server no longer has
     seg.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.plays === plays)));
+    const menu = document.getElementById("kbd-quality");
+    if (menu) menu.value = quality() ? plays : "";
     const strum = document.getElementById("kbd-strum"), ms = localStorage.getItem("synthlab.strum");
     if (strum && ms !== null && strum !== document.activeElement) { strum.value = ms; strum.style.setProperty("--fill", `${(strum.value / strum.max) * 100}%`); }
   }
@@ -147,8 +155,9 @@
     document.dispatchEvent(new CustomEvent("plays-changed", { detail: { plays } }));
   }
   document.addEventListener("click", (e) => { const b = e.target.closest?.("#kbd-plays [data-plays]"); if (b) setPlays(b.dataset.plays); });
+  document.addEventListener("change", (e) => { if (e.target.id === "kbd-quality") setPlays(e.target.value || "note"); });
   // keysbar.js reads and sets it (the shortcuts, the read-out, the keys' degrees)
-  window.synthlab.plays = { get: () => plays, set: setPlays, list: () => choices().map((b) => b.dataset.plays), chordOf, chords: () => table()[voicing()] || [] };
+  window.synthlab.plays = { get: () => plays, set: setPlays, list: () => choices().map((b) => b.dataset.plays), chordOf, chords: () => (quality() ? [] : table()[voicing()] || []) };
   Object.assign(window.synthlab.plays, { chordOn, chordOff }); // letters.js plays its chords through them (strum, the name, the keys lit)
   document.addEventListener("htmx:after:settle", syncMode); // settle: fires on the (connected) target
   document.addEventListener("DOMContentLoaded", syncMode);

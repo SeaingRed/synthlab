@@ -782,7 +782,7 @@ def test_chords_island_within_budget(tmp_path):
     # row's letter on its root key, a chord's first note in the press
     # 370 -> 390: "chords in key" follow the loop's chords (the
     # chord under the playhead, its pad lit), the bridge passes the arp's `at`
-    assert len(_code_lines(p)) <= 390
+    assert len(_code_lines(p)) <= 400
     js = p.read_text(encoding="utf-8")
     assert "stopImmediatePropagation" in js and "chordAt" in js
     assert "midiOf" in PIANO.read_text(encoding="utf-8")
