@@ -122,6 +122,40 @@ def test_one_at_a_time_runs_a_key_once_and_hands_the_rest_the_cache():
     assert len(made) == 1 and cache.stats()["misses"] == 0  # peek counts nothing
 
 
+def test_one_at_a_time_never_lets_two_hold_a_key():
+    """The first holder leaving must not hand a newcomer a fresh lock while
+    a waiter still has the old one: a third thread arriving then ran beside
+    the second."""
+    import threading
+    import time
+
+    from synthlab.studio.render import _INFLIGHT, _one_at_a_time
+
+    inside, most, guard = [0], [0], threading.Lock()
+
+    def hold(after: float, hold_for: float):
+        time.sleep(after)
+        with _one_at_a_time("race"):
+            with guard:
+                inside[0] += 1
+                most[0] = max(most[0], inside[0])
+            time.sleep(hold_for)
+            with guard:
+                inside[0] -= 1
+
+    # 1 holds 0..0.15; 2 waits from 0.03; 3 comes at 0.2, while 2 holds
+    threads = [
+        threading.Thread(target=hold, args=a)
+        for a in ((0.0, 0.15), (0.03, 0.15), (0.2, 0.05))
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert most[0] == 1
+    assert "race" not in _INFLIGHT  # the last one out drops it
+
+
 def test_warm_stands_aside_when_the_cache_cannot_hold_the_song(tmp_path, monkeypatch):
     from synthlab.studio.gen import build
     from synthlab.studio.server import create_app
