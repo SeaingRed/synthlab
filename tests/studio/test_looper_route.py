@@ -118,3 +118,20 @@ def test_a_refused_set_leaves_no_clips_behind(client):
     log = [{"bar": 0, "slot": "A", "op": "play", "v": 1.0}]
     refused(post(client, log, SLOTS, 8), "sections")
     assert not list(clips.clip_dir(s.data_dir).glob("loop-a-*.wav"))
+
+
+def test_clips_written_before_an_unexpected_error_are_removed(client, monkeypatch):
+    from synthlab.studio import looperset
+
+    s = client.app.state.studio
+    real = looperset.commit
+
+    def broken(*a, **k):
+        real(*a, **k)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(looperset, "commit", broken)
+    log = [{"bar": 0, "slot": "A", "op": "play", "v": 1.0}]
+    with pytest.raises(OSError):
+        post(client, log, SLOTS, 8)
+    assert not list(clips.clip_dir(s.data_dir).glob("loop-a-*.wav"))

@@ -490,9 +490,10 @@ reload, stopped.
 
 - **Space**, while "Space records" is lit (`synthlab.looperSpace`, off):
   on the selected empty slot it records, the take starting on the next
-  bar line (nothing playing: the page's ▶ first); again, it stops,
-  rounded up to the bar line ahead (whole bars, never past
-  `limits.MAX_KEY_TAKE_SECONDS`), and the selection moves to the next
+  bar line (nothing playing: the page's ▶ first); again, it stops on the
+  bar line ahead — or on the one just gone, as heard, when the press is
+  within an eighth of a bar past it (whole bars, never past
+  `limits.MAX_KEY_TAKE_SECONDS`) — and the selection moves to the next
   empty slot — Space, Space, Space builds layers. On a filled slot Space
   plays or stops it at the next bar line. A click selects a slot; the
   arrows move along the pads. Never from a field, a button, a dialog, a
@@ -507,22 +508,29 @@ reload, stopped.
   between two context frames — from the take's first bar line plus the
   output latency (cut as heard, as keyrec.js cuts a take) for its whole
   bars. MediaRecorder needs about half a second to stop and decode, which
-  would leave a gap before the first repeat. Its buffers are allocated in
-  the arm message, never in `process()` (`tests/studio/test_looper_rec.py`).
-- **The first repeat is seamless**: at the stop the recorder hands over
-  what it holds (a peek) and that starts as a one-shot on the end bar
-  line; when the last samples arrive (the output latency and a quantum
-  later) the looping source takes over at the same offset, so the two
-  are the same samples where they meet.
+  would leave a gap before the first repeat. Nothing large is allocated
+  on the audio thread: the samples come over in chunks of 4096 frames from
+  a pool made in the constructor, the main thread copies each into the
+  take it keeps and gives the pair back (`tests/studio/test_looper_rec.py`).
+- **The first repeat is seamless**: at the stop the samples in hand start
+  as a one-shot on the end bar line (a line already gone — a stop just
+  past it — starts now, as far into the loop as it has gone); when the
+  last samples arrive the looping source takes over at the same place, so
+  the two are the same samples where they meet.
 - **Each loop is kept** as a keys take (`POST /take/keys`: its WAV, the
   notes heard over it from keyrec.js's ⟲ Capture pool —
   `S.keyCapture.notesIn` —, bpm, bars), so it is in the Loops list too,
-  editable as any take; the slot remembers the clip it became
-  (`X-Clip-Name`) and the set can go to the Song only once it has.
+  editable as any take. The set remembers the clip each loop became
+  (`X-Clip-Name`) by the loop's key — "A", then "A2", "A3"… when the slot
+  is cleared and recorded again — and each play in the log names the loop
+  it started, so a cleared loop still plays in the set's past; a loop
+  whose take is not kept (refused, or still on its way) is left out of
+  "Keep set → Song".
 - **Playback**: one looping `AudioBufferSourceNode` a slot through its
   own gain (the level knob, 0..1.5, 1 = as recorded, smoothed 7 ms) to the
-  master. The transport stopping stops every loop; ▶ again brings back
-  the ones that were playing on its first bar line, from their start.
+  master. The transport stopping stops every loop; ▶ again (or a slot
+  played, or a take begun, while it stands) brings back the ones that were
+  playing on its first bar line, from their start.
 - **The set**: from the first take's first bar line, a log of each slot's
   play (the take's own first bar: its first pass is the take), stop and
   level, in the set's bars to 1/16 of a bar. While nothing plays its clock

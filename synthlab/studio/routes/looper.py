@@ -66,12 +66,12 @@ def looper_song(request: Request, form: StrForm, svc: Svc) -> Response:
             raise sm.SongError("Nothing has played in the set yet.")
         bpm, meter = _bpm(form), _meter.clean(form.get("meter") or _meter.DEFAULT)
         audio = {}
-        for letter in {e["slot"] for e in events}:
-            got = clips.load_clip(s.data_dir, held[letter]["clip"])
+        for key in {e.get("loop", e["slot"]) for e in events if e["op"] == "play"}:
+            got = clips.load_clip(s.data_dir, held[key]["clip"])
             if got is None:
-                name = held[letter]["clip"]
-                raise sm.SongError(f"Slot {letter}: “{name}” is not in the clips.")
-            audio[letter] = got
+                name = held[key]["clip"]
+                raise sm.SongError(f"Slot {key[0]}: “{name}” is not in the clips.")
+            audio[key] = got
 
         def keep(name, clip, sr):  # written as made: one section in memory
             if clips.read_meta(s.data_dir, name) is None:
@@ -87,8 +87,12 @@ def looper_song(request: Request, form: StrForm, svc: Svc) -> Response:
         say = f"{n} section{'' if n == 1 else 's'} added from the looper's set."
         return {"studio-toast": {"message": say}}
 
-    r = _commit(svc, change, label="keep the looper's set", then=then)
-    if r.status_code != 200:
-        for name in made["wrote"]:
-            clips.delete_clip(s.data_dir, name)
-    return r
+    ok = False
+    try:  # a refusal, or anything raised, leaves no clip of ours behind
+        r = _commit(svc, change, label="keep the looper's set", then=then)
+        ok = r.status_code == 200
+        return r
+    finally:
+        if not ok:
+            for name in made["wrote"]:
+                clips.delete_clip(s.data_dir, name)

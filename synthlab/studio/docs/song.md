@@ -1484,8 +1484,9 @@ raises the section render's own "Rendering …" notice.
 **The Synths page's looper keeps its set as sections**
 (`studio/looperset.py`, pure; `routes/looper.py`, `POST /looper/song`;
 the looper itself is synths.md, "The looper"). The post: `log` (JSON, at
-most `looperset.MAX_EVENTS`: `{bar, slot, op: play | stop | level, v}`),
-`slots` (`{letter: {clip, bars}}`, each a clip the store holds), `bars`,
+most `looperset.MAX_EVENTS`: `{bar, slot, op: play | stop | level, v}`, a
+play naming the loop it started, `loop`: its key, "A" or "A2"…), `slots`
+(`{key: {clip, bars}}`, each a clip the store holds), `bars`,
 `bpm`, `meter`. One `_commit`, so ONE undo step ("keep the looper's
 set"); a refusal is a 422 toast and nothing changed.
 
@@ -1495,21 +1496,27 @@ set"); a refusal is a 422 toast and nothing changed.
   (`bpm` on a section when it is not the song's) and meter; the first set
   into a song with no sections sets the song's.
 - **A lane a slot**: per section and per slot that sounds in it, the
-  slot's audio over those bars — its loop tiled from the phase its last
-  play gave it, silence where it was stopped — as a clip **named by its
+  slot's audio over those bars — each run tiled from the phase its play
+  gave it with the loop that play named (a slot cleared and recorded
+  again holds another loop), silence where it was stopped — as a clip
+  **named by its
   content** (`loop-a-<sha1>`): a loop passing through a section the same
   way every time is one clip, stored once. A take at bar 0 on the slot's
   audio track ("Loop A", made the first time, reused after).
 - **Its level**: the take's gain when it held still through the section;
-  else gain 1 and a gain lane on the row (value = level / 2, two points a
-  change), the level at the section's start past `MAX_LANE_POINTS`.
+  else gain 1 and a gain lane on the row (value = level / 2): a change on
+  its own a step (two points at one place), changes closer than a gap — a
+  knob dragged — one ramp from where it started to where it ended, the gap
+  the smallest of `looperset.RAMP_GAPS` (0 to 8 bars) that fits
+  `MAX_LANE_POINTS`.
 - **Repeats**: neighbouring sections alike (bars, clips, gains, lanes)
   are one section's repeats, up to `MAX_SECTION_REPEATS`.
 - **Bounded before it is tiled**: a set longer than `MAX_SONG_SECONDS` is
   refused before any audio is made, and one passing `MAX_SECTIONS` as soon
   as it does; each clip is written as it is made (one section's audio in
-  memory), and a refused set deletes the clips it wrote, never one that
-  was already there.
+  memory), and a refused set — or one that raised — deletes the clips it
+  wrote, never one that was already there. `Infinity` / `NaN` in the log
+  is a refusal in words.
 - **Twelve audio tracks** (`limits.MAX_AUDIO_TRACKS`, was 3;
   `MAX_TRACKS` 21): an audio take is a clip read, no render, so a set's
   twelve lanes fit beside the song's own.

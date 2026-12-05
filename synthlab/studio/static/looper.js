@@ -14,13 +14,19 @@
 //   ⏺ Rec does — never the beat, never its own loops (they play to the
 //   master). Its own recorder (looprec-worklet.js) holds raw samples between
 //   two context frames, cut as heard (the output latency later); a take is
-//   whole bars, never past limits.MAX_KEY_TAKE_SECONDS (data-max-seconds).
-// - The first repeat is seamless: at the stop the samples in hand are
-//   peeked and start as a one-shot on the end bar line; when the last ones
-//   arrive the looping source takes over at the same place.
+//   whole bars, never past limits.MAX_KEY_TAKE_SECONDS (data-max-seconds);
+//   the samples come over in chunks and the take is kept here. A stop just
+//   past a bar line as heard (an eighth of a bar) ends on it, else on the
+//   bar line ahead.
+// - The first repeat is seamless: at the stop the samples in hand start as
+//   a one-shot on the end bar line (gone already: now, as far in as it has
+//   gone); when the last ones arrive the looping source takes over at the
+//   same place.
 // - Each loop is kept as a keys take (POST /take/keys: its WAV, the notes
 //   heard over it from keyrec.js's pool, bpm, bars) — in the Loops list too;
-//   the slot remembers the clip it became (X-Clip-Name).
+//   the set remembers the clip each loop became (X-Clip-Name) by its key:
+//   "A", then "A2"… once the slot is cleared and recorded again, so a play
+//   in the log names the loop it started.
 // - Playback: one looping AudioBufferSourceNode a slot through its gain (the
 //   level, 0..1.5, smoothed 7 ms) to the master. The transport stopping stops
 //   them; ▶ again brings the ones that were playing back at the first bar.
@@ -29,15 +35,19 @@
 //   "Keep set → Song" posts it (POST /looper/song: sections, a lane a slot).
 //   Slots and log are kept per browser (synthlab.looper), audio refetched
 //   from the clips.
-// Budget: <= 250 code lines.
+// Budget: <= 280 code lines (250 -> 280: the review — a loop key per take,
+// the stop snapped to the bar heard, the take kept in chunks, the clock on
+// a resume its own).
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
   const KEY = "synthlab.looper", SPACE = "synthlab.looperSpace", LET = "ABCDEFGHIJKL", MAX_LOG = 4096;
   const $ = (id) => document.getElementById(id), root = () => $("looper");
-  const slots = [...LET].map((letter) => ({ letter, clip: "", bars: 0, level: 1, buf: null, src: null, gain: null, on: false }));
-  let set = { live: false, log: [], base: 0, ref: null, bar: 2, bpm: 120 }, rec = null, sel = 0, node = null, nodeCtx = null, from = null, was = false;
+  const slots = [...LET].map((letter) => ({ letter, id: "", n: 0, clip: "", bars: 0, level: 1, buf: null, src: null, gain: null, on: false }));
+  // a slot's loops: "A", then "A2"… once cleared and recorded again (a play in the log names its loop);
+  // set.takes: every loop of the set by its key, {clip, bars} — a cleared one still plays in the set's past
+  let set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: 2, bpm: 120 }, rec = null, sel = 0, node = null, nodeCtx = null, from = null, was = false;
   const r3 = (x) => Math.round(x * 1000) / 1000, ctx = () => S.getCtx?.();
   const spaceOn = () => localStorage.getItem(SPACE) === "1";
   const filled = (s) => !!(s.buf || s.clip);
@@ -49,15 +59,21 @@
   function save() {
     const t = ctx()?.currentTime ?? 0;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ slots: slots.map(({ clip, bars, level }) => ({ clip, bars, level })),
-        log: set.log, base: set.live ? setAt(t) : 0, bar: set.bar, bpm: set.bpm, live: set.live }));
+      localStorage.setItem(KEY, JSON.stringify({ slots: slots.map(({ id, n, clip, bars, level }) => ({ id, n, clip, bars, level })),
+        log: set.log, takes: set.takes, base: set.live ? Math.ceil(setAt(t) - 1e-6) : 0, bar: set.bar, bpm: set.bpm, live: set.live }));
     } catch {}
   }
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || "null");
     if (d) {
-      d.slots?.forEach((x, i) => slots[i] && Object.assign(slots[i], { clip: String(x.clip || ""), bars: +x.bars || 0, level: +x.level || 0 }));
-      set = { ...set, live: !!d.live, log: Array.isArray(d.log) ? d.log : [], base: +d.base || 0, bar: +d.bar || 2, bpm: +d.bpm || 120 };
+      set = { ...set, live: !!d.live, log: Array.isArray(d.log) ? d.log : [], takes: d.takes && typeof d.takes === "object" ? d.takes : {},
+        base: +d.base || 0, bar: +d.bar || 2, bpm: +d.bpm || 120 };
+      d.slots?.forEach((x, i) => {
+        const s = slots[i];
+        if (!s) return;
+        Object.assign(s, { clip: String(x.clip || ""), bars: +x.bars || 0, level: +x.level || 0, id: String(x.id || ""), n: +x.n || 0 });
+        if (s.clip && !s.id) { s.id = s.letter; s.n = 1; set.takes[s.id] ??= { clip: s.clip, bars: s.bars }; }
+      });
     }
   } catch {}
 
@@ -67,9 +83,16 @@
     const bar = Math.round(setAt(t) * 16) / 16, last = set.log[set.log.length - 1];
     if (op === "level" && last?.op === "level" && last.slot === s.letter && last.bar === bar) { last.v = v; return; }
     if (set.log.length >= MAX_LOG) return S.toast?.("The set's log is full: keep it to the Song, or start a new set.");
-    set.log.push(op === "stop" ? { bar, slot: s.letter, op } : { bar, slot: s.letter, op, v: r3(v) });
+    const e = op === "stop" ? { bar, slot: s.letter, op } : { bar, slot: s.letter, op, v: r3(v) };
+    if (op === "play") e.loop = s.id;
+    set.log.push(e);
   }
-  function begin(at) { set = { live: true, log: [], base: 0, ref: at, bar: barLen(), bpm: S.tempo?.() || 120 }; }
+  function begin(at) { set = { live: true, log: [], takes: {}, base: 0, ref: at, bar: barLen(), bpm: S.tempo?.() || 120 }; }
+  // the set's clock goes on from `at` (a bar line), the slots that were playing back in on it, from their start
+  function resume(at) {
+    set.ref = at;
+    for (const s of slots) if (s.on && s.buf && !s.src) { startSrc(s, at); log("play", s, at, s.level); }
+  }
 
   // ---- playback --------------------------------------------------------------
   function gainOf(s) {
@@ -78,10 +101,11 @@
     s.gain.connect(S.getMaster());
     return s.gain;
   }
-  function startSrc(s, at, offset = 0) {
-    const c = ctx(), src = c.createBufferSource();
+  // its phase 0 on `at`: a bar line already gone starts now, as far in as the loop has gone
+  function startSrc(s, at) {
+    const c = ctx(), src = c.createBufferSource(), t = Math.max(at, c.currentTime + 0.005), d = s.buf.duration;
     src.buffer = s.buf; src.loop = true; src.connect(gainOf(s));
-    src.start(Math.max(at, c.currentTime), offset % s.buf.duration);
+    src.start(t, (t - at) % d);
     s.src = src;
   }
   function stopSrc(s, at = 0) { try { s.src?.stop(at); } catch {} s.src = null; }
@@ -112,8 +136,8 @@
     if (!(await load(s)) || !(await transportOn())) return;
     const at = S.nextBar(ctx().currentTime, 0.05);
     if (!set.live) begin(at);
-    if (set.ref == null) return void (s.on = true); // the poll brings it in with the others
-    s.on = true; startSrc(s, at); log("play", s, at, s.level); save(); paint();
+    else if (set.ref == null) resume(at); // (not the poll's: it might pick the bar after)
+    s.on = true; stopSrc(s); startSrc(s, at); log("play", s, at, s.level); save(); paint();
   }
   // the transport stopped: every loop stops and the set's clock stands at the
   // bar line ahead; it started: the playing ones come back on its first bar
@@ -127,7 +151,7 @@
     }
     if (c && on && set.live && set.ref == null) {
       const at = S.nextBar(c.currentTime, 0.05);
-      if (at != null) { set.ref = at; for (const s of slots) if (s.on && s.buf) { startSrc(s, at); log("play", s, at, s.level); } }
+      if (at != null) resume(at);
     }
     was = on;
     paint();
@@ -152,20 +176,32 @@
     const bar = barLen(), lag = S.outLatency?.() || 0, at = S.nextBar(c.currentTime, 0.05), sr = c.sampleRate;
     const most = Math.max(1, Math.floor(maxSec() / bar));
     if (!set.live) begin(at);
-    rec = { i, at, lag, bar, most, sr, from: Math.round((at + lag) * sr), bars: most, end: at + most * bar };
-    node.port.postMessage({ arm: rec.from, max: Math.round(most * bar * sr) });
+    else if (set.ref == null) resume(at);
+    const max = Math.round(most * bar * sr); // the take is kept here, chunk by chunk (the worklet allocates nothing)
+    rec = { i, at, lag, bar, most, sr, from: Math.round((at + lag) * sr), bars: most, end: at + most * bar,
+      L: new Float32Array(max), R: new Float32Array(max), got: 0 };
+    node.port.postMessage({ arm: rec.from, max });
     paint();
   }
+  // the bar line nearest as heard when the press is just past one (an eighth of a bar), else the one ahead
   function stopRec() {
-    const r = rec, t = ctx().currentTime - (r.at + r.lag);
+    const r = rec, c = ctx(), t = c.currentTime - (r.at + r.lag), x = t / r.bar;
     if (t <= 0) return cancel(); // before its first bar line: nothing taken
-    r.bars = Math.min(r.most, Math.max(1, Math.ceil(t / r.bar - 1e-3)));
+    r.bars = Math.min(r.most, Math.max(1, x - Math.floor(x) < 0.125 ? Math.floor(x) : Math.ceil(x)));
     r.end = r.at + r.bars * r.bar; r.stopping = true;
     node.port.postMessage({ end: r.from + Math.round(r.bars * r.bar * r.sr) });
-    node.port.postMessage({ peek: true });
+    // the first pass from what is in hand, on the end bar line (gone: now, as far in as it has gone)
+    const t0 = Math.max(r.end, c.currentTime + 0.005), len = Math.round(r.bars * r.bar * r.sr);
+    if (r.got && (t0 - r.end) * r.sr < r.got) {
+      r.head = c.createBufferSource(); r.head.buffer = bufOf(r.L, r.R, r.got, len, r.sr);
+      r.head.connect(gainOf(slots[r.i])); r.head.start(t0, t0 - r.end);
+    }
     paint();
   }
-  function cancel(say) { node?.port.postMessage({ cancel: true }); rec = null; if (say) S.toast?.(say); paint(); }
+  function cancel(say) {
+    node?.port.postMessage({ cancel: true }); try { rec?.head?.stop(); } catch {}
+    rec = null; if (say) S.toast?.(say); paint();
+  }
   const bufOf = (L, R, n, len, sr) => {
     const b = ctx().createBuffer(2, len, sr);
     b.copyToChannel(L.subarray(0, Math.min(n, len)), 0); b.copyToChannel(R.subarray(0, Math.min(n, len)), 1);
@@ -173,25 +209,25 @@
   };
   function heard({ data: m }) {
     const r = rec;
-    if (!r) return;
-    const s = slots[r.i], len = Math.round(r.bars * r.bar * r.sr);
-    if (m.head && r.stopping && !r.head) { // the first pass, from what is in hand, on the end bar line
-      r.head = ctx().createBufferSource(); r.head.buffer = bufOf(m.head[0], m.head[1], m.n, len, r.sr);
-      r.head.connect(gainOf(s)); r.head.start(Math.max(r.end, ctx().currentTime));
-      return;
+    if (m.chunk) { // into the take, the pair back to the worklet's pool (a cancelled take's too)
+      if (r && m.at + m.k <= r.L.length) { r.L.set(m.chunk[0].subarray(0, m.k), m.at); r.R.set(m.chunk[1].subarray(0, m.k), m.at); r.got = m.at + m.k; }
+      return node.port.postMessage({ give: m.chunk }, [m.chunk[0].buffer, m.chunk[1].buffer]);
     }
-    if (!m.done) return;
+    if (!r || m.done == null) return;
     rec = null;
+    const s = slots[r.i], len = Math.round(r.bars * r.bar * r.sr);
     stopSrc(s);
-    s.buf = bufOf(m.done[0], m.done[1], m.n, len, r.sr); s.bars = r.bars; s.clip = ""; s.on = true;
-    const t = Math.max(ctx().currentTime + 0.03, r.end);
-    startSrc(s, t, t - r.end); try { r.head?.stop(t); } catch {}
+    s.n += 1; s.id = s.n === 1 ? s.letter : `${s.letter}${s.n}`;
+    s.buf = bufOf(r.L, r.R, m.done, len, r.sr); s.bars = r.bars; s.clip = ""; s.on = true;
+    set.takes[s.id] = { clip: "", bars: r.bars };
+    startSrc(s, r.end); // the head hands over where the loop starts: the same samples there
+    try { r.head?.stop(Math.max(r.end, ctx().currentTime + 0.005)); } catch {}
     log("play", s, r.at, s.level);
     const next = slots.findIndex((x, k) => k > r.i && !filled(x));
     sel = next >= 0 ? next : slots.findIndex((x) => !filled(x)) >= 0 ? slots.findIndex((x) => !filled(x)) : sel;
-    save(); paint(); keepTake(s, r);
+    save(); paint(); keepTake(s, r, s.id);
   }
-  async function keepTake(s, r) {
+  async function keepTake(s, r, id) {
     const beat = 60 / (S.tempo?.() || 120), form = new FormData(), notes = S.keyCapture?.notesIn?.(r.at, r.end, beat) || [];
     const fields = { name: `looper ${s.letter}`, bpm: String(r3(60 / beat)), bars: String(r.bars), notes: JSON.stringify(notes), beat: "" };
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
@@ -199,15 +235,21 @@
     const got = await S.send("/take/keys", form, { refused: `Slot ${s.letter} plays, but its take was refused: it cannot go to the Song.`,
       done: () => `Slot ${s.letter}: ${r.bars} bar${r.bars === 1 ? "" : "s"} looping — kept as a take in the Loops list too.` });
     const name = got?.headers?.get("X-Clip-Name");
-    if (name) { try { s.clip = decodeURIComponent(name); } catch { s.clip = name; } save(); paint(); }
+    if (!name) return;
+    let clip = name;
+    try { clip = decodeURIComponent(name); } catch {}
+    if (set.takes[id]) set.takes[id].clip = clip;
+    if (s.id === id) s.clip = clip; // (cleared or recorded again meanwhile: the set keeps it, the slot does not)
+    save(); paint();
   }
 
   // ---- the set kept, a new set, a slot cleared -----------------------------------
   async function keepSet() {
     const bars = Math.ceil(setAt(ctx()?.currentTime ?? 0) - 1e-6), held = {};
-    for (const s of slots) if (s.clip && s.bars) held[s.letter] = { clip: s.clip, bars: s.bars };
+    for (const [k, x] of Object.entries(set.takes)) if (x?.clip && x.bars) held[k] = { clip: x.clip, bars: x.bars };
     if (!set.live || bars < 1) return S.toast?.("Nothing has played in the set yet.");
-    const form = new FormData(), fields = { log: JSON.stringify(set.log.filter((e) => held[e.slot])), slots: JSON.stringify(held),
+    const keys = Object.keys(held), kept = (e) => (e.op === "play" ? held[e.loop || e.slot] : keys.some((k) => k[0] === e.slot));
+    const form = new FormData(), fields = { log: JSON.stringify(set.log.filter(kept)), slots: JSON.stringify(held),
       bars: String(bars), bpm: String(r3(set.bpm)), meter: root()?.dataset.meter || "4/4" };
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
     await S.send("/looper/song", form, { refused: "The set was not kept." });
@@ -215,12 +257,12 @@
   function clear(s) {
     if (rec?.i === LET.indexOf(s.letter)) cancel();
     if (s.on && S.isPlaying?.()) log("stop", s, ctx().currentTime);
-    stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, on: false });
+    stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, on: false, id: "" }); // (its loop stays in set.takes)
   }
   function newSet() {
     if (rec) cancel();
-    for (const s of slots) { stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, on: false, level: 1 }); s.gain && (s.gain.gain.value = 1); }
-    set = { live: false, log: [], base: 0, ref: null, bar: barLen(), bpm: S.tempo?.() || 120 }; sel = 0;
+    for (const s of slots) { stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, on: false, level: 1, id: "", n: 0 }); s.gain && (s.gain.gain.value = 1); }
+    set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: barLen(), bpm: S.tempo?.() || 120 }; sel = 0;
     save(); paint();
   }
 
@@ -263,7 +305,8 @@
     if (!t || !el?.contains(t)) return;
     const what = t.closest("[data-looper]")?.dataset.looper, pad = t.closest(".looper-pad");
     if (pad) sel = LET.indexOf(pad.dataset.slot);
-    if (what === "space") { localStorage.setItem(SPACE, spaceOn() ? "0" : "1"); t.closest("button").blur(); }
+    t.closest("button")?.blur(); // Space must not click it again (Keep set twice, a second New set)
+    if (what === "space") localStorage.setItem(SPACE, spaceOn() ? "0" : "1");
     else if (what === "keep") void keepSet();
     else if (what === "new") newSet();
     else if (what === "play") void toggle(sel);
@@ -283,7 +326,7 @@
   window.addEventListener("keydown", (e) => {
     if (e.key !== " " || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !spaceOn() || !root()) return;
     if (S.isTypingTarget?.(e.target) || S.letters?.takesSpace?.(e) || S.keysBlocked?.(e.target) || document.querySelector("dialog[open]")) return;
-    if (e.target.closest?.("button, select, textarea, .grid, .pkey, #chord-bar, .ctile") || (e.target.matches?.("input") && !e.target.closest("#looper"))) return;
+    if (!e.target.closest?.("#looper") && e.target.closest?.("button, input, select, textarea, .grid, .pkey, #chord-bar, .ctile")) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat) act(sel);
   }, true);

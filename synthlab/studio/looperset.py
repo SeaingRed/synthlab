@@ -48,17 +48,31 @@ def section_bars(bpm: float, bar_beats: float) -> int:
 def _level(x) -> float:
     try:
         v = float(x)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise sm.SongError("A level in the set is not a number.") from None
     if not np.isfinite(v):
         raise sm.SongError("A level in the set is not a number.")
     return min(max(v, 0.0), GAIN_MAX)
 
 
+def _key(x) -> bool:
+    """A loop's key: its slot's letter, then its number in that slot from
+    the second on ("A", "A2", "A3"...): a slot cleared and recorded again
+    holds another loop."""
+    return (
+        isinstance(x, str)
+        and 1 <= len(x) <= 5
+        and x[0] in LETTERS
+        and (len(x) == 1 or (x[1:].isascii() and x[1:].isdigit()))
+    )
+
+
 def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
     """The posted log and slots, checked: events sorted by bar (snapped to
-    1/GRID of a bar, within the set), each naming a slot that holds a loop;
-    slots {letter: {"clip", "bars"}}. Anything else is a SongError."""
+    1/GRID of a bar, within the set), each naming a slot that has held a
+    loop, a play naming the loop it started (`loop`, its key: the slot's
+    letter by default); slots {key: {"clip", "bars"}}. Anything else is a
+    SongError."""
     try:
         raw, held = json.loads(log), json.loads(slots)
         total = int(total_bars)
@@ -72,7 +86,7 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
         raise sm.SongError(f"A set holds at most {MAX_EVENTS} changes.")
     got: dict = {}
     for letter, slot in held.items():
-        if letter not in LETTERS or not isinstance(slot, dict):
+        if not _key(letter) or not isinstance(slot, dict):
             raise sm.SongError("The set names a slot the looper does not have.")
         clip, bars = slot.get("clip"), slot.get("bars")
         if not isinstance(clip, str) or not clip or len(clip) > 120:
@@ -87,15 +101,22 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
         letter = e.get("slot")
         if letter not in LETTERS:
             raise sm.SongError("The set names a slot the looper does not have.")
-        if letter not in got:
+        loop = e.get("loop", letter) if e["op"] == "play" else None
+        if e["op"] == "play" and not (_key(loop) and loop[0] == letter):
+            raise sm.SongError(f"Slot {letter} plays a loop of another slot.")
+        if (loop or letter) not in got and not any(k[0] == letter for k in got):
             raise sm.SongError(f"Slot {letter} plays in the set but holds no loop.")
+        if loop is not None and loop not in got:
+            raise sm.SongError(f"Slot {letter} plays a loop the set does not hold.")
         try:
             bar = round(float(e.get("bar")) * GRID) / GRID
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise sm.SongError("A change in the set has no bar.") from None
         if not 0 <= bar <= total:
             raise sm.SongError("A change in the set falls outside it.")
         ev = {"bar": bar, "slot": letter, "op": e["op"]}
+        if loop is not None:
+            ev["loop"] = loop
         if e["op"] != "stop":
             ev["v"] = _level(e.get("v", 1.0))
         events.append(ev)
@@ -103,23 +124,23 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
     return events, got
 
 
-def _runs(events: list[dict], letter: str, total: int) -> list[tuple[float, float]]:
-    """The spans (start bar, end bar) a slot sounds, each its loop's phase 0
-    at its start."""
-    runs, start = [], None
+def _runs(events: list[dict], letter: str, total: int) -> list[tuple]:
+    """The spans (start bar, end bar, loop key) a slot sounds, each its
+    loop's phase 0 at its start."""
+    runs, start, key = [], None, letter
     for e in events:
         if e["slot"] != letter:
             continue
         if e["op"] == "play":
             if start is not None:
-                runs.append((start, e["bar"]))
-            start = e["bar"]
+                runs.append((start, e["bar"], key))
+            start, key = e["bar"], e.get("loop", letter)
         elif e["op"] == "stop" and start is not None:
-            runs.append((start, e["bar"]))
+            runs.append((start, e["bar"], key))
             start = None
     if start is not None:
-        runs.append((start, float(total)))
-    return [(a, b) for a, b in runs if b > a]
+        runs.append((start, float(total), key))
+    return [(a, b, k) for a, b, k in runs if b > a]
 
 
 def _levels(events: list[dict], letter: str) -> list[tuple[float, float]]:
@@ -135,25 +156,47 @@ def _level_at(steps, bar: float) -> float:
     return v
 
 
+RAMP_GAPS = (
+    0.0,
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+)  # bars: changes this close are one move
+
+
 def _gain(steps, a: float, b: float) -> tuple[float, list | None]:
     """The take's gain and lane over bars a..b: the level when it held
-    still, else gain 1 and a lane (value = level / 2, two points a change);
-    past MAX_LANE_POINTS, the level at the start."""
+    still, else gain 1 and a lane (value = level / 2). A change on its own
+    is a step (two points at one place); changes closer than a gap — a
+    knob dragged — are one ramp from where it started to where it ended,
+    the gap the smallest of RAMP_GAPS that fits MAX_LANE_POINTS."""
     v0 = _level_at(steps, a)
-    inside = [(bar, x) for bar, x in steps if a + 1e-9 < bar < b - 1e-9]
-    if all(abs(x - v0) < 1e-9 for _, x in inside):
+    inside, cur = [], v0
+    for bar, x in steps:
+        if a + 1e-9 < bar < b - 1e-9 and abs(x - cur) > 1e-9:
+            inside.append((bar, x))
+            cur = x
+    if not inside:
         return v0, None
-    pts, cur = [[0.0, v0 / 2]], v0
-    for bar, x in inside:
-        if abs(x - cur) < 1e-9:
-            continue
-        p = (bar - a) / (b - a)
-        pts += [[p, cur / 2], [p, x / 2]]
-        cur = x
-    pts.append([1.0, cur / 2])
-    if len(pts) > limits.MAX_LANE_POINTS:
-        return v0, None
-    return 1.0, pts
+    for gap in RAMP_GAPS:
+        moves = [[inside[0]]]
+        for bar, x in inside[1:]:
+            if bar - moves[-1][-1][0] <= gap + 1e-9:
+                moves[-1].append((bar, x))
+            else:
+                moves.append([(bar, x)])
+        pts, cur = [[0.0, v0 / 2]], v0
+        for m in moves:
+            p0, p1 = (m[0][0] - a) / (b - a), (m[-1][0] - a) / (b - a)
+            pts += [[p0, cur / 2], [p1, m[-1][1] / 2]]
+            cur = m[-1][1]
+        pts.append([1.0, cur / 2])
+        if len(pts) <= limits.MAX_LANE_POINTS:
+            return 1.0, pts
+    return v0, None
 
 
 def clip_name(letter: str, audio: np.ndarray) -> str:
@@ -163,16 +206,19 @@ def clip_name(letter: str, audio: np.ndarray) -> str:
     return f"loop-{letter.lower()}-{digest.hexdigest()[:10]}"
 
 
-def _tile(loop, sr, bar_s, runs, a: int, b: int) -> np.ndarray:
-    """The slot's audio over bars a..b: its loop at the phase each run gives
-    it, silence elsewhere."""
+def _stereo(loop) -> np.ndarray:
     loop = np.asarray(loop, dtype=np.float64)
-    if loop.ndim == 1:
-        loop = np.stack([loop, loop], axis=1)
+    return np.stack([loop, loop], axis=1) if loop.ndim == 1 else loop[:, :2]
+
+
+def _tile(audio: dict, sr: int, bar_s, runs, a: int, b: int) -> np.ndarray:
+    """The slot's audio over bars a..b: each run's loop (`audio`: {key:
+    (loop, sr)}) at the phase the run gives it, silence elsewhere."""
     s0, s1 = round(a * bar_s * sr), round(b * bar_s * sr)
-    out = np.zeros((s1 - s0, loop.shape[1]))
-    n = len(loop)
-    for ra, rb in runs:
+    out = np.zeros((s1 - s0, 2))
+    for ra, rb, key in runs:
+        loop = _stereo(audio[key][0])
+        n = len(loop)
         lo, hi = max(round(ra * bar_s * sr), s0), min(round(rb * bar_s * sr), s1)
         if hi <= lo or not n:
             continue
@@ -199,20 +245,26 @@ def plan(events, slots, total_bars, bpm, bar_beats, audio, keep=None) -> list[di
         )
     step = section_bars(bpm, bar_beats)
     seen: set[str] = set()
-    runs = {x: _runs(events, x, total) for x in slots}
-    steps = {x: _levels(events, x) for x in slots}
+    letters = {k[0] for k in slots}
+    runs = {x: _runs(events, x, total) for x in letters}
+    steps = {x: _levels(events, x) for x in letters}
     parts: list[dict] = []
     for a in range(0, total, step):
         b = min(a + step, total)
         takes = []
         for letter in LETTERS:
             sounding = [
-                (ra, rb) for ra, rb in runs.get(letter, []) if ra < b and rb > a
+                r
+                for r in runs.get(letter, [])
+                if r[0] < b and r[1] > a and r[2] in audio
             ]
-            if not sounding or letter not in audio:
+            if not sounding:
                 continue
-            loop, sr = audio[letter]
-            clip = _tile(loop, sr, bar_s, sounding, a, b)
+            rates = {audio[r[2]][1] for r in sounding}
+            if len(rates) > 1:
+                raise sm.SongError(f"Slot {letter}'s loops are at different rates.")
+            sr = rates.pop()
+            clip = _tile(audio, sr, bar_s, sounding, a, b)
             gain, points = _gain(steps[letter], a, b)
             name = clip_name(letter, clip)
             take = {"letter": letter, "clip": name, "sr": sr, "gain": gain}

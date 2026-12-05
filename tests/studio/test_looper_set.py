@@ -199,3 +199,57 @@ def test_keep_takes_each_new_clip_once_and_parts_hold_no_audio():
     )
     assert len(kept) == 1 and parts[0]["repeats"] == 4
     assert "audio" not in parts[0]["takes"][0]
+
+
+def test_a_slot_recorded_again_tiles_each_loop_over_its_own_bars():
+    # A played 2 bars of one loop, was cleared, then held another loop: the
+    # play names the loop it started ("A", then "A2")
+    first, second = _loop(1, 10), _loop(1, 11)
+    events = [
+        {"bar": 0, "slot": "A", "op": "play", "v": 1.0, "loop": "A"},
+        {"bar": 2, "slot": "A", "op": "stop"},
+        {"bar": 4, "slot": "A", "op": "play", "v": 1.0, "loop": "A2"},
+    ]
+    slots = {"A": {"clip": "a", "bars": 1}, "A2": {"clip": "a2", "bars": 1}}
+    parts = ls.plan(events, slots, 8, BPM, 4.0, {"A": (first, SR), "A2": (second, SR)})
+    (take,) = parts[0]["takes"]
+    bar = int(2.0 * SR)
+    assert np.array_equal(take["audio"][:bar], first)
+    assert not take["audio"][2 * bar : 4 * bar].any()
+    assert np.array_equal(take["audio"][4 * bar : 5 * bar], second)
+
+
+def test_parse_keeps_a_plays_loop_and_refuses_one_it_lacks():
+    slots = json.dumps({"A": {"clip": "a", "bars": 1}, "A2": {"clip": "b", "bars": 1}})
+    log = _log({"bar": 0, "slot": "A", "op": "play", "v": 1, "loop": "A2"})
+    events, got = ls.parse(log, slots, 8)
+    assert events[0]["loop"] == "A2" and set(got) == {"A", "A2"}
+    bad = _log({"bar": 0, "slot": "A", "op": "play", "v": 1, "loop": "A3"})
+    with pytest.raises(sm.SongError):
+        ls.parse(bad, slots, 8)
+    with pytest.raises(sm.SongError):  # a loop key on another slot's letter
+        ls.parse(_log({"bar": 0, "slot": "B", "op": "play", "loop": "A2"}), slots, 8)
+
+
+def test_an_infinite_bar_is_refused_in_words():
+    slots = json.dumps({"A": {"clip": "a", "bars": 1}})
+    with pytest.raises(sm.SongError):
+        ls.parse('[{"bar": Infinity, "slot": "A", "op": "play"}]', slots, 8)
+    with pytest.raises(sm.SongError):
+        ls.parse('[{"bar": 0, "slot": "A", "op": "play", "v": NaN}]', slots, 8)
+
+
+def test_a_level_dragged_is_a_ramp_not_lost():
+    # a fade over one bar, a change every 1/16: far more than a lane's points
+    loop = _loop(1, 12)
+    events = [{"bar": 0, "slot": "A", "op": "play", "v": 1.0}] + [
+        {"bar": 2 + k / 16, "slot": "A", "op": "level", "v": 1.0 - k / 20}
+        for k in range(1, 17)
+    ]
+    parts = ls.plan(events, {"A": {"clip": "x", "bars": 1}}, 8, BPM, 4.0,
+                    {"A": (loop, SR)})  # fmt: skip
+    (take,) = parts[0]["takes"]
+    pts = take["points"]
+    assert pts is not None and len(pts) <= limits.MAX_LANE_POINTS
+    assert pts[0][1] == pytest.approx(0.5) and pts[-1][1] == pytest.approx(0.1)
+    assert take["gain"] == 1.0
