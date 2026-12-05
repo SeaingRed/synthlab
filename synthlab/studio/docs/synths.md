@@ -277,6 +277,27 @@ wider margins:
   key. What runs is `fxrack.active(units)`: `build_chain`, `fxauto`, a
   return's `_wet`, the live keys' `fxlive.live_chain` (a bypassed offline
   unit no longer blocks the worklet) and the chain bar's line.
+- **The deeper classics** (`FX_UNITS[kind]["added"]`): controls a
+  unit gained after chains were stored — the reverb's `predelay` and
+  `damping` (`effects.impulse_response`'s; the live IR URL names them
+  when moved, `GET /fx/ir.wav` `damping` / `predelay`), the chorus's
+  `voices` (1-6), `delay` (ms: the engine's `base`), `ensemble` (a fast 6.3 Hz
+  vibrato on every voice, `effects.ENSEMBLE_HZ` / `ENSEMBLE_MS`: the
+  string machine's shimmer; 0 is the plain chorus sample for sample) and
+  `sync`, the phaser's `stages` (2-12) and `sync`, the flanger's `delay`
+  and `sync`, the delay's `damping` (its echoes' tone). **An added
+  control at its default is left out of the clean chain** (`clean_chain`,
+  as `off` and `band`), so every stored chain, key and render is what it
+  was: no `RENDER_REV`. `fxrack.unit_params(u)` fills them back in — what
+  `resolve_unit`, the rack (`rack_rows`) and a mixer return read. A
+  `sync` is `LFO_SYNC` (off: the rate in Hz), resolved from the tempo by
+  `resolve_unit`; `FX_UNITS[kind]["whole"]` (voices, stages) steps the
+  knob by one and stores it rounded. The live twins (fx-worklet.js) read
+  the same numbers (parity cases `phaser_12`, `chorus_ensemble`…, <= 1e-6
+  of peak). Breeding draws nothing for them (no `_FX_RANGES` entry) and the
+  agent's catalogue leaves them out (`agent.tools.fx_catalogue`): it sets
+  the unit, the rack its depth. Presets: Ensemble, Six voices, 12-stage
+  sweep, Short comb, Dark echo, Dark hall, Slap room.
 - **Undo of a rack edit**: every add / chain / move /
   remove / set on a session rack (`routes/fx.py`: the layer, master and
   drum-bus chains) is a step of the patch ring (`state.push_fx_undo`: the

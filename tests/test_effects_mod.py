@@ -58,3 +58,29 @@ def test_gate_depth_zero_is_transparent():
     x = _saw_stereo()
     y = fx.chain(x, [fx.gate(pattern="x...", bpm=124, depth=0.0)])
     np.testing.assert_allclose(y, x, atol=1e-9)
+
+
+def test_the_chorus_ensemble_is_off_at_zero_and_a_fast_shimmer_above():
+    """The string machine's ensemble: a second, fast vibrato on every voice.
+    At 0 the old chorus sample for sample (it never reaches the extra code);
+    above, a different sound, still causal (an impulse late in the buffer
+    leaves the head untouched) and silent in silence."""
+    x = np.zeros((SR, 2))
+    x[SR // 2, :] = 1.0
+    rng = np.random.default_rng(3)
+    y = rng.standard_normal((SR, 2)) * 0.3
+    assert np.array_equal(fx._chorus(y, ensemble=0.0), fx._chorus(y))
+    shim = fx._chorus(y, ensemble=0.8)
+    assert np.max(np.abs(shim - fx._chorus(y))) > 1e-3
+    head = fx._chorus(x, ensemble=1.0)[: SR // 2]
+    assert np.array_equal(head, np.zeros_like(head))
+    assert np.array_equal(
+        fx._chorus(np.zeros((1000, 2)), ensemble=1.0), np.zeros((1000, 2))
+    )
+
+
+def test_the_chorus_takes_one_to_six_voices():
+    y = np.random.default_rng(4).standard_normal((4000, 2)) * 0.3
+    outs = [fx._chorus(y, voices=v) for v in (1, 3, 6)]
+    assert all(np.all(np.isfinite(o)) for o in outs)
+    assert np.max(np.abs(outs[0] - outs[2])) > 1e-3

@@ -26,6 +26,7 @@ from synthlab.studio.fxrack import (
     edit_chain,
     rack_rows,
     unit_id,
+    unit_params,
     unit_preset,
 )
 from synthlab.studio.server import create_app
@@ -50,8 +51,9 @@ def test_every_preset_is_inside_its_units_own_ranges(kind):
         # just the preset: the recall's clean fills the rest with defaults
         assert unit_preset(kind, name) == preset
         (unit,) = clean_chain([{"kind": kind, "params": unit_preset(kind, name)}])
-        assert set(unit["params"]) == set(params)
-        assert all(unit["params"][p] == params[p][2] for p in params if p not in preset)
+        full = unit_params(unit)  # (an "added" control at its default is left out)
+        assert set(full) == set(params)
+        assert all(full[p] == params[p][2] for p in params if p not in preset)
 
 
 def test_defaults_and_unknowns():

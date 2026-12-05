@@ -503,3 +503,87 @@ def test_the_power_key_posts_one_undo_step_and_the_chain_bar_follows(tmp_path):
         data={"scope": "master", "index": "0", "name": "on", "value": "1"},
     )
     assert "data-off" not in r.text and "off" not in s.fx_master[0]
+
+
+# ---- the deeper classics: controls added after chains were stored --------------
+
+DEEPER = {
+    "reverb": {"predelay": 0.02, "damping": 0.35},
+    "chorus": {"voices": 3.0, "delay": 18.0, "ensemble": 0.0, "sync": 0.0},
+    "phaser": {"stages": 6.0, "sync": 0.0},
+    "flanger": {"delay": 3.0, "sync": 0.0},
+    "delay": {"damping": 4000.0},
+}
+
+
+def test_an_added_control_at_its_default_is_left_out_of_the_stored_chain():
+    """So no stored chain, render key or render moves: a chain stored before
+    the controls existed cleans to exactly what it cleaned to then."""
+    for kind, added in DEEPER.items():
+        assert set(FX_UNITS[kind]["added"]) == set(added), kind
+        for name, default in added.items():
+            assert FX_UNITS[kind]["params"][name][2] == default, (kind, name)
+        (u,) = clean_chain([{"kind": kind, "params": {}}])
+        assert not set(u["params"]) & set(added), kind
+        (u,) = clean_chain([{"kind": kind, "params": dict(added)}])
+        assert not set(u["params"]) & set(added), kind
+
+
+def test_an_added_control_moved_is_kept_and_reaches_the_engine():
+    arr = Arrangement()
+    (u,) = clean_chain([{"kind": "chorus", "params": {"voices": 6, "ensemble": 0.5}}])
+    assert u["params"]["voices"] == 6.0 and u["params"]["ensemble"] == 0.5
+    name, kw = resolve_unit(u, arr)
+    assert name == "chorus" and kw["voices"] == 6 and kw["ensemble"] == 0.5
+    assert isinstance(kw["voices"], int) and "sync" not in kw
+    (u,) = clean_chain([{"kind": "phaser", "params": {"stages": 11.6}}])
+    assert resolve_unit(u, arr)[1]["stages"] == 12
+    (u,) = clean_chain([{"kind": "reverb", "params": {"predelay": 0.05}}])
+    kw = resolve_unit(u, arr)[1]
+    assert kw["predelay"] == 0.05 and kw["damping"] == 0.35
+    (u,) = clean_chain([{"kind": "delay", "params": {"damping": 1500.0}}])
+    assert resolve_unit(u, arr)[1]["damping"] == 1500.0
+
+
+def test_a_synced_modulation_rate_follows_the_tempo():
+    arr = Arrangement()
+    arr.bpm = 120.0
+    for kind in ("chorus", "phaser", "flanger"):
+        (u,) = clean_chain([{"kind": kind, "params": {"sync": 5}}])  # 1/4
+        kw = resolve_unit(u, arr)[1]
+        assert kw["rate"] == 2.0 and "sync" not in kw, kind
+
+
+def test_the_rack_draws_every_control_with_its_default_filled():
+    from synthlab.studio.fxrack import rack_rows
+
+    rows = rack_rows([{"kind": "chorus", "params": {}}])
+    vals = {p["name"]: p["value"] for p in rows[0]["params"]}
+    assert vals["voices"] == 3.0 and vals["ensemble"] == 0.0 and vals["rate"] == 0.6
+
+
+def test_the_deeper_presets_are_the_units_own():
+    from synthlab.studio.fxrack import FX_PRESETS
+
+    want = {
+        "chorus": ("Ensemble", "Six voices"),
+        "phaser": ("12-stage sweep",),
+        "reverb": ("Dark hall", "Slap room"),
+        "delay": ("Dark echo",),
+        "flanger": ("Short comb",),
+    }
+    for kind, names in want.items():
+        for n in names:
+            p = FX_PRESETS[kind][n]
+            assert set(p) <= set(FX_UNITS[kind]["params"]), (kind, n)
+            assert set(p) & set(FX_UNITS[kind]["added"]), (kind, n)
+
+
+def test_voices_and_stages_are_whole_numbers():
+    (u,) = clean_chain([{"kind": "chorus", "params": {"voices": 4.4}}])
+    assert u["params"]["voices"] == 4.0
+    from synthlab.studio.fxrack import rack_rows
+
+    rows = rack_rows([{"kind": "phaser", "params": {"stages": 9}}])
+    (st,) = [p for p in rows[0]["params"] if p["name"] == "stages"]
+    assert st["whole"] and st["value"] == 9.0

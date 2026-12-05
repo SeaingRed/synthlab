@@ -176,11 +176,18 @@ def fx_catalogue() -> str:
     `clean_chain` clamps whatever comes back."""
     lines = []
     for kind, spec in AGENT_FX.items():
+        # (a control added later — fxrack "added": the deeper classics' — is
+        # the rack's, out of the catalogue: the agent leaves it at its default)
+        added = spec.get("added", ())
         ps = ", ".join(
-            f"{n} {_fmt(lo)}-{_fmt(hi)}" for n, (lo, hi, _d) in spec["params"].items()
+            f"{n} {_fmt(lo)}-{_fmt(hi)}"
+            for n, (lo, hi, _d) in spec["params"].items()
+            if n not in added
         )
         extra = "; pattern 'x.x.' (x = open)" if "pattern" in spec else ""
         for name, labels in spec.get("choices", {}).items():
+            if name in added:
+                continue
             extra += f"; {name} " + " ".join(f"{i}={c}" for i, c in enumerate(labels))
         lines.append(f"{kind}: {ps}{extra}")
     return "\n".join(lines)

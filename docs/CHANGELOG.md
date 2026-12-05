@@ -2,8 +2,20 @@
 
 ## Unreleased
 
-- **A live looper on the Synths page**: twelve slots, A to L. Light
-  "Space records", play, and Space starts a loop on the next bar line;
+- **Deeper classic effects**: the reverb gets pre-delay and damping (a
+  dark hall, a slap room); the chorus up to six voices, its delay, tempo
+  sync and an **ensemble** — the lush string-machine shimmer, made for
+  electric pianos and pads; the phaser 2 to 12 stages and tempo sync;
+  the flanger its delay and sync; the delay a tone knob for darker
+  echoes. New presets on each ★. Every saved sound plays exactly as it
+  did, and all of it plays live on the keys.
+- **The looper starts clean and plays alone**: no loops come back on a
+  reload, Space on the Synths page is always the looper's (never the
+  phrase), it keeps its own silent beat (the metronome ticks it) and
+  records everything you hear — drums, pads, keys — or the keys alone,
+  never its own loops.
+- **A live looper on the Synths page**: twelve slots, A to L. Space
+  starts a loop on the next bar line;
   Space again ends it on the bar line ahead, and it keeps playing while
   you record the next — each with its own level, ▶ / ■ at the next bar.
   Each loop is also kept as a take in the Loops list. "Keep set → Song"

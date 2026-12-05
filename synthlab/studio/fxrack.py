@@ -101,13 +101,21 @@ FX_UNITS: dict[str, dict] = {
             "mix": (0.0, 1.0, 1.0),
         },
     },
+    # the deeper classics: "added" names the controls a unit gained after
+    # chains were stored — left out of a clean chain while at their
+    # default (`clean_chain`, `unit_params`), so nothing stored moves
     "phaser": {
         "label": "Phaser",
         "params": {
             "rate": (0.05, 2.0, 0.4),
             "depth": (0.0, 1.0, 0.7),
             "mix": (0.0, 1.0, 0.5),
+            "stages": (2.0, 12.0, 6.0),
+            "sync": (0.0, float(len(LFO_SYNC) - 1), 0.0),
         },
+        "choices": {"sync": LFO_SYNC},
+        "added": ("stages", "sync"),
+        "whole": ("stages",),  # a whole number: the knob steps by one, stored rounded
     },
     "chorus": {
         "label": "Chorus",
@@ -115,7 +123,14 @@ FX_UNITS: dict[str, dict] = {
             "rate": (0.05, 2.0, 0.6),
             "depth": (0.0, 8.0, 3.0),
             "mix": (0.0, 1.0, 0.45),
+            "voices": (1.0, 6.0, 3.0),
+            "delay": (5.0, 30.0, 18.0),  # ms (the engine's `base`)
+            "ensemble": (0.0, 1.0, 0.0),
+            "sync": (0.0, float(len(LFO_SYNC) - 1), 0.0),
         },
+        "choices": {"sync": LFO_SYNC},
+        "added": ("voices", "delay", "ensemble", "sync"),
+        "whole": ("voices",),
     },
     "flanger": {
         "label": "Flanger",
@@ -124,7 +139,11 @@ FX_UNITS: dict[str, dict] = {
             "depth": (0.0, 6.0, 2.5),
             "feedback": (0.0, 0.9, 0.5),
             "mix": (0.0, 1.0, 0.5),
+            "delay": (0.5, 10.0, 3.0),  # ms (the engine's `base`)
+            "sync": (0.0, float(len(LFO_SYNC) - 1), 0.0),
         },
+        "choices": {"sync": LFO_SYNC},
+        "added": ("delay", "sync"),
     },
     "delay": {
         "label": "Delay",
@@ -136,7 +155,9 @@ FX_UNITS: dict[str, dict] = {
             # 0 off · 1 1/4 · 2 1/8 · 3 dotted 1/8 · 4 1/16 · 5 triplet —
             # resolved from arr.bpm in build_chain, like pump's beats
             "sync": (0.0, 5.0, 0.0),
+            "damping": (1000.0, 16000.0, 4000.0),  # the echoes' tone (a lowpass)
         },
+        "added": ("damping",),
     },
     "reverb": {
         "label": "Reverb",
@@ -144,7 +165,10 @@ FX_UNITS: dict[str, dict] = {
             "decay": (0.2, 6.0, 2.0),
             "mix": (0.0, 1.0, 0.25),
             "size": (0.2, 1.0, 0.8),
+            "predelay": (0.0, 0.08, 0.02),
+            "damping": (0.0, 1.0, 0.35),
         },
+        "added": ("predelay", "damping"),
     },
     "gate": {
         "label": "Trance gate",
@@ -652,28 +676,41 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
         "Subtle": {"rate": 0.3, "depth": 0.4, "mix": 0.3},
         "Slow swirl": {"rate": 0.15, "depth": 0.85},
         "Fast": {"rate": 1.2, "depth": 0.6, "mix": 0.45},
+        "12-stage sweep": {"rate": 0.15, "depth": 0.9, "mix": 0.55, "stages": 12.0},
     },
     "chorus": {
         "Subtle": {"rate": 0.4, "depth": 2.0, "mix": 0.3},
         "Wide": {"depth": 4.5, "mix": 0.5},
         "Lush": {"rate": 0.25, "depth": 7.0, "mix": 0.6},
+        "Ensemble": {
+            "rate": 0.5,
+            "depth": 2.0,
+            "mix": 0.55,
+            "delay": 12.0,
+            "ensemble": 0.7,
+        },
+        "Six voices": {"rate": 0.35, "depth": 4.0, "mix": 0.5, "voices": 6.0},
     },
     "flanger": {
         "Subtle": {"rate": 0.3, "depth": 1.5, "feedback": 0.3, "mix": 0.35},
         "Jet": {"rate": 0.1, "depth": 5.0, "feedback": 0.8, "mix": 0.6},
         "Metallic": {"rate": 1.0, "depth": 3.0, "feedback": 0.85},
+        "Short comb": {"rate": 0.2, "depth": 0.6, "feedback": 0.8, "delay": 0.8},
     },
     "delay": {
         "Slapback": {"time": 0.09, "feedback": 0.1, "ping_pong": 0.0},
         "Eighth": {"sync": 2.0},
         "Dotted eighth": {"sync": 3.0, "feedback": 0.4},
         "Dub": {"sync": 1.0, "feedback": 0.75, "mix": 0.4},
+        "Dark echo": {"sync": 3.0, "feedback": 0.55, "mix": 0.35, "damping": 1800.0},
     },
     "reverb": {
         "Room": {"decay": 0.8, "mix": 0.2, "size": 0.4},
         "Hall": {"decay": 2.8, "mix": 0.3, "size": 0.85},
         "Cathedral": {"decay": 5.5, "mix": 0.35, "size": 1.0},
         "Ambient wash": {"decay": 4.5, "mix": 0.55, "size": 0.95},
+        "Dark hall": {"decay": 3.2, "mix": 0.3, "size": 0.9, "damping": 0.85},
+        "Slap room": {"decay": 0.9, "mix": 0.25, "size": 0.45, "predelay": 0.06},
     },
     "vinyl": {
         "Clean warmth": {"crackle": 0.0, "hiss": 0.05, "wow": 0.1, "warmth": 0.8},
@@ -2361,6 +2398,14 @@ def chain_browser() -> dict:
     return {"groups": groups, "packs": packs, "by_group": by_group, "count": len(rows)}
 
 
+def unit_params(u: dict) -> dict:
+    """A clean unit's controls with the defaults of those it leaves out
+    filled in (an "added" control at its default: `clean_chain`). What
+    `resolve_unit` and the rack read."""
+    spec = FX_UNITS[u["kind"]]["params"]
+    return {name: u["params"].get(name, d) for name, (_lo, _hi, d) in spec.items()}
+
+
 def clean_chain(units) -> list[dict]:
     """Validated copy of a stored chain: known kinds, clamped params."""
     out: list[dict] = []
@@ -2382,8 +2427,12 @@ def clean_chain(units) -> list[dict]:
             except (TypeError, ValueError, OverflowError):  # a 400-digit JSON int
                 v = default
             params[name] = min(hi, max(lo, v))
-            if name in spec.get("choices", ()):  # a choice: its index
+            if name in spec.get("choices", ()) or name in spec.get(
+                "whole", ()
+            ):  # a choice: its index
                 params[name] = float(round(params[name]))
+            if name in spec.get("added", ()) and params[name] == default:
+                del params[name]  # added later: at its default, stored as before
         unit = {"kind": kind, "params": params}
         if "pattern" in spec:
             pat = str(u.get("pattern", spec["pattern"]))
@@ -2595,7 +2644,7 @@ def rack_rows(units) -> list[dict]:
     count: dict[str, int] = {}
     rows = []
     for i, u in enumerate(chain):
-        spec = FX_UNITS[u["kind"]]
+        spec, full = FX_UNITS[u["kind"]], unit_params(u)
         count[u["kind"]] = count.get(u["kind"], 0) + 1
         label = spec["label"]
         if sum(x["kind"] == u["kind"] for x in chain) > 1:
@@ -2613,8 +2662,9 @@ def rack_rows(units) -> list[dict]:
                         "lo": lo,
                         "hi": hi,
                         "default": default,
-                        "value": u["params"][name],
+                        "value": full[name],
                         "choices": choices.get(name),
+                        "whole": name in spec.get("whole", ()),
                     }
                     for name, (lo, hi, default) in spec.get("params", {}).items()
                 ],
@@ -2793,7 +2843,18 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
     `build_chain` renders it, `fxlive.live_chain` hands the same numbers to
     the live keys. A sidechain's triggers are left to the caller (`beats`
     for a pump's clock, none for the kick's)."""
-    kind, p = u["kind"], u["params"]
+    kind, p = u["kind"], unit_params(u)
+    if kind in ("chorus", "phaser", "flanger"):  # the deeper classics: a synced rate
+        rest = {k: v for k, v in p.items() if k not in ("sync", "delay")}
+        beats = LFO_BEATS[int(p["sync"])]
+        rest["rate"] = arr.bpm / (60.0 * beats) if beats else p["rate"]
+        if kind != "phaser":  # the rack's "delay" is the engine's base delay (ms)
+            rest["base"] = p["delay"]
+        if kind == "chorus":
+            rest["voices"] = int(round(p["voices"]))
+        if kind == "phaser":
+            rest["stages"] = int(round(p["stages"]))
+        return kind, rest
     if kind == "gate":
         return "gate", {"pattern": u["pattern"], "bpm": arr.bpm, "depth": p["depth"]}
     if kind == "sidechain":
@@ -2819,6 +2880,7 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
             "feedback": p["feedback"],
             "mix": p["mix"],
             "ping_pong": p["ping_pong"] >= 0.5,
+            "damping": p["damping"],
         }
     if kind == "pitch":  # whole semitones: a knob between two is no interval
         return "pitch", {"semis": float(round(p["semis"])), "mix": p["mix"]}

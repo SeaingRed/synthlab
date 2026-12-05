@@ -131,7 +131,7 @@ hx-post="{{ r.url if one else r.url[op] }}" hx-vals='{{ all | tojson }}'
     {% else %}
     <label class="fx-param">{{ says }}
       <input type="range" class="knob" name="value" id="fx-{{ r.id }}-{{ idx }}-{{ p.name }}" min="{{ p.lo }}" max="{{ p.hi }}"
-             step="{{ ((p.hi - p.lo) / 100) | round(4) }}" value="{{ p.value }}" data-default="{{ p.default }}"
+             step="{{ 1 if p.whole else ((p.hi - p.lo) / 100) | round(4) }}" value="{{ p.value }}" data-default="{{ p.default }}"
              style="--fill: {{ fill(p.value, p.lo, p.hi) }}" aria-label="{{ u.label }} {{ says }}"
              {% if loop.first and focus == (r.scope, idx, "param") %}autofocus{% endif %}
              {{ post(r, "set", {"index": idx | string, "name": p.name}) }} hx-include="this"

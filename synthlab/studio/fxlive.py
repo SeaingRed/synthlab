@@ -416,8 +416,16 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
                 "fuzz_gain": fx.FUZZ_GAIN,
                 "tube_even": fx.TUBE_EVEN,
             }
+        elif (
+            u["kind"] == "chorus"
+        ):  # the ensemble's fast vibrato (effects._ensemble_read)
+            unit |= {"ens_hz": fx.ENSEMBLE_HZ, "ens_ms": fx.ENSEMBLE_MS}
         elif u["kind"] == "reverb":
             unit["ir"] = f"/fx/ir.wav?decay={kw['decay']:.6g}&size={kw['size']:.6g}"
+            if (kw["predelay"], kw["damping"]) != (0.02, 0.35):  # the deeper reverb's
+                unit["ir"] += (
+                    f"&predelay={kw['predelay']:.6g}&damping={kw['damping']:.6g}"
+                )
         elif u["kind"] == "plate":
             unit["ir"] = (
                 f"/fx/ir.wav?kind=plate&decay={kw['decay']:.6g}"

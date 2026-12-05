@@ -268,7 +268,8 @@ def fx_ir(
     sr: Annotated[int, Query(ge=8000, le=192000)] = 44100,
     kind: Literal["room", "plate", "spring", "clip"] = "room",
     tone: Annotated[float, Query(ge=0.0, le=1.0)] = 0.65,
-    predelay: Annotated[float, Query(ge=0.0, le=0.08)] = 0.012,
+    predelay: Annotated[float | None, Query(ge=0.0, le=0.08)] = None,
+    damping: Annotated[float, Query(ge=0.0, le=1.0)] = 0.35,
     drip: Annotated[float, Query(ge=0.0, le=1.0)] = 0.5,
     id: Annotated[str, Query(max_length=16)] = "",
     lowcut: Annotated[float, Query(ge=20.0, le=1000.0)] = 20.0,
@@ -277,21 +278,27 @@ def fx_ir(
     """A reverb unit's room, wet gain included (`effects.reverb_ir`), for the
     live keys' ConvolverNode: the engine's own IR at the browser's own
     rate, 32-bit float so nothing is requantised. Pure in its query.
+    The room's `damping` and `predelay` (0.35, 0.02 when not named: the
+    deeper reverb's, fxrack "added") are `impulse_response`'s.
     `kind=plate` is the plate unit's (`effects.plate_ir`: decay, tone,
     predelay; `size` unread), `kind=spring` the spring's (`effects.spring_ir`:
     decay, tone, drip), `kind=clip` the convolution's (`effects.convolve_ir`:
     the sample `id`, predelay, lowcut, highcut — 404 when this studio has no
     such sample, or one with no energy: the unit is a dry pass then)."""
     if kind == "clip":
-        ir = convolve_ir(id, predelay, lowcut, highcut, sr=sr)
+        ir = convolve_ir(
+            id, 0.012 if predelay is None else predelay, lowcut, highcut, sr=sr
+        )
         if ir is None:
             return Response(status_code=404)
     elif kind == "plate":
-        ir = plate_ir(decay, tone, predelay, sr=sr)
+        ir = plate_ir(decay, tone, 0.012 if predelay is None else predelay, sr=sr)
     elif kind == "spring":
         ir = spring_ir(decay, tone, drip, sr=sr)
     else:
-        ir = reverb_ir(decay, size, sr=sr)
+        ir = reverb_ir(
+            decay, size, damping, 0.02 if predelay is None else predelay, sr=sr
+        )
     return Response(
         _float_wav(ir, sr),
         media_type="audio/wav",

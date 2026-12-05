@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 
 from synthlab.core import SR, note_to_hz
-from synthlab.studio import voicetables, worklet
+from synthlab.studio import fxlive, voicetables, worklet
 from synthlab.synth import Patch, Synth
 
 VOICE = Path("synthlab/studio/static/voice-worklet.js").resolve()
@@ -172,8 +172,8 @@ def _burst_input(tmp_path, total: float, at: tuple[float, ...]) -> tuple[str, in
     return str(path), n
 
 
-def _u(kind, **kw):
-    return {"kind": kind, **kw}
+def _u(kind, **kw):  # the factory's defaults under it, as fxlive.live_chain sends
+    return {"kind": kind, **fxlive._defaults(kind), **kw}
 
 
 CHAINS = {
