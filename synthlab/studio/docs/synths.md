@@ -483,14 +483,18 @@ rack beside the macros and the XY pad): twelve slots, A-L, each a loop of
 what the keys played, recorded on the loop's bar lines and played round
 until stopped, at its own level — a whole song played live, layer on
 layer. No route of its own but the set's (`POST /looper/song`, song.md,
-"The looper's set") and no server state: the slots (the clip each became,
-its bars, its level) and the set's log are kept per browser
-(`synthlab.looper`), a slot's audio fetched again from its clip after a
-reload, stopped.
+"The looper's set") and no server state. **A page load starts clean**: no
+slot, no set (what an earlier version kept as `synthlab.looper` is
+dropped); each loop stays a take in the Loops list.
+**It plays alone**: it never presses the page's ▶ (that played the Synths
+working loop under the loops). With the player's ▶ playing it takes the
+loop's bar lines; otherwise it runs its own silent clock at the page's
+tempo, bar 1 where its first take or play starts, which the metronome
+(click.js, `S.looperClock`) ticks.
 
 - **Space**, while "Space records" is lit (`synthlab.looperSpace`, off):
   on the selected empty slot it records, the take starting on the next
-  bar line (nothing playing: the page's ▶ first); again, it stops on the
+  bar line (nothing playing: the looper's own clock); again, it stops on the
   bar line ahead — or on the one just gone, as heard, when the press is
   within an eighth of a bar past it (whole bars, never past
   `limits.MAX_KEY_TAKE_SECONDS`) — and the selection moves to the next
@@ -498,7 +502,8 @@ reload, stopped.
   plays or stops it at the next bar line. A click selects a slot; the
   arrows move along the pads. Never from a field, a button, a dialog, a
   grid or the letters layout's held Space (letters.js `takesSpace`);
-  Shift+Space stays the transport's stop-everything. looper.js loads
+  Shift+Space (or the rail's stop) stops every loop and the looper's
+  clock, then goes on to the transport's stop-everything. looper.js loads
   before transport.js so its window listener runs first.
 - **What it hears**: the key bus (keys.js `keyTap`, or the talkbox's voice
   while it speaks for the keys), as ⏺ Rec does — never the beat, never
@@ -528,9 +533,9 @@ reload, stopped.
   "Keep set → Song".
 - **Playback**: one looping `AudioBufferSourceNode` a slot through its
   own gain (the level knob, 0..1.5, 1 = as recorded, smoothed 7 ms) to the
-  master. The transport stopping stops every loop; ▶ again (or a slot
-  played, or a take begun, while it stands) brings back the ones that were
-  playing on its first bar line, from their start.
+  master. On the page's clock the transport stopping stops every loop; ▶
+  again (or a slot played, or a take begun, while it stands) brings back
+  the ones that were playing on its first bar line, from their start.
 - **The set**: from the first take's first bar line, a log of each slot's
   play (the take's own first bar: its first pass is the take), stop and
   level, in the set's bars to 1/16 of a bar. While nothing plays its clock
