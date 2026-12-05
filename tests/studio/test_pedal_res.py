@@ -107,3 +107,62 @@ def test_the_engine_never_reads_it():
     a = Synth(p).note(60, 0.6, gate=0.4)
     b = Synth(p.tweak(pedal_res=1.0)).note(60, 0.6, gate=0.4)
     assert np.array_equal(a, b)
+
+
+SYNC = r"""
+globalThis.window = {};
+const log = [], idle = [];
+let conv = null, built = 0;
+const gain = { value: 0, cancelScheduledValues() {},
+  setTargetAtTime(v, t, tau) { log.push([v, tau]); } };
+const ctx = { sampleRate: 8000, currentTime: 0,
+  createBuffer: (c, n, sr) => { built++; return { sampleRate: sr,
+    d: [new Float32Array(n), new Float32Array(n)],
+    getChannelData(i) { return this.d[i]; } }; },
+  createGain: () => ({ gain, connect() {}, context: ctx }),
+  createConvolver: () => (conv = { connect() {}, context: ctx }) };
+const masterIn = { wired: false, connect() { this.wired = true; },
+  disconnect() { this.wired = false; } };
+let patch = { pedal_res: 0.5 };
+window.requestIdleCallback = (fn) => idle.push(fn);
+window.synthlab = { getCtx: () => ctx, keyBus: () => ({}),
+  live: { tap: () => masterIn }, piano: { patch: () => patch } };
+require(process.argv[2]);
+const S = window.synthlab, out = {};
+// a resonant sound loads (livefx.js setStack): its impulse waits for idle
+S.pedalResSync({ pedal_res: 0.5 });
+out.before_idle = built; idle.splice(0).forEach((f) => f()); out.after_idle = built;
+S.pedalRes("shift", true);
+out.built_once = built;
+// a chain rebuilt under the held pedal (masterIn's outputs cut), then synced
+masterIn.disconnect(); S.pedalResSync({ pedal_res: 0.5 });
+out.rewired = masterIn.wired;
+// a sound with no resonance loaded under the held pedal: the send falls
+patch = { pedal_res: 0 }; S.pedalResSync(patch);
+out.last = log[log.length - 1];
+console.log(JSON.stringify(out));
+"""
+
+
+@needs_node
+def test_it_follows_the_sound_and_the_chain_and_builds_at_idle(tmp_path):
+    h = tmp_path / "sync.cjs"
+    h.write_text(SYNC, encoding="utf-8")
+    r = json.loads(
+        subprocess.run(
+            ["node", str(h), str((STATIC / "pedalres.js").resolve())],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        ).stdout
+    )
+    assert r["before_idle"] == 0 and r["after_idle"] == 1  # built at idle
+    assert r["built_once"] == 1  # the pedal found it ready
+    assert r["rewired"] is True
+    assert r["last"] == pytest.approx([0.0, 0.25 / 3])  # falls as at pedal up
+
+
+def test_livefx_syncs_it_on_every_stack():
+    js = (STATIC / "livefx.js").read_text("utf-8")
+    assert "S.pedalResSync?.(p)" in js

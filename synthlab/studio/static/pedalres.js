@@ -8,8 +8,8 @@
 // down and falling in 250 ms on pedal up. Native nodes, no worklet. The
 // engine ignores the field: a loop has no pedal (a take keeps the pedal as
 // longer notes). The impulse is a function of the context's rate alone,
-// built once on the first pedal down.
-// Budget: <= 49 code lines.
+// built once, while the page is idle after a resonant sound loads.
+// Budget: <= 56 code lines.
 
 (() => {
   const S = (window.synthlab ??= {});
@@ -58,14 +58,28 @@
     return true;
   }
 
+  // the send at the sound's amount while any source holds the pedal, else falling
+  function level(amt) {
+    const t = g.context.currentTime, on = held.size > 0 && amt > 0;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(on ? amt * SEND : 0, t, (on ? UP : DOWN) / 3);
+  }
+
   // a source's pedal down or up: the send follows whether any holds it
   S.pedalRes = (src, down) => {
     if (down) held.add(src); else held.delete(src);
     const amt = Number(S.piano?.patch?.()?.pedal_res) || 0;
     if (held.size ? !amt : !g) return; // nothing to lift, or nothing to let fall
-    if (!wire()) return;
-    const t = g.context.currentTime, on = held.size > 0;
-    g.gain.cancelScheduledValues(t);
-    g.gain.setTargetAtTime(on ? amt * SEND : 0, t, (on ? UP : DOWN) / 3);
+    if (wire()) level(amt);
+  };
+
+  // livefx.js's setStack, after its chains (a rebuilt one cut masterIn's
+  // outputs): wired again, the send at the new sound's amount under a held
+  // pedal, and a resonant sound's impulse built while the page is idle, so
+  // the first pedal down never waits on it
+  S.pedalResSync = (p) => {
+    const amt = Number(p?.pedal_res) || 0;
+    if (g && wire()) level(amt);
+    else if (amt > 0 && !conv) (window.requestIdleCallback ?? setTimeout)(() => conv || wire());
   };
 })();

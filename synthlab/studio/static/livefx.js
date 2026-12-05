@@ -55,7 +55,8 @@
 // a banded native unit between its split and its join, both disposed with it).
 // The convolution (a clip's IR, effects.convolve_ir: GET /fx/ir.wav?kind=clip)
 // is the same node; no IR here comes as mix 0 and no URL: the dry pass.
-// Budget: <= 206 code lines. (205 + the load handed to the flight recorder)
+// 206 -> 207: the pedal resonance synced on every stack (pedalres.js).
+// Budget: <= 207 code lines. (205 + the load handed to the flight recorder)
 
 (() => {
   "use strict";
@@ -273,6 +274,7 @@
       try { masterIn.disconnect(); } catch {}
       masterIn.connect(S.keyBus()); master = null;
     }
+    S.pedalResSync?.(p); // the pedal's strings: rewired past a rebuilt chain (pedalres.js)
   }
 
   // piano.js's voice: note messages reach every lane, each at its follow
