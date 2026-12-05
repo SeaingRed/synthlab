@@ -405,8 +405,13 @@ the unit's units, held to `FX_UNITS`' range — **only while that unit is
 still a `kind`**: removed or moved, the target is skipped and the rack
 shows it "— gone". A sound's knob writes only its own rack, never the
 master, the drums or another layer. A move is one undo step (patch and
-rack together, coalesced by `key` over a drag) and redraws the rack
-(`fx_rack_fragment(oob=True)`) so the live FX follow.
+rack together, coalesced by `key` over a drag) and redraws the edited
+layer's rack alone, morphed where it stands (`fx_rack_fragment(...,
+only="layer")`) so the live FX follow. **Undo and Revert put the knobs
+back**: every patch undo step carries the knobs' positions
+(`patch_snapshot`, `knob_positions`), restored onto the same macro only
+(owner, sound, name: `put_knobs_back`), and a sound's baseline records
+where its own knobs were loaded (`"knobs"`, absent for a sound without).
 
 **Where it lives**: the macro is stamped `owner` "sound", the layer
 `slot` it was loaded into and the patch name (`sound`); all three are

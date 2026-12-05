@@ -1412,20 +1412,48 @@ def nodes() -> SimpleNamespace:
     # points, the centre the sound's own value — a Patch field, or an FX
     # parameter of the sound's rack (unit `fx`, which must still be a
     # `kind` or the target is skipped). Every number finite, or dropped
-    point = Num(clamp=True)
+    point = Num(clamp=True, example=0.5)
+    # every unit's parameter names ("mix" first: the example's); which one
+    # a target's unit has is `_fx_point`'s check
+    fx_names = tuple(
+        dict.fromkeys(
+            ["mix", *(n for u in FX_UNITS.values() for n in u.get("params", {}))]
+        )
+    )
     centred = {"lo": point, "at": point, "hi": point}
+
+    def _held(out: dict, lo: float, hi: float) -> dict:
+        for k in ("lo", "at", "hi"):
+            out[k] = float(min(hi, max(lo, out[k])))
+        return out
+
+    def _fx_point(out: dict, raw: dict) -> dict:
+        # a parameter the unit has, its points inside the unit's range
+        spec = FX_UNITS[out["kind"]].get("params", {}).get(out["name"])
+        if spec is None:
+            raise Invalid("not a parameter of that unit")
+        return _held(out, spec[0], spec[1])
+
+    def _patch_point(out: dict, raw: dict) -> dict:
+        # inside the field's cap: a log field's taper never sees 0
+        from ..params import PARAMS
+
+        return _held(out, *PARAMS[out["param"]].cap)
+
     fx_target = Record(
         {
             "fx": Num(0, MAX_UNITS - 1, integer=True, integral=True, clamp=False),
             "kind": Choice(tuple(FX_UNITS)),
-            "name": Str(max_len=24, nonempty=True),
+            "name": Choice(fx_names),
             **centred,
         },
         key=("fx", "kind", "name", "lo", "at", "hi"),
+        post=_fx_point,
     )
     patch_target = Record(
         {"param": Choice(MACRO_PARAMS), **centred},
         key=("param", "lo", "at", "hi"),
+        post=_patch_point,
     )
     macro_target = Shaped(
         [
@@ -2194,13 +2222,33 @@ def nodes() -> SimpleNamespace:
                 continue
             kind, name = k.split(".", 1)
             scopes[k] = arr_fields[name] if kind == "arr" else top_fields[name]
+
+    def _no_empty_knobs(out: dict, _raw: dict) -> dict:
+        if not out.get("knobs", True):
+            del out["knobs"]
+        return out
+
+    baseline_knobs = ListOf(
+        Record(
+            {
+                "owner": Choice(("", "sound")),
+                "sound": Str(max_len=limits.MAX_NAME_CHARS),
+                "name": Str(max_len=limits.MAX_NAME_CHARS),
+                "value": Num(0.0, 1.0, clamp=True, example=0.5),
+            }
+        ),
+        max_len=32,
+    )
     baselines = Record(
         {
             scope: Record(
                 {
                     "label": Str(),
                     "data": Record({k: scopes[k] for k in keys}, partial=True),
-                }
+                    # the sound's: its knobs as it was loaded (Revert)
+                    **({"knobs": baseline_knobs} if scope == "sound" else {}),
+                },
+                post=_no_empty_knobs,  # absent while empty: no older file moves
             )
             for scope, (_label, keys) in RESET_SCOPES.items()
         },

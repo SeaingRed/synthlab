@@ -80,6 +80,9 @@ _FX_ALSO = "fx_also"
 # sound macro moving a patch and its rack): the drag's key, so its next
 # posts join the step rather than each being one
 _KEY = "drag_key"
+# the macros' knob positions before the step (`knob_positions`): a knob
+# moves a patch, so undoing the patch puts the knob back with it
+_KNOBS = "knobs"
 
 
 def _sound_of(track: dict) -> dict:
@@ -112,6 +115,7 @@ class History:
     _song_undo_sound: dict | None
     active_layer: int
     baselines: dict
+    macros: list[dict]
     beat_var: str
     song: dict
     song_edit_track: str | None
@@ -171,7 +175,34 @@ class History:
     def patch_snapshot(self) -> dict:
         """The live patch as the undo ring stores it (see `push_undo_step`),
         with the "sound" baseline of the moment (`_SOUND_BASE`)."""
-        return _patch_to_json(self.patch) | {_SOUND_BASE: self.baselines.get("sound")}
+        return _patch_to_json(self.patch) | {
+            _SOUND_BASE: self.baselines.get("sound"),
+            _KNOBS: self.knob_positions(),
+        }
+
+    def knob_positions(self) -> list[dict]:
+        """Each macro's knob value, with whose it is (owner, the sound it
+        came with, its name): what `put_knobs_back` restores."""
+        return [
+            {
+                "owner": m.get("owner", ""),
+                "sound": m.get("sound", ""),
+                "name": m.get("name", ""),
+                "value": m.get("value", 0.0),
+            }
+            for m in self.macros
+        ]
+
+    def put_knobs_back(self, knobs) -> None:
+        """Knob values from `knob_positions`, each only onto the macro that
+        is still the same one (a load since then put other knobs there)."""
+        for i, k in enumerate(knobs if isinstance(knobs, list) else []):
+            if i >= len(self.macros) or not isinstance(k, dict):
+                continue
+            m = self.macros[i]
+            same = all(m.get(f, "") == k.get(f, "") for f in ("owner", "sound", "name"))
+            if same:
+                m["value"] = min(1.0, max(0.0, float(k.get("value") or 0.0)))
 
     def push_undo_step(
         self,
@@ -197,8 +228,10 @@ class History:
                 self._history_at = now
                 return
         patch_still = _patch_to_json(self.patch) == {
-            k: v for k, v in before.items() if k != _SOUND_BASE
+            k: v for k, v in before.items() if k not in (_SOUND_BASE, _KNOBS)
         }
+        if _KNOBS in before and before[_KNOBS] != self.knob_positions():
+            patch_still = False
         if also_fx is not None:
             scope, chain = also_fx
             if self.fx_chain(scope) != chain:
@@ -531,6 +564,7 @@ class History:
                 step.pop(_KEY, None)
                 base = step.pop(_SOUND_BASE, None)
                 also = step.pop(_FX_ALSO, None)
+                self.put_knobs_back(step.pop(_KNOBS, None))
                 self.patch = _patch_from_json(step) or self.patch
                 if also is not None:
                     # the rack the same press emptied (the ring is the edited

@@ -24,13 +24,20 @@
    section is the module `fx.rack`, its racks moving with it. #}
 {% from "fragments/fx_units.html" import units %}
 {% set focus = fx_focus if fx_focus is defined else none %}
-<section id="fx-rack" class="fx-rack" data-menu-section="Effects"{% if fx_oob is defined and fx_oob %} hx-swap-oob="outerHTML"{% endif %}{% if fx_split %} data-ws-pass{% else %} data-module="fx.rack"{% endif %}>
-  {% for scope, title, chain in fx_scopes %}
+{#- `fx_only` (a scope): that rack's fieldset alone, out of band and morphed
+    where it stands — a sound macro that moved one of its units; the
+    wrapper is never re-sent (on Synths it is a grid place whose racks the
+    workspace moves anywhere) -#}
+{% set only = fx_only if fx_only is defined else "" %}
+{% if not only %}
+<section id="fx-rack" class="fx-rack" data-menu-section="Effects"{% if fx_split %} data-ws-pass{% else %} data-module="fx.rack"{% endif %}>
+{% endif %}
+  {% for scope, title, chain in fx_scopes if not only or scope == only %}
   {% set fx_notes = {"layer": "Part of this layer's sound: bounced, exported and saved with “include layers, FX & curves”.",
                      "master": "Applies to every layer (and the drums on the Loops page) after they are mixed.",
                      "drums": "Applies to the whole drum kit."} %}
   {% set tgt = 'hx-target="#fx-scope-' ~ scope ~ '" hx-select="#fx-scope-' ~ scope ~ '"' %}
-  <fieldset class="panel fx-scope module" id="fx-scope-{{ scope }}" data-module="fx.{{ scope }}">
+  <fieldset class="panel fx-scope module" id="fx-scope-{{ scope }}" data-module="fx.{{ scope }}"{% if only %} hx-swap-oob="outerMorph"{% endif %}>
     <legend class="module-head"><span class="panel-name"{% if fx_notes[scope] %} title="{{ fx_notes[scope] }}"{% endif %}>{{ title }}</span>
       <select data-cmd="Add effect to {{ title }}" data-cmd-group="Effects" class="field field-s fx-adder" aria-label="add effect to {{ title }}"
               {% if focus == (scope, 0, "adder") %}autofocus{% endif %}
@@ -97,4 +104,6 @@
               title="Put a reverb on this rack (heard when the loop plays)">＋ Reverb</button></p>{% endcall %}
   </fieldset>
   {% endfor %}
+{% if not only %}
 </section>
+{% endif %}

@@ -58,10 +58,11 @@ def fx_rack_fragment(
     view: str = "editor",
     focus: Focus | None = None,
     *,
-    oob: bool = False,
+    only: str = "",
 ) -> str:
-    """The racks; `oob` swaps them in beside another answer (a sound
-    macro that moved a unit: its sliders follow)."""
+    """The racks; `only` (a scope) is that rack alone, out of band beside
+    another answer (a sound macro that moved one of its units: its sliders
+    follow) — never the wrapper the workspace's racks sit in."""
     s: StudioState = svc.state
     return svc.templates.get_template("fragments/fx_rack.html").render(
         fx_units=FX_UNITS,
@@ -69,7 +70,7 @@ def fx_rack_fragment(
         fx_scopes=svc.fx_scopes_for(view),
         active_layer=s.active_layer,
         fx_focus=focus,
-        fx_oob=oob,
+        fx_only=only,
     )
 
 

@@ -79,9 +79,7 @@ class Presets:
         # reload both used to keep the old name
         old = self.patch.name
         self.patch = replace(self.patch, name=name)
-        for m in self.macros:  # its knobs stay live on the renamed sound
-            if m.get("owner", "") == "sound" and m.get("sound") == old:
-                m["sound"] = name
+        self._restamp(old, name)
         self.mark_baseline("sound", name)  # saving makes this the "how it was"
         path = self.preset_dir() / f"{safe_name(name)}.json"
         if include_layers:
@@ -338,6 +336,13 @@ class Presets:
                 self.macros[i] = defaults[i]
         self.sound_variants = copy.deepcopy(list(variants or []))
 
+    def _restamp(self, old: str, new: str) -> None:
+        """The live sound renamed (Save as, a preset's rename): its knobs
+        follow it, so they stay live on it."""
+        for m in self.macros:
+            if m.get("owner", "") == "sound" and m.get("sound") == old:
+                m["sound"] = new
+
     def clear_sound_macros(self) -> None:
         """Every macro the last sound brought back to the empty default;
         yours untouched."""
@@ -364,11 +369,13 @@ class Presets:
                 continue
             targets = []
             for t in m["targets"]:
+                if "at" not in t:
+                    continue  # an absolute target: no centre to save
                 if "fx" in t:
                     i = t["fx"]
-                    if i >= len(fx) or fx[i]["kind"] != t["kind"]:
-                        continue
                     rng = fx_range(t["kind"], t["name"])
+                    if i >= len(fx) or fx[i]["kind"] != t["kind"] or rng is None:
+                        continue
                     at = float(fx[i].get("params", {}).get(t["name"], rng[2]))
                 else:
                     at = float(getattr(self.patch, t["param"]))
@@ -523,6 +530,7 @@ class Presets:
             # rename the live sound; the baseline keeps its snapshot (unsaved
             # edits stay "edited") and only takes the new label
             self.patch = replace(self.patch, name=new)
+            self._restamp(old, new)
             base = self.baselines.get("sound")
             if isinstance(base, dict):
                 base["label"] = new

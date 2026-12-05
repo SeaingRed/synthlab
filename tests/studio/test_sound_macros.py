@@ -124,6 +124,42 @@ def test_hostile_targets_are_dropped_never_trusted():
     assert schema.conform([m], schema.nodes().MACROS)[0]["targets"] == []
 
 
+def test_a_target_no_unit_has_or_off_its_fields_range_is_never_trusted():
+    """A preset or a session is an upload: an FX target naming a parameter
+    its unit lacks is dropped, a Patch target's points are held to the
+    field's cap (a cutoff of 0 would be log(0) in the taper)."""
+    m = {
+        "name": "X",
+        "targets": [
+            {"fx": 0, "kind": "reverb", "name": "bogus", "lo": 0, "at": 0.2, "hi": 1},
+            {"fx": 0, "kind": "reverb", "name": "mix", "lo": -5, "at": 0.2, "hi": 9},
+            {"param": "cutoff", "lo": 0.0, "at": 3200.0, "hi": 1e300},
+        ],
+    }
+    [fx, cut] = schema.conform([m], schema.nodes().SOUND_MACROS)[0]["targets"]
+    assert (fx["name"], fx["lo"], fx["hi"]) == ("mix", 0.0, 1.0)
+    assert (cut["lo"], cut["hi"]) == (60.0, 16000.0)
+    assert patch_value(cut, 0.0) == 60.0 and patch_value(cut, 1.0) == 16000.0
+
+
+def test_a_stale_or_hostile_sound_never_500s_a_knob_or_a_save(client):
+    s = client.app.state.studio
+    s.macros[0]["targets"] = [
+        {"fx": 0, "kind": "reverb", "name": "bogus", "lo": 0.0, "at": 0.2, "hi": 1.0}
+    ]
+    s.macros[1]["targets"] = [
+        {"param": "resonance", "amt": 1.0}
+    ]  # owner sound, absolute
+    assert _turn(client, 0, 0.9).status_code == 200
+    assert _turn(client, 1, 0.9).status_code == 200
+    r = client.post(
+        "/fragment/preset/save",
+        data={"name": "Kept", "include_layers": "1"},
+        headers=HX,
+    )
+    assert r.status_code < 500
+
+
 def test_a_preset_without_macros_conforms_as_before():
     raw = {"patch": Patch().to_json(), "layers": [], "main_fx": [], "curves": {}}
     out = schema.conform(raw, schema.nodes().PRESET_V2)
@@ -305,9 +341,31 @@ def test_a_sound_macro_moves_its_patch_field_from_the_sounds_value(client):
 def test_a_sound_macro_moves_the_racks_unit_and_answers_with_the_rack(client):
     r = _turn(client, 1, 1.0)
     assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.6)
-    assert 'id="fx-rack"' in r.text and 'hx-swap-oob="outerHTML"' in r.text
+    # the layer's own rack alone, morphed where it stands: never the
+    # #fx-rack wrapper (on Synths a grid place whose two racks are modules
+    # the workspace moves anywhere) nor the master's rack
+    layer = r.text.split('id="fx-scope-layer"')
+    assert (
+        len(layer) == 2
+        and 'hx-swap-oob="outerMorph"' in layer[0][-300:] + layer[1][:200]
+    )
+    assert 'id="fx-rack"' not in r.text and 'id="fx-scope-master"' not in r.text
     # a Patch-only macro leaves the rack out of the answer
-    assert 'id="fx-rack"' not in _turn(client, 0, 0.7).text
+    assert 'id="fx-scope-layer"' not in _turn(client, 0, 0.7).text
+
+
+def test_renaming_the_loaded_sounds_preset_keeps_its_knobs_live(client):
+    s = client.app.state.studio
+    client.post(
+        "/fragment/preset/save",
+        data={"name": "My EP", "include_layers": "1"},
+        headers=HX,
+    )
+    r = client.post(
+        "/fragment/preset/rename", data={"name": "My EP", "new": "My EP 2"}, headers=HX
+    )
+    assert r.status_code == 200 and s.patch.name == "My EP 2"
+    assert _turn(client, 0, 0.2).status_code == 200
 
 
 def test_a_target_whose_unit_moved_is_skipped(client):
@@ -328,6 +386,30 @@ def test_one_drag_is_one_undo_step(client):
     assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.6)
     client.post("/fragment/undo", headers=HX)
     assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.2)
+
+
+def test_undo_puts_the_knob_back_with_its_sound(client):
+    s = client.app.state.studio
+    for v in (0.7, 0.9):
+        _turn(client, 0, v)
+    client.post("/fragment/undo", headers=HX)
+    assert s.patch.cutoff == pytest.approx(3200.0, rel=1e-6)
+    assert s.macros[0]["value"] == 0.5
+    # the variant's step brings every knob it turned back too
+    client.post("/fragment/macro/variant", data={"name": "Dark"}, headers=HX)
+    client.post("/fragment/undo", headers=HX)
+    assert [m["value"] for m in s.macros[:2]] == [0.5, 0.5]
+
+
+def test_revert_puts_the_knobs_where_the_sound_was_loaded(client, tine):
+    s = client.app.state.studio
+    _use(client, variant="Dark")
+    _turn(client, 0, 0.9)
+    _turn(client, 1, 1.0)
+    r = client.post("/fragment/reset", data={"scope": "sound"}, headers=HX)
+    assert r.status_code == 200
+    assert [m["value"] for m in s.macros[:2]] == [0.1, 0.5]
+    assert s.patch.cutoff == patch_value(s.macros[0]["targets"][0], 0.1)
 
 
 def test_assigning_a_sound_macro_makes_it_yours(client):

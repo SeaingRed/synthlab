@@ -112,7 +112,8 @@ def turned(
         for t in m.get("targets") or []:
             if "fx" in t:
                 i = t["fx"]
-                if i < len(fx) and fx[i]["kind"] == t["kind"]:
+                ok = i < len(fx) and fx[i]["kind"] == t["kind"]
+                if ok and fx_range(t["kind"], t["name"]) is not None:
                     fx[i]["params"][t["name"]] = fx_value(t, v)
             elif t.get("param") in MACRO_PARAMS and "at" in t:
                 changes[t["param"]] = patch_value(t, v)
@@ -185,6 +186,8 @@ def apply(s, index: int) -> tuple[list[str], bool]:
             i = t["fx"]
             if chain is None or i >= len(chain) or chain[i]["kind"] != t["kind"]:
                 continue
+            if fx_range(t["kind"], t["name"]) is None:
+                continue  # a parameter the unit lacks (a stale session's)
             chain[i].setdefault("params", {})[t["name"]] = fx_value(t, v)
             rack = True
             continue

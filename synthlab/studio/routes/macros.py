@@ -59,7 +59,7 @@ def fragment_macro_variant(request: Request, form: StrForm, svc: Svc) -> Respons
     s.save_soon()
     extra = macro_fragment(svc, oob=True) + param_rows_oob(svc, moved)
     if rack:
-        extra += fx_rack_fragment(svc, "editor", oob=True)
+        extra += fx_rack_fragment(svc, "editor", only="layer")
     return svc.do_render(request, extra, view="editor")
 
 
@@ -82,8 +82,8 @@ def fragment_macro(index: int, request: Request, form: StrForm, svc: Svc) -> Res
             f"{m.get('slot', 0) + 1}.",
             status=409,
         )
-    m["value"] = value
     before, rack_before = s.patch_snapshot(), copy.deepcopy(s.fx_chain("layer"))
+    m["value"] = value
     moved, rack = soundmacros.apply(s, index)
     # one drag, one step — the patch and the rack together
     s.push_undo_step(before, also_fx=("layer", rack_before), key=f"macro:{index}")
@@ -94,7 +94,7 @@ def fragment_macro(index: int, request: Request, form: StrForm, svc: Svc) -> Res
     # exactly what a macro drag cannot afford.
     extra = param_rows_oob(svc, moved)
     if rack:
-        extra += fx_rack_fragment(svc, "editor", oob=True)
+        extra += fx_rack_fragment(svc, "editor", only="layer")
     return svc.do_render(request, extra, view="editor")
 
 
