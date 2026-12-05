@@ -845,6 +845,13 @@ def _loop_name(x) -> str:
     return safe_name(str(x)[: limits.MAX_NAME_CHARS], "loop", extra="·#")
 
 
+def _owner(x) -> str:
+    """A macro's owner: "" (yours) or "sound" (the loaded sound's)."""
+    if x not in ("", "sound"):
+        raise Invalid("not an owner")
+    return x
+
+
 def _fx(x) -> list[dict]:
     from .fxrack import clean_chain  # lazy: fxrack imports state
 
@@ -1439,8 +1446,8 @@ def nodes() -> SimpleNamespace:
             "value": Num(0.0, 1.0, 0.0),
             # "" yours; "sound": brought by the loaded sound, live only on
             # its `slot` while that slot's patch is still `sound`
-            "owner": Choice(("", "sound")),
-            "slot": Num(0, 15, 0, integer=True),
+            "owner": Leaf(_owner, str, example="sound"),
+            "slot": Num(0, 15, 0, integer=True, example=1),
             "sound": Str(max_len=80),
             "targets": ListOf(macro_target, max_len=3),
         },
