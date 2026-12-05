@@ -76,6 +76,11 @@ _MOVED = "moved"
 # playing through the FX again, or the old synth with no FX.
 _FX_ALSO = "fx_also"
 
+# what a patch step also keeps when a drag took it (`push_undo_step(key=)`: a
+# sound macro moving a patch and its rack): the drag's key, so its next
+# posts join the step rather than each being one
+_KEY = "drag_key"
+
 
 def _sound_of(track: dict) -> dict:
     return {k: track[k] for k in _TRACK_SOUND if k in track}
@@ -169,7 +174,11 @@ class History:
         return _patch_to_json(self.patch) | {_SOUND_BASE: self.baselines.get("sound")}
 
     def push_undo_step(
-        self, before: dict, also_fx: tuple[str, list] | None = None
+        self,
+        before: dict,
+        also_fx: tuple[str, list] | None = None,
+        *,
+        key: str | None = None,
     ) -> None:
         """`before` (a `patch_snapshot`) as ONE undo step of its own — never
         coalesced into a drag a moment earlier — when the patch has moved
@@ -178,7 +187,15 @@ class History:
         `push_history`: Ctrl+Z after them used to skip the pre-reset sound.
         `also_fx` (scope, a copy of its chain before the edit): the same
         step gives that rack back too (`_FX_ALSO`), kept when either the
-        patch or the chain moved."""
+        patch or the chain moved. `key` (a sound macro's drag, which moves
+        a patch and its rack together): posts with the same key inside
+        `UNDO_COALESCE_S` of the last join its step."""
+        if key is not None:
+            last = self._history[-1] if self._history else {}
+            now = monotonic()
+            if last.get(_KEY) == key and now - self._history_at < self.UNDO_COALESCE_S:
+                self._history_at = now
+                return
         patch_still = _patch_to_json(self.patch) == {
             k: v for k, v in before.items() if k != _SOUND_BASE
         }
@@ -191,9 +208,12 @@ class History:
                 }
         if patch_still:
             return
+        if key is not None:
+            before = before | {_KEY: key}
         self._history.append(before)
         del self._history[: -self.UNDO_CAP]
-        self._history_at = -1e9  # the next edit is a fresh step
+        # the next edit is a fresh step — unless it is this drag's next post
+        self._history_at = monotonic() if key is not None else -1e9
 
     # what a pattern undo step holds: both grids' cells, lanes and shapes
     PATTERN_FIELDS = (
@@ -508,6 +528,7 @@ class History:
             self._history_at = -1e9  # the next edit is a fresh step
             if _FX_STEP not in step:
                 step.pop(_MOVED, None)
+                step.pop(_KEY, None)
                 base = step.pop(_SOUND_BASE, None)
                 also = step.pop(_FX_ALSO, None)
                 self.patch = _patch_from_json(step) or self.patch

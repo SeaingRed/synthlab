@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 from dataclasses import replace
@@ -10,11 +11,13 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
 from ...params import PARAMS
+from .. import soundmacros
 from ..curves import CURVABLE
 from ..paramui import CONTINUOUS_PARAMS, MACRO_PARAMS, PERFORMANCE_PARAMS, spec_of
 from ..routing import RawForm, StrForm, Svc, studio_router
 from ..service import StudioService, xy_value
 from ..state import StudioState
+from .fx import fx_rack_fragment
 
 router = studio_router()
 
@@ -26,23 +29,14 @@ def macro_fragment(svc: StudioService) -> str:
 
 
 def apply_macro(s: StudioState, index: int) -> list[str]:
-    """Write a macro's targets onto the patch. A target's `amt` is a
-    signed fraction of the param's full range: +1 sweeps min->max as the
-    knob goes 0->1, -1 sweeps max->min. Reuses _xy_value so a macro and
-    the XY pad map a knob onto a param the same (log-aware) way. Never a
-    performance control (`MACRO_PARAMS`): the pad refuses to write
-    `pitch_bend` into the patch, and so does a macro."""
-    m = s.macros[index]
-    v = min(1.0, max(0.0, float(m.get("value") or 0.0)))
-    moved: list[str] = []
-    for t in m.get("targets") or []:
-        name, amt = t.get("param"), float(t.get("amt") or 0.0)
-        if spec_of(name) is None or name not in MACRO_PARAMS:
-            continue
-        n = v * amt if amt >= 0 else 1.0 + v * amt
-        s.patch = replace(s.patch, **{name: xy_value(name, min(1.0, max(0.0, n)))})
-        moved.append(name)
-    return moved
+    """Write a macro's targets (`soundmacros.apply`): the Patch fields it
+    moved. A target of yours sweeps its field's whole range (`amt` signed:
+    +1 min->max as the knob goes 0->1, -1 max->min) on the log-aware
+    taper the XY pad uses; a sound's runs through its three points and may
+    move the edited layer's rack too. Never a performance control
+    (`MACRO_PARAMS`): the pad refuses to write `pitch_bend` into the patch,
+    and so does a macro."""
+    return soundmacros.apply(s, index)[0]
 
 
 @router.post("/fragment/macro/{index}")
@@ -53,16 +47,31 @@ def fragment_macro(index: int, request: Request, form: StrForm, svc: Svc) -> Res
     if not 0 <= index < len(s.macros):
         return Response(status_code=404)
     try:
-        s.macros[index]["value"] = min(1.0, max(0.0, float(form.get("value", 0))))
+        value = min(1.0, max(0.0, float(form.get("value", 0))))
     except ValueError:
         return Response(status_code=422)
-    s.push_history()
-    moved = apply_macro(s, index)
+    m = s.macros[index]
+    if not soundmacros.live(m, s):
+        # a sound's knobs, with another patch under them now
+        return svc.toast(
+            f"{m.get('sound') or 'That sound'}'s knobs are on layer "
+            f"{m.get('slot', 0) + 1}.",
+            status=409,
+        )
+    m["value"] = value
+    before, rack_before = s.patch_snapshot(), copy.deepcopy(s.fx_chain("layer"))
+    moved, rack = soundmacros.apply(s, index)
+    # one drag, one step — the patch and the rack together
+    s.push_undo_step(before, also_fx=("layer", rack_before), key=f"macro:{index}")
     s.save_soon()
     # the moved macro also moves its target sliders, so those rows come
-    # back OOB. Swapping the whole body instead would rebuild ~2800 nodes
-    # on every drag frame, which is exactly what a macro drag cannot afford.
-    return svc.do_render(request, param_rows_oob(svc, moved), view="editor")
+    # back OOB (and the rack, when a unit moved). Swapping the whole body
+    # instead would rebuild ~2800 nodes on every drag frame, which is
+    # exactly what a macro drag cannot afford.
+    extra = param_rows_oob(svc, moved)
+    if rack:
+        extra += fx_rack_fragment(svc, "editor", oob=True)
+    return svc.do_render(request, extra, view="editor")
 
 
 def param_rows_oob(svc: StudioService, names: list[str]) -> str:
@@ -105,6 +114,9 @@ def fragment_macro_assign(
             if math.isfinite(value):
                 targets.append({"param": name, "amt": max(-1.0, min(1.0, value))})
     s.macros[index]["targets"] = targets[:3]
+    # assigned by hand, a sound's knob is yours: a later load keeps it
+    for k in ("owner", "slot", "sound"):
+        s.macros[index].pop(k, None)
     name = str(form.get("name") or "").strip()
     if name:
         s.macros[index]["name"] = name[:20]

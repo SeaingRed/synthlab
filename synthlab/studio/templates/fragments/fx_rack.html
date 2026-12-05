@@ -24,7 +24,7 @@
    section is the module `fx.rack`, its racks moving with it. #}
 {% from "fragments/fx_units.html" import units %}
 {% set focus = fx_focus if fx_focus is defined else none %}
-<section id="fx-rack" class="fx-rack" data-menu-section="Effects"{% if fx_split %} data-ws-pass{% else %} data-module="fx.rack"{% endif %}>
+<section id="fx-rack" class="fx-rack" data-menu-section="Effects"{% if fx_oob is defined and fx_oob %} hx-swap-oob="outerHTML"{% endif %}{% if fx_split %} data-ws-pass{% else %} data-module="fx.rack"{% endif %}>
   {% for scope, title, chain in fx_scopes %}
   {% set fx_notes = {"layer": "Part of this layer's sound: bounced, exported and saved with “include layers, FX & curves”.",
                      "master": "Applies to every layer (and the drums on the Loops page) after they are mixed.",

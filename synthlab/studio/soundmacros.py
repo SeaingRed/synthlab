@@ -88,3 +88,56 @@ def variant_values(variants: list[dict], name: str) -> list[float] | None:
         if name and v.get("name") == name:
             return list(v["values"])
     return None
+
+
+def live(m: dict, s) -> bool:
+    """Whether a macro may move now: yours always; a sound's only on the
+    layer slot it was loaded into while that slot still holds that sound
+    (a layer switch, an A/B swap, a track's sound or a breed put another
+    patch under it — its targets were made for the one it came with)."""
+    if m.get("owner", "") != "sound":
+        return True
+    return m.get("slot", 0) == s.active_layer and m.get("sound", "") == s.patch.name
+
+
+def apply(s, index: int) -> tuple[list[str], bool]:
+    """Write macro `index`'s targets at its knob value: (the Patch fields
+    moved, whether the edited layer's rack changed). Your own macro's
+    target sweeps its field's whole range (`amt` signed: -1 max -> min); a
+    sound's runs through its three points. An FX target writes unit `fx`
+    of the edited layer's rack only while that unit is still a `kind` —
+    removed or reordered, it is skipped. Never a performance control."""
+    from dataclasses import replace
+
+    from .fxrack import clean_chain
+    from .paramui import spec_of
+
+    m = s.macros[index]
+    v = min(1.0, max(0.0, float(m.get("value") or 0.0)))
+    moved: list[str] = []
+    changes: dict = {}
+    chain = s.fx_chain("layer")
+    rack = False
+    for t in m.get("targets") or []:
+        if "fx" in t:
+            i = t["fx"]
+            if chain is None or i >= len(chain) or chain[i]["kind"] != t["kind"]:
+                continue
+            chain[i].setdefault("params", {})[t["name"]] = fx_value(t, v)
+            rack = True
+            continue
+        name = t.get("param")
+        if spec_of(name) is None or name not in MACRO_PARAMS:
+            continue
+        if "at" in t:
+            changes[name] = patch_value(t, v)
+        else:
+            amt = float(t.get("amt") or 0.0)
+            n = v * amt if amt >= 0 else 1.0 + v * amt
+            changes[name] = denorm(name, min(1.0, max(0.0, n)))
+        moved.append(name)
+    if changes:
+        s.patch = replace(s.patch, **changes)
+    if rack:
+        chain[:] = clean_chain(chain)
+    return moved, rack

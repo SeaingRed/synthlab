@@ -54,8 +54,14 @@ button, or the scope's "adder" (index unused)."""
 
 
 def fx_rack_fragment(
-    svc: StudioService, view: str = "editor", focus: Focus | None = None
+    svc: StudioService,
+    view: str = "editor",
+    focus: Focus | None = None,
+    *,
+    oob: bool = False,
 ) -> str:
+    """The racks; `oob` swaps them in beside another answer (a sound
+    macro that moved a unit: its sliders follow)."""
     s: StudioState = svc.state
     return svc.templates.get_template("fragments/fx_rack.html").render(
         fx_units=FX_UNITS,
@@ -63,6 +69,7 @@ def fx_rack_fragment(
         fx_scopes=svc.fx_scopes_for(view),
         active_layer=s.active_layer,
         fx_focus=focus,
+        fx_oob=oob,
     )
 
 

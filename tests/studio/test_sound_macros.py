@@ -264,3 +264,92 @@ def test_save_re_anchors_a_moved_target_so_the_reload_sits_at_the_centre(state):
         "hi": 10000.0,  # widened to hold it
     }
     assert room["targets"][0]["at"] == 0.4
+
+
+# --- moving a sound macro ----------------------------------------------------------
+
+HX = {"HX-Request": "true", "HX-Current-URL": "http://testserver/view/editor"}
+
+
+@pytest.fixture
+def client(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from synthlab.studio.server import create_app
+
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        c.app.state.studio.load_sound(*_sound(), label="Tine Test")
+        yield c
+
+
+def _turn(client, i: int, v: float):
+    return client.post(f"/fragment/macro/{i}", data={"value": str(v)}, headers=HX)
+
+
+def _rack(client) -> list[dict]:
+    s = client.app.state.studio
+    return s.layers[s.active_layer]["fx"]
+
+
+def test_a_sound_macro_moves_its_patch_field_from_the_sounds_value(client):
+    s = client.app.state.studio
+    assert _turn(client, 0, 0.0).status_code == 200
+    assert s.patch.cutoff == pytest.approx(1200.0)
+    _turn(client, 0, 1.0)
+    assert s.patch.cutoff == pytest.approx(9000.0)
+    _turn(client, 0, 0.5)
+    assert s.patch.cutoff == pytest.approx(3200.0, rel=1e-6)
+
+
+def test_a_sound_macro_moves_the_racks_unit_and_answers_with_the_rack(client):
+    r = _turn(client, 1, 1.0)
+    assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.6)
+    assert 'id="fx-rack"' in r.text and 'hx-swap-oob="outerHTML"' in r.text
+    # a Patch-only macro leaves the rack out of the answer
+    assert 'id="fx-rack"' not in _turn(client, 0, 0.7).text
+
+
+def test_a_target_whose_unit_moved_is_skipped(client):
+    s = client.app.state.studio
+    s.layers[s.active_layer]["fx"][:] = [{"kind": "delay", "params": {}}]
+    before = [dict(u) for u in _rack(client)]
+    assert _turn(client, 1, 1.0).status_code == 200
+    assert _rack(client) == before
+
+
+def test_one_drag_is_one_undo_step(client):
+    s = client.app.state.studio
+    for v in (0.6, 0.8, 1.0):
+        _turn(client, 1, v)
+    _turn(client, 0, 0.9)  # another knob: a step of its own
+    client.post("/fragment/undo", headers=HX)
+    assert s.patch.cutoff == pytest.approx(3200.0, rel=1e-6)
+    assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.6)
+    client.post("/fragment/undo", headers=HX)
+    assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.2)
+
+
+def test_assigning_a_sound_macro_makes_it_yours(client):
+    s = client.app.state.studio
+    r = client.post(
+        "/fragment/macro/0/assign",
+        data={"param": ["resonance"], "amt": ["0.5"], "name": "Mine"},
+        headers=HX,
+    )
+    assert r.status_code == 200
+    m = s.macros[0]
+    assert m.get("owner", "") == "" and m["targets"] == [
+        {"param": "resonance", "amt": 0.5}
+    ]
+    s.load_sound(Patch(name="Plain"), None, label="Plain")
+    assert s.macros[0]["name"] == "Mine"  # yours: a load keeps it
+
+
+def test_a_sound_macro_off_its_slot_or_sound_refuses_to_move(client):
+    s = client.app.state.studio
+    s.patch = replace(s.patch, name="Something Else")
+    r = _turn(client, 0, 0.0)
+    assert r.status_code == 409 and s.patch.cutoff == 3200.0
+    s.patch = replace(s.patch, name="Tine Test")
+    s.active_layer = (s.active_layer + 1) % len(s.layers)
+    assert _turn(client, 0, 0.0).status_code == 409
