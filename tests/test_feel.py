@@ -134,3 +134,23 @@ def test_the_noise_tone_moves_its_band():
         EP.tweak(rel_noise=1.0, rel_noise_tone=1.0), 4000, 0, 1.0, 60, SR
     )
     assert _centroid(np.column_stack([lo, lo])) < _centroid(np.column_stack([hi, hi]))
+
+
+def test_the_noise_is_the_band_pass_loop_the_worklet_runs():
+    """feel.release_noise filters through core._lfilter (the native kernel);
+    voice-worklet.js runs the same band-pass as a direct-form-I loop: they
+    agree to float rounding."""
+    p = EP.tweak(rel_noise=0.7, rel_noise_tone=0.35)
+    got = feel.release_noise(p, 5000, 100, 0.6, 64, SR)
+    m = round(feel.NOISE_S * SR)
+    x = 2.0 * feel.hash_us(feel.seed("release", 64), np.arange(m)) - 1.0
+    b0, b2, a1, a2 = feel.noise_coeffs(0.35, SR)
+    y, x1, x2, y1, y2 = np.empty(m), 0.0, 0.0, 0.0, 0.0
+    for i in range(m):
+        v = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, x[i], y1, v
+        y[i] = v
+    want = np.zeros(5000)
+    want[100 : 100 + m] = y * np.exp(-np.arange(m) / (feel.NOISE_TAU * SR))
+    want *= 0.7 * feel.NOISE_LEVEL * np.sqrt(0.6)
+    assert np.allclose(got, want, rtol=0, atol=1e-12 * np.abs(want).max())

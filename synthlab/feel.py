@@ -28,6 +28,7 @@ import zlib
 
 import numpy as np
 
+from .core import _lfilter
 from .params import PARAMS
 
 TONE_OCTAVES = 4.0  # how far velocity 0 darkens at vel_tone 1
@@ -138,12 +139,9 @@ def release_noise(p, n: int, at: int, velocity: float, key: int, sr: int):
         return None
     x = 2.0 * hash_us(seed("release", key), np.arange(m)) - 1.0
     b0, b2, a1, a2 = noise_coeffs(p.rel_noise_tone, sr)
-    y = np.empty(m)
-    x1 = x2 = y1 = y2 = 0.0
-    for i in range(m):  # direct form I, the worklet's loop (60 ms: cheap)
-        v = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2
-        x2, x1, y2, y1 = x1, x[i], y1, v
-        y[i] = v
+    # the native short filter (core._lfilter); the worklet's direct-form-I
+    # loop is the same band-pass to float rounding
+    y = _lfilter([b0, 0.0, b2], [1.0, a1, a2], x)
     env = np.exp(-np.arange(m) / (NOISE_TAU * sr))
     out = np.zeros(n)
     out[at : at + m] = y * env * level
