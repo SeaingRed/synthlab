@@ -481,7 +481,8 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # keys | pads, the key-note event, the same sound left alone)
     # 715 -> 730: the keys arp (a note it holds is a voice that does not
     # sound; a note it plays is due at a context time; `arpOff`)
-    assert len(_code_lines(PIANO)) <= 730  # +Ctrl+Z undo, slider live-mod bridge
+    # 730 -> 745: the typing keys' velocity (typedVel, #kbd-vel, #kbd-human)
+    assert len(_code_lines(PIANO)) <= 745  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):

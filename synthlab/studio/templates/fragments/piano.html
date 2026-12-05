@@ -211,6 +211,15 @@
       <span class="caps" id="kbd-type-cap">QWERTY</span>
       <button type="button" id="keys-toggle" class="btn btn-s" aria-pressed="true" data-cmd="Typing keys play notes: on / off"
               title="Typing keys play: lit, the letters and numbers play the rows beside — or, in the letters layout, A–G their own note; in the columns layout, a column a root (- / = octave); unlit, typing never plays a note"><i class="led" aria-hidden="true"></i>typing</button>
+      {#- how hard the typing keys play (piano.js `typedVel`, kept per
+          browser): hard is full velocity, the sound as made -#}
+      <select class="field field-s kbd-vel" id="kbd-vel" aria-label="typing velocity"
+              data-cmd="Typing velocity: hard / medium / soft"
+              title="How hard the typing keys play: hard is full velocity (the sound as made); medium and soft are gentler and, on a sound with velocity tone, darker and slower. MIDI and the pen keep their own">
+        <option value="1">hard</option><option value="0.7">medium</option><option value="0.45">soft</option>
+      </select>
+      <button type="button" id="kbd-human" class="btn btn-s" aria-pressed="false" data-cmd="Typing velocity: human on / off"
+              title="Human: each typed note a little softer or harder than the velocity set"><i class="led" aria-hidden="true"></i>human</button>
       {#- on a page with pads (Perform): what typing plays there — the keys,
           as on every page (the default), or the pads and the performance
           FX (Q W E R / A S D F, C V B N · I O P). piano.js shows it where
