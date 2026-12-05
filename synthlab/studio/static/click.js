@@ -67,6 +67,8 @@
     }
     const start = s.loopStart?.(), bpm = pageBpm();
     if (!(bpm >= 20)) return null;
+    const lc = s.looperClock?.(); // the looper's own clock (looper.js), silent but for this
+    if (lc) return ["looper", lc.t0, 60 / lc.bpm, ...loopMeter(), null];
     if (s.isPlaying?.() && start != null) return ["loop", start, 60 / bpm, ...loopMeter(), null];
     // its own: bar 1 where it was switched on (or where the last player stopped); a new tempo starts on the next beat
     if (!own || was !== "own" || own.bpm !== bpm) own = { t0: was === "own" && last > 0 ? last + 60 / (own?.bpm || bpm) : now + 0.05, bpm };
