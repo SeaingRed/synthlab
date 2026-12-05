@@ -1814,6 +1814,47 @@ CASES.update(
 
 # Every field the gate lets through (WORKLET_FIELDS, and every GATED
 # predicate) names the case that proves it.
+# --- the playing feel (synthlab/feel.py): a soft strike's tone and attack,
+# a repeat's few cents, level and brightness, the key coming up
+CASES.update(
+    {
+        "feel_tone": (
+            Patch(filter_type="lowpass", cutoff=3000.0, resonance=0.3, vel_tone=0.8),
+            {"vel": 0.5},
+        ),
+        "feel_tone_fm": (
+            Patch(
+                osc1="fm4",
+                osc2="fm",
+                osc2_level=0.5,
+                fm_index=5.0,
+                fm4_level2=0.7,
+                fm4_level3=0.5,
+                fm4_level4=0.4,
+                filter2_route="serial",
+                filter2_type="lowpass",
+                filter2_cutoff=2500.0,
+                vel_tone=0.6,
+            ),
+            {"vel": 0.35},
+        ),  # fmt: skip
+        "feel_attack": (Patch(attack=0.05, vel_attack=0.9), {"vel": 0.3}),
+        "feel_strike": (
+            Patch(filter_type="lowpass", cutoff=1500.0, strike_var=1.0, drive=2.0),
+            {"rr": 3, "vel": 0.8},
+        ),
+        "feel_release": (
+            Patch(rel_noise=1.0, rel_noise_tone=0.6, release=0.3),
+            {"vel": 0.7},
+        ),
+        # a release shorter than the noise: cut where the note ends
+        "feel_release_short": (
+            Patch(rel_noise=0.8, rel_noise_tone=0.2, release=0.03),
+            {},
+        ),
+    }
+)
+
 FIELD_CASES: dict[str, str] = {
     "osc1": "osc_square",
     "osc1_level": "level",
@@ -1958,6 +1999,11 @@ FIELD_CASES: dict[str, str] = {
     },
     "mod_wheel": "wheels",
     "aftertouch": "wheels",
+    "vel_tone": "feel_tone_fm",
+    "vel_attack": "feel_attack",
+    "strike_var": "feel_strike",
+    "rel_noise": "feel_release",
+    "rel_noise_tone": "feel_release",
 }
 
 

@@ -605,6 +605,9 @@ class Patch:
     strike_var: float = 0.0  # a repeated note never quite the same
     rel_noise: float = 0.0  # the key coming up: a short filtered noise
     rel_noise_tone: float = 0.4  # its band, dark (0) to bright (1)
+    # the strings an open damper lets ring, live only (static/pedalres.js):
+    # the engine never reads it — a loop has no pedal
+    pedal_res: float = 0.0
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""
@@ -1062,7 +1065,9 @@ class Synth:
             aenv *= 1 - p.tremolo_depth * (
                 1 - lfo(p.tremolo_rate, n, "sine", sr, bipolar=False)
             )
-        gain = aenv * velocity
+        # a repeat's level (feel.at_note) rides the gain, before the drive:
+        # where the live voice's G is
+        gain = aenv * (velocity * strike_gain)
         vowel = bool(np.any(np.asarray(p.formant_amount) > 0))
         # the ladders take the drive into their filter: no post clip after
         clip = bool(np.any(np.asarray(p.drive) > 1.0)) and p.filter_type not in _DRIVEN
@@ -1101,8 +1106,6 @@ class Synth:
             if clip:
                 mix = soft_clip(mix, p.drive)
 
-        if strike_gain != 1.0:
-            mix = mix * strike_gain
         if feel.noisy(p):  # the key coming up, from the gate on
             at = n - n_samples(release_eff, sr) if gate is None else n_samples(gate, sr)
             burst = feel.release_noise(

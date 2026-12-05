@@ -240,8 +240,11 @@ def test_every_island_states_a_budget_and_keeps_it():
     # slow frames, requests and load, saved to /debug/incident): it must load
     # before every other island to hear their errors — 87;
     # keyorder.js is the rows layout's order (straight / snake) and split (the
-    # right half the drums): chords.js was at its budget — 88
-    assert len(islands) == 88, [p.name for p in islands]
+    # right half the drums): chords.js was at its budget — 88;
+    # pedalres.js is the pedal resonance (the strings an open damper lets
+    # ring: an impulse built once, a send held by Shift or CC 64): livefx.js
+    # was at its budget and owns no pedal — 89
+    assert len(islands) == 89, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -388,6 +391,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/pagemotion.js",
         "/static/palette.js",
         "/static/panelfaces.js",
+        "/static/pedalres.js",
         "/static/pen.js",
         "/static/perform.js",
         "/static/piano.js",
@@ -558,7 +562,9 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # oscillator loop and control pass they extend are this file's
     # 1293 -> 1309: the granular oscillator's glue (its right side in the
     # stack's stereo sum, osc2's in OR2, grain_pos routed, the hashes)
-    assert len(_code_lines(WORKLET)) <= 1309
+    # 1309 -> 1354: the playing feel (feelAt, a voice's own attack, cutoffs,
+    # FM brightness, pitch and gain; the key-up noise's bursts)
+    assert len(_code_lines(WORKLET)) <= 1354
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     assert len(_code_lines(sampler_js)) <= 64  # + the zone map

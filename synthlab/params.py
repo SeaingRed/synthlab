@@ -896,6 +896,7 @@ _ALL: list[Param] = [
             ("strike_var", _always),
             ("rel_noise", _always),
             ("rel_noise_tone", lambda p: float(getattr(p, "rel_noise", 0.0)) > 0),
+            ("pedal_res", _always),
         )
     ],
 ]

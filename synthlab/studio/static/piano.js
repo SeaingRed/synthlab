@@ -291,6 +291,7 @@
     pedal = false;
     document.documentElement.toggleAttribute("data-pedal", false);
     dropAll("pedal");
+    window.synthlab.pedalRes?.("shift", false); // the strings' resonance falls (pedalres.js)
   }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Shift" || e.repeat || !typing(e)) return;
@@ -298,6 +299,7 @@
     if (pedal) return;
     pedal = true;
     document.documentElement.toggleAttribute("data-pedal", true);
+    window.synthlab.pedalRes?.("shift", true);
   }, true);
   document.addEventListener("keyup", (e) => { if (e.key === "Shift" && e.code !== "ShiftRight") pedalUp(); }, true);
   document.addEventListener("click", (e) => { if (e.target.closest?.("#latch-btn")) latchTap(); }); // the dock's latch: a tap of Right Shift

@@ -317,5 +317,5 @@
     return { port: { postMessage: post } };
   })().catch((e) => { starting = null; throw e; }));
 
-  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain } });
+  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, tap: () => masterIn } }); // tap: pedalres.js
 })();
