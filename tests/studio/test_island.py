@@ -243,8 +243,14 @@ def test_every_island_states_a_budget_and_keeps_it():
     # right half the drums): chords.js was at its budget — 88;
     # pedalres.js is the pedal resonance (the strings an open damper lets
     # ring: an impulse built once, a send held by Shift or CC 64): livefx.js
-    # was at its budget and owns no pedal — 89
-    assert len(islands) == 89, [p.name for p in islands]
+    # was at its budget and owns no pedal — 89;
+    # the live looper is two: looper.js, the Synths page's twelve slots (the
+    # takes on the bar lines, the loops round, the set's log, Space while
+    # lit) — keyrec.js, the take, sat at its budget and owns one take, not
+    # twelve players — and looprec-worklet.js, its recorder in the
+    # AudioWorklet scope (raw samples between two frames: MediaRecorder is
+    # half a second late to stop) — 91
+    assert len(islands) == 91, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -381,6 +387,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/livefx.js",
         "/static/locks.js",
         "/static/loopdeck.js",
+        "/static/looper.js",
         "/static/loopspanel.js",
         "/static/menu.js",
         "/static/midi.js",

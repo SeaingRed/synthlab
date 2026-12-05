@@ -475,6 +475,73 @@ does not offer one, an assignment and the agent's `set_macro` drop it,
 `apply_macro` skips it and the schema drops a saved one on load.
 `bend_range` is the sound's own setting and stays a target.
 
+## The looper
+
+**The looper** (`fragments/looper.html`, `static/looper.js`, its recorder
+`static/looprec-worklet.js`; the module `synths.looper`, in the Perform
+rack beside the macros and the XY pad): twelve slots, A-L, each a loop of
+what the keys played, recorded on the loop's bar lines and played round
+until stopped, at its own level — a whole song played live, layer on
+layer. No route of its own but the set's (`POST /looper/song`, song.md,
+"The looper's set") and no server state: the slots (the clip each became,
+its bars, its level) and the set's log are kept per browser
+(`synthlab.looper`), a slot's audio fetched again from its clip after a
+reload, stopped.
+
+- **Space**, while "Space records" is lit (`synthlab.looperSpace`, off):
+  on the selected empty slot it records, the take starting on the next
+  bar line (nothing playing: the page's ▶ first); again, it stops on the
+  bar line ahead — or on the one just gone, as heard, when the press is
+  within an eighth of a bar past it (whole bars, never past
+  `limits.MAX_KEY_TAKE_SECONDS`) — and the selection moves to the next
+  empty slot — Space, Space, Space builds layers. On a filled slot Space
+  plays or stops it at the next bar line. A click selects a slot; the
+  arrows move along the pads. Never from a field, a button, a dialog, a
+  grid or the letters layout's held Space (letters.js `takesSpace`);
+  Shift+Space stays the transport's stop-everything. looper.js loads
+  before transport.js so its window listener runs first.
+- **What it hears**: the key bus (keys.js `keyTap`, or the talkbox's voice
+  while it speaks for the keys), as ⏺ Rec does — never the beat, never
+  the loops themselves (they play to the master, `S.getMaster()`, which
+  the key bus feeds: no loop records itself).
+- **Its own recorder**: an AudioWorklet node holding the raw samples
+  between two context frames — from the take's first bar line plus the
+  output latency (cut as heard, as keyrec.js cuts a take) for its whole
+  bars. MediaRecorder needs about half a second to stop and decode, which
+  would leave a gap before the first repeat. Nothing large is allocated
+  on the audio thread: the samples come over in chunks of 4096 frames from
+  a pool made in the constructor, the main thread copies each into the
+  take it keeps and gives the pair back (`tests/studio/test_looper_rec.py`).
+- **The first repeat is seamless**: at the stop the samples in hand start
+  as a one-shot on the end bar line (a line already gone — a stop just
+  past it — starts now, as far into the loop as it has gone); when the
+  last samples arrive the looping source takes over at the same place, so
+  the two are the same samples where they meet.
+- **Each loop is kept** as a keys take (`POST /take/keys`: its WAV, the
+  notes heard over it from keyrec.js's ⟲ Capture pool —
+  `S.keyCapture.notesIn` —, bpm, bars), so it is in the Loops list too,
+  editable as any take. The set remembers the clip each loop became
+  (`X-Clip-Name`) by the loop's key — "A", then "A2", "A3"… when the slot
+  is cleared and recorded again — and each play in the log names the loop
+  it started, so a cleared loop still plays in the set's past; a loop
+  whose take is not kept (refused, or still on its way) is left out of
+  "Keep set → Song".
+- **Playback**: one looping `AudioBufferSourceNode` a slot through its
+  own gain (the level knob, 0..1.5, 1 = as recorded, smoothed 7 ms) to the
+  master. The transport stopping stops every loop; ▶ again (or a slot
+  played, or a take begun, while it stands) brings back the ones that were
+  playing on its first bar line, from their start.
+- **The set**: from the first take's first bar line, a log of each slot's
+  play (the take's own first bar: its first pass is the take), stop and
+  level, in the set's bars to 1/16 of a bar. While nothing plays its clock
+  stands at the bar line ahead (no gap in the song). "Keep set → Song"
+  posts it; "New set" clears the slots and the log (each take stays in
+  the Loops list).
+
+Not built: overdub onto a slot (clear it and record again), tempo
+changes inside a set, the beat in a loop, the looper on another page,
+MIDI control of the pads.
+
 ## Chord bar
 
 The chord bar (`#chord-bar`) is the keyboard dock's Play tools — the

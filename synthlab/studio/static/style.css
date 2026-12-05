@@ -7687,3 +7687,22 @@ html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
 .sound-variants { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 .sound-variants:empty { display: none; }
 .sound-variants .sv-head { color: var(--text-dim); }
+
+/* the live looper (fragments/looper.html, looper.js): twelve slots in a
+   grid, each its letter, its light (armed amber, recording red, playing the
+   signal), its bars, its level knob, ▶ / ■ and ✕; the selected one ringed */
+.looper-pads { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s1); }
+.looper-pad { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "letter led" "bars bars" "knob knob" "play clear";
+  align-items: center; justify-items: center; gap: 2px var(--s1); padding: var(--s1); min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg-inset); cursor: pointer; }
+.looper-pad[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.looper-pad:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.looper-pad[data-state="empty"] { opacity: .7; }
+.looper-pad[data-state="rec"] { border-color: var(--danger); }
+.looper-letter { grid-area: letter; justify-self: start; font-weight: 600; color: var(--text); }
+.looper-bars { grid-area: bars; font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.looper-pad .led { grid-area: led; }
+.looper-pad .knob { grid-area: knob; }
+.looper-pad [data-looper="play"] { grid-area: play; justify-self: stretch; }
+.looper-pad [data-looper="clear"] { grid-area: clear; }
+.looper-pad .led[data-on="clip"] { --led: var(--danger); }
