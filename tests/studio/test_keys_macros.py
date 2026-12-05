@@ -100,3 +100,39 @@ def test_the_live_keys_still_play_it_at_every_knob_end(name):
         why = list(worklet.blockers(recipe_patch(t)))
         why += [f"fx:{k}" for k in fxlive.offline_units(t["main_fx"])]
         assert why == [], (name, what, why)
+
+
+# --- the playing feel (recipes_keys.feel) ----------------------------------
+
+
+@pytest.mark.parametrize("name", KEYS)
+def test_every_keys_sound_has_its_familys_feel(name):
+    from synthlab.studio import recipes_keys
+
+    p = recipe_patch(get_recipe(name))
+    want = recipes_keys.feel(name)
+    assert want, name
+    assert {f: getattr(p, f) for f in want} == want
+    assert worklet.can_play(p), name  # the feel never sends the keys to WAVs
+
+
+def test_the_organs_never_darken_and_the_pianos_ring():
+    from synthlab.studio import recipes_keys
+
+    organs = [n for n in KEYS if "Organ" in n]
+    assert organs and all(recipes_keys.feel(n)["vel_tone"] == 0 for n in organs)
+    for n in ("Upright Piano", "Electric Grand", "Tine EP", "Reed EP"):
+        assert recipes_keys.feel(n)["pedal_res"] > 0, n
+    for n in ("Music Box", "Funk Clav", "Harpsichord", "Drawbar Organ"):
+        assert recipes_keys.feel(n)["pedal_res"] == 0, n
+
+
+@pytest.mark.parametrize("name", ["Upright Piano", "Tine EP", "Funk Clav"])
+def test_a_hard_first_strike_is_the_sound_as_made_but_for_its_key_noise(name):
+    p = recipe_patch(get_recipe(name))
+    plain = p.tweak(vel_tone=0.0, vel_attack=0.0, strike_var=0.0)
+    hard = Synth(p).note(60, 1.0, velocity=1.0, gate=0.5, rr=0)
+    assert np.array_equal(hard, Synth(plain).note(60, 1.0, velocity=1.0, gate=0.5))
+    soft = Synth(p).note(60, 1.0, velocity=0.4, gate=0.5, rr=0)
+    flat = Synth(plain).note(60, 1.0, velocity=0.4, gate=0.5)
+    assert not np.array_equal(soft, flat)  # a soft strike is its own sound

@@ -7251,10 +7251,10 @@ RECIPES: list[dict] = [
 
 
 def _with_knobs(entry: dict) -> dict:
-    """A keys sound with its own knobs, variants and mod-wheel route
-    (`recipes_keys.KNOBS`): the wheel in mod slot 1 (a route at wheel 0 adds
-    nothing, so the sound at rest is unchanged), each knob centred on the
-    sound as it then is."""
+    """A keys sound with its own knobs, variants, mod-wheel route and playing
+    feel (`recipes_keys.KNOBS`, `feel`): the wheel in mod slot 1 (a route at
+    wheel 0 adds nothing, so the sound at rest is unchanged), each knob
+    centred on the sound as it then is."""
     s = recipes_keys.spec(entry["name"])
     if s is None:
         return entry
@@ -7267,6 +7267,7 @@ def _with_knobs(entry: dict) -> dict:
         "mod1_dst": wheel,
         "mod1_amt": recipes_keys.WHEEL_AMOUNT[wheel],
         "mod1_on": "on",
+        **recipes_keys.feel(entry["name"]),
     }
     entry["macros"] = author(Patch.from_dict(entry["patch"]), entry["main_fx"], macros)
     entry["variants"] = variants
