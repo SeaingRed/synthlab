@@ -178,6 +178,20 @@ def layer_rows(state) -> list[str]:
     return rows
 
 
+def _macro_text(state, m: dict) -> str:
+    """One macro for the model: its name, what it moves and, for a knob the
+    loaded sound brought, that it is the sound's (turn it, 0.5 = as made)."""
+    from ..soundmacros import target_label
+
+    chain = state.fx_chain("layer")
+    what = ",".join(
+        target_label(t, chain) if "fx" in t else t["param"] for t in m["targets"]
+    )
+    if m.get("owner", "") == "sound":
+        return f"{m['name']}->{what} (the sound's knob, at {m['value']:.2f})"
+    return f"{m['name']}->{what}"
+
+
 def describe(state) -> str:
     """The current sound for the model: compact, the edited layer in full."""
     arr = state.arrangement
@@ -195,13 +209,7 @@ def describe(state) -> str:
         )
     macros = [m for m in state.macros if m.get("targets")]
     if macros:
-        lines.append(
-            "macros: "
-            + "; ".join(
-                f"{m['name']}->" + ",".join(t["param"] for t in m["targets"])
-                for m in macros
-            )
-        )
+        lines.append("macros: " + "; ".join(_macro_text(state, m) for m in macros))
     return "\n".join(lines)
 
 
@@ -556,11 +564,19 @@ def diff(before: dict, after: dict) -> list[str]:
                 else f"Curve {label} removed"
             )
     for ma, mb in zip(before["macros"], after["macros"], strict=False):
-        if ma != mb:
-            tg = ", ".join(
-                f"{_label(t['param'])} {t['amt']:+.2f}" for t in mb.get("targets") or []
+        if ma == mb:
+            continue
+        if mb.get("owner", "") == "sound":  # turned, never reassigned
+            out.append(
+                f"Macro {mb.get('name')} (the sound's knob) at {mb['value']:.2f}"
             )
-            out.append(f"Macro {mb.get('name')}: {tg or 'no targets'}")
+            continue
+        tg = ", ".join(
+            f"{_label(t['param'])} {t['amt']:+.2f}"
+            for t in mb.get("targets") or []
+            if "amt" in t
+        )
+        out.append(f"Macro {mb.get('name')}: {tg or 'no targets'}")
     if before["audition"] != after["audition"]:
         out.append(f"Phrase: {before['audition']} → {after['audition']}")
     return out

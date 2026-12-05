@@ -155,6 +155,28 @@ def test_a_chord_type_is_one_click_and_a_key_plays_it(studio):
     assert _plays(page) == "triad"  # remembered
 
 
+def test_any_chord_type_plays_on_the_key_from_the_menu(studio):
+    """Beside the segments, a menu of every chord type (m9, 7#9, dim7...):
+    one pick and each key plays that exact chord on itself — not in key —
+    named on the read-out; remembered, and ` comes back to it."""
+    page = _bench(studio)
+    page.select_option("#kbd-quality", "q:7#9")
+    assert page.evaluate("() => window.synthlab.plays.get()") == "q:7#9"
+    assert page.locator('#kbd-plays [aria-pressed="true"]').count() == 0
+    c = page.evaluate("() => window.synthlab.plays.chordOf(61)")
+    assert c["notes"] == [61, 65, 68, 71, 76] and c["name"] == "C#7#9"
+    page.locator(".view-head h1").hover()
+    assert page.text_content("#kbd-now") == "7#9"
+    page.keyboard.press("Backquote")
+    assert _plays(page) == "note" and page.input_value("#kbd-quality") == ""
+    page.keyboard.press("Backquote")
+    assert page.input_value("#kbd-quality") == "q:7#9"
+    page.reload()
+    page.wait_for_selector("#kbd-quality")
+    studio.settle()
+    assert page.evaluate("() => window.synthlab.plays.get()") == "q:7#9"
+
+
 def test_backquote_switches_note_and_chord_and_alt_steps_the_chord(studio):
     """` (keysbar.js): note -> the last chord the keys played -> note;
     Alt+` the next chord type. Declared (`data-keys`), and never from a

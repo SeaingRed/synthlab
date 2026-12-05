@@ -60,6 +60,16 @@ ASKED = {
     "drawbar organ": "Drawbar Organ",
     "music box": "Music Box",
     "celesta": "Celesta",
+    "electric grand": "Electric Grand",
+    "upright piano": "Upright Piano",
+    "honky-tonk": "Honky-Tonk Piano",
+    "toy piano": "Toy Piano",
+    "jazz organ": "Jazz Organ",
+    "gospel organ": "Gospel Organ",
+    "church organ": "Church Organ",
+    "combo organ": "Combo Organ",
+    "harmonium": "Harmonium",
+    "accordion": "Musette Accordion",
     "marimba": "Marimba",
     "vibraphone": "Vibraphone",
     "glockenspiel": "Glockenspiel",
@@ -102,10 +112,10 @@ def test_the_shelf_lists_every_core_recipe_once_and_resolves_the_rest():
     shelf = _shelf()
     assert tuple(shelf) == CATEGORIES
     listed = [ref for refs in shelf.values() for ref in refs]
-    assert len(listed) == len(set(listed)) == 83
+    assert len(listed) == len(set(listed)) == 99
     # every core recipe, exactly once; nothing else tagged core
     assert sorted(r for r in listed if r in CORE) == sorted(CORE)
-    assert len(CORE) == 49
+    assert len(CORE) == 65
     for ref in listed:
         if ref.startswith(FACTORY_REF):
             assert get_factory(ref[len(FACTORY_REF) :]) is not None, ref
@@ -185,7 +195,7 @@ def test_the_core_shelf_leads_the_library(tmp_path):
     family = html.split('aria-label="family">')[1].split("</span>")[0]
     assert 'data-tag="mallets"' in family and 'data-tag="orchestral"' in family
     assert 'data-tag="core"' in html
-    assert "a core library of 83 named for what they are" in html
+    assert "a core library of 99 named for what they are" in html
 
 
 def test_use_from_the_core_shelf_lands_on_synths_whatever_the_source(tmp_path):

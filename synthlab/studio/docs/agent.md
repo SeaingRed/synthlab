@@ -10,8 +10,9 @@ Prototype; optional.
 ## Setup
 
 **Setup**: `uv sync --all-extras` (the `agent` extra: `google-genai`;
-on Windows-on-ARM it pins `cryptography==46.0.3`, the last release with a
-win_arm64 wheel — pip-audit flags it, see pyproject), then put
+and `cryptography>=51.0.1` for google-auth on every platform — 47-50
+shipped no win_arm64 wheel, so Windows-on-ARM was pinned to 46.0.3 and
+its advisories until 51.0.1 brought the wheel back; see pyproject), then put
 `GEMINI_API_KEY=...` in the checkout's `.env` (git-ignored; resolved
 from the package, `<repo>/.env`, never the cwd — a studio started
 elsewhere still finds it, a checkout without one has none). Environment

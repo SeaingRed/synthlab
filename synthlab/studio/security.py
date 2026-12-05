@@ -58,6 +58,8 @@ _PATH_UPLOAD_LIMITS = {
     "/fragment/wavetable/draw": "MAX_WT_DRAW_BYTES",
     # a phrase said to the loop coach (🎙): a few seconds of mono WAV
     "/fragment/coach/talk": "MAX_COACH_TALK_BYTES",
+    # the flight recorder's report: JSON, urlencoded (studio/flightrec.py)
+    "/debug/incident": "MAX_INCIDENT_UPLOAD_BYTES",
 }
 
 

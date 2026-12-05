@@ -715,6 +715,33 @@ class Tagged(Node):
         return tuple(seen.items())
 
 
+class Shaped(Node):
+    """A dict that is one of several records, picked by which key it
+    carries: the first `(key, record)` whose key is in the dict, else the
+    last record (key None). A macro's target — an FX parameter (`fx`), a
+    sound's centred Patch field (`lo`), or the old absolute `param` /
+    `amt` — has no tag field to read."""
+
+    def __init__(self, shapes: list[tuple[str | None, Record]]):
+        super().__init__(lambda: shapes[-1][1].default())
+        self.shapes = shapes
+
+    def conform(self, x):
+        if not isinstance(x, dict):
+            raise Invalid("not a dict")
+        for key, rec in self.shapes:
+            if key is None or key in x:
+                return rec.conform(x)
+        raise Invalid("no shape")
+
+    def children(self):
+        seen: dict[str, Node] = {}
+        for _, rec in self.shapes:
+            for name, node in rec.fields.items():
+                seen.setdefault(name, node)
+        return tuple(seen.items())
+
+
 def conform(value, node: Node):
     """`value` made valid for `node` — the node's default when nothing
     usable is left of it. Never raises for any JSON value."""
@@ -788,7 +815,7 @@ def _clip_name(x) -> str:
 SLOT_LANES = limits.LAYER_SLOTS + 1
 # the session's keys ABSENT WHEN UNSET (`_payload_post`), as `ARR_OPTIONAL`
 # are an arrangement's: none of them is in a file that never used it
-PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots")
+PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots", "sound_variants")
 
 
 def _slot_row_empty(row: dict) -> bool:
@@ -807,6 +834,8 @@ def _payload_post(out: dict, raw: dict) -> dict:
         out.pop("perform_slots", None)
     if not any(out.get("arp_slots") or ()):  # no arp pattern slot holds one
         out.pop("arp_slots", None)
+    if not out.get("sound_variants"):
+        out.pop("sound_variants", None)
     return out
 
 
@@ -816,6 +845,13 @@ def _loop_name(x) -> str:
     if not _hashable_scalar(x) or not str(x).strip(" ."):
         raise Invalid("not a loop name")
     return safe_name(str(x)[: limits.MAX_NAME_CHARS], "loop", extra="·#")
+
+
+def _owner(x) -> str:
+    """A macro's owner: "" (yours) or "sound" (the loaded sound's)."""
+    if x not in ("", "sound"):
+        raise Invalid("not an owner")
+    return x
 
 
 def _fx(x) -> list[dict]:
@@ -1356,26 +1392,128 @@ def nodes() -> SimpleNamespace:
     def default_macro(i: int) -> dict:
         return {"name": f"Macro {i + 1}", "value": 0.0, "targets": []}
 
+    def _sound_only(out: dict, raw: dict) -> dict:
+        # a sound's stamp is absent while unset: a session saved before
+        # sound macros conforms to the same bytes (`m.get("owner", "")`)
+        for k, unset in (("owner", ""), ("slot", 0), ("sound", "")):
+            if out.get(k) == unset:
+                out.pop(k, None)
+        return out
+
     def name_macros(out: list) -> list:
         for i, m in enumerate(out):
             if not m["name"]:
                 m["name"] = default_macro(i)["name"]
         return out
 
-    macro = Record(
+    from .fxrack import FX_UNITS, MAX_UNITS  # (here: schema's top never imports fxrack)
+
+    # a sound macro's target (soundmacros.py): the knob through three
+    # points, the centre the sound's own value — a Patch field, or an FX
+    # parameter of the sound's rack (unit `fx`, which must still be a
+    # `kind` or the target is skipped). Every number finite, or dropped
+    point = Num(clamp=True, example=0.5)
+    # every unit's parameter names ("mix" first: the example's); which one
+    # a target's unit has is `_fx_point`'s check
+    fx_names = tuple(
+        dict.fromkeys(
+            ["mix", *(n for u in FX_UNITS.values() for n in u.get("params", {}))]
+        )
+    )
+    centred = {"lo": point, "at": point, "hi": point}
+
+    def _held(out: dict, lo: float, hi: float) -> dict:
+        for k in ("lo", "at", "hi"):
+            out[k] = float(min(hi, max(lo, out[k])))
+        return out
+
+    def _fx_point(out: dict, raw: dict) -> dict:
+        # a parameter the unit has, its points inside the unit's range
+        spec = FX_UNITS[out["kind"]].get("params", {}).get(out["name"])
+        if spec is None:
+            raise Invalid("not a parameter of that unit")
+        return _held(out, spec[0], spec[1])
+
+    def _patch_point(out: dict, raw: dict) -> dict:
+        # inside the field's cap: a log field's taper never sees 0
+        from ..params import PARAMS
+
+        return _held(out, *PARAMS[out["param"]].cap)
+
+    fx_target = Record(
         {
-            "name": Str(max_len=40),
-            "value": Num(0.0, 1.0, 0.0),
-            "targets": ListOf(
+            "fx": Num(0, MAX_UNITS - 1, integer=True, integral=True, clamp=False),
+            "kind": Choice(tuple(FX_UNITS)),
+            "name": Choice(fx_names),
+            **centred,
+        },
+        key=("fx", "kind", "name", "lo", "at", "hi"),
+        post=_fx_point,
+    )
+    patch_target = Record(
+        {"param": Choice(MACRO_PARAMS), **centred},
+        key=("param", "lo", "at", "hi"),
+        post=_patch_point,
+    )
+    macro_target = Shaped(
+        [
+            ("fx", fx_target),
+            ("lo", patch_target),
+            (
+                None,
                 Record(
                     # not a performance control: a saved pitch_bend target
                     # is dropped on load, like any unknown one
                     {"param": Choice(MACRO_PARAMS), "amt": Num()},
                     key=("param", "amt"),
                 ),
-                max_len=3,
             ),
-        }
+        ]
+    )
+    macro = Record(
+        {
+            "name": Str(max_len=40),
+            "value": Num(0.0, 1.0, 0.0),
+            # "" yours; "sound": brought by the loaded sound, live only on
+            # its `slot` while that slot's patch is still `sound`
+            "owner": Leaf(_owner, str, example="sound"),
+            "slot": Num(0, 15, 0, integer=True, example=1),
+            "sound": Str(max_len=80),
+            "targets": ListOf(macro_target, max_len=3),
+        },
+        post=_sound_only,
+    )
+    # a sound's macros and variants as a format-2 preset (and a recipe)
+    # carries them: knobs at the centre when loaded, a variant the knob
+    # positions a name picks
+    sound_macros = ListOf(
+        Record(
+            {
+                "name": Str(max_len=40, nonempty=True),
+                "targets": ListOf(
+                    Shaped([("fx", fx_target), ("lo", patch_target)]), max_len=3
+                ),
+            },
+            key=("name",),
+        ),
+        max_len=4,
+    )
+    sound_variants = ListOf(
+        Record(
+            {
+                "name": Str(max_len=20, nonempty=True),
+                # a knob position each macro; a bad or missing one the centre
+                "values": FixedList(
+                    Num(0.0, 1.0),
+                    4,
+                    fill=lambda i: 0.5,
+                    default=lambda: [0.5] * 4,
+                    strict=False,
+                ),
+            },
+            key=("name",),
+        ),
+        max_len=4,
     )
     macros = FixedList(
         macro,
@@ -2001,6 +2139,9 @@ def nodes() -> SimpleNamespace:
         # the phrase to (None: the phrase's own register). Never the grid's.
         "bass_root": Opt(Choice(ROOTS)),
         "macros": macros,
+        # the loaded sound's variants (its macros' named positions): absent
+        # while empty (`_payload_post`)
+        "sound_variants": sound_variants,
         "fx_drums": fx,
         "perform_parts": ListOf(
             Choice(("synth", "drums")),
@@ -2081,13 +2222,33 @@ def nodes() -> SimpleNamespace:
                 continue
             kind, name = k.split(".", 1)
             scopes[k] = arr_fields[name] if kind == "arr" else top_fields[name]
+
+    def _no_empty_knobs(out: dict, _raw: dict) -> dict:
+        if not out.get("knobs", True):
+            del out["knobs"]
+        return out
+
+    baseline_knobs = ListOf(
+        Record(
+            {
+                "owner": Choice(("", "sound")),
+                "sound": Str(max_len=limits.MAX_NAME_CHARS),
+                "name": Str(max_len=limits.MAX_NAME_CHARS),
+                "value": Num(0.0, 1.0, clamp=True, example=0.5),
+            }
+        ),
+        max_len=32,
+    )
     baselines = Record(
         {
             scope: Record(
                 {
                     "label": Str(),
                     "data": Record({k: scopes[k] for k in keys}, partial=True),
-                }
+                    # the sound's: its knobs as it was loaded (Revert)
+                    **({"knobs": baseline_knobs} if scope == "sound" else {}),
+                },
+                post=_no_empty_knobs,  # absent while empty: no older file moves
             )
             for scope, (_label, keys) in RESET_SCOPES.items()
         },
@@ -2102,7 +2263,14 @@ def nodes() -> SimpleNamespace:
     )
 
     preset_v2 = Record(
-        {"patch": patch, "layers": layers_other, "main_fx": fx, "curves": curves}
+        {
+            "patch": patch,
+            "layers": layers_other,
+            "main_fx": fx,
+            "curves": curves,
+            "macros": sound_macros,
+            "variants": sound_variants,
+        }
     )
 
     return SimpleNamespace(
@@ -2117,6 +2285,8 @@ def nodes() -> SimpleNamespace:
         LEGACY_SCENES=ListOf(scene, max_len=limits.MAX_SCENES),
         PATTERN=pattern,
         MACROS=macros,
+        SOUND_MACROS=sound_macros,
+        SOUND_VARIANTS=sound_variants,
         TILES=tiles,
         SONG=song,
         LEGACY_SONG=legacy_song,

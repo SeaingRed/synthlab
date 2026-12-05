@@ -125,7 +125,9 @@ parsed form on `request.state.form`: a region's context is handed the
 request, not the handler's form, and the clip library redraws with what
 its own controls posted (`StudioService.asked`). `StudioRoute` refuses an `async def`
 handler unless it is `@lock_free`; only `/health`, `/preview`,
-`/debug/stats` and `/theme` are. `save()` serializes
+`/debug/stats`, `/debug/incident` (the flight recorder: it writes its own
+folder, never the session — `frontend.md`, "The flight recorder") and
+`/theme` are, with the rest of `LOCK_FREE` in `tests/studio/test_routes.py`. `save()` serializes
 (`json.dumps(self._payload())`) AND writes the tempfile + `os.replace`
 all under `self.lock`, not just the snapshot: the debounce timer used
 to release the lock before writing, so a request-path save with newer

@@ -173,16 +173,29 @@ function Start-Studio {
     if ($env:VIRTUAL_ENV) {
         Write-Warning "VIRTUAL_ENV=$($env:VIRTUAL_ENV) is set; uv ignores it and uses .venv. Fine."
     }
-    if ($Share) {
-        Write-Host "starting studio on port $Port  (shared on the LAN, Ctrl+C to stop)"
-        Write-Host "shared mode is for trusted networks; the token link is printed by the server"
-        Write-Host "if other devices can't connect, allow the port once (admin), for this LAN only:"
-        Write-Host "  New-NetFirewallRule -DisplayName 'synthlab studio' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private -RemoteAddress LocalSubnet"
-        uv run synthlab-studio --port $Port --share
-        return
+    # UV_PYTHON (a user-wide pin, e.g. 3.12 for another project) overrides
+    # .venv and requires-python, so `uv run` would refuse to start. The
+    # studio always runs on its own .venv: drop the pin for this launch only
+    # (this script runs in the caller's shell, so it is put back after).
+    $uvPython = $env:UV_PYTHON
+    if ($uvPython) {
+        Write-Warning "UV_PYTHON=$uvPython is set; ignoring it for the studio, which runs on .venv."
+        Remove-Item env:UV_PYTHON
     }
-    Write-Host "starting studio on http://127.0.0.1:$Port  (Ctrl+C to stop)"
-    uv run synthlab-studio --port $Port
+    try {
+        if ($Share) {
+            Write-Host "starting studio on port $Port  (shared on the LAN, Ctrl+C to stop)"
+            Write-Host "shared mode is for trusted networks; the token link is printed by the server"
+            Write-Host "if other devices can't connect, allow the port once (admin), for this LAN only:"
+            Write-Host "  New-NetFirewallRule -DisplayName 'synthlab studio' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private -RemoteAddress LocalSubnet"
+            uv run synthlab-studio --port $Port --share
+            return
+        }
+        Write-Host "starting studio on http://127.0.0.1:$Port  (Ctrl+C to stop)"
+        uv run synthlab-studio --port $Port
+    } finally {
+        if ($uvPython) { $env:UV_PYTHON = $uvPython }
+    }
 }
 
 switch ($Action) {

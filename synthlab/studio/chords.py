@@ -87,6 +87,16 @@ CATEGORIES = [
 ]
 
 
+def quality_menu() -> list[tuple[str, tuple[tuple[str, tuple[int, ...]], ...]]]:
+    """Every chord type the keys can play on a key, by family (the
+    keyboard's "more chords" menu): [(family label, ((suffix, semitones),
+    ...))]. "5" is left out: the power segment plays it."""
+    return [
+        (label, tuple((q, iv) for q, iv, c in QUALITIES if c == cat and q != "5"))
+        for cat, label in CATEGORIES
+    ]
+
+
 def _norm(suffix: str) -> str:
     """Canonical spelling of a quality suffix: C△7 / CM7 / Cmaj7 / CMAJ7 ->
     'maj7'; Cmin7 / C-7 -> 'm7'; Gdom7 -> '7'; A° -> 'dim'; Aø -> 'm7b5';

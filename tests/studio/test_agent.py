@@ -310,6 +310,50 @@ def test_fx_chain_and_macro_clamp_to_their_tables(svc):
     assert res["ok"] and s.macros[0]["targets"] == [{"param": "cutoff", "amt": 1.0}]
 
 
+def _sound_knobs(s) -> None:
+    from synthlab.studio.soundmacros import author
+    from synthlab.studio.state import preset_from_json
+
+    p = Patch(name="Tine Test", cutoff=3200.0)
+    fx = [{"kind": "reverb", "params": {"decay": 1.6, "mix": 0.2, "size": 0.6}}]
+    spec = [
+        {"name": "Tone", "targets": [("cutoff", 1200.0, 9000.0)]},
+        {"name": "Room", "targets": [("fx", 0, "mix", 0.0, 0.6)]},
+    ]
+    raw = {
+        "format": 2,
+        "patch": p.to_json(),
+        "layers": [],
+        "main_fx": fx,
+        "curves": {},
+        "macros": author(p, fx, spec),
+        "variants": [],
+    }
+    s.load_sound(*preset_from_json(raw), label="Tine Test")
+
+
+def test_the_agent_turns_a_sounds_knob_but_never_reassigns_it(svc):
+    s = svc.state
+    _sound_knobs(s)
+    before = actx.snapshot(s)
+    # the context names a sound's knobs and their targets, an FX one in words
+    text = actx.describe(s)
+    assert "Tone" in text and "Room" in text and "Reverb mix" in text
+    res = atools.apply_call(s, svc, "set_macro", {"index": 2, "value": 1.0})
+    assert res["ok"]
+    assert s.layers[s.active_layer]["fx"][0]["params"]["mix"] == pytest.approx(0.6)
+    assert any("Room" in line for line in actx.diff(before, actx.snapshot(s)))
+    targets = s.macros[0]["targets"]
+    res = atools.apply_call(
+        s,
+        svc,
+        "set_macro",
+        {"index": 1, "targets": [{"param": "resonance", "amount": 1}]},
+    )
+    assert not res["ok"] and "sound" in res["error"]
+    assert s.macros[0]["targets"] == targets and s.macros[0]["owner"] == "sound"
+
+
 def test_add_layer_makes_a_role_layer_without_moving_the_panels(svc):
     s = svc.state
     active = s.active_layer

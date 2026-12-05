@@ -106,6 +106,10 @@ class Scopes:
         """Remember the current values as this scope's 'how it was'."""
         if scope in RESET_SCOPES:
             self.baselines[scope] = {"label": label, "data": self.snapshot(scope)}
+            knobs = self.knob_positions() if scope == "sound" else []
+            if any(k["owner"] == "sound" for k in knobs):
+                # a sound's own knobs, where it was loaded with them
+                self.baselines[scope]["knobs"] = knobs
 
     def mark_baselines(self, scopes, label: str = "") -> None:
         for scope in scopes:
@@ -163,6 +167,8 @@ class Scopes:
                 # unset then: unset again ({} for the drum tables, 0 for
                 # the strum, no launcher rows: the field's own default)
                 self._scope_set(key, self._scope_default(key))
+        if scope == "sound":
+            self.put_knobs_back(self.baselines[scope].get("knobs"))
         return True
 
     def reset_defaults(self, scope: str) -> bool:

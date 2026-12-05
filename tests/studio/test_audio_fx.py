@@ -308,16 +308,12 @@ def test_the_rack_is_edited_unit_by_unit_and_each_edit_is_one_step(studio):
     assert [u["kind"] for u in _chain(studio)] == ["lowpass"]
 
 
-def test_an_empty_racks_reverb_is_heard_at_once_and_only_for_a_real_section(studio):
+def test_an_effect_added_to_a_track_never_starts_the_song(studio):
     """The drawer's empty state ("+ Reverb"): the unit goes on and the
-    section loops through it (`song-autoplay`); a section that is not the
-    song's plays nothing, and the unit still goes on."""
+    transport is left alone — even with a stale `play` from an old page."""
     r = _fx(studio, op="add", kind="reverb", play=1, section_id="s1")
-    assert json.loads(r.headers["HX-Trigger"])["song-autoplay"] == {"section": "s1"}
-    assert [u["kind"] for u in _chain(studio)] == ["reverb"]
-    r = _fx(studio, op="add", kind="lowpass", play=1, section_id="nope")
     assert "song-autoplay" not in json.loads(r.headers.get("HX-Trigger") or "{}")
-    assert [u["kind"] for u in _chain(studio)] == ["reverb", "lowpass"]
+    assert [u["kind"] for u in _chain(studio)] == ["reverb"]
 
 
 @pytest.mark.parametrize(

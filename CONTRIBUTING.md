@@ -69,6 +69,10 @@ uv run synthlab-studio --host 0.0.0.0 --port 9000 --share  # bind flags; --share
 .\studio.ps1 stop [-All]          # -All also stops other checkouts' studios — off by
                                    # default: another checkout may be in use
                                    # (a raw second launch while one is alive fails with WinError 10048)
+# the flight recorder: the page saves its last two minutes (errors, slow frames,
+# requests, live-voice load) to studio_data/diagnostics/ on an error, a slow run
+# or Save diagnostics (Ctrl+Alt+D) — synthlab/studio/docs/frontend.md
+uv run python tools/incidents.py [--show latest]   # list incidents / read one
 # perf: request/render timing + cache hit-rate collection and the per-response
 # Server-Timing header are always on; GET /debug/stats 404s unless
 # SYNTHLAB_DEBUG=1, which also turns on per-request log lines in the terminal
@@ -127,7 +131,11 @@ uv venv --python cpython-3.14-windows-x86_64-none && uv sync --all-extras    # r
 ```
 
 Always pin the arch in `--python`: a bare version picks whatever uv finds
-first, which can silently build an emulated venv. `requires-python =
+first, which can silently build an emulated venv. A `UV_PYTHON`
+environment variable beats both `.venv` and `requires-python`: one left
+at another project's version (3.12) makes every `uv run` / `uv sync` here
+fail with "incompatible with the project's Python requirement". Unset
+it; `studio.ps1` ignores it for its launch. `requires-python =
 ">=3.13,<3.15"` is capped because a bare `uv sync` picks the newest Python
 found, and onnxruntime and SciPy have no 3.15 wheels yet.
 

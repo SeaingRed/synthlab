@@ -361,7 +361,9 @@ def declarations() -> list[dict]:
             "description": (
                 "Assign a performance macro knob (1-4): up to 3 targets, each a "
                 "signed fraction of the param's range the knob sweeps. `value` "
-                "(0-1) also turns the knob now, which moves those params."
+                "(0-1) also turns the knob now, which moves those params. A "
+                "knob the context marks as the sound's own is turned with "
+                "`value` alone (0.5 = the sound as made); never reassign it."
             ),
             "parameters": {
                 "type": "object",
@@ -388,7 +390,7 @@ def declarations() -> list[dict]:
                     },
                     "value": {"type": "number", "minimum": 0.0, "maximum": 1.0},
                 },
-                "required": ["index", "targets"],
+                "required": ["index"],
             },
         },
         {
@@ -762,6 +764,8 @@ def t_set_macro(state, svc, args: dict) -> dict:
     k = int(_number(args.get("index"), "index"))
     if not 1 <= k <= len(state.macros):
         raise ToolError(f"index: 1-{len(state.macros)}")
+    if state.macros[k - 1].get("owner", "") == "sound":
+        return _turn_sound_knob(state, k, args)
     raw = args.get("targets")
     if not isinstance(raw, list):
         raise ToolError("targets: a list of {param, amount}")
@@ -792,6 +796,26 @@ def t_set_macro(state, svc, args: dict) -> dict:
         "moved": moved,
         "notes": notes,
     }
+
+
+def _turn_sound_knob(state, k: int, args: dict) -> dict:
+    """A knob the loaded sound brought: turned, never reassigned — its
+    targets are the sound's (`soundmacros.apply`: Patch fields and its rack)."""
+    from .. import soundmacros
+
+    m = state.macros[k - 1]
+    if args.get("targets") is not None:
+        raise ToolError(
+            f"macro {k} ({m['name']}) is the sound's own knob: turn it with "
+            "`value`; assign targets on a free index instead"
+        )
+    if not soundmacros.live(m, state):
+        raise ToolError(f"macro {k} belongs to {m.get('sound')!r}, not this layer")
+    if args.get("value") is None:
+        raise ToolError("value: 0-1 turns the sound's knob (0.5 = as made)")
+    m["value"] = min(1.0, max(0.0, _number(args["value"], "value")))
+    moved, rack = soundmacros.apply(state, k - 1)
+    return {"ok": True, "macro": k, "moved": moved, "rack": rack, "notes": []}
 
 
 def t_choose_phrase(state, svc, args: dict) -> dict:

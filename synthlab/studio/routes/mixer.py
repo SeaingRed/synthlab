@@ -72,8 +72,7 @@ def track_rack(request: Request, track_id: str, form: StrForm, svc: Svc) -> Resp
     (`index`), move (`index`, `dir`) or set (`index`, `name`, `value`).
     One undo step each; a slider's posts share a key, so a drag is one.
     A synth or drums track's rack is its sound's (the dock): refused.
-    `play` with `section_id` (an empty rack's "+ Reverb"): the section
-    loops once the unit is on, so the first unit is heard at once."""
+    An edit never starts the transport."""
     op = form.get("op", "")
     if op not in mixer.RACK_OPS:
         return svc.toast("No such rack edit.")
@@ -82,9 +81,6 @@ def track_rack(request: Request, track_id: str, form: StrForm, svc: Svc) -> Resp
     except irs.IRError as err:
         return svc.toast(str(err))
     said: dict = {}
-    sid = form.get("section_id", "")
-    sections = svc.state.song["sections"]
-    heard = form.get("play") and any(sec["id"] == sid for sec in sections)
 
     def change(song: dict) -> None:
         said["label"], said["key"] = mixer.edit_rack(song, track_id, op, form)
@@ -95,7 +91,6 @@ def track_rack(request: Request, track_id: str, form: StrForm, svc: Svc) -> Resp
         label=lambda: said.get("label"),
         key=lambda: said.get("key"),
         soon=True,
-        then=lambda: {"song-autoplay": {"section": sid}} if heard else None,
     )
 
 

@@ -40,7 +40,7 @@ from ..fxrack import (
     edit_chain,
 )
 from ..render import RenderError
-from ..routing import StrForm, Svc, autoplay, studio_router
+from ..routing import StrForm, Svc, studio_router
 from ..service import StudioService
 from ..state import StudioState
 
@@ -54,8 +54,15 @@ button, or the scope's "adder" (index unused)."""
 
 
 def fx_rack_fragment(
-    svc: StudioService, view: str = "editor", focus: Focus | None = None
+    svc: StudioService,
+    view: str = "editor",
+    focus: Focus | None = None,
+    *,
+    only: str = "",
 ) -> str:
+    """The racks; `only` (a scope) is that rack alone, out of band beside
+    another answer (a sound macro that moved one of its units: its sliders
+    follow) — never the wrapper the workspace's racks sit in."""
     s: StudioState = svc.state
     return svc.templates.get_template("fragments/fx_rack.html").render(
         fx_units=FX_UNITS,
@@ -63,6 +70,7 @@ def fx_rack_fragment(
         fx_scopes=svc.fx_scopes_for(view),
         active_layer=s.active_layer,
         fx_focus=focus,
+        fx_only=only,
     )
 
 
@@ -117,18 +125,9 @@ def fx_add(request: Request, form: StrForm, svc: Svc) -> Response:
     # the keyboard follows the new unit: its first control
     scope = form["scope"]
     focus = _first_control(scope, chain, len(chain) - 1)
-    resp = _fx_response(svc, request, focus, (scope, before, None))
-    if not form.get("play"):
-        return resp
-    # `play` (an empty rack's "+ Reverb"): the first unit is heard at once —
-    # the loop on a loop view; on the Mix view, where the rack is the
-    # song's master, the song's first section (song.js, `song-autoplay`)
-    sections = s.song["sections"]
-    if svc.view_of(request) == "mixer" and sections:
-        trig = json.loads(resp.headers.get("HX-Trigger") or "{}")
-        trig["song-autoplay"] = {"section": sections[0]["id"]}
-        resp.headers["HX-Trigger"] = json.dumps(trig)
-    return autoplay(resp)
+    # an add never starts the transport (an empty rack's "+ Reverb" too):
+    # the preview is cued, and heard when the loop plays
+    return _fx_response(svc, request, focus, (scope, before, None))
 
 
 @router.post("/fragment/fx/chain")

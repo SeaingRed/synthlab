@@ -49,6 +49,19 @@ so the button says so. #}
  aria-label="{{ 'reload' if here else 'use' }} {{ e.name }} on Synths"
  title="{{ ('discard your edits and reload the ' ~ {'recipes': 'recipe', 'factory': 'factory sound'}.get(kind, 'library version')) if here else ('load on Synths' ~ (' with its FX' if kind == 'recipes') ~ (' and layer' if e.layered)) }}">{{ "Reload" if here else "Use" }}<i> on Synths</i></button>
 {%- endif %}
+{#- the sound's variants (its knobs at named positions): ▶ hears one, the
+    name loads the sound turned there -#}
+{%- if kind == 'recipes' and e.variants %}
+<span class="lib-vars" role="group" aria-label="{{ e.name }}'s variants">
+{%- for v in e.variants %}
+<button type="button" class="btn btn-ghost btn-icon btn-s audition lib-var-hear" data-note="{{ base }}{{ e.name | urlencode }}/audition.wav?variant={{ v | urlencode }}"
+ data-menu="Hear {{ v }}" aria-label="hear {{ e.name }} · {{ v }}">▶</button>
+<button type="button" class="btn btn-s lib-var" hx-post="/fragment/recipe/load"
+ hx-vals='{{ {"name": e.name, "variant": v} | tojson }}' hx-target="body" hx-swap="innerMorph"
+ data-cmd="Use {{ e.name }} · {{ v }}" data-cmd-group="Library"
+ title="load on Synths with its knobs turned to {{ v }}">{{ v }}</button>
+{%- endfor %}</span>
+{%- endif %}
 </div>
 {% endmacro %}
 {% macro card(e, n, kind, family, here, genres=()) %}

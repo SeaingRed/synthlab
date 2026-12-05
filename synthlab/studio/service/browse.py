@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import Request, Response
 
+from .. import soundmacros
 from ..state import StudioState
 
 if TYPE_CHECKING:
@@ -55,7 +56,22 @@ class Browse:
             result.wav, media_type="audio/wav", headers={"Cache-Control": "no-store"}
         )
 
-    def adopt(self, request: Request, sound: Sound, how: str = "") -> Response:
+    @staticmethod
+    def variant_of(sound: Sound, variant: str) -> tuple | None:
+        """(patch, chain, knob values) of `sound` with variant `variant`
+        applied, as copies — None when it has no such variant."""
+        chain = sound.chain or {}
+        values = soundmacros.variant_values(chain.get("variants") or [], variant)
+        if values is None:
+            return None
+        patch, fx = soundmacros.turned(
+            sound.patch, chain.get("main_fx") or [], chain.get("macros") or [], values
+        )
+        return patch, {**chain, "main_fx": fx}, values
+
+    def adopt(
+        self, request: Request, sound: Sound, how: str = "", variant: str = ""
+    ) -> Response:
         """Use = "I want this sound". Load it (`StudioState.load_sound`:
         "before last load" stash, the slot unmuted, the sound — and a
         preset's FX — as the baseline, so Synths doesn't call it "edited"),
@@ -64,11 +80,21 @@ class Browse:
         body *and* URL (`full_page_with_preview`'s `push_url`); from
         anywhere else the current view re-renders around the new sound.
         `how` says what it replaces (`load_sound_as`: Synths' Load asks
-        when there are layers); "" is what a load has always done."""
+        when there are layers); "" is what a load has always done.
+        `variant` names one of the sound's knob positions: it loads turned
+        to them (`soundmacros.turned`) — that is the sound picked, its
+        baseline "<sound> · <variant>"."""
         s = self.state
         if how not in s.LOAD_AS:
             return Response(status_code=422)
-        if not s.load_sound_as(sound.patch, sound.chain, how=how, label=sound.label):
+        patch, chain, label, knobs = sound.patch, sound.chain, sound.label, None
+        if variant:
+            turned = self.variant_of(sound, variant)
+            if turned is None or how == "add":
+                return self.toast("No such variant.")
+            patch, chain, knobs = turned
+            label = f"{label} · {variant}"
+        if not s.load_sound_as(patch, chain, how=how, label=label, knobs=knobs):
             return self.toast("Every layer holds a sound — clear one first (✕).")
         s.save()
         if sound.home_view and self.view_of(request) == sound.home_view:

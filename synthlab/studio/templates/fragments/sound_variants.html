@@ -1,0 +1,17 @@
+{# synthlab/studio/templates/fragments/sound_variants.html #}
+{# The loaded sound's variants — its named knob positions — as chips in the
+   Sounds dock: one turns the sound's own macros there, no reload
+   (POST /fragment/macro/variant; the knobs, their rows and the rack come
+   back OOB). Nothing while the sound has none or its knobs are not live
+   (another patch under them). A region (service.REGIONS "sound-variants"). #}
+<div id="sound-variants" class="sound-variants"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+  {%- if variant_chips %}
+  <span class="caps sv-head" title="{{ variant_sound }}'s variants: its knobs at named positions">Variants</span>
+  {%- for v in variant_chips %}
+  <button type="button" class="btn btn-s sv-chip" hx-post="/fragment/macro/variant"
+          hx-vals='{{ {"name": v} | tojson }}' hx-swap="none" hx-sync="this:queue all"
+          data-cmd="Turn {{ variant_sound }}'s knobs to {{ v }}" data-cmd-group="Panels"
+          title="{{ variant_sound }} · {{ v }}: its knobs to these positions (Ctrl+Z undoes it)">{{ v }}</button>
+  {%- endfor %}
+  {%- endif %}
+</div>

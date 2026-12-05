@@ -263,7 +263,7 @@ def test_each_pack_holds_its_roles_at_its_tempo():
         for role, n in PACKS[genre].items():
             have = [e["name"] for e in sounds if role in e["tags"]]
             assert len(have) >= n, (genre, role, have)
-    assert len(NEW) == 160 and len(set(NEW)) == 160
+    assert len(NEW) == 176 and len(set(NEW)) == 176
 
 
 @pytest.mark.parametrize("name", NEW)

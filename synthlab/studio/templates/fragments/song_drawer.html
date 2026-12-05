@@ -305,9 +305,9 @@
     {% set r = {"url": rack, "vals": {}, "id": "trk-" ~ d.track.id, "title": d.track.name ~ " FX",
                 "value": 'hx-swap="none"', "shape": 'hx-swap="none"', "out": "mix", "edges": true} %}
     {% call units(d.rack, r) %}<p class="empty-state fx-none">No effects: the takes play dry.
-      <button type="button" class="btn btn-s empty-fx" data-cmd="Add a reverb to {{ d.track.name }} and play" data-cmd-group="Effects"
-              hx-post="{{ rack }}" hx-vals='{{ {"op": "add", "kind": "reverb", "play": "1", "section_id": d.section.id if d.section else ""} | tojson }}' hx-swap="none"
-              title="Put a reverb on this track and loop the section through it">＋ Reverb ▶</button></p>{% endcall %}
+      <button type="button" class="btn btn-s empty-fx" data-cmd="Add a reverb to {{ d.track.name }}" data-cmd-group="Effects"
+              hx-post="{{ rack }}" hx-vals='{{ {"op": "add", "kind": "reverb"} | tojson }}' hx-swap="none"
+              title="Put a reverb on this track (heard when the song plays)">＋ Reverb</button></p>{% endcall %}
   </fieldset>
   {% endif %}
 

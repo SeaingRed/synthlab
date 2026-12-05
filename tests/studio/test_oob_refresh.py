@@ -814,6 +814,27 @@ _DRAWN = ";".join(
     for k in (1, 3)
 )
 
+
+def _variant_sound(c) -> None:
+    """A sound with its own knobs and a variant, loaded."""
+    from synthlab.studio.soundmacros import author
+    from synthlab.studio.state import preset_from_json
+    from synthlab.synth import Patch
+
+    p = Patch(name="Tine Test", cutoff=3200.0)
+    spec = [{"name": "Tone", "targets": [("cutoff", 1200.0, 9000.0)]}]
+    raw = {
+        "format": 2,
+        "patch": p.to_json(),
+        "layers": [],
+        "main_fx": [],
+        "curves": {},
+        "macros": author(p, [], spec),
+        "variants": [{"name": "Dark", "values": [0.1, 0.5, 0.5, 0.5]}],
+    }
+    c.app.state.studio.load_sound(*preset_from_json(raw), label="Tine Test")
+
+
 CASES: list[Case] = [
     # --- Synths ---
     C("/fragment/patch", "editor", {"cutoff": "900"}),
@@ -915,6 +936,8 @@ CASES: list[Case] = [
     C("/fragment/layer/select", "perform", {"index": "1"}, _layer2),
     C("/fragment/layer/follow", "perform", {"index": "1", "on": "0"}, _layer2),
     C("/fragment/layer/clear", "editor", {"index": "1"}, _layer2),
+    # a dock chip: the loaded sound's knobs to a variant
+    C("/fragment/macro/variant", "editor", {"name": "Dark"}, _variant_sound),
     C(
         "/fragment/macro/{index}",
         "editor",

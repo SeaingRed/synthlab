@@ -46,7 +46,7 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
     synthwave, future bass) and twenty-three (lo-fi hip-hop, ambient /
     cinematic, chiptune, hardstyle, phonk), and the core library's
     forty-nine, and the bass-music twelve."""
-    assert len(NAMES) == 172
+    assert len(NAMES) == 188
     assert NAMES[:12] == [
         "Cinematic Gate Lead",
         "Rolling Sidechained Sub",
@@ -224,6 +224,23 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
         "Drop Chord Stab",
         "Snare Riser",
         "Fall Sub",
+        # the core keys, topped up (test_core_library.py)
+        "Soft Tine EP",
+        "Stage Tine EP",
+        "Phased Tine EP",
+        "Amp Reed EP",
+        "Electric Grand",
+        "Upright Piano",
+        "Honky-Tonk Piano",
+        "Toy Piano",
+        "Jazz Organ",
+        "Gospel Organ",
+        "Church Organ",
+        "Combo Organ",
+        "Harmonium",
+        "Musette Accordion",
+        "Wah Clav",
+        "Poly Keys",
     ]
     assert recipes.GENRES == (
         "techno",
@@ -262,6 +279,8 @@ def test_a_recipe_is_a_valid_format_2_preset(name):
     assert chain["main_fx"] == e["main_fx"] == clean_chain(e["main_fx"])
     assert chain["curves"] == e["curves"]
     assert chain["layers"] == (e["layers"] or [])
+    # its own knobs and their named positions, intact ([] when it has none)
+    assert chain["macros"] == e["macros"] and chain["variants"] == e["variants"]
     assert all(u["kind"] in FX_UNITS for u in e["main_fx"])
     for lay in e["layers"] or []:
         assert lay["role"] in ("sub", "pad", "pluck", "air")
@@ -447,7 +466,12 @@ def test_recipes_shelf_on_the_library(tmp_path):
     on_core = [
         c for _, cs in recipes.core_cards() for c in cs if c["kind"] == "recipes"
     ]
-    assert html.count('hx-post="/fragment/recipe/load"') == len(genre) + len(on_core)
+    # each card's Use, and a chip a variant (a keys sound's knob positions)
+    chips = sum(len(c["variants"]) for c in genre + on_core)
+    assert chips > 0
+    assert html.count('hx-post="/fragment/recipe/load"') == (
+        len(genre) + len(on_core) + chips
+    )
     assert '"source": "recipes"' in html
     for tag in recipes.GENRES:
         assert f'data-tag="{tag}"' in html

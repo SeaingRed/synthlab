@@ -313,11 +313,11 @@ def test_no_empty_state_is_a_dead_end(studio, view, button, what):
 # first to bring the state on screen, its button, what it is.) Two start a
 # song (`.empty-start`: the Song drawer's idle line, a sampler with no
 # sample — which can only be silent); the rest play the loop the page hears
-# (`.empty-play`) or, in an empty FX rack, put a reverb on it and play. The
+# (`.empty-play`). An empty FX rack is no longer here: its "＋ Reverb" never
+# starts the loop (`tests/studio/test_empty_states.py` `EXEMPT`). The
 # Lab's two are no longer here: their one action is the Lab's next step
 # (choose a song, cut chops), `tests/studio/test_empty_states.py` `EXEMPT`.
 EMPTY_MORE = (
-    ("editor", None, ".fx-none .empty-fx >> nth=0", "an empty FX rack"),
     ("editor", None, "#preset-list .empty-state .empty-play", "Synths: no sounds"),
     ("editor", "sampler", "#sampler-panel .empty-state .empty-start", "no sample"),
     ("song", None, ".drawer-idle .empty-start", "the Song drawer, idle"),

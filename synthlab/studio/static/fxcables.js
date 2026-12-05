@@ -84,7 +84,10 @@
   }
   const pending = new Set();
   let frame = 0;
-  const soon = (rack) => { pending.add(rack); frame ||= requestAnimationFrame(() => { frame = 0; for (const r of pending) if (r.isConnected) draw(r); pending.clear(); }); };
+  // a module a swap took out still reports one resize, from outside any rack
+  // (closest() is null): never queue that, and empty the queue before drawing
+  // so one bad rack cannot leave itself queued and throw every frame after
+  const soon = (rack) => { if (!rack) return; pending.add(rack); frame ||= requestAnimationFrame(() => { frame = 0; const racks = [...pending]; pending.clear(); for (const r of racks) if (r.isConnected) draw(r); }); };
   const ro = typeof ResizeObserver === "function"
     ? new ResizeObserver((es) => es.forEach((e) => soon(e.target.closest(".fx-units")))) : null;
   // a new rack is observed (its first resize draws it), and so is each of its

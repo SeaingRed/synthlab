@@ -433,9 +433,9 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   chiptune, hardstyle, phonk: 23 recipes, five kits, ten beat styles, six
   chains, five starters; the Growl Bass is a 4-op stack, the Screech Lead
   hard-synced and the Neuro Reese drifts. No unit or Patch field exists
-  for a style alone. **The core library** is no style: 49 recipes named
-  for what they are (tag `core`, 160 recipes in all) on a Core shelf of
-  83 by category that lists the genre recipes and factory sounds already
+  for a style alone. **The core library** is no style: 65 recipes named
+  for what they are (tag `core`, 176 recipes in all) on a Core shelf of
+  99 by category that lists the genre recipes and factory sounds already
   being the thing rather than copying them (`recipes.CORE_SHELF`; "The
   core library"), and the 96 generated sounds are named for what they
   measure as (`library.describe`; a sound's earlier name is kept as

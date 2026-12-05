@@ -49,7 +49,7 @@
     if (e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.repeat || !P() || !$("kbd-plays") || S.keysBlocked?.(e.target)) return;
     e.preventDefault();
     const now = P().get(), chords = P().list().filter((v) => v !== "note");
-    const last = chords.includes(localStorage.getItem(LAST)) ? localStorage.getItem(LAST) : chords[0];
+    const l = localStorage.getItem(LAST), last = chords.includes(l) || l?.startsWith("q:") ? l : chords[0]; // (q: a chord type from the menu)
     P().set(now === "note" ? last : e.altKey ? chords[(chords.indexOf(now) + 1) % chords.length] : "note");
     const on = document.querySelector('#kbd-plays [aria-pressed="true"]');
     if (on && !on.checkVisibility()) S.toast?.(`${on.dataset.cmd} (\` note / chord, Alt+\` the next chord)`);
@@ -81,7 +81,7 @@
     const out = $("kbd-now");
     if (!out) return;
     const n = [...notes.values()].pop(), h = [...held.values()].pop() || (n !== undefined ? { name: noteName(n) } : null);
-    const c = h || hovC, on = document.querySelector('#kbd-plays [aria-pressed="true"]'), rest = on?.textContent.trim() || "note";
+    const c = h || hovC, on = document.querySelector('#kbd-plays [aria-pressed="true"]'), rest = on?.textContent.trim() || P()?.get().replace(/^q:$/, "maj").replace(/^q:/, "") || "note";
     out.dataset.state = h ? "held" : hovC ? "hover" : "rest";
     out.value = c?.name || rest;
     if (on && $("kr-keys")) $("kr-keys").textContent = `${on.dataset.cmd.replace(/^.*: /, "")} (Play)`; // the rows' panel: the keys & MIDI row
@@ -128,7 +128,9 @@
       if (last?.what === what && last.lane === lane) { last.caps.push(cap); continue; }
       chips.push({ what, lane, caps: [cap] });
     }
-    const sig = JSON.stringify(chips);
+    // the order and the split (keyorder.js), when on: "⇄" and "½ drums" after the rows
+    const order = [S.keyOrder?.snake() && "⇄", S.keyOrder?.split() && "½ drums"].filter(Boolean);
+    const sig = JSON.stringify([chips, order]);
     if (box.dataset.sig === sig) return; // the same rows: nothing to redraw
     box.dataset.sig = sig;
     box.replaceChildren(...chips.map(({ what, lane, caps }) => {
@@ -137,10 +139,10 @@
       chip.append(what === "off" ? "—" : SHORT[what] || what);
       if (lane) Object.assign(chip.appendChild(document.createElement("small")), { className: "kr-layer", textContent: `L${lane}` });
       return chip;
-    }));
+    }), ...order.map((o) => Object.assign(document.createElement("span"), { className: "kr-order", textContent: o })));
   }
   document.addEventListener("change", (e) => { if (e.target.closest?.("#kbd-rows")) strip(); });
-  document.addEventListener("rows-by", strip);
+  for (const t of ["rows-by", "key-order", "layout-changed"]) document.addEventListener(t, strip);
   const all = () => { degrees(); strip(); show(); frame(); };
   // every settle of a response (one per OOB region) once, in the next frame:
   // the measure in frame() after strip()'s redraw forced a layout each time

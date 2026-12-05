@@ -2,6 +2,71 @@
 
 ## Unreleased
 
+- **A sound brings its own knobs**: the keys shelf's 28 sounds load with
+  Tone, Room, Drive and Width on the macro rack (three where the sound has
+  no unit for one; the Church Organ's Swell, the clavs' Snap and Wah),
+  centred on the sound — the middle is the sound as made, double-click
+  returns there — reaching its patch and its own FX rack in one undo
+  step. A sound's knobs live on the layer it was loaded into; loading one
+  without knobs clears only those, yours stay; Save sound keeps them.
+- **Variants**: each keys sound has three or four named knob positions
+  (Dark, Bright, Roomy or Driven, Wide) as chips on its Library card — ▶
+  hears one, the name loads the sound turned there — and in the Synths
+  dock, where a chip turns the knobs without a reload.
+- **The mod wheel on the keys**: each keys sound routes the wheel to
+  something musical — the electric pianos' tremolo, the organs' vibrato,
+  the pianos' cutoff, the clavs' filter envelope. Nothing moves at rest.
+- **Any chord type on the keys**: beside Play's triad / 7th / 9th / power
+  / oct, a "more…" menu lists every chord type by family (m9, 7#9, dim7,
+  6/9, 7alt…); each key then plays that exact chord on itself.
+
+- **Sixteen more keys on the Core shelf** (12 -> 28): Soft, Stage and
+  Phased Tine EP, Amp Reed EP, Electric Grand, Upright Piano, Honky-Tonk
+  Piano, Toy Piano, Jazz, Gospel, Church and Combo Organ, Harmonium,
+  Musette Accordion, Wah Clav and Poly Keys. Built from the existing
+  engine (fm4, plucked strings, the organ table, the rotary, the
+  auto-filter's envelope); every one plays live with its FX.
+- **Adding an effect never starts the loop**: an empty FX rack's
+  "＋ Reverb ▶" (a layer's, the master, a Song track's) put the reverb
+  on and started the transport with the working loop, whatever was in it.
+  It is now "＋ Reverb": the unit goes on, the transport is left alone.
+- **The typing rows snake, and the keyboard splits synth | drums**: two
+  choices in the typing rows' panel (rows layout). **Order → snake**:
+  rows that carry on from each other turn back every other row, so the
+  run goes Z → /, then ' → A, then Q → ], each row starting above where
+  the last ended (straight, as before, runs every row left to right).
+  **Right half → drums**: the left half (Q–T, A–G, Z–B) plays the rows —
+  straight or snake — and the right half plays the beat's own kit: N M ,
+  . / kick snare hat open hat clap; H J K L ; ' kick snare rim and three
+  toms; Y U I O P [ ] two more toms, ride, two crashes, splash, china.
+  Either one on, Q + A on piano become one chromatic run with Z instead of
+  the classic two-row piano. The dock's strip shows ⇄ and ½ drums.
+- **The flight recorder**: every page keeps its last two minutes in
+  memory — errors (a repeat counted, not logged again), slow frames with
+  the scripts behind them and the layout they forced, requests, every
+  control changed, and once a second the main thread's lag, memory, the
+  live voice's CPU and voices, and the keys held — and saves them to
+  `studio_data/diagnostics/` 3 s after a new error or a run of slow
+  frames, or at once on **Save diagnostics** (Ctrl+Alt+D, the pulse
+  button in the top dock, the palette's Help group). Each file carries
+  the server's request and render timings for the same moment.
+  `uv run python tools/incidents.py` lists them; `--show latest` reads
+  one. A bug that comes "at times, after a lot of keys and settings" can
+  now be read afterwards instead of caught live in the console.
+- **Fixed: the FX racks' leads could stop redrawing after a busy
+  session**, with `Cannot read properties of null (reading 'isConnected')`
+  repeating in the console: a module a swap had just removed still
+  reported one resize, queued a rack that was not there, and the throw
+  left it queued for every frame after. Removed modules are no longer
+  queued, and the queue is emptied before drawing.
+- **cryptography 51.0.1 on every platform** (the sound agent's
+  dependency): it ships a Windows-on-ARM wheel again, so the 46.0.3 pin
+  there — and its 13 advisories, which `uv audit` / `pip-audit`
+  reported — is gone.
+- **`studio.ps1` ignores a user-wide `UV_PYTHON`**: a pin set for another
+  project (say 3.12) made `uv run` refuse to start the studio; the script
+  now launches on `.venv` and puts the variable back after.
+
 - **A take with the keys arp lands on the grid it was played on**: the
   note grid has triplets — 1/8T and 1/16T (12 and 24 steps a bar in 4/4;
   9 and 18 in 3/4; none in 6/8, 7/8 or 12/8, whose eighths already are

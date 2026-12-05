@@ -131,8 +131,10 @@ from ..effects import chain as fx_chain
 from ..effects import to_stereo
 from ..sequencer import midi, name_of
 from ..synth import Patch, Synth, at_bpm
+from . import recipes_keys
 from .curves import CURVABLE, curve_array
 from .fxrack import build_chain, chain_preset, clean_chain
+from .soundmacros import author
 from .soundmeta import note_duration
 from .state import Arrangement
 
@@ -222,7 +224,17 @@ def _recipe(
     layers: list | None = None,
     curves: dict | None = None,
     how: str = "",
+    macros: list[dict] | None = None,
+    variants: list[dict] | None = None,
 ) -> dict:
+    """A recipe entry. `macros` in plain values (`soundmacros.author`: each
+    knob's centre read off this patch and rack); `variants` named knob
+    positions, four a variant, each 0..1 (ValueError otherwise)."""
+    main_fx = clean_chain(main_fx)
+    for v in variants or []:
+        vals = v.get("values") or []
+        if len(vals) != 4 or not all(0.0 <= x <= 1.0 for x in vals):
+            raise ValueError(f"{name}: variant {v.get('name')!r} needs four 0..1 knobs")
     return {
         "name": name,
         "tags": tags,
@@ -231,8 +243,10 @@ def _recipe(
         "how": how,
         "patch": patch,
         "layers": layers,
-        "main_fx": clean_chain(main_fx),
+        "main_fx": main_fx,
         "curves": curves or {},
+        "macros": author(Patch.from_dict(patch), main_fx, macros) if macros else [],
+        "variants": copy.deepcopy(list(variants or [])),
     }
 
 
@@ -6605,8 +6619,661 @@ RECIPES: list[dict] = [
         "60 ms, then holds, nothing over 240 Hz: the Half-Time Sub with a "
         "thump at its front",
     ),
+    # --- the core keys, topped up --------------------------------------------------
+    # More of the electric pianos, pianos, organs and keyboard instruments a
+    # synth library's keys shelf holds, from the same engine (core, CORE_BPM)
+    _recipe(
+        "Soft Tine EP",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Soft Tine EP",
+            osc1="fm4",
+            osc1_level=0.9,
+            # the Tine EP's pairs played softly: the tine quieter and
+            # shorter, the body rounder
+            fm4_algo="pairs",
+            fm4_ratio1=1.0,
+            fm4_ratio2=1.0,
+            fm4_ratio3=1.0,
+            fm4_ratio4=14.0,
+            fm4_level1=0.95,
+            fm4_level2=0.12,
+            fm4_level3=0.3,
+            fm4_level4=0.12,
+            fm4_decay1=3.0,
+            fm4_decay2=1.0,
+            fm4_decay3=0.8,
+            fm4_decay4=0.06,
+            filter_type="lowpass",
+            cutoff=3200.0,
+            resonance=0.0,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.003,
+            decay=2.4,
+            sustain=0.3,
+            release=0.6,
+        ),
+        [
+            _fx("highpass", cutoff=100.0, q=0.7),
+            _fx("tremolo", rate=3.5, sync=0.0, depth=0.45, shape=0.0, phase=180.0),
+            _fx("reverb", decay=1.8, mix=0.2, size=0.6),
+        ],
+        how="the tine piano played softly — a round body, the 14:1 tine "
+        "quiet and gone in 60 ms, the top rolled off — panned side to side "
+        "by a slow tremolo: the mellow suitcase tine-EP-ish ballad keys",
+    ),
+    _recipe(
+        "Stage Tine EP",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Stage Tine EP",
+            osc1="fm4",
+            osc1_level=0.85,
+            # the tine hit hard: louder, longer, the body pair barking
+            fm4_algo="pairs",
+            fm4_ratio1=1.0,
+            fm4_ratio2=1.0,
+            fm4_ratio3=1.0,
+            fm4_ratio4=14.0,
+            fm4_level1=0.85,
+            fm4_level2=0.35,
+            fm4_level3=0.6,
+            fm4_level4=0.4,
+            fm4_decay1=2.2,
+            fm4_decay2=0.5,
+            fm4_decay3=1.0,
+            fm4_decay4=0.12,
+            filter_type="lowpass",
+            cutoff=7000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.001,
+            decay=1.8,
+            sustain=0.3,
+            release=0.4,
+            drive=1.6,
+        ),
+        [
+            _fx("highpass", cutoff=110.0, q=0.7),
+            _fx("eq", low=0.0, mid_freq=1800.0, mid_gain=3.0, mid_q=0.8, high=2.0),
+            _fx("plate", decay=1.2, tone=0.6, predelay=0.01, mix=0.15),
+        ],
+        how="the tine piano hit hard: the tine loud and ringing 120 ms, the "
+        "body pair barking, driven, a lift at 1.8 kHz, a short plate: the "
+        "bright, biting stage tine-EP-ish sound that cuts a band",
+    ),
+    _recipe(
+        "Phased Tine EP",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Phased Tine EP",
+            osc1="fm4",
+            osc1_level=0.9,
+            fm4_algo="pairs",
+            fm4_ratio1=1.0,
+            fm4_ratio2=1.0,
+            fm4_ratio3=1.0,
+            fm4_ratio4=14.0,
+            fm4_level1=0.9,
+            fm4_level2=0.25,
+            fm4_level3=0.45,
+            fm4_level4=0.25,
+            fm4_decay1=2.5,
+            fm4_decay2=0.9,
+            fm4_decay3=1.0,
+            fm4_decay4=0.09,
+            filter_type="lowpass",
+            cutoff=5000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.002,
+            decay=2.2,
+            sustain=0.3,
+            release=0.5,
+        ),
+        [
+            _fx("highpass", cutoff=100.0, q=0.7),
+            _fx("phaser", rate=0.25, depth=0.8, mix=0.5),
+            _fx("reverb", decay=1.6, mix=0.18, size=0.6),
+        ],
+        how="the tine piano through a slow, deep phaser (one sweep every "
+        "four seconds), a room: the swirling 70s soul and fusion tine EP",
+    ),
+    _recipe(
+        "Amp Reed EP",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Amp Reed EP",
+            osc1="fm4",
+            osc1_level=0.7,
+            # the Reed EP's three modulators, the bark louder
+            fm4_algo="three",
+            fm4_ratio1=1.0,
+            fm4_ratio2=1.0,
+            fm4_ratio3=3.0,
+            fm4_ratio4=7.0,
+            fm4_level1=0.9,
+            fm4_level2=0.6,
+            fm4_level3=0.25,
+            fm4_level4=0.15,
+            fm4_decay1=2.0,
+            fm4_decay2=0.5,
+            fm4_decay3=0.3,
+            fm4_decay4=0.05,
+            filter_type="lowpass",
+            cutoff=4500.0,
+            resonance=0.05,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.002,
+            decay=1.5,
+            sustain=0.35,
+            release=0.3,
+        ),
+        [
+            _fx("drive", amount=3.0, mix=0.6, mode=3.0),
+            _fx("highpass", cutoff=110.0, q=0.7),
+            _fx("tremolo", rate=5.5, sync=0.0, depth=0.4, shape=0.0, phase=0.0),
+            _fx("spring", decay=1.6, tone=0.5, drip=0.3, mix=0.18),
+        ],
+        how="the reed piano's bark pushed into a tube drive, its built-in "
+        "tremolo pulsing at 5.5 Hz, a spring tank: the reed-EP-ish keys "
+        "through a small valve amp, gritty",
+    ),
+    _recipe(
+        "Electric Grand",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Electric Grand",
+            # strung and hammered, heard through pickups: a bright struck
+            # string with a 2:1 FM edge over it, two copies a little apart
+            osc1="pluck",
+            osc1_level=0.65,
+            pluck_damping=0.3,
+            pluck_bright=0.9,
+            osc2="fm",
+            osc2_level=0.3,
+            osc2_octave=0,
+            osc2_detune=0.0,
+            fm_ratio=2.0,
+            fm_index=1.2,
+            fm_decay=0.4,
+            unison=2,
+            unison_detune=4.0,
+            unison_spread=0.5,
+            filter_type="lowpass",
+            cutoff=7000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.001,
+            decay=2.5,
+            sustain=0.0,
+            release=0.4,
+            env_curve=2.0,
+        ),
+        [
+            _fx("highpass", cutoff=110.0, q=0.7),
+            _fx("chorus", rate=0.6, depth=2.5, mix=0.35),
+            _fx("reverb", decay=1.5, mix=0.16, size=0.6),
+        ],
+        how="a bright struck string with a 2:1 FM edge that fades in 0.4 s, "
+        "two copies a little apart, chorused: the electric grand of 80s pop "
+        "ballads, a piano heard through pickups",
+    ),
+    _recipe(
+        "Upright Piano",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Upright Piano",
+            # two strings a note, a few cents apart, a felt hammer: brighter
+            # as it strikes, darker as it rings
+            osc1="pluck",
+            osc1_level=0.8,
+            pluck_damping=0.45,
+            pluck_bright=0.7,
+            osc2="pluck",
+            osc2_level=0.65,
+            osc2_octave=0,
+            osc2_detune=3.0,
+            filter_type="lowpass",
+            cutoff=2500.0,
+            resonance=0.0,
+            filter_env=3000.0,
+            filter_decay=0.3,
+            filter_sustain=0.2,
+            key_track=0.5,
+            attack=0.001,
+            decay=3.0,
+            sustain=0.0,
+            release=0.35,
+            env_curve=2.5,
+        ),
+        [
+            _fx("highpass", cutoff=90.0, q=0.7),
+            _fx("eq", low=0.0, mid_freq=400.0, mid_gain=-2.0, mid_q=0.8, high=0.0),
+            _fx("plate", decay=1.2, tone=0.5, predelay=0.01, mix=0.14),
+        ],
+        how="two plucked strings a note, 3 cents apart, a low-pass that "
+        "opens on the strike and closes as the note rings, the boxy 400 Hz "
+        "taken down: an upright-piano-ish synth piano, not a sampled one",
+    ),
+    _recipe(
+        "Honky-Tonk Piano",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Honky-Tonk Piano",
+            # the two strings of each note left 14 cents apart
+            osc1="pluck",
+            osc1_level=0.55,
+            pluck_damping=0.3,
+            pluck_bright=0.85,
+            osc2="pluck",
+            osc2_level=0.5,
+            osc2_octave=0,
+            osc2_detune=14.0,
+            filter_type="lowpass",
+            cutoff=6000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.001,
+            decay=2.0,
+            sustain=0.0,
+            release=0.3,
+            env_curve=2.0,
+        ),
+        [
+            _fx("highpass", cutoff=120.0, q=0.7),
+            _fx("eq", low=0.0, mid_freq=1500.0, mid_gain=3.0, mid_q=0.8, high=0.0),
+            _fx("reverb", decay=0.9, mix=0.12, size=0.4),
+        ],
+        how="two bright plucked strings a note left 14 cents apart, so each "
+        "note beats, a lift at 1.5 kHz, a small room: the out-of-tune "
+        "saloon piano",
+    ),
+    _recipe(
+        "Toy Piano",
+        ["keys", "core"],
+        "C5",
+        CORE_BPM,
+        _patch(
+            "Toy Piano",
+            osc1="fm4",
+            osc1_level=0.9,
+            # a struck metal rod: inharmonic partials, the clank first gone
+            fm4_algo="additive",
+            fm4_ratio1=1.0,
+            fm4_ratio2=3.98,
+            fm4_ratio3=9.2,
+            fm4_ratio4=15.6,
+            fm4_level1=1.0,
+            fm4_level2=0.45,
+            fm4_level3=0.25,
+            fm4_level4=0.12,
+            fm4_decay1=0.9,
+            fm4_decay2=0.25,
+            fm4_decay3=0.08,
+            fm4_decay4=0.03,
+            filter_type="none",
+            attack=0.001,
+            decay=1.0,
+            sustain=0.0,
+            release=0.4,
+            env_curve=3.0,
+        ),
+        [
+            _fx("highpass", cutoff=250.0, q=0.7),
+            _fx("limiter", gain=8.0, ceiling=-3.0, release=0.08, lookahead=0.002),
+            _fx("reverb", decay=0.8, mix=0.12, size=0.35),
+        ],
+        how="four sines at a struck metal rod's partials (1, 3.98, 9.2, "
+        "15.6), the clank gone in 30 ms, the note in under a second, a "
+        "small room: toy-piano-ish, shorter and tinnier than the Music Box",
+    ),
+    _recipe(
+        "Jazz Organ",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Jazz Organ",
+            osc1="fm4",
+            osc1_level=0.9,
+            # three drawbars out (the octave under, the fifth over it, the
+            # note) and the percussion on the third harmonic, gone in 0.2 s
+            fm4_algo="additive",
+            fm4_ratio1=0.5,
+            fm4_ratio2=1.5,
+            fm4_ratio3=1.0,
+            fm4_ratio4=3.0,
+            fm4_level1=0.6,
+            fm4_level2=0.55,
+            fm4_level3=0.9,
+            fm4_level4=0.7,
+            fm4_decay1=0.0,
+            fm4_decay2=0.0,
+            fm4_decay3=0.0,
+            fm4_decay4=0.2,
+            filter_type="lowpass",
+            cutoff=6000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            attack=0.003,
+            decay=0.1,
+            sustain=1.0,
+            release=0.06,
+        ),
+        [
+            _fx("highpass", cutoff=100.0, q=0.7),
+            _fx("rotary", speed=0.0, drive=1.5, mix=0.85),
+            _fx("plate", decay=1.0, tone=0.55, predelay=0.01, mix=0.12),
+        ],
+        how="the first three drawbars as sines (the octave under, the fifth "
+        "over it, the note) and the percussion click on the third harmonic, "
+        "gone in 0.2 s, through a slow rotating speaker: the jazz trio's "
+        "tonewheel-style organ",
+    ),
+    _recipe(
+        "Gospel Organ",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Gospel Organ",
+            osc1="wavetable",
+            osc1_level=0.4,
+            wt_table="organ",
+            wt_pos=0.9,
+            filter_type="lowpass",
+            cutoff=8000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            attack=0.004,
+            decay=0.1,
+            sustain=1.0,
+            release=0.08,
+            drive=1.8,
+        ),
+        [
+            _fx("rotary", speed=1.0, drive=2.0, mix=1.0),
+            _fx("highpass", cutoff=90.0, q=0.7),
+            _fx("plate", decay=1.6, tone=0.6, predelay=0.012, mix=0.18),
+            _fx("limiter", gain=0.0, ceiling=-3.0, release=0.08, lookahead=0.002),
+        ],
+        how="the organ table near full registration, driven, through a "
+        "rotating speaker spun fast and pushed: the full, screaming gospel "
+        "organ (the Drawbar Organ is it dry, the Jazz Organ it gentle)",
+    ),
+    _recipe(
+        "Church Organ",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Church Organ",
+            # three ranks: the 8', the 16' an octave under, the 4' over
+            osc1="wavetable",
+            osc1_level=0.55,
+            wt_table="organ",
+            wt_pos=0.6,
+            osc2="wavetable",
+            osc2_level=0.4,
+            osc2_octave=-1,
+            osc2_detune=0.0,
+            osc3="wavetable",
+            osc3_level=0.25,
+            osc3_octave=1,
+            filter_type="lowpass",
+            cutoff=6000.0,
+            resonance=0.0,
+            filter_env=0.0,
+            attack=0.08,
+            decay=0.2,
+            sustain=1.0,
+            release=0.6,
+        ),
+        [
+            _fx("highpass", cutoff=60.0, q=0.7),
+            _fx("reverb", decay=4.5, mix=0.4, size=0.95),
+        ],
+        how="the organ table on three ranks (the note, the octave under, "
+        "the octave over), speaking slowly as pipes do, in a long stone "
+        "hall: the church pipe organ",
+    ),
+    _recipe(
+        "Combo Organ",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Combo Organ",
+            # a transistor organ: square waves, its octave, a fast vibrato
+            osc1="square",
+            osc1_level=0.36,
+            osc2="square",
+            osc2_level=0.2,
+            osc2_octave=1,
+            osc2_detune=0.0,
+            filter_type="lowpass",
+            cutoff=4500.0,
+            resonance=0.05,
+            filter_env=0.0,
+            key_track=0.3,
+            attack=0.003,
+            decay=0.1,
+            sustain=1.0,
+            release=0.05,
+            vibrato_rate=6.5,
+            vibrato_depth=0.12,
+        ),
+        [
+            _fx("highpass", cutoff=150.0, q=0.7),
+            _fx("spring", decay=1.4, tone=0.6, drip=0.4, mix=0.15),
+        ],
+        how="two square waves an octave apart with a fast vibrato, on and "
+        "off like a switch, a spring: the reedy transistor combo organ of "
+        "60s garage bands",
+    ),
+    _recipe(
+        "Harmonium",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Harmonium",
+            # free reeds blown by bellows: a saw and a square a little
+            # apart, darkened, breathing in
+            osc1="saw",
+            osc1_level=0.34,
+            osc2="square",
+            osc2_level=0.22,
+            osc2_octave=0,
+            osc2_detune=4.0,
+            filter_type="lowpass",
+            cutoff=1800.0,
+            resonance=0.1,
+            filter_env=0.0,
+            key_track=0.4,
+            attack=0.12,
+            decay=0.3,
+            sustain=0.95,
+            release=0.25,
+        ),
+        [
+            _fx("highpass", cutoff=120.0, q=0.7),
+            _fx("eq", low=0.0, mid_freq=900.0, mid_gain=3.0, mid_q=1.0, high=-2.0),
+            _fx("reverb", decay=1.2, mix=0.15, size=0.5),
+        ],
+        how="a saw and a square 4 cents apart, darkened, swelling in over "
+        "120 ms as bellows fill, a reedy lift at 900 Hz: the pump organ / "
+        "harmonium",
+    ),
+    _recipe(
+        "Musette Accordion",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Musette Accordion",
+            # three reeds a note: one in tune, one 12 cents sharp, one flat
+            osc1="saw",
+            osc1_level=0.25,
+            osc2="saw",
+            osc2_level=0.18,
+            osc2_octave=0,
+            osc2_detune=12.0,
+            osc3="saw",
+            osc3_level=0.18,
+            osc3_detune=-12.0,
+            filter_type="lowpass",
+            cutoff=3000.0,
+            resonance=0.15,
+            filter_env=0.0,
+            key_track=0.4,
+            attack=0.04,
+            decay=0.2,
+            sustain=1.0,
+            release=0.12,
+        ),
+        [
+            _fx("highpass", cutoff=150.0, q=0.7),
+            _fx("eq", low=0.0, mid_freq=1400.0, mid_gain=2.0, mid_q=1.0, high=-1.0),
+            _fx("reverb", decay=1.0, mix=0.12, size=0.45),
+        ],
+        how="three saw reeds a note, one in tune and one 12 cents either "
+        "side, beating against each other: the wet musette tuning of a "
+        "French accordion",
+    ),
+    _recipe(
+        "Wah Clav",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Wah Clav",
+            osc1="wavetable",
+            osc1_level=0.8,
+            wt_table="pulse",
+            wt_pos=2 / 3,
+            filter_type="lowpass",
+            cutoff=3000.0,
+            resonance=0.25,
+            filter_env=3000.0,
+            filter_decay=0.12,
+            filter_sustain=0.3,
+            key_track=0.5,
+            attack=0.001,
+            decay=0.5,
+            sustain=0.35,
+            release=0.05,
+        ),
+        [
+            _fx("highpass", cutoff=150.0, q=0.7),
+            _fx(
+                "autofilter",
+                mode=1.0,
+                cutoff=500.0,
+                q=4.0,
+                depth=4.0,
+                rate=0.5,
+                sync=0.0,
+                shape=0.0,
+                env=1.0,
+                sens=12.0,
+                attack=0.005,
+                release=0.15,
+                mix=1.0,
+            ),
+            _fx("drive", amount=2.0, mix=0.4, mode=0.0),
+        ],
+        how="the Funk Clav's thin pulse through an envelope filter — a "
+        "band-pass thrown up by each note and falling back in 0.15 s — "
+        "a little driven: the clav-like stab through a wah",
+    ),
+    _recipe(
+        "Poly Keys",
+        ["keys", "core"],
+        "C4",
+        CORE_BPM,
+        _patch(
+            "Poly Keys",
+            # two saws a little apart, doubled, a low-pass that opens on
+            # each note and settles: an 80s analog polysynth's keys patch
+            osc1="saw",
+            osc1_level=0.4,
+            osc2="saw",
+            osc2_level=0.35,
+            osc2_octave=0,
+            osc2_detune=8.0,
+            unison=2,
+            unison_detune=10.0,
+            unison_spread=0.6,
+            filter_type="lowpass",
+            cutoff=1600.0,
+            resonance=0.2,
+            filter_env=2500.0,
+            filter_decay=0.35,
+            filter_sustain=0.3,
+            key_track=0.4,
+            attack=0.003,
+            decay=1.2,
+            sustain=0.5,
+            release=0.4,
+        ),
+        [
+            _fx("highpass", cutoff=110.0, q=0.7),
+            _fx("chorus", rate=0.5, depth=3.0, mix=0.4),
+            _fx("reverb", decay=1.6, mix=0.18, size=0.6),
+        ],
+        how="two saws 8 cents apart, doubled and spread, a resonant "
+        "low-pass that opens on each note and settles, chorused: the "
+        "analog polysynth keys of 80s pop",
+    ),
 ]
 
+
+def _with_knobs(entry: dict) -> dict:
+    """A keys sound with its own knobs, variants and mod-wheel route
+    (`recipes_keys.KNOBS`): the wheel in mod slot 1 (a route at wheel 0 adds
+    nothing, so the sound at rest is unchanged), each knob centred on the
+    sound as it then is."""
+    s = recipes_keys.spec(entry["name"])
+    if s is None:
+        return entry
+    macros, variants, wheel = s
+    if entry["patch"].get("mod1_src", "none") not in ("none", "off"):
+        raise ValueError(f"{entry['name']}: mod slot 1 is taken")
+    entry["patch"] = {
+        **entry["patch"],
+        "mod1_src": "wheel",
+        "mod1_dst": wheel,
+        "mod1_amt": recipes_keys.WHEEL_AMOUNT[wheel],
+        "mod1_on": "on",
+    }
+    entry["macros"] = author(Patch.from_dict(entry["patch"]), entry["main_fx"], macros)
+    entry["variants"] = variants
+    return entry
+
+
+RECIPES = [_with_knobs(e) for e in RECIPES]
 _BY_NAME = {e["name"]: e for e in RECIPES}
 assert len(_BY_NAME) == len(RECIPES)
 
@@ -6639,6 +7306,8 @@ def recipe_chain(entry: dict) -> dict:
         "layers": entry["layers"] or [],
         "main_fx": entry["main_fx"],
         "curves": entry["curves"],
+        "macros": entry["macros"],
+        "variants": entry["variants"],
     }
     chain = schema.conform(copy.deepcopy(raw), schema.nodes().PRESET_V2)
     chain.pop("patch", None)
@@ -6655,6 +7324,8 @@ def preset_json(entry: dict) -> dict:
         "layers": entry["layers"] or [],
         "main_fx": entry["main_fx"],
         "curves": entry["curves"],
+        **({"macros": entry["macros"]} if entry.get("macros") else {}),
+        **({"variants": entry["variants"]} if entry.get("variants") else {}),
     }
 
 
@@ -6671,6 +7342,8 @@ def cards() -> list[dict]:
                 "how": e["how"],
                 "layered": bool(e["layers"]),
                 "fx": [u["kind"] for u in e["main_fx"]],
+                # the sound's named knob positions (chips beside Use)
+                "variants": [v["name"] for v in e.get("variants") or []],
                 "spectrum": m.get("spectrum", [0.0] * 24),
                 "centroid": m.get("centroid", 0),
                 "brightness": m.get("brightness", 0.0),
@@ -6740,6 +7413,22 @@ CORE_SHELF: tuple[tuple[str, tuple[str, ...]], ...] = (
             "Dusty Keys",  # the tape-worn e-piano (lo-fi)
             "Rotary Organ",  # sixties
             "Felt Piano Keys",  # garage
+            "Soft Tine EP",
+            "Stage Tine EP",
+            "Phased Tine EP",
+            "Amp Reed EP",
+            "Electric Grand",
+            "Upright Piano",
+            "Honky-Tonk Piano",
+            "Toy Piano",
+            "Jazz Organ",
+            "Gospel Organ",
+            "Church Organ",
+            "Combo Organ",
+            "Harmonium",
+            "Musette Accordion",
+            "Wah Clav",
+            "Poly Keys",
         ),
     ),
     (
@@ -6851,6 +7540,7 @@ def core_cards() -> list[tuple[str, list[dict]]]:
                     "how": "",
                     "layered": False,
                     "fx": [],
+                    "variants": [],
                     "spectrum": m.get("spectrum", e.get("spectrum", [0.0] * 24)),
                     "centroid": m.get("centroid", 0),
                     "brightness": m.get("brightness", 0.0),

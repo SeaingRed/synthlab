@@ -38,15 +38,12 @@ playback = [
 ]
 # The sound agent (studio/agent/): Gemini via google-genai. Optional — the
 # studio runs without it and the drawer says "agent unavailable".
-# google-auth needs cryptography, and 46.0.0-46.0.3 are the only releases with a
-# Windows-on-ARM wheel (47+ would build from source: Rust + OpenSSL). That pin
-# carries advisories pip-audit reports (X.509/PKCS parsing; the agent's
-# API-key-over-TLS path never calls into cryptography), so it is fenced to
-# that one platform and everything else resolves a current release.
+# google-auth needs cryptography. It was pinned to 46.0.3 on Windows-on-ARM
+# (47-50 shipped no win_arm64 wheel), which carried 13 advisories; 51.0.1
+# has the wheel again, so every platform takes one current release.
 agent = [
     "google-genai>=2.25",
-    "cryptography==46.0.3; sys_platform == 'win32' and platform_machine == 'ARM64'",
-    "cryptography>=50.0.1; sys_platform != 'win32' or platform_machine != 'ARM64'",
+    "cryptography>=51.0.1",
 ]
 # Stem separation in the Sample Lab (synthlab/stems.py): HT-Demucs as an ONNX
 # graph on ONNX Runtime's CPU provider. Not PyTorch: its Windows-on-ARM wheels

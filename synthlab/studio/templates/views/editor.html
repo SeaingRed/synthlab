@@ -50,6 +50,7 @@
     {#- outside #preset-list, so a refresh of the list keeps what is typed -#}
     <input type="search" class="field field-s" id="dock-filter" placeholder="Filter sounds…"
            autocomplete="off" aria-label="filter sounds by name or tag">
+    {% include "fragments/sound_variants.html" %}
     </div>
     {% include "fragments/presets.html" %}
     <div class="project-io">

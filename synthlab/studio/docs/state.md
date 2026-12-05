@@ -132,6 +132,14 @@ None while no slot holds one, dropped from the payload then. A launch is a whole
 pattern step: `_whole_loop` holds the launcher's rows and `perform_parts`
 too. No migration: a file from before reads as an empty launcher.
 
+**A sound's own knobs** (`sounds-and-breeding.md`, "Sound macros and
+variants"): a macro's `owner` / `slot` / `sound` stamp is absent while
+unset (the macro record's `_sound_only` post), and `sound_variants` (the
+loaded sound's named knob positions) is the payload's third
+`PAYLOAD_OPTIONAL` key, dropped while empty — no older session or pinned
+fixture moved. `stack_prev` carries both in session; its persisted
+schema does not.
+
 **A track edit owns the track's whole sound**: `edit_track` sets aside
 the loop's patch, ring, "before last load" stash (`slot_prev` *and*
 `stack_prev`: one stash, given back together), curves, active-layer FX

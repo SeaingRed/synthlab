@@ -13,7 +13,7 @@ A sounding action is one of:
 - `fragments/empty_start.html` — "Start a song" (`POST /song/start`);
 - `fragments/empty_play.html` — "Play the loop" (`POST /fragment/preview`
   with `play`);
-- the rack's "＋ Reverb ▶" (`.empty-fx`: `/fragment/fx/add` with `play`);
+- the booth's "＋ Plate ▶" (`/voice/booth/render`: the take, treated);
 - one of the Song page's own (`/song/start`, `/song/gen`, `/song/from-loop`).
 
 What it does not prove: that the press is audible (the browser file does,
@@ -38,7 +38,7 @@ TEMPLATES = Path(studio.__file__).parent / "templates"
 SOUNDING = (
     "fragments/empty_start.html",
     "fragments/empty_play.html",
-    'class="btn btn-s empty-fx"',
+    'hx-post="/voice/booth/render"',
     'hx-post="/song/start"',
     'hx-post="/song/gen"',
     'hx-post="/song/from-loop"',
@@ -52,6 +52,11 @@ EXEMPT = {
     # its next step is a style, beside it
     "base.html: Opening the li": "a loading line, not an empty state",
     "fragments/vocal_panel.html: No effects: th": "the mic is the sound; pick a style",
+    # an empty FX rack: its "＋ Reverb" adds a unit and leaves the transport
+    # alone — adding an effect never starts the loop (the owner's call,
+    # 2026-12-05: the old "＋ Reverb ▶" started the working loop unasked)
+    "fragments/fx_rack.html: No effects": "adding an effect never starts the loop",
+    "fragments/song_drawer.html: No effects: th": "an effect never starts the song",
     "views/library.html: No library yet": (
         "an install fault (presets/library.json is missing), not an empty page"
     ),
@@ -157,21 +162,23 @@ def test_play_the_loop_cues_the_views_mix_and_starts_it(client):
     assert "autoplay" not in json.loads(r.headers["HX-Trigger"])["preview-ready"]
 
 
-def test_an_empty_racks_reverb_is_added_and_played(client):
+def test_an_effect_added_never_starts_the_transport(client):
     s = client.app.state.studio
     s.fx_master = []
-    r = client.post(
-        "/fragment/fx/add",
-        data={"scope": "master", "kind": "reverb", "play": "1"},
-        headers={**HX, "HX-Current-URL": "http://testserver/view/editor"},
-    )
-    assert r.status_code == 200 and s.fx_master[0]["kind"] == "reverb"
-    assert json.loads(r.headers["HX-Trigger"])["preview-ready"]["autoplay"] is True
-    # an ordinary add cues the preview and leaves the transport alone
-    r = client.post(
-        "/fragment/fx/add",
-        data={"scope": "master", "kind": "eq"},
-        headers={**HX, "HX-Current-URL": "http://testserver/view/editor"},
-    )
-    assert "autoplay" not in json.loads(r.headers["HX-Trigger"])["preview-ready"]
+    # the empty rack's "＋ Reverb", even with a stale `play` from an old page
+    for view, data in (
+        ("editor", {"scope": "master", "kind": "reverb", "play": "1"}),
+        ("editor", {"scope": "master", "kind": "eq"}),
+        ("mixer", {"scope": "master", "kind": "delay", "play": "1"}),
+    ):
+        r = client.post(
+            "/fragment/fx/add",
+            data=data,
+            headers={**HX, "HX-Current-URL": f"http://testserver/view/{view}"},
+        )
+        assert r.status_code == 200, r.text
+        trig = json.loads(r.headers.get("HX-Trigger") or "{}")
+        assert "autoplay" not in trig.get("preview-ready", {}), (view, data)
+        assert "song-autoplay" not in trig, (view, data)
+    assert [u["kind"] for u in s.fx_master] == ["reverb", "eq", "delay"]
     s.fx_master = []

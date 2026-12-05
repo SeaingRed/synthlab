@@ -76,6 +76,8 @@ def _example(node):
     if isinstance(node, schema.Tagged):  # its first variant, tag included
         rec = next(iter(node.variants.values()))
         return _example(rec)
+    if isinstance(node, schema.Shaped):  # its first shape, its key included
+        return _example(node.shapes[0][1])
     raise AssertionError(f"no example for {node!r}")
 
 
