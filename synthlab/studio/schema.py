@@ -715,6 +715,33 @@ class Tagged(Node):
         return tuple(seen.items())
 
 
+class Shaped(Node):
+    """A dict that is one of several records, picked by which key it
+    carries: the first `(key, record)` whose key is in the dict, else the
+    last record (key None). A macro's target — an FX parameter (`fx`), a
+    sound's centred Patch field (`lo`), or the old absolute `param` /
+    `amt` — has no tag field to read."""
+
+    def __init__(self, shapes: list[tuple[str | None, Record]]):
+        super().__init__(lambda: shapes[-1][1].default())
+        self.shapes = shapes
+
+    def conform(self, x):
+        if not isinstance(x, dict):
+            raise Invalid("not a dict")
+        for key, rec in self.shapes:
+            if key is None or key in x:
+                return rec.conform(x)
+        raise Invalid("no shape")
+
+    def children(self):
+        seen: dict[str, Node] = {}
+        for _, rec in self.shapes:
+            for name, node in rec.fields.items():
+                seen.setdefault(name, node)
+        return tuple(seen.items())
+
+
 def conform(value, node: Node):
     """`value` made valid for `node` — the node's default when nothing
     usable is left of it. Never raises for any JSON value."""
@@ -1354,7 +1381,14 @@ def nodes() -> SimpleNamespace:
     )
 
     def default_macro(i: int) -> dict:
-        return {"name": f"Macro {i + 1}", "value": 0.0, "targets": []}
+        return {
+            "name": f"Macro {i + 1}",
+            "value": 0.0,
+            "owner": "",
+            "slot": 0,
+            "sound": "",
+            "targets": [],
+        }
 
     def name_macros(out: list) -> list:
         for i, m in enumerate(out):
@@ -1362,20 +1396,85 @@ def nodes() -> SimpleNamespace:
                 m["name"] = default_macro(i)["name"]
         return out
 
-    macro = Record(
+    from .fxrack import FX_UNITS, MAX_UNITS  # (here: schema's top never imports fxrack)
+
+    # a sound macro's target (soundmacros.py): the knob through three
+    # points, the centre the sound's own value — a Patch field, or an FX
+    # parameter of the sound's rack (unit `fx`, which must still be a
+    # `kind` or the target is skipped). Every number finite, or dropped
+    point = Num(clamp=True)
+    centred = {"lo": point, "at": point, "hi": point}
+    fx_target = Record(
         {
-            "name": Str(max_len=40),
-            "value": Num(0.0, 1.0, 0.0),
-            "targets": ListOf(
+            "fx": Num(0, MAX_UNITS - 1, integer=True, integral=True, clamp=False),
+            "kind": Choice(tuple(FX_UNITS)),
+            "name": Str(max_len=24, nonempty=True),
+            **centred,
+        },
+        key=("fx", "kind", "name", "lo", "at", "hi"),
+    )
+    patch_target = Record(
+        {"param": Choice(MACRO_PARAMS), **centred},
+        key=("param", "lo", "at", "hi"),
+    )
+    macro_target = Shaped(
+        [
+            ("fx", fx_target),
+            ("lo", patch_target),
+            (
+                None,
                 Record(
                     # not a performance control: a saved pitch_bend target
                     # is dropped on load, like any unknown one
                     {"param": Choice(MACRO_PARAMS), "amt": Num()},
                     key=("param", "amt"),
                 ),
-                max_len=3,
             ),
+        ]
+    )
+    macro = Record(
+        {
+            "name": Str(max_len=40),
+            "value": Num(0.0, 1.0, 0.0),
+            # "" yours; "sound": brought by the loaded sound, live only on
+            # its `slot` while that slot's patch is still `sound`
+            "owner": Choice(("", "sound")),
+            "slot": Num(0, 15, 0, integer=True),
+            "sound": Str(max_len=80),
+            "targets": ListOf(macro_target, max_len=3),
         }
+    )
+    # a sound's macros and variants as a format-2 preset (and a recipe)
+    # carries them: knobs at the centre when loaded, a variant the knob
+    # positions a name picks
+    sound_macros = ListOf(
+        Record(
+            {
+                "name": Str(max_len=40, nonempty=True),
+                "targets": ListOf(
+                    Shaped([("fx", fx_target), ("lo", patch_target)]), max_len=3
+                ),
+            },
+            key=("name",),
+        ),
+        max_len=4,
+    )
+    sound_variants = ListOf(
+        Record(
+            {
+                "name": Str(max_len=20, nonempty=True),
+                # a knob position each macro; a bad or missing one the centre
+                "values": FixedList(
+                    Num(0.0, 1.0),
+                    4,
+                    fill=lambda i: 0.5,
+                    default=lambda: [0.5] * 4,
+                    strict=False,
+                ),
+            },
+            key=("name",),
+        ),
+        max_len=4,
     )
     macros = FixedList(
         macro,
@@ -2102,7 +2201,14 @@ def nodes() -> SimpleNamespace:
     )
 
     preset_v2 = Record(
-        {"patch": patch, "layers": layers_other, "main_fx": fx, "curves": curves}
+        {
+            "patch": patch,
+            "layers": layers_other,
+            "main_fx": fx,
+            "curves": curves,
+            "macros": sound_macros,
+            "variants": sound_variants,
+        }
     )
 
     return SimpleNamespace(
@@ -2117,6 +2223,8 @@ def nodes() -> SimpleNamespace:
         LEGACY_SCENES=ListOf(scene, max_len=limits.MAX_SCENES),
         PATTERN=pattern,
         MACROS=macros,
+        SOUND_MACROS=sound_macros,
+        SOUND_VARIANTS=sound_variants,
         TILES=tiles,
         SONG=song,
         LEGACY_SONG=legacy_song,

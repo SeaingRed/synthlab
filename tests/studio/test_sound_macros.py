@@ -1,0 +1,143 @@
+"""Sound macros and variants (studio docs/sounds-and-breeding.md, "Sound
+macros and variants"): a sound's own four knobs, centred on the sound —
+each target at the sound's value at knob 0.5 — reaching Patch fields and
+the sound's own rack; variants are named knob positions."""
+
+from __future__ import annotations
+
+import pytest
+
+from synthlab.studio import schema
+from synthlab.studio.soundmacros import (
+    author,
+    fx_value,
+    patch_value,
+    three_point,
+    variant_values,
+)
+from synthlab.synth import Patch
+
+# --- the maths and the schema ---------------------------------------------------
+
+
+def test_three_point_hits_its_points():
+    assert three_point(0.0, 0.3, 1.0, 0.0) == 0.0
+    assert three_point(0.0, 0.3, 1.0, 0.5) == 0.3
+    assert three_point(0.0, 0.3, 1.0, 1.0) == 1.0
+    assert three_point(0.0, 0.3, 1.0, 0.25) == pytest.approx(0.15)
+    assert three_point(0.0, 0.3, 1.0, 0.75) == pytest.approx(0.65)
+
+
+def test_a_patch_target_at_the_centre_is_the_sounds_value():
+    p = Patch(cutoff=3200.0)
+    [m] = author(p, [], [{"name": "Tone", "targets": [("cutoff", 1200.0, 9000.0)]}])
+    t = m["targets"][0]
+    assert t == {"param": "cutoff", "lo": 1200.0, "at": 3200.0, "hi": 9000.0}
+    assert patch_value(t, 0.5) == pytest.approx(3200.0)
+    assert patch_value(t, 0.0) == pytest.approx(1200.0)
+    assert patch_value(t, 1.0) == pytest.approx(9000.0)
+    # the cutoff's log taper: a quarter turn is the geometric middle
+    assert patch_value(t, 0.25) == pytest.approx((1200.0 * 3200.0) ** 0.5, rel=1e-3)
+
+
+def test_an_fx_target_reads_its_unit_and_clamps():
+    fx = [{"kind": "reverb", "params": {"mix": 0.2, "decay": 1.6, "size": 0.6}}]
+    [m] = author(
+        Patch(), fx, [{"name": "Room", "targets": [("fx", 0, "mix", 0.0, 0.6)]}]
+    )
+    t = m["targets"][0]
+    assert (t["fx"], t["kind"], t["name"], t["at"]) == (0, "reverb", "mix", 0.2)
+    assert fx_value(t, 1.0) == pytest.approx(0.6)
+    assert fx_value(t, 0.25) == pytest.approx(0.1)
+    # held to the unit's own range whatever the target says
+    assert fx_value({**t, "hi": 7.0}, 1.0) == 1.0
+
+
+def test_an_fx_target_on_a_param_the_unit_does_not_write_reads_its_default():
+    fx = [{"kind": "chorus", "params": {}}]
+    [m] = author(
+        Patch(), fx, [{"name": "Width", "targets": [("fx", 0, "mix", 0.0, 0.9)]}]
+    )
+    assert m["targets"][0]["at"] == 0.45  # FX_UNITS["chorus"]'s default mix
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        [{"name": "Tone", "targets": [("cutoff", 4000.0, 9000.0)]}],  # 3200 outside
+        [{"name": "Tone", "targets": [("pitch_bend", -1.0, 1.0)]}],  # not a macro param
+        [{"name": "Room", "targets": [("fx", 3, "mix", 0.0, 0.5)]}],  # no unit 3
+        [{"name": "Room", "targets": [("fx", 0, "nope", 0.0, 0.5)]}],  # not its param
+    ],
+)
+def test_author_refuses_what_cannot_be_centred_on_the_sound(spec):
+    fx = [{"kind": "reverb", "params": {"mix": 0.2}}]
+    with pytest.raises(ValueError):
+        author(Patch(cutoff=3200.0), fx, spec)
+
+
+def test_variant_values():
+    vs = [{"name": "Dark", "values": [0.1, 0.5, 0.5, 0.5]}]
+    assert variant_values(vs, "Dark") == [0.1, 0.5, 0.5, 0.5]
+    assert variant_values(vs, "nope") is None
+    assert variant_values(vs, "") is None
+
+
+def test_an_old_session_macro_conforms_unchanged():
+    old = {"name": "Open", "value": 0.4, "targets": [{"param": "cutoff", "amt": 1.0}]}
+    out = schema.conform([old], schema.nodes().MACROS)[0]
+    assert out["targets"] == old["targets"]
+    assert out["owner"] == "" and out["value"] == 0.4
+
+
+def test_a_sound_macro_round_trips_the_schema():
+    m = {
+        "name": "Room",
+        "value": 0.5,
+        "owner": "sound",
+        "slot": 1,
+        "sound": "Tine EP",
+        "targets": [
+            {"param": "cutoff", "lo": 1200.0, "at": 3200.0, "hi": 9000.0},
+            {"fx": 0, "kind": "reverb", "name": "mix", "lo": 0.0, "at": 0.2, "hi": 0.6},
+        ],
+    }
+    assert schema.conform([m], schema.nodes().MACROS)[0] == m
+
+
+def test_hostile_targets_are_dropped_never_trusted():
+    m = {
+        "name": "X",
+        "targets": [
+            {"fx": 0, "kind": "nuke", "name": "mix", "lo": 0, "at": 0, "hi": 1},
+            {"fx": "0", "kind": "reverb", "name": "mix", "lo": 0, "at": 0, "hi": 1},
+            {"param": "cutoff", "lo": float("inf"), "at": 1.0, "hi": 2.0},
+            {"param": "pitch_bend", "amt": 1.0},
+            "cutoff",
+        ],
+    }
+    assert schema.conform([m], schema.nodes().MACROS)[0]["targets"] == []
+
+
+def test_a_preset_without_macros_conforms_as_before():
+    raw = {"patch": Patch().to_json(), "layers": [], "main_fx": [], "curves": {}}
+    out = schema.conform(raw, schema.nodes().PRESET_V2)
+    assert out["macros"] == [] and out["variants"] == []
+
+
+def test_a_presets_macros_and_variants_conform():
+    raw = {
+        "patch": Patch().to_json(),
+        "macros": [
+            {
+                "name": "Tone",
+                "targets": [{"param": "cutoff", "lo": 1, "at": 2, "hi": 3}],
+            }
+        ]
+        * 6,
+        "variants": [{"name": "Dark", "values": [0.1, 2.0, -1, "x"]}],
+    }
+    out = schema.conform(raw, schema.nodes().PRESET_V2)
+    assert len(out["macros"]) == 4
+    # a knob position is 0..1; a bad one is the centre
+    assert out["variants"] == [{"name": "Dark", "values": [0.1, 1.0, 0.0, 0.5]}]
