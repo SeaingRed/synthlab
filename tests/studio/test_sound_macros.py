@@ -353,3 +353,37 @@ def test_a_sound_macro_off_its_slot_or_sound_refuses_to_move(client):
     s.patch = replace(s.patch, name="Tine Test")
     s.active_layer = (s.active_layer + 1) % len(s.layers)
     assert _turn(client, 0, 0.0).status_code == 409
+
+
+# --- the macro rack ----------------------------------------------------------------
+
+
+def _macros_html(client) -> str:
+    html = client.get("/view/editor").text
+    return html.split('id="macros"')[1].split("</section>")[0]
+
+
+def test_the_rack_marks_a_sounds_knobs_and_names_their_targets(client):
+    s = client.app.state.studio
+    _yours(s, 3)
+    rack = _macros_html(client)
+    knobs = rack.split('<div class="macro ')[1:]
+    tone, room, mine = knobs[0], knobs[1], knobs[3]
+    assert 'data-owner="sound"' in tone and 'data-default="0.5"' in tone
+    assert "Cutoff" in tone
+    assert "Reverb mix" in room
+    assert 'data-owner="sound"' not in mine and 'data-default="0"' in mine
+
+
+def test_a_sound_knob_off_its_sound_is_greyed_and_says_where_it_lives(client):
+    s = client.app.state.studio
+    s.patch = replace(s.patch, name="Something Else")
+    tone = _macros_html(client).split('<div class="macro ')[1]
+    assert "disabled" in tone and "Tine Test" in tone and "layer 1" in tone
+
+
+def test_a_target_whose_unit_is_gone_says_so(client):
+    s = client.app.state.studio
+    s.layers[s.active_layer]["fx"][:] = []
+    room = _macros_html(client).split('<div class="macro ')[2]
+    assert "gone" in room

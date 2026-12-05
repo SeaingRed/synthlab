@@ -13,17 +13,21 @@
   <div class="macro-row">
     {% for m in macros %}
     {% set i = loop.index0 %}
-    <div class="macro {% if m.targets %}assigned{% endif %}">
+    {#- a sound's knob (the loaded sound brought it): centred on the sound,
+        double-click back to it; greyed while another patch is under it -#}
+    <div class="macro {% if m.targets %}assigned{% endif %}"{% if m.is_sound %} data-owner="sound"{% endif %}>
       <input type="range" class="knob knob-l" id="macro-{{ i }}" min="0" max="1" step="0.01"
-             value="{{ m.value }}" data-default="0"
+             value="{{ m.value }}" data-default="{{ '0.5' if m.is_sound else '0' }}"
              style="--fill: {{ (m.value * 100) | round(1) }}%"
              aria-label="{{ m.name }}"
-             {% if not m.targets %}disabled title="assign a target first"{% endif %}
+             {% if not m.targets %}disabled title="assign a target first"
+             {%- elif not m.live %}disabled title="{{ m.sound }}'s knobs — on layer {{ m.slot + 1 }}: load it there to turn them"
+             {%- elif m.is_sound %} title="{{ m.sound }}'s own knob: the middle is the sound as made — double-click returns there"{% endif %}
              hx-post="/fragment/macro/{{ i }}" hx-trigger="input delay:120ms" hx-sync="this:queue last"
              hx-swap="none" name="value">
       <label class="macro-name" for="macro-{{ i }}">{{ m.name }}</label>
       <output for="macro-{{ i }}" data-pct>{{ (m.value * 100) | round | int }}%</output>
-      <span class="macro-what">{% for t in m.targets %}{{ macro_choices | selectattr(0, "equalto", t.param) | map(attribute=1) | first | default(t.param) }}{{ " · " if not loop.last }}{% else %}unassigned{% endfor %}</span>
+      <span class="macro-what">{% for label in m.labels %}{{ label }}{{ " · " if not loop.last }}{% else %}unassigned{% endfor %}</span>
       <span class="macro-assign">
         <button type="button" class="btn btn-ghost btn-s" popovertarget="macro-assign-{{ i }}" aria-label="assign {{ m.name }}"
                 data-cmd="Assign macro {{ i + 1 }} ({{ m.name }})" data-cmd-group="Panels"

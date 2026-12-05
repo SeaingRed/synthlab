@@ -90,6 +90,20 @@ def variant_values(variants: list[dict], name: str) -> list[float] | None:
     return None
 
 
+def target_label(t: dict, chain: list[dict] | None) -> str:
+    """What a target moves, in words: its control's label, or an FX
+    unit's and its parameter's ("Reverb mix"); "— gone" after one whose
+    unit is no longer in the rack where it was."""
+    from .paramui import MACRO_CHOICES
+
+    if "fx" in t:
+        word = f"{FX_UNITS.get(t['kind'], {}).get('label', t['kind'])} {t['name']}"
+        i = t["fx"]
+        here = chain is not None and i < len(chain) and chain[i]["kind"] == t["kind"]
+        return word if here else f"{word} — gone"
+    return dict(MACRO_CHOICES).get(t.get("param"), str(t.get("param")))
+
+
 def live(m: dict, s) -> bool:
     """Whether a macro may move now: yours always; a sound's only on the
     layer slot it was loaded into while that slot still holds that sound

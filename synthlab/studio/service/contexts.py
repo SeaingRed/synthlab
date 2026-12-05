@@ -44,6 +44,7 @@ from .. import (
     meter,
     rollview,
     song_bridge,
+    soundmacros,
     sources,
 )
 from .. import song_model as sm
@@ -310,7 +311,21 @@ class Contexts:
         )
 
     def macro_context(self) -> dict:
-        return {"macros": self.state.macros, "macro_choices": MACRO_CHOICES}
+        """The four knobs, each with what it moves in words (`labels`),
+        whether the loaded sound brought it (`is_sound`: centred, double-
+        click back to the sound) and whether it may move now (`live`)."""
+        s = self.state
+        chain = s.fx_chain("layer")
+        macros = [
+            {
+                **m,
+                "is_sound": m.get("owner", "") == "sound",
+                "live": soundmacros.live(m, s),
+                "labels": [soundmacros.target_label(t, chain) for t in m["targets"]],
+            }
+            for m in s.macros
+        ]
+        return {"macros": macros, "macro_choices": MACRO_CHOICES}
 
     def sound_context(self) -> dict:
         """What the Synths identity line and chain bar draw: cheap, so
