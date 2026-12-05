@@ -133,6 +133,7 @@ from ..sequencer import midi, name_of
 from ..synth import Patch, Synth, at_bpm
 from .curves import CURVABLE, curve_array
 from .fxrack import build_chain, chain_preset, clean_chain
+from .soundmacros import author
 from .soundmeta import note_duration
 from .state import Arrangement
 
@@ -222,7 +223,17 @@ def _recipe(
     layers: list | None = None,
     curves: dict | None = None,
     how: str = "",
+    macros: list[dict] | None = None,
+    variants: list[dict] | None = None,
 ) -> dict:
+    """A recipe entry. `macros` in plain values (`soundmacros.author`: each
+    knob's centre read off this patch and rack); `variants` named knob
+    positions, four a variant, each 0..1 (ValueError otherwise)."""
+    main_fx = clean_chain(main_fx)
+    for v in variants or []:
+        vals = v.get("values") or []
+        if len(vals) != 4 or not all(0.0 <= x <= 1.0 for x in vals):
+            raise ValueError(f"{name}: variant {v.get('name')!r} needs four 0..1 knobs")
     return {
         "name": name,
         "tags": tags,
@@ -231,8 +242,10 @@ def _recipe(
         "how": how,
         "patch": patch,
         "layers": layers,
-        "main_fx": clean_chain(main_fx),
+        "main_fx": main_fx,
         "curves": curves or {},
+        "macros": author(Patch.from_dict(patch), main_fx, macros) if macros else [],
+        "variants": copy.deepcopy(list(variants or [])),
     }
 
 
@@ -7267,8 +7280,8 @@ def recipe_chain(entry: dict) -> dict:
         "layers": entry["layers"] or [],
         "main_fx": entry["main_fx"],
         "curves": entry["curves"],
-        "macros": entry.get("macros") or [],
-        "variants": entry.get("variants") or [],
+        "macros": entry["macros"],
+        "variants": entry["variants"],
     }
     chain = schema.conform(copy.deepcopy(raw), schema.nodes().PRESET_V2)
     chain.pop("patch", None)

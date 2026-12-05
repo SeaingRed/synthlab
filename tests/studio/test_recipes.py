@@ -279,6 +279,8 @@ def test_a_recipe_is_a_valid_format_2_preset(name):
     assert chain["main_fx"] == e["main_fx"] == clean_chain(e["main_fx"])
     assert chain["curves"] == e["curves"]
     assert chain["layers"] == (e["layers"] or [])
+    # its own knobs and their named positions, intact ([] when it has none)
+    assert chain["macros"] == e["macros"] and chain["variants"] == e["variants"]
     assert all(u["kind"] in FX_UNITS for u in e["main_fx"])
     for lay in e["layers"] or []:
         assert lay["role"] in ("sub", "pad", "pluck", "air")

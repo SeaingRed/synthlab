@@ -508,3 +508,45 @@ def test_a_variant_auditions_without_touching_the_session(client, tine):
     assert dark.content != plain.content
     assert s.patch == before and s.macros == knobs
     assert client.get("/recipe/Tine Test/audition.wav?variant=nope").status_code == 404
+
+
+# --- recipes carry them --------------------------------------------------------------
+
+
+def test_a_recipe_authors_its_macros_on_its_own_values():
+    from synthlab.studio.recipes import _recipe, preset_json
+
+    p = Patch(name="Tine Test", cutoff=3200.0)
+    e = _recipe(
+        "Tine Test",
+        ["keys"],
+        "C4",
+        120.0,
+        p.to_json(),
+        copy.deepcopy(FX),
+        macros=SPEC,
+        variants=PLAIN_DARK,
+    )
+    assert e["macros"] == author(p, e["main_fx"], SPEC)
+    assert e["variants"] == PLAIN_DARK
+    patch, chain = preset_from_json(preset_json(e))
+    assert chain["macros"] == e["macros"] and chain["variants"] == PLAIN_DARK
+    bare = _recipe("Bare", ["keys"], "C4", 120.0, p.to_json(), [])
+    assert bare["macros"] == [] and bare["variants"] == []
+
+
+def test_a_recipe_refuses_a_variant_with_the_wrong_knob_count():
+    from synthlab.studio.recipes import _recipe
+
+    p = Patch(name="Tine Test", cutoff=3200.0)
+    with pytest.raises(ValueError):
+        _recipe(
+            "Tine Test",
+            ["keys"],
+            "C4",
+            120.0,
+            p.to_json(),
+            copy.deepcopy(FX),
+            macros=SPEC,
+            variants=[{"name": "Dark", "values": [0.1]}],
+        )
