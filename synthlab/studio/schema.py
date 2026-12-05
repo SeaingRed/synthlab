@@ -815,7 +815,7 @@ def _clip_name(x) -> str:
 SLOT_LANES = limits.LAYER_SLOTS + 1
 # the session's keys ABSENT WHEN UNSET (`_payload_post`), as `ARR_OPTIONAL`
 # are an arrangement's: none of them is in a file that never used it
-PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots")
+PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots", "sound_variants")
 
 
 def _slot_row_empty(row: dict) -> bool:
@@ -834,6 +834,8 @@ def _payload_post(out: dict, raw: dict) -> dict:
         out.pop("perform_slots", None)
     if not any(out.get("arp_slots") or ()):  # no arp pattern slot holds one
         out.pop("arp_slots", None)
+    if not out.get("sound_variants"):
+        out.pop("sound_variants", None)
     return out
 
 
@@ -2109,6 +2111,9 @@ def nodes() -> SimpleNamespace:
         # the phrase to (None: the phrase's own register). Never the grid's.
         "bass_root": Opt(Choice(ROOTS)),
         "macros": macros,
+        # the loaded sound's variants (its macros' named positions): absent
+        # while empty (`_payload_post`)
+        "sound_variants": sound_variants,
         "fx_drums": fx,
         "perform_parts": ListOf(
             Choice(("synth", "drums")),

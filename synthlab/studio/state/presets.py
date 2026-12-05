@@ -59,6 +59,8 @@ class Presets:
     layers: list[dict]
     stack_prev: dict | None
     sound_brought: dict | None
+    macros: list[dict]
+    sound_variants: list[dict]
     active_layer: int
     layer_focus: bool
     loop_edit: dict[int, dict]
@@ -75,7 +77,11 @@ class Presets:
     def save_preset(self, name: str, include_layers: bool = False) -> Path:
         # "save as My Bass" makes the sound My Bass: the identity line and a
         # reload both used to keep the old name
+        old = self.patch.name
         self.patch = replace(self.patch, name=name)
+        for m in self.macros:  # its knobs stay live on the renamed sound
+            if m.get("owner", "") == "sound" and m.get("sound") == old:
+                m["sound"] = name
         self.mark_baseline("sound", name)  # saving makes this the "how it was"
         path = self.preset_dir() / f"{safe_name(name)}.json"
         if include_layers:
@@ -106,6 +112,9 @@ class Presets:
                 json.dumps(self.layers[self.active_layer].get("fx") or [])
             ),
             "curves": json.loads(json.dumps(self.curves)),
+            # the sound's own knobs, re-anchored on it as it is now
+            "macros": self._saved_macros(),
+            "variants": json.loads(json.dumps(self.sound_variants)),
         }
 
     def list_presets(self) -> list[str]:
@@ -218,7 +227,12 @@ class Presets:
         inherited = chain is None and active.get("sound_fx") is not None
         if inherited and active.get("fx") != active["sound_fx"]:
             inherited = False  # you changed them: they are yours now
-        if chain is not None or inherited or any(lingers.values()):
+        if (
+            chain is not None
+            or inherited
+            or any(lingers.values())
+            or self._sound_macros_here()
+        ):
             # "before last load" takes the whole stack it replaces, so it
             # brings the old lanes, FX and curves back with the patch
             self.stack_prev = self._stack_snapshot()
@@ -277,7 +291,84 @@ class Presets:
                 },
                 "curves": copy.deepcopy(self.curves),
             }
+        # the sound's own knobs, centred on it — or, a sound with none, the
+        # last sound's taken away (yours stay)
+        if chain is not None and chain.get("macros"):
+            self.set_sound_macros(chain["macros"], variants=chain.get("variants"))
+        else:
+            self.clear_sound_macros()
         self.mark_baseline("sound", label)
+
+    # -- a sound's macros (soundmacros.py) ----------------------------------------
+    def set_sound_macros(
+        self,
+        macros: list[dict],
+        values: list[float] | None = None,
+        *,
+        variants: list[dict] | None = None,
+    ) -> None:
+        """The loaded sound's macros take slots 0..n-1, each at `values[i]`
+        (the centre, 0.5, when not given) and stamped with the slot and the
+        sound they belong to; a later slot keeps a macro of yours and loses
+        the last sound's. `variants` the sound's named knob positions."""
+        defaults = schema.nodes().MACROS.default()
+        for i in range(len(self.macros)):
+            if i < len(macros):
+                v = values[i] if values and i < len(values) else 0.5
+                self.macros[i] = {
+                    "name": macros[i]["name"],
+                    "value": min(1.0, max(0.0, float(v))),
+                    "owner": "sound",
+                    "slot": self.active_layer,
+                    "sound": self.patch.name,
+                    "targets": copy.deepcopy(macros[i]["targets"]),
+                }
+            elif self.macros[i].get("owner", "") == "sound":
+                self.macros[i] = defaults[i]
+        self.sound_variants = copy.deepcopy(list(variants or []))
+
+    def clear_sound_macros(self) -> None:
+        """Every macro the last sound brought back to the empty default;
+        yours untouched."""
+        defaults = schema.nodes().MACROS.default()
+        for i, m in enumerate(self.macros):
+            if m.get("owner", "") == "sound":
+                self.macros[i] = defaults[i]
+        self.sound_variants = []
+
+    def _sound_macros_here(self) -> bool:
+        return any(m.get("owner", "") == "sound" for m in self.macros)
+
+    def _saved_macros(self) -> list[dict]:
+        """The edited sound's macros as a file holds them, re-anchored: each
+        target's centre is its value now (its lo / hi widened to hold it),
+        so the saved sound reloads at the centre with no jump. A target
+        whose unit is gone is left out."""
+        from ..soundmacros import fx_range
+
+        fx = self.layers[self.active_layer].get("fx") or []
+        out = []
+        for m in self.macros:
+            if m.get("owner", "") != "sound" or m.get("slot", 0) != self.active_layer:
+                continue
+            targets = []
+            for t in m["targets"]:
+                if "fx" in t:
+                    i = t["fx"]
+                    if i >= len(fx) or fx[i]["kind"] != t["kind"]:
+                        continue
+                    rng = fx_range(t["kind"], t["name"])
+                    at = float(fx[i].get("params", {}).get(t["name"], rng[2]))
+                else:
+                    at = float(getattr(self.patch, t["param"]))
+                lo, hi = t["lo"], t["hi"]
+                if lo <= hi:
+                    lo, hi = min(lo, at), max(hi, at)
+                else:
+                    lo, hi = max(lo, at), min(hi, at)
+                targets.append({**t, "lo": lo, "at": at, "hi": hi})
+            out.append({"name": m["name"], "targets": targets})
+        return out
 
     # what a picked sound replaces (`load_sound_as`): "" as a load always
     # has — a Sound with layers brings them, any other replaces the edited
@@ -355,6 +446,8 @@ class Presets:
             "layers": copy.deepcopy(self.layers),
             "main_fx": copy.deepcopy(self.layers[self.active_layer].get("fx") or []),
             "curves": copy.deepcopy(self.curves),
+            "macros": copy.deepcopy(self.macros),
+            "sound_variants": copy.deepcopy(self.sound_variants),
         }
 
     def swap_prev(self) -> bool:
@@ -379,6 +472,11 @@ class Presets:
             active = self.layers[self.active_layer]
             active["fx"] = schema.conform(prev["main_fx"], n.FX)
             self.curves = schema.conform(prev["curves"], n.CURVES)
+            if "macros" in prev:  # (a stash taken before sound macros has none)
+                self.macros = schema.conform(prev["macros"], n.MACROS)
+                self.sound_variants = schema.conform(
+                    prev["sound_variants"], n.SOUND_VARIANTS
+                )
             self.stack_prev = now
         return True
 

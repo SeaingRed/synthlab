@@ -5,6 +5,9 @@ the sound's own rack; variants are named knob positions."""
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+
 import pytest
 
 from synthlab.studio import schema
@@ -15,6 +18,7 @@ from synthlab.studio.soundmacros import (
     three_point,
     variant_values,
 )
+from synthlab.studio.state import StudioState, preset_from_json
 from synthlab.synth import Patch
 
 # --- the maths and the schema ---------------------------------------------------
@@ -141,3 +145,122 @@ def test_a_presets_macros_and_variants_conform():
     assert len(out["macros"]) == 4
     # a knob position is 0..1; a bad one is the centre
     assert out["variants"] == [{"name": "Dark", "values": [0.1, 1.0, 0.0, 0.5]}]
+
+
+# --- loading, clearing, saving ----------------------------------------------------
+
+
+FX = [{"kind": "reverb", "params": {"decay": 1.6, "mix": 0.2, "size": 0.6}}]
+SPEC = [
+    {"name": "Tone", "targets": [("cutoff", 1200.0, 9000.0)]},
+    {"name": "Room", "targets": [("fx", 0, "mix", 0.0, 0.6)]},
+]
+VARIANTS = [{"name": "Dark", "values": [0.1, 0.5, 0.5, 0.5]}]
+
+
+def _sound(name="Tine Test", cutoff=3200.0, spec=SPEC, variants=VARIANTS):
+    """A format-2 Sound with macros, as a file or a recipe gives it."""
+    p = Patch(name=name, cutoff=cutoff)
+    raw = {
+        "format": 2,
+        "patch": p.to_json(),
+        "layers": [],
+        "main_fx": FX,
+        "curves": {},
+        "macros": author(p, FX, spec) if spec else [],
+        "variants": variants,
+    }
+    return preset_from_json(raw)
+
+
+def _yours(s: StudioState, slot: int = 3) -> None:
+    s.macros[slot] = {
+        "name": "Mine",
+        "value": 0.3,
+        "targets": [{"param": "resonance", "amt": 1.0}],
+    }
+
+
+@pytest.fixture
+def state(tmp_path) -> StudioState:
+    return StudioState(tmp_path)
+
+
+def test_loading_a_sound_with_macros_sets_them_at_the_centre(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    tone, room, m2, m3 = state.macros
+    assert (tone["name"], tone["owner"], tone["value"]) == ("Tone", "sound", 0.5)
+    assert (tone["slot"], tone["sound"]) == (state.active_layer, "Tine Test")
+    assert room["targets"][0]["kind"] == "reverb"
+    assert not m2["targets"] and not m3["targets"] and m2.get("owner", "") == ""
+    assert state.sound_variants == VARIANTS
+    # the knobs at rest ARE the sound: loading moved nothing
+    assert state.patch.cutoff == 3200.0
+    assert state.layers[state.active_layer]["fx"][0]["params"]["mix"] == 0.2
+
+
+def test_a_sound_keeps_your_macro_in_a_slot_it_does_not_use(state):
+    _yours(state, 3)
+    state.load_sound(*_sound(), label="Tine Test")
+    assert state.macros[3]["name"] == "Mine"
+
+
+def test_a_sound_without_macros_clears_only_the_sounds(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    _yours(state, 3)
+    state.load_sound(Patch(name="Plain"), None, label="Plain")
+    assert [m["targets"] for m in state.macros[:3]] == [[], [], []]
+    assert all(m.get("owner", "") == "" for m in state.macros)
+    assert state.macros[3]["name"] == "Mine"
+    assert state.sound_variants == []
+
+
+def test_add_as_a_layer_leaves_the_macros_alone(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    before = [dict(m) for m in state.macros]
+    assert state.load_sound_as(
+        *_sound("Other", spec=SPEC[:1]), how="add", label="Other"
+    )
+    assert state.macros == before
+
+
+def test_before_last_load_brings_the_macros_back(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    state.load_sound(Patch(name="Plain"), None, label="Plain")
+    assert state.swap_prev()
+    assert state.macros[0]["name"] == "Tone" and state.sound_variants == VARIANTS
+    assert state.swap_prev()  # and twice is a no-op, never a loss
+    assert not state.macros[0]["targets"]
+
+
+def test_save_sound_writes_the_sounds_macros_and_reload_brings_them(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    path = state.save_preset("Tine Saved", include_layers=True)
+    loaded = preset_from_json(json.loads(path.read_text(encoding="utf-8")))
+    assert [m["name"] for m in loaded[1]["macros"]] == ["Tone", "Room"]
+    assert loaded[1]["variants"] == VARIANTS
+    # save-as renamed the sound: its knobs stay live on it
+    assert state.macros[0]["sound"] == "Tine Saved"
+
+
+def test_a_v1_save_carries_no_macros(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    path = state.save_preset("Flat", include_layers=False)
+    assert "macros" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_save_re_anchors_a_moved_target_so_the_reload_sits_at_the_centre(state):
+    state.load_sound(*_sound(), label="Tine Test")
+    state.patch = replace(state.patch, cutoff=10000.0)  # past the knob's top
+    state.layers[state.active_layer]["fx"][0]["params"]["mix"] = 0.4
+    path = state.save_preset("Moved", include_layers=True)
+    tone, room = preset_from_json(json.loads(path.read_text(encoding="utf-8")))[1][
+        "macros"
+    ]
+    assert tone["targets"][0] == {
+        "param": "cutoff",
+        "lo": 1200.0,
+        "at": 10000.0,
+        "hi": 10000.0,  # widened to hold it
+    }
+    assert room["targets"][0]["at"] == 0.4
