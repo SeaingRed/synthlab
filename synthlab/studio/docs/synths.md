@@ -475,6 +475,65 @@ does not offer one, an assignment and the agent's `set_macro` drop it,
 `apply_macro` skips it and the schema drops a saved one on load.
 `bend_range` is the sound's own setting and stays a target.
 
+## The looper
+
+**The looper** (`fragments/looper.html`, `static/looper.js`, its recorder
+`static/looprec-worklet.js`; the module `synths.looper`, in the Perform
+rack beside the macros and the XY pad): twelve slots, A-L, each a loop of
+what the keys played, recorded on the loop's bar lines and played round
+until stopped, at its own level — a whole song played live, layer on
+layer. No route of its own but the set's (`POST /looper/song`, song.md,
+"The looper's set") and no server state: the slots (the clip each became,
+its bars, its level) and the set's log are kept per browser
+(`synthlab.looper`), a slot's audio fetched again from its clip after a
+reload, stopped.
+
+- **Space**, while "Space records" is lit (`synthlab.looperSpace`, off):
+  on the selected empty slot it records, the take starting on the next
+  bar line (nothing playing: the page's ▶ first); again, it stops,
+  rounded up to the bar line ahead (whole bars, never past
+  `limits.MAX_KEY_TAKE_SECONDS`), and the selection moves to the next
+  empty slot — Space, Space, Space builds layers. On a filled slot Space
+  plays or stops it at the next bar line. A click selects a slot; the
+  arrows move along the pads. Never from a field, a button, a dialog, a
+  grid or the letters layout's held Space (letters.js `takesSpace`);
+  Shift+Space stays the transport's stop-everything. looper.js loads
+  before transport.js so its window listener runs first.
+- **What it hears**: the key bus (keys.js `keyTap`, or the talkbox's voice
+  while it speaks for the keys), as ⏺ Rec does — never the beat, never
+  the loops themselves (they play to the master, `S.getMaster()`, which
+  the key bus feeds: no loop records itself).
+- **Its own recorder**: an AudioWorklet node holding the raw samples
+  between two context frames — from the take's first bar line plus the
+  output latency (cut as heard, as keyrec.js cuts a take) for its whole
+  bars. MediaRecorder needs about half a second to stop and decode, which
+  would leave a gap before the first repeat. Its buffers are allocated in
+  the arm message, never in `process()` (`tests/studio/test_looper_rec.py`).
+- **The first repeat is seamless**: at the stop the recorder hands over
+  what it holds (a peek) and that starts as a one-shot on the end bar
+  line; when the last samples arrive (the output latency and a quantum
+  later) the looping source takes over at the same offset, so the two
+  are the same samples where they meet.
+- **Each loop is kept** as a keys take (`POST /take/keys`: its WAV, the
+  notes heard over it from keyrec.js's ⟲ Capture pool —
+  `S.keyCapture.notesIn` —, bpm, bars), so it is in the Loops list too,
+  editable as any take; the slot remembers the clip it became
+  (`X-Clip-Name`) and the set can go to the Song only once it has.
+- **Playback**: one looping `AudioBufferSourceNode` a slot through its
+  own gain (the level knob, 0..1.5, 1 = as recorded, smoothed 7 ms) to the
+  master. The transport stopping stops every loop; ▶ again brings back
+  the ones that were playing on its first bar line, from their start.
+- **The set**: from the first take's first bar line, a log of each slot's
+  play (the take's own first bar: its first pass is the take), stop and
+  level, in the set's bars to 1/16 of a bar. While nothing plays its clock
+  stands at the bar line ahead (no gap in the song). "Keep set → Song"
+  posts it; "New set" clears the slots and the log (each take stays in
+  the Loops list).
+
+Not built: overdub onto a slot (clear it and record again), tempo
+changes inside a set, the beat in a loop, the looper on another page,
+MIDI control of the pads.
+
 ## Chord bar
 
 The chord bar (`#chord-bar`) is the keyboard dock's Play tools — the

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A live looper on the Synths page**: twelve slots, A to L. Light
+  "Space records", play, and Space starts a loop on the next bar line;
+  Space again ends it on the bar line ahead, and it keeps playing while
+  you record the next — each with its own level, ▶ / ■ at the next bar.
+  Each loop is also kept as a take in the Loops list. "Keep set → Song"
+  puts the whole set on the Song page: each slot its own audio lane over
+  the bars it played, its level moves as the lane's level. A song now
+  holds twelve audio tracks.
 - **The keys play with feel**: the keyboard dock's Velocity (hard,
   medium, soft, and a human touch) gives typing dynamics. On the keys
   shelf a softer note is darker and slower to speak, a repeated note is

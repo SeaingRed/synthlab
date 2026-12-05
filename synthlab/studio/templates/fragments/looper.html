@@ -1,0 +1,43 @@
+{# synthlab/studio/templates/fragments/looper.html #}
+{# The live looper (static/looper.js; docs synths.md, "The looper"): twelve
+   slots, A-L, each a loop of what the keys played, on the loop's bar lines,
+   playing round until stopped, at its own level. Space records on the
+   selected empty slot and stops it on the bar line ahead (while "Space
+   records" is lit); on a filled slot it plays / stops it at the next bar.
+   The set (what each slot did, bar by bar) goes to the Song page as
+   sections, a lane a slot ("Keep set → Song": POST /looper/song). No
+   region and no server state: the slots and the log are the page's
+   (localStorage), each loop kept as a keys take (POST /take/keys). A module
+   of the Synths page (`synths.looper`). #}
+<section id="looper" class="looper panel module" data-module="synths.looper" aria-label="Looper"
+         data-meter="{{ arrangement.meter if arrangement is defined and arrangement.meter else '4/4' }}"
+         data-max-seconds="{{ limits.MAX_KEY_TAKE_SECONDS }}">
+  <h3 class="caps module-head" title="Record loops of what you play, on the bar lines; each plays round until stopped, at its own level — a whole live song, kept to the Song page">Looper
+    <span class="summary-sub" id="looper-clock" aria-live="off">no set</span>
+    <span class="module-tools">
+      <button type="button" class="btn btn-s" id="looper-space" aria-pressed="false" data-looper="space"
+              data-cmd="Looper: Space records / plays the selected slot" data-cmd-group="Looper"
+              title="While lit, Space records on the selected empty slot (and stops it on the bar line ahead), or plays / stops a filled one at the next bar. Shift+Space still stops everything."><span class="led" aria-hidden="true"></span> Space records</button>
+      <button type="button" class="btn btn-s" data-looper="keep" disabled
+              data-cmd="Looper: keep the set as song sections" data-cmd-group="Looper"
+              title="The set as sections at the end of the song: each slot its own audio lane over the bars it played, its level moves as the lane's level (one undo step on the Song page)">Keep set → Song</button>
+      <button type="button" class="btn btn-s btn-ghost" data-looper="new"
+              data-cmd="Looper: start a new set (clears the slots)" data-cmd-group="Looper"
+              title="Clear the slots and the set (each loop stays a take in the Loops list)">New set</button>
+    </span>
+  </h3>
+  <div class="looper-pads" role="listbox" aria-label="Looper slots">
+    {% for letter in "ABCDEFGHIJKL" %}
+    <div class="looper-pad" role="option" tabindex="{{ 0 if loop.first else -1 }}" aria-selected="{{ 'true' if loop.first else 'false' }}"
+         data-slot="{{ letter }}" data-state="empty" title="Slot {{ letter }}: click to select; Space records">
+      <span class="looper-letter">{{ letter }}</span>
+      <span class="led" aria-hidden="true"></span>
+      <span class="looper-bars">empty</span>
+      <input type="range" class="knob knob-s" min="0" max="1.5" step="0.01" value="1" data-default="1"
+             style="--fill: 66.7%" aria-label="Slot {{ letter }} level" title="Slot {{ letter }}'s level (the middle-ish mark is as recorded; double-click returns there)">
+      <button type="button" class="btn btn-s btn-ghost" data-looper="play" aria-label="Play or stop slot {{ letter }} at the next bar" title="▶ / ■ at the next bar" disabled>▶</button>
+      <button type="button" class="btn btn-s btn-ghost" data-looper="clear" aria-label="Clear slot {{ letter }}" title="Clear the slot (its take stays in the Loops list)" disabled>✕</button>
+    </div>
+    {% endfor %}
+  </div>
+</section>
