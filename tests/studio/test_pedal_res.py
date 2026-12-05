@@ -30,13 +30,17 @@ const ctx = { sampleRate: 44100, currentTime: 0,
   createGain: () => ({ gain, connect() {}, context: ctx }),
   createConvolver: () => (conv = { connect() {}, context: ctx }) };
 let res = Number(process.argv[3]);
-const masterIn = { connect() { taps++; }, disconnect() {} }; // livefx.js's, one node
+// livefx.js's, one node; a chain rebuilt cuts every output (inp.disconnect())
+const masterIn = { wired: false, connect() { taps++; this.wired = true; },
+  disconnect() { this.wired = false; } };
 window.synthlab = { getCtx: () => ctx, keyBus: () => ({}),
   live: { tap: () => masterIn },
   piano: { patch: () => ({ pedal_res: res }) } };
 require(process.argv[2]);
 const P = window.synthlab.pedalRes;
 P("shift", true); P("midi", true); P("shift", false); P("midi", false);
+masterIn.disconnect(); // a sound with another master chain loaded
+P("shift", true); const after = masterIn.wired; P("shift", false);
 let energy = null, finite = null, len = 0;
 if (conv) {
   const L = conv.buffer.getChannelData(0), R = conv.buffer.getChannelData(1);
@@ -46,7 +50,7 @@ if (conv) {
   finite = L.every(Number.isFinite) && R.every(Number.isFinite);
 }
 const normalize = conv?.normalize;
-console.log(JSON.stringify({ log, energy, finite, len, taps, normalize }));
+console.log(JSON.stringify({ log, energy, finite, len, taps, normalize, after }));
 """
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -71,16 +75,23 @@ def test_the_pedal_lifts_the_strings_and_lets_them_fall(tmp_path):
     # down (30 ms), held by the second source, still held when Shift is up,
     # then down (250 ms)
     want = [0.3, 0.01, 0.3, 0.01, 0.3, 0.01, 0.0, 0.25 / 3]
-    assert [x for step in r["log"] for x in step] == pytest.approx(want)
-    assert r["taps"] == 1  # the voices tapped once, never twice
+    assert [x for step in r["log"] for x in step][:8] == pytest.approx(want)
+    assert r["taps"] >= 1
     assert r["finite"] and r["energy"] == pytest.approx(1.0, rel=1e-3)
     assert r["len"] == round(1.6 * 44100) and r["normalize"] is False
 
 
 @needs_node
+def test_a_rebuilt_chain_never_cuts_the_strings_off(tmp_path):
+    # livefx.js's chain() disconnects masterIn's every output when a chain
+    # changes shape: the next pedal down taps it again
+    assert _run(tmp_path, 0.5)["after"] is True
+
+
+@needs_node
 def test_a_sound_without_resonance_builds_nothing(tmp_path):
     r = _run(tmp_path, 0.0)
-    assert r["energy"] is None and r["taps"] == 0
+    assert r["energy"] is None and r["taps"] == 0 and r["after"] is False
 
 
 def test_both_pedals_reach_it():

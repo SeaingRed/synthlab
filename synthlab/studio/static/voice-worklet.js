@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1354 code lines.
+// Budget: <= 1359 code lines.
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -295,6 +295,12 @@ const feelAt = (T, vel, strike, key) => {
     ck *= Math.pow(2, sv * 0.25 * (2 * driftU(s, 3 * strike + 2) - 1));
   }
   return ck === 1 && bk === 1 && ak === 1 && r === 1 && g === 1 ? null : { ck, bk, ak, r, g };
+};
+// which of a feel's factors scales a route's base (feel.at_note runs before the matrix)
+const FEEL_K = { cutoff: "ck", filter2_cutoff: "ck", fm_index: "bk", fm4_level2: "bk", fm4_level3: "bk", fm4_level4: "bk" };
+const feelBase = (fk, dst, b) => {
+  const k = fk && FEEL_K[dst], f = k ? fk[k] : 1;
+  return f === 1 ? b : k === "ck" ? Math.min(16000, Math.max(60, b * f)) : b * f;
 };
 const midiOf = (f) => Math.floor(69 + 12 * Math.log2(Math.max(f, 1e-3) / 440) + 0.5);
 const naive = (shape, t, w) => shape === "saw" ? 2 * t - 1 : shape === "square" ? (t < w ? 1 : -1)
@@ -1087,7 +1093,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
   // (synth._mod_routes); a route with a curve bends its source first. Filter targets only at a block start. "pitch"
   // starts from 0 semitones and is never clipped. `sv`: each source's
   // value at this sample, by its SOURCES number.
-  route(x, sv, bs) {
+  route(x, sv, bs, fk) {
     const acc = this.acc;
     for (const r of this.routes) {
       if (r.block && !bs) continue;
@@ -1096,7 +1102,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
         const a = Math.min(Math.abs(src), 1), y = r.c > 0 ? r.k * a / (1 + (r.k - 1) * a) : a / (r.k - (r.k - 1) * a);
         src = src < 0 ? -y : y;
       }
-      const b0 = r.pitch ? 0 : r.log ? this.at(r.dst, x) : r.sd[0] + r.sd[1] * x;
+      const b0 = r.pitch ? 0 : feelBase(fk, r.dst, r.log ? this.at(r.dst, x) : r.sd[0] + r.sd[1] * x);
       const y = (r.first ? b0 : acc[r.i]) + (r.sa[0] + r.sa[1] * x) * r.span * src;
       acc[r.i] = r.pitch ? y : Math.min(Math.max(r.hi, b0), Math.max(Math.min(r.lo, b0), y));
     }
@@ -1254,9 +1260,10 @@ class SynthlabVoice extends AudioWorkletProcessor {
   coeffs(v, fe, x, lfoF) {
     const T = this.T, sr = sampleRate, acc = this.acc, I = this.idx;
     const val = (name) => (name in I ? acc[I[name]] : this.at(name, x)); // routed, or as set
-    const fk = v.fk, ck = fk ? fk.ck : 1, kt = fk ? v.target / fk.r : v.target; // the note's pitch, before a repeat's cents
-    const held = (c) => (ck !== 1 ? Math.min(16000, Math.max(60, c * ck)) : c); // feel.at_note's cutoffs
-    const cut = held(val("cutoff")), fenv = val("filter_env"), depth = val("filter_lfo_depth"), res = val("resonance");
+    const fk = v.fk, kt = fk ? v.target / fk.r : v.target; // the note's pitch, before a repeat's cents
+    // feel.at_note's cutoffs: a routed one was routed from the scaled base (route)
+    const held = (name) => (name in I ? acc[I[name]] : feelBase(fk, name, this.at(name, x)));
+    const cut = held("cutoff"), fenv = val("filter_env"), depth = val("filter_lfo_depth"), res = val("resonance");
     let fc = cut * Math.pow(kt / 261.63, this.at("key_track", x)) + fenv * fe * v.vel;
     if (depth > 0) fc += lfoF * depth;
     if (T.drift > 0) fc *= Math.pow(2, T.drift * DRIFT_CUT * v.uc); // this note's filter, a little off
@@ -1274,7 +1281,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     if (f2 || !(cf.type in FTYPES)) {
       cf.x = true; cf.f1 = cf.type === "none" ? null : this.xcoef(cf.type, fc, res); cf.f2 = null;
       if (f2) {
-        let c2 = held(val("filter2_cutoff")) * Math.pow(kt / 261.63, this.at("filter2_key_track", x)) + this.at("filter2_env", x) * fe * v.vel;
+        let c2 = held("filter2_cutoff") * Math.pow(kt / 261.63, this.at("filter2_key_track", x)) + this.at("filter2_env", x) * fe * v.vel;
         if (T.drift > 0) c2 *= Math.pow(2, T.drift * DRIFT_CUT * v.uc);
         cf.f2 = this.xcoef(T.filter2_type, Math.min(sr * 0.49, Math.max(20, c2)), val("filter2_resonance"));
         cf.route = r2 === "serial" ? 1 : 2;
@@ -1565,7 +1572,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
         if (need.has(8)) SV[8] = ru >= 0 ? v.e4R * this.fall(ru, T.env4_release, T.env4_curve) : this.envK(4, t, v.e40);
         if (need.has(9)) SV[9] = clamp01(this.at("mod_wheel", x) + this.at("wheel_cc", x));
         if (need.has(10)) SV[10] = clamp01(this.at("aftertouch", x) + this.at("at_cc", x));
-        this.route(x, SV, bs);
+        this.route(x, SV, bs, v.fk);
         if (iL1 >= 0) l1 = acc[iL1];
         if (iL2 >= 0) l2 = acc[iL2];
         if (iLS >= 0) ls = acc[iLS];

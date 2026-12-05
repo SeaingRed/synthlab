@@ -9,7 +9,7 @@
 // engine ignores the field: a loop has no pedal (a take keeps the pedal as
 // longer notes). The impulse is a function of the context's rate alone,
 // built once on the first pedal down.
-// Budget: <= 48 code lines.
+// Budget: <= 49 code lines.
 
 (() => {
   const S = (window.synthlab ??= {});
@@ -51,7 +51,10 @@
       conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = impulse(ctx);
       g.connect(conv); conv.connect(S.keyBus());
     }
-    if (tap !== from) { try { tap?.disconnect(g); } catch {} from.connect(g); tap = from; }
+    // every time: livefx.js's chain() cuts masterIn's every output on a rebuild
+    // (connecting a pair again is a no-op)
+    if (tap && tap !== from) try { tap.disconnect(g); } catch {}
+    from.connect(g); tap = from;
     return true;
   }
 

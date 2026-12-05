@@ -1847,6 +1847,47 @@ CASES.update(
             Patch(rel_noise=1.0, rel_noise_tone=0.6, release=0.3),
             {"vel": 0.7},
         ),
+        # a route reads the feel's base, as the engine's matrix runs after
+        # feel.at_note: the wheel held up on the cutoff, FM index, an fm4 level
+        "feel_route_cutoff": (
+            Patch(
+                cutoff=1200.0,
+                vel_tone=0.6,
+                mod_wheel=0.8,
+                mod1_src="wheel",
+                mod1_dst="cutoff",
+                mod1_amt=0.35,
+            ),
+            {"vel": 0.4},
+        ),  # fmt: skip
+        "feel_route_fm": (
+            Patch(
+                osc1="fm",
+                fm_index=6.0,
+                vel_tone=0.4,
+                mod_wheel=0.5,
+                mod1_src="wheel",
+                mod1_dst="fm_index",
+                mod1_amt=0.3,
+                filter_type="none",
+            ),
+            {"vel": 0.3},
+        ),  # fmt: skip
+        "feel_route_fm4": (
+            Patch(
+                osc1="fm4",
+                fm4_algo="pairs",
+                fm4_level3=0.5,
+                fm4_level4=0.9,
+                vel_tone=1.0,
+                mod_wheel=0.5,
+                mod1_src="wheel",
+                mod1_dst="fm4_level4",
+                mod1_amt=0.3,
+                filter_type="none",
+            ),
+            {"vel": 0.2},
+        ),  # fmt: skip
         # a release shorter than the noise: cut where the note ends
         "feel_release_short": (
             Patch(rel_noise=0.8, rel_noise_tone=0.2, release=0.03),
