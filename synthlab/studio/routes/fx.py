@@ -40,7 +40,7 @@ from ..fxrack import (
     edit_chain,
 )
 from ..render import RenderError
-from ..routing import StrForm, Svc, autoplay, studio_router
+from ..routing import StrForm, Svc, studio_router
 from ..service import StudioService
 from ..state import StudioState
 
@@ -117,18 +117,9 @@ def fx_add(request: Request, form: StrForm, svc: Svc) -> Response:
     # the keyboard follows the new unit: its first control
     scope = form["scope"]
     focus = _first_control(scope, chain, len(chain) - 1)
-    resp = _fx_response(svc, request, focus, (scope, before, None))
-    if not form.get("play"):
-        return resp
-    # `play` (an empty rack's "+ Reverb"): the first unit is heard at once —
-    # the loop on a loop view; on the Mix view, where the rack is the
-    # song's master, the song's first section (song.js, `song-autoplay`)
-    sections = s.song["sections"]
-    if svc.view_of(request) == "mixer" and sections:
-        trig = json.loads(resp.headers.get("HX-Trigger") or "{}")
-        trig["song-autoplay"] = {"section": sections[0]["id"]}
-        resp.headers["HX-Trigger"] = json.dumps(trig)
-    return autoplay(resp)
+    # an add never starts the transport (an empty rack's "+ Reverb" too):
+    # the preview is cued, and heard when the loop plays
+    return _fx_response(svc, request, focus, (scope, before, None))
 
 
 @router.post("/fragment/fx/chain")

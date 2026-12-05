@@ -89,13 +89,12 @@
                 "shape": tgt ~ ' hx-swap="outerHTML"',
                 "out": "out" if scope != "layer" else "master"} %}
     {% call units(chain, r) %}<p class="empty-state fx-none">No effects
-      {#- one press that is heard — a reverb on this rack, and the loop
-          starts (on the Mix view, where the rack is the song's master, the
-          song's first section does: routes/fx.py) -#}
-      <button type="button" class="btn btn-s empty-fx" data-cmd="Add a reverb to {{ title }} and play" data-cmd-group="Effects"
-              hx-post="/fragment/fx/add" hx-vals='{"scope": "{{ scope }}", "kind": "reverb", "play": "1"}'
+      {#- a reverb on this rack; the transport is left alone: adding an
+          effect never starts the loop (routes/fx.py) -#}
+      <button type="button" class="btn btn-s empty-fx" data-cmd="Add a reverb to {{ title }}" data-cmd-group="Effects"
+              hx-post="/fragment/fx/add" hx-vals='{"scope": "{{ scope }}", "kind": "reverb"}'
               {{ tgt | safe }} hx-swap="outerHTML"
-              title="Put a reverb on this rack and play the loop through it">＋ Reverb ▶</button></p>{% endcall %}
+              title="Put a reverb on this rack (heard when the loop plays)">＋ Reverb</button></p>{% endcall %}
   </fieldset>
   {% endfor %}
 </section>

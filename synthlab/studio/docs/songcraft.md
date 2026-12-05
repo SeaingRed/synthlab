@@ -402,7 +402,7 @@ Clear filter instead: the way back is the filter's)
 (`fragments/empty_start.html`). Driven in Chromium by
 `tests/browser/test_songcraft.py::test_no_empty_state_is_a_dead_end`.
 
-**The rest** have one of three presses, each a `data-cmd`:
+**The rest** have one of these presses, each a `data-cmd`:
 
 - **"▶ Play the loop"** (`fragments/empty_play.html`: `POST
   /fragment/preview` with `play`; the render comes back `autoplay`) —
@@ -412,9 +412,13 @@ Clear filter instead: the way back is the filter's)
   both of Voice's. It changes
   nothing. It is a way to hear something where starting a song is not
   what the page is for; it is not always that page's next step.
-- **"＋ Reverb ▶"** in an empty FX rack (`/fragment/fx/add` with `play`;
-  on the Mix view, whose rack is the song's master, the song's first
-  section plays).
+- **"＋ Plate ▶"** in the Voice booth's empty rack: the take, treated
+  and heard.
+
+An empty FX rack (a layer's, the master, a Song track's) is exempt: its
+**"＋ Reverb"** adds a unit and leaves the transport alone. Adding an
+effect never starts the loop or the song (the owner's call, 2026-12-05:
+the old "＋ Reverb ▶" started the working loop unasked).
 - **"▶ Start a song"** — the Song drawer's idle line, Perform's Beats
   launcher, and a sampler with no sample
   (which can only be silent, so nothing nearer its page exists).
@@ -427,8 +431,8 @@ library yet", an install fault, and the Sample Lab's two — "Bring in a
 song" and "No chops yet" — whose one action is the Lab's own next step,
 choosing a song or cutting the region into chops: "Start a song" and
 "Play the loop" would be off-topic there, `sample-lab.md`, "UI"); a new
-empty state without one fails there. The browser presses nine of them
-and reads the meter
+empty state without one fails there. The browser presses those it can
+bring on screen and reads the meter
 (`test_the_other_empty_states_make_sound_in_one_press`); Breed's empty
 board (the view breeds on arrival) is held by the source scan alone.
 

@@ -306,7 +306,7 @@ wider margins:
   its lead are one gap wide and end the last unit's row. In the six-
   column layout the units stand two a row, each half the rack (a unit's
   ‹ › show under the hand there; its right click lists them always), and
-  an empty rack is one line: its head and "＋ Reverb ▶".
+  an empty rack is one line: its head and "＋ Reverb".
 - **Unassigned macros are one line**: while no macro has a target the
   rack is four "Macro n ＋" keys (each opens its assign form), not four
   dead dials; the first target brings the dials back (CSS, `:has`).

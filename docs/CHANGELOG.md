@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Adding an effect never starts the loop**: an empty FX rack's
+  "＋ Reverb ▶" (a layer's, the master, a Song track's) put the reverb
+  on and started the transport with the working loop, whatever was in it.
+  It is now "＋ Reverb": the unit goes on, the transport is left alone.
 - **The typing rows snake, and the keyboard splits synth | drums**: two
   choices in the typing rows' panel (rows layout). **Order → snake**:
   rows that carry on from each other turn back every other row, so the
