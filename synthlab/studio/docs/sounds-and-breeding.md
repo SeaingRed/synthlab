@@ -653,7 +653,10 @@ the dynamics units, OTT Squash, Big Room Hall, Ducked Verb, Drum Punch and
 Master Glue; hip-hop to future bass's 808 Saturate, Boom Bap Crunch,
 Neuro Grind, Growl Squash, Gated Verb, Eighties Space and Future Pump;
 lo-fi to phonk's Dusty Tape, Huge Hall, Shimmer Wash, 8-Bit Crush, Hard
-Kick Drive and Phonk Crush): built from existing units only
+Kick Drive and Phonk Crush; the keys shelf's thirteen, group and pack
+"keys" — Suitcase, Stage EP, Wurli Bark, Dyno Shine, Clav Funk, Leslie
+Drive, Leslie Slow, Felt Piano, Lo-fi Keys, Pop Piano, Tine Echo, Ambient
+Keys, Vintage Tine): built from existing units only
 and stored already clean. "+ add chain…" in every rack opens **the
 chain browser** (`fragments/fx_rack.html`, a popover a rack):
 every chain listed by purpose (`group`: space, drive & colour, dynamics,
@@ -663,7 +666,17 @@ and its units in order ("Reverb → Noise gate"), searchable (every word in
 the row's text or group), one click (or Enter on the first found) to add.
 A row posts `/fragment/fx/chain` (scope + chain), which **appends** the
 whole chain or, if the rack lacks room (`MAX_UNITS` 6), a toast and
-nothing. The three keys are data on each preset (`_CHAIN_INFO`, merged
+nothing. **A keys chain goes in before the room** (`"place":
+"before_space"`, `fxrack.chain_place`): before the rack's first space
+unit (`SPACE_KINDS`: the rooms and the echoes), at the end when there is
+none — colour belongs ahead of the space it is heard in, so no keys
+chain holds a room of its own, and every unit in one is live on the
+keys (`test_keys_chains.py`). On the layer rack the knobs of the sound on
+that rack (`live`: its slot, its sound — never another slot's, and none
+while a Song track's sound is edited) follow their units past the ones
+put in (`soundmacros.shift_fx`: Room still turns the room), and only
+then does the undo step carry the knobs' targets (`knob_targets`), so one
+Ctrl+Z puts both back and never reverts an assignment made since. The three keys are data on each preset (`_CHAIN_INFO`, merged
 onto the first 43; a chain added later carries them in its own dict);
 `chain_browser()` (a Jinja global) draws the rows once, by group, and
 `panelfaces.js` moves them under the pack headings for "genre" (kept per

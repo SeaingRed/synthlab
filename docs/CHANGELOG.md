@@ -19,6 +19,13 @@
 - **Any chord type on the keys**: beside Play's triad / 7th / 9th / power
   / oct, a "more…" menu lists every chord type by family (m9, 7#9, dim7,
   6/9, 7alt…); each key then plays that exact chord on itself.
+- **Effect chains for the keys**: thirteen in the chain browser's new
+  Keys group — Suitcase, Stage EP, Wurli Bark, Dyno Shine, Clav Funk,
+  Leslie Drive, Leslie Slow, Felt Piano, Lo-fi Keys, Pop Piano, Tine Echo,
+  Ambient Keys, Vintage Tine. A keys chain goes in *before* the sound's
+  room, so the room hears the treatment, and the sound's Room / Drive /
+  Width knobs keep turning their units; one undo takes it out. Every unit
+  plays live on the keys.
 
 - **Sixteen more keys on the Core shelf** (12 -> 28): Soft, Stage and
   Phased Tine EP, Amp Reed EP, Electric Grand, Upright Piano, Honky-Tonk

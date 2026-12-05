@@ -1852,13 +1852,317 @@ CHAIN_PRESETS: dict[str, dict] = {
             },
         ],
     },
+    # the keys shelf's: colour for EPs, organs, clavs and pianos, never a
+    # room of their own — each goes in before the rack's first space unit
+    # ("place": `chain_place`), so the sound's room hears the treatment as on
+    # a real rig, and every unit is live on the keys
+    "suitcase": {
+        "label": "Suitcase",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "tremolo",
+                "params": {
+                    "rate": 4.5,
+                    "sync": 0.0,
+                    "depth": 0.55,
+                    "shape": 0.0,
+                    "phase": 180.0,
+                },
+            },
+            {"kind": "phaser", "params": {"rate": 0.3, "depth": 0.4, "mix": 0.3}},
+        ],
+    },
+    "stage_ep": {
+        "label": "Stage EP",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "eq",
+                "params": {
+                    "low": 1.5,
+                    "mid_freq": 800.0,
+                    "mid_gain": -1.5,
+                    "mid_q": 1.0,
+                    "high": 2.0,
+                },
+            },
+            {
+                "kind": "vox_comp",
+                "params": {
+                    "threshold": -20.0,
+                    "ratio": 3.0,
+                    "attack": 0.005,
+                    "release": 0.12,
+                    "makeup": 3.0,
+                    "mix": 1.0,
+                },
+            },
+            {"kind": "drive", "params": {"amount": 1.6, "mix": 0.35, "mode": 3.0}},
+        ],
+    },
+    "wurli_bark": {
+        "label": "Wurli Bark",
+        "place": "before_space",
+        "units": [
+            {"kind": "drive", "params": {"amount": 3.0, "mix": 0.6, "mode": 3.0}},
+            {
+                "kind": "eq",
+                "params": {
+                    "low": 0.0,
+                    "mid_freq": 1200.0,
+                    "mid_gain": 3.0,
+                    "mid_q": 1.0,
+                    "high": 0.0,
+                },
+            },
+            {
+                "kind": "tremolo",
+                "params": {
+                    "rate": 5.5,
+                    "sync": 0.0,
+                    "depth": 0.3,
+                    "shape": 0.0,
+                    "phase": 0.0,
+                },
+            },
+        ],
+    },
+    "dyno_shine": {
+        "label": "Dyno Shine",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "eq",
+                "params": {
+                    "low": -1.0,
+                    "mid_freq": 400.0,
+                    "mid_gain": -2.0,
+                    "mid_q": 1.0,
+                    "high": 3.0,
+                },
+            },
+            {"kind": "chorus", "params": {"rate": 0.5, "depth": 2.0, "mix": 0.3}},
+            {
+                "kind": "exciter",
+                "params": {"freq": 4000.0, "drive": 5.0, "amount": 0.25},
+            },
+        ],
+    },
+    "clav_funk": {
+        "label": "Clav Funk",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "autofilter",
+                "params": {
+                    "mode": 0.0,
+                    "cutoff": 600.0,
+                    "q": 4.0,
+                    "depth": 0.0,
+                    "rate": 0.5,
+                    "sync": 3.0,
+                    "shape": 0.0,
+                    "env": 0.8,
+                    "sens": 6.0,
+                    "attack": 0.005,
+                    "release": 0.15,
+                    "mix": 1.0,
+                },
+            },
+            {"kind": "phaser", "params": {"rate": 0.6, "depth": 0.5, "mix": 0.35}},
+        ],
+    },
+    "leslie_drive": {
+        "label": "Leslie Drive",
+        "place": "before_space",
+        "units": [
+            {"kind": "drive", "params": {"amount": 2.0, "mix": 0.7, "mode": 3.0}},
+            {"kind": "rotary", "params": {"speed": 1.0, "drive": 1.2, "mix": 1.0}},
+        ],
+    },
+    "leslie_slow": {
+        "label": "Leslie Slow",
+        "place": "before_space",
+        "units": [
+            {"kind": "rotary", "params": {"speed": 0.0, "drive": 0.6, "mix": 1.0}},
+        ],
+    },
+    "felt_piano": {
+        "label": "Felt Piano",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "eq",
+                "params": {
+                    "low": 1.0,
+                    "mid_freq": 1000.0,
+                    "mid_gain": 0.0,
+                    "mid_q": 1.0,
+                    "high": -4.0,
+                },
+            },
+            {"kind": "lowpass", "params": {"cutoff": 4500.0, "q": 0.7}},
+            {
+                "kind": "tape",
+                "params": {
+                    "drive": 3.0,
+                    "bump": 1.5,
+                    "tone": 0.4,
+                    "wow": 0.05,
+                    "flutter": 0.05,
+                    "hiss": 0.0,
+                    "mix": 1.0,
+                },
+            },
+        ],
+    },
+    "lofi_keys": {
+        "label": "Lo-fi Keys",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "tape",
+                "params": {
+                    "drive": 8.0,
+                    "bump": 2.0,
+                    "tone": 0.35,
+                    "wow": 0.35,
+                    "flutter": 0.3,
+                    "hiss": 0.12,
+                    "mix": 1.0,
+                },
+            },
+            {"kind": "bitcrush", "params": {"bits": 12.0, "downsample": 2.0}},
+            {
+                "kind": "eq",
+                "params": {
+                    "low": -2.0,
+                    "mid_freq": 1000.0,
+                    "mid_gain": 0.0,
+                    "mid_q": 1.0,
+                    "high": -3.0,
+                },
+            },
+        ],
+    },
+    "pop_piano": {
+        "label": "Pop Piano",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "eq",
+                "params": {
+                    "low": -1.0,
+                    "mid_freq": 300.0,
+                    "mid_gain": -2.0,
+                    "mid_q": 1.0,
+                    "high": 2.5,
+                },
+            },
+            {
+                "kind": "vox_comp",
+                "params": {
+                    "threshold": -22.0,
+                    "ratio": 3.0,
+                    "attack": 0.005,
+                    "release": 0.12,
+                    "makeup": 3.0,
+                    "mix": 1.0,
+                },
+            },
+            {
+                "kind": "exciter",
+                "params": {"freq": 5000.0, "drive": 4.0, "amount": 0.2},
+            },
+        ],
+    },
+    "tine_echo": {
+        "label": "Tine Echo",
+        "place": "before_space",
+        "units": [
+            {"kind": "chorus", "params": {"rate": 0.4, "depth": 2.5, "mix": 0.35}},
+            {
+                "kind": "tape_echo",
+                "params": {
+                    "time": 0.375,
+                    "feedback": 0.35,
+                    "wow": 0.2,
+                    "tone": 0.45,
+                    "drive": 0.3,
+                    "mix": 0.25,
+                    "sync": 3.0,
+                },
+            },
+        ],
+    },
+    "ambient_keys": {
+        "label": "Ambient Keys",
+        "place": "before_space",
+        "units": [
+            {"kind": "chorus", "params": {"rate": 0.2, "depth": 4.0, "mix": 0.4}},
+            {
+                "kind": "pingpong",
+                "params": {
+                    "time": 0.375,
+                    "sync": 3.0,
+                    "feedback": 0.55,
+                    "lowcut": 300.0,
+                    "highcut": 5000.0,
+                    "width": 1.0,
+                    "mix": 0.3,
+                },
+            },
+        ],
+    },
+    "vintage_tine": {
+        "label": "Vintage Tine",
+        "place": "before_space",
+        "units": [
+            {
+                "kind": "flanger",
+                "params": {"rate": 0.15, "depth": 1.5, "feedback": 0.3, "mix": 0.25},
+            },
+            {
+                "kind": "tape",
+                "params": {
+                    "drive": 4.0,
+                    "bump": 2.0,
+                    "tone": 0.5,
+                    "wow": 0.12,
+                    "flutter": 0.1,
+                    "hiss": 0.0,
+                    "mix": 1.0,
+                },
+            },
+        ],
+    },
 }
+
+# the units a keys chain goes in front of: the rooms and the echoes (a
+# treatment belongs before the space it is heard in)
+SPACE_KINDS = frozenset(
+    {"reverb", "plate", "spring", "convolve", "shimmer", "granular"}
+    | {"delay", "pingpong", "tape_echo"}
+)
 
 
 def chain_preset(name: str) -> list[dict] | None:
     """A fresh, clean copy of a chain preset's units, or None."""
     preset = CHAIN_PRESETS.get(name)
     return clean_chain(copy.deepcopy(preset["units"])) if preset else None
+
+
+def chain_place(name: str, chain: list[dict]) -> int:
+    """Where chain preset `name` goes in `chain`: before its first space
+    unit for a "before_space" chain (the keys chains), else — and with no
+    space unit — at the end."""
+    preset = CHAIN_PRESETS.get(name) or {}
+    if preset.get("place") == "before_space":
+        for i, u in enumerate(chain):
+            if u.get("kind") in SPACE_KINDS:
+                return i
+    return len(chain)
 
 
 # --- the chain browser ("+ add chain…": fragments/fx_rack.html) -------------
@@ -1873,6 +2177,7 @@ CHAIN_GROUPS: dict[str, str] = {
     "motion": "Motion",
     "vocal": "Vocal",
     "master": "Master",
+    "keys": "Keys",
 }
 CHAIN_PACKS: dict[str, str] = {
     "melodic_techno": "Melodic techno",
@@ -1894,6 +2199,7 @@ CHAIN_PACKS: dict[str, str] = {
     "chiptune": "Chiptune",
     "hardstyle": "Hardstyle",
     "phonk": "Phonk",
+    "keys": "Keys shelf",
 }
 # The chains above: (group, pack, blurb), merged onto each preset below. A
 # chain added later may carry its three keys in its own dict instead.
@@ -1991,6 +2297,32 @@ _CHAIN_INFO: dict[str, tuple[str, str, str]] = {
         "The highs driven and a mid notched, the OTT lightly: a lead's bite."),
     "drop_glue": ("dynamics", "dubstep",
         "A drop bus: the shaper's front, a little multiband drive, the limiter."),
+    "suitcase": ("keys", "keys",
+        "A suitcase EP: the tremolo panning side to side, a slow phaser."),
+    "stage_ep": ("keys", "keys",
+        "A stage EP: a lifted top, a gentle squeeze, a little valve."),
+    "wurli_bark": ("keys", "keys",
+        "A reed EP pushed into a valve, its middle lifted, a light tremolo."),
+    "dyno_shine": ("keys", "keys",
+        "The 80s tine: the lows thinned, a chorus, a bright exciter on top."),
+    "clav_funk": ("keys", "keys",
+        "A clav through an envelope filter that opens on each pluck, phased."),
+    "leslie_drive": ("keys", "keys",
+        "An organ into a driven valve and a fast rotary speaker."),
+    "leslie_slow": ("keys", "keys",
+        "An organ's rotary speaker turning slow, a little warmth."),
+    "felt_piano": ("keys", "keys",
+        "A felted piano: the top rolled off, a dull filter, soft tape."),
+    "lofi_keys": ("keys", "keys",
+        "Lo-fi keys: wobbling tape with hiss, a few bits gone, a dull top."),
+    "pop_piano": ("keys", "keys",
+        "A pop piano: the mud cut, a steady squeeze, a bright air on top."),
+    "tine_echo": ("keys", "keys",
+        "A chorused tine into a dotted tape echo, ahead of the room."),
+    "ambient_keys": ("keys", "keys",
+        "Slow wide chorus into a dark ping-pong echo for ambient keys."),
+    "vintage_tine": ("keys", "keys",
+        "A tine through a slow flanger and warm tape: a seventies record."),
 }
 # fmt: on
 for _key, (_group, _pack, _blurb) in _CHAIN_INFO.items():

@@ -28,13 +28,14 @@ import json
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
-from .. import irs
+from .. import irs, soundmacros
 from ..fxrack import (
     CHAIN_PRESETS,
     FX_UNITS,
     MAX_UNITS,
     RACK_PRESSES,
     RackError,
+    chain_place,
     chain_preset,
     clean_chain,
     edit_chain,
@@ -133,7 +134,8 @@ def fx_add(request: Request, form: StrForm, svc: Svc) -> Response:
 @router.post("/fragment/fx/chain")
 def fx_chain(request: Request, form: StrForm, svc: Svc) -> Response:
     """The rack's "+ add chain…": a whole chain preset (`fxrack.CHAIN_PRESETS`) onto
-    the end of a scope's chain, as ordinary editable units — all of it or,
+    the end of a scope's chain — a keys chain before its room
+    (`chain_place`) — as ordinary editable units — all of it or,
     when the rack hasn't room, none of it (half a Phone Mic is no phone)."""
     s: StudioState = svc.state
     chain = s.fx_chain(form.get("scope", ""))
@@ -146,13 +148,26 @@ def fx_chain(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast(
             f"{label} needs {len(units)} free units; that rack has {free}."
         )
-    before, first = copy.deepcopy(chain), len(chain)
-    chain.extend(units)
-    chain[:] = clean_chain(chain)
-    # the first unit the preset added
     scope = form["scope"]
+    # at the end, or — a keys chain — before the rack's room (`chain_place`)
+    before, first = copy.deepcopy(chain), chain_place(form["chain"], chain)
+    knobs = s.knob_targets()
+    chain[first:first] = units
+    chain[:] = clean_chain(chain)
+    shifted = (
+        # the sound's knobs follow their units past the ones put in — not
+        # while a Song track's sound is edited: the layer rack is that
+        # track's then, and the knobs the loop's
+        scope == "layer"
+        and s.song_edit_track is None
+        and first < len(before)
+        and soundmacros.shift_fx(s, first, len(units))
+    )
+    # the step gives the knobs' targets back only when it moved them
+    s.push_fx_undo(scope, before, knobs=knobs if shifted else None)
+    # the first unit the preset added
     focus = _first_control(scope, chain, first)
-    return _fx_response(svc, request, focus, (scope, before, None))
+    return _fx_response(svc, request, focus)
 
 
 @router.post("/fragment/fx/remove")

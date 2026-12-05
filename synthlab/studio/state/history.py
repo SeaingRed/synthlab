@@ -522,13 +522,43 @@ class History:
             wrote = True
         return wrote
 
-    def push_fx_undo(self, scope: str, before: list, key: str | None = None) -> None:
+    def knob_targets(self) -> list[dict]:
+        """Each macro's targets, with whose it is: what an FX step that
+        re-pointed them (a keys chain put in before the room) gives back."""
+        return [
+            {
+                "owner": m.get("owner", ""),
+                "sound": m.get("sound", ""),
+                "name": m.get("name", ""),
+                "targets": copy.deepcopy(m.get("targets") or []),
+            }
+            for m in self.macros
+        ]
+
+    def _put_knob_targets(self, knobs) -> None:
+        for i, k in enumerate(knobs if isinstance(knobs, list) else []):
+            if i >= len(self.macros) or not isinstance(k, dict):
+                continue
+            m = self.macros[i]
+            if all(m.get(f, "") == k.get(f, "") for f in ("owner", "sound", "name")):
+                m["targets"] = copy.deepcopy(k.get("targets") or [])
+
+    def push_fx_undo(
+        self,
+        scope: str,
+        before: list,
+        key: str | None = None,
+        *,
+        knobs: list[dict] | None = None,
+    ) -> None:
         """`before` (a copy of a session FX scope's chain, taken before an
         edit of the rack) as one step of the patch ring, when the chain has
         moved off it since — so "Undo the last tweak" (Ctrl+Z on Synths)
         takes back a rack edit as it takes back a knob of the sound. `key`
         (scope, unit and parameter) joins a knob's drag into one step, as
-        `push_history` does for the patch; a press has none. The step
+        `push_history` does for the patch; a press has none. `knobs` (a
+        `knob_targets` from before the edit): the step gives the macros'
+        targets back too. The step
         remembers the track whose sound was being edited (None: the
         loop's), and is skipped by an undo made outside that edit: a drum
         track's kit edit swaps the drum bus without swapping this ring."""
@@ -547,6 +577,7 @@ class History:
                 "chain": copy.deepcopy(before),
                 "key": key,
                 "track": self.song_edit_track,
+                **({"knob_targets": knobs} if knobs is not None else {}),
             }
         )
         del self._history[: -self.UNDO_CAP]
@@ -584,6 +615,7 @@ class History:
             chain = self.fx_chain(step[_FX_STEP])
             if chain is not None and step["track"] == self.song_edit_track:
                 chain[:] = copy.deepcopy(step["chain"])
+                self._put_knob_targets(step.get("knob_targets"))
                 return True
         return False
 
