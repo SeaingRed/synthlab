@@ -42,6 +42,7 @@ from ..params import PARAMS, denorm
 from ..synth import Patch
 from . import limits
 from .curves import CURVABLE
+from .soundmacros import patch_value, target_label
 
 GESTURES = ("pitch_bend", "mod_wheel", "aftertouch")
 _DEFAULTS = Patch()
@@ -198,6 +199,9 @@ def apply(
     for name, pts in moves["moves"].items():
         if name.startswith("macro:"):
             for field, mapped in _macro_targets(name, pts, macros):
+                if field.startswith("FX "):  # a sound knob's rack target
+                    missed.append(f"{field} (a loop has no FX lanes)")
+                    continue
                 fields[field] = mapped
             continue
         if name.startswith("fx:"):
@@ -231,20 +235,29 @@ def apply(
 
 
 def _macro_targets(name: str, pts: list[list], macros) -> list[tuple[str, list]]:
-    """A macro knob's movement as its targets' (`routes.macros.apply_macro`:
-    a signed share of each target's range, log-aware)."""
+    """A macro knob's movement as its targets' (`soundmacros.apply`): yours
+    a signed share of each target's range, log-aware; a sound's through its
+    three points (`patch_value`). A sound knob's FX target comes back as
+    ("FX <unit> <param>", []): no loop curve can carry it."""
     try:
         m = macros[int(name.split(":", 1)[1])]
     except (ValueError, IndexError, TypeError):
         return []
     out = []
     for t in m.get("targets") or []:
-        field, amt = t.get("param"), float(t.get("amt") or 0.0)
+        if "fx" in t:
+            out.append((f"FX {target_label(t, None).removesuffix(' — gone')}", []))
+            continue
+        field = t.get("param")
         if field not in PARAMS:
             continue
         mapped = []
         for beat, v in pts:
             v = min(1.0, max(0.0, v))
+            if "at" in t:
+                mapped.append([beat, patch_value(t, v)])
+                continue
+            amt = float(t.get("amt") or 0.0)
             n = v * amt if amt >= 0 else 1.0 + v * amt
             mapped.append([beat, denorm(field, min(1.0, max(0.0, n)))])
         out.append((field, mapped))

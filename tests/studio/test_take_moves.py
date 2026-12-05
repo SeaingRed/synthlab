@@ -80,6 +80,33 @@ def test_a_macro_moves_its_targets_and_what_cannot_be_a_curve_is_said():
     assert "as automation" in said and "not recorded" in said
 
 
+def test_a_sound_macro_bakes_its_centred_mapping_and_names_its_fx_target():
+    """A sound's knob (studio docs/sounds-and-breeding.md, "Sound macros and
+    variants") runs through its three points, not the whole range; its FX
+    target has no lane in a loop and is said so."""
+    from synthlab.studio.soundmacros import patch_value
+
+    tone = {"param": "cutoff", "lo": 1200.0, "at": 3200.0, "hi": 9000.0}
+    room = {"fx": 0, "kind": "reverb", "name": "mix", "lo": 0.0, "at": 0.2, "hi": 0.6}
+    macros = [{"value": 0.5, "owner": "sound", "targets": [tone, room]}]
+    moves = {"from": {"cutoff": 3200.0}, "moves": {"macro:0": [[1.0, 0.0], [2.0, 1.0]]}}
+    out, kept, missed = takemoves.apply({"patch": {}}, moves, 4.0, macros)
+    assert kept == ["cutoff"]
+    ys = [y for _x, y in out["curves"]["cutoff"]]
+    # the curve holds its values as the field's lane does (takemoves._y)
+    assert min(ys) == pytest.approx(takemoves._y("cutoff", patch_value(tone, 0.0)))
+    assert max(ys) == pytest.approx(takemoves._y("cutoff", patch_value(tone, 1.0)))
+    # not your knob's sweep of the whole range
+    sweep = takemoves.apply(
+        {"patch": {}},
+        moves,
+        4.0,
+        [{"value": 0.5, "targets": [{"param": "cutoff", "amt": 1.0}]}],
+    )[0]["curves"]["cutoff"]
+    assert min(y for _x, y in sweep) < min(ys)
+    assert any("Reverb mix" in m for m in missed)
+
+
 def test_moves_past_the_grid_are_not_kept_and_a_long_sweep_is_thinned():
     pts = [[i * 0.01, 60.0 + i] for i in range(3000)]
     moves = {"from": {"cutoff": 60.0}, "moves": {"cutoff": pts}}
