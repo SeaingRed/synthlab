@@ -139,6 +139,16 @@ def apply_variant(s, values: list[float]) -> tuple[list[str], bool]:
     return moved, rack
 
 
+def shift_fx(s, at: int, n: int) -> None:
+    """`n` units went into the edited layer's rack at `at`: every FX target
+    at or past it moves along with its unit (a keys chain put in before
+    the room — Room still turns the room)."""
+    for m in s.macros:
+        for t in m.get("targets") or []:
+            if "fx" in t and t["fx"] >= at:
+                t["fx"] += n
+
+
 def target_label(t: dict, chain: list[dict] | None) -> str:
     """What a target moves, in words: its control's label, or an FX
     unit's and its parameter's ("Reverb mix"); "— gone" after one whose

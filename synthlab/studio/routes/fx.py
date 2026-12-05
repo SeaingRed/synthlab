@@ -28,13 +28,14 @@ import json
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
-from .. import irs
+from .. import irs, soundmacros
 from ..fxrack import (
     CHAIN_PRESETS,
     FX_UNITS,
     MAX_UNITS,
     RACK_PRESSES,
     RackError,
+    chain_place,
     chain_preset,
     clean_chain,
     edit_chain,
@@ -146,13 +147,19 @@ def fx_chain(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast(
             f"{label} needs {len(units)} free units; that rack has {free}."
         )
-    before, first = copy.deepcopy(chain), len(chain)
-    chain.extend(units)
-    chain[:] = clean_chain(chain)
-    # the first unit the preset added
     scope = form["scope"]
+    # at the end, or — a keys chain — before the rack's room (`chain_place`)
+    before, first = copy.deepcopy(chain), chain_place(form["chain"], chain)
+    knobs = s.knob_targets()
+    chain[first:first] = units
+    chain[:] = clean_chain(chain)
+    if scope == "layer" and first < len(before):
+        # the sound's knobs follow their units past the ones put in
+        soundmacros.shift_fx(s, first, len(units))
+    s.push_fx_undo(scope, before, knobs=knobs)
+    # the first unit the preset added
     focus = _first_control(scope, chain, first)
-    return _fx_response(svc, request, focus, (scope, before, None))
+    return _fx_response(svc, request, focus)
 
 
 @router.post("/fragment/fx/remove")
