@@ -192,8 +192,10 @@
   let rows = { num: "chords", top: "piano", home: "piano", low: "off" };
   try { rows = { ...rows, ...JSON.parse(localStorage.getItem("synthlab.rows") || "{}") }; } catch {}
   // (rows by sound, rowsounds.js: every row is a layer's own keyboard — none is piano.js's, none tiles onto another)
-  const classic = () => rows.top === "piano" && rows.home === "piano" && !window.synthlab.rowsBy?.();
-  const rowOf = (code) => Object.keys(ROWS).find((r) => ROWS[r].codes.includes(code));
+  // (the snake or the split, keyorder.js: the piano rows are one chromatic run too; the split plays each row's left half)
+  const classic = () => rows.top === "piano" && rows.home === "piano" && !window.synthlab.rowsBy?.() && !window.synthlab.keyOrder?.on();
+  const codesOf = (r) => window.synthlab.keyOrder?.codes(r, ROWS[r]) ?? ROWS[r];
+  const rowOf = (code) => Object.keys(ROWS).find((r) => codesOf(r).codes.includes(code));
   // Rows set to the same surface are ONE instrument: ranked bottom-to-top
   // (Z, A, Q, 1 — physically low to high) and tiled, so each row carries on
   // from where the row below it stopped rather than replaying the same pads
@@ -205,7 +207,9 @@
   const ROW_ORDER = ["low", "home", "top", "num"];
   const peers = (r) => window.synthlab.rowsBy?.() ? [r] : ROW_ORDER.filter((x) => rows[x] === rows[r] && !ownedByPiano(x));
   const rank = (r) => peers(r).indexOf(r);
-  const startOf = (r) => peers(r).slice(0, Math.max(0, rank(r))).reduce((n, x) => n + ROWS[x].codes.length, 0);
+  const startOf = (r) => peers(r).slice(0, Math.max(0, rank(r))).reduce((n, x) => n + codesOf(x).codes.length, 0);
+  // key `i` of row `r` -> its place in the run: the snake (keyorder.js) turns every other row back
+  const at = (r, i) => startOf(r) + (window.synthlab.keyOrder?.snake() && rank(r) % 2 ? codesOf(r).codes.length - 1 - i : i);
   // How far one wrap lifts, and how many pads make a cycle. Note pads carry
   // data-midi and run A3..A5 — the last pad IS the first two octaves up, so
   // lifting a flat 12 dropped the row an octave mid-way (…80, 81, then 69).
@@ -265,13 +269,13 @@
     const byMidi = new Map(pkeys.map((k) => [piano().midiOf(k), k]));
     const typed = new Map(pkeys.map((k) => [k, []]));
     for (const r of ROW_ORDER) {
-      const rm = rows[r], caps = ROWS[r].caps;
+      const rm = rows[r], caps = codesOf(r).caps;
       if (r === "home" && classic()) pkeys.forEach((k) => { const c = k.querySelector(".qhint")?.dataset.classic; if (c) typed.get(k).push(c); });
       if (rm === "off" || ownedByPiano(r)) continue;
       for (let i = 0; i < caps.length; i++) {
         // every row labels its own slice of the pads; the lowest row to
         // reach a pad wins so a wrapped repeat can't overwrite it
-        const hit = (rm !== "piano" && padAt(padsFor(rm), startOf(r) + i)) || null, h = hit?.pad.querySelector(".khint");
+        const hit = (rm !== "piano" && padAt(padsFor(rm), at(r, i))) || null, h = hit?.pad.querySelector(".khint");
         if (h && !h.textContent) h.textContent = caps[i];
         // a chord pad's letter sits on its root's key: with every row on chords the keys would be blank
         const m = rowMidi(r, i) ?? (hit?.pad.classList.contains("chord-pad") ? padNotes(hit.pad, hit.lift)[0] : null);
@@ -287,8 +291,8 @@
   }
   // the one note typed key `i` of row `r` plays (null: a chord pad, no pad)
   function rowMidi(r, i) {
-    if (rows[r] === "piano") return 12 * (piano().octave() + 1) + i + startOf(r); // a chromatic run, continued semitone-wise
-    const hit = padAt(padsFor(rows[r]), startOf(r) + i);
+    if (rows[r] === "piano") return 12 * (piano().octave() + 1) + at(r, i); // a chromatic run, continued semitone-wise
+    const hit = padAt(padsFor(rows[r]), at(r, i));
     return hit?.pad.classList.contains("note-pad") ? Number(hit.pad.dataset.midi) + shift() + hit.lift : null;
   }
   document.addEventListener("change", (e) => {
@@ -309,7 +313,7 @@
   });
   const applyAll = () => { applyLibQ(); applyRows(); };
   document.addEventListener("DOMContentLoaded", applyAll);
-  document.addEventListener("rows-by", applyRows);
+  for (const t of ["rows-by", "key-order", "layout-changed"]) document.addEventListener(t, applyRows);
   document.addEventListener("htmx:after:settle", applyAll);
   const rowPads = new Map(); // held id -> pad element lit by it
   // The octave pair, next to the on-screen - / + buttons. Every surface
@@ -334,14 +338,14 @@
     // included (they used to leak through); Z/X octave and ? still pass
     if (r && rows[r] === "off") { if (e.key.toLowerCase() in KEYMAP) e.stopImmediatePropagation(); return; }
     if (!r || ownedByPiano(r)) return;
-    const rm = rows[r], i = ROWS[r].codes.indexOf(e.code), id = `row:${e.code}`;
+    const rm = rows[r], i = codesOf(r).codes.indexOf(e.code), id = `row:${e.code}`;
     e.stopImmediatePropagation();
     if (rm === "piano") {
       const m = rowMidi(r, i); // no pads to tile
       chordOn(id, chordy() ? chordAt(m) : [m], 1);
       return;
     }
-    const hit = padAt(padsFor(rm), startOf(r) + i);
+    const hit = padAt(padsFor(rm), at(r, i));
     if (!hit) return;
     const { pad: p, lift } = hit;
     rowPads.set(id, p);

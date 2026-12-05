@@ -253,6 +253,31 @@
                     title="Columns: {{ COLUMNS }}. Right Shift latches, Space plays / stops, Ctrl / Alt with any key are the browser's (Alt+L: rows)">columns</button>
           </span>
         </div>
+        {#- the rows layout's order and split (keyorder.js, per browser:
+            synthlab.rowOrder / synthlab.rowSplit; dimmed in letters and
+            columns): rows that carry on from each other run left to right,
+            or snake — every other row turns back, so each starts above where
+            the last ended; and the right half of the letter rows plays the
+            synth, or the drums (the left half the rows, Q–T A–G Z–B) -#}
+        {% set DRUM_MAP = "N M , . / kick snare hat open-hat clap · H J K L ; ' kick snare rim tom tom2 tom3 · Y U I O P [ ] tom4 tom5 ride crash crash2 splash china — the beat's own kit" %}
+        <div class="kr-all kr-order" role="group" aria-label="the order the rows run in">
+          <span class="caps">order</span>
+          <span class="seg" id="kbd-order">
+            <button type="button" data-roworder="straight" aria-pressed="true" data-cmd="Typing rows order: straight (every row left to right)"
+                    title="Straight: rows that carry on from each other (the same choice) each run left to right — Z → /, then A → ', then Q → ]">→ straight</button>
+            <button type="button" data-roworder="snake" aria-pressed="false" data-cmd="Typing rows order: snake (every other row runs back)"
+                    title="Snake: every other row turns back, so the run carries on above where it ended — Z → /, then ' → A, then Q → ]. Set the rows to the same choice (all rows: notes or piano) to hear it">⇄ snake</button>
+          </span>
+        </div>
+        <div class="kr-all kr-split" role="group" aria-label="what the right half of the keyboard plays">
+          <span class="caps">right half</span>
+          <span class="seg" id="kbd-split">
+            <button type="button" data-rowsplit="synth" aria-pressed="true" data-cmd="Typing rows: the right half plays the synth"
+                    title="Synth: each letter row is the row's whole width">synth</button>
+            <button type="button" data-rowsplit="drums" aria-pressed="false" data-cmd="Typing rows: the right half plays the drums"
+                    title="Drums: the left half (Q–T, A–G, Z–B) plays the rows, in the order above; the right half plays the drums — {{ DRUM_MAP }}">drums</button>
+          </span>
+        </div>
         <div class="kr-all kr-colnum" role="group" aria-label="the number row, in the columns layout">
           <span class="caps" title="the columns layout's number row: 1 is the A column (C), 2 the S column (D) …">1 – 0</span>
           <span class="seg" id="kbd-colnum" data-keys="Alt+N" data-key-label="Columns layout: the number row plays the next choice (7, maj7, m7, sus4, ♯, octave)">

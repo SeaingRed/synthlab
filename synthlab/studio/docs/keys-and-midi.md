@@ -605,6 +605,53 @@ because there are only ~11 note pads and 5-7 chord pads to slice into.
 The lift must reach all three trigger paths (`padOn`, `padNotes`, the
 chromatic piano row).
 
+### Order and split: the snake, and the right half on the drums
+
+Two choices in the rows' panel (`keyorder.js`, per browser:
+`synthlab.rowOrder`, `synthlab.rowSplit`), for the **rows** layout only —
+letters and columns are their own, and both choices are dimmed there:
+
+- **order**: *straight* — every row left to right, as above — or
+  ***snake***: of the rows that carry on from each other (the same choice,
+  ranked bottom-up), every other one turns back, so the run goes Z → /,
+  then ' → A, then Q → ], each row starting above where the one below it
+  ended. chords.js turns a key into its place in the run in one function,
+  `at(r, i)` (`startOf(r)` plus the key's index, reversed on an odd
+  `rank`): the keydown, the labels (`rowMidi`) and a pad row's tiling all
+  read it, so a label never disagrees with what plays. A row playing
+  alone (or rows → sounds: every row its own keyboard) has nothing to
+  carry on from and runs left to right.
+- **right half**: *synth* — the whole row — or ***drums***: each letter
+  row's left half (Q–T, A–G, Z–B, `keyorder.js` `LEFT`) is the row's, in
+  either order and carrying on from half to half (chords.js reads a row's
+  keys through `codesOf`, which hands back the half), and the right half
+  plays the current beat's kit — `/drum/<voice>/hit.wav`, the sound a pad
+  plays — laid out bottom-up as the rows run: N M , . / kick snare hat
+  ohat clap; H J K L ; ' kick snare rim tom tom2 tom3; Y U I O P [ ] tom4
+  tom5 ride crash crash2 splash china. Kick and snare are on two rows, for
+  two-finger rolls; all sixteen rows a beat holds are reachable (an
+  electronic kit's further rows play its stand-ins). The number row stays
+  whole.
+
+Either one on, **the classic two-row piano gives way**: Q and A both on
+piano are then one chromatic run with the Z row, like any surface (in a
+snake the classic layout has no order to turn). Back on straight and
+synth, it returns. The hits are fetched when the split goes on and again
+after an edit that can move the kit (a non-GET request to a drums / kit /
+beat / generator / project / undo … path: not a synth knob's post) — the
+old buffers play until the new ones land — and played dry into the
+master, as the Song's finger drums are. They are heard and ⏺ Rec's audio
+holds them; a take's editable loop holds the notes only. The gate is the
+keys' own (`synthlab.typing`): typing off, a field, Perform's typing →
+pads and the Song's armed finger drums all stand it down; Ctrl / Alt /
+Meta with a key stay the browser's. Window capture, loaded before
+chords.js, so its rows never hear a right-half key. The dock's strip
+shows "⇄" and "½ drums" after the rows while each is on; each hit is a
+mark in the flight recorder's timeline. `tests/studio/test_keyorder.py`
+holds the tables (the halves cover every letter key once; the drum half
+plays every beat row) and the hooks; which note a key plays was checked
+in a browser (labels and presses agree, both orders, both halves).
+
 ## Letters
 
 **The letters layout: the key you press is the note** (`static/letters.js`):

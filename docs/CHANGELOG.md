@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **The typing rows snake, and the keyboard splits synth | drums**: two
+  choices in the typing rows' panel (rows layout). **Order → snake**:
+  rows that carry on from each other turn back every other row, so the
+  run goes Z → /, then ' → A, then Q → ], each row starting above where
+  the last ended (straight, as before, runs every row left to right).
+  **Right half → drums**: the left half (Q–T, A–G, Z–B) plays the rows —
+  straight or snake — and the right half plays the beat's own kit: N M ,
+  . / kick snare hat open hat clap; H J K L ; ' kick snare rim and three
+  toms; Y U I O P [ ] two more toms, ride, two crashes, splash, china.
+  Either one on, Q + A on piano become one chromatic run with Z instead of
+  the classic two-row piano. The dock's strip shows ⇄ and ½ drums.
 - **The flight recorder**: every page keeps its last two minutes in
   memory — errors (a repeat counted, not logged again), slow frames with
   the scripts behind them and the layout they forced, requests, every

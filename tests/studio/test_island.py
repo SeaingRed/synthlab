@@ -238,8 +238,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # and stepped): roll.js and audio.js were at their budgets — 86;
     # flightrec.js is the flight recorder (the last two minutes of errors,
     # slow frames, requests and load, saved to /debug/incident): it must load
-    # before every other island to hear their errors — 87
-    assert len(islands) == 87, [p.name for p in islands]
+    # before every other island to hear their errors — 87;
+    # keyorder.js is the rows layout's order (straight / snake) and split (the
+    # right half the drums): chords.js was at its budget — 88
+    assert len(islands) == 88, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -362,6 +364,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/htmx.min.js",
         "/static/hx-prompt.min.js",
         "/static/jam.js",
+        "/static/keyorder.js",
         "/static/keyrec.js",
         "/static/keys.js",
         "/static/keysbar.js",

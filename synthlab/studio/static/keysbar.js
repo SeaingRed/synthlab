@@ -128,7 +128,9 @@
       if (last?.what === what && last.lane === lane) { last.caps.push(cap); continue; }
       chips.push({ what, lane, caps: [cap] });
     }
-    const sig = JSON.stringify(chips);
+    // the order and the split (keyorder.js), when on: "⇄" and "½ drums" after the rows
+    const order = [S.keyOrder?.snake() && "⇄", S.keyOrder?.split() && "½ drums"].filter(Boolean);
+    const sig = JSON.stringify([chips, order]);
     if (box.dataset.sig === sig) return; // the same rows: nothing to redraw
     box.dataset.sig = sig;
     box.replaceChildren(...chips.map(({ what, lane, caps }) => {
@@ -137,10 +139,10 @@
       chip.append(what === "off" ? "—" : SHORT[what] || what);
       if (lane) Object.assign(chip.appendChild(document.createElement("small")), { className: "kr-layer", textContent: `L${lane}` });
       return chip;
-    }));
+    }), ...order.map((o) => Object.assign(document.createElement("span"), { className: "kr-order", textContent: o })));
   }
   document.addEventListener("change", (e) => { if (e.target.closest?.("#kbd-rows")) strip(); });
-  document.addEventListener("rows-by", strip);
+  for (const t of ["rows-by", "key-order", "layout-changed"]) document.addEventListener(t, strip);
   const all = () => { degrees(); strip(); show(); frame(); };
   // every settle of a response (one per OOB region) once, in the next frame:
   // the measure in frame() after strip()'s redraw forced a layout each time

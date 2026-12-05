@@ -330,9 +330,11 @@ compact side bar, the comfy top bar and a touch context
 
 ## JS islands and their line budgets
 
-Eighty-seven budgeted JS files (`tests/studio/test_island.py` pins the
+Eighty-eight budgeted JS files (`tests/studio/test_island.py` pins the
 count; `flightrec.js`, <= 175, is the flight recorder — "The flight
-recorder" below — the first deferred script; `arppat.js`, <= 80, is the arp pattern's walk for the keys arp —
+recorder" below — the first deferred script; `keyorder.js`, <= 75, is the
+typing rows' order (straight / snake) and split (the right half the
+drums) — `keys-and-midi.md`, "Order and split" — loaded before chords.js; `arppat.js`, <= 80, is the arp pattern's walk for the keys arp —
 arppattern.py's, line for line, loaded after arp.js whose `pick` it uses:
 `loop-and-perform.md`, "The arp pattern"; `pagemotion.js`, <= 120, is the page transition — "The page
 transition" above — loaded after motion.js; `pagefill.js`, <= 200, is the filled pages' live parts — the Song editor's rows fitted to its pane and its ghost

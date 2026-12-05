@@ -64,6 +64,10 @@
   <script src="{{ asset('/static/letters.js') }}" defer></script>
   {# ... and its columns layout: after letters.js (it reads the switch), before chords.js for the same reason #}
   <script src="{{ asset('/static/columns.js') }}" defer></script>
+  {# the rows layout's order (straight / snake) and split (the right half
+     the drums): before chords.js, whose rows it hands their keys and which
+     must never hear a right-half key the drums play #}
+  <script src="{{ asset('/static/keyorder.js') }}" defer></script>
   <script src="{{ asset('/static/space.js') }}" defer></script>
   <script src="{{ asset('/static/perform.js') }}" defer></script>
   <script src="{{ asset('/static/grid.js') }}" defer></script>
