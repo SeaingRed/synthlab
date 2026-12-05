@@ -65,13 +65,14 @@ def looper_song(request: Request, form: StrForm, svc: Svc) -> Response:
         if not any(e["op"] == "play" for e in events):
             raise sm.SongError("Nothing has played in the set yet.")
         bpm, meter = _bpm(form), _meter.clean(form.get("meter") or _meter.DEFAULT)
-        audio = {}
+        audio, by_name = {}, {}  # each clip read once, however many loops name it
         for key in {e.get("loop", e["slot"]) for e in events if e["op"] == "play"}:
-            got = clips.load_clip(s.data_dir, held[key]["clip"])
-            if got is None:
-                name = held[key]["clip"]
+            name = held[key]["clip"]
+            if name not in by_name:
+                by_name[name] = clips.load_clip(s.data_dir, name)
+            if by_name[name] is None:
                 raise sm.SongError(f"Slot {key[0]}: “{name}” is not in the clips.")
-            audio[key] = got
+            audio[key] = by_name[name]
 
         def keep(name, clip, sr):  # written as made: one section in memory
             if clips.read_meta(s.data_dir, name) is None:

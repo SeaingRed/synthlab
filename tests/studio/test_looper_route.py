@@ -135,3 +135,16 @@ def test_clips_written_before_an_unexpected_error_are_removed(client, monkeypatc
     with pytest.raises(OSError):
         post(client, log, SLOTS, 8)
     assert not list(clips.clip_dir(s.data_dir).glob("loop-a-*.wav"))
+
+
+def test_each_clip_is_loaded_once_however_many_loops_name_it(client, monkeypatch):
+    seen = []
+    real = clips.load_clip
+    monkeypatch.setattr(clips, "load_clip", lambda d, n: seen.append(n) or real(d, n))
+    slots = {"A": {"clip": "take a", "bars": 2}, "A2": {"clip": "take a", "bars": 2}}
+    log = [
+        {"bar": 0, "slot": "A", "op": "play", "v": 1.0, "loop": "A"},
+        {"bar": 2, "slot": "A", "op": "play", "v": 1.0, "loop": "A2"},
+    ]
+    assert post(client, log, slots, 4).status_code == 200
+    assert seen.count("take a") == 1

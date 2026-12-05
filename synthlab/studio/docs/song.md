@@ -1516,7 +1516,8 @@ set"); a refusal is a 422 toast and nothing changed.
   as it does; each clip is written as it is made (one section's audio in
   memory), and a refused set — or one that raised — deletes the clips it
   wrote, never one that was already there. `Infinity` / `NaN` in the log
-  is a refusal in words.
+  is a refusal in words; so is a set of more than `looperset.MAX_LOOPS`
+  (48) loops, and each clip is read once however many loops name it.
 - **Twelve audio tracks** (`limits.MAX_AUDIO_TRACKS`, was 3;
   `MAX_TRACKS` 21): an audio take is a clip read, no render, so a set's
   twelve lanes fit beside the song's own.

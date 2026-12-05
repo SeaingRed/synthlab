@@ -253,3 +253,10 @@ def test_a_level_dragged_is_a_ramp_not_lost():
     assert pts is not None and len(pts) <= limits.MAX_LANE_POINTS
     assert pts[0][1] == pytest.approx(0.5) and pts[-1][1] == pytest.approx(0.1)
     assert take["gain"] == 1.0
+
+
+def test_a_set_holds_a_bounded_number_of_loops():
+    held = {f"A{k}" if k > 1 else "A": {"clip": "a", "bars": 1}
+            for k in range(1, ls.MAX_LOOPS + 2)}  # fmt: skip
+    with pytest.raises(sm.SongError, match="loops"):
+        ls.parse("[]", json.dumps(held), 8)

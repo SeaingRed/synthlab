@@ -29,6 +29,7 @@ LETTERS = "ABCDEFGHIJKL"
 SECTION_BARS = (8, 4, 2, 1)
 MAX_EVENTS = 4096  # a set's log: a change a second for over an hour
 MAX_SET_BARS = 2048
+MAX_LOOPS = 48  # loops a set holds: twelve slots, each recorded four times
 GAIN_MAX = 1.5  # schema.SECTION take gain's top: the knob's range
 OPS = ("play", "stop", "level")
 GRID = 16  # events land on 1/16 of a bar
@@ -84,6 +85,8 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
         raise sm.SongError(f"A set is 1 to {MAX_SET_BARS} bars.")
     if len(raw) > MAX_EVENTS:
         raise sm.SongError(f"A set holds at most {MAX_EVENTS} changes.")
+    if len(held) > MAX_LOOPS:
+        raise sm.SongError(f"A set holds at most {MAX_LOOPS} loops: keep it sooner.")
     got: dict = {}
     for letter, slot in held.items():
         if not _key(letter) or not isinstance(slot, dict):
