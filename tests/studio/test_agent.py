@@ -194,6 +194,9 @@ def test_the_other_tools_are_generated_from_their_tables():
     assert list(lines) == list(atools.AGENT_FX)  # not the live vocal units
     for kind, spec in atools.AGENT_FX.items():
         for name, (lo, hi, _d) in spec["params"].items():
+            if name in spec.get("added", ()):  # the rack's: out of the catalogue
+                assert f"{name} " not in lines[kind].replace(f"{kind}: ", " "), name
+                continue
             assert f"{name} {lo:g}-{hi:g}" in lines[kind], (kind, name)
     assert atools.fx_catalogue() in units["description"]
     curve = _decl("draw_curve")["parameters"]["properties"]

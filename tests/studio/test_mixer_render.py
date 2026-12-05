@@ -498,7 +498,13 @@ def test_the_view_context_draws_every_track_and_return():
     assert pad["level"] == mixer.meter_pct(0.25) and ctx["metered"]
     assert [r["slot"] for r in ctx["returns"]] == ["A"]
     assert ctx["returns"][0]["feeds"] == 1 and ctx["returns"][0]["level"] > 0
-    assert [p[0] for p in ctx["returns"][0]["params"]] == ["decay", "size"]
+    # (a reverb return draws its pre-delay and damping too: the deeper reverb)
+    assert [p[0] for p in ctx["returns"][0]["params"]] == [
+        "decay",
+        "size",
+        "predelay",
+        "damping",
+    ]
     assert ctx["section"] == sid
 
 

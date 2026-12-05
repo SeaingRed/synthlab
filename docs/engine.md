@@ -157,6 +157,18 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   included); lanes on the OTT's depth, the limiter's gain, the shaper's
   attack and sustain. **The envelope filter is the auto-filter's `env`**
   (a preset each way), not a unit. No existing unit moved: no `RENDER_REV`.
+- **The chorus's ensemble and voices** (`effects._chorus` `ensemble`,
+  `voices`; `tests/test_effects_mod.py`): `voices` 1-6 spread over a
+  cycle (3 as before); `ensemble` > 0 adds a fast vibrato to every
+  voice's delay — `ENSEMBLE_MS` (0.5) x the amount at `ENSEMBLE_HZ`
+  (6.3), its phase twice the voice's — read by `_ensemble_read`
+  (`_mod_delay_numpy`'s read with the second sine; NumPy, no native
+  kernel). **At 0 the chorus never reaches it**: sample for sample the
+  old one. Causal, silent in silence; the live twin is fx-worklet.js's
+  chorus (`ens_hz` / `ens_ms` sent by `fxlive`). The studio exposes it,
+  the reverb's damping and pre-delay, the phaser's stages and the delay's
+  damping as "added" rack controls (studio `docs/synths.md`, "The deeper
+  classics"): no stored chain or key moved, no `RENDER_REV`.
 - **Multiband drive** (`effects.mbdrive`, FX unit `mbdrive`,
   `tests/test_effects_mbdrive.py`): the OTT's three bands (`ott_bands`),
   each through `drive_shape` at its own amount (`low`, `mid`, `high`,

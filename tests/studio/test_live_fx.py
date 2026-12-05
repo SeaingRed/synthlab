@@ -145,6 +145,33 @@ UNITS: dict[str, list[dict]] = {
     ],
     "flanger_dry": [{"kind": "flanger", "params": {"feedback": 0.0}}],
     "phaser": [{"kind": "phaser", "params": {"rate": 0.8, "depth": 0.9, "mix": 0.7}}],
+    # the deeper classics (fxrack "added" controls)
+    "phaser_12": [
+        {
+            "kind": "phaser",
+            "params": {"rate": 0.5, "depth": 0.8, "stages": 12, "sync": 6},
+        }
+    ],
+    "phaser_2": [{"kind": "phaser", "params": {"stages": 2, "mix": 0.9}}],
+    "chorus_six": [
+        {
+            "kind": "chorus",
+            "params": {"voices": 6, "delay": 9.0, "depth": 4.0, "mix": 0.7},
+        }
+    ],
+    "chorus_ensemble": [
+        {
+            "kind": "chorus",
+            "params": {"voices": 3, "delay": 12.0, "ensemble": 0.8, "mix": 0.6},
+        }
+    ],
+    "chorus_one_synced": [{"kind": "chorus", "params": {"voices": 1, "sync": 5}}],
+    "flanger_base": [
+        {"kind": "flanger", "params": {"delay": 0.8, "depth": 0.6, "sync": 4}}
+    ],
+    "delay_dark": [
+        {"kind": "delay", "params": {"time": 0.17, "damping": 1500.0, "mix": 0.5}}
+    ],
     "gate": [{"kind": "gate", "params": {"depth": 0.8}, "pattern": "x.xxx..x"}],
     "pump": [{"kind": "pump", "params": {"depth": 0.8, "release": 0.3, "beats": 0.5}}],
     "sidechain": [{"kind": "sidechain", "params": {"depth": 0.9, "release": 0.2}}],
@@ -741,6 +768,28 @@ def test_reverb_is_dry_plus_the_served_room(tmp_path):
     assert sr == 48000 and served.dtype == np.float32
     np.testing.assert_allclose(served, fx.reverb_ir(1.5, 0.6, sr=48000), atol=1e-7)
     assert client.get("/fx/ir.wav?decay=99").status_code == 422
+
+
+def test_a_reverbs_damping_and_predelay_reach_the_served_room(tmp_path):
+    """The deeper reverb: the live IR URL names its damping and predelay,
+    and the route serves exactly `reverb_ir` at them; the old URL (none
+    named) is the room it always was."""
+    from synthlab.studio.fxlive import live_chain
+
+    arr = Arrangement()
+    unit = {
+        "kind": "reverb",
+        "params": {"decay": 1.2, "predelay": 0.05, "damping": 0.8},
+    }
+    url = live_chain(clean_chain([unit]), arr, False)[0]["ir"]
+    assert "predelay=0.05" in url and "damping=0.8" in url
+    client = TestClient(create_app(data_dir=tmp_path))
+    got = wavfile.read(io.BytesIO(client.get(url).content))[1]
+    old = wavfile.read(io.BytesIO(client.get("/fx/ir.wav?decay=1.2&size=0.8").content))[
+        1
+    ]
+    np.testing.assert_allclose(got, fx.reverb_ir(1.2, 0.8, 0.8, 0.05), atol=1e-7)
+    np.testing.assert_allclose(old, fx.reverb_ir(1.2, 0.8), atol=1e-7)
 
 
 def test_the_plate_is_dry_plus_the_served_plate(tmp_path):

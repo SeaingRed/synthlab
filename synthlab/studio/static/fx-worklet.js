@@ -35,7 +35,7 @@
 // 310 -> 314: a unit's band (band-worklet.js, a fifth module in this scope:
 // its state on the unit, the run round the unit's own, its rest when culled;
 // and the utility's state and run, whose twin is there).
-// Budget: <= 314 code lines.
+// Budget: <= 316 code lines (314 -> 316: the deeper classics — a chorus's voices and ensemble, a phaser's stages, a delay's tone).
 
 const TAU = 2 * Math.PI;
 const LOOK = 1 << 15; // history per channel: 0.68 s at 48 kHz (chorus/flanger read ~30 ms back)
@@ -112,9 +112,9 @@ class SynthlabFx extends AudioWorkletProcessor {
     if (u.kind === "delay") {
       const pp = u.ping_pong, dl = nSamples(pp ? u.time * 2 : u.time, sr), dr = nSamples(pp ? u.time * 2 : u.time * 1.02, sr);
       const keep = old.L?.d === dl && old.R?.d === dr && !!old.off === pp;
-      Object.assign(s, keep ? { L: old.L, R: old.R, off: old.off, fl: old.fl, fr: old.fr } : {
-        L: line(dl), R: line(dr), off: pp ? line(nSamples(u.time, sr)) : null,
-        fl: rbj("lowpass", 4000, 0.707, sr), fr: rbj("lowpass", 4000, 0.707, sr) });
+      Object.assign(s, keep ? { L: old.L, R: old.R, off: old.off } : { L: line(dl), R: line(dr), off: pp ? line(nSamples(u.time, sr)) : null });
+      const tone = keep && old.u?.damping === u.damping; // its damping (the echoes' tone): the lowpasses ring on while it stands
+      s.fl = tone ? old.fl : rbj("lowpass", u.damping, 0.707, sr); s.fr = tone ? old.fr : rbj("lowpass", u.damping, 0.707, sr);
       s.tail = ring(Math.max(dl, dr), u.feedback) + (pp ? nSamples(u.time, sr) : 0) + 1024;
     } else if (u.kind === "comb") {
       const d = Math.max(1, Math.round(sr / Math.max(u.tune, 1e-6)));
@@ -124,10 +124,10 @@ class SynthlabFx extends AudioWorkletProcessor {
       const d = nSamples(u.base * 1e-3, sr);
       Object.assign(s, { hL: old.hL || new Hist(), hR: old.hR || new Hist(),
         cL: old.cL?.d === d ? old.cL : line(d), cR: old.cR?.d === d ? old.cR : line(d) });
-      s.tail = (u.kind === "flanger" ? ring(d, u.feedback) : 0) + nSamples((u.base * 1.1 + u.depth) * 1e-3, sr) + 2;
+      s.tail = (u.kind === "flanger" ? ring(d, u.feedback) : 0) + nSamples((u.base * 1.1 + u.depth + (u.ensemble || 0) * (u.ens_ms || 0)) * 1e-3, sr) + 2;
     } else if (u.kind === "phaser") {
-      s.ap = old.ap || new Float64Array(24); // 6 stages x 2 channels, one DF2T state each
-      s.tail = 8192; // six allpasses whose lowest pole (300 Hz) falls to QUIET in ~400 samples each
+      s.ap = (old.u?.stages === u.stages && old.ap) || new Float64Array(24); // up to 12 stages x 2 channels, one DF2T state each
+      s.tail = Math.ceil(8192 * u.stages / 6); // allpasses whose lowest pole (300 Hz) falls to QUIET in ~400 samples each
     } else if (u.kind === "bitcrush") {
       s.hold = old.hold || [0, 0]; s.tail = Math.max(1, Math.trunc(u.downsample));
     } else if (u.kind === "gate") {
@@ -308,20 +308,27 @@ class SynthlabFx extends AudioWorkletProcessor {
     };
   }
 
-  // effects._chorus: three voices a third of a cycle apart per channel;
-  // the right channel's base is 1.1x and its rate 1.07x, 1.1 rad on
+  // effects._chorus: `voices` voices spread over a cycle per channel; the
+  // right channel's base is 1.1x and its rate 1.07x, 1.1 rad on; with an
+  // ensemble, a fast vibrato (ens_hz, ensemble x ens_ms) on each, at twice its phase
   chorus(s, L, R, N) {
-    const u = s.u, sr = sampleRate, ms = sr * 1e-3;
+    const u = s.u, sr = sampleRate, ms = sr * 1e-3, V = u.voices, E = u.ensemble > 0 ? u.ens_ms * u.ensemble : 0;
     for (let i = 0; i < N; i++) {
       s.hL.push(L[i]); s.hR.push(R[i]);
       const t = (this.n + i) / sr;
       let a = 0, b = 0;
-      for (let v = 0; v < 3; v++) {
-        const ph = TAU * v / 3;
-        a += s.hL.at((u.base + u.depth * Math.sin(TAU * u.rate * t + ph)) * ms);
-        b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * u.rate * 1.07 * t + ph + 1.1)) * ms);
+      for (let v = 0; v < V; v++) {
+        const ph = TAU * v / V;
+        if (E) {
+          a += s.hL.at((u.base + u.depth * Math.sin(TAU * u.rate * t + ph) + E * Math.sin(TAU * u.ens_hz * t + 2 * ph)) * ms);
+          const p2 = ph + 1.1;
+          b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * (u.rate * 1.07) * t + p2) + E * Math.sin(TAU * u.ens_hz * t + 2 * p2)) * ms);
+        } else {
+          a += s.hL.at((u.base + u.depth * Math.sin(TAU * u.rate * t + ph)) * ms);
+          b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * u.rate * 1.07 * t + ph + 1.1)) * ms);
+        }
       }
-      L[i] = L[i] * (1 - u.mix) + (a / 3) * u.mix; R[i] = R[i] * (1 - u.mix) + (b / 3) * u.mix;
+      L[i] = L[i] * (1 - u.mix) + (a / V) * u.mix; R[i] = R[i] * (1 - u.mix) + (b / V) * u.mix;
     }
   }
 
@@ -338,7 +345,7 @@ class SynthlabFx extends AudioWorkletProcessor {
     }
   }
 
-  // effects._phaser: six first-order allpasses whose centre is sampled
+  // effects._phaser: `stages` first-order allpasses whose centre is sampled
   // every 64 samples (effects._allpass_sweep), right channel in quadrature
   phaser(s, L, R, N) {
     const u = s.u, sr = sampleRate;
@@ -352,9 +359,9 @@ class SynthlabFx extends AudioWorkletProcessor {
         gl = s.gl = g(mid + span * Math.sin(TAU * u.rate * t)); gr = s.gr = g(mid + span * Math.sin(TAU * u.rate * t + Math.PI / 2));
       }
       let a = L[i], b = R[i];
-      for (let j = 0; j < 6; j++) { // y = g x + z; z = x - g y (lfilter's DF2T)
+      for (let j = 0; j < u.stages; j++) { // y = g x + z; z = x - g y (lfilter's DF2T)
         let y = gl * a + st[j]; st[j] = a - gl * y; a = y;
-        y = gr * b + st[6 + j]; st[6 + j] = b - gr * y; b = y;
+        y = gr * b + st[12 + j]; st[12 + j] = b - gr * y; b = y;
       }
       L[i] = L[i] * (1 - u.mix) + 0.5 * (L[i] + a) * u.mix; R[i] = R[i] * (1 - u.mix) + 0.5 * (R[i] + b) * u.mix;
     }

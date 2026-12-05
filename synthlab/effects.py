@@ -636,11 +636,44 @@ def _mod_delay_numpy(
     return np.interp(idx, np.arange(n), src)
 
 
-def _chorus(x, rate=0.6, depth=3.0, base=18.0, mix=0.45, voices=3, sr=SR):
+# the chorus's ensemble: a second, fast vibrato on every voice (the string
+# machine's shimmer), ENSEMBLE_MS x the amount deep at ENSEMBLE_HZ, its
+# phase twice the voice's
+ENSEMBLE_HZ = 6.3
+ENSEMBLE_MS = 0.5
+
+
+def _ensemble_read(mono, base_ms, depth_ms, rate, sr, phase, amount):
+    """`_mod_delay_numpy` with the ensemble's fast vibrato added to the
+    delay: never ahead of now, linear interpolation (fx-worklet.js's
+    chorus reads the same numbers in the same order)."""
+    n = len(mono)
+    t = time_axis(n, sr)
+    d = (
+        (
+            base_ms
+            + depth_ms * np.sin(2 * np.pi * rate * t + phase)
+            + ENSEMBLE_MS * amount * np.sin(2 * np.pi * ENSEMBLE_HZ * t + 2 * phase)
+        )
+        * 1e-3
+        * sr
+    )
+    idx = np.clip(np.arange(n) - np.maximum(d, 0.0), 0, n - 1)
+    return np.interp(idx, np.arange(n), mono)
+
+
+def _chorus(x, rate=0.6, depth=3.0, base=18.0, mix=0.45, voices=3, ensemble=0.0, sr=SR):
     st = to_stereo(x)
     out = np.zeros_like(st)
+    voices = max(1, int(voices))
     for v in range(voices):
         ph = 2 * np.pi * v / voices
+        if ensemble > 0:  # (0: the plain chorus, sample for sample)
+            out[:, 0] += _ensemble_read(st[:, 0], base, depth, rate, sr, ph, ensemble)
+            out[:, 1] += _ensemble_read(
+                st[:, 1], base * 1.1, depth, rate * 1.07, sr, ph + 1.1, ensemble
+            )
+            continue
         out[:, 0] += _mod_delay(st[:, 0], base, depth, rate, sr, ph)
         out[:, 1] += _mod_delay(st[:, 1], base * 1.1, depth, rate * 1.07, sr, ph + 1.1)
     out /= voices
@@ -657,8 +690,16 @@ def _flanger(x, rate=0.25, depth=2.5, base=3.0, feedback=0.5, mix=0.5, sr=SR):
     return res if is_stereo(x) else res.mean(axis=1)
 
 
-def chorus(rate=0.6, depth=3.0, base=18.0, mix=0.45, voices=3):
-    return partial(_chorus, rate=rate, depth=depth, base=base, mix=mix, voices=voices)
+def chorus(rate=0.6, depth=3.0, base=18.0, mix=0.45, voices=3, ensemble=0.0):
+    return partial(
+        _chorus,
+        rate=rate,
+        depth=depth,
+        base=base,
+        mix=mix,
+        voices=voices,
+        ensemble=ensemble,
+    )
 
 
 def flanger(rate=0.25, depth=2.5, base=3.0, feedback=0.5, mix=0.5):
