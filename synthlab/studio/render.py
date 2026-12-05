@@ -1018,22 +1018,27 @@ def live_render():
     return live()
 
 
-_INFLIGHT: dict[str, threading.Lock] = {}
+# key -> [its lock, how many hold it or wait on it]: the entry goes when the
+# last of them leaves — dropped as its first holder left, a newcomer took a
+# fresh lock and ran beside the one still waiting on the old
+_INFLIGHT: dict[str, list] = {}
 _INFLIGHT_GUARD = threading.Lock()
 
 
 @contextmanager
 def _one_at_a_time(key: str):
-    """Hold `key`'s lock: whoever comes for the same key meanwhile waits.
-    The lock is dropped from the table as its holder leaves; a waiter that
-    already has it goes next, and finds the cache filled."""
+    """Hold `key`'s lock: whoever comes for the same key meanwhile waits,
+    goes next, and finds the cache filled."""
     with _INFLIGHT_GUARD:
-        lock = _INFLIGHT.setdefault(key, threading.Lock())
-    with lock:
-        try:
+        entry = _INFLIGHT.setdefault(key, [threading.Lock(), 0])
+        entry[1] += 1
+    try:
+        with entry[0]:
             yield
-        finally:
-            with _INFLIGHT_GUARD:
+    finally:
+        with _INFLIGHT_GUARD:
+            entry[1] -= 1
+            if not entry[1]:
                 _INFLIGHT.pop(key, None)
 
 

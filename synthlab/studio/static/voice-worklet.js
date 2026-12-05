@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1359 code lines.
+// Budget: <= 1363 code lines.
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -651,20 +651,26 @@ class SynthlabVoice extends AudioWorkletProcessor {
     if (!(lvl > 0) || m <= 0) return;
     const f = 200 * Math.pow(2, 4 * clamp01(+T.rel_noise_tone || 0)), w = 2 * Math.PI * Math.min(f, 0.45 * sr) / sr;
     const al = Math.sin(w) / (2 * 1.2), a0 = 1 + al;
-    (this.bursts ??= []).push({ i: 0, m, lvl, t: 0.015 * sr, seed: crc32("release:" + midiOf(v.mf ?? v.target)),
+    (this.bursts ??= []).push({ i: 0, m, lvl, e: 1, d: Math.exp(-1 / (0.015 * sr)), seed: crc32("release:" + midiOf(v.mf ?? v.target)),
       b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 });
   }
 
+  // no allocation on the audio thread: the envelope multiplied down (exp(-i / tau)
+  // to rounding), the finished bursts dropped in place
   mixBursts(L, R, N) {
-    for (const b of this.bursts) {
-      for (let j = 0; j < N && b.i < b.m; j++, b.i++) { // direct form I, feel.py's loop
+    const B = this.bursts;
+    let keep = 0;
+    for (const b of B) {
+      for (let j = 0; j < N && b.i < b.m; j++, b.i++) { // direct form I, the band-pass feel.py runs
         const x = 2 * driftU(b.seed, b.i) - 1, y = b.b0 * x + b.b2 * b.x2 - b.a1 * b.y1 - b.a2 * b.y2;
         b.x2 = b.x1; b.x1 = x; b.y2 = b.y1; b.y1 = y;
-        const o = y * Math.exp(-b.i / b.t) * b.lvl;
+        const o = y * b.e * b.lvl;
+        b.e *= b.d;
         L[j] += o; if (R) R[j] += o;
       }
+      if (b.i < b.m) B[keep++] = b;
     }
-    this.bursts = this.bursts.filter((b) => b.i < b.m);
+    B.length = keep;
   }
 
   env(t, a, d, s, curve, from = 0) {
@@ -1149,16 +1155,16 @@ class SynthlabVoice extends AudioWorkletProcessor {
       fmt: !!this.tab && (C.formant_amount > 0 || P.formant_amount > 0) };
     const T = this.T, U = Math.max(1, Math.min(MAXU, Math.round(T.unison) || 1));
     // per-block constants: unison detune factors and equal-power pan (fx.pan)
-    const det = [], pl = [], pr = [];
+    const det = (this.det ??= new Float64Array(MAXU)), pl = (this.pl ??= new Float64Array(MAXU)), pr = (this.pr ??= new Float64Array(MAXU));
     // a sounding sampler or grain cloud makes the engine's raw stereo: fx.pan's stereo law, x sqrt 2
     const g1 = T.osc1 === "granular", g2 = !!T.osc2 && T.osc2 === "granular";
     const m = T.osc1 === "sampler" || g1 || g2 ? this.smpNow() : null;
     const smp = m && (T.osc1 === "sampler" || globalThis.synthlabGrains.sounds(m, T)) ? m : null, g = smp ? Math.SQRT2 : 1;
     for (let u = 0; u < U; u++) {
       const off = U === 1 ? 0 : (u - (U - 1) / 2) / ((U - 1) / 2);
-      det.push(Math.pow(2, off * T.unison_detune / 1200));
+      det[u] = Math.pow(2, off * T.unison_detune / 1200);
       const ang = (Math.min(1, Math.max(-1, off * T.unison_spread)) + 1) * Math.PI / 4;
-      pl.push(Math.cos(ang) / Math.sqrt(U) * g); pr.push(Math.sin(ang) / Math.sqrt(U) * g);
+      pl[u] = Math.cos(ang) / Math.sqrt(U) * g; pr[u] = Math.sin(ang) / Math.sqrt(U) * g;
     }
     // smp2: a two-channel sample, whose sides differ even at unison 1
     const smp2 = !!smp?.stereo, ft = T.filter_type || "ladder";
@@ -1179,7 +1185,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     const w = this.wasm, has2 = !!T.osc2, sh1 = SHAPES[T.osc1], sh2 = has2 ? SHAPES[T.osc2] : 0;
     const sh3 = k.o3 ? SHAPES[T.osc3] : 0;
     if (w) { // the module's per-render inputs: unison detune/pan, the stack's shapes and switches
-      w.K.set(det, 8); w.K.set(pl, 16); w.K.set(pr, 24); w.stale = true;
+      w.K.set(det.subarray(0, U), 8); w.K.set(pl.subarray(0, U), 16); w.K.set(pr.subarray(0, U), 24); w.stale = true;
       const tb = this.tab, col = T.noise_color, sr = S.ring_mod, sf = S.fm_amount;
       w.shapes = !!sh1 && sh2 !== undefined && sh3 !== undefined; w.sh1 = sh1; w.sh2 = sh2; w.sh3 = sh3;
       w.nk = !tb ? 0 : col === "pink" ? 1 : col === "brown" ? 2 : 0;

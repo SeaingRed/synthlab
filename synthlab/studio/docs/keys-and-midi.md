@@ -942,9 +942,13 @@ Shift (piano.js) or CC 64 (midi.js; a port let go lets its pedal up),
 either holding it — the live voices (livefx.js's `masterIn`, its `tap`)
 feed a ConvolverNode on 88 strings' decaying partials (built once per
 context, unit energy, 1.6 s) into the key bus, at `pedal_res` x 0.6:
-rising in 30 ms on pedal down, falling in 250 ms on pedal up. The amount
-is read from the edited sound at pedal down (a sound changed under a held
-pedal falls at pedal up). A sound at 0 builds nothing. Native nodes, no
+rising in 30 ms on pedal down, falling in 250 ms on pedal up. livefx.js
+calls `S.pedalResSync(p)` on every stack: the send is wired again past a
+rebuilt chain (`chain()` cuts `masterIn`'s every output), follows the new
+sound's amount under a held pedal (one at 0 falls as at pedal up), and a
+resonant sound's impulse is built while the page is idle
+(`requestIdleCallback`), so the first pedal down never waits ~65 ms on
+it. A sound at 0 builds nothing. Native nodes, no
 worklet; the engine ignores the field — a loop has no pedal, and a take
 keeps the pedal as longer notes.
 
