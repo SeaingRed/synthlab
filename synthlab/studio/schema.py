@@ -1381,14 +1381,15 @@ def nodes() -> SimpleNamespace:
     )
 
     def default_macro(i: int) -> dict:
-        return {
-            "name": f"Macro {i + 1}",
-            "value": 0.0,
-            "owner": "",
-            "slot": 0,
-            "sound": "",
-            "targets": [],
-        }
+        return {"name": f"Macro {i + 1}", "value": 0.0, "targets": []}
+
+    def _sound_only(out: dict, raw: dict) -> dict:
+        # a sound's stamp is absent while unset: a session saved before
+        # sound macros conforms to the same bytes (`m.get("owner", "")`)
+        for k, unset in (("owner", ""), ("slot", 0), ("sound", "")):
+            if out.get(k) == unset:
+                out.pop(k, None)
+        return out
 
     def name_macros(out: list) -> list:
         for i, m in enumerate(out):
@@ -1442,7 +1443,8 @@ def nodes() -> SimpleNamespace:
             "slot": Num(0, 15, 0, integer=True),
             "sound": Str(max_len=80),
             "targets": ListOf(macro_target, max_len=3),
-        }
+        },
+        post=_sound_only,
     )
     # a sound's macros and variants as a format-2 preset (and a recipe)
     # carries them: knobs at the centre when loaded, a variant the knob

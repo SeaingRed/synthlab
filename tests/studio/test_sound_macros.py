@@ -87,7 +87,7 @@ def test_an_old_session_macro_conforms_unchanged():
     old = {"name": "Open", "value": 0.4, "targets": [{"param": "cutoff", "amt": 1.0}]}
     out = schema.conform([old], schema.nodes().MACROS)[0]
     assert out["targets"] == old["targets"]
-    assert out["owner"] == "" and out["value"] == 0.4
+    assert "owner" not in out and out["value"] == 0.4  # absent while unset
 
 
 def test_a_sound_macro_round_trips_the_schema():
