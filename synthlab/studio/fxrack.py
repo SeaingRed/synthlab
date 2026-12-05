@@ -2091,7 +2091,7 @@ CHAIN_PRESETS: dict[str, dict] = {
                     "tone": 0.45,
                     "drive": 0.3,
                     "mix": 0.25,
-                    "sync": 0.0,
+                    "sync": 3.0,
                 },
             },
         ],

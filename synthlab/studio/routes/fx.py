@@ -134,7 +134,8 @@ def fx_add(request: Request, form: StrForm, svc: Svc) -> Response:
 @router.post("/fragment/fx/chain")
 def fx_chain(request: Request, form: StrForm, svc: Svc) -> Response:
     """The rack's "+ add chain…": a whole chain preset (`fxrack.CHAIN_PRESETS`) onto
-    the end of a scope's chain, as ordinary editable units — all of it or,
+    the end of a scope's chain — a keys chain before its room
+    (`chain_place`) — as ordinary editable units — all of it or,
     when the rack hasn't room, none of it (half a Phone Mic is no phone)."""
     s: StudioState = svc.state
     chain = s.fx_chain(form.get("scope", ""))
@@ -153,10 +154,17 @@ def fx_chain(request: Request, form: StrForm, svc: Svc) -> Response:
     knobs = s.knob_targets()
     chain[first:first] = units
     chain[:] = clean_chain(chain)
-    if scope == "layer" and first < len(before):
-        # the sound's knobs follow their units past the ones put in
-        soundmacros.shift_fx(s, first, len(units))
-    s.push_fx_undo(scope, before, knobs=knobs)
+    shifted = (
+        # the sound's knobs follow their units past the ones put in — not
+        # while a Song track's sound is edited: the layer rack is that
+        # track's then, and the knobs the loop's
+        scope == "layer"
+        and s.song_edit_track is None
+        and first < len(before)
+        and soundmacros.shift_fx(s, first, len(units))
+    )
+    # the step gives the knobs' targets back only when it moved them
+    s.push_fx_undo(scope, before, knobs=knobs if shifted else None)
     # the first unit the preset added
     focus = _first_control(scope, chain, first)
     return _fx_response(svc, request, focus)

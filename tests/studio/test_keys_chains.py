@@ -144,3 +144,41 @@ def test_the_master_takes_it_before_its_space_and_no_knob_moves(client):
     _chain(client, "suitcase", scope="master")
     assert [u["kind"] for u in s.fx_master][:3] == ["eq", "tremolo", "phaser"]
     assert _fx_targets(client) == [[], [2], [], [1]]
+
+
+# --- the knobs that move are the ones on this rack ------------------------------
+
+
+def test_another_slots_knobs_stay_put(client):
+    from synthlab.synth import Patch
+
+    s = client.app.state.studio
+    s.add_layer(Patch(name="Other"), [{"kind": "reverb", "params": {}}], select=True)
+    assert s.active_layer != 0
+    _chain(client, "suitcase")
+    assert [u["kind"] for u in _rack(client)][:2] == ["tremolo", "phaser"]
+    # Tine EP's knobs, on slot 1, still point into its own rack
+    assert _fx_targets(client) == [[], [2], [], [1]]
+
+
+def test_a_track_edit_moves_no_knob_of_the_loops_sound(client):
+    s = client.app.state.studio
+    s.song_edit_track = "t1"  # the layer rack is that track's while it is edited
+    _chain(client, "suitcase")
+    assert _fx_targets(client) == [[], [2], [], [1]]
+
+
+def test_undoing_a_chain_keeps_a_later_assignment(client):
+    s = client.app.state.studio
+    client.post("/fragment/recipe/load", data={"name": "Reed EP"}, headers=HX)
+    assert s.macros[3].get("owner", "") == ""  # three knobs: slot 4 is yours
+    _chain(client, "washy", scope="master")
+    s.macros[3]["targets"] = [{"param": "cutoff", "amt": 1.0}]  # assigned after
+    client.post("/fragment/undo", headers=HX)
+    assert s.macros[3]["targets"] == [{"param": "cutoff", "amt": 1.0}]
+
+
+def test_the_echoes_sit_on_the_beat():
+    for name in ("tine_echo", "ambient_keys"):
+        echo = next(u for u in CHAIN_PRESETS[name]["units"] if u["kind"] in SPACE_KINDS)
+        assert echo["params"]["sync"] == 3.0, name  # dotted 1/8 at any tempo

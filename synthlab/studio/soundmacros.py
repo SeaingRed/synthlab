@@ -139,14 +139,21 @@ def apply_variant(s, values: list[float]) -> tuple[list[str], bool]:
     return moved, rack
 
 
-def shift_fx(s, at: int, n: int) -> None:
-    """`n` units went into the edited layer's rack at `at`: every FX target
-    at or past it moves along with its unit (a keys chain put in before
-    the room — Room still turns the room)."""
+def shift_fx(s, at: int, n: int) -> bool:
+    """`n` units went into the edited layer's rack at `at`: the FX targets
+    of the knobs on that rack (a sound's, `live`: its slot, its sound) at
+    or past it move along with their units — a keys chain put in before
+    the room, and Room still turns the room. Another slot's knobs point
+    into another rack and stay. Whether any target moved."""
+    moved = False
     for m in s.macros:
+        if m.get("owner", "") != "sound" or not live(m, s):
+            continue
         for t in m.get("targets") or []:
             if "fx" in t and t["fx"] >= at:
                 t["fx"] += n
+                moved = True
+    return moved
 
 
 def target_label(t: dict, chain: list[dict] | None) -> str:
