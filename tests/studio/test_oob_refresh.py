@@ -266,6 +266,13 @@ def _song(client) -> None:
     use_song(client)
 
 
+def _song_looper(client) -> None:
+    """The fixture song and a 1-bar loop in the clip store (at the fixture's
+    tempo, its length is the take's: the looper's slot A)."""
+    use_song(client)
+    save_clip(_st(client).data_dir, "slot a", np.full((22050, 2), 0.2))
+
+
 def _song_loop_kit(client) -> None:
     """The fixture song, and a loop whose kit (Trance's voices) is not its
     drums track's: → Song's kit offer has something to do."""
@@ -2043,6 +2050,19 @@ CASES: list[Case] = [
             "bars": "4",
         },
         _song,
+    ),
+    # the looper's set kept: slot A over two bars
+    C(
+        "/looper/song",
+        "song",
+        {
+            "log": '[{"bar": 0, "slot": "A", "op": "play", "v": 1}]',
+            "slots": '{"A": {"clip": "slot a", "bars": 1}}',
+            "bars": "2",
+            "bpm": "120",
+            "meter": "4/4",
+        },
+        _song_looper,
     ),
     # --- Voice ---
     C(

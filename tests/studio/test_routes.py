@@ -602,6 +602,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/loop/song"),
     (["POST"], "/loop/star"),
     (["POST"], "/loop/tag"),
+    # the live looper (routes/looper.py): its set becomes sections
+    (["POST"], "/looper/song"),
     (["POST"], "/project/import"),
     # song creation: a style's
     # whole song / the loop arranged / one part by its generator / the

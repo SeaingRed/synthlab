@@ -311,8 +311,8 @@ def test_track_caps_are_refused(client):
         post(client, "/song/track/add", {"kind": "synth"}),
         f"{limits.MAX_SYNTH_TRACKS} synth",
     )
-    assert (limits.MAX_SYNTH_TRACKS, limits.MAX_AUDIO_TRACKS) == (8, 3)
-    assert limits.MAX_TRACKS == 12
+    assert (limits.MAX_SYNTH_TRACKS, limits.MAX_AUDIO_TRACKS) == (8, 12)
+    assert limits.MAX_TRACKS == 21
     refused(post(client, "/song/track/add", {"kind": "kazoo"}), "kind")
 
 

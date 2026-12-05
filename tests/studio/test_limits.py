@@ -87,8 +87,8 @@ def test_the_song_creation_limits():
     """The roots, tempo and lengths a song may have."""
     from synthlab.studio.state import ROOTS, StudioState
 
-    assert (limits.MAX_TRACKS, limits.MAX_SYNTH_TRACKS) == (12, 8)
-    assert (limits.MAX_AUDIO_TRACKS, limits.MAX_DRUM_TRACKS) == (3, 1)
+    assert (limits.MAX_TRACKS, limits.MAX_SYNTH_TRACKS) == (21, 8)
+    assert (limits.MAX_AUDIO_TRACKS, limits.MAX_DRUM_TRACKS) == (12, 1)
     assert limits.MAX_TRACKS == (
         limits.MAX_SYNTH_TRACKS + limits.MAX_AUDIO_TRACKS + limits.MAX_DRUM_TRACKS
     )

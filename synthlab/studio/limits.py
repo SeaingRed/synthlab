@@ -234,10 +234,13 @@ MAX_SECTIONS = 32
 # A trance arrangement wants a kick bus, a sub, a
 # mid bass, a pad, a pluck, a lead, a gated pad and an FX lane: 8 synths at
 # 420 s cost what 5 at 480 s do (measured: 7.3 s cold, 1.23 GB).
-MAX_TRACKS = 12  # = the three per-kind caps below
+# Audio tracks are cheap (a take is a clip read, no render): twelve, so a
+# live looper set's twelve lanes (studio/looperset.py, A-L) fit beside the
+# song's own.
+MAX_TRACKS = 21  # = the three per-kind caps below
 MAX_DRUM_TRACKS = 1
 MAX_SYNTH_TRACKS = 8
-MAX_AUDIO_TRACKS = 3
+MAX_AUDIO_TRACKS = 12
 MAX_SECTION_BARS = 64
 MAX_SECTION_REPEATS = 16
 MAX_PATTERNS = 128  # the shared pattern pool
