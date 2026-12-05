@@ -2124,6 +2124,8 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
 .lib-card > .lib-acts { align-self: end; justify-self: end; z-index: 1; padding: 0 var(--s2) var(--s15) 0; }
 .lib-card > .lib-detail, .lib-acts i { display: none; }
 .lib-acts { display: flex; align-items: center; gap: 2px; }
+/* a sound's variants beside Use: ▶ hears one, its name loads it turned there */
+.lib-vars { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: var(--s1); }
 /* a shipped sound's ★ (fragments/sound_star.html): dim until it is one */
 .lib-star { color: var(--text-faint); }
 .lib-star[aria-pressed="true"] { color: var(--accent-text); }
@@ -7680,3 +7682,8 @@ html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
 .rowlabel.lock-field { appearance: none; border: 0; padding: 0 2px; max-width: 100%; background: none;
   font: inherit; font-size: var(--fs-xs); color: var(--accent-text); cursor: pointer;
   text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+
+/* the Sounds dock's variant chips (fragments/sound_variants.html): the loaded sound's knob positions */
+.sound-variants { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.sound-variants:empty { display: none; }
+.sound-variants .sv-head { color: var(--text-dim); }

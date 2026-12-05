@@ -681,6 +681,15 @@ def _ctx_sound(svc: StudioService, request: Request, view: str) -> dict:
     return svc.sound_context()
 
 
+def _ctx_variants(svc: StudioService, request: Request, view: str) -> dict:
+    return svc.variant_context()
+
+
+def _w_variants(svc: StudioService, view: str) -> str:
+    # the chips: the loaded sound's variant names while its knobs are live
+    return _sig(svc.variant_context())
+
+
 def _ctx_layers(svc: StudioService, request: Request, view: str) -> dict:
     return svc.layer_context()
 
@@ -789,6 +798,14 @@ REGIONS: dict[str, Region] = {
         _w_sound_id,
         _ctx_sound,
         inside="sound-bar",
+    ),
+    # the dock's variant chips: the loaded sound's named knob positions
+    "sound-variants": Region(
+        "fragments/sound_variants.html",
+        frozenset(),
+        _EDITOR,
+        _w_variants,
+        _ctx_variants,
     ),
     # the layer strip: what each slot is and plays, and whether ▶ hears it
     "layer-strip": Region(

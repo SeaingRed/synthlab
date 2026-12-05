@@ -3,6 +3,8 @@ Synths) — the generated families and the genre recipes (`recipes.py`)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from fastapi import Request, Response
 
 from .. import sounds
@@ -23,18 +25,29 @@ def library_load(request: Request, form: RawForm, svc: Svc) -> Response:
 @router.post("/fragment/recipe/load")
 def recipe_load(request: Request, form: RawForm, svc: Svc) -> Response:
     """Use a genre recipe from the Recipes shelf: its patch, FX, curves and
-    (when it has them) layers, landing on Synths like any shelf sound."""
+    (when it has them) layers, landing on Synths like any shelf sound;
+    `variant`, one of its named knob positions, loads it turned there."""
     sound = sounds.find(svc, "recipes", str(form.get("name", "")))
     if sound is None:
         return svc.toast("Recipe not found.")
-    return svc.adopt(request, sound, str(form.get("as", "")))
+    return svc.adopt(
+        request, sound, str(form.get("as", "")), str(form.get("variant", ""))
+    )
 
 
 @router.get("/recipe/{name}/audition.wav")
-def recipe_audition(name: str, svc: Svc, mix: bool = False) -> Response:
+def recipe_audition(
+    name: str, svc: Svc, mix: bool = False, variant: str = ""
+) -> Response:
     """On its own by default (its own FX and layers); `?mix=1` = exactly
-    what Use lands on Synths."""
+    what Use lands on Synths; `?variant=` the sound at those knob positions
+    (copies: the session is untouched)."""
     sound = sounds.find(svc, "recipes", name)
+    if sound is not None and variant:
+        turned = svc.variant_of(sound, variant)
+        if turned is None:
+            return Response(status_code=404)
+        sound = replace(sound, patch=turned[0], chain=turned[1])
     return svc.audition(sound, mix=mix) if sound else Response(status_code=404)
 
 

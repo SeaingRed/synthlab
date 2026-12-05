@@ -202,7 +202,12 @@ class Presets:
         self.load_sound(*loaded, label=name)
 
     def load_sound(
-        self, patch: Patch, chain: dict | None = None, *, label: str = ""
+        self,
+        patch: Patch,
+        chain: dict | None = None,
+        *,
+        label: str = "",
+        knobs: list[float] | None = None,
     ) -> None:
         """Put a picked sound live — the one load every browse surface
         shares (`sounds.py`; `StudioService.adopt`): the outgoing patch goes
@@ -217,7 +222,11 @@ class Presets:
         are exactly the ones the last Sound brought (`sound_fx`): those
         belong to that sound, and left behind they quietly reshaped every
         load after it (a card's 170 Hz highpass gutted each bass picked
-        next). They go, and "before last load" brings them back."""
+        next). They go, and "before last load" brings them back.
+
+        `knobs`: where the sound's own macros start (a variant: the patch
+        and FX are already turned to them, `soundmacros.turned`); the
+        centre when not given."""
         lingers = self._sound_lingers() if chain is None else {}
         self.sound_brought = None
         self.stash_prev()
@@ -294,7 +303,9 @@ class Presets:
         # the sound's own knobs, centred on it — or, a sound with none, the
         # last sound's taken away (yours stay)
         if chain is not None and chain.get("macros"):
-            self.set_sound_macros(chain["macros"], variants=chain.get("variants"))
+            self.set_sound_macros(
+                chain["macros"], knobs, variants=chain.get("variants")
+            )
         else:
             self.clear_sound_macros()
         self.mark_baseline("sound", label)
@@ -384,6 +395,7 @@ class Presets:
         how: str = "",
         label: str = "",
         select: bool = True,
+        knobs: list[float] | None = None,
     ) -> bool:
         """`load_sound`, told what the sound replaces (`LOAD_AS`) — with
         two layers, a load that is not told would silently swap the one
@@ -400,12 +412,18 @@ class Presets:
         if how == "layer" and chain is not None:
             chain = {**chain, "layers": None}
         if how == "whole" and (chain is None or chain["layers"] is None):
-            self._load_alone(patch, chain, label)
+            self._load_alone(patch, chain, label, knobs)
             return True
-        self.load_sound(patch, chain, label=label)
+        self.load_sound(patch, chain, label=label, knobs=knobs)
         return True
 
-    def _load_alone(self, patch: Patch, chain: dict | None, label: str) -> None:
+    def _load_alone(
+        self,
+        patch: Patch,
+        chain: dict | None,
+        label: str,
+        knobs: list[float] | None = None,
+    ) -> None:
         """ "The whole sound" for a Sound that brings no layers: loaded as
         any load is, and the other lanes go with what they held — "before
         last load" brings the stack back. An edited follower first takes
@@ -413,7 +431,7 @@ class Presets:
         stack = self._stack_snapshot()
         if self.follows(self.active_layer):
             self.arrangement = self.lane_arrangement()
-        self.load_sound(patch, chain, label=label)
+        self.load_sound(patch, chain, label=label, knobs=knobs)
         for i in range(len(self.layers)):
             if i != self.active_layer:
                 self.layers[i] = _empty_layer()

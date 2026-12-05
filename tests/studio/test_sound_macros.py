@@ -5,6 +5,7 @@ the sound's own rack; variants are named knob positions."""
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import replace
 
@@ -387,3 +388,123 @@ def test_a_target_whose_unit_is_gone_says_so(client):
     s.layers[s.active_layer]["fx"][:] = []
     room = _macros_html(client).split('<div class="macro ')[2]
     assert "gone" in room
+
+
+# --- variants ----------------------------------------------------------------------
+
+PLAIN_DARK = [
+    {"name": "Dark", "values": [0.1, 0.5, 0.5, 0.5]},
+    {"name": "Plain", "values": [0.5, 0.5, 0.5, 0.5]},
+]
+
+
+@pytest.fixture
+def tine(monkeypatch):
+    """A recipe with macros and variants on the shelf (Task 6's recipes
+    are built the same way)."""
+    from synthlab.studio import recipes
+    from synthlab.studio.fxrack import clean_chain
+
+    p = Patch(name="Tine Test", cutoff=3200.0)
+    fx = clean_chain(copy.deepcopy(FX))
+    entry = {
+        "name": "Tine Test",
+        "tags": ["keys"],
+        "pitch": "C4",
+        "bpm": 120.0,
+        "how": "",
+        "patch": p.to_json(),
+        "layers": None,
+        "main_fx": fx,
+        "curves": {},
+        "macros": author(p, fx, SPEC),
+        "variants": PLAIN_DARK,
+    }
+    monkeypatch.setattr(recipes, "RECIPES", [*recipes.RECIPES, entry])
+    monkeypatch.setattr(recipes, "_BY_NAME", {**recipes._BY_NAME, entry["name"]: entry})
+    return entry
+
+
+def _use(client, name="Tine Test", variant=None):
+    data = {"name": name, **({"variant": variant} if variant is not None else {})}
+    return client.post("/fragment/recipe/load", data=data, headers=HX)
+
+
+def test_using_a_variant_loads_the_sound_with_its_knobs_turned(client, tine):
+    s = client.app.state.studio
+    assert _use(client, variant="Dark").status_code == 200
+    tone = tine["macros"][0]["targets"][0]
+    assert s.patch.cutoff == patch_value(tone, 0.1)
+    assert [m["value"] for m in s.macros[:2]] == [0.1, 0.5]
+    assert s.macros[0]["owner"] == "sound" and s.sound_variants == PLAIN_DARK
+    # the variant IS the sound picked: not "edited", Revert returns here
+    assert not s.is_dirty("sound")
+
+
+def test_a_variants_centred_knobs_leave_their_targets_bit_for_bit(client, tine):
+    from synthlab.studio.recipes import recipe_patch
+
+    s = client.app.state.studio
+    _use(client, variant="Plain")
+    assert s.patch == recipe_patch(tine)
+    assert _rack(client) == tine["main_fx"]
+    _use(client, variant="Dark")
+    assert replace(s.patch, cutoff=3200.0) == recipe_patch(tine)
+    assert _rack(client) == tine["main_fx"]
+
+
+def test_the_variant_route_turns_the_knobs_without_a_reload(client):
+    s = client.app.state.studio
+    _turn(client, 1, 1.0)  # Room all the way up by hand
+    r = client.post("/fragment/macro/variant", data={"name": "Dark"}, headers=HX)
+    assert r.status_code == 200
+    assert [m["value"] for m in s.macros[:2]] == [0.1, 0.5]
+    assert s.patch.cutoff == patch_value(s.macros[0]["targets"][0], 0.1)
+    # every knob of the sound goes where the variant says: Room back to the sound
+    assert _rack(client)[0]["params"]["mix"] == 0.2
+    assert 'id="macros"' in r.text and "hx-swap-oob" in r.text
+    # one undo step takes the whole variant back
+    client.post("/fragment/undo", headers=HX)
+    assert _rack(client)[0]["params"]["mix"] == pytest.approx(0.6)
+
+
+@pytest.mark.parametrize("name", ["", "nope", "x" * 500, "<script>"])
+def test_an_unknown_or_hostile_variant_is_refused(client, tine, name):
+    s = client.app.state.studio
+    before, knobs = s.patch, copy.deepcopy(s.macros)
+    r = client.post("/fragment/macro/variant", data={"name": name}, headers=HX)
+    assert r.status_code == 422
+    assert s.patch == before and s.macros == knobs
+    if name:
+        r = _use(client, variant=name)
+        assert "No such variant" in r.text
+        assert s.patch == before and s.macros == knobs
+
+
+def test_the_card_and_the_dock_offer_the_variants(client, tine):
+    html = client.get("/view/library").text
+    card = html.split('data-name="Tine Test"')[1].split("</article>")[0]
+    assert 'hx-post="/fragment/recipe/load"' in card
+    assert '"variant": "Dark"' in card
+    assert 'data-cmd="Use Tine Test · Dark"' in card
+    assert "/recipe/Tine%20Test/audition.wav?variant=Dark" in card
+    _use(client)
+    dock = client.get("/view/editor").text.split('id="sound-dock"')[1]
+    dock = dock.split("</aside>")[0]
+    assert 'hx-post="/fragment/macro/variant"' in dock and '"name": "Dark"' in dock
+    # another patch under the knobs: no chips
+    s = client.app.state.studio
+    s.patch = replace(s.patch, name="Something Else")
+    dock = client.get("/view/editor").text.split('id="sound-dock"')[1]
+    assert "/fragment/macro/variant" not in dock.split("</aside>")[0]
+
+
+def test_a_variant_auditions_without_touching_the_session(client, tine):
+    s = client.app.state.studio
+    before, knobs = s.patch, copy.deepcopy(s.macros)
+    dark = client.get("/recipe/Tine Test/audition.wav?variant=Dark")
+    plain = client.get("/recipe/Tine Test/audition.wav")
+    assert dark.status_code == 200 and dark.headers["content-type"] == "audio/wav"
+    assert dark.content != plain.content
+    assert s.patch == before and s.macros == knobs
+    assert client.get("/recipe/Tine Test/audition.wav?variant=nope").status_code == 404

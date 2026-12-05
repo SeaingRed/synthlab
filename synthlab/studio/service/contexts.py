@@ -325,7 +325,22 @@ class Contexts:
             }
             for m in s.macros
         ]
-        return {"macros": macros, "macro_choices": MACRO_CHOICES}
+        return {
+            "macros": macros,
+            "macro_choices": MACRO_CHOICES,
+            **self.variant_context(),
+        }
+
+    def variant_context(self) -> dict:
+        """The loaded sound's variants as the dock's chips (`variant_chips`,
+        names) — none while its knobs are not live — and whose they are."""
+        s = self.state
+        here = [m for m in s.macros if m.get("owner", "") == "sound"]
+        live = bool(here) and all(soundmacros.live(m, s) for m in here)
+        return {
+            "variant_chips": [v["name"] for v in s.sound_variants] if live else [],
+            "variant_sound": here[0].get("sound", "") if here else "",
+        }
 
     def sound_context(self) -> dict:
         """What the Synths identity line and chain bar draw: cheap, so

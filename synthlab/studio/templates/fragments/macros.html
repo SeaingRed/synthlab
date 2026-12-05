@@ -8,7 +8,7 @@
    an assigned macro shows its targets under the dial. A module of the
    Synths page (`synths.macros`): it moves anywhere there,
    and its assign form still finds it by id. #}
-<section id="macros" class="macro-rack panel module" data-module="synths.macros" aria-label="Macros">
+<section id="macros" class="macro-rack panel module" data-module="synths.macros" aria-label="Macros"{% if macros_oob is defined and macros_oob %} hx-swap-oob="outerHTML"{% endif %}>
   <h2 class="rack-title caps module-head" title="One knob moves up to three parameters — e.g. “Open” = cutoff + resonance + drive. Open “assign” under a macro to pick them.">Macros</h2>
   <div class="macro-row">
     {% for m in macros %}

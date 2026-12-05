@@ -22,9 +22,9 @@ from .fx import fx_rack_fragment
 router = studio_router()
 
 
-def macro_fragment(svc: StudioService) -> str:
+def macro_fragment(svc: StudioService, *, oob: bool = False) -> str:
     return svc.templates.get_template("fragments/macros.html").render(
-        **svc.macro_context()
+        **svc.macro_context(), macros_oob=oob
     )
 
 
@@ -37,6 +37,30 @@ def apply_macro(s: StudioState, index: int) -> list[str]:
     (`MACRO_PARAMS`): the pad refuses to write `pitch_bend` into the patch,
     and so does a macro."""
     return soundmacros.apply(s, index)[0]
+
+
+@router.post("/fragment/macro/variant")
+def fragment_macro_variant(request: Request, form: StrForm, svc: Svc) -> Response:
+    """A dock chip: the loaded sound's knobs to one of its variants, no
+    reload — every knob of the sound, so a target edited by hand goes back
+    to its knob's mapping. One undo step; the knobs, their target rows and
+    (when a unit moved) the rack come back OOB. 422 for a name the sound
+    has no variant by, or while its knobs are not live. (Declared before
+    `/fragment/macro/{index}`, whose path would take "variant".)"""
+    s: StudioState = svc.state
+    values = soundmacros.variant_values(s.sound_variants, str(form.get("name", "")))
+    if values is None or not any(
+        m.get("owner", "") == "sound" and soundmacros.live(m, s) for m in s.macros
+    ):
+        return svc.toast("No such variant.", status=422)
+    before, rack_before = s.patch_snapshot(), copy.deepcopy(s.fx_chain("layer"))
+    moved, rack = soundmacros.apply_variant(s, values)
+    s.push_undo_step(before, also_fx=("layer", rack_before))
+    s.save_soon()
+    extra = macro_fragment(svc, oob=True) + param_rows_oob(svc, moved)
+    if rack:
+        extra += fx_rack_fragment(svc, "editor", oob=True)
+    return svc.do_render(request, extra, view="editor")
 
 
 @router.post("/fragment/macro/{index}")

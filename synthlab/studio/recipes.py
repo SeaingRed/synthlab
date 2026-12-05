@@ -7267,6 +7267,8 @@ def recipe_chain(entry: dict) -> dict:
         "layers": entry["layers"] or [],
         "main_fx": entry["main_fx"],
         "curves": entry["curves"],
+        "macros": entry.get("macros") or [],
+        "variants": entry.get("variants") or [],
     }
     chain = schema.conform(copy.deepcopy(raw), schema.nodes().PRESET_V2)
     chain.pop("patch", None)
@@ -7283,6 +7285,8 @@ def preset_json(entry: dict) -> dict:
         "layers": entry["layers"] or [],
         "main_fx": entry["main_fx"],
         "curves": entry["curves"],
+        **({"macros": entry["macros"]} if entry.get("macros") else {}),
+        **({"variants": entry["variants"]} if entry.get("variants") else {}),
     }
 
 
@@ -7299,6 +7303,8 @@ def cards() -> list[dict]:
                 "how": e["how"],
                 "layered": bool(e["layers"]),
                 "fx": [u["kind"] for u in e["main_fx"]],
+                # the sound's named knob positions (chips beside Use)
+                "variants": [v["name"] for v in e.get("variants") or []],
                 "spectrum": m.get("spectrum", [0.0] * 24),
                 "centroid": m.get("centroid", 0),
                 "brightness": m.get("brightness", 0.0),
@@ -7495,6 +7501,7 @@ def core_cards() -> list[tuple[str, list[dict]]]:
                     "how": "",
                     "layered": False,
                     "fx": [],
+                    "variants": [],
                     "spectrum": m.get("spectrum", e.get("spectrum", [0.0] * 24)),
                     "centroid": m.get("centroid", 0),
                     "brightness": m.get("brightness", 0.0),
