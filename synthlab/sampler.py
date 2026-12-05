@@ -549,11 +549,13 @@ def round_robin(p) -> bool:
 class Strikes:
     """The round-robin index of each note of a phrase: how many times its
     key was struck before it in the same phrase (0, 1, 2, ...), counted
-    only for a `round_robin` patch (always 0 otherwise). The live voice
+    only for a `round_robin` patch or one with `strike_var` (feel.py:
+    its repeats vary) — always 0 otherwise. The live voice
     counts the same way, per key, from the moment its sound arrived."""
 
     def __init__(self, patch):
-        self.on = round_robin(patch)
+        # ... and a patch whose repeats vary (feel.py's strike variation)
+        self.on = round_robin(patch) or float(getattr(patch, "strike_var", 0)) > 0
         self.seen: dict = {}
 
     def __call__(self, pitch) -> int:

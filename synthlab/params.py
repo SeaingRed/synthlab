@@ -471,6 +471,7 @@ _GRAINING = uses_shape("granular")
 _GRAIN_WHY = "a granular setting: it plays a recording, not a bred sound"
 _SPECTRAL = uses_shape("spectral")
 _SPECTRAL_WHY = "a spectral setting: it plays a recording, not a bred sound"
+_FEEL_WHY = "the playing feel: how a sound answers the hand, set by hand"
 _WARP_WHY = "a hand-made phase warp: breeding never draws one"
 _OSC3_WHY = "a hand-made third oscillator: breeding never draws one"
 _VOICE_WHY = "how the keys and the loop play the sound, not the sound itself"
@@ -882,6 +883,19 @@ _ALL: list[Param] = [
             ("spectral_low", "lin", (0.0, spectral.LOW_MAX)),
             ("spectral_high", "log", spectral.HIGH),
             ("spectral_transient", "lin", (0.0, 1.0)),
+        )
+    ],
+    # the playing feel (synthlab/feel.py), appended as one run: a keys
+    # sound's response to how it is played, set by hand — new genes would
+    # re-draw every seeded litter
+    *[
+        _p(name, "lin", cap=(0.0, 1.0), live=live, nogene=_FEEL_WHY)
+        for name, live in (
+            ("vel_tone", _always),
+            ("vel_attack", _always),
+            ("strike_var", _always),
+            ("rel_noise", _always),
+            ("rel_noise_tone", lambda p: float(getattr(p, "rel_noise", 0.0)) > 0),
         )
     ],
 ]

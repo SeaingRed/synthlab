@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field, fields, replace
 
 import numpy as np
 
-from . import core
+from . import core, feel
 from . import effects as fx
 from ._native import kernel
 from .core import (
@@ -597,6 +597,14 @@ class Patch:
     spectral_low: float = 0.0  # partials of the root cut below (0: none)
     spectral_high: float = 512.0  # partials of the root kept up to (512: all)
     spectral_transient: float = 0.0  # 0..1: attacks kept sharp when stretched
+    # --- the playing feel (synthlab/feel.py): each a function of how hard
+    # the key was struck, which strike of it this is and the key; at 0, and
+    # at full velocity on a first strike, the sound as made ---
+    vel_tone: float = 0.0  # softer is darker (cutoffs, FM brightness)
+    vel_attack: float = 0.0  # softer is slower (the attack)
+    strike_var: float = 0.0  # a repeated note never quite the same
+    rel_noise: float = 0.0  # the key coming up: a short filtered noise
+    rel_noise_tone: float = 0.4  # its band, dark (0) to bright (1)
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""
@@ -936,14 +944,19 @@ class Synth:
                    one voice glides to (over `glide`, or at once) without
                    retriggering; the filter's key tracking follows them
         rr         which strike of its key this note is in its phrase
-                   (sampler.Strikes): a zone map's round-robin take. Read
-                   by nothing else
+                   (sampler.Strikes): a zone map's round-robin take, and
+                   the strike variation's draw (feel.at_note)
         """
         sr = self.sr
         n = n_samples(duration, sr)
         f0 = note_to_hz(pitch)
+        # the playing feel's note-on touches (feel.py): the patch itself, 1, 1
+        # unless a feel field is on and the note is soft or a repeat
+        base, ratio, strike_gain = self.patch, 1.0, 1.0
+        if feel.shapes(base):
+            base, ratio, strike_gain = feel.at_note(base, velocity, rr, feel.key_of(f0))
         p, routed_st = _mod_routes(
-            _fit_arrays(self.patch, n), n, sr, velocity, gate, duration, f0
+            _fit_arrays(base, n), n, sr, velocity, gate, duration, f0
         )
 
         # pitch curve (glide + vibrato)
@@ -987,6 +1000,8 @@ class Synth:
         dseed = drift_seed(f0) if drift > 0 else None
         if dseed is not None:
             freq = freq * 2 ** (drift_cents(dseed, drift, n, sr) / 1200)
+        if ratio != 1.0:  # a repeat's own few cents (feel.at_note)
+            freq = freq * ratio
 
         # oscillator stack, optionally in unison
         voices = max(1, int(p.unison))
@@ -1085,6 +1100,16 @@ class Synth:
             mix *= gain[:, None]
             if clip:
                 mix = soft_clip(mix, p.drive)
+
+        if strike_gain != 1.0:
+            mix = mix * strike_gain
+        if feel.noisy(p):  # the key coming up, from the gate on
+            at = n - n_samples(release_eff, sr) if gate is None else n_samples(gate, sr)
+            burst = feel.release_noise(
+                p, n, max(1, min(n, at)), velocity, feel.key_of(f0), sr
+            )
+            if burst is not None:
+                mix = mix + burst[:, None]
 
         if p.voice_fx:
             mix = fx.chain(mix, p.voice_fx)

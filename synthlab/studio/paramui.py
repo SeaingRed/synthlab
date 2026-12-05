@@ -642,6 +642,20 @@ _ENTRIES: list[tuple[str, Ui]] = [
         hint="Time to fade out after the key is released.")),
     ("env_curve", _ui(_A, "Envelope curve", EXACT, 0.1,
         hint="Shapes both envelopes: higher is snappier.")),
+    # the playing feel (synthlab/feel.py): at full velocity on a first
+    # strike, and at 0, the sound as made
+    ("vel_tone", _ui(_A, "Velocity tone", DEFAULT, subhead="Feel",
+        hint="Softer is darker: the filter closes and FM brightness falls as you "
+             "play gentler. Full velocity is the sound as made.")),
+    ("vel_attack", _ui(_A, "Velocity attack", DEFAULT,
+        hint="Softer is slower: a gentle touch swells in, a hard one snaps.")),
+    ("strike_var", _ui(_A, "Strike variation", DEFAULT,
+        hint="A repeated note is never quite the same: a few cents, a little "
+             "level and brightness, the same every time it is played back.")),
+    ("rel_noise", _ui(_A, "Release noise", DEFAULT,
+        hint="The key coming up: a short filtered noise as each note is let go.")),
+    ("rel_noise_tone", _ui(_A, "Release noise tone", DEFAULT,
+        hint="The release noise: a dull thump (left) to a bright click (right).")),
 
     # warmth: the two an analog voice is known by, side by side (drift
     # last, a slider under the unison knobs, is where nobody looks for
