@@ -982,6 +982,10 @@ glides from it. Per lane: each layer's own patch says.
 
 ## The mod wheel and aftertouch
 
+The keys shelf's 28 sounds each route the wheel to something musical for
+the instrument (`sounds-and-breeding.md`, "Sound macros and variants"):
+with one, CC 1 is that route, not the cutoff sweep.
+
 **The mod wheel and aftertouch** (the corpus's
 `wheels`, `wheel_live`, `aftertouch_live`, `mod7`, `mod12` cases;
 `tests/browser/test_mod_sources.py`): two route sources (`"wheel"`,

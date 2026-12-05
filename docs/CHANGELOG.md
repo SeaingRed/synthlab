@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **A sound brings its own knobs**: the keys shelf's 28 sounds load with
+  Tone, Room, Drive and Width on the macro rack (three where the sound has
+  no unit for one; the Church Organ's Swell, the clavs' Snap and Wah),
+  centred on the sound — the middle is the sound as made, double-click
+  returns there — reaching its patch and its own FX rack in one undo
+  step. A sound's knobs live on the layer it was loaded into; loading one
+  without knobs clears only those, yours stay; Save sound keeps them.
+- **Variants**: each keys sound has three or four named knob positions
+  (Dark, Bright, Roomy or Driven, Wide) as chips on its Library card — ▶
+  hears one, the name loads the sound turned there — and in the Synths
+  dock, where a chip turns the knobs without a reload.
+- **The mod wheel on the keys**: each keys sound routes the wheel to
+  something musical — the electric pianos' tremolo, the organs' vibrato,
+  the pianos' cutoff, the clavs' filter envelope. Nothing moves at rest.
+- **Any chord type on the keys**: beside Play's triad / 7th / 9th / power
+  / oct, a "more…" menu lists every chord type by family (m9, 7#9, dim7,
+  6/9, 7alt…); each key then plays that exact chord on itself.
+
 - **Sixteen more keys on the Core shelf** (12 -> 28): Soft, Stage and
   Phased Tine EP, Amp Reed EP, Electric Grand, Upright Piano, Honky-Tonk
   Piano, Toy Piano, Jazz, Gospel, Church and Combo Organ, Harmonium,

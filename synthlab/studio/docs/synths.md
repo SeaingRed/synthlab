@@ -3,6 +3,9 @@
 The Synths page (`/view/editor`) and the other bench views: how the
 page is laid out, the reference phrase bench views render, A/B
 compare, vs beat, macros, the chord bar / chord mode and Bass check.
+A sound's own knobs and variants (the macro rack's centred knobs, the
+Sounds dock's chips) are in `sounds-and-breeding.md`, "Sound macros and
+variants".
 Browse / audition / Use is in `sounds-and-breeding.md`; the layer strip
 in `lanes-and-layers.md`. Index: `README.md`.
 

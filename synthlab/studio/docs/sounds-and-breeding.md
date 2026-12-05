@@ -385,6 +385,87 @@ loads unchanged (`unwrap_preset` is the shared reader); a v2 file whose
 audition-consistency contract. Loads of every kind stash the outgoing
 patch in `slot_prev` (reset menu: "Before last load"), and patch edits
 push a 32-deep session-only undo ring (Ctrl+Z / the reset menu's ↩).
+A v2 file may also carry the sound's own knobs, `macros` and `variants`
+(next section): absent in a file saved without them, `[]` when read.
+
+## Sound macros and variants
+
+**A sound macro is the sound's own knob** (`studio/soundmacros.py`,
+`tests/studio/test_sound_macros.py`; the keys shelf's,
+`tests/studio/test_keys_macros.py`). The four macro knobs (`state.macros`)
+are yours — each target a signed share of a field's whole range (`amt`)
+— until a sound that brings its own is loaded: then its knobs take
+slots 0..n-1, **centred on the sound**. Each target holds three values,
+`lo` (knob 0), `at` (0.5: the sound's own value) and `hi` (1), straight
+lines between (`three_point`; exactly `at` at 0.5, so a knob at rest IS
+the sound, bit for bit). A Patch field turns in `params.norm` space (a
+cutoff in octaves), held to its cap; an **FX target** (`{"fx": i, "kind",
+"name", ...}`) writes unit `i` of the edited layer's rack, linearly in
+the unit's units, held to `FX_UNITS`' range — **only while that unit is
+still a `kind`**: removed or moved, the target is skipped and the rack
+shows it "— gone". A sound's knob writes only its own rack, never the
+master, the drums or another layer. A move is one undo step (patch and
+rack together, coalesced by `key` over a drag) and redraws the rack
+(`fx_rack_fragment(oob=True)`) so the live FX follow.
+
+**Where it lives**: the macro is stamped `owner` "sound", the layer
+`slot` it was loaded into and the patch name (`sound`); all three are
+**absent while unset**, so a session from before conforms to the same
+bytes. It works only on that slot while that slot's patch has that name
+(`soundmacros.live`) — a layer switch, an A/B swap, a track's sound, a
+breed or the agent putting another patch under it greys it ("Tine EP's
+knobs — on layer 1") and a move answers 409.
+
+**Load, clear, keep**: a load that brings knobs sets them at the centre
+(`set_sound_macros`); a load that brings none clears **only the sound's**
+(`clear_sound_macros`) — yours stay; "add as a layer" touches none;
+"before last load" carries them back. **Assigning one by hand makes it
+yours** (the stamp goes, its targets become absolute). **Save sound**
+writes them re-anchored (`_saved_macros`: each target's value now
+becomes its `at`, lo / hi widened to hold it), so the saved sound
+reloads at 0.5 with no jump; your own macros are never saved with a
+sound.
+
+**Variants are named knob positions** (`variants`: `{"name", "values":
+[4 knobs]}`; a bad value conforms to 0.5). On a Library card they are
+chips beside Use: ▶ hears one (`/recipe/<name>/audition.wav?variant=`,
+copies — the session untouched), the name loads the sound **turned
+there** (`POST /fragment/recipe/load` with `variant`:
+`soundmacros.turned` turns a copy, then the load — so the baseline is
+"<sound> · <variant>" and Revert returns to it; a centred knob leaves its
+targets bit for bit). In the Sounds dock (region `sound-variants`) the
+loaded sound's chips turn its knobs in place (`POST
+/fragment/macro/variant`: every knob of the sound, a hand edit
+overwritten as a hardware macro's would be; one undo step; 422 for a
+name it has no variant by). Unknown names toast "No such variant."
+
+**Takes and the agent**: ⏺ Rec bakes a sound knob's Patch targets into
+curves through its three points; its FX targets are said as not
+recorded (a loop has no FX lanes). The agent sees a sound's knobs as
+such and turns them (`set_macro` with `value`) but is refused a
+reassignment.
+
+**The keys shelf's knobs** (`studio/recipes_keys.py`, data applied by
+`recipes._with_knobs`): each of the 28 Core keys sounds has **Tone**
+(cutoff, the tine operator on the FM pianos; the three with no filter —
+Music Box, Toy Piano, Celesta — their FM brightness), **Room** (its own
+reverb / plate / spring mix), **Drive** (Patch drive, or its drive /
+tape unit) and **Width** (its chorus / tremolo / phaser, the rotor's
+speed, unison spread or osc2's detune) — **no unit is ever added for a
+knob**: a sound without one has three knobs. Renamed where the word is
+wrong: the Church Organ's *Swell* (attack), the Funk Clav's *Snap*
+(filter envelope), the Wah Clav's *Wah* (the auto-filter's depth); the
+Jazz Organ has no Drive (any drive through its rotor put DC on it).
+Variants: Dark and Bright, Roomy (or Driven), Wide. Every knob end and
+variant holds the recipes' fault bars (finite, no DC, under 1 % below
+20 Hz, under 25 % below 120 Hz) at a peak within 0.1..1.5 — a knob may
+make a sound quieter or louder, the renders normalise once at the end;
+each end that broke one was moved toward the sound's value. All play on
+the live keys at every end. **The mod wheel** is one route in slot 1 (a
+route at wheel 0 adds nothing, so no render moved): the electric pianos'
+tremolo depth, the organs', reeds' and poly keys' vibrato, the pianos'
+cutoff (the harpsichord's tremolo), the filterless bell keys' FM
+brightness, the clavs' filter envelope. Nobody has listened yet.
 
 ## Breeding
 
