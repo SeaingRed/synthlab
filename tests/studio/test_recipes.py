@@ -466,7 +466,12 @@ def test_recipes_shelf_on_the_library(tmp_path):
     on_core = [
         c for _, cs in recipes.core_cards() for c in cs if c["kind"] == "recipes"
     ]
-    assert html.count('hx-post="/fragment/recipe/load"') == len(genre) + len(on_core)
+    # each card's Use, and a chip a variant (a keys sound's knob positions)
+    chips = sum(len(c["variants"]) for c in genre + on_core)
+    assert chips > 0
+    assert html.count('hx-post="/fragment/recipe/load"') == (
+        len(genre) + len(on_core) + chips
+    )
     assert '"source": "recipes"' in html
     for tag in recipes.GENRES:
         assert f'data-tag="{tag}"' in html

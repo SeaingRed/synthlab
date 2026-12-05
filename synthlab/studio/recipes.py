@@ -131,6 +131,7 @@ from ..effects import chain as fx_chain
 from ..effects import to_stereo
 from ..sequencer import midi, name_of
 from ..synth import Patch, Synth, at_bpm
+from . import recipes_keys
 from .curves import CURVABLE, curve_array
 from .fxrack import build_chain, chain_preset, clean_chain
 from .soundmacros import author
@@ -7248,6 +7249,31 @@ RECIPES: list[dict] = [
     ),
 ]
 
+
+def _with_knobs(entry: dict) -> dict:
+    """A keys sound with its own knobs, variants and mod-wheel route
+    (`recipes_keys.KNOBS`): the wheel in mod slot 1 (a route at wheel 0 adds
+    nothing, so the sound at rest is unchanged), each knob centred on the
+    sound as it then is."""
+    s = recipes_keys.spec(entry["name"])
+    if s is None:
+        return entry
+    macros, variants, wheel = s
+    if entry["patch"].get("mod1_src", "none") not in ("none", "off"):
+        raise ValueError(f"{entry['name']}: mod slot 1 is taken")
+    entry["patch"] = {
+        **entry["patch"],
+        "mod1_src": "wheel",
+        "mod1_dst": wheel,
+        "mod1_amt": recipes_keys.WHEEL_AMOUNT[wheel],
+        "mod1_on": "on",
+    }
+    entry["macros"] = author(Patch.from_dict(entry["patch"]), entry["main_fx"], macros)
+    entry["variants"] = variants
+    return entry
+
+
+RECIPES = [_with_knobs(e) for e in RECIPES]
 _BY_NAME = {e["name"]: e for e in RECIPES}
 assert len(_BY_NAME) == len(RECIPES)
 
