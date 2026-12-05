@@ -95,6 +95,20 @@ def test_the_chains_exist_and_are_clean():
         "MB Growl",
         "MB Bite",
         "Drop Glue",
+        # the keys shelf's (test_keys_chains.py)
+        "Suitcase",
+        "Stage EP",
+        "Wurli Bark",
+        "Dyno Shine",
+        "Clav Funk",
+        "Leslie Drive",
+        "Leslie Slow",
+        "Felt Piano",
+        "Lo-fi Keys",
+        "Pop Piano",
+        "Tine Echo",
+        "Ambient Keys",
+        "Vintage Tine",
     ]
     for name, preset in CHAIN_PRESETS.items():
         units = preset["units"]
