@@ -110,6 +110,7 @@ load-bearing; tests and other docs quote it.
 | The Sample Lab: import, tempo / key, regions, stems and what they become; chops (cut, clean, keep / Update clip), stem download, "Open in Lab" | `sample-lab.md` |
 | **The clip hub** (`/view/clips`: every clip and sample — the list, waveforms, the bench's player, tune / keep / update, send to each destination's own route, make a beat / notes / a sound from a clip with a preview and one-step Apply + Undo, ✦ the Gemini morph; `cliphub.py`, `clipmake.py`, `clipmorph.py`, `service/hubpage.py`, `routes/cliphub.py`, cliphub.js) | `clip-hub.md` (the Gemini call: `agent.md`, "The clip hub's morph") |
 | `GET /events`: progress and change notices | `events.md` |
+| **The flight recorder**: the page's last two minutes saved on an error, a slow run or Save diagnostics (flightrec.js, `POST /debug/incident`, `studio/flightrec.py`, `studio_data/diagnostics/`, `tools/incidents.py`) | `frontend.md` ("The flight recorder") |
 | The Gemini sound agent | `agent.md` |
 
 A topic lives in exactly one file; the others name it. When you move or

@@ -235,8 +235,11 @@ def test_every_island_states_a_budget_and_keeps_it():
     # the Chord | Arp switch, the pattern's strip under the roll): roll.js
     # was at its budget, and the gestures are the arp's alone — 85;
     # locks.js is the lock lane (its field menu, its bars dragged, cleared
-    # and stepped): roll.js and audio.js were at their budgets — 86
-    assert len(islands) == 86, [p.name for p in islands]
+    # and stepped): roll.js and audio.js were at their budgets — 86;
+    # flightrec.js is the flight recorder (the last two minutes of errors,
+    # slow frames, requests and load, saved to /debug/incident): it must load
+    # before every other island to hear their errors — 87
+    assert len(islands) == 87, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -352,6 +355,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/decksets.js",
         "/static/deckui.js",
         "/static/events.js",
+        "/static/flightrec.js",
         "/static/fxcables.js",
         "/static/grid.js",
         "/static/gsap.min.js",

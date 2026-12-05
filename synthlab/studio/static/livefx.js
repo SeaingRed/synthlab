@@ -55,7 +55,7 @@
 // a banded native unit between its split and its join, both disposed with it).
 // The convolution (a clip's IR, effects.convolve_ir: GET /fx/ir.wav?kind=clip)
 // is the same node; no IR here comes as mix 0 and no URL: the dry pass.
-// Budget: <= 205 code lines.
+// Budget: <= 206 code lines. (205 + the load handed to the flight recorder)
 
 (() => {
   "use strict";
@@ -86,6 +86,8 @@
       if (now - l.at > 1000) loads.delete(n); else { share += l.share; voices += l.voices; if (l.engine) engines.add(l.engine); }
     }
     smooth += (share - smooth) * 0.5; shown = now;
+    // the flight recorder's tick reads it (flightrec.js)
+    S.liveLoad = { cpu: Math.round(smooth * 100), voices, engines: [...engines].sort().join("+"), at: now };
     const m = el();
     if (!m) return;
     m.hidden = false;

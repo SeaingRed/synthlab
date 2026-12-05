@@ -2,12 +2,32 @@
 
 ## Unreleased
 
+- **The flight recorder**: every page keeps its last two minutes in
+  memory — errors (a repeat counted, not logged again), slow frames with
+  the scripts behind them and the layout they forced, requests, every
+  control changed, and once a second the main thread's lag, memory, the
+  live voice's CPU and voices, and the keys held — and saves them to
+  `studio_data/diagnostics/` 3 s after a new error or a run of slow
+  frames, or at once on **Save diagnostics** (Ctrl+Alt+D, the pulse
+  button in the top dock, the palette's Help group). Each file carries
+  the server's request and render timings for the same moment.
+  `uv run python tools/incidents.py` lists them; `--show latest` reads
+  one. A bug that comes "at times, after a lot of keys and settings" can
+  now be read afterwards instead of caught live in the console.
 - **Fixed: the FX racks' leads could stop redrawing after a busy
   session**, with `Cannot read properties of null (reading 'isConnected')`
   repeating in the console: a module a swap had just removed still
   reported one resize, queued a rack that was not there, and the throw
   left it queued for every frame after. Removed modules are no longer
   queued, and the queue is emptied before drawing.
+- **cryptography 51.0.1 on every platform** (the sound agent's
+  dependency): it ships a Windows-on-ARM wheel again, so the 46.0.3 pin
+  there — and its 13 advisories, which `uv audit` / `pip-audit`
+  reported — is gone.
+- **`studio.ps1` ignores a user-wide `UV_PYTHON`**: a pin set for another
+  project (say 3.12) made `uv run` refuse to start the studio; the script
+  now launches on `.venv` and puts the variable back after.
+
 - **A take with the keys arp lands on the grid it was played on**: the
   note grid has triplets — 1/8T and 1/16T (12 and 24 steps a bar in 4/4;
   9 and 18 in 3/4; none in 6/8, 7/8 or 12/8, whose eighths already are

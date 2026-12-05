@@ -16,6 +16,9 @@
         media="{{ 'all' if pen else '(pointer: fine)' }}">
   {# the hues this browser chose (the Colours popover): blocking, so they are on <html> before the first paint #}
   <script src="{{ asset('/static/colours.js') }}"></script>
+  {# the flight recorder (flightrec.js): the first deferred script, so it
+     hears every other island's errors; saves to /debug/incident #}
+  <script src="{{ asset('/static/flightrec.js') }}" defer></script>
   {# the page's layout (moved, tabbed, folded, floating modules): deferred —
      colours.js above hides #view on a page with a saved layout until this
      has laid it out, so no flash of the server's order and 45 KB no longer
@@ -208,6 +211,7 @@
       "dense": "M4 5h16M4 9.7h16M4 14.3h16M4 19h16",
       "theme": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M12 7.5h7.5M12 12h9M12 16.5h7.5",
       "fullscreen": "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+      "diag": "M3 12h4l2-5 3 10 2.5-7 1.5 2H21",
     } %}
     {% macro icon(name) %}<svg class="vi" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icons[name] }}"/></svg>{% endmacro %}
     {#- in the order of the job: make — Synths, Kit (/view/drums),
@@ -251,6 +255,11 @@
     <button type="button" id="keys-help" class="btn btn-ghost btn-s" aria-haspopup="dialog"
             title="keyboard shortcuts (?)" aria-label="keyboard shortcuts"
             data-cmd="Keyboard shortcuts" data-cmd-group="Help" data-keys="?">{{ icon("keys") }}</button>
+    {# the flight recorder (flightrec.js): the last two minutes saved now,
+       to studio_data/diagnostics/ — errors and slow runs save themselves #}
+    <button type="button" id="diag-btn" class="btn btn-ghost btn-s"
+            title="save diagnostics: the last two minutes of errors, slow frames, requests and load, to studio_data/diagnostics (Ctrl+Alt+D) — errors and slow runs save themselves" aria-label="save diagnostics"
+            data-cmd="Save diagnostics" data-cmd-group="Help" data-keys="Ctrl+Alt+D">{{ icon("diag") }}</button>
     {# the workbench's density: dense (small type, hairline seams, tight
        gaps, the side rail — the desktop density) or comfy (the roomier
        layout, kept as an option); a cookie layout.js writes, read here so

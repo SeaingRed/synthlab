@@ -146,6 +146,14 @@ screen; 1920×1080 and up is where it is designed.
 Your work is saved in `studio_data/` in the folder you start the studio
 from (git-ignored; `--data-dir` points it elsewhere).
 
+If `uv` says *"The requested interpreter resolved to Python 3.12…, which
+is incompatible with the project's Python requirement"*, a `UV_PYTHON`
+environment variable (set for some other project) is overriding the
+project's Python. Clear it for that terminal (`Remove-Item env:UV_PYTHON`
+in PowerShell, `unset UV_PYTHON` in bash), or remove it for good. On
+Windows that is `[Environment]::SetEnvironmentVariable('UV_PYTHON', $null,
+'User')` and a new terminal. `.\studio.ps1` already ignores it.
+
 ### Sharing on your network
 
 `uv run synthlab-studio --share` binds every interface and prints a link
@@ -210,7 +218,8 @@ synthlab/            the engine (Python)
 crates/              the Rust kernels (PyO3) and their prebuilt Windows wheels
 tests/               the engine's tests; tests/studio/ the studio's;
                      tests/browser/ Playwright journeys (opt-in)
-tools/               measuring and build scripts
+tools/               measuring and build scripts; incidents.py reads the
+                     flight recorder's saved incidents
 docs/                engine notes, the changelog
 examples/            library examples
 ```
@@ -225,6 +234,16 @@ has the setup, the test commands and a map of where everything lives;
 uv run pytest -q -m "not slow"           # the quick tier
 uv run ruff check synthlab tests tools
 ```
+
+**Reporting a bug**: if something goes wrong while you play, press
+**Ctrl+Alt+D** (or the pulse button in the top bar) to save the page's
+last two minutes. Errors and runs of slow frames save themselves. The
+files land in `studio_data/diagnostics/`, and
+`uv run python tools/incidents.py --show latest` prints a summary. A file
+holds what the page did: errors and their stacks, slow frames, requests,
+the controls you changed and their values, CPU and memory, and your
+browser's user agent. It holds no audio. Look it over before you attach
+it to an issue.
 
 ## License
 

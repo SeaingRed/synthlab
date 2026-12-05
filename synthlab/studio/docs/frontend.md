@@ -330,8 +330,9 @@ compact side bar, the comfy top bar and a touch context
 
 ## JS islands and their line budgets
 
-Eighty-two budgeted JS files (`tests/studio/test_island.py` pins the
-count; `arppat.js`, <= 80, is the arp pattern's walk for the keys arp —
+Eighty-seven budgeted JS files (`tests/studio/test_island.py` pins the
+count; `flightrec.js`, <= 175, is the flight recorder — "The flight
+recorder" below — the first deferred script; `arppat.js`, <= 80, is the arp pattern's walk for the keys arp —
 arppattern.py's, line for line, loaded after arp.js whose `pick` it uses:
 `loop-and-perform.md`, "The arp pattern"; `pagemotion.js`, <= 120, is the page transition — "The page
 transition" above — loaded after motion.js; `pagefill.js`, <= 200, is the filled pages' live parts — the Song editor's rows fitted to its pane and its ghost
@@ -548,6 +549,45 @@ CSS is: the lit algorithm and its carriers' lamps are a `:has(option:checked)`
 rule editor.html generates, a heading with nothing under it hides by
 `:has()`, the wavetable frames' fade is CSS math on `--wt-pos`. bench.js,
 audio.js and fxcables.js, the nearest homes, sat at or near their budgets.
+
+### The flight recorder (`flightrec.js`)
+
+A bug that shows up "at times, after a lot of keys and settings" is gone
+by the time anyone opens the console. `flightrec.js` (<= 175) keeps **the
+last two minutes** of the page in memory — errors (uncaught, unhandled
+rejections, `htmx:error`; a repeat of one message from one place is a
+count, never a new line), slow frames (Long Animation Frames: the three
+scripts behind each, their forced style / layout — Chrome's "Forced
+reflow" — and what invoked them; `longtask` where LoAF is missing), htmx
+requests (method, path, status, ms), every control's `change` (name and
+value), page changes, and a **tick a second**: main-thread lag, JS heap,
+DOM size, the audio context's state, the live voice's load (livefx.js's
+meter hands it over as `synthlab.liveLoad`: CPU %, voices, engine), keys
+held and the keys / presses / inputs of that second (modifiers not
+counted).
+
+It saves, through `POST /debug/incident` (lock-free, always on — not only
+under `SYNTHLAB_DEBUG`), **3 s after a new error or a run of five frames
+over 200 ms in 10 s** — so the aftermath is in the file — at most once in
+30 s and 20 times a page; and at once on **Save diagnostics** (`#diag-btn`
+in the top dock, Ctrl+Alt+D, the palette's Help group; a toast names the
+file). A save takes a last part-second tick first. The server
+(`studio/flightrec.py`) checks the report is a JSON object within
+`limits.MAX_INCIDENT_BYTES` and writes `<data dir>/diagnostics/<time>-<reason>.json`
+with the server's own side beside it — `/debug/stats`'s request and
+render timings and cache counters — keeping the newest
+`MAX_INCIDENTS` (200). It reads nothing of the session.
+`tools/incidents.py` lists them (one line each: reason, page, errors and
+repeats, slow frames, peak CPU / lag / heap, the loudest error) and
+`--show latest` prints one: errors with stacks, the worst frames by
+script, the slowest requests, the server's slowest routes, the timeline.
+
+It is the **first deferred script** (before workspace.js), so every other
+island's errors reach it. It posts with a bare `fetch`, not
+`synthlab.send`: a diagnostic must not light the busy LED, toast a failure
+or swap into the page it describes. `synthlab.flight.mark(label)` puts a
+line in the timeline from any island; `synthlab.flight.report(reason)` is
+the JSON it would send. Pinned by `tests/studio/test_flightrec.py`.
 
 ### The visualiser registry (`visuals.js`) and the Visuals page
 

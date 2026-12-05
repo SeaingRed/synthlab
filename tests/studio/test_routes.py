@@ -402,6 +402,7 @@ EXPECTED_ROUTES = [
     (["GET", "HEAD"], "/redoc"),
     (["POST"], "/clip/bounce"),
     (["POST"], "/clip/upload"),
+    (["POST"], "/debug/incident"),  # the flight recorder (studio/flightrec.py)
     (["POST"], "/fragment/ab/{action}"),
     (["POST"], "/fragment/agent/ab"),  # the Sound agent drawer (studio/agent)
     (["POST"], "/fragment/agent/apply"),
@@ -713,6 +714,7 @@ LOCK_FREE = {
     "/events",  # the push stream: an async generator, no thread, no lock
     "/preview/{key}.wav",
     "/debug/stats",
+    "/debug/incident",  # writes its own folder only (studio/flightrec.py)
     "/theme",
     "/sampler/live/{sid}.bin",  # reads only the self-locking sample store
     "/wavetable/live/{tid}.bin",  # the same of the self-locking table store

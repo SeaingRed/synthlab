@@ -25,6 +25,12 @@ MAX_UPLOAD_BYTES = 24 * 1024 * 1024  # /clip/upload (jam capture)
 # MAX_UPLOAD_BYTES, so a file over this one is a toast, not a bare 413)
 MAX_TAKE_UPLOAD_BYTES = 12_000_000
 MAX_PROJECT_UPLOAD_BYTES = 8_000_000  # /project/import: project.json (either form)
+# POST /debug/incident (the flight recorder, studio/flightrec.py): the report
+# is JSON the page trims to 900 kB; urlencoded it can grow up to 3x, which is
+# the body's cap. Only the newest MAX_INCIDENTS files are kept on disk.
+MAX_INCIDENT_BYTES = 1_000_000
+MAX_INCIDENT_UPLOAD_BYTES = 3 * MAX_INCIDENT_BYTES
+MAX_INCIDENTS = 200
 # /project/import of a bundle (GET /project.zip: project.json + samples +
 # clips, studio/projectzip.py). One sample or clip is at most ~5.3 MB (30 s
 # of stereo 16-bit at 44.1 kHz), so this is ~30 of them. It is also the
