@@ -3,17 +3,18 @@
 // "The looper"): twelve slots, A-L, each a loop of what the keys played,
 // recorded on the loop's bar lines and played round until stopped, at its
 // own level — a whole song played live, layer on layer.
-// - Space (while "Space records" is lit, synthlab.looperSpace; never from a
-//   field, a button, a dialog or the letters layout's held Space): on the
+// - Space (on this page always the looper's, never the phrase — the letters
+//   layout's tap too, letters.js; never from a field, a grid or a dialog): on the
 //   selected empty slot, record — the take starts on the next bar line
 //   (the loop's while the player's ▶ plays, else the looper's own silent
 //   clock: the looper never starts the page's loop); again, stop, rounded up to the
 //   bar line ahead; the selection moves to the next empty slot. On a filled
 //   slot Space plays or stops it at the next bar. Shift+Space (and the
 //   rail's stop) stops every loop, then the transport's stop-everything. A click selects a slot.
-// - What it hears: the key bus (keys.js keyTap, or the talkbox's voice), as
-//   ⏺ Rec does — never the beat, never its own loops (they play to the
-//   master). Its own recorder (looprec-worklet.js) holds raw samples between
+// - What it hears: everything (the master: keys, drums, pads, a loop the
+//   player started) or, "Records: keys" (synthlab.looperSource), the key
+//   bus (keys.js keyTap, or the talkbox's voice) — never its own loops: they
+//   play in after the master (S.getOut: the volume, the limiter). Its own recorder (looprec-worklet.js) holds raw samples between
 //   two context frames, cut as heard (the output latency later); a take is
 //   whole bars, never past limits.MAX_KEY_TAKE_SECONDS (data-max-seconds);
 //   the samples come over in chunks and the take is kept here. A stop just
@@ -43,7 +44,7 @@
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
-  const KEY = "synthlab.looper", SPACE = "synthlab.looperSpace", LET = "ABCDEFGHIJKL", MAX_LOG = 4096;
+  const KEY = "synthlab.looper", SRC = "synthlab.looperSource", LET = "ABCDEFGHIJKL", MAX_LOG = 4096;
   const $ = (id) => document.getElementById(id), root = () => $("looper");
   const slots = [...LET].map((letter) => ({ letter, id: "", n: 0, clip: "", bars: 0, level: 1, buf: null, src: null, gain: null, on: false }));
   // a slot's loops: "A", then "A2"… once cleared and recorded again (a play in the log names its loop);
@@ -51,7 +52,7 @@
   let own = null; // the looper's own clock {t0, bar, bpm}: null while the page's ▶ gives the bar lines
   let set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: 2, bpm: 120 }, rec = null, sel = 0, node = null, nodeCtx = null, from = null, was = false;
   const r3 = (x) => Math.round(x * 1000) / 1000, ctx = () => S.getCtx?.();
-  const spaceOn = () => localStorage.getItem(SPACE) === "1";
+  const keysOnly = () => localStorage.getItem(SRC) === "keys"; // else everything heard (the mix)
   const filled = (s) => !!(s.buf || s.clip);
   const barLen = () => (S.barBeats?.() || 4) * 60 / (S.tempo?.() || 120);
   const maxSec = () => Number(root()?.dataset.maxSeconds) || 60;
@@ -81,7 +82,7 @@
   function gainOf(s) {
     const c = ctx();
     if (!s.gain || s.gain.context !== c) { s.gain = c.createGain(); s.gain.gain.value = s.level; }
-    s.gain.connect(S.getMaster());
+    s.gain.connect(S.getOut()); // after the mix it records: a loop never records itself
     return s.gain;
   }
   // its phase 0 on `at`: a bar line already gone starts now, as far in as the loop has gone
@@ -155,7 +156,7 @@
       node = new AudioWorkletNode(c, "loop-rec", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: "explicit" });
       node.connect(c.destination); node.port.onmessage = heard; nodeCtx = c; from = null;
     }
-    const src = S.talkbox?.out?.() || S.keyTap();
+    const src = keysOnly() ? S.talkbox?.out?.() || S.keyTap() : S.getMaster();
     if (from !== src) { try { from?.disconnect(node); } catch {} src.connect(node); from = src; }
   }
   async function record(i) {
@@ -261,9 +262,9 @@
   function paint() {
     const el = root();
     if (!el) return;
-    const c = ctx(), now = c?.currentTime ?? 0, sp = $("looper-space");
-    sp?.setAttribute("aria-pressed", String(spaceOn()));
-    sp?.querySelector(".led")?.toggleAttribute("data-on", spaceOn());
+    const c = ctx(), now = c?.currentTime ?? 0, sp = $("looper-source");
+    const what = keysOnly() ? "keys" : "everything";
+    if (sp && sp.dataset.src !== what) { sp.dataset.src = what; sp.textContent = `Records: ${what}`; }
     for (const pad of el.querySelectorAll(".looper-pad")) {
       const i = LET.indexOf(pad.dataset.slot), s = slots[i], mine = rec?.i === i;
       const state = mine ? (now >= rec.at + rec.lag ? "rec" : "armed") : filled(s) ? (s.on ? "playing" : "stopped") : "empty";
@@ -297,7 +298,7 @@
     const what = t.closest("[data-looper]")?.dataset.looper, pad = t.closest(".looper-pad");
     if (pad) sel = LET.indexOf(pad.dataset.slot);
     t.closest("button")?.blur(); // Space must not click it again (Keep set twice, a second New set)
-    if (what === "space") localStorage.setItem(SPACE, spaceOn() ? "0" : "1");
+    if (what === "source") localStorage.setItem(SRC, keysOnly() ? "all" : "keys");
     else if (what === "keep") void keepSet();
     else if (what === "new") newSet();
     else if (what === "play") void toggle(sel);
@@ -312,15 +313,24 @@
     if (s.gain && c) s.gain.gain.setTargetAtTime(v, c.currentTime, 0.007);
     if (s.on && c && runs()) log("level", s, c.currentTime, v);
   });
-  // before transport.js's (loaded after this): Space is the looper's while lit
-  window.addEventListener("keydown", (e) => {
-    if (e.key === " " && e.shiftKey && !S.isTypingTarget?.(e.target)) halt(); // (and on to the transport's stop-everything)
-    if (e.key !== " " || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !spaceOn() || !root()) return;
-    if (S.isTypingTarget?.(e.target) || S.letters?.takesSpace?.(e) || S.keysBlocked?.(e.target) || document.querySelector("dialog[open]")) return;
-    if (!e.target.closest?.("#looper") && e.target.closest?.("button, input, select, textarea, .grid, .pkey, #chord-bar, .ctile")) return;
-    e.preventDefault(); e.stopImmediatePropagation();
+  // Space on the Synths page is the looper's, always — never the phrase (its ▶ is a click); false: not its
+  // to take. Shift+Space stops every loop and goes on to the transport's stop-everything
+  function space(e) {
+    if (!root() || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.shiftKey) { halt(); return false; }
+    if (S.isTypingTarget?.(e.target) || S.keysBlocked?.(e.target) || document.querySelector("dialog[open]")) return false;
+    if (!e.target.closest?.("#looper") && e.target.closest?.("input, select, textarea, .grid, .pkey, #chord-bar, .ctile")) return false;
     if (!e.repeat) act(sel);
+    return true;
+  }
+  // before transport.js's (loaded after this); the letters layout's tap comes on its keyup (letters.js)
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== " " || S.letters?.takesSpace?.(e)) return;
+    if (space(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
+  // the status line's "Space …" here (transport.js)
+  const idle = () => (!root() ? null : rec ? "Space ends the take on the bar line"
+    : `Space ${filled(slots[sel]) ? "plays / stops" : "records"} looper slot ${LET[sel]}`);
   document.addEventListener("keydown", (e) => { // the pads: arrows move the selection
     const pad = e.target.closest?.("#looper .looper-pad");
     if (!pad || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
@@ -330,6 +340,6 @@
   });
   document.addEventListener("htmx:after:settle", paint);
   setInterval(poll, 100);
-  S.looper = { slots: () => slots, set: () => set }; // tests and the console
+  S.looper = { slots: () => slots, set: () => set, space, idle }; // letters.js, transport.js; tests and the console
   S.looperClock = () => own; // click.js: the metronome ticks the looper's own clock while it runs
 })();

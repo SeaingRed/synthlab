@@ -183,8 +183,8 @@
   }
   // stopped: what Space would play here
   function idle() {
-    const b = mainPlay();
-    return b ? `Space plays ${cueOf(b)}` : "Nothing playing";
+    const b = mainPlay(), lp = S.looper?.idle?.(); // the Synths page: Space is the looper's
+    return lp || (b ? `Space plays ${cueOf(b)}` : "Nothing playing");
   }
 
   // ---- the cue under each ▶ --------------------------------------------------

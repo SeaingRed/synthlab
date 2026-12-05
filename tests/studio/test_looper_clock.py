@@ -24,3 +24,19 @@ def test_it_never_presses_the_pages_play():
 def test_the_metronome_ticks_the_loopers_own_clock():
     assert "S.looperClock" in LOOPER
     assert "looperClock?.()" in (STATIC / "click.js").read_text(encoding="utf-8")
+
+
+def test_space_on_the_synths_page_is_always_the_loopers():
+    assert "looperSpace" not in LOOPER  # no "Space records" switch: never the phrase
+    letters = (STATIC / "letters.js").read_text(encoding="utf-8")
+    assert "S.looper?.space?.(sp.e)" in letters  # the letters layout's Space tap too
+    transport = (STATIC / "transport.js").read_text(encoding="utf-8")
+    assert "S.looper?.idle?.()" in transport  # the status line: what Space does
+
+
+def test_it_records_the_whole_mix_but_never_its_own_loops():
+    audio = (STATIC / "audio.js").read_text(encoding="utf-8")
+    assert "getOut: () => out" in audio  # after the mix: the volume, the limiter
+    assert "connect(S.getOut())" in LOOPER  # the loops play in after the mix
+    assert "S.getMaster()" in LOOPER  # the mix is what it records ("everything")
+    assert "getMaster()" not in LOOPER.split("function gainOf")[1].split("}")[0]

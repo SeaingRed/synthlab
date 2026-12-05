@@ -62,13 +62,13 @@
 // it plays a cell's loop alone (loopdeck.js).
 // 762 -> 764: the line offset (`lineTime`: every playhead and lit step moved
 // against the sound by the ms the deck's Rec ▾ menu sets, per browser).
-// Budget: <= 764 code lines.
+// Budget: <= 766 code lines (764 -> 766: the volume after the mix, `out`, for the looper).
 
 (() => {
   "use strict";
   const XFADE = 0.06; // seconds
 
-  let ctx = null, analyser = null, master = null;
+  let ctx = null, analyser = null, master = null, out = null;
   let liveOutNode = null;
   let current = null;            // {src, gain}
   // the loop's playback gain: preview-ready's `gain` (dB) — a saved loop of
@@ -93,9 +93,13 @@
     // Brick-wall limiter: loop (0.89 peak) + pad one-shots (0.95) + live
     // keys sum past 1.0 and hard-clip at the output as drum "static".
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -1, knee: 0, ratio: 20, attack: 0.001, release: 0.05 });
-    master.connect(limiter).connect(analyser).connect(ctx.destination);
+    // master: the page's mix at unity (what a take with the beat and the
+    // looper record); out: the volume after it, where the looper's own loops
+    // come in — so a loop never records itself
+    out = ctx.createGain();
+    master.connect(out).connect(limiter).connect(analyser).connect(ctx.destination);
     const vol = document.getElementById("volume");
-    master.gain.value = vol ? Number(vol.value) : 0.8;
+    out.gain.value = vol ? Number(vol.value) : 0.8;
     setLed(true);
     // iOS hands the output to a call/Siri ("interrupted") or suspends it in
     // the background: the transport must not claim to be playing dead air.
@@ -235,11 +239,11 @@
     ctx.resume(); // a click is a gesture: a suspended context records silence
     if (jamRec) { jamRec.stop(); return; }
     const tap = ctx.createMediaStreamDestination(), chunks = [], t0 = ctx.currentTime;
-    master.connect(tap);
+    out.connect(tap); // the whole output, the looper's loops too
     jamRec = new MediaRecorder(tap.stream);
     jamRec.ondataavailable = (ev) => chunks.push(ev.data);
     jamRec.onstop = async () => {
-      try { master.disconnect(tap); } catch {}
+      try { out.disconnect(tap); } catch {}
       jamRec = null;
       clearInterval(jamTick);
       const btn = document.getElementById("jam-rec"), name = jamName();
@@ -644,8 +648,8 @@
   // [data-volume]) shows the level the output is at, not its markup's 80 %;
   // and every one moves with the keyboard dock's Monitor Volume (#volume)
   const levels = (but) => document.querySelectorAll("#volume, [data-volume]").forEach((v) => {
-    if (v === but || !master || Math.abs(+v.value - master.gain.value) < 0.005) return;
-    v.value = String(master.gain.value); rangeFill(v); syncOutput(v);
+    if (v === but || !out || Math.abs(+v.value - out.gain.value) < 0.005) return;
+    v.value = String(out.gain.value); rangeFill(v); syncOutput(v);
   });
   document.addEventListener("htmx:after:settle", () => levels());
 
@@ -717,7 +721,7 @@
     }
     if (t.id === "volume" || t.dataset?.volume !== undefined) {
       e.stopPropagation();
-      if (master) master.gain.value = Number(t.value);
+      if (out) out.gain.value = Number(t.value);
       syncOutput(t); levels(t); // the Mix view's master fader has a read-out
     }
   }, true);
@@ -1111,6 +1115,7 @@
     ensureCtx,
     getCtx: () => ctx,
     getMaster: () => master,
+    getOut: () => out, // after the mix: the volume, the limiter (looper.js plays its loops here)
     getAnalyser: () => analyser, // motion.js draws the scope/spectrum from it
     lastBuffer: () => restBuffer,
     lastBufferUrl: () => restBufUrl, // motion.js reuses the decoded loop instead of refetching it
