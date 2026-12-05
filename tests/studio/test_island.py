@@ -565,7 +565,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1309 -> 1354: the playing feel (feelAt, a voice's own attack, cutoffs,
     # FM brightness, pitch and gain; the key-up noise's bursts; a route's
     # base scaled as the engine's matrix reads it: feelBase)
-    assert len(_code_lines(WORKLET)) <= 1359
+    # 1359 -> 1363: the bursts kept in place, nothing allocated a quantum
+    assert len(_code_lines(WORKLET)) <= 1363
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     assert len(_code_lines(sampler_js)) <= 64  # + the zone map
