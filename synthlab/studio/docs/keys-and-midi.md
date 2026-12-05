@@ -924,6 +924,30 @@ Rec's notes are the arpeggio, half a beat apart; no choice moves a group;
 one row at 1920. **Nobody has listened**: the feel of the grid, the gate
 and swing.
 
+## Velocity and the pedal
+
+**Typing has a touch** (piano.js `typedVel`, `tests/studio/test_typed_velocity.py`):
+the QWERTY group's Velocity menu (`#kbd-vel`) — hard 1.0 (the default,
+and the sound as made), medium 0.7, soft 0.45 — and **human**
+(`#kbd-human`: each typed note +-0.08 round it, held to 0.1..1). A
+preference (`localStorage` `synthlab.kbdVel` / `synthlab.kbdHuman`), no
+route, no state. The rows, letters and columns layouts, the chords and
+the on-screen focus key read it (`window.synthlab.typedVel`); MIDI and the
+pen keep their own velocity. What a velocity does to a sound beyond its
+level is the sound's playing feel (`docs/engine.md`, "Playing feel").
+
+**Pedal resonance** (`static/pedalres.js`, Patch `pedal_res`,
+`tests/studio/test_pedal_res.py`): while the sustain pedal is down — Left
+Shift (piano.js) or CC 64 (midi.js; a port let go lets its pedal up),
+either holding it — the live voices (livefx.js's `masterIn`, its `tap`)
+feed a ConvolverNode on 88 strings' decaying partials (built once per
+context, unit energy, 1.6 s) into the key bus, at `pedal_res` x 0.6:
+rising in 30 ms on pedal down, falling in 250 ms on pedal up. The amount
+is read from the edited sound at pedal down (a sound changed under a held
+pedal falls at pedal up). A sound at 0 builds nothing. Native nodes, no
+worklet; the engine ignores the field — a loop has no pedal, and a take
+keeps the pedal as longer notes.
+
 ## Pitch bend
 
 **Pitch bend** (`tests/studio/test_pitch_bend.py`, the parity corpus's

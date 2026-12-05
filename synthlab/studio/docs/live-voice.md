@@ -109,6 +109,23 @@ loop) and the corpus (`sampler_zones_*`: the low zone, a take, the
 crossfade, formant mode, both engines; 0.00 dB level and harmonics,
 envelope p95 0.002 dB).
 
+### The playing feel
+
+**The playing feel** (`docs/engine.md`, "Playing feel"): at noteOn
+`feelAt` mirrors `feel.at_note` — the voice's own factors on its cutoffs
+(held to 60..16 000 Hz, filter 1's and 2's), FM brightness (`fm_index`,
+`fm4_level2..4`), attack (`atk`, held to its cap; noteOff's release
+level reads it too), pitch (target and glide start) and gain (`G`,
+before the drive, as the engine's `gain`). The key track reads the note's
+pitch before a repeat's cents, as the engine's `key` does. A voice with
+a feel of its own runs the JS control pass (the module's control
+constants are the node's); its DSP stays the module's. A re-hit that
+revives a voice is a strike: its feel is drawn again. The key-up noise
+is the node's (`relNoise` at noteOff, `mixBursts` in `process`, after the
+voices, culled or not), cut at the release when that is shorter than
+60 ms. Held by the corpus (`feel_*`) and `tests/studio/test_live_feel.py`
+(the burst, sample for sample, both engines).
+
 ### A note due later
 
 **A note due later** (the keys arp — `keys-and-midi.md`, "The
