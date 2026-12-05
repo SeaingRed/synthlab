@@ -181,13 +181,24 @@ def _tile(loop, sr, bar_s, runs, a: int, b: int) -> np.ndarray:
     return out
 
 
-def plan(events, slots, total_bars, bpm, bar_beats, audio) -> list[dict]:
+def plan(events, slots, total_bars, bpm, bar_beats, audio, keep=None) -> list[dict]:
     """The set as sections: [{"bars", "repeats", "takes": [{"letter",
-    "clip", "audio", "sr", "gain", "points"}]}] in order, the same
-    neighbours folded into repeats. `audio`: {letter: (loop, sr)}."""
+    "clip", "sr", "gain", "points"}]}] in order, the same neighbours folded
+    into repeats. `audio`: {letter: (loop, sr)}. `keep(name, audio, sr)` is
+    handed each clip the first time it is made and the parts hold no audio
+    (one section's audio in memory at a time); without it each take holds
+    its own ("audio"). A set longer than a song may be, or one that would
+    be more sections than a song holds, is refused before it is tiled or as
+    soon as it passes."""
     total = int(total_bars)
     bar_s = float(bar_beats) * 60.0 / float(bpm)
+    if total * bar_s > limits.MAX_SONG_SECONDS:
+        raise sm.SongError(
+            f"The set is too long for a song (at most {limits.MAX_SONG_SECONDS // 60}"
+            " minutes): keep a shorter one."
+        )
     step = section_bars(bpm, bar_beats)
+    seen: set[str] = set()
     runs = {x: _runs(events, x, total) for x in slots}
     steps = {x: _levels(events, x) for x in slots}
     parts: list[dict] = []
@@ -203,22 +214,26 @@ def plan(events, slots, total_bars, bpm, bar_beats, audio) -> list[dict]:
             loop, sr = audio[letter]
             clip = _tile(loop, sr, bar_s, sounding, a, b)
             gain, points = _gain(steps[letter], a, b)
-            takes.append(
-                {
-                    "letter": letter,
-                    "clip": clip_name(letter, clip),
-                    "audio": clip,
-                    "sr": sr,
-                    "gain": gain,
-                    "points": points,
-                }
-            )
+            name = clip_name(letter, clip)
+            take = {"letter": letter, "clip": name, "sr": sr, "gain": gain}
+            take["points"] = points
+            if keep is None:
+                take["audio"] = clip
+            elif name not in seen:
+                seen.add(name)
+                keep(name, clip, sr)
+            takes.append(take)
         part = {"bars": b - a, "repeats": 1, "takes": takes}
         last = parts[-1] if parts else None
         if last and last["repeats"] < limits.MAX_SECTION_REPEATS and _same(last, part):
             last["repeats"] += 1
         else:
             parts.append(part)
+            if len(parts) > limits.MAX_SECTIONS:
+                raise sm.SongError(
+                    f"The set would be more than {limits.MAX_SECTIONS} sections:"
+                    " keep a shorter one."
+                )
     return parts
 
 

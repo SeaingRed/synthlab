@@ -9,6 +9,7 @@ import json
 import numpy as np
 import pytest
 
+from synthlab.studio import limits
 from synthlab.studio import looperset as ls
 from synthlab.studio import song_model as sm
 
@@ -143,3 +144,58 @@ def test_commit_adds_a_track_a_slot_and_sections_at_the_end():
     # a second set reuses the slots' tracks
     ls.commit(song, parts, BPM, "4/4")
     assert sum(t["name"] == "Loop A" for t in song["tracks"]) == 1
+
+
+def test_a_set_longer_than_a_song_is_refused_before_any_audio():
+    loop = _loop(1, 7)
+    events = [{"bar": 0, "slot": "A", "op": "play", "v": 1.0}]
+    bars = int(limits.MAX_SONG_SECONDS / 2.0) + 1  # a 4/4 bar at 120 is 2 s
+    with pytest.raises(sm.SongError, match="long"):
+        ls.plan(
+            events,
+            {"A": {"clip": "x", "bars": 1}},
+            bars,
+            BPM,
+            4.0,
+            {"A": (loop, SR)},
+            keep=lambda *a: pytest.fail("tiled"),
+        )
+
+
+def test_more_sections_than_a_song_holds_is_refused_as_it_goes():
+    # a level moved every section: no two alike, so none fold into repeats
+    loop = _loop(1, 8)
+    n = limits.MAX_SECTIONS + 1
+    events = [{"bar": 0, "slot": "A", "op": "play", "v": 1.0}] + [
+        {"bar": 8 * k + 4, "slot": "A", "op": "level", "v": (k % 7) / 10 + 0.3}
+        for k in range(n)
+    ]
+    kept = []
+    with pytest.raises(sm.SongError, match="sections"):
+        ls.plan(
+            events,
+            {"A": {"clip": "x", "bars": 1}},
+            8 * n,
+            200.0,
+            4.0,
+            {"A": (loop, SR)},
+            keep=lambda *a: kept.append(a[0]),
+        )
+    assert len(kept) <= limits.MAX_SECTIONS + 1
+
+
+def test_keep_takes_each_new_clip_once_and_parts_hold_no_audio():
+    loop = _loop(2, 9)
+    events = [{"bar": 0, "slot": "A", "op": "play", "v": 1.0}]
+    kept = []
+    parts = ls.plan(
+        events,
+        {"A": {"clip": "x", "bars": 2}},
+        32,
+        BPM,
+        4.0,
+        {"A": (loop, SR)},
+        keep=lambda name, audio, sr: kept.append(name),
+    )
+    assert len(kept) == 1 and parts[0]["repeats"] == 4
+    assert "audio" not in parts[0]["takes"][0]

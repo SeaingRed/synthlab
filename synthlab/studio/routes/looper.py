@@ -7,9 +7,11 @@ Loops list too) and keeps its slots and its log in the page
 (`static/looper.js`). Keeping the set is what every Song route is — one
 `_commit`, so ONE undo step ("Undo: keep the looper's set"), the regions by
 their watches, a refusal a 422 toast with nothing changed. Each section's
-audio of a slot is written to the clip store by its content before the
-commit (the length caps read the takes); a refused set deletes the clips
-it wrote, never one that was already there.
+audio of a slot is written to the clip store by its content as it is made
+(one section's audio in memory at a time; the length caps read the takes),
+before the commit; a refused set deletes the clips it wrote, never one that
+was already there. A set longer than a song may be, or past its section
+cap, is refused before or while it is tiled (`looperset.plan`).
 
 Hostile input: a log or slots that are not JSON of the right shape, a log
 past `looperset.MAX_EVENTS` (refused whole), a slot naming a clip the store
@@ -70,13 +72,15 @@ def looper_song(request: Request, form: StrForm, svc: Svc) -> Response:
                 name = held[letter]["clip"]
                 raise sm.SongError(f"Slot {letter}: “{name}” is not in the clips.")
             audio[letter] = got
-        parts = ls.plan(events, held, int(bars), bpm, _meter.bar_beats(meter), audio)
+
+        def keep(name, clip, sr):  # written as made: one section in memory
+            if clips.read_meta(s.data_dir, name) is None:
+                clips.save_clip(s.data_dir, name, clip, sr=sr)
+                made["wrote"].append(name)
+
+        beats = _meter.bar_beats(meter)
+        parts = ls.plan(events, held, int(bars), bpm, beats, audio, keep)
         made["ids"] = ls.commit(song, parts, bpm, meter)
-        for part in parts:
-            for t in part["takes"]:
-                if clips.read_meta(s.data_dir, t["clip"]) is None:
-                    clips.save_clip(s.data_dir, t["clip"], t["audio"], sr=t["sr"])
-                    made["wrote"].append(t["clip"])
 
     def then():
         n = len(made["ids"])
