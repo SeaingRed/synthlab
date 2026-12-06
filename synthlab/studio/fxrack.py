@@ -426,7 +426,8 @@ FX_UNITS: dict[str, dict] = {
     },
     # a vocal compressor (live: `compress` stays the loop's, offline)
     "vox_comp": {
-        "label": "Vocal comp",
+        # causal, so it plays under the keys too ("Compress" is the loop's)
+        "label": "Live comp",
         "params": {
             "threshold": (-40.0, 0.0, -18.0),
             "ratio": (1.0, 12.0, 3.0),
@@ -914,6 +915,43 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
             "makeup": 9.0,
         },
         "Parallel": {"threshold": -32.0, "ratio": 8.0, "makeup": 10.0, "mix": 0.5},
+        # the keys': it is the one compressor that plays live
+        "Piano level": {
+            "threshold": -20.0,
+            "ratio": 2.5,
+            "attack": 0.01,
+            "release": 0.2,
+            "makeup": 3.0,
+        },
+        "EP glue": {
+            "threshold": -24.0,
+            "ratio": 3.0,
+            "attack": 0.008,
+            "release": 0.15,
+            "makeup": 4.0,
+        },
+        "Organ punch": {
+            "threshold": -28.0,
+            "ratio": 5.0,
+            "attack": 0.003,
+            "release": 0.08,
+            "makeup": 6.0,
+        },
+        "Pad smooth": {
+            "threshold": -30.0,
+            "ratio": 2.0,
+            "attack": 0.03,
+            "release": 0.4,
+            "makeup": 5.0,
+        },
+        "Keys parallel": {
+            "threshold": -34.0,
+            "ratio": 8.0,
+            "attack": 0.002,
+            "release": 0.1,
+            "makeup": 10.0,
+            "mix": 0.4,
+        },
     },
     "deess": {
         "Gentle": {"threshold": -26.0, "depth": 6.0},
