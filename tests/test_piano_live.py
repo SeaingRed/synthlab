@@ -349,3 +349,53 @@ def test_the_voice_bursts_the_extras_at_the_key_up():
     assert "synthlabSampler.mixUp(" in js
     fx = (STATIC / "livefx.js").read_text(encoding="utf-8")
     assert 'lp.piano_extras_live, "extras", "pex"' in fx
+
+
+# ---- the pedal noises --------------------------------------------------------
+def test_a_pedal_noise_is_its_take_at_salamanders_volume(grand):
+    import io
+
+    import soundfile as sf
+
+    from tests.pianokit import PEDAL_HZ
+
+    for name in PEDAL_HZ:
+        x, sr = sf.read(io.BytesIO(piano.pedal_wav("salamander", name)))
+        assert sr == SR
+        want = 10 ** (piano.PEDAL_DB[name[0]] / 20)
+        assert np.abs(x).max() == pytest.approx(want, rel=0.02)
+    assert piano.pedal_wav("salamander", "D3") is None
+    assert piano.pedal_wav("salamander", "../x") is None
+
+
+def test_patch_names_the_pedal_noises_while_the_amount_is_up(grand, monkeypatch):
+    off = Patch(osc1="sampler", sampler_instrument="salamander")
+    assert sampler.pedal_url(off) is None
+    on = Patch(**{**off.to_json(), "piano_pedal": 1.0})
+    assert sampler.pedal_url(on) == f"/sampler/piano/salamander/pedal/{piano.LIVE_REV}"
+    assert sampler.live_ok(on)  # the engine never reads it
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
+    assert sampler.pedal_url(on) is None
+
+
+def test_the_route_serves_a_pedal_noise(grand, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from synthlab.studio.app import create_app
+
+    client = TestClient(create_app(data_dir=tmp_path / "data"))
+    r = client.get("/sampler/piano/salamander/pedal/1/U2.wav")
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+    assert r.content == piano.pedal_wav("salamander", "U2")
+    assert client.get("/sampler/piano/salamander/pedal/1/X1.wav").status_code == 404
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
+    assert client.get("/sampler/piano/salamander/pedal/1/U2.wav").status_code == 404
+
+
+def test_the_engine_never_reads_the_pedal_noise(grand):
+    from synthlab.synth import Synth
+
+    p = Patch(osc1="sampler", sampler_instrument="salamander")
+    a = Synth(p).note(60, 0.6, gate=0.4)
+    b = Synth(Patch(**{**p.to_json(), "piano_pedal": 2.0})).note(60, 0.6, gate=0.4)
+    assert np.array_equal(a, b)

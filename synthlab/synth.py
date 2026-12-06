@@ -619,6 +619,8 @@ class Patch:
     # strings ringing as the damper falls — from the release on
     piano_release: float = 0.0
     piano_resonance: float = 0.0
+    # its pedal's own noise, down and up: live only (pedalres.js), as pedal_res
+    piano_pedal: float = 0.0
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""

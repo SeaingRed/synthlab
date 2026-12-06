@@ -167,6 +167,26 @@ def sampler_piano_extras(instrument: str) -> Response:
     )
 
 
+@router.get("/sampler/piano/{instrument}/pedal/{rev}/{name}.wav")
+@lock_free
+def sampler_piano_pedal(instrument: str, rev: int, name: str) -> Response:
+    """One of the piano's pedal noises (`piano.pedal_wav`: "D1", "D2" down,
+    "U1", "U2" up) for pedalres.js, at Salamander's own volume. Named by
+    `piano.LIVE_REV` (`sampler.pedal_url`), so immutable. Missing: a 404."""
+    from synthlab.kits import piano
+
+    if instrument not in piano.INSTRUMENTS or not piano.extras_ready(instrument):
+        return Response(status_code=404)
+    body = piano.pedal_wav(instrument, name)
+    if body is None:
+        return Response(status_code=404)
+    return Response(
+        body,
+        media_type="audio/wav",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
 def _piano_card(svc: StudioService, **extra) -> str:
     """The piano card's HTML (in place, not out of band)."""
     tpl = svc.templates.get_template("fragments/piano_card.html")

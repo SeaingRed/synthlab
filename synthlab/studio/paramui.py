@@ -850,6 +850,9 @@ _ENTRIES: list[tuple[str, Ui]] = [
             why="the piano's extras: its card sets them"))
         for name in ("piano_release", "piano_resonance")
     ],
+    # live only: the voice ignores it, pedalres.js plays it on the pedal
+    ("piano_pedal", Ui(None, worklet=IGNORED,
+        why="the piano's pedal noise: its card sets it")),
     # read live from GET /wavetable/live/<id>.bin (wavetables.live_payload)
     ("wt_custom", Ui(None, worklet=EXACT,
         why="a content hash: the wavetable picker's own tables, + from clip and "

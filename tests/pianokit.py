@@ -104,6 +104,7 @@ group=4
 """
 REL_HZ = 3000.0  # a key-up noise: a 0.2 s burst of this sine at full scale
 HARM_S, HARM_L = 0.25, 0.5  # a resonance: its root's octave, 1 s, this loud
+PEDAL_HZ = {"D1": 200.0, "D2": 250.0, "U1": 400.0, "U2": 500.0}  # 0.3 s, full scale
 
 
 def make_extras(root: Path) -> Path:
@@ -121,6 +122,10 @@ def make_extras(root: Path) -> Path:
     for k in (21, 22, *range(58, 63)):
         x = np.column_stack([burst, burst])
         sf.write(str(root / "Samples" / f"rel{k - 20}.flac"), x, sr, subtype="PCM_24")
+    for k, hz_ in PEDAL_HZ.items():  # the pedal: down and up, two takes each
+        t = np.arange(int(0.3 * sr)) / sr
+        x = np.sin(2 * np.pi * hz_ * t) * np.exp(-t * 8)
+        sf.write(str(root / "Samples" / f"pedal{k}.flac"), np.column_stack([x, x]), sr)
     t = np.arange(sr) / sr
     for name, key in (("A0", 21), ("C4", 60)):
         tone = np.sin(2 * np.pi * 2 * hz(key) * t) * np.exp(-t * 3)

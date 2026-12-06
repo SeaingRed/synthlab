@@ -1470,6 +1470,21 @@ def extras_url(p) -> str | None:
     return f"/sampler/piano/{p.sampler_instrument}/extras.bin?rev={piano.LIVE_REV}"
 
 
+def pedal_url(p) -> str | None:
+    """Where the page gets the piano's pedal noises (`piano.pedal_wav`: its
+    `/D1.wav` .. `/U2.wav`), while the live set plays, `piano_pedal` is up
+    and the extras are here; else None."""
+    if not getattr(p, "sampler_instrument", "") or live_url(p) is None:
+        return None
+    if not float(getattr(p, "piano_pedal", 0.0) or 0.0) > 0:
+        return None
+    from synthlab.kits import piano
+
+    if not piano.extras_ready(p.sampler_instrument):
+        return None
+    return f"/sampler/piano/{p.sampler_instrument}/pedal/{piano.LIVE_REV}"
+
+
 def live_settings(query: dict) -> Settings:
     """`live_url`'s query back into the Settings the buffers come from."""
     q = {k: query.get(k) for k in _LIVE_KEYS}

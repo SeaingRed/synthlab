@@ -468,6 +468,7 @@ KEY_ADDED_FIELDS = {
     "piano_tuning": "natural",
     "piano_release": 0.0,
     "piano_resonance": 0.0,
+    "piano_pedal": 0.0,
 }
 
 

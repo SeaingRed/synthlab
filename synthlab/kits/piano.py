@@ -53,7 +53,7 @@ CREDIT = "Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0"
 CREDIT_URL = "https://github.com/sfzinstruments/SalamanderGrandPiano"
 PREFIX = "piano/"
 LEAD = 0.002  # s kept before the hammer
-_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?|rel\d+|harm[SL][A-G]#?\d")
+_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?|rel\d+|harm[SL][A-G]#?\d|pedal[DU][12]")
 LIVE_COUNT = 6  # layers on the keys
 TAIL_LOW, TAIL_HIGH = 8.0, 2.5  # s a live sample keeps at A0 / C8
 FADE = 0.5  # s of fade at its end
@@ -549,3 +549,22 @@ def extras_bytes(instrument: str) -> bytes:
     tmp.write_bytes(body)
     tmp.replace(path)
     return body
+
+
+PEDAL_DB = {"D": -20.0, "U": -19.0}  # Data/pedal.txt's volumes: down, up
+
+
+def pedal_wav(instrument: str, name: str) -> bytes | None:
+    """A pedal noise ("D1", "D2": down; "U1", "U2": up) as a 16-bit WAV at
+    its SFZ volume (`PEDAL_DB`), for the page to play on the pedal; None
+    for any other name or a file not here."""
+    from synthlab.audio import wav_bytes
+
+    if name not in ("D1", "D2", "U1", "U2"):
+        return None
+    x = load(f"{PREFIX}pedal{name}", instrument)
+    if x is None:
+        return None
+    return wav_bytes(
+        np.asarray(x, dtype=np.float64) * 10.0 ** (PEDAL_DB[name[0]] / 20.0)
+    )

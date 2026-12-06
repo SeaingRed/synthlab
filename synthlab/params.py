@@ -914,7 +914,8 @@ _ALL: list[Param] = [
         live=lambda p: _SAMPLING(p) and bool(getattr(p, "sampler_instrument", "")),
         nogene=_PIANO_WHY,
     ),
-    # its extras' amounts (the key-up noise, the string resonance): 0..2
+    # its extras' amounts (the key-up noise, the string resonance, the
+    # pedal's noise: live only): 0..2
     *[
         _p(
             name,
@@ -923,7 +924,7 @@ _ALL: list[Param] = [
             live=lambda p: _SAMPLING(p) and bool(getattr(p, "sampler_instrument", "")),
             nogene=_PIANO_WHY,
         )
-        for name in ("piano_release", "piano_resonance")
+        for name in ("piano_release", "piano_resonance", "piano_pedal")
     ],
 ]
 
