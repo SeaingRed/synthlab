@@ -251,6 +251,28 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   ConvolverNode on `GET /fx/ir.wav?kind=clip&id=&predelay=&lowcut=&highcut=&sr=`
   (exactly `convolve_ir`, float32; 404 for an id not here). No existing
   unit moved: no `RENDER_REV`.
+- **The keys' second round** (`effects.py`'s last section,
+  `tests/test_effects_keys.py`; live twins in `static/fx3-worklet.js`,
+  exact in `tests/studio/test_live_fx.py`): `reverse` (segments of
+  `reverse_segment` samples — even — each played backwards once passed
+  by two heads half a segment apart under sin^2 windows that sum to one;
+  a head at p of its segment reads 2p + 1 behind now; fed back under
+  `REVERSE_MAX_FEEDBACK`; wet the reversed alone), `freeze` (a one-pole
+  follower on the power marks a note where it crosses `threshold` and
+  catches it once it falls `drop` dB under its peak: the last `size` s,
+  `freeze_loop`'s quarter crossfaded, held 60 dB a `decay` down to
+  `FREEZE_END_DB`, faded out under the next note — every decision the
+  follower's, so a key's hold is the loop's) and `hall` (four Schroeder
+  all-passes a channel, eight lines `HALL_LINES` x size, Householder,
+  a one-pole in each loop; its mono wet through `hall_shift` — two heads,
+  sin^2, linear reads, never at or after now — fed back into its input
+  at `shimmer`; wet x `HALL_GAIN` x 2^(`HALL_DAMP_COMP` damping) x
+  sqrt(1 - g^2) / g: on white noise, decay 0.5 -> 20 s moves it
+  3.0 dB undamped, 5.3 dB at the default damping).
+  Computed in blocks that read only what earlier blocks wrote (a
+  segment's half, a shortest line), so NumPy stays vectorised: 10 s of
+  stereo in 0.04 / 0.02 / 0.5 s (i9); live 0.2 / 0.5 / 0.8 % of an
+  audio thread. No existing unit moved: no `RENDER_REV`.
 - `sequencer.py` — `Song`: beat-based multitrack timeline. `note_span()` is
   the one definition of how long a note's buffer is: its own length plus the
   patch's release (capped at `MAX_NOTE_TAIL`). It was a flat `dur * 1.15`

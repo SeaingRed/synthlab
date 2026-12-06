@@ -252,8 +252,11 @@ def test_every_island_states_a_budget_and_keeps_it():
     # half a second late to stop) — 91;
     # pfx.js is the Synths page's Perform FX strip (six hold pads on the
     # whole output, after the volume): looper.js sat at its budget and owns
-    # the loops, not what bends them — 92
-    assert len(islands) == 92, [p.name for p in islands]
+    # the loops, not what bends them — 92;
+    # fx3-worklet.js is the keys' second round of FX units (the reverse
+    # delay, the freeze, the shimmer hall), a sixth module in the FX
+    # worklet's scope: fx-worklet.js and fx2-worklet.js are full — 93
+    assert len(islands) == 93, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,

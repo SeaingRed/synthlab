@@ -47,6 +47,7 @@ from ..fxrack import (
     DYNAMICS_UNITS,
     FX2_UNITS,
     FX_UNITS,
+    KEYS_FX_UNITS,
     MAX_UNITS,
     MULTIBAND_UNITS,
     UTILITY_UNITS,
@@ -101,6 +102,7 @@ _NOT_OFFERED = (
     | MULTIBAND_UNITS
     | UTILITY_UNITS
     | CLIP_UNITS
+    | KEYS_FX_UNITS
 )
 AGENT_FX = {k: v for k, v in FX_UNITS.items() if k not in _NOT_OFFERED}
 

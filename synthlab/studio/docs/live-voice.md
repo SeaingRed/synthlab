@@ -540,6 +540,25 @@ this studio lacks comes as no URL and mix 0 — the dry pass the loop
 renders. A live key rings the whole IR; the loop keeps one loop length
 of it (`_wrap_tile`).
 
+### The keys' second round
+
+**The reverse delay, the freeze and the shimmer hall**
+(`fxrack.KEYS_FX_UNITS`; `docs/engine.md`, "The keys' second round")
+are "js" in `FX_LIVE` and run in `static/fx3-worklet.js`, a sixth module
+in the FX scope (fx-worklet.js and fx2-worklet.js were full): the
+processor's `fx2(kind)` hands a unit to whichever of the two modules
+owns its kind. Each is held sample for sample to the engine
+(`test_live_fx.py`, <= 1e-6 of peak, banded too); `fxlive.live_chain`
+sends the engine's constants with each. All three time from the
+processor's own sample count, as the engine's from a buffer's start, and
+all three are in `SPACE_KINDS` (a keys chain goes in front of them), with
+a mix lane (`curves.FX_LANES`). The agent does not offer them (its
+schema's budget). **The freeze has no switch**: what it holds is decided
+by the level of what it hears, so a held chord on the keys is caught
+exactly as the loop catches it. The live compressor is `vox_comp`,
+labelled "Live comp" (causal: it plays under the keys, where `compress`
+sends a key to the dry WAV), with keys presets on its ★.
+
 ## Hard sync, FM4, wavetables and drift
 
 Hard sync, the 4-operator FM shape, eight more wavetables and analog drift

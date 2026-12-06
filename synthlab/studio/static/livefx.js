@@ -65,7 +65,7 @@
     "flanger", "phaser", "gate", "pump", "sidechain", "eq", "doubler", "rotary", "tape_echo", "telephone", "pitch",
     "autotune", "harmony", "vox_comp", "deess", "vgate", // these five and pitch: vox-worklet.js, in the same scope
     "autofilter", "tremolo", "tape", "pingpong", "formant_shift", "freqshift", "exciter", "vocoder_fx", "ott", "limiter", "transient", "mbdrive", "resonator", // fx2-worklet.js
-    "utility"]); // band-worklet.js
+    "utility", "reverse", "freeze", "hall"]); // band-worklet.js; fx3-worklet.js
   let ctx = null, tables = null, masterIn = null, master = null, stack = [], wasm = null;
   const layers = []; // {node, gain, chain}
   const irs = new Map(); // IR url -> Promise<AudioBuffer>
@@ -313,7 +313,7 @@
     ctx = S.getCtx();
     await Promise.all([ctx.audioWorklet.addModule("/static/voice-worklet.js"), ctx.audioWorklet.addModule("/static/sampler-worklet.js"), ctx.audioWorklet.addModule("/static/grain-worklet.js"),
       ctx.audioWorklet.addModule("/static/fx-worklet.js"), ctx.audioWorklet.addModule("/static/eq-worklet.js"),
-      ctx.audioWorklet.addModule("/static/vox-worklet.js"), ctx.audioWorklet.addModule("/static/fx2-worklet.js"),
+      ctx.audioWorklet.addModule("/static/vox-worklet.js"), ctx.audioWorklet.addModule("/static/fx2-worklet.js"), ctx.audioWorklet.addModule("/static/fx3-worklet.js"),
       ctx.audioWorklet.addModule("/static/band-worklet.js"), loadTables(p?.tables), loadWasm()]);
     masterIn ??= ctx.createGain();
     setStack(p);

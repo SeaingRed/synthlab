@@ -58,6 +58,9 @@ MULTIBAND_UNITS = frozenset({"mbdrive"})
 # the same reason; the convolution needs a clip the agent cannot pick
 UTILITY_UNITS = frozenset({"utility"})
 CLIP_UNITS = frozenset({"convolve"})
+# the keys' second round (fx3-worklet.js): not offered to the sound agent
+# either (its schema's budget)
+KEYS_FX_UNITS = frozenset({"reverse", "freeze", "hall"})
 # an LFO unit's `sync` (the auto-filter's, the tremolo's): 0 its own `rate`
 # in Hz, else one cycle a note length (beats: `LFO_BEATS`, resolve_unit)
 LFO_SYNC = (
@@ -423,7 +426,8 @@ FX_UNITS: dict[str, dict] = {
     },
     # a vocal compressor (live: `compress` stays the loop's, offline)
     "vox_comp": {
-        "label": "Vocal comp",
+        # causal, so it plays under the keys too ("Compress" is the loop's)
+        "label": "Live comp",
         "params": {
             "threshold": (-40.0, 0.0, -18.0),
             "ratio": (1.0, 12.0, 3.0),
@@ -675,6 +679,44 @@ FX_UNITS: dict[str, dict] = {
         "choices": {"chord": fx.RESONATOR_CHORDS},
         "whole": ("note",),
     },
+    # the keys' second round (fx3-worklet.js). A reverse delay: every
+    # `time` s played backwards once it has passed, two heads crossfaded;
+    # `sync` as the delay's
+    "reverse": {
+        "label": "Reverse delay",
+        "params": {
+            "time": (0.05, 2.0, 0.5),
+            "sync": (0.0, 5.0, 1.0),
+            "feedback": (0.0, 0.9, 0.3),
+            "mix": (0.0, 1.0, 0.5),
+        },
+    },
+    # a freeze: a released note hangs on — the last `size` s held as a loop
+    # once the note falls `drop` dB under its peak, until the next note
+    "freeze": {
+        "label": "Freeze",
+        "params": {
+            "size": (0.05, 2.0, 0.3),
+            "drop": (1.0, 24.0, 6.0),
+            "threshold": (-60.0, -10.0, -40.0),
+            "decay": (0.5, 30.0, 8.0),
+            "mix": (0.0, 1.0, 0.6),
+        },
+    },
+    # a shimmer hall the keys play live: an eight-line hall whose own wet,
+    # pitch-shifted by `interval`, is fed back into it at `shimmer`
+    "hall": {
+        "label": "Shimmer hall",
+        "params": {
+            "decay": (0.5, 20.0, 4.0),
+            "size": (0.3, 1.5, 1.0),
+            "damping": (0.0, 1.0, 0.4),
+            "shimmer": (0.0, 1.0, 0.4),
+            "interval": (0.0, 4.0, 0.0),
+            "mix": (0.0, 1.0, 0.35),
+        },
+        "choices": {"interval": fx.HALL_INTERVAL_NAMES},
+    },
 }
 
 
@@ -873,6 +915,43 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
             "makeup": 9.0,
         },
         "Parallel": {"threshold": -32.0, "ratio": 8.0, "makeup": 10.0, "mix": 0.5},
+        # the keys': it is the one compressor that plays live
+        "Piano level": {
+            "threshold": -20.0,
+            "ratio": 2.5,
+            "attack": 0.01,
+            "release": 0.2,
+            "makeup": 3.0,
+        },
+        "EP glue": {
+            "threshold": -24.0,
+            "ratio": 3.0,
+            "attack": 0.008,
+            "release": 0.15,
+            "makeup": 4.0,
+        },
+        "Organ punch": {
+            "threshold": -28.0,
+            "ratio": 5.0,
+            "attack": 0.003,
+            "release": 0.08,
+            "makeup": 6.0,
+        },
+        "Pad smooth": {
+            "threshold": -30.0,
+            "ratio": 2.0,
+            "attack": 0.03,
+            "release": 0.4,
+            "makeup": 5.0,
+        },
+        "Keys parallel": {
+            "threshold": -34.0,
+            "ratio": 8.0,
+            "attack": 0.002,
+            "release": 0.1,
+            "makeup": 10.0,
+            "mix": 0.4,
+        },
     },
     "deess": {
         "Gentle": {"threshold": -26.0, "depth": 6.0},
@@ -1034,6 +1113,25 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
             "brightness": 0.75,
             "mix": 0.7,
         },
+    },
+    "reverse": {
+        "Swell": {"sync": 1.0, "feedback": 0.2, "mix": 0.45},
+        "Backwards wash": {"sync": 0.0, "time": 1.2, "feedback": 0.6, "mix": 0.6},
+        "Stutter": {"sync": 4.0, "feedback": 0.4, "mix": 0.5},
+        "Ghost": {"sync": 2.0, "feedback": 0.75, "mix": 0.35},
+    },
+    "freeze": {
+        "Pad hold": {"size": 0.4, "decay": 12.0, "mix": 0.7},
+        "Long hold": {"size": 0.8, "decay": 30.0, "mix": 0.6},
+        "Short swell": {"size": 0.12, "decay": 2.0, "mix": 0.5},
+        "Struck": {"size": 0.2, "drop": 3.0, "decay": 6.0, "mix": 0.6},
+    },
+    "hall": {
+        "Plain hall": {"shimmer": 0.0, "decay": 3.0, "mix": 0.3},
+        "Shimmer": {"shimmer": 0.5, "decay": 6.0, "mix": 0.4},
+        "Heaven": {"shimmer": 0.8, "decay": 12.0, "damping": 0.2, "mix": 0.5},
+        "Fifths": {"shimmer": 0.6, "interval": 1.0, "decay": 8.0, "mix": 0.4},
+        "Under": {"shimmer": 0.5, "interval": 4.0, "damping": 0.6, "mix": 0.35},
     },
 }
 
@@ -2227,7 +2325,7 @@ CHAIN_PRESETS: dict[str, dict] = {
 # treatment belongs before the space it is heard in)
 SPACE_KINDS = frozenset(
     {"reverb", "plate", "spring", "convolve", "shimmer", "granular"}
-    | {"delay", "pingpong", "tape_echo"}
+    | {"delay", "pingpong", "tape_echo", "reverse", "freeze", "hall"}
 )
 
 
@@ -3012,6 +3110,14 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
             "noise": p["noise"],
             "mix": p["mix"],
         }
+    if kind == "hall":  # its interval: semitones
+        return "hall", {**p, "interval": fx.HALL_INTERVALS[int(p["interval"])]}
+    if kind == "reverse":  # `sync` as the delay's
+        sync = int(p["sync"])
+        time = (
+            _DELAY_BEATS[sync] * 60.0 / arr.bpm if sync in _DELAY_BEATS else p["time"]
+        )
+        return "reverse", {"time": time, "feedback": p["feedback"], "mix": p["mix"]}
     if kind == "resonator":
         return "resonator", {
             "note": float(round(p["note"])),

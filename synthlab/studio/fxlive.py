@@ -96,6 +96,9 @@ FX_LIVE: dict[str, str] = {
     "transient": "js",
     "mbdrive": "js",
     "resonator": "js",
+    "reverse": "js",  # fx3-worklet.js
+    "freeze": "js",
+    "hall": "js",
     "utility": "js",
     "convolve": "native",
     "spring": "native",
@@ -492,6 +495,24 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
             }
         elif u["kind"] == "vgate":
             unit["attack"] = fx.VGATE_ATTACK
+        elif u["kind"] == "reverse":  # fx3-worklet.js: the engine's cap
+            unit["fb_max"] = fx.REVERSE_MAX_FEEDBACK
+        elif u["kind"] == "hall":  # fx3-worklet.js: the engine's constants
+            unit |= {
+                "lines": list(fx.HALL_LINES),
+                "diffuse": [list(d) for d in fx.HALL_DIFFUSE],
+                "top": fx.HALL_TOP,
+                "damp_oct": fx.HALL_DAMP_OCT,
+                "window": fx.HALL_WINDOW,
+                "gain": fx.HALL_GAIN,
+                "damp_comp": fx.HALL_DAMP_COMP,
+            }
+        elif u["kind"] == "freeze":  # fx3-worklet.js: the engine's constants
+            unit |= {
+                "follow": fx.FREEZE_FOLLOW,
+                "fade": fx.FREEZE_FADE,
+                "end_db": fx.FREEZE_END_DB,
+            }
         elif u["kind"] == "resonator":
             unit["ratios"] = list(
                 fx.RESONATOR_RATIOS.get(kw["chord"], fx.RESONATOR_RATIOS["minor"])

@@ -17,7 +17,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy import fft as sp_fft
 from scipy.ndimage import minimum_filter1d
-from scipy.signal import lfilter_zi
+from scipy.signal import lfilter, lfilter_zi
 from scipy.signal._sigtools import _linear_filter  # lfilter minus the dispatch
 
 from ._native import kernel
@@ -3710,5 +3710,280 @@ def resonator(note=60.0, chord="minor", decay=0.5, brightness=0.6, mix=0.5):
         chord=chord,
         decay=decay,
         brightness=brightness,
+        mix=mix,
+    )
+
+
+# --- the keys' second round: reverse delay -------------------------------------
+# (static/fx3-worklet.js holds each one's live twin sample for sample)
+
+REVERSE_MAX_FEEDBACK = 0.95
+
+
+def reverse_segment(time: float, sr: int = SR) -> int:
+    """The reverse delay's segment in samples: even (its two heads sit
+    exactly half a segment apart, so their windows sum to one), never
+    under two. Rounded half up, as the live twin's `Math.round`."""
+    return max(2, 2 * int(np.floor(time * sr / 2.0 + 0.5)))
+
+
+def _reverse(x, time=0.5, feedback=0.3, mix=0.5, sr=SR):
+    """A reverse delay: the signal cut into segments of `time` s, each
+    played backwards once it has passed, so every sound comes back as its
+    own swell. Two heads half a segment apart each read the segment before
+    their own backwards under a sin^2 window (sin^2 + cos^2: a steady input
+    comes back steady, no seam where a segment turns); head A from the
+    start, head B from half a segment in. A head at position p of its
+    segment reads the sample 2p + 1 behind now: causal, the whole latency
+    of a segment's end the segment itself. `feedback` sends the reversed
+    signal back into the line (held under `REVERSE_MAX_FEEDBACK`), so a
+    reversal is reversed again. Each channel its own. wet = the reversed
+    alone: `dry * (1 - mix) + wet * mix`. Computed half a segment at a
+    time: each block reads only what the ones before it wrote."""
+    a = np.asarray(x, dtype=np.float64)
+    n = len(a)
+    if n == 0:
+        return x
+    st = a.reshape(n, -1)
+    d = reverse_segment(time, sr)
+    h = d // 2
+    fb = float(np.clip(feedback, 0.0, REVERSE_MAX_FEEDBACK))
+    win = np.sin(np.pi * np.arange(d) / d) ** 2
+    idx = np.arange(n)
+    pa = idx % d
+    pb = (idx - h) % d
+    ga = win[pa] * (idx - pa >= d)  # head A: its segment before, once there is one
+    gb = win[pb] * (idx >= h)  # head B starts half a segment in
+    sa, sb = idx - 2 * pa - 1, idx - 2 * pb - 1
+    ga[sa < 0] = 0.0
+    gb[sb < 0] = 0.0
+    sa, sb = np.maximum(sa, 0), np.maximum(sb, 0)
+    line = st.copy() if fb > 0 else st
+    wet = np.zeros_like(st)
+    for i in range(0, n, h):
+        j = min(i + h, n)
+        wet[i:j] = ga[i:j, None] * line[sa[i:j]] + gb[i:j, None] * line[sb[i:j]]
+        if fb > 0:
+            line[i:j] = st[i:j] + fb * wet[i:j]
+    out = st * (1 - mix) + wet * mix
+    return out.reshape(a.shape)
+
+
+def reverse(time=0.5, feedback=0.3, mix=0.5):
+    return partial(_reverse, time=time, feedback=feedback, mix=mix)
+
+
+# --- the freeze ------------------------------------------------------------------
+
+FREEZE_FOLLOW = 0.02  # s: the level follower's one-pole (on the power)
+FREEZE_FADE = 0.03  # s: a hold's fade in, and its fade out under the next note
+FREEZE_END_DB = 100.0  # a hold stops this far down its decay (60 dB a `decay`)
+
+
+def freeze_loop(c: np.ndarray, x: int) -> np.ndarray:
+    """A capture (S, ch) as a loop of S - x samples: its first x samples
+    crossfaded (equal power) with the x after the loop's end, so the wrap
+    from the loop's last sample lands on the capture's own next one."""
+    p = len(c) - x
+    ph = (np.arange(x) + 0.5) / x * (np.pi / 2)
+    loop = c[:p].copy()
+    loop[:x] = c[:x] * np.sin(ph)[:, None] + c[p : p + x] * np.cos(ph)[:, None]
+    return loop
+
+
+def _freeze(x, size=0.3, drop=6.0, threshold=-40.0, decay=8.0, mix=0.6, sr=SR):
+    """A freeze for the keys: a released note hangs on. A follower on the
+    input's power (a one-pole, `FREEZE_FOLLOW`) marks a note's start where
+    it rises over `threshold` dB; once it falls `drop` dB under that note's
+    peak (the key let go, or a struck note's fall), the last `size` s
+    (`reverse_segment`: even) are captured and held as a loop
+    (`freeze_loop`, a quarter of it crossfaded), faded in over
+    `FREEZE_FADE`, falling 60 dB a `decay` s and stopped `FREEZE_END_DB`
+    down. The next note fades the hold out over `FREEZE_FADE` and is caught
+    in turn; a new capture replaces the old at once. One capture a note.
+    Every decision is the follower's, sample by sample: causal, scalar
+    settings, no switch to flip. wet = the input + the hold (as the delay's:
+    `mix` is the hold's level). Each channel its own."""
+    a = np.asarray(x, dtype=np.float64)
+    n = len(a)
+    if n == 0:
+        return x
+    st = a.reshape(n, -1)
+    m = st.mean(axis=1)
+    c = np.exp(-1.0 / (FREEZE_FOLLOW * sr))
+    y = lfilter([1.0 - c], [1.0, -c], m * m)
+    thr, ratio = 10.0 ** (threshold / 10.0), 10.0 ** (-drop / 10.0)
+    on = y >= thr
+    onsets = np.flatnonzero(on & ~np.concatenate([[False], on[:-1]]))
+    bounds = [*onsets.tolist(), n]
+    freezes = []
+    for k, o in enumerate(onsets.tolist()):
+        seg = y[o : bounds[k + 1]]
+        hit = np.flatnonzero(seg < np.maximum.accumulate(seg) * ratio)
+        if len(hit):
+            freezes.append(o + int(hit[0]))
+    s = reverse_segment(size, sr)
+    xf = s // 4
+    p = s - xf
+    fade = max(1, int(np.floor(FREEZE_FADE * sr + 0.5)))
+    end = int(np.ceil(decay * sr * FREEZE_END_DB / 60.0))
+    dec = 10.0 ** (-3.0 / (decay * sr))
+    wet = np.zeros_like(st)
+    for i, f in enumerate(freezes):
+        cap = np.zeros((s, st.shape[1]))
+        lo = max(0, f - s)
+        cap[s - (f - lo) :] = st[lo:f]
+        loop = freeze_loop(cap, xf)
+        later = onsets[onsets > f]
+        o = int(later[0]) if len(later) else None
+        stop = min(f + end, freezes[i + 1] if i + 1 < len(freezes) else n)
+        if o is not None:
+            stop = min(stop, o + fade)
+        tau = np.arange(stop - f)
+        g = dec**tau * np.minimum(1.0, tau / fade)
+        if o is not None and o < stop:
+            g[o - f :] *= np.maximum(0.0, 1.0 - (np.arange(o, stop) - o) / fade)
+        wet[f:stop] = loop[tau % p] * g[:, None]
+    out = st * (1 - mix) + (st + wet) * mix
+    return out.reshape(a.shape)
+
+
+def freeze(size=0.3, drop=6.0, threshold=-40.0, decay=8.0, mix=0.6):
+    return partial(
+        _freeze, size=size, drop=drop, threshold=threshold, decay=decay, mix=mix
+    )
+
+
+# --- the shimmer hall ------------------------------------------------------------
+
+# its eight lines at size 1 (s), mutually prime-ish; even lines carry the left
+HALL_LINES = (0.0533, 0.0619, 0.0713, 0.0839, 0.0947, 0.1031, 0.1123, 0.1259)
+HALL_DIFFUSE = ((0.0047, 0.7), (0.0036, 0.7), (0.0127, 0.6), (0.0093, 0.6))
+HALL_TOP = 18000.0  # Hz: the damping's low-pass at damping 0 ...
+HALL_DAMP_OCT = 5.5  # ... and how many octaves lower at 1
+HALL_WINDOW = 0.1  # s: the shifter's window
+HALL_GAIN = 0.79  # the wet's level against the input (white noise, undamped: ~0 dB)
+HALL_DAMP_COMP = 1.4  # octaves of level made up at damping 1 (about half what it takes)
+HALL_INTERVALS = (12.0, 7.0, 19.0, 24.0, -12.0)
+HALL_INTERVAL_NAMES = (
+    "octave",
+    "fifth",
+    "octave + fifth",
+    "two octaves",
+    "octave down",
+)
+
+
+def _sum8(o):
+    """The lines summed in one fixed order (the live twin's)."""
+    return ((o[0] + o[1]) + (o[2] + o[3])) + ((o[4] + o[5]) + (o[6] + o[7]))
+
+
+def hall_shift(y: np.ndarray, idx: np.ndarray, ratio: float, w: int) -> np.ndarray:
+    """The hall's pitch shifter at samples `idx`, reading `y`: two heads
+    half a window apart, each delay sweeping from w + 1 samples to 1 at
+    (ratio - 1) a sample (so the pitch is `ratio` times), under sin^2
+    windows (they sum to one), read with linear interpolation. Never reads
+    `y` at or after now."""
+    out = np.zeros(len(idx))
+    for k in (0.0, 0.5):
+        v = idx * (ratio - 1.0) / w + k
+        ph = v - np.floor(v)
+        pos = idx - ((1.0 - ph) * w + 1.0)
+        i0 = np.floor(pos).astype(np.int64)
+        fr = pos - i0
+        a = np.where(i0 >= 0, y[np.maximum(i0, 0)], 0.0)
+        b = np.where(i0 + 1 >= 0, y[np.maximum(i0 + 1, 0)], 0.0)
+        out += np.sin(np.pi * ph) ** 2 * (a * (1.0 - fr) + b * fr)
+    return out
+
+
+def _hall(
+    x,
+    decay=4.0,
+    size=1.0,
+    damping=0.4,
+    shimmer=0.4,
+    interval=12.0,
+    mix=0.35,
+    sr=SR,
+):
+    """A shimmer hall, causal so the keys can play it live. Four
+    Schroeder all-passes a channel diffuse the input (`HALL_DIFFUSE`), then
+    an eight-line feedback delay network (`HALL_LINES` x `size`; each
+    line's gain 60 dB down a `decay` s, a one-pole low-pass in its loop
+    `HALL_DAMP_OCT` x `damping` octaves under `HALL_TOP`, a Householder
+    matrix between them). The shimmer: the hall's own mono wet through
+    `hall_shift` (`interval` semitones) is fed back into its input at
+    `shimmer` — each pass climbs the interval and fades by the shifter's
+    windows and the hall's level, so the hall keeps its own decay and the
+    shimmer rings on above it. Even lines take and give the left, odd the
+    right; wet x `HALL_GAIN` x sqrt(1 - g^2) / g, g the lines' mean gain
+    (every pass, the first too, is g down: the passes sum to g^2 / (1 - g^2))
+    x 2^(`HALL_DAMP_COMP` x `damping`) (a dark hall loses its top's level).
+    Computed a shortest line at a time: each block reads only
+    what the blocks before it wrote. `dry * (1 - mix) + wet * mix`."""
+    a = np.asarray(x, dtype=np.float64)
+    n = len(a)
+    if n == 0:
+        return x
+    st = a.reshape(n, -1)
+    if st.shape[1] == 1:
+        st = np.repeat(st, 2, axis=1)
+    chans = [st[:, 0], st[:, 1]]
+    for t, g in HALL_DIFFUSE:  # y = -g x + x[n - D] + g y[n - D]
+        d = max(1, int(np.floor(t * sr + 0.5)))
+        b, aa = np.zeros(d + 1), np.zeros(d + 1)
+        b[0], b[d], aa[0], aa[d] = -g, 1.0, 1.0, -g
+        chans = [lfilter(b, aa, c) for c in chans]
+    h = 1.0 / np.sqrt(2.0)
+    inj = [chans[i % 2] * h for i in range(8)]
+    lens = [max(1, int(np.floor(t * size * sr + 0.5))) for t in HALL_LINES]
+    gains = [10.0 ** (-3.0 * d / (decay * sr)) for d in lens]
+    gbar = sum(gains) / 8.0
+    q = (
+        HALL_GAIN
+        * 2.0 ** (HALL_DAMP_COMP * damping)
+        * np.sqrt(1.0 - gbar * gbar)
+        / gbar
+    )
+    c = np.exp(-2.0 * np.pi * HALL_TOP * 2.0 ** (-HALL_DAMP_OCT * damping) / sr)
+    w = max(2, int(np.floor(HALL_WINDOW * sr + 0.5)))
+    ratio = 2.0 ** (interval / 12.0)
+    written = np.zeros((8, n))
+    o = np.zeros((8, n))
+    y = np.zeros(n)
+    z = [np.zeros(1) for _ in range(8)]
+    for t0 in range(0, n, min(lens)):
+        t1 = min(t0 + min(lens), n)
+        idx = np.arange(t0, t1)
+        for i, d in enumerate(lens):
+            src = idx - d
+            o[i, t0:t1] = np.where(src >= 0, written[i, np.maximum(src, 0)], 0.0)
+        s = _sum8(o[:, t0:t1])
+        y[t0:t1] = s / 8.0
+        back = shimmer * (4.0 * q) * hall_shift(y, idx, ratio, w) * h
+        for i in range(8):
+            v = (inj[i][t0:t1] + back) + (o[i, t0:t1] - 0.25 * s)
+            lp, z[i] = lfilter([1.0 - c], [1.0, -c], v, zi=z[i])
+            written[i, t0:t1] = gains[i] * lp
+    wet = np.column_stack(
+        [
+            ((o[0] + o[2]) + (o[4] + o[6])) * q,
+            ((o[1] + o[3]) + (o[5] + o[7])) * q,
+        ]
+    )
+    out = st * (1 - mix) + wet * mix
+    return out.mean(axis=1) if a.ndim == 1 else out.reshape(a.shape)
+
+
+def hall(decay=4.0, size=1.0, damping=0.4, shimmer=0.4, interval=12.0, mix=0.35):
+    return partial(
+        _hall,
+        decay=decay,
+        size=size,
+        damping=damping,
+        shimmer=shimmer,
+        interval=interval,
         mix=mix,
     )

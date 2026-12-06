@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **New effects for the keys, all live**: a **reverse delay** (every
+  sound comes back backwards as its own swell, synced to the beat or
+  free); a **freeze** (let go of a chord and it hangs on as a pad,
+  fading slowly, until you play the next one); a **shimmer hall** (a
+  big room whose echoes climb an octave, a fifth or more, or fall an
+  octave). Presets on each ★. The vocal compressor is now **Live comp**,
+  the compressor that plays under the keys, with five keys presets
+  (piano, EP, organ, pad, parallel).
 - **A sampled grand piano**: Grand Piano, Soft Grand and Bright Grand on
   the Library's keys shelf, played from a concert grand recorded in
   sixteen velocity layers (Salamander Grand Piano, CC-BY 3.0). It
