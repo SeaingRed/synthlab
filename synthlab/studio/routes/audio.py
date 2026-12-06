@@ -18,6 +18,7 @@ from fastapi.responses import RedirectResponse
 from ... import core, sampler
 from ...core import SR, note_to_hz
 from ...effects import convolve_ir, plate_ir, reverb_ir, spring_ir, to_stereo
+from ...kits import piano as kit_piano
 from ...sequencer import midi, yield_to_live
 from ...synth import Patch, Synth, at_bpm
 from ...wavetables import live_url as wt_live_url
@@ -334,6 +335,9 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
         "piano_extras_live": sampler.extras_url(resolved),
         # its pedal noises, for pedalres.js (None: off)
         "piano_pedal_live": sampler.pedal_url(resolved),
+        # what the sound needs that is not downloaded ("": nothing): the
+        # keys warm no renders the server would refuse
+        "missing": kit_piano.missing(resolved),
         # your own wavetable's mip stack (None: none plays, or not here)
         "wt_live": wt_live_url(resolved),
         # the slots a key sounds on — the view's ▶ set (`audible_layers`)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import threading
 import zipfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,6 +22,7 @@ from synthlab.studio import instruments, sounds
 from synthlab.studio.app import create_app
 from synthlab.studio.recipes import core_cards
 
+STATIC = Path("synthlab/studio/static")
 HX = {"HX-Request": "true", "HX-Current-URL": "http://testserver/view/library"}
 ED = {"HX-Request": "true", "HX-Current-URL": "http://testserver/view/editor"}
 
@@ -239,3 +241,27 @@ def test_a_project_playing_the_piano_carries_its_credit(client):
     _use(client)
     text = notes()
     assert piano.CREDIT in text and piano.CREDIT_URL in text
+
+
+# --- a page with the piano missing asks for nothing it cannot have --------------
+
+
+def test_patch_json_says_what_is_missing_and_the_keys_warm_nothing(client, monkeypatch):
+    _use(client)
+    p = client.get("/patch.json?view=editor").json()
+    assert "not downloaded" in p["missing"]
+    js = (STATIC / "piano.js").read_text(encoding="utf-8")
+    assert "if (!patch || patch.missing) return;" in js
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    p = client.get("/patch.json?view=editor").json()
+    assert "extras" in p["missing"]  # the grands play them
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": True)
+    assert client.get("/patch.json?view=editor").json()["missing"] == ""
+
+
+def test_the_bass_check_waits_quietly_for_the_piano(client):
+    _use(client)
+    r = client.get("/fragment/bass", headers=ED)
+    assert r.status_code == 200 and "HX-Trigger" not in r.headers  # no toast
+    assert 'id="bass-panels"' in r.text and "preview-ready from:body" in r.text
+    assert "download" in r.text

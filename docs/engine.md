@@ -392,10 +392,12 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   the whole file: the note decays as recorded, and the amp release is the
   damper. **Live**: the keys read a lighter set (`live_payload`):
   `LIVE_COUNT` (6) layers spread over the 16 (`live_layers`), each sample
-  "piano/<note>v<layer>@live" — cut at its register's tail (`live_tail`,
-  8 s at A0 to 2.5 s at C8) with a `FADE` (0.5 s) — sent as int16, 167
-  MB, built once into `<piano dir>/live/` (`live_bytes`, named by
-  `LIVE_REV`) and served from `GET /sampler/piano/<id>.bin`. The worklet
+  "piano/<note>v<layer>@live" — its whole ring, cut where it has fallen
+  `LIVE_FLOOR_DB` (60) under its peak (about 24 s at A0, 15 at C4, 4 at
+  C8) with a `FADE` (0.5 s) — sent as int16, about 420 MB (the page
+  keeps one copy, handed to the worklet), built once into `<piano
+  dir>/live/` (`live_bytes`, named by `LIVE_REV`; a new revision deletes
+  the old file) and served from `GET /sampler/piano/<id>.bin`. The worklet
   reads it as any zone map, with the same velocity weight; it is held to
   the engine's `_render_zones` of the same live set sample for sample (to
   the int16 grid). A render (loop, song, export) plays all 16 layers and
