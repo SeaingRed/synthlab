@@ -56,7 +56,8 @@
 // The convolution (a clip's IR, effects.convolve_ir: GET /fx/ir.wav?kind=clip)
 // is the same node; no IR here comes as mix 0 and no URL: the dry pass.
 // 206 -> 207: the pedal resonance synced on every stack (pedalres.js).
-// Budget: <= 208 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set)
+// Budget: <= 210 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set;
+// 210: that set handed over whole, never kept twice)
 
 (() => {
   "use strict";
@@ -133,7 +134,11 @@
     }
     smps.get(url).then((d) => {
       if (l[k] !== url) return; // the lane moved on to another sound
-      const data = d.data.slice(); // the copy is handed over, not cloned (a piano's set is ~166 MB)
+      // handed over, not cloned; a piano's int16 set (~420 MB) is handed over whole and
+      // forgotten here (one copy, the audio thread's: another lane fetches it again)
+      const big = d.meta.fmt === "i16";
+      if (big && !d.data.buffer.byteLength) return sampler(l, url, type, k); // another lane took it: fetch again
+      const data = big ? (smps.delete(url), d.data) : d.data.slice();
       l.node.port.postMessage({ type, url, meta: d.meta, data }, [data.buffer]);
       l[k + "At"] = url;
     }).catch(() => {});

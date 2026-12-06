@@ -24,12 +24,12 @@ that map and loads its files:
   raises `KitError`. Silence is never rendered (and cached) in its place.
 - **The live set** (`zones(..., live=True)`, `live_payload`): what the keys
   play. `LIVE_COUNT` layers spread over the kit's (`live_layers`), each
-  sample cut at its register's tail (`live_tail`: `TAIL_LOW` s at A0 down
-  to `TAIL_HIGH` s at C8, the last `FADE` s faded) under its own id
-  ("piano/C4v4@live"), so the engine renders the same set the worklet
-  reads. Sent as int16 (about 166 MB for Salamander), built once and kept
-  in the piano's folder (`live_bytes`). A render plays every layer and
-  the whole tails.
+  sample ringing until it falls `LIVE_FLOOR_DB` under its peak (its own
+  ring: 24 s at A0, 15 s at C4, 4 s at C8; the last `FADE` s faded:
+  `_cut`) under its own id ("piano/C4v4@live"), so the engine renders the
+  same set the worklet reads. Sent as int16 (about 420 MB for Salamander),
+  built once and kept in the piano's folder (`live_bytes`). A render plays
+  every layer and the whole files.
 """
 
 from __future__ import annotations
@@ -55,9 +55,9 @@ PREFIX = "piano/"
 LEAD = 0.002  # s kept before the hammer
 _NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?|rel\d+|harm[SL][A-G]#?\d|pedal[DU][12]")
 LIVE_COUNT = 6  # layers on the keys
-TAIL_LOW, TAIL_HIGH = 8.0, 2.5  # s a live sample keeps at A0 / C8
+LIVE_FLOOR_DB = 60.0  # a live sample rings until it is this far under its peak
 FADE = 0.5  # s of fade at its end
-LIVE_REV = 1  # bump when the live set changes: its URL and its file follow
+LIVE_REV = 2  # bump when the live set changes: its URL and its file follow
 _REGION = re.compile(
     r"lokey=(\d+)\s+hikey=(\d+)\s+pitch_keycenter=(\d+)\s+sample=([A-G]#?\d+)\$VEL"
 )
@@ -107,13 +107,6 @@ def live_layers(count: int) -> tuple[int, ...]:
     if k <= 1:
         return (1,) * k
     return tuple(sorted({1 + round(i * (count - 1) / (k - 1)) for i in range(k)}))
-
-
-def live_tail(key: int) -> float:
-    """Seconds a live sample keeps, by its key centre: `TAIL_LOW` at A0
-    (21) to `TAIL_HIGH` at C8 (108), in a straight line."""
-    t = min(max((key - 21) / (108 - 21), 0.0), 1.0)
-    return TAIL_LOW + (TAIL_HIGH - TAIL_LOW) * t
 
 
 _TUNE = re.compile(r"#define\s+\$TUNE(\d+)\s+(-?\d+(?:\.\d+)?)")
@@ -220,23 +213,17 @@ def load(sid: str, instrument: str = "salamander") -> np.ndarray | None:
         x = CACHE.get(path, SR)
     except fetch.KitError:
         return None
-    return _cut(x, _key_of(name)) if live else x
+    return _cut(x) if live else x
 
 
-_NOTE = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8}
-_NOTE |= {"A": 9, "A#": 10, "B": 11}
-
-
-def _key_of(name: str) -> int:
-    """ "C4v8" -> 60."""
-    m = re.match(r"([A-G]#?)(\d+)v", name)
-    return 12 * (int(m.group(2)) + 1) + _NOTE[m.group(1)]
-
-
-def _cut(x: np.ndarray, key: int) -> np.ndarray:
-    """A live sample: at most `live_tail(key)` s, its last `FADE` s faded
-    out in a straight line to zero."""
-    n = min(len(x), int(round(live_tail(key) * SR)))
+def _cut(x: np.ndarray) -> np.ndarray:
+    """A live sample: its own ring, up to its last sample within
+    `LIVE_FLOOR_DB` of its peak (the whole file when it never falls that
+    far), its last `FADE` s faded out in a straight line to zero."""
+    level = np.abs(x).max(axis=1) if x.ndim == 2 else np.abs(x)
+    floor = float(level.max(initial=0.0)) * 10.0 ** (-LIVE_FLOOR_DB / 20.0)
+    loud = np.flatnonzero(level > floor)
+    n = int(loud[-1]) + 1 if len(loud) else len(x)
     y = np.array(x[:n], dtype=np.float32)
     f = min(n, int(round(FADE * SR)))
     if f > 1:
@@ -311,6 +298,23 @@ def require(instrument: str, extras: bool = False) -> None:
         )
 
 
+def missing(p) -> str:
+    """What a patch's instrument needs that is not on this machine, as the
+    sentence `require` would raise ("" when nothing is missing, or the
+    patch plays no instrument): the page warms no keys and measures nothing
+    while it waits for the download."""
+    from synthlab import sampler
+
+    inst = getattr(p, "sampler_instrument", "")
+    if getattr(p, "osc1", "") != "sampler" or not inst:
+        return ""
+    try:
+        require(inst, extras=sampler._wants_extras(p))
+    except fetch.KitError as err:
+        return str(err)
+    return ""
+
+
 def live_payload(instrument: str) -> bytes:
     """The keys' set as the worklet reads it (`sampler.pack_live`, int16): one
     source per live zone, as `sampler.render` reads that zone, and the
@@ -350,7 +354,18 @@ def live_bytes(instrument: str, tuning: str = "natural") -> bytes:
     tmp = path.with_suffix(".part")
     tmp.write_bytes(body)
     tmp.replace(path)
+    _drop_old(d, path.name)
     return body
+
+
+def _drop_old(d: Path, keep: str) -> None:
+    """Remove the live folder's files of an older `LIVE_REV` (each a few
+    hundred MB) once its new one is built."""
+    kind = "-extras-" if "-extras-" in keep else "-"
+    for old in d.glob("*.bin"):
+        same_kind = ("-extras-" in old.name) == (kind == "-extras-")
+        if same_kind and old.name != keep:
+            old.unlink(missing_ok=True)
 
 
 def retune(body: bytes, tuned: list) -> bytes:
@@ -548,6 +563,7 @@ def extras_bytes(instrument: str) -> bytes:
     tmp = path.with_suffix(".part")
     tmp.write_bytes(body)
     tmp.replace(path)
+    _drop_old(d, path.name)
     return body
 
 

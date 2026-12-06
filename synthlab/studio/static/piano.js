@@ -133,10 +133,11 @@
   // pressure info", not "half pressure" — those play at full velocity.
   const velOf = (e) => (e.pressure > 0 && e.pressure !== 0.5 ? Math.min(1, 0.25 + e.pressure) : 1);
   // The typing keys' velocity (the dock's #kbd-vel, kept per browser; #kbd-human:
-  // each typed note up to 0.08 either side). Every typed note reads it; MIDI and the pen keep their own.
+  // each typed note up to 0.12 either side, folded back under 1 so a full velocity varies too).
+  // Every typed note reads it; MIDI and the pen keep their own.
   const typedVel = () => {
-    const v = Number(localStorage.getItem("synthlab.kbdVel")) || 1;
-    return localStorage.getItem("synthlab.kbdHuman") === "1" ? Math.min(1, Math.max(0.1, v + (Math.random() * 2 - 1) * 0.08)) : v;
+    const v = Number(localStorage.getItem("synthlab.kbdVel")) || 1, d = (Math.random() * 2 - 1) * 0.12;
+    return localStorage.getItem("synthlab.kbdHuman") === "1" ? Math.max(0.1, v + d > 1 ? v - Math.abs(d) : v + d) : v;
   };
   window.synthlab.typedVel = typedVel; // chords.js, letters.js, columns.js
   const velPick = document.getElementById("kbd-vel"), humanBtn = document.getElementById("kbd-human");
@@ -374,7 +375,7 @@
   // renders playing until these land); none when the worklet plays it —
   // but every pre-rendered lane's (keys.js reads them off the patch).
   function warmKeys() {
-    if (!patch) return;
+    if (!patch || patch.missing) return; // a sound waiting on its download (the piano card offers it)
     const keys = [...document.querySelectorAll(".pkey")].filter((k) => k.offsetParent).sort((a, b) => a.dataset.rel - b.dataset.rel);
     window.synthlab.setKeyPatch(patch, keys.map(pitchOfEl), holdMode, !workletCanPlay(patch));
   }

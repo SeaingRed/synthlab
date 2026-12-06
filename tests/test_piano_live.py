@@ -51,23 +51,30 @@ def _split(body: bytes):
 
 
 # ---- the set ----------------------------------------------------------------
-def test_six_layers_spread_over_the_kits_and_tails_by_register():
+def test_six_layers_spread_over_the_kits():
     assert piano.live_layers(16) == (1, 4, 7, 10, 13, 16)
     assert piano.live_layers(3) == (1, 2, 3)
-    assert piano.live_tail(21) == pytest.approx(8.0)  # A0
-    assert piano.live_tail(108) == pytest.approx(2.5)  # C8
-    assert piano.live_tail(60) < piano.live_tail(40)
 
 
-def test_a_live_source_is_cut_at_its_tail_and_faded(grand, monkeypatch):
-    monkeypatch.setattr(piano, "TAIL_LOW", 1.0)
-    monkeypatch.setattr(piano, "TAIL_HIGH", 1.0)
+def test_a_live_source_rings_until_it_falls_60_db_then_fades():
+    t = np.arange(4 * SR) / SR
+    tone = np.sin(2 * np.pi * 220 * t) * np.exp(-t * 3)  # -60 dB at 2.30 s
+    x = np.column_stack([tone, tone]).astype(np.float32)
+    cut = piano._cut(x)
+    want = np.log(1000) / 3
+    assert len(cut) / SR == pytest.approx(want, abs=0.01)
+    n = len(cut) - int(piano.FADE * SR)
+    assert np.allclose(cut[:n], x[:n])  # untouched before the fade
+    assert np.abs(cut[-1]).max() == pytest.approx(0.0, abs=1e-6)
+    whole = np.column_stack([tone[:SR], tone[:SR]]).astype(np.float32)
+    assert len(piano._cut(whole)) == SR  # a file that ends first: all of it
+
+
+def test_a_live_source_is_the_whole_ring_of_its_file(grand):
     full, cut = sampler.get("piano/C4v3"), sampler.get("piano/C4v3@live")
-    assert len(cut) == SR  # one second
-    assert np.allclose(cut[: SR // 2], full[: SR // 2])  # untouched before the fade
+    assert len(cut) == len(full)  # the stand-in never falls 60 dB in its file
+    assert np.allclose(cut[: SR // 2], full[: SR // 2])
     assert cut[-1].max() == pytest.approx(0.0, abs=1e-6)
-    mid = SR - int(piano.FADE * SR / 2)
-    assert np.allclose(cut[mid], full[mid] * 0.5, atol=1e-3)
     assert sampler.get("piano/C4v3@other") is None
 
 
@@ -198,6 +205,10 @@ def test_the_route_serves_it_built_once(grand, tmp_path, monkeypatch):
 def test_the_page_reads_int16_and_hands_the_buffer_over():
     js = (STATIC / "livefx.js").read_text(encoding="utf-8")
     assert 'fmt === "i16"' in js and "Int16Array" in js
+    # the piano's set (~420 MB) is held once: handed over whole, forgotten
+    # by the page, and fetched again by a lane that found it gone
+    assert "(smps.delete(url), d.data)" in js
+    assert "!d.data.buffer.byteLength) return sampler(l, url, type, k)" in js
 
 
 # ---- the retuned set ----------------------------------------------------------
@@ -399,3 +410,19 @@ def test_the_engine_never_reads_the_pedal_noise(grand):
     a = Synth(p).note(60, 0.6, gate=0.4)
     b = Synth(Patch(**{**p.to_json(), "piano_pedal": 2.0})).note(60, 0.6, gate=0.4)
     assert np.array_equal(a, b)
+
+
+def test_a_new_live_set_takes_the_old_revisions_file_away(grand):
+    live = grand / "live"
+    live.mkdir()
+    (live / "salamander-1.bin").write_bytes(b"old")
+    (live / "salamander-extras-1.bin").write_bytes(b"old")
+    piano.live_bytes("salamander")
+    names = sorted(p.name for p in live.glob("*.bin"))
+    assert names == sorted(
+        ["salamander-extras-1.bin", f"salamander-{piano.LIVE_REV}.bin"]
+    )
+    piano.extras_bytes("salamander")
+    names = sorted(p.name for p in live.glob("*.bin"))
+    rev = piano.LIVE_REV
+    assert names == sorted([f"salamander-extras-{rev}.bin", f"salamander-{rev}.bin"])

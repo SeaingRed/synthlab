@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse
 
 from ...core import SR
 from ...explore.probe import probe
+from ...kits.fetch import KitError
 from .. import labchops, limits, palette, sounds, workspace
 from ..bassview import bass_panels
 from ..breedboard import WILDNESS, new_generation
@@ -282,6 +283,15 @@ def bass_key(request: Request, form: StrForm, svc: Svc) -> Response:
     return svc.do_render(request, view="bass")
 
 
+# the Bass check while the sound waits for a download: measured again on the
+# next preview-ready (the piano card's, once it lands)
+_BASS_WAITS = (
+    '<section id="bass-panels" aria-label="Bass panels" hx-get="/fragment/bass" '
+    'hx-trigger="preview-ready from:body" hx-swap="outerHTML">'
+    '<p class="empty-state">measured once the sound is downloaded</p></section>'
+)
+
+
 @router.get("/fragment/bass")
 def fragment_bass(request: Request, svc: Svc) -> Response:
     """Bass Lab's panels, measured on the requesting view's ▶ render."""
@@ -289,6 +299,8 @@ def fragment_bass(request: Request, svc: Svc) -> Response:
         audio = svc.render(svc.view_of(request)).audio()
     except RenderError as err:
         return svc.toast(str(err))
+    except KitError:  # the piano not downloaded: the card says so; wait quietly
+        return HTMLResponse(_BASS_WAITS)
     panels = bass_panels(audio, SR)
     # Synths: the sub spectrum is a module of its own there,
     # sent out of band beside the Bass check's cards
