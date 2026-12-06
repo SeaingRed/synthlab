@@ -1123,6 +1123,47 @@ strike a voice"): every zone's source in one payload, the pick and the
 round robin as the engine makes them. The `/note` WAV keys (a payload
 past the cap, an offline field) render at velocity 1 and strike 0.
 
+### The grand piano
+
+A sampler sound may play a downloaded instrument instead of its sample:
+`sampler_instrument` "salamander", the Salamander grand (the engine half
+is `docs/engine.md`, "The grand piano"). Three sounds play it, on the
+Library's Core keys shelf (`studio/instruments.py`, the
+`sounds.SOURCES["instrument"]` source, shelf refs "instrument:<name>"):
+**Grand Piano** (the recording as it is), **Soft Grand** (a low-pass at
+1.1 kHz following the key, `vel_tone` darkening a softer note, a small
+room) and **Bright Grand** (presence and top lifted by an EQ). Each is
+osc 1 alone, an instant attack, sustain 1 (the recording's decay is the
+note's while the key is down) and a damper-like release. They are not
+recipes: a recipe is measured by rendering it, and nothing may render the
+piano where it is not downloaded, so their cards' numbers were measured
+once on the real piano and are written in `instruments.py` (measure again
+after changing one).
+
+**The sampler panel's piano card** (`fragments/piano_card.html`,
+`StudioService.piano_context`, inside region `sampler-panel` via
+`sampler_context`) stands where the one sample's waveform, pitch and
+chops would. While the piano is not on this machine it offers
+**Download** (its size, or what is left after a stop): `POST
+/fragment/piano/download` starts `StudioService.pianos`, the drum kit's
+job (`kitjobs.KitJobs`) over `fetch.PIANO` — one job at a time, its own
+thread, outside the studio lock, every file checked, resumable; `POST
+/fragment/piano/cancel` stops it. While it runs the card polls `GET
+/fragment/piano/job?watch=1` (lock-free: the job's own state and the disk)
+once a second; the answer that finds it ended with the piano here carries
+a hidden `hx-post="/fragment/preview"` on load, so the page renders its
+sound again and /patch.json names the live set. `KitJobs` takes the kit
+and an `on_done` (the piano's: `piano.forget`, dropping its 2 s belief
+about the disk).
+
+**Without the piano**: a render that needs it raises `KitError`, which
+the app turns into the same toast as a `RenderError` (422, "still
+playing"); a Use from the shelf still lands (`full_page_with_preview`
+skips the preview: the card is what you see); the live keys stay silent
+(no `sampler_live` while `piano.ready` is false). A project whose sounds
+play an instrument carries its credit in `NOTES.txt` (`projectzip.
+uses_piano`), beside the drum kit's.
+
 ### Undo order
 
 **Undo order**: `push_undo_step(before)` goes AFTER the edit — it keeps a

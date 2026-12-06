@@ -42,6 +42,11 @@ uv sync --all-extras              # install (studio + playback extras, dev group
                                    # manifest) likewise downloads on request into
                                    # %LOCALAPPDATA%\synthlab\kits\naked-drums, or
                                    # SYNTHLAB_KIT_DIR; never into the repo
+                                   # The grand piano (Salamander Grand Piano, CC-BY 3.0,
+                                   # 727 MB, held to its committed manifest) downloads
+                                   # from the sampler panel into
+                                   # %LOCALAPPDATA%\synthlab\kits\salamander-grand, or
+                                   # SYNTHLAB_PIANO_DIR; never into the repo
 uv run pytest -q tests/studio/test_x.py  # per change: the files for the code touched
 uv run pytest -q -n auto -m premerge     # pre-merge tier (engine + render / cache-key guards)
 uv run pytest -q                  # the full suite: rarely, on request
