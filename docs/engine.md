@@ -267,7 +267,8 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   a one-pole in each loop; its mono wet through `hall_shift` — two heads,
   sin^2, linear reads, never at or after now — fed back into its input
   at `shimmer`; wet x `HALL_GAIN` x 2^(`HALL_DAMP_COMP` damping) x
-  sqrt(1 - g^2) / g, flat over decay within 3 dB on white noise).
+  sqrt(1 - g^2) / g: on white noise, decay 0.5 -> 20 s moves it
+  3.0 dB undamped, 5.3 dB at the default damping).
   Computed in blocks that read only what earlier blocks wrote (a
   segment's half, a shortest line), so NumPy stays vectorised: 10 s of
   stereo in 0.04 / 0.02 / 0.5 s (i9); live 0.2 / 0.5 / 0.8 % of an
