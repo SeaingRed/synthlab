@@ -32,6 +32,7 @@ from functools import lru_cache
 from pathlib import Path
 
 KIT_ENV = "SYNTHLAB_KIT_DIR"
+PIANO_ENV = "SYNTHLAB_PIANO_DIR"
 _CHUNK = 1 << 20
 WORKERS = 4  # files fetched at once (~4,262 files: a TLS handshake each)
 RETRIES = 5  # attempts a file gets on a throttle, a 5xx or a network fault
@@ -55,6 +56,7 @@ class Kit:
     label: str
     base_url: str
     manifest: str  # a json filename beside this module (or an absolute path)
+    env: str = KIT_ENV  # the variable that names its folder instead
 
 
 NAKED = Kit(
@@ -65,12 +67,24 @@ NAKED = Kit(
     "naked_drums.json",
 )
 
+# The grand piano (Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0):
+# the 480 note samples and the map's two data files (synthlab/kits/piano.py)
+PIANO = Kit(
+    "salamander-grand",
+    "Salamander Grand Piano",
+    "https://raw.githubusercontent.com/sfzinstruments/"
+    "SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/",
+    "salamander.json",
+    PIANO_ENV,
+)
+
 
 def kit_dir(kit: Kit = NAKED) -> Path:
-    """Where a kit lives: `SYNTHLAB_KIT_DIR`, else `%LOCALAPPDATA%\\synthlab\\
+    """Where a kit lives: its variable (`SYNTHLAB_KIT_DIR` for the drums,
+    `SYNTHLAB_PIANO_DIR` for the piano), else `%LOCALAPPDATA%\\synthlab\\
     kits\\<id>` (non-Windows `~/.cache/synthlab/kits/<id>`). Never in a
     checkout."""
-    env = os.environ.get(KIT_ENV)
+    env = os.environ.get(kit.env)
     if env:
         return Path(env)
     if sys.platform == "win32":
