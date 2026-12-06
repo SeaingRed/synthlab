@@ -43,7 +43,8 @@ uv sync --all-extras              # install (studio + playback extras, dev group
                                    # %LOCALAPPDATA%\synthlab\kits\naked-drums, or
                                    # SYNTHLAB_KIT_DIR; never into the repo
                                    # The grand piano (Salamander Grand Piano, CC-BY 3.0,
-                                   # 727 MB, held to its committed manifest) downloads
+                                   # 745 MB with its release and pedal sounds,
+                                   # held to its committed manifests) downloads
                                    # from the sampler panel into
                                    # %LOCALAPPDATA%\synthlab\kits\salamander-grand, or
                                    # SYNTHLAB_PIANO_DIR; never into the repo

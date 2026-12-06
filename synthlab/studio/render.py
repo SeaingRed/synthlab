@@ -464,6 +464,11 @@ KEY_ADDED_FIELDS = {
     # no instrument: the sampler plays what it played. An id names a pinned
     # manifest's files, so the audio is named by content
     "sampler_instrument": "",
+    # the piano as recorded: every older key stands
+    "piano_tuning": "natural",
+    "piano_release": 0.0,
+    "piano_resonance": 0.0,
+    "piano_pedal": 0.0,
 }
 
 

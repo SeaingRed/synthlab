@@ -581,13 +581,14 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # FM brightness, pitch and gain; the key-up noise's bursts; a route's
     # base scaled as the engine's matrix reads it: feelBase)
     # 1359 -> 1363: the bursts kept in place, nothing allocated a quantum
-    assert len(_code_lines(WORKLET)) <= 1363
+    # 1363 -> 1367: the piano's extras (their message, the key-up, the mix)
+    assert len(_code_lines(WORKLET)) <= 1367
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
-    assert len(_code_lines(sampler_js)) <= 67  # + the zone map, + an int16 instrument
-    assert "globalThis.synthlabSampler = { set, read, pick }" in sampler_js.read_text(
-        encoding="utf-8"
-    )
+    # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)
+    assert len(_code_lines(sampler_js)) <= 87
+    exports = "globalThis.synthlabSampler = { set, read, pick, ups, mixUp }"
+    assert exports in sampler_js.read_text(encoding="utf-8")
     assert 'addModule("/static/sampler-worklet.js")' in LIVEFX.read_text(
         encoding="utf-8"
     )

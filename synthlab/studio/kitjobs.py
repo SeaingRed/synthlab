@@ -55,16 +55,20 @@ class KitJobs:
     """One kit's download job: the drum kit's by default; the grand piano's
     is another instance (`StudioService.pianos`, `kit=fetch.PIANO`).
     `on_done` runs however a job ends (None: `arrange.forget_kit`, looked
-    up then, so a test can replace it)."""
+    up then, so a test can replace it). `also`: kits fetched after it by
+    the same job (the piano's extras), counted in its size and its
+    availability."""
 
     def __init__(
         self,
         bus: EventBus | None = None,
         kit: fetch.Kit = fetch.NAKED,
         on_done: Callable[[], None] | None = None,
+        also: tuple[fetch.Kit, ...] = (),
     ):
         self.bus = bus
         self.kit = kit
+        self.also = also
         self.on_done = on_done
         self._lock = threading.Lock()
         self._job: dict | None = None
@@ -73,11 +77,31 @@ class KitJobs:
         self.last: dict | None = None  # {"error", "at"}: how the last ended
 
     # -- the seams the tests replace -----------------------------------------
+    def kits(self) -> tuple[fetch.Kit, ...]:
+        return (self.kit, *self.also)
+
+    def size(self) -> int:
+        """Every kit's whole size, in bytes."""
+        return sum(kit_bytes(k) for k in self.kits())
+
     def availability(self) -> dict:
-        return fetch.availability(self.kit)
+        parts = [fetch.availability(k) for k in self.kits()]
+        return {
+            "ready": all(p["ready"] for p in parts),
+            "megabytes": sum(p["megabytes"] for p in parts),
+            "reason": next((p["reason"] for p in parts if p["reason"]), ""),
+        }
 
     def fetch_kit(self, progress, cancel) -> None:
-        fetch.download(self.kit, progress=progress, cancel=cancel)
+        kits = self.kits()
+        for i, kit in enumerate(kits):  # the progress over all of them
+            before = sum(kit_bytes(k) for k in kits[:i])
+            after = sum(kit_bytes(k) for k in kits[i + 1 :])
+
+            def step(done, total, before=before, after=after):
+                progress(before + done, before + total + after)
+
+            fetch.download(kit, progress=step if self.also else progress, cancel=cancel)
 
     def _done(self) -> None:
         (self.on_done or arrange.forget_kit)()
@@ -157,7 +181,7 @@ class KitJobs:
             self.last = {"error": error, "at": time.time(), "fresh": not error}
 
     def _download(self) -> None:
-        megabytes = max(1, round(kit_bytes(self.kit) / 1e6))
+        megabytes = max(1, round(self.size() / 1e6))
         label = f"Downloading {self.kit.label} ({megabytes} MB)"
         with Task(self.bus, label, megabytes) as task:
             seen = 0

@@ -1235,6 +1235,7 @@ CASES: list[Case] = [
     C("/fragment/drums/kit/cancel", "drums", {}, _acoustic),
     C("/fragment/piano/download", "editor", {}, _piano_here),
     C("/fragment/piano/cancel", "editor", {}, _piano),
+    C("/fragment/piano/set", "editor", {"piano_release": "1"}, _piano),
     # --- the beat workflow: per-hit data, the rows' own
     # swing, Euclid a row, the kit under the beat, variations, generators ---
     C(

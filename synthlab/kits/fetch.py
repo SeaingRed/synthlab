@@ -79,6 +79,18 @@ PIANO = Kit(
 )
 
 
+# The piano's extras (the same repository, commit and folder): the key-up
+# noises, the string resonance, the pedal and Markus Fiedler's retuned
+# tuning — fetched after the notes, so a piano on disk stays playable
+PIANO_EXTRAS = Kit(
+    "salamander-grand",
+    "The grand piano's release and pedal sounds",
+    PIANO.base_url,
+    "salamander_extras.json",
+    PIANO_ENV,
+)
+
+
 def kit_dir(kit: Kit = NAKED) -> Path:
     """Where a kit lives: its variable (`SYNTHLAB_KIT_DIR` for the drums,
     `SYNTHLAB_PIANO_DIR` for the piano), else `%LOCALAPPDATA%\\synthlab\\

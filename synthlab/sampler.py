@@ -882,6 +882,7 @@ class Settings:
     # an instrument (`synthlab.kits.piano`: "salamander"): when set, its
     # zone map plays instead of `sample`, `slices` and `zones`
     instrument: str = ""
+    tuning: str = "natural"  # the instrument's ("retuned": its extras')
 
     @classmethod
     def of(cls, p, velocity: float = 1.0, rr: int = 0) -> Settings:
@@ -902,6 +903,7 @@ class Settings:
             velocity,
             rr,
             instrument=getattr(p, "sampler_instrument", ""),
+            tuning=getattr(p, "piano_tuning", "natural"),
         )
 
 
@@ -1043,8 +1045,9 @@ def render(freq, n: int, sr: int = SR, settings: Settings | None = None, key_hz=
     if st.instrument:
         from synthlab.kits import piano
 
-        piano.require(st.instrument)
-        return _render_zones(freq, n, sr, st, piano.zones(st.instrument), key_hz)
+        piano.require(st.instrument, extras=st.tuning == "retuned")
+        zones = piano.zones(st.instrument, tuning=st.tuning)
+        return _render_zones(freq, n, sr, st, zones, key_hz)
     if st.zones:
         zones = parse_zones(st.zones)
         if zones:
@@ -1324,7 +1327,11 @@ def live_ok(p) -> bool:
     if getattr(p, "sampler_instrument", ""):  # its own live set, its own budget
         from synthlab.kits import piano
 
-        return live_instrument_ok(p) and piano.ready(p.sampler_instrument)
+        return (
+            live_instrument_ok(p)
+            and piano.ready(p.sampler_instrument)
+            and (not _wants_extras(p) or piano.extras_ready(p.sampler_instrument))
+        )
     return live_stretch_ok(p) and live_size(p) <= LIVE_MAX_SAMPLES
 
 
@@ -1427,13 +1434,55 @@ def live_url(p) -> str | None:
     if getattr(p, "sampler_instrument", ""):
         from synthlab.kits import piano
 
-        return f"/sampler/piano/{p.sampler_instrument}.bin?rev={piano.LIVE_REV}"
+        url = f"/sampler/piano/{p.sampler_instrument}.bin?rev={piano.LIVE_REV}"
+        retuned = getattr(p, "piano_tuning", "natural") == "retuned"
+        return url + "&tuning=retuned" if retuned else url
     sid = p.sampler_sample
     if p.sampler_zones:
         sid = next(iter(zone_samples(p.sampler_zones)), "")
     if not valid_id(sid):
         return None
     return f"/sampler/live/{sid}.bin?{urlencode(_live_query(p))}"
+
+
+def _wants_extras(p) -> bool:
+    """Does the piano patch read its extras' files (the retuned tuning, the
+    key-up noise, the string resonance)?"""
+    return getattr(p, "piano_tuning", "natural") == "retuned" or _bursts(p)
+
+
+def _bursts(p) -> bool:
+    """Is either of the piano's key-up amounts up?"""
+    amounts = (getattr(p, k, 0.0) for k in ("piano_release", "piano_resonance"))
+    return any(float(a or 0.0) > 0 for a in amounts)
+
+
+def extras_url(p) -> str | None:
+    """Where the live voice gets the piano's extras (the key-up noise and
+    the string resonance: `piano.extras_payload`), while the live set plays
+    and either amount is up; else None."""
+    if not getattr(p, "sampler_instrument", "") or live_url(p) is None:
+        return None
+    if not _bursts(p):  # (live_url: the extras are here)
+        return None
+    from synthlab.kits import piano
+
+    return f"/sampler/piano/{p.sampler_instrument}/extras.bin?rev={piano.LIVE_REV}"
+
+
+def pedal_url(p) -> str | None:
+    """Where the page gets the piano's pedal noises (`piano.pedal_wav`: its
+    `/D1.wav` .. `/U2.wav`), while the live set plays, `piano_pedal` is up
+    and the extras are here; else None."""
+    if not getattr(p, "sampler_instrument", "") or live_url(p) is None:
+        return None
+    if not float(getattr(p, "piano_pedal", 0.0) or 0.0) > 0:
+        return None
+    from synthlab.kits import piano
+
+    if not piano.extras_ready(p.sampler_instrument):
+        return None
+    return f"/sampler/piano/{p.sampler_instrument}/pedal/{piano.LIVE_REV}"
 
 
 def live_settings(query: dict) -> Settings:

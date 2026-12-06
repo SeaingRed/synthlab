@@ -612,6 +612,15 @@ class Patch:
     # the grand piano, downloaded on request): its zone map instead of
     # sampler_sample / _zones / _slices. "" = none
     sampler_instrument: str = ""
+    # the instrument's tuning: "natural" (as recorded) or "retuned" (the
+    # piano's own retuned version, a few cents a region: its extras)
+    piano_tuning: str = "natural"
+    # its extras (0..2, the SFZ's 0..200 %): the key coming up, and the
+    # strings ringing as the damper falls — from the release on
+    piano_release: float = 0.0
+    piano_resonance: float = 0.0
+    # its pedal's own noise, down and up: live only (pedalres.js), as pedal_res
+    piano_pedal: float = 0.0
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""
@@ -921,6 +930,14 @@ def _plus(a, b) -> np.ndarray:
     return a + b
 
 
+def piano_extras(p) -> bool:
+    """Does the note play the piano's extras (an instrument on osc1 with
+    either amount up)? Off, nothing reads them: every older render stands."""
+    if p.osc1 != "sampler" or not getattr(p, "sampler_instrument", ""):
+        return False
+    return float(p.piano_release) > 0 or float(p.piano_resonance) > 0
+
+
 class Synth:
     """Renders patches into audio. Stateless — safe to reuse everywhere."""
 
@@ -1117,6 +1134,25 @@ class Synth:
             )
             if burst is not None:
                 mix = mix + burst[:, None]
+
+        if piano_extras(p):  # the piano's key-up noise and string resonance
+            from synthlab.kits import piano
+
+            piano.require(p.sampler_instrument, extras=True)
+            at = n - n_samples(release_eff, sr) if gate is None else n_samples(gate, sr)
+            at = max(1, min(n, at))
+            add = piano.release_sounds(
+                p.sampler_instrument,
+                feel.key_of(f0),
+                float(np.asarray(velocity, dtype=np.float64).ravel()[0]),
+                at / sr,
+                float(p.piano_release),
+                float(p.piano_resonance),
+            )
+            if add is not None:
+                seg = add[: n - at] * float(np.asarray(p.osc1_level).ravel()[0])
+                mix = mix.copy() if mix.ndim == 2 else np.column_stack([mix, mix])
+                mix[at : at + len(seg)] += seg
 
         if p.voice_fx:
             mix = fx.chain(mix, p.voice_fx)

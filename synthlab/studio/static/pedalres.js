@@ -9,7 +9,11 @@
 // engine ignores the field: a loop has no pedal (a take keeps the pedal as
 // longer notes). The impulse is a function of the context's rate alone,
 // built once, while the page is idle after a resonant sound loads.
-// Budget: <= 56 code lines.
+// The grand piano's pedal noises (Patch `piano_pedal`): Salamander's own
+// recordings of the pedal going down and coming up, at its volume (GET
+// <piano_pedal_live>/D1.wav ..), the two takes of each in turn, at the
+// amount x osc1's level into the key bus.
+// Budget: <= 74 code lines (56 -> 74: the piano's pedal noises).
 
 (() => {
   const S = (window.synthlab ??= {});
@@ -65,9 +69,29 @@
     g.gain.setTargetAtTime(on ? amt * SEND : 0, t, (on ? UP : DOWN) / 3);
   }
 
-  // a source's pedal down or up: the send follows whether any holds it
+  // the pedal noise's takes, fetched once each (a failure is tried again)
+  const takes = new Map(), turn = { D: 0, U: 0 };
+  const take = (url) => {
+    if (!takes.has(url)) takes.set(url, S.fetchBuffer(url).catch(() => void takes.delete(url)));
+    return takes.get(url);
+  };
+  function noise(down) {
+    const p = S.piano?.patch?.(), ctx = S.getCtx?.(), base = p?.piano_pedal_live;
+    const amt = (Number(p?.piano_pedal) || 0) * (Number(p?.osc1_level) || 0), k = down ? "D" : "U";
+    if (!base || !ctx || !S.keyBus || !(amt > 0)) return;
+    take(`${base}/${k}${1 + (turn[k]++ % 2)}.wav`).then((b) => {
+      if (!b) return;
+      const s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = b; g.gain.value = amt; s.connect(g).connect(S.keyBus()); s.start();
+    });
+  }
+
+  // a source's pedal down or up: the send follows whether any holds it; the
+  // pedal's own noise as the first goes down and the last comes up
   S.pedalRes = (src, down) => {
+    const was = held.size;
     if (down) held.add(src); else held.delete(src);
+    if (!was !== !held.size) noise(down);
     const amt = Number(S.piano?.patch?.()?.pedal_res) || 0;
     if (held.size ? !amt : !g) return; // nothing to lift, or nothing to let fall
     if (wire()) level(amt);
@@ -78,7 +102,8 @@
   // pedal, and a resonant sound's impulse built while the page is idle, so
   // the first pedal down never waits on it
   S.pedalResSync = (p) => {
-    const amt = Number(p?.pedal_res) || 0;
+    const amt = Number(p?.pedal_res) || 0, base = S.piano?.patch?.()?.piano_pedal_live;
+    if (base) ["D1", "D2", "U1", "U2"].forEach((n) => take(`${base}/${n}.wav`)); // before the first press
     if (g && wire()) level(amt);
     else if (amt > 0 && !conv) (window.requestIdleCallback ?? setTimeout)(() => conv || wire());
   };

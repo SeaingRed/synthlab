@@ -218,6 +218,10 @@ def note_span(dur: float, patch) -> float:
     of them used to be, so it still lands on silence.
     """
     tail = min(float(getattr(patch, "release", 0.0) or 0.0), MAX_NOTE_TAIL)
+    if getattr(patch, "sampler_instrument", ""):  # the piano's extras ring on
+        from synthlab.kits.piano import extras_tail
+
+        tail = max(tail, min(extras_tail(patch), MAX_NOTE_TAIL))
     return dur + max(tail, 0.15 * dur)
 
 

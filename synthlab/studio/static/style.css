@@ -7577,6 +7577,11 @@ button.mm-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .kit-error { color: var(--danger-text); font-size: var(--fs-xs); }
 .kit-credit { margin: var(--s1) 0 0; font-size: var(--fs-2xs); color: var(--text-dim); }
 .kit-credit a { color: var(--accent-text); }
+/* the piano card's own controls (piano_card.html): its tuning and three amounts */
+.piano-controls { display: grid; gap: var(--s1); margin-top: var(--s1); }
+.piano-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.piano-label { min-width: 7ch; color: var(--text-dim); font-size: var(--fs-xs); }
+.piano-row > .btn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); }
 
 .mic-mixer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-width: 0; }
 .mic-strips { grid-column: 1 / -1; }

@@ -6,7 +6,13 @@
    silent: the card offers the download (`KitJobs` over `fetch.PIANO`).
    While it downloads the card polls itself (`GET /fragment/piano/job`),
    and the answer that finds it landed asks the page for its sound again,
-   so /patch.json names the live set. #}
+   so /patch.json names the live set. The one Download fetches the piano
+   and its extras (the key-up noises, the string resonance, the pedal and
+   the retuned tuning: `fetch.PIANO_EXTRAS`); a piano already here is
+   offered what is left. Once all of it is here the card holds the
+   piano's own controls: its tuning and the three amounts, buttons only
+   (the #patch form around it posts on every input), each a post to
+   /fragment/piano/set. #}
 <section id="piano-card" class="piano-card" role="group" aria-label="{{ piano.label }}"
          {% if piano.job %}hx-get="/fragment/piano/job?watch=1" hx-trigger="every 1s" hx-swap="outerMorph"{% endif %}>
   <p class="sampler-meta"><strong>{{ piano.label }}</strong> · a concert grand, 30 notes in 16 velocity layers</p>
@@ -17,6 +23,15 @@
   <button type="button" class="btn btn-s" hx-post="/fragment/piano/cancel" hx-target="#piano-card" hx-swap="outerMorph"
           data-cmd="Cancel the piano's download" data-cmd-group="Sampler"
           title="stop the download: what has landed stays, and the next Download carries on from there">cancel</button>
+  {%- elif not piano.ready and piano.notes %}
+  <span class="kit-missing">Download its release and pedal sounds ({{ piano.size }})</span>
+  <button type="button" class="btn btn-s btn-primary" hx-post="/fragment/piano/download" hx-target="#piano-card" hx-swap="outerMorph"
+          data-cmd="Download the grand piano's release and pedal sounds" data-cmd-group="Sampler"
+          title="fetch the key-up noises, the strings' resonance, the pedal and the retuned tuning ({{ piano.size }}) into the piano's folder — every file checked against its pinned SHA-256">Download</button>
+  <span class="kit-note">the piano plays without them</span>
+  {%- if piano.error %}
+  <span class="kit-error" role="alert">{{ piano.error }}</span>
+  {%- endif %}
   {%- elif not piano.ready %}
   <span class="kit-missing">{{ "Finish downloading" if piano.partial else "Download" }} the piano ({{ piano.size }}{{ " left" if piano.partial }})</span>
   <button type="button" class="btn btn-s btn-primary" hx-post="/fragment/piano/download" hx-target="#piano-card" hx-swap="outerMorph"
@@ -28,6 +43,26 @@
   {%- endif %}
   {%- else %}
   <span class="kit-note">Here: 16 velocity layers in the loop and the song, 6 on the live keys</span>
+  <div class="piano-controls" role="group" aria-label="the piano's own controls">
+    <span class="piano-row" role="group" aria-label="Tuning">
+      <span class="piano-label" title="as recorded, or the recording's own small tuning errors evened out (a few cents a note: Markus Fiedler's retuning)">Tuning</span>
+      {%- for value, word in (("natural", "as recorded"), ("retuned", "retuned")) %}
+      <button type="button" class="btn btn-s pill" hx-post="/fragment/piano/set" hx-vals='{"piano_tuning": "{{ value }}"}' hx-swap="none"
+              aria-pressed="{{ 'true' if piano.tuning == value else 'false' }}"
+              data-cmd="Piano: tuning {{ word }}" data-cmd-group="Sampler">{{ word }}</button>
+      {%- endfor %}
+    </span>
+    {%- for field, label, hint, value in piano.amounts %}
+    <span class="piano-row" role="group" aria-label="{{ label }}">
+      <span class="piano-label" title="{{ hint }}">{{ label }}</span>
+      {%- for step, word in piano.steps %}
+      <button type="button" class="btn btn-s pill" hx-post="/fragment/piano/set" hx-vals='{"{{ field }}": {{ step }}}' hx-swap="none"
+              aria-pressed="{{ 'true' if (value - step) | abs < 1e-6 else 'false' }}"
+              data-cmd="Piano: {{ label | lower }} {{ word }}" data-cmd-group="Sampler">{{ word }}</button>
+      {%- endfor %}
+    </span>
+    {%- endfor %}
+  </div>
   {%- endif %}
   <p class="kit-credit"><a href="{{ piano.credit_url }}" target="_blank" rel="noopener noreferrer">{{ piano.credit }}</a></p>
   {%- if piano.just_ready %}

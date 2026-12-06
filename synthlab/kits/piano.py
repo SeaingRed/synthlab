@@ -53,7 +53,7 @@ CREDIT = "Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0"
 CREDIT_URL = "https://github.com/sfzinstruments/SalamanderGrandPiano"
 PREFIX = "piano/"
 LEAD = 0.002  # s kept before the hammer
-_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?")
+_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?|rel\d+|harm[SL][A-G]#?\d|pedal[DU][12]")
 LIVE_COUNT = 6  # layers on the keys
 TAIL_LOW, TAIL_HIGH = 8.0, 2.5  # s a live sample keeps at A0 / C8
 FADE = 0.5  # s of fade at its end
@@ -116,27 +116,53 @@ def live_tail(key: int) -> float:
     return TAIL_LOW + (TAIL_HIGH - TAIL_LOW) * t
 
 
+_TUNE = re.compile(r"#define\s+\$TUNE(\d+)\s+(-?\d+(?:\.\d+)?)")
+
+
+def retuned_cents(root: Path) -> list[float]:
+    """The retuned version's cents, a region each in the map's order
+    (`Data/tune_ret.txt`: `$TUNE01` is the first region's), from the extras."""
+    try:
+        text = (root / "Data" / "tune_ret.txt").read_text(encoding="utf-8")
+    except OSError as err:
+        raise fetch.KitError(_EXTRAS_MISSING) from err
+    found = {int(k): float(v) for k, v in _TUNE.findall(text)}
+    return [found.get(i + 1, 0.0) for i in range(max(found, default=0))]
+
+
+@lru_cache(maxsize=4)
+def _cents(root: str) -> tuple[float, ...]:
+    return tuple(retuned_cents(Path(root)))
+
+
 def zones(
-    instrument: str, layers: tuple[int, ...] | None = None, live: bool = False
+    instrument: str,
+    layers: tuple[int, ...] | None = None,
+    live: bool = False,
+    tuning: str = "natural",
 ) -> list:
     """The instrument's zone map: a zone per note and layer (`layers`, 1-based,
     picks some; None: every one — or with `live` the keys' set, its samples
-    the cut ones), each spanning centre to centre."""
+    the cut ones), each spanning centre to centre; "retuned" gives each
+    region its `retuned_cents` as the zone's fine tune."""
     from synthlab.sampler import Zone
 
-    m = _map(str(fetch.kit_dir(INSTRUMENTS[instrument])))
+    root = str(fetch.kit_dir(INSTRUMENTS[instrument]))
+    m = _map(root)
+    cents = _cents(root) if tuning == "retuned" else ()
     if live:
         layers = live_layers(len(m.layers))
     tag = "@live" if live else ""
     picked = [i for i in range(len(m.layers)) if layers is None or i + 1 in layers]
     centres = [(m.layers[i][0] + m.layers[i][1]) // 2 for i in picked]
     out = []
-    for r in m.regions:
+    for k, r in enumerate(m.regions):
+        tune = cents[k] if k < len(cents) else 0.0
         for j, i in enumerate(picked):
             vlo = centres[j - 1] if j > 0 else 0
             vhi = centres[j + 1] if j + 1 < len(picked) else 127
             sid = f"{PREFIX}{r.name}v{i + 1}{tag}"
-            out.append(Zone(sid, r.lo, r.hi, r.root, vlo, vhi))
+            out.append(Zone(sid, r.lo, r.hi, r.root, vlo, vhi, tune=tune))
     return out
 
 
@@ -181,6 +207,13 @@ def load(sid: str, instrument: str = "salamander") -> np.ndarray | None:
     live = name.endswith("@live")
     name = name.removesuffix("@live")
     path = fetch.kit_dir(INSTRUMENTS[instrument]) / "Samples" / f"{name}.flac"
+    if not live and not name[0].isupper():  # an extra: as it is, from its start
+        if not path.is_file():
+            return None
+        try:
+            return CACHE.get(path, SR)
+        except fetch.KitError:
+            return None
     if not path.is_file():
         return None
     try:
@@ -231,18 +264,44 @@ def ready(instrument: str = "salamander") -> bool:
     return ok
 
 
+_EXTRAS_MISSING = (
+    "The grand piano's extras (its tuning, release and pedal sounds) are "
+    "not downloaded yet: download them on the sampler panel."
+)
+EXTRAS = {"salamander": fetch.PIANO_EXTRAS}
+
+
+def extras_ready(instrument: str = "salamander") -> bool:
+    """Are the instrument's extras downloaded? Held as `ready` is."""
+    now = time.monotonic()
+    tag = f"{instrument}+extras"
+    with _READY_LOCK:
+        hit = _READY.get(tag)
+        if hit and now - hit[0] < READY_SECONDS:
+            return hit[1]
+    ok = bool(fetch.availability(EXTRAS[instrument]).get("ready"))
+    with _READY_LOCK:
+        _READY[tag] = (now, ok)
+    return ok
+
+
 def forget() -> None:
     """Drop what `ready` and the map remember (a download ended, a test moved
     the folder)."""
     with _READY_LOCK:
         _READY.clear()
     _map.cache_clear()
+    _cents.cache_clear()
+    _extras.cache_clear()
 
 
-def require(instrument: str) -> None:
-    """Raise `KitError` unless the instrument is here."""
+def require(instrument: str, extras: bool = False) -> None:
+    """Raise `KitError` unless the instrument is here (and, `extras`, its
+    extras too: a render that needs them never renders silence for them)."""
     if instrument not in INSTRUMENTS:
         raise fetch.KitError(f"No instrument called {instrument!r}.")
+    if extras and ready(instrument) and not extras_ready(instrument):
+        raise fetch.KitError(_EXTRAS_MISSING)
     if not ready(instrument):
         kit = INSTRUMENTS[instrument]
         mb = round(sum(e["size"] for e in fetch.manifest(kit)) / 1e6)
@@ -273,9 +332,15 @@ def live_payload(instrument: str) -> bytes:
     return sampler.pack_live(sources, 2, extra, "i16")
 
 
-def live_bytes(instrument: str) -> bytes:
+def live_bytes(instrument: str, tuning: str = "natural") -> bytes:
     """`live_payload`, built once and kept in the piano's folder
-    (`live/<id>-<LIVE_REV>.bin`): building decodes every live file."""
+    (`live/<id>-<LIVE_REV>.bin`): building decodes every live file.
+    "retuned" is the same samples under a header whose zones carry their
+    cents (`retune`): no second file."""
+    if tuning == "retuned":
+        return retune(
+            live_bytes(instrument), zones(instrument, live=True, tuning=tuning)
+        )
     d = fetch.kit_dir(INSTRUMENTS[instrument]) / "live"
     path = d / f"{instrument}-{LIVE_REV}.bin"
     if path.is_file():
@@ -286,3 +351,220 @@ def live_bytes(instrument: str) -> bytes:
     tmp.write_bytes(body)
     tmp.replace(path)
     return body
+
+
+def retune(body: bytes, tuned: list) -> bytes:
+    """A live set (`sampler.pack_live`'s wire) with each zone's `tune` from
+    `tuned` (the same map, in the same order): only the header moves."""
+    import json
+    import struct
+
+    n = struct.unpack("<I", body[:4])[0]
+    meta = json.loads(body[4 : 4 + n])
+    for info, z in zip(meta["zones"], tuned, strict=True):
+        info["tune"] = z.tune
+    head = json.dumps(meta, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    return struct.pack("<I", len(head)) + head + body[4 + n :]
+
+
+# --- the extras: the key-up noises and the string resonance -------------------
+# Played from a key's release (`release_sounds`, `Synth.note` beside
+# `feel.release_noise`): Salamander's own groups and levels, read from its
+# `Data/hammer.txt` and `Data/str_res.txt`. Its quiet third resonance set
+# (harmV3, a -58 dB peak) is left out, under everything else.
+
+EXTRAS_TAIL = 3.25  # s a note's buffer keeps past its gate for the resonance
+RELEASE_TAIL = 0.5  # s for the key-up noise alone
+_TOKEN = re.compile(r"(<\w+>)|(\w+)=(\S+)")
+_EXTRA_FILES = {"release": "hammer.txt", "resonance": "str_res.txt"}
+
+
+@dataclass(frozen=True)
+class Extra:
+    sample: str  # "piano/rel40", "piano/harmLC4"
+    lo: int
+    hi: int
+    root: int
+    vlo: int
+    vhi: int
+    gain: float  # its group's volume, as a gain
+    veltrack: float  # 0..1 of the velocity curve (v^2) it follows
+    rt_decay: float  # dB a second the key was held
+
+
+def read_extras(root: Path, kind: str) -> list[Extra]:
+    """One of the extras' SFZ files ("release": hammer.txt, "resonance":
+    str_res.txt) as its regions, each with its group's opcodes; harmV3 is
+    left out."""
+    try:
+        text = (root / "Data" / _EXTRA_FILES[kind]).read_text(encoding="utf-8")
+    except OSError as err:
+        raise fetch.KitError(_EXTRAS_MISSING) from err
+    text = "\n".join(line.split("//")[0] for line in text.splitlines())
+    out, group, region = [], {}, None
+
+    def close(r):
+        if r is None:
+            return
+        op = {**group, **r}
+        name = op.get("sample", "").removesuffix(".$EXT")
+        if "harmV3" in name or not name:
+            return
+        key = op.get("key")
+        lo = int(op.get("lokey", key if key is not None else 0))
+        hi = int(op.get("hikey", key if key is not None else 127))
+        out.append(
+            Extra(
+                PREFIX + name,
+                lo,
+                hi,
+                int(op.get("pitch_keycenter", key if key is not None else lo)),
+                int(op.get("lovel", 0)),
+                int(op.get("hivel", 127)),
+                10.0 ** (float(op.get("volume", 0.0)) / 20.0),
+                float(op.get("amp_veltrack", 100.0)) / 100.0,
+                float(op.get("rt_decay", 0.0)),
+            )
+        )
+
+    for head, k, v in _TOKEN.findall(text):
+        if head:
+            close(region)
+            region = {} if head == "<region>" else None
+            if head in ("<group>", "<master>"):
+                group = {}
+        elif region is not None:
+            region[k] = v
+        else:
+            group[k] = v
+    close(region)
+    return out
+
+
+@lru_cache(maxsize=8)
+def _extras(root: str, kind: str) -> tuple[Extra, ...]:
+    return tuple(read_extras(Path(root), kind))
+
+
+def read_at(x: np.ndarray, ratio: float) -> np.ndarray:
+    """`x` (n, 2) read at `ratio` times its speed, straight lines between
+    samples (the live voice's read)."""
+    n = len(x)
+    if n < 2:
+        return np.zeros((0, 2))
+    m = int(np.floor((n - 1) / ratio)) + 1
+    pos = np.arange(m) * ratio
+    i0 = np.minimum(np.floor(pos).astype(np.int64), n - 2)
+    fr = (pos - i0)[:, None]
+    return x[i0] * (1.0 - fr) + x[i0 + 1] * fr
+
+
+def release_sounds(
+    instrument: str,
+    key: int,
+    velocity: float,
+    held: float,
+    release: float,
+    resonance: float,
+) -> np.ndarray | None:
+    """What a key's release adds (m, 2), from the release on: its key-up
+    noise at `release` and its string resonance at `resonance` (0..2: the
+    SFZ's 0..200 % amounts), each zone that holds the key and the note's
+    velocity read at the key's pitch, x its volume x the velocity curve
+    ((1 - track) + track v^2, v the 0..127 step over 127) x its decay over
+    the `held` seconds. None when nothing plays."""
+    from synthlab.sampler import velocity_step
+
+    root = str(fetch.kit_dir(INSTRUMENTS[instrument]))
+    vs = velocity_step(velocity)
+    vn = vs / 127.0
+    parts = []
+    for kind, amount in (("release", release), ("resonance", resonance)):
+        if amount <= 0:
+            continue
+        for z in _extras(root, kind):
+            if not (z.lo <= key <= z.hi and z.vlo <= vs <= z.vhi):
+                continue
+            x = load(z.sample, instrument)
+            if x is None:
+                continue
+            level = amount * z.gain * ((1.0 - z.veltrack) + z.veltrack * vn * vn)
+            level *= 10.0 ** (-z.rt_decay * held / 20.0)
+            parts.append(read_at(x, 2.0 ** ((key - z.root) / 12.0)) * level)
+    if not parts:
+        return None
+    out = np.zeros((max(len(p) for p in parts), 2))
+    for part in parts:
+        out[: len(part)] += part
+    return out
+
+
+def extras_tail(p) -> float:
+    """Seconds a note's buffer keeps past its gate for the patch's extras."""
+    if not getattr(p, "sampler_instrument", ""):
+        return 0.0
+    if float(getattr(p, "piano_resonance", 0.0) or 0.0) > 0:
+        return EXTRAS_TAIL
+    if float(getattr(p, "piano_release", 0.0) or 0.0) > 0:
+        return RELEASE_TAIL
+    return 0.0
+
+
+def extras_payload(instrument: str) -> bytes:
+    """The extras as the live keys read them (`sampler.pack_live`, int16):
+    one source per zone (`load`'s samples, the engine's) and `extras`, each
+    zone's kind, keys, velocities, root, gain, velocity tracking and decay,
+    as `release_sounds` reads them."""
+    from types import SimpleNamespace
+
+    from synthlab import sampler
+
+    root = str(fetch.kit_dir(INSTRUMENTS[instrument]))
+    sources, info = [], []
+    for kind in ("release", "resonance"):
+        for z in _extras(root, kind):
+            x = load(z.sample, instrument)
+            if x is None:
+                continue
+            n = len(x)
+            src = SimpleNamespace(buf=x, end=n, lo=0, hi=n, looping=False)
+            sources.append(({}, src))
+            keep = ("lo", "hi", "root", "vlo", "vhi", "gain", "veltrack", "rt_decay")
+            row = {k: getattr(z, k) for k in keep}
+            info.append(row | {"kind": kind, "src": len(sources) - 1})
+    return sampler.pack_live(sources, 2, {"slices": False, "extras": info}, "i16")
+
+
+def extras_bytes(instrument: str) -> bytes:
+    """`extras_payload`, built once beside the live set
+    (`live/<id>-extras-<LIVE_REV>.bin`)."""
+    d = fetch.kit_dir(INSTRUMENTS[instrument]) / "live"
+    path = d / f"{instrument}-extras-{LIVE_REV}.bin"
+    if path.is_file():
+        return path.read_bytes()
+    body = extras_payload(instrument)
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(body)
+    tmp.replace(path)
+    return body
+
+
+PEDAL_DB = {"D": -20.0, "U": -19.0}  # Data/pedal.txt's volumes: down, up
+
+
+def pedal_wav(instrument: str, name: str) -> bytes | None:
+    """A pedal noise ("D1", "D2": down; "U1", "U2": up) as a 16-bit WAV at
+    its SFZ volume (`PEDAL_DB`), for the page to play on the pedal; None
+    for any other name or a file not here."""
+    from synthlab.audio import wav_bytes
+
+    if name not in ("D1", "D2", "U1", "U2"):
+        return None
+    x = load(f"{PREFIX}pedal{name}", instrument)
+    if x is None:
+        return None
+    return wav_bytes(
+        np.asarray(x, dtype=np.float64) * 10.0 ** (PEDAL_DB[name[0]] / 20.0)
+    )

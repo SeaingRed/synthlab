@@ -20,9 +20,10 @@
 // message (livefx.js: the zone map lights what sounded).
 // tests/studio/test_live_parity_corpus.py runs this file under node
 // against the engine, with voice-worklet.js, on both of its engines.
-// Budget: <= 67 code lines (35 -> 64: the zone map — its pick, a read per
+// Budget: <= 87 code lines (35 -> 64: the zone map — its pick, a read per
 // zone summed, the report; the voice had no room for it; 67: an instrument's
-// int16 live set and its velocity weight).
+// int16 live set and its velocity weight; 87: the piano's extras, `ups` and
+// `mixUp`, the key-up bursts the voice mixes).
 
 (() => {
   // GET /sampler/live/<id>.bin, split by its header: each source's samples
@@ -106,5 +107,32 @@
     }
   }
 
-  globalThis.synthlabSampler = { set, read, pick };
+  // the piano's extras (piano.release_sounds, GET /sampler/piano/<id>/extras.bin):
+  // at a key's release, a burst per zone holding the key and the velocity step,
+  // at its amount x gain x velocity curve x its decay over the seconds held
+  function ups(P, T, key, vel, held) {
+    const vs = Math.round(vel * 127), vn = vs / 127, out = [];
+    for (const z of P.extras) {
+      const amt = z.kind === "release" ? +T.piano_release || 0 : +T.piano_resonance || 0;
+      if (!(amt > 0) || key < z.lo || key > z.hi || vs < z.vlo || vs > z.vhi) continue;
+      const lvl = amt * z.gain * (1 - z.veltrack + z.veltrack * vn * vn) * 10 ** (-z.rt_decay * held / 20);
+      out.push({ s: P.sources[z.src], i: 0, k: 2 ** ((key - z.root) / 12) * P.ratio, lvl: lvl * (+T.osc1_level || 0) * P.scale });
+    }
+    return out;
+  }
+
+  // a burst's next n samples into L / R (straight lines, piano.read_at); false once done
+  function mixUp(b, L, R, n) {
+    const s = b.s, last = s.n - 1, bR = s.bufR || s.buf;
+    for (let j = 0; j < n; j++, b.i++) {
+      const x = b.i * b.k;
+      if (x > last) return false;
+      const k = Math.min(Math.floor(x), last - 1), fr = x - k;
+      L[j] += (s.buf[k] * (1 - fr) + s.buf[k + 1] * fr) * b.lvl;
+      if (R) R[j] += (bR[k] * (1 - fr) + bR[k + 1] * fr) * b.lvl;
+    }
+    return true;
+  }
+
+  globalThis.synthlabSampler = { set, read, pick, ups, mixUp };
 })();

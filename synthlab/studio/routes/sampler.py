@@ -124,20 +124,65 @@ def sampler_live(sid: str, request: Request) -> Response:
 
 @router.get("/sampler/piano/{instrument}.bin")
 @lock_free
-def sampler_piano(instrument: str) -> Response:
+def sampler_piano(instrument: str, tuning: str = "natural") -> Response:
     """The keys' set of an instrument (`synthlab.kits.piano.live_payload`:
     its live layers, cut tails, int16), built once into the piano's folder.
     Named by `piano.LIVE_REV` in its URL (`sampler.live_url`), so immutable.
     Lock-free: a first build decodes every live file (seconds) and reads
     only the piano's folder. Not downloaded: a 404, never an empty payload,
-    which would be cached for good."""
+    which would be cached for good. `tuning` "retuned" (its extras): the same
+    samples, each zone's cents in the header."""
     from synthlab.kits import piano
 
     if instrument not in piano.INSTRUMENTS or not piano.ready(instrument):
         return Response(status_code=404)
+    if tuning not in params.PIANO_TUNINGS or (
+        tuning == "retuned" and not piano.extras_ready(instrument)
+    ):
+        return Response(status_code=404)
     return Response(
-        piano.live_bytes(instrument),
+        piano.live_bytes(instrument, tuning),
         media_type="application/octet-stream",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
+@router.get("/sampler/piano/{instrument}/extras.bin")
+@lock_free
+def sampler_piano_extras(instrument: str) -> Response:
+    """The piano's extras for the live keys (`piano.extras_payload`: the
+    key-up noises and the string resonance, int16), built once beside the
+    live set; named by `piano.LIVE_REV` (`sampler.extras_url`), so
+    immutable. Lock-free, as the set. Not downloaded: a 404."""
+    from synthlab.kits import piano
+
+    if instrument not in piano.INSTRUMENTS or not piano.ready(instrument):
+        return Response(status_code=404)
+    if not piano.extras_ready(instrument):
+        return Response(status_code=404)
+    return Response(
+        piano.extras_bytes(instrument),
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
+@router.get("/sampler/piano/{instrument}/pedal/{rev}/{name}.wav")
+@lock_free
+def sampler_piano_pedal(instrument: str, rev: int, name: str) -> Response:
+    """One of the piano's pedal noises (`piano.pedal_wav`: "D1", "D2" down,
+    "U1", "U2" up) for pedalres.js, at Salamander's own volume. Named by
+    `piano.LIVE_REV` (`sampler.pedal_url`), so immutable. Missing: a 404."""
+    from synthlab.kits import piano
+
+    if instrument not in piano.INSTRUMENTS or not piano.extras_ready(instrument):
+        return Response(status_code=404)
+    body = piano.pedal_wav(instrument, name)
+    if body is None:
+        return Response(status_code=404)
+    return Response(
+        body,
+        media_type="audio/wav",
         headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
 
@@ -164,6 +209,39 @@ def fragment_piano_download(request: Request, svc: Svc) -> Response | OutsideLoc
         return HTMLResponse(_piano_card(svc, just_ready=here))
 
     return OutsideLock(run)
+
+
+PIANO_FIELDS = ("piano_release", "piano_resonance", "piano_pedal")
+
+
+@router.post("/fragment/piano/set")
+def fragment_piano_set(request: Request, form: StrForm, svc: Svc) -> Response:
+    """The piano card's buttons: `piano_tuning` ("natural" / "retuned") and
+    the three amounts (`PIANO_FIELDS`, 0..2), whichever the post carries.
+    One undo step; the card comes back with the panel (its watch)."""
+    s: StudioState = svc.state
+    if not s.patch.sampler_instrument or not sv.sampling(s.patch):
+        return Response(status_code=422)
+    changes: dict = {}
+    if "piano_tuning" in form:
+        if form["piano_tuning"] not in params.PIANO_TUNINGS:
+            return Response(status_code=422)
+        changes["piano_tuning"] = form["piano_tuning"]
+    for name in PIANO_FIELDS:
+        if name in form:
+            try:
+                v = float(form[name])
+            except ValueError:
+                return Response(status_code=422)
+            if not math.isfinite(v):
+                return Response(status_code=422)
+            changes[name] = min(2.0, max(0.0, v))
+    if not changes:
+        return Response(status_code=422)
+    before = s.patch_snapshot()
+    s.patch = replace(s.patch, **changes)
+    s.push_undo_step(before)  # after the edit: it only keeps a step that moved
+    return svc.do_render(request)
 
 
 @router.post("/fragment/piano/cancel")

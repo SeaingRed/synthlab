@@ -166,3 +166,55 @@ def test_it_follows_the_sound_and_the_chain_and_builds_at_idle(tmp_path):
 def test_livefx_syncs_it_on_every_stack():
     js = (STATIC / "livefx.js").read_text("utf-8")
     assert "S.pedalResSync?.(p)" in js
+
+
+# ---- the grand piano's pedal noises (Patch `piano_pedal`) ---------------------
+NOISE = r"""
+globalThis.window = {};
+const played = [], fetched = [];
+const ctx = { sampleRate: 44100, currentTime: 0,
+  createBuffer: () => ({ getChannelData: () => new Float32Array(1) }),
+  createGain: () => ({ gain: { value: 0, cancelScheduledValues() {},
+    setTargetAtTime() {} }, connect(n) { return n; }, context: ctx }),
+  createConvolver: () => ({ connect() {}, context: ctx }),
+  createBufferSource: () => { const s = { connect(g) { s.g = g; return g; },
+    start() { played.push([s.buffer, s.g.gain.value]); } }; return s; } };
+let patch = { pedal_res: 0, piano_pedal: 1.5, osc1_level: 0.8,
+  piano_pedal_live: "/sampler/piano/salamander/pedal/1" };
+window.synthlab = { getCtx: () => ctx, keyBus: () => ({}),
+  live: { tap: () => ({ connect() {}, disconnect() {} }) },
+  fetchBuffer: async (u) => { fetched.push(u); return u.split("/").pop(); },
+  piano: { patch: () => patch } };
+require(process.argv[2]);
+const S = window.synthlab, tick = () => new Promise((r) => setTimeout(r, 0));
+(async () => {
+  S.pedalResSync({}); await tick();
+  const pre = fetched.length;
+  S.pedalRes("shift", true); S.pedalRes("midi", true); await tick(); // one down
+  S.pedalRes("shift", false); await tick(); // still held: nothing
+  S.pedalRes("midi", false); await tick(); // the last up
+  S.pedalRes("shift", true); await tick(); S.pedalRes("shift", false); await tick();
+  patch = { ...patch, piano_pedal: 0 };
+  S.pedalRes("shift", true); await tick(); // off: silent
+  console.log(JSON.stringify({ pre, fetched: fetched.length, played }));
+})();
+"""
+
+
+@needs_node
+def test_the_piano_pedal_plays_its_takes_in_turn_down_and_up(tmp_path):
+    h = tmp_path / "noise.cjs"
+    h.write_text(NOISE, encoding="utf-8")
+    r = json.loads(
+        subprocess.run(
+            ["node", str(h), str((STATIC / "pedalres.js").resolve())],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        ).stdout
+    )
+    assert r["pre"] == 4 and r["fetched"] == 4  # fetched before the first press, once
+    names = [b for b, _ in r["played"]]
+    assert names == ["D1.wav", "U1.wav", "D2.wav", "U2.wav"]
+    assert [g for _, g in r["played"]] == pytest.approx([1.5 * 0.8] * 4)

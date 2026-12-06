@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1363 code lines.
+// Budget: <= 1367 code lines (1363 -> 1367: the piano's extras, its message and bursts).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -382,6 +382,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     if (m.type === "tables") { this.setTables(m.meta, m.data); return; }
     // GET /sampler/live/<id>.bin (sampler.live_payload), split by sampler-worklet.js
     if (m.type === "sampler") { this.smp = globalThis.synthlabSampler.set(m.url, m.meta, m.data, sampleRate); this.rrc = null; return; }
+    if (m.type === "extras") { this.pex = { ...globalThis.synthlabSampler.set(m.url, m.meta, m.data, sampleRate), extras: m.meta.extras }; return; }
     // your own wavetable (wavetables.live_payload): its mip stack, read as the built-ins are
     if (m.type === "wtable") { this.wtc = { url: m.url, nm: m.meta.mips, nf: m.meta.frames, len: m.meta.len, wt: m.data }; return; }
     if (m.type === "wasm") { this.useWasm(m.module); return; }
@@ -427,6 +428,8 @@ class SynthlabVoice extends AudioWorkletProcessor {
         v.fRelLevel = this.env(t, T.filter_attack, T.filter_decay, T.filter_sustain, T.env_curve, v.f0);
         v.e3R = this.envK(3, t, v.e30); v.e4R = this.envK(4, t, v.e40);
         if (T.rel_noise > 0) this.relNoise(v);
+        if (this.pex && this.pex.url === T.piano_extras_live) // the piano's key-up noise and resonance
+          (this.bursts ??= []).push(...globalThis.synthlabSampler.ups(this.pex, T, midiOf(v.mf ?? v.target), v.vel, t));
       }
       return;
     }
@@ -661,6 +664,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     const B = this.bursts;
     let keep = 0;
     for (const b of B) {
+      if (b.s) { if (globalThis.synthlabSampler.mixUp(b, L, R, N)) B[keep++] = b; continue; }
       for (let j = 0; j < N && b.i < b.m; j++, b.i++) { // direct form I, the band-pass feel.py runs
         const x = 2 * driftU(b.seed, b.i) - 1, y = b.b0 * x + b.b2 * b.x2 - b.a1 * b.y1 - b.a2 * b.y2;
         b.x2 = b.x1; b.x1 = x; b.y2 = b.y1; b.y1 = y;

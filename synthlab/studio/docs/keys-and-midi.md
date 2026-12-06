@@ -952,6 +952,16 @@ it. A sound at 0 builds nothing. Native nodes, no
 worklet; the engine ignores the field — a loop has no pedal, and a take
 keeps the pedal as longer notes.
 
+**The piano's pedal noise** (Patch `piano_pedal`, the same file and
+test): a grand's own recordings of the pedal going down and coming up
+(`GET /sampler/piano/<id>/pedal/<rev>/<D1|D2|U1|U2>.wav`, at Salamander's
+volume; /patch.json names the base as `piano_pedal_live` while the amount
+is up and the extras are here). `pedalRes` plays one as the first source
+goes down and the last comes up — not for a second source joining —
+the two takes of each in turn, at `piano_pedal` x osc1's level into the
+key bus. `pedalResSync` fetches the four once a sound names them, so the
+first press never waits on the network.
+
 ## Pitch bend
 
 **Pitch bend** (`tests/studio/test_pitch_bend.py`, the parity corpus's

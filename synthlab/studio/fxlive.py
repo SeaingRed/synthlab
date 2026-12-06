@@ -269,6 +269,7 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
                 "mode": mode,
                 "live_ok": not mine,
                 "sampler_live": sampler.live_url(p),
+                "piano_extras_live": sampler.extras_url(p),
                 "wt_live": wavetables.live_url(p),
                 "note_key": lane_key(voice, fx_units, lane_arr(arr)),
             }
