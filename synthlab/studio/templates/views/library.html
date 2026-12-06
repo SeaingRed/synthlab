@@ -47,7 +47,7 @@ so the button says so. #}
  hx-vals='{{ {"name": e.name} | tojson }}' hx-target="body" hx-swap="innerMorph"
  data-menu="{{ 'Reload on Synths' if here else 'Use on Synths' }}"
  aria-label="{{ 'reload' if here else 'use' }} {{ e.name }} on Synths"
- title="{{ ('discard your edits and reload the ' ~ {'recipes': 'recipe', 'factory': 'factory sound'}.get(kind, 'library version')) if here else ('load on Synths' ~ (' with its FX' if kind == 'recipes') ~ (' and layer' if e.layered)) }}">{{ "Reload" if here else "Use" }}<i> on Synths</i></button>
+ title="{{ ('discard your edits and reload the ' ~ {'recipes': 'recipe', 'factory': 'factory sound', 'instrument': 'piano sound'}.get(kind, 'library version')) if here else ('load on Synths' ~ (' with its FX' if kind == 'recipes') ~ (' and layer' if e.layered)) }}">{{ "Reload" if here else "Use" }}<i> on Synths</i></button>
 {%- endif %}
 {#- the sound's variants (its knobs at named positions): ▶ hears one, the
     name loads the sound turned there -#}
@@ -67,7 +67,7 @@ so the button says so. #}
 {% macro card(e, n, kind, family, here, genres=()) %}
 {#- kind: the `sounds.SOURCES` the card is found in (the Core shelf lists
     factory sounds as well as recipes) -#}
-{%- set base = {"recipes": "/recipe/", "factory": "/factory/"}.get(kind, "/library/") %}
+{%- set base = {"recipes": "/recipe/", "factory": "/factory/", "instrument": "/instrument/"}.get(kind, "/library/") %}
 {%- set tags = e.tags | default([]) | reject("equalto", family) | list %}
 <article class="lib-card{{ ' active' if here }}" data-name="{{ e.name }}" data-ctx="{{ e.name }}"
  data-tags="{{ ((e.tags | default([])) + [family]) | join(' ') | lower }}">

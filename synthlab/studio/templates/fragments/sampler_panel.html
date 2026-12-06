@@ -26,7 +26,10 @@
 <div id="sampler-panel" class="sampler-panel"{% if not sampler %} hidden{% endif %}
      {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
   {% if sampler %}
-  {% if sampler.zones %}
+  {% if sampler.instrument %}
+  {#- a sampled instrument (the grand piano) plays instead of the sample -#}
+  {% with piano = sampler.piano %}{% include "fragments/piano_card.html" %}{% endwith %}
+  {% elif sampler.zones %}
   {#- a multi-sample instrument: its zone map stands where the one
       sample's waveform, pitch and chops would (they do not play) -#}
   {% include "fragments/sampler_zones.html" %}
@@ -85,7 +88,7 @@
             title="a click on every beat while it records (the count-in always clicks)">click</button>
     <output id="smp-rec-status" class="smp-rec-status" aria-live="polite"></output>
   </div>
-  {% if sampler.id and not sampler.zones and sampler.chops %}
+  {% if sampler.id and not sampler.zones and sampler.chops and not sampler.instrument %}
   <div class="sampler-tools" role="group" aria-label="more samples: a multi-sample instrument">
     <span class="sampler-label caps">Zones</span>
     <button type="button" class="btn btn-s" popovertarget="clip-drawer" data-cmd="Sampler: add a zone from the clip library"

@@ -591,6 +591,8 @@ def context(p: Patch) -> dict | None:
         "chops": sampling(p),
         "granular": graining(p),
         "spectral": spectraling(p),
+        # a sampled instrument (the grand piano) plays instead of the sample
+        "instrument": p.sampler_instrument if sampling(p) else "",
     }
 
 
@@ -638,6 +640,7 @@ def watch(p: Patch) -> tuple:
         repr(p.sampler_loop_start),
         repr(p.sampler_loop_end),
         p.sampler_zones,
+        p.sampler_instrument,
         tuple(sampler.seconds(z) for z in sampler.zone_samples(p.sampler_zones)),
     )
 

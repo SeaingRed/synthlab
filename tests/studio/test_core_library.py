@@ -19,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from synthlab.core import SR
-from synthlab.studio import recipes
+from synthlab.studio import instruments, recipes
 from synthlab.studio.factory import get_factory
 from synthlab.studio.recipes import (
     CORE_SHELF,
@@ -112,13 +112,15 @@ def test_the_shelf_lists_every_core_recipe_once_and_resolves_the_rest():
     shelf = _shelf()
     assert tuple(shelf) == CATEGORIES
     listed = [ref for refs in shelf.values() for ref in refs]
-    assert len(listed) == len(set(listed)) == 99
+    assert len(listed) == len(set(listed)) == 102
     # every core recipe, exactly once; nothing else tagged core
     assert sorted(r for r in listed if r in CORE) == sorted(CORE)
     assert len(CORE) == 65
     for ref in listed:
         if ref.startswith(FACTORY_REF):
             assert get_factory(ref[len(FACTORY_REF) :]) is not None, ref
+        elif ref.startswith(instruments.REF):
+            assert ref in instruments.SOUNDS_BY, ref
         else:
             e = get_recipe(ref)
             assert e is not None, ref
@@ -142,7 +144,8 @@ def test_each_category_reads_dark_to_bright_and_says_where_it_came_from():
         cents = [c["centroid"] for c in shelf]
         assert cents == sorted(cents) and cents[0] > 0, cat
         for c in shelf:
-            assert c["kind"] in ("recipes", "factory") and "core" in c["tags"]
+            assert c["kind"] in ("recipes", "factory", "instrument")
+            assert "core" in c["tags"]
             assert len(c["spectrum"]) == 24
     kinds = {c["name"]: c["kind"] for shelf in cards.values() for c in shelf}
     factory = sorted(n for n, k in kinds.items() if k == "factory")
@@ -195,7 +198,7 @@ def test_the_core_shelf_leads_the_library(tmp_path):
     family = html.split('aria-label="family">')[1].split("</span>")[0]
     assert 'data-tag="mallets"' in family and 'data-tag="orchestral"' in family
     assert 'data-tag="core"' in html
-    assert "a core library of 99 named for what they are" in html
+    assert "a core library of 102 named for what they are" in html
 
 
 def test_use_from_the_core_shelf_lands_on_synths_whatever_the_source(tmp_path):

@@ -1,0 +1,288 @@
+"""The grand piano as a sampler zone map (docs/engine.md, "The grand piano").
+
+Salamander Grand Piano V3 (Alexander Holm, CC-BY 3.0; `fetch.PIANO`, downloaded on
+request) is 30 notes sampled every minor third from A0, each in 16 velocity
+layers. The sampler plays it as a zone map (`sampler.pick_zones`,
+`_render_zones`), so a piano note gets the sound's filter, envelopes, FX,
+render keys and live voice like any sampler note. This module only builds
+that map and loads its files:
+
+- **The map** comes from the kit's own `Data/region.txt` (each note's keys and
+  key centre) and `Data/notes.txt` (each layer's velocity range). A layer's
+  zone spans from the previous layer's centre to the next layer's (a centre
+  is the middle of its range, rounded down), so `pick_zones` crossfades the two
+  layers either side of a velocity, equal power. Salamander's own ranges
+  don't overlap and would step from layer to layer.
+- **A zone's sample** is "piano/<note>v<layer>": `sampler.get` hands it here.
+  A file is decoded, resampled 48 k → `SR` (`resample_poly`), and cut to
+  start `LEAD` s before its hammer (the first sample at 1 % of its peak).
+  It is held read-only in `CACHE`, the drum kit's byte-bounded LRU.
+- **`velocity_gain`**: the synth multiplies a note by its velocity, and the
+  layers carry the piano's own dynamics. An instrument zone is weighted by
+  v^-0.5, so the net level is √v times the layer's own level.
+- **`require`**: a render that needs the piano while it is not downloaded
+  raises `KitError`. Silence is never rendered (and cached) in its place.
+- **The live set** (`zones(..., live=True)`, `live_payload`): what the keys
+  play. `LIVE_COUNT` layers spread over the kit's (`live_layers`), each
+  sample cut at its register's tail (`live_tail`: `TAIL_LOW` s at A0 down
+  to `TAIL_HIGH` s at C8, the last `FADE` s faded) under its own id
+  ("piano/C4v4@live"), so the engine renders the same set the worklet
+  reads. Sent as int16 (about 166 MB for Salamander), built once and kept
+  in the piano's folder (`live_bytes`). A render plays every layer and
+  the whole tails.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from synthlab.core import SR
+from synthlab.kits import fetch
+from synthlab.kits.play import SampleCache
+
+INSTRUMENTS = {"salamander": fetch.PIANO}
+# what a project playing the piano credits (its NOTES.txt) and the card shows
+CREDIT = "Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0"
+CREDIT_URL = "https://github.com/sfzinstruments/SalamanderGrandPiano"
+PREFIX = "piano/"
+LEAD = 0.002  # s kept before the hammer
+_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?")
+LIVE_COUNT = 6  # layers on the keys
+TAIL_LOW, TAIL_HIGH = 8.0, 2.5  # s a live sample keeps at A0 / C8
+FADE = 0.5  # s of fade at its end
+LIVE_REV = 1  # bump when the live set changes: its URL and its file follow
+_REGION = re.compile(
+    r"lokey=(\d+)\s+hikey=(\d+)\s+pitch_keycenter=(\d+)\s+sample=([A-G]#?\d+)\$VEL"
+)
+_LAYER = re.compile(r'vel_(\d+)\.txt"\s+lovel=(\d+)\s+hivel=(\d+)')
+
+
+@dataclass(frozen=True)
+class Region:
+    lo: int
+    hi: int
+    root: int
+    name: str  # "C4": its files are "C4v1".."C4v16"
+
+
+@dataclass(frozen=True)
+class PianoMap:
+    regions: list[Region]
+    layers: list[tuple[int, int]]  # (lovel, hivel), layer 1 first
+
+
+def read_map(root: Path) -> PianoMap:
+    """The kit's own map: its regions (keys, key centre, note name) and
+    its layers' velocity ranges, in order."""
+    try:
+        regions = (root / "Data" / "region.txt").read_text(encoding="utf-8")
+        notes = (root / "Data" / "notes.txt").read_text(encoding="utf-8")
+    except OSError as err:
+        raise fetch.KitError(
+            "The grand piano's map is missing: download it again."
+        ) from err
+    rs = [Region(int(a), int(b), int(c), d) for a, b, c, d in _REGION.findall(regions)]
+    layers = sorted((int(n), int(lo), int(hi)) for n, lo, hi in _LAYER.findall(notes))
+    if not rs or not layers:
+        raise fetch.KitError("The grand piano's map cannot be read: download it again.")
+    return PianoMap(rs, [(lo, hi) for _, lo, hi in layers])
+
+
+@lru_cache(maxsize=4)
+def _map(root: str) -> PianoMap:
+    return read_map(Path(root))
+
+
+def live_layers(count: int) -> tuple[int, ...]:
+    """The layers (1-based) the keys play, of `count`: `LIVE_COUNT` spread
+    evenly from the softest to the hardest (all of them when there are fewer)."""
+    k = min(LIVE_COUNT, count)
+    if k <= 1:
+        return (1,) * k
+    return tuple(sorted({1 + round(i * (count - 1) / (k - 1)) for i in range(k)}))
+
+
+def live_tail(key: int) -> float:
+    """Seconds a live sample keeps, by its key centre: `TAIL_LOW` at A0
+    (21) to `TAIL_HIGH` at C8 (108), in a straight line."""
+    t = min(max((key - 21) / (108 - 21), 0.0), 1.0)
+    return TAIL_LOW + (TAIL_HIGH - TAIL_LOW) * t
+
+
+def zones(
+    instrument: str, layers: tuple[int, ...] | None = None, live: bool = False
+) -> list:
+    """The instrument's zone map: a zone per note and layer (`layers`, 1-based,
+    picks some; None: every one — or with `live` the keys' set, its samples
+    the cut ones), each spanning centre to centre."""
+    from synthlab.sampler import Zone
+
+    m = _map(str(fetch.kit_dir(INSTRUMENTS[instrument])))
+    if live:
+        layers = live_layers(len(m.layers))
+    tag = "@live" if live else ""
+    picked = [i for i in range(len(m.layers)) if layers is None or i + 1 in layers]
+    centres = [(m.layers[i][0] + m.layers[i][1]) // 2 for i in picked]
+    out = []
+    for r in m.regions:
+        for j, i in enumerate(picked):
+            vlo = centres[j - 1] if j > 0 else 0
+            vhi = centres[j + 1] if j + 1 < len(picked) else 127
+            sid = f"{PREFIX}{r.name}v{i + 1}{tag}"
+            out.append(Zone(sid, r.lo, r.hi, r.root, vlo, vhi))
+    return out
+
+
+def velocity_gain(velocity) -> float:
+    """An instrument zone's weight for a note's velocity (0..1): v^-0.5,
+    so with the synth's own x v the net is √v."""
+    try:
+        v = float(np.asarray(velocity, dtype=np.float64).ravel()[0])
+    except (TypeError, ValueError, IndexError):
+        v = 1.0
+    return 1.0 / np.sqrt(min(1.0, max(v, 1.0 / 127.0)))
+
+
+class _PianoCache(SampleCache):
+    """The kit's cache, its files prepared for a piano: band-limited
+    resampling and the lead-in cut to `LEAD` before the hammer."""
+
+    @staticmethod
+    def _prepare(audio: np.ndarray, sr: int, want: int) -> np.ndarray:
+        from scipy.signal import resample_poly
+
+        x = audio[:, :2] if audio.shape[1] >= 2 else np.repeat(audio, 2, axis=1)
+        if sr != want and len(x):
+            g = np.gcd(sr, want)
+            x = resample_poly(x, want // g, sr // g, axis=0)
+        env = np.abs(x).max(axis=1) if len(x) else np.zeros(0)
+        if len(env) and env.max() > 0:
+            hit = int(np.argmax(env >= 0.01 * env.max()))
+            x = x[max(0, hit - int(round(LEAD * want))) :]
+        return np.ascontiguousarray(x, dtype=np.float32)
+
+
+CACHE = _PianoCache(256 * 1_048_576)
+
+
+def load(sid: str, instrument: str = "salamander") -> np.ndarray | None:
+    """A zone's sample ("piano/C4v8") as stereo float32 at `SR`, or None for
+    a name that is no note file or a file that is not there."""
+    name = sid[len(PREFIX) :] if isinstance(sid, str) and sid.startswith(PREFIX) else ""
+    if not _NAME.fullmatch(name):
+        return None
+    live = name.endswith("@live")
+    name = name.removesuffix("@live")
+    path = fetch.kit_dir(INSTRUMENTS[instrument]) / "Samples" / f"{name}.flac"
+    if not path.is_file():
+        return None
+    try:
+        x = CACHE.get(path, SR)
+    except fetch.KitError:
+        return None
+    return _cut(x, _key_of(name)) if live else x
+
+
+_NOTE = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8}
+_NOTE |= {"A": 9, "A#": 10, "B": 11}
+
+
+def _key_of(name: str) -> int:
+    """ "C4v8" -> 60."""
+    m = re.match(r"([A-G]#?)(\d+)v", name)
+    return 12 * (int(m.group(2)) + 1) + _NOTE[m.group(1)]
+
+
+def _cut(x: np.ndarray, key: int) -> np.ndarray:
+    """A live sample: at most `live_tail(key)` s, its last `FADE` s faded
+    out in a straight line to zero."""
+    n = min(len(x), int(round(live_tail(key) * SR)))
+    y = np.array(x[:n], dtype=np.float32)
+    f = min(n, int(round(FADE * SR)))
+    if f > 1:
+        y[n - f :] *= np.linspace(1.0, 0.0, f, dtype=np.float32)[:, None]
+    y.flags.writeable = False
+    return y
+
+
+_READY: dict[str, tuple[float, bool]] = {}
+_READY_LOCK = threading.Lock()
+READY_SECONDS = 2.0  # how long an answer stands (a stat per file)
+
+
+def ready(instrument: str = "salamander") -> bool:
+    """Is the instrument downloaded (every file there at its size)? Held for
+    `READY_SECONDS`: a render asks per note."""
+    now = time.monotonic()
+    with _READY_LOCK:
+        hit = _READY.get(instrument)
+        if hit and now - hit[0] < READY_SECONDS:
+            return hit[1]
+    ok = bool(fetch.availability(INSTRUMENTS[instrument]).get("ready"))
+    with _READY_LOCK:
+        _READY[instrument] = (now, ok)
+    return ok
+
+
+def forget() -> None:
+    """Drop what `ready` and the map remember (a download ended, a test moved
+    the folder)."""
+    with _READY_LOCK:
+        _READY.clear()
+    _map.cache_clear()
+
+
+def require(instrument: str) -> None:
+    """Raise `KitError` unless the instrument is here."""
+    if instrument not in INSTRUMENTS:
+        raise fetch.KitError(f"No instrument called {instrument!r}.")
+    if not ready(instrument):
+        kit = INSTRUMENTS[instrument]
+        mb = round(sum(e["size"] for e in fetch.manifest(kit)) / 1e6)
+        raise fetch.KitError(
+            f"The grand piano is not downloaded yet ({mb} MB): "
+            "download it on the sampler panel."
+        )
+
+
+def live_payload(instrument: str) -> bytes:
+    """The keys' set as the worklet reads it (`sampler.pack_live`, int16): one
+    source per live zone, as `sampler.render` reads that zone, and the
+    zones the voice picks by (`vgain`: weight each by `velocity_gain`)."""
+    from synthlab import sampler
+
+    st = sampler.Settings(instrument=instrument)
+    sources, info = [], []
+    for z in zones(instrument, live=True):
+        x = sampler.get(z.sample)
+        zst = sampler.zone_settings(st, z)
+        whole = None if x is None else sampler._whole_source(x, zst)
+        if whole is not None:
+            sources.append(({"s0": whole[1], "pitch": 0.0}, whole[0]))
+        keep = ("lo", "hi", "root", "vlo", "vhi", "rr", "gain", "tune")
+        src = len(sources) - 1 if whole is not None else -1
+        info.append({k: getattr(z, k) for k in keep} | {"src": src})
+    extra = {"slices": False, "zones": info, "vgain": True}
+    return sampler.pack_live(sources, 2, extra, "i16")
+
+
+def live_bytes(instrument: str) -> bytes:
+    """`live_payload`, built once and kept in the piano's folder
+    (`live/<id>-<LIVE_REV>.bin`): building decodes every live file."""
+    d = fetch.kit_dir(INSTRUMENTS[instrument]) / "live"
+    path = d / f"{instrument}-{LIVE_REV}.bin"
+    if path.is_file():
+        return path.read_bytes()
+    body = live_payload(instrument)
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(body)
+    tmp.replace(path)
+    return body

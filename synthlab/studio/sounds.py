@@ -92,6 +92,19 @@ def _recipe(svc: StudioService, name: str) -> Sound | None:
     return Sound(recipe_patch(entry), recipe_chain(entry), entry["name"], "library")
 
 
+def _instrument(svc: StudioService, name: str) -> Sound | None:
+    """A sampled instrument's sound (`instruments.py`: the grands), on the
+    Library's Core keys shelf, so Use from there lands on Synths."""
+    from . import instruments
+
+    entry = instruments.get(name)
+    if entry is None:
+        return None
+    return Sound(
+        instruments.patch(entry), instruments.chain(entry), entry["name"], "library"
+    )
+
+
 def _preset(svc: StudioService, name: str) -> Sound | None:
     """A saved preset; its baseline is labelled with the name it was
     picked by (a v1 file's patch may carry another)."""
@@ -163,6 +176,7 @@ SOURCES: dict[str, Callable[[StudioService, str], Sound | None]] = {
     "library": _library,
     "factory": _factory,
     "recipes": _recipe,
+    "instrument": _instrument,
     "preset": _preset,
     "breed": _space("breed"),
     # a layered card's "Use sound" / "▶ main only": the main lane alone

@@ -20,8 +20,9 @@
 // message (livefx.js: the zone map lights what sounded).
 // tests/studio/test_live_parity_corpus.py runs this file under node
 // against the engine, with voice-worklet.js, on both of its engines.
-// Budget: <= 64 code lines (35 -> 64: the zone map — its pick, a read per
-// zone summed, the report; the voice had no room for it).
+// Budget: <= 67 code lines (35 -> 64: the zone map — its pick, a read per
+// zone summed, the report; the voice had no room for it; 67: an instrument's
+// int16 live set and its velocity weight).
 
 (() => {
   // GET /sampler/live/<id>.bin, split by its header: each source's samples
@@ -34,7 +35,10 @@
       o += ch * m.n;
       return s;
     });
-    return { url, sources, slices: meta.slices, zones: meta.zones || null, stereo: ch > 1, ratio: meta.sr / sr, sr: meta.sr };
+    // an instrument's live set (synthlab/kits/piano.py) comes as int16, its zones
+    // weighted by velocity^-0.5 (piano.velocity_gain: the synth's own x v makes it sqrt)
+    const scale = meta.fmt === "i16" ? 1 / 32767 : 1;
+    return { url, sources, slices: meta.slices, zones: meta.zones || null, stereo: ch > 1, ratio: meta.sr / sr, sr: meta.sr, scale, vgain: !!meta.vgain };
   }
 
   // sampler.pick_zones, line for line: [[zone, weight], ...] for a key, a
@@ -68,7 +72,8 @@
         if (!v.zp) { v.zp = pick(m.zones, step, vel, v.rr || 0); P.port?.postMessage({ type: "zone", key: step, vel, rr: v.rr || 0, zones: v.zp.map((q) => q[0]) }); }
         r = v.sp[j] = { parts: v.zp.filter((q) => m.zones[q[0]].src >= 0).map(([i, w]) => {
           const z = m.zones[i], src = m.sources[z.src], zr = hz(z.root);
-          return { src, pos: src.s0, root: zr, k: (T.sampler_keytrack !== "off" ? 1 / zr : 1 / key) * Math.pow(2, z.tune / 1200) * m.ratio, w: w * Math.pow(10, z.gain / 20) };
+          const vg = m.vgain ? 1 / Math.sqrt(Math.min(1, Math.max(v.vel, 1 / 127))) : 1;
+          return { src, pos: src.s0, root: zr, k: (T.sampler_keytrack !== "off" ? 1 / zr : 1 / key) * Math.pow(2, z.tune / 1200) * m.ratio, w: w * Math.pow(10, z.gain / 20) * m.scale * vg };
         }) };
       } else {
         const src = m.slices ? m.sources[((Math.round(12 * Math.log2(key / root)) % n) + n) % n] : m.sources[0];

@@ -359,6 +359,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/map"),
     (["GET"], "/fragment/module/{key}"),  # a module a page adds (workspace.py MODULES)
     (["GET"], "/fragment/palette"),  # the command palette's search: sounds, clips
+    (["GET"], "/fragment/piano/job"),  # the grand piano's download card
     # song creation: the checklist, and the chord strip for one scope
     (["GET"], "/fragment/song/check"),
     (["GET"], "/fragment/sound-menu"),  # the one sound menu, again (soundmenu.js)
@@ -367,6 +368,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fx/ir.wav"),  # a reverb's room for the live keys
     (["GET"], "/health"),
     (["GET"], "/hub/audio.wav"),  # the clip hub's player: a clip or sample, tuned
+    (["GET"], "/instrument/{name}/audition.wav"),  # the grands (Core keys)
     (["GET"], "/lab/{sid}/chop/{cid}.wav"),  # a chop's audition: its mix, cleaned
     (["GET"], "/lab/{sid}/region.wav"),  # the Lab's audition: a region as a WAV
     # whole stems out of the Lab: one as FLAC or WAV, a set as a zip
@@ -383,6 +385,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/recipe/{name}/audition.wav"),  # genre recipes shelf
     # the live voice's sampler buffers (sampler.live_payload), lock-free
     (["GET"], "/sampler/live/{sid}.bin"),
+    (["GET"], "/sampler/piano/{instrument}.bin"),
     (["GET"], "/song/calibration.json"),  # mic latency
     (["GET"], "/song/cell/{section_id}/{track_id}.wav"),  # "solo this cell"
     # the pattern editor's ▶ Play on a pool pattern, through a lane's sound
@@ -474,6 +477,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/fx/set"),
     (["POST"], "/fragment/gen"),  # a generator on the loop's beat
     (["POST"], "/fragment/grid/span"),
+    (["POST"], "/fragment/instrument/load"),  # the grands: Use
     (["POST"], "/fragment/layer/add"),
     (["POST"], "/fragment/layer/clear"),
     (["POST"], "/fragment/layer/focus"),
@@ -522,6 +526,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/perform/slot/select"),
     (["POST"], "/fragment/perform/slot/stop"),
     (["POST"], "/fragment/perform/xy"),
+    (["POST"], "/fragment/piano/cancel"),
+    (["POST"], "/fragment/piano/download"),
     (["POST"], "/fragment/preset/delete"),
     (["POST"], "/fragment/preset/load"),
     (["POST"], "/fragment/preset/rename"),
@@ -720,6 +726,7 @@ LOCK_FREE = {
     "/debug/incident",  # writes its own folder only (studio/flightrec.py)
     "/theme",
     "/sampler/live/{sid}.bin",  # reads only the self-locking sample store
+    "/sampler/piano/{instrument}.bin",  # reads only the piano's folder (a build: s)
     "/wavetable/live/{tid}.bin",  # the same of the self-locking table store
     # the Sample Lab's audition and its job's status line: the source store
     # (self-locking) and the job's own state, never the session
@@ -728,6 +735,8 @@ LOCK_FREE = {
     # the Kit page's download line: the job's own state (its last answer,
     # the one that finds the job ended, takes the lock to draw the panel)
     "/fragment/drums/kit/job",
+    # the piano card while it downloads: the job's own state and the disk
+    "/fragment/piano/job",
     # a chop's audition and the stem downloads: the source store again (the
     # downloads are files streamed from disk, minutes long)
     "/lab/{sid}/chop/{cid}.wav",
@@ -755,6 +764,8 @@ RENDER_OUTSIDE_LOCK = {
     "/fragment/breed/generation",
     # the acoustic kit's download: whether it is here stats every file
     "/fragment/drums/kit/download",
+    # the grand piano's download: whether it is here stats every file
+    "/fragment/piano/download",
     # a cold acoustic pad: the kit's SFZ read and its FLACs decoded
     "/drum/{voice}/hit.wav",
     # Import SFZ…: the samples are decoded with the lock released (they touch

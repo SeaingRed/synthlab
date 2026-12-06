@@ -25,6 +25,8 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 
 from ...explore import SpaceStore
+from ...kits import fetch
+from ...kits import piano as kit_piano
 from ...kits import play as kit_play
 from ...params import PARAMS, denorm, norm
 from ...sequencer import midi
@@ -43,6 +45,7 @@ from .. import (
     longaudio,
     meter,
     rollview,
+    samplerview,
     song_bridge,
     soundmacros,
     sources,
@@ -117,6 +120,7 @@ class Contexts:
     _space: SpaceStore
     lab: LabJobs
     kits: KitJobs
+    pianos: KitJobs
 
     # -- context pieces ----------------------------------------------------
     def env_amp_svg(self, p: Patch) -> str:
@@ -220,6 +224,37 @@ class Contexts:
             self.kits.last_error() if acoustic else "",
             arrange.kit_damage() if acoustic else "",
         )
+
+    def sampler_context(self) -> dict | None:
+        """The sampler block (`samplerview.context`), with the piano card's
+        context (`piano_context`) while the sound plays an instrument."""
+        ctx = samplerview.context(self.state.patch)
+        if ctx and ctx["instrument"]:
+            ctx["piano"] = self.piano_context(ctx["instrument"])
+        return ctx
+
+    def piano_context(self, instrument: str = "salamander", **extra) -> dict:
+        """The sampler panel's piano card (`fragments/piano_card.html`):
+        whether the instrument is here, the download job, what is left to
+        fetch, how the last job ended and the credit. Asks the disk at most
+        every 2 s (`kits.piano.ready`)."""
+        kit = kit_piano.INSTRUMENTS.get(instrument, fetch.PIANO)
+        job = self.pianos.state()
+        ready = job is None and kit_piano.ready(instrument)
+        have = fetch.availability(kit) if job is None and not ready else {}
+        whole = kitjobs.kit_bytes(kit) / 1e6
+        left = int(have.get("megabytes") or round(whole))
+        return {
+            "label": kit.label,
+            "ready": ready,
+            "job": job,
+            "error": self.pianos.last_error(),
+            "size": kitjobs.size_label(left, kit),
+            "partial": 0 < left < whole - 1,
+            "credit": kit_piano.CREDIT,
+            "credit_url": kit_piano.CREDIT_URL,
+            "just_ready": False,
+        } | extra
 
     def kit_context(self) -> dict:
         """The Kit page's sound source (`fragments/drum_kit_source.html`) and,

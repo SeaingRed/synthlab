@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A sampled grand piano**: Grand Piano, Soft Grand and Bright Grand on
+  the Library's keys shelf, played from a concert grand recorded in
+  sixteen velocity layers (Salamander Grand Piano, CC-BY 3.0). It
+  downloads once (727 MB) from the sampler panel; the loop, the song and
+  exports play every layer, and the live keys play six of them with
+  shorter tails so the page stays light.
 - **Perform FX on the Synths page**: six pads to hold over everything you
   hear (keys, drums, the looper's loops): a low-pass or high-pass sweep,
   an echo throw, a reverb wash, a stutter locked to the beat and a tape

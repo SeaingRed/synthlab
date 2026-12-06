@@ -509,6 +509,21 @@ def _acoustic_here(client) -> None:
     client.app.state.svc.kits.availability = lambda: {"ready": True}
 
 
+def _piano(client) -> None:
+    """A grand on Synths (the piano not on this machine)."""
+    client.post(
+        "/fragment/instrument/load",
+        data={"name": "Grand Piano"},
+        headers=_hx("library"),
+    )
+
+
+def _piano_here(client) -> None:
+    """... and the piano already here: a Download starts nothing."""
+    _piano(client)
+    client.app.state.svc.pianos.availability = lambda: {"ready": True}
+
+
 def _loop_chords(client) -> None:
     """The working loop with a chord track of its own (Perform's chord lane)."""
     client.post(
@@ -1006,6 +1021,7 @@ CASES: list[Case] = [
     C("/fragment/library/load", "library", _library_name),
     C("/fragment/recipe/load", "library", {"name": "Long Cinema Pad"}),
     C("/fragment/recipe/load", "editor", {"name": "Sine Sub"}),
+    C("/fragment/instrument/load", "library", {"name": "Grand Piano"}),
     C("/fragment/undo", "editor", setup=_edited),
     C("/fragment/reset", "editor", {"scope": "sound", "mode": "defaults"}, _edited),
     C("/fragment/preview", "editor", {"view": "editor"}),
@@ -1213,6 +1229,8 @@ CASES: list[Case] = [
     C("/fragment/drums/mics", "drums", {"hats": "off", "preset": "room"}, _acoustic),
     C("/fragment/drums/kit/download", "drums", {}, _acoustic_here),
     C("/fragment/drums/kit/cancel", "drums", {}, _acoustic),
+    C("/fragment/piano/download", "editor", {}, _piano_here),
+    C("/fragment/piano/cancel", "editor", {}, _piano),
     # --- the beat workflow: per-hit data, the rows' own
     # swing, Euclid a row, the kit under the beat, variations, generators ---
     C(

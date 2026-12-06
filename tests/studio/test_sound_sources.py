@@ -42,6 +42,21 @@ from synthlab.studio.server import create_app
 from synthlab.studio.views import VIEW_NAMES
 
 
+@pytest.fixture(autouse=True)
+def stand_in_piano(tmp_path_factory, monkeypatch):
+    """The grands play a stand-in piano (tests/pianokit.py) on every key."""
+    pytest.importorskip("soundfile")
+    from synthlab.kits import fetch, piano
+    from tests.pianokit import make_piano
+
+    root = make_piano(tmp_path_factory.mktemp("piano") / "p", wide=True)
+    monkeypatch.setenv(fetch.PIANO_ENV, str(root))
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    piano.forget()
+    yield
+    piano.forget()
+
+
 def make_client(tmp_path: Path) -> TestClient:
     return TestClient(create_app(data_dir=tmp_path))
 
@@ -133,6 +148,14 @@ SETUP = {
         "/fragment/recipe/load",
         "name",
     ),
+    # a grand (Core keys): the sampled piano, here a stand-in on every key
+    "instrument": (
+        lambda c: "Soft Grand",
+        "library",
+        "/instrument/{}/audition.wav",
+        "/fragment/instrument/load",
+        "name",
+    ),
     "preset": (
         _v2_preset,
         "editor",
@@ -162,7 +185,7 @@ SETUP = {
 # what else a source's Use form posts
 EXTRA = {"breed_main": {"main": "1"}}
 # the sources whose Sound carries a chain (a v2 preset's, a layered card's)
-CHAINED = {"preset", "breed", "breed_main", "recipes"}
+CHAINED = {"preset", "breed", "breed_main", "recipes", "instrument"}
 
 
 def test_every_source_is_covered():

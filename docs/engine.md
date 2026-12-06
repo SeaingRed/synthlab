@@ -340,6 +340,47 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   bound (known whole at note-on) and not live: the keys stay electronic.
   The studio half (rows, the `a` field, chokes, the mic mixer, fallbacks)
   is `synthlab/studio/docs/drums.md`, "The acoustic kit".
+- **The grand piano** (`synthlab/kits/piano.py`, Patch
+  `sampler_instrument`; `tests/test_piano.py`, `test_piano_live.py`,
+  `test_piano_fetch.py`): Salamander Grand Piano V3 (Alexander Holm,
+  CC-BY 3.0; `fetch.PIANO`), 30 notes a minor third apart from A0, each in
+  16 velocity layers, 480 FLACs (727 MB) fetched on request as the drum
+  kit is — pinned to a commit, every file held to the committed
+  `salamander.json` — into `%LOCALAPPDATA%\synthlab\kits\salamander-grand`
+  (`SYNTHLAB_PIANO_DIR`, the piano's own variable), never shipped. The
+  sampler plays it as **a zone map**: `sampler_instrument` "salamander"
+  (a "meta" field, `sampler.clean_instrument`; "" the one sample, as
+  before) makes `render` call `piano.require` and then `_render_zones`
+  over `piano.zones` — read from the kit's own `Data/region.txt` (each
+  note's keys and key centre) and `Data/notes.txt` (each layer's
+  velocities). A layer's zone runs from the previous layer's centre to the
+  next one's, so `pick_zones` crossfades the two layers either side of a
+  velocity, equal power (Salamander's own ranges abut and would step).
+  A zone's sample is "piano/<note>v<layer>": `sampler.get` hands it to
+  `piano.load`, which decodes the FLAC, resamples it 48 k -> `SR`
+  band-limited (`resample_poly`) and cuts it to start `LEAD` (2 ms) before
+  its hammer (the first sample at 1 % of its peak), held in a 256 MB
+  `SampleCache` (`_prepare`, a hook the drum kit's cache now has). The
+  synth multiplies a note by its velocity and the layers carry the
+  piano's own dynamics, so an instrument zone is weighted by
+  `velocity_gain` (v^-0.5): the net is sqrt(v) times the layer's own
+  level. **A render that needs the piano while it is not here raises
+  `KitError`** — never silence cached under a key that would outlive the
+  download (the studio turns it into a toast). A zone's span and loop are
+  the whole file: the note decays as recorded, and the amp release is the
+  damper. **Live**: the keys read a lighter set (`live_payload`):
+  `LIVE_COUNT` (6) layers spread over the 16 (`live_layers`), each sample
+  "piano/<note>v<layer>@live" — cut at its register's tail (`live_tail`,
+  8 s at A0 to 2.5 s at C8) with a `FADE` (0.5 s) — sent as int16, 167
+  MB, built once into `<piano dir>/live/` (`live_bytes`, named by
+  `LIVE_REV`) and served from `GET /sampler/piano/<id>.bin`. The worklet
+  reads it as any zone map, with the same velocity weight; it is held to
+  the engine's `_render_zones` of the same live set sample for sample (to
+  the int16 grid). A render (loop, song, export) plays all 16 layers and
+  the whole tails. All-new code paths behind a field at "": no
+  `RENDER_REV` bump. The studio half (the sampler panel's card, the
+  download job, the three grands) is `synthlab/studio/docs/sampler-and-clips.md`,
+  "The grand piano".
 - **Stem separation** (`synthlab/stems.py`, the `stems` extra): HT-Demucs
   as an ONNX graph on onnxruntime — not PyTorch, whose Windows-on-ARM
   wheels stop at cp312. `separate(mix, run)` is the chunked overlap-add

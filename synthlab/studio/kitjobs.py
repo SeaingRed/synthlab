@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
 from functools import lru_cache
 
 from ..kits import fetch
@@ -36,22 +37,35 @@ from .events import EventBus, Task
 log = logging.getLogger("synthlab.studio")
 
 
-@lru_cache(maxsize=1)
-def kit_bytes() -> int:
-    """The whole kit's size, from its committed manifest."""
-    return sum(e["size"] for e in fetch.manifest(fetch.NAKED))
+@lru_cache(maxsize=4)
+def kit_bytes(kit: fetch.Kit = fetch.NAKED) -> int:
+    """A kit's whole size, from its committed manifest (the drum kit's by
+    default)."""
+    return sum(e["size"] for e in fetch.manifest(kit))
 
 
-def size_label(megabytes: float | None = None) -> str:
+def size_label(megabytes: float | None = None, kit: fetch.Kit = fetch.NAKED) -> str:
     """A download's size as the button says it: "1.3 GB", "240 MB" — the
     whole kit by default."""
-    mb = kit_bytes() / 1e6 if megabytes is None else megabytes
+    mb = kit_bytes(kit) / 1e6 if megabytes is None else megabytes
     return f"{mb / 1e3:.1f} GB" if mb >= 1000 else f"{max(1, round(mb))} MB"
 
 
 class KitJobs:
-    def __init__(self, bus: EventBus | None = None):
+    """One kit's download job: the drum kit's by default; the grand piano's
+    is another instance (`StudioService.pianos`, `kit=fetch.PIANO`).
+    `on_done` runs however a job ends (None: `arrange.forget_kit`, looked
+    up then, so a test can replace it)."""
+
+    def __init__(
+        self,
+        bus: EventBus | None = None,
+        kit: fetch.Kit = fetch.NAKED,
+        on_done: Callable[[], None] | None = None,
+    ):
         self.bus = bus
+        self.kit = kit
+        self.on_done = on_done
         self._lock = threading.Lock()
         self._job: dict | None = None
         self._cancel = threading.Event()
@@ -60,10 +74,13 @@ class KitJobs:
 
     # -- the seams the tests replace -----------------------------------------
     def availability(self) -> dict:
-        return fetch.availability(fetch.NAKED)
+        return fetch.availability(self.kit)
 
     def fetch_kit(self, progress, cancel) -> None:
-        fetch.download(fetch.NAKED, progress=progress, cancel=cancel)
+        fetch.download(self.kit, progress=progress, cancel=cancel)
+
+    def _done(self) -> None:
+        (self.on_done or arrange.forget_kit)()
 
     # -- the job -------------------------------------------------------------
     def state(self) -> dict | None:
@@ -97,7 +114,7 @@ class KitJobs:
             if self._job is not None:
                 return "busy"
         if not repair and self.availability().get("ready"):
-            arrange.forget_kit()
+            self._done()
             return ""
         with self._lock:
             if self._job is not None:
@@ -133,15 +150,15 @@ class KitJobs:
             error = str(err)
         except Exception:  # a daemon thread has no one above it to tell
             log.exception("kit: the download failed")
-            error = "The kit's download failed: see the studio's log."
-        arrange.forget_kit()  # the next render asks the disk again
+            error = f"The {self.kit.label} download failed: see the studio's log."
+        self._done()  # the next render asks the disk again
         with self._lock:
             self._job = None
             self.last = {"error": error, "at": time.time(), "fresh": not error}
 
     def _download(self) -> None:
-        megabytes = max(1, round(kit_bytes() / 1e6))
-        label = f"Downloading {fetch.NAKED.label} ({megabytes} MB)"
+        megabytes = max(1, round(kit_bytes(self.kit) / 1e6))
+        label = f"Downloading {self.kit.label} ({megabytes} MB)"
         with Task(self.bus, label, megabytes) as task:
             seen = 0
             left = megabytes

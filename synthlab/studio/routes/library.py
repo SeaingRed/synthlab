@@ -56,3 +56,22 @@ def library_audition(name: str, svc: Svc, mix: bool = False) -> Response:
     """On its own by default; `?mix=1` = exactly what Use lands on Synths."""
     sound = sounds.find(svc, "library", name)
     return svc.audition(sound, mix=mix) if sound else Response(status_code=404)
+
+
+@router.post("/fragment/instrument/load")
+def instrument_load(request: Request, form: RawForm, svc: Svc) -> Response:
+    """Use a sampled instrument's sound (the grands, `instruments.py`) from
+    the Core keys shelf: it lands on Synths like any shelf sound, whether
+    or not the piano is downloaded yet (the sampler panel offers it)."""
+    sound = sounds.find(svc, "instrument", str(form.get("name", "")))
+    if sound is None:
+        return svc.toast("Instrument not found.")
+    return svc.adopt(request, sound, str(form.get("as", "")))
+
+
+@router.get("/instrument/{name}/audition.wav")
+def instrument_audition(name: str, svc: Svc, mix: bool = False) -> Response:
+    """On its own by default; `?mix=1` = exactly what Use lands on Synths.
+    Without the download the render refuses (the `KitError` toast)."""
+    sound = sounds.find(svc, "instrument", name)
+    return svc.audition(sound, mix=mix) if sound else Response(status_code=404)

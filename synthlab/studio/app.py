@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .. import percussion
+from ..kits.fetch import KitError
 from ..params import taper
 from . import (
     beatgen,
@@ -115,8 +116,8 @@ class RevvedStaticFiles(StaticFiles):
     `immutable` — a page load revalidates nothing, and editing one file
     re-downloads that file alone (one rev for the whole folder, the newest
     mtime's, sent all ~82 again after any edit). Any other URL (no `v`, a
-    stale one, the worklet module) keeps the default ETag/Last-Modified
-    revalidation."""
+    stale one, the worklet module) is `no-cache`: revalidated by its
+    ETag / Last-Modified on every use."""
 
     def __init__(self, *args, hashes: dict[str, str], **kwargs):
         super().__init__(*args, **kwargs)
@@ -128,6 +129,11 @@ class RevvedStaticFiles(StaticFiles):
         own = self.hashes.get(path.replace("\\", "/"))
         if response.status_code in (200, 304) and own and query.get("v") == [own]:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif response.status_code in (200, 304):
+            # revalidate every time: with no Cache-Control a browser caches
+            # by heuristic and skips it — an unrevved worklet module ran
+            # stale beside a new livefx.js after an update
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
 
@@ -296,6 +302,13 @@ def create_app(
         `still_playing`, or extra headers/composition (the curve editor)
         catch RenderError themselves and call `toast()` directly instead of
         relying on this handler."""
+        return svc.toast(str(exc), still_playing=True)
+
+    @app.exception_handler(KitError)
+    def kit_error_toast(request: Request, exc: KitError) -> HTMLResponse:
+        """A render that needs a downloaded instrument that is not here
+        (the grand piano: `kits.piano.require`) refuses rather than render
+        silence under a key; the page says why, as for a RenderError."""
         return svc.toast(str(exc), still_playing=True)
 
     for router in ROUTERS:

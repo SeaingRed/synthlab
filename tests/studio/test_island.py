@@ -580,7 +580,7 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     assert len(_code_lines(WORKLET)) <= 1363
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
-    assert len(_code_lines(sampler_js)) <= 64  # + the zone map
+    assert len(_code_lines(sampler_js)) <= 67  # + the zone map, + an int16 instrument
     assert "globalThis.synthlabSampler = { set, read, pick }" in sampler_js.read_text(
         encoding="utf-8"
     )

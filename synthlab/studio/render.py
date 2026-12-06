@@ -461,6 +461,9 @@ KEY_ADDED_FIELDS = {
             "vel_tone vel_attack strike_var rel_noise rel_noise_tone pedal_res"
         ).split()
     },
+    # no instrument: the sampler plays what it played. An id names a pinned
+    # manifest's files, so the audio is named by content
+    "sampler_instrument": "",
 }
 
 

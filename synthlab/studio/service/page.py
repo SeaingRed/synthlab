@@ -25,6 +25,7 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from ...kits.fetch import KitError
 from .. import (
     arppattern,
     beatgen,
@@ -37,7 +38,6 @@ from .. import (
     looplib,
     loops,
     notation,
-    samplerview,
     sounds,
     takecoach,
 )
@@ -221,7 +221,7 @@ class Page:
             "filter_response": filter_response_svg(s.patch),
             "env_amp": self.env_amp_svg(s.patch),
             "env_filter": self.env_filter_svg(s.patch),
-            "sampler": samplerview.context(s.patch),
+            "sampler": self.sampler_context(),
             "curvable": set(CURVABLE),
             "has_curve": {name for name, pts in s.curves.items() if len(pts) >= 2},
             "patch": s.patch,
@@ -430,6 +430,11 @@ class Page:
             headers = self.preview_trigger(view=v)
         except RenderError as err:
             return self.toast(str(err))
+        except KitError:
+            # a sound that plays an instrument not downloaded yet (the grand
+            # piano) still lands: no preview, and its sampler panel offers
+            # the download
+            headers = {}
         if push_url:
             headers = {**headers, "HX-Push-Url": push_url}
         return self.full_view_page(request, headers, view=v)

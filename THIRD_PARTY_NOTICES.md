@@ -56,6 +56,7 @@ These are installed by `uv sync` from PyPI, or downloaded on first use; they are
 | google-genai (the optional sound agent) | Apache-2.0 |
 | Playwright (the optional browser tests) | Apache-2.0 |
 | The HT-Demucs stem-separation models, downloaded on the first Separate (ONNX exports of Meta's [Demucs](https://github.com/facebookresearch/demucs)) | MIT |
+| Salamander Grand Piano V3 (Alexander Holm), the grand piano's samples, downloaded on request from a pinned commit of [sfzinstruments/SalamanderGrandPiano](https://github.com/sfzinstruments/SalamanderGrandPiano) | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Bahnschrift, the studio's typeface: a Microsoft Windows system font, used when installed, never shipped | Microsoft's font licence |
 
 ---

@@ -7402,6 +7402,9 @@ CORE_SHELF: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "keys",
         (
+            "instrument:Grand Piano",  # the sampled grand (downloaded)
+            "instrument:Soft Grand",
+            "instrument:Bright Grand",
             "Tine EP",
             "Reed EP",
             "FM Bell EP",
@@ -7525,6 +7528,7 @@ def core_cards() -> list[tuple[str, list[dict]]]:
     `cards()` draws a recipe plus `kind` (the `sounds.SOURCES` it is found
     in) and "core" among its tags, for the filter (the card adds the
     category, as a family's card adds its family)."""
+    from . import instruments
     from .factory import FACTORY
 
     by_recipe = {c["name"]: c for c in cards()}
@@ -7533,7 +7537,9 @@ def core_cards() -> list[tuple[str, list[dict]]]:
     for cat, refs in CORE_SHELF:
         shelf = []
         for ref in refs:
-            if ref.startswith(FACTORY_REF):
+            if ref.startswith(instruments.REF):
+                card = instruments.card(instruments.SOUNDS_BY[ref])
+            elif ref.startswith(FACTORY_REF):
                 e, m = by_factory[ref[len(FACTORY_REF) :]], _META.get(ref, {})
                 card = {
                     "name": e["name"],

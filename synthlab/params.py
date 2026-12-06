@@ -899,6 +899,9 @@ _ALL: list[Param] = [
             ("pedal_res", _always),
         )
     ],
+    # the sampler's instrument (synthlab/kits/piano.py): an id, set by the
+    # Library's instrument sounds; appended last
+    _p("sampler_instrument", "meta", live=_SAMPLING),
 ]
 
 PARAMS: dict[str, Param] = {p.name: p for p in _ALL}
@@ -943,6 +946,7 @@ META_CLEAN: dict[str, Callable[[Any], str]] = {
     "lfo5_draw": clean_draw,
     "lfo6_draw": clean_draw,
     "sampler_zones": sampler.clean_zones,
+    "sampler_instrument": sampler.clean_instrument,
 }
 
 

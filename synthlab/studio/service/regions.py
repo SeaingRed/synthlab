@@ -208,7 +208,7 @@ def _w_sampler(svc: StudioService, view: str) -> str:
 
 
 def _ctx_sampler(svc: StudioService, request: Request, view: str) -> dict:
-    return {"sampler": samplerview.context(svc.state.patch)}
+    return {"sampler": svc.sampler_context()}
 
 
 def _w_clips(svc: StudioService, view: str) -> str:
