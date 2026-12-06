@@ -211,6 +211,39 @@ def fragment_piano_download(request: Request, svc: Svc) -> Response | OutsideLoc
     return OutsideLock(run)
 
 
+PIANO_FIELDS = ("piano_release", "piano_resonance", "piano_pedal")
+
+
+@router.post("/fragment/piano/set")
+def fragment_piano_set(request: Request, form: StrForm, svc: Svc) -> Response:
+    """The piano card's buttons: `piano_tuning` ("natural" / "retuned") and
+    the three amounts (`PIANO_FIELDS`, 0..2), whichever the post carries.
+    One undo step; the card comes back with the panel (its watch)."""
+    s: StudioState = svc.state
+    if not s.patch.sampler_instrument or not sv.sampling(s.patch):
+        return Response(status_code=422)
+    changes: dict = {}
+    if "piano_tuning" in form:
+        if form["piano_tuning"] not in params.PIANO_TUNINGS:
+            return Response(status_code=422)
+        changes["piano_tuning"] = form["piano_tuning"]
+    for name in PIANO_FIELDS:
+        if name in form:
+            try:
+                v = float(form[name])
+            except ValueError:
+                return Response(status_code=422)
+            if not math.isfinite(v):
+                return Response(status_code=422)
+            changes[name] = min(2.0, max(0.0, v))
+    if not changes:
+        return Response(status_code=422)
+    before = s.patch_snapshot()
+    s.patch = replace(s.patch, **changes)
+    s.push_undo_step(before)  # after the edit: it only keeps a step that moved
+    return svc.do_render(request)
+
+
 @router.post("/fragment/piano/cancel")
 def fragment_piano_cancel(request: Request, svc: Svc) -> Response:
     """Stop the piano's download: the files that landed stay (the next

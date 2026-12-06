@@ -538,6 +538,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/perform/xy"),
     (["POST"], "/fragment/piano/cancel"),
     (["POST"], "/fragment/piano/download"),
+    (["POST"], "/fragment/piano/set"),
     (["POST"], "/fragment/preset/delete"),
     (["POST"], "/fragment/preset/load"),
     (["POST"], "/fragment/preset/rename"),

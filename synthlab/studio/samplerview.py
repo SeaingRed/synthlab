@@ -641,6 +641,11 @@ def watch(p: Patch) -> tuple:
         repr(p.sampler_loop_end),
         p.sampler_zones,
         p.sampler_instrument,
+        # the piano card's controls
+        p.piano_tuning,
+        repr(p.piano_release),
+        repr(p.piano_resonance),
+        repr(p.piano_pedal),
         tuple(sampler.seconds(z) for z in sampler.zone_samples(p.sampler_zones)),
     )
 

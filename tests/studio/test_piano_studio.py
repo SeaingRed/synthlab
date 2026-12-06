@@ -105,7 +105,7 @@ def test_the_sampler_panel_offers_the_download(client):
     _use(client)
     html = client.get("/view/editor").text
     card = html.split('id="piano-card"')[1].split("</section>")[0]
-    assert "Salamander Grand Piano" in card and "727 MB" in card
+    assert "Salamander Grand Piano" in card and "745 MB" in card  # with its extras
     assert 'hx-post="/fragment/piano/download"' in card
     assert "Alexander Holm" in card and "CC-BY 3.0" in card
     # the one sample's tools are not the piano's
@@ -143,7 +143,7 @@ def test_the_download_runs_once_and_the_card_polls_until_it_lands(client, monkey
         in client.post("/fragment/piano/download", headers=ED).text
     )
     line = client.get("/fragment/piano/job?watch=1").text
-    assert "200/727 MB" in line
+    assert "200/727 MB" in line  # (the fake's own total)
     fake.gate.set()
     svc.pianos.join()
     assert fake.ran == 1 and forgot  # the piano's 2 s belief is dropped
@@ -167,13 +167,64 @@ def test_cancel_stops_the_download(client, monkeypatch):
     assert "Cancelled." in client.get("/fragment/piano/job?watch=1").text
 
 
+def _card(client):
+    html = client.get("/view/editor").text
+    return html.split('id="piano-card"')[1].split("</section>")[0]
+
+
 def test_a_ready_piano_asks_for_nothing(client, monkeypatch):
     monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": True)
     _use(client)
-    html = client.get("/view/editor").text
-    card = html.split('id="piano-card"')[1].split("</section>")[0]
+    card = _card(client)
     assert "/fragment/piano/download" not in card
     assert "16 velocity layers" in card
+
+
+def test_a_piano_without_its_extras_is_offered_them_alone(client, monkeypatch):
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    _use(client)
+    card = _card(client)
+    assert 'hx-post="/fragment/piano/download"' in card
+    assert "release and pedal sounds (18 MB)" in card
+    assert "the piano plays without them" in card
+    assert "/fragment/piano/set" not in card
+
+
+def test_one_download_fetches_the_piano_and_its_extras(client):
+    svc = client.app.state.svc
+    assert svc.pianos.kits() == (fetch.PIANO, fetch.PIANO_EXTRAS)
+    assert svc.pianos.size() == sum(
+        e["size"] for k in svc.pianos.kits() for e in fetch.manifest(k)
+    )
+    have = svc.pianos.availability()
+    assert not have["ready"] and have["megabytes"] == 745
+
+
+def test_the_card_sets_the_tuning_and_the_amounts(client, monkeypatch):
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": True)
+    _use(client)
+    card = _card(client)
+    for field in ("piano_tuning", "piano_release", "piano_resonance", "piano_pedal"):
+        assert f'"{field}"' in card
+    svc = client.app.state.svc
+    monkeypatch.setattr(svc, "do_render", lambda request, *a: client.app.state.ok)
+    from fastapi.responses import Response
+
+    client.app.state.ok = Response(status_code=204)
+    post = lambda **d: client.post("/fragment/piano/set", data=d, headers=ED)  # noqa: E731
+    # (2xx: the regions that moved ride along out of band)
+    assert post(piano_tuning="retuned", piano_release="1").status_code < 300
+    assert post(piano_resonance="5", piano_pedal="0.5").status_code < 300
+    p = svc.state.patch
+    assert (p.piano_tuning, p.piano_release) == ("retuned", 1.0)
+    assert (p.piano_resonance, p.piano_pedal) == (2.0, 0.5)  # held to 0..2
+    assert post(piano_tuning="bent").status_code == 422
+    assert post(piano_release="nan").status_code == 422
+    assert post().status_code == 422
+    card = _card(client)
+    assert 'aria-pressed="true"' in card.split('"piano_pedal": 0.5')[1][:400]
 
 
 # --- the project ----------------------------------------------------------------

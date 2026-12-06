@@ -349,6 +349,10 @@ class StudioService(
         # the acoustic kit's download (one at a time, its own thread)
         self.kits = KitJobs(self.events)
         # the grand piano's download (the same job over `fetch.PIANO`)
-        self.pianos = KitJobs(self.events, fetch.PIANO, lambda: piano.forget())
+        # the piano and its extras (the key-up noises, the string resonance,
+        # the pedal, the retuned tuning): one Download
+        self.pianos = KitJobs(
+            self.events, fetch.PIANO, lambda: piano.forget(), (fetch.PIANO_EXTRAS,)
+        )
         # the clip hub's undo steps (an Apply, an Update of a clip): runtime
         self.hub = HubSession()

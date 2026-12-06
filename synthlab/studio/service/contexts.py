@@ -82,6 +82,14 @@ def _octave(octave: int) -> str:
 # song's tempo and key there
 SONG_PAGES = frozenset({"song", "mixer"})
 
+# the piano card's amounts (Patch fields, 0..2: the SFZ's 0..200 %) and the
+# steps its buttons offer
+PIANO_AMOUNTS = (
+    ("piano_release", "Key-up", "the hammer and damper as a key comes up"),
+    ("piano_resonance", "Strings", "the strings ringing on as the damper falls"),
+    ("piano_pedal", "Pedal", "the pedal's own noise, down and up (live keys)"),
+)
+PIANO_STEPS = ((0.0, "off"), (0.5, "½"), (1.0, "1"), (2.0, "2"))
 PAD_VOICES = ("kick", "snare", "hat", "ohat", "clap", "tom", "rim", "crash")
 DXY_AXES = (("hat", "decay"), ("kick", "punch"))  # x, y
 
@@ -240,13 +248,28 @@ class Contexts:
         every 2 s (`kits.piano.ready`)."""
         kit = kit_piano.INSTRUMENTS.get(instrument, fetch.PIANO)
         job = self.pianos.state()
-        ready = job is None and kit_piano.ready(instrument)
-        have = fetch.availability(kit) if job is None and not ready else {}
-        whole = kitjobs.kit_bytes(kit) / 1e6
+        notes = job is None and kit_piano.ready(instrument)
+        ready = notes and kit_piano.extras_ready(instrument)
+        if job is not None or ready:
+            have = {}
+        elif notes:  # what is left is the extras
+            have = fetch.availability(fetch.PIANO_EXTRAS)
+        else:
+            have = self.pianos.availability()
+        whole = self.pianos.size() / 1e6
         left = int(have.get("megabytes") or round(whole))
+        p = self.state.patch
         return {
             "label": kit.label,
             "ready": ready,
+            "notes": notes,  # the piano itself is here (the extras may not be)
+            "tuning": p.piano_tuning,
+            # the card's three amounts: (field, label, what it is, its value)
+            "amounts": [
+                (f, label, hint, float(getattr(p, f)))
+                for f, label, hint in PIANO_AMOUNTS
+            ],
+            "steps": PIANO_STEPS,
             "job": job,
             "error": self.pianos.last_error(),
             "size": kitjobs.size_label(left, kit),
