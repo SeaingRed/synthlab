@@ -64,6 +64,8 @@ eval(fs.readFileSync(process.argv[3].replace("fx-worklet", "vox-worklet"), "utf8
 eval(fs.readFileSync(process.argv[3].replace("fx-worklet", "fx2-worklet"), "utf8"));
 // band-worklet.js (a unit's band, the utility): the same scope too
 eval(fs.readFileSync(process.argv[3].replace("fx-worklet", "band-worklet"), "utf8"));
+// fx3-worklet.js (the keys' second round: reverse, freeze, shimmer): the same scope too
+eval(fs.readFileSync(process.argv[3].replace("fx-worklet", "fx3-worklet"), "utf8"));
 const jobs = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
 const bin = fs.readFileSync(process.argv[5]);
 const hl = bin.readUInt32LE(0);
@@ -492,6 +494,21 @@ UNITS: dict[str, list[dict]] = {
         {"kind": "limiter", "params": {"gain": 9.0}},
         {"kind": "autofilter", "params": {"env": 1.0, "sens": 12.0, "mode": 1.0}},
     ],
+    # fx3-worklet.js: the keys' second round
+    "reverse": [{"kind": "reverse", "params": {}}],
+    "reverse_free": [
+        {
+            "kind": "reverse",
+            "params": {"time": 0.13, "sync": 0.0, "feedback": 0.55, "mix": 0.8},
+        }
+    ],
+    "reverse_banded": [
+        {
+            "kind": "reverse",
+            "params": {"time": 0.09, "sync": 0.0, "feedback": 0.3, "mix": 1.0},
+            "band": "high",
+        }
+    ],
     "resonator": [
         {
             "kind": "resonator",
@@ -620,6 +637,10 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
         "mbdrive",
         "resonator",
     }
+    fx3 = FXW.with_name("fx3-worklet.js").read_text(encoding="utf-8")
+    own = fx3.split("const kinds = new Set([", 1)[1].split("]);", 1)[0]
+    assert set(re.findall(r'"(\w+)"', own)) == {"reverse"}
+    assert 'addModule("/static/fx3-worklet.js")' in js
 
 
 def test_every_unit_is_classified_and_the_live_ones_have_a_case():

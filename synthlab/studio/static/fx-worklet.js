@@ -108,7 +108,7 @@ const fbStep = (st, c, x, n, sr) => {
 };
 globalThis.synthlabFx = { Hist, rbj, biq, panGains, wander, fbInit, fbStep }; // vox- and fx2-worklet.js's: their units run in this scope
 const vox = () => globalThis.synthlabVox; // the pitch shifter and the vocal units (vox-worklet.js)
-const fx2 = () => globalThis.synthlabFx2; // fx2-worklet.js's units
+const fx2 = (k) => (globalThis.synthlabFx3?.kinds.has(k) ? globalThis.synthlabFx3 : globalThis.synthlabFx2); // fx2-worklet.js's units, and fx3-worklet.js's
 const band = () => globalThis.synthlabBand; // a unit's band (band-worklet.js)
 
 class SynthlabFx extends AudioWorkletProcessor {
@@ -171,7 +171,7 @@ class SynthlabFx extends AudioWorkletProcessor {
       Object.assign(s, { hL: old.hL || new Hist(), hR: old.hR || new Hist() });
       s.tail = nSamples(u.time + u.adt_wobble * u.wobble, sr) + 2;
     } else if (vox()?.kinds.has(u.kind)) Object.assign(s, vox().init(u, old, sr)); // the pitch unit and the vocal chain's
-    else if (fx2()?.kinds.has(u.kind)) Object.assign(s, fx2().init(u, old, sr));
+    else if (fx2(u.kind)?.kinds.has(u.kind)) Object.assign(s, fx2(u.kind).init(u, old, sr));
     else if (band()?.kinds.has(u.kind)) Object.assign(s, band().make(u, old, sr)); // the utility
     else if (u.kind === "rotary") { // the rotors keep turning through a slider drag
       Object.assign(s, { hH: old.hH || new Hist(), hD: old.hD || new Hist(), xo: old.xo || rbj("lowpass", u.crossover, 0.707, sr),
@@ -201,7 +201,7 @@ class SynthlabFx extends AudioWorkletProcessor {
     if (this.still - N <= this.tail) for (const s of this.units) this.run(s, L, R, N);
     else { // culled: silent in, every tail rung out; a pitch grain's splice in silence is none
       L.fill(0); R.fill(0);
-      for (const s of this.units) { for (const m of [vox(), fx2()]) if (m?.kinds.has(s.u.kind)) m.quiet(s); if (s.bs) band().quiet(s.bs); if (band()?.kinds.has(s.u.kind)) band().quiet(s); }
+      for (const s of this.units) { for (const m of [vox(), fx2(s.u.kind)]) if (m?.kinds.has(s.u.kind)) m.quiet(s); if (s.bs) band().quiet(s.bs); if (band()?.kinds.has(s.u.kind)) band().quiet(s); }
     }
     this.n += N;
     this.ms += clock() - t0;
@@ -257,7 +257,7 @@ class SynthlabFx extends AudioWorkletProcessor {
     else if (k === "rotary") this.rotary(s, L, R, N);
     else if (k === "tape_echo") this.tape(s, L, R, N);
     else if (vox()?.kinds.has(k)) vox().run(s, L, R, N, n0); // vox-worklet.js
-    else if (fx2()?.kinds.has(k)) fx2().run(s, L, R, N, n0, this); // fx2-worklet.js (`this.pos`: the transport)
+    else if (fx2(k)?.kinds.has(k)) fx2(k).run(s, L, R, N, n0, this); // fx2- or fx3-worklet.js (`this.pos`: the transport)
     else if (band()?.kinds.has(k)) band().unit(s, L, R, N); // band-worklet.js
     else if (k === "telephone") { // effects._telephone: band-pass twice, soft-clipped
       const a = u.drive, m = u.mix, f = s.f;

@@ -3712,3 +3712,62 @@ def resonator(note=60.0, chord="minor", decay=0.5, brightness=0.6, mix=0.5):
         brightness=brightness,
         mix=mix,
     )
+
+
+# --- the keys' second round: reverse delay -------------------------------------
+# (static/fx3-worklet.js holds each one's live twin sample for sample)
+
+REVERSE_MAX_FEEDBACK = 0.95
+
+
+def reverse_segment(time: float, sr: int = SR) -> int:
+    """The reverse delay's segment in samples: even (its two heads sit
+    exactly half a segment apart, so their windows sum to one), never
+    under two. Rounded half up, as the live twin's `Math.round`."""
+    return max(2, 2 * int(np.floor(time * sr / 2.0 + 0.5)))
+
+
+def _reverse(x, time=0.5, feedback=0.3, mix=0.5, sr=SR):
+    """A reverse delay: the signal cut into segments of `time` s, each
+    played backwards once it has passed, so every sound comes back as its
+    own swell. Two heads half a segment apart each read the segment before
+    their own backwards under a sin^2 window (sin^2 + cos^2: a steady input
+    comes back steady, no seam where a segment turns); head A from the
+    start, head B from half a segment in. A head at position p of its
+    segment reads the sample 2p + 1 behind now: causal, the whole latency
+    of a segment's end the segment itself. `feedback` sends the reversed
+    signal back into the line (held under `REVERSE_MAX_FEEDBACK`), so a
+    reversal is reversed again. Each channel its own. wet = the reversed
+    alone: `dry * (1 - mix) + wet * mix`. Computed half a segment at a
+    time: each block reads only what the ones before it wrote."""
+    a = np.asarray(x, dtype=np.float64)
+    n = len(a)
+    if n == 0:
+        return x
+    st = a.reshape(n, -1)
+    d = reverse_segment(time, sr)
+    h = d // 2
+    fb = float(np.clip(feedback, 0.0, REVERSE_MAX_FEEDBACK))
+    win = np.sin(np.pi * np.arange(d) / d) ** 2
+    idx = np.arange(n)
+    pa = idx % d
+    pb = (idx - h) % d
+    ga = win[pa] * (idx - pa >= d)  # head A: its segment before, once there is one
+    gb = win[pb] * (idx >= h)  # head B starts half a segment in
+    sa, sb = idx - 2 * pa - 1, idx - 2 * pb - 1
+    ga[sa < 0] = 0.0
+    gb[sb < 0] = 0.0
+    sa, sb = np.maximum(sa, 0), np.maximum(sb, 0)
+    line = st.copy() if fb > 0 else st
+    wet = np.zeros_like(st)
+    for i in range(0, n, h):
+        j = min(i + h, n)
+        wet[i:j] = ga[i:j, None] * line[sa[i:j]] + gb[i:j, None] * line[sb[i:j]]
+        if fb > 0:
+            line[i:j] = st[i:j] + fb * wet[i:j]
+    out = st * (1 - mix) + wet * mix
+    return out.reshape(a.shape)
+
+
+def reverse(time=0.5, feedback=0.3, mix=0.5):
+    return partial(_reverse, time=time, feedback=feedback, mix=mix)

@@ -58,6 +58,9 @@ MULTIBAND_UNITS = frozenset({"mbdrive"})
 # the same reason; the convolution needs a clip the agent cannot pick
 UTILITY_UNITS = frozenset({"utility"})
 CLIP_UNITS = frozenset({"convolve"})
+# the keys' second round (fx3-worklet.js): not offered to the sound agent
+# either (its schema's budget)
+KEYS_FX_UNITS = frozenset({"reverse"})
 # an LFO unit's `sync` (the auto-filter's, the tremolo's): 0 its own `rate`
 # in Hz, else one cycle a note length (beats: `LFO_BEATS`, resolve_unit)
 LFO_SYNC = (
@@ -675,6 +678,18 @@ FX_UNITS: dict[str, dict] = {
         "choices": {"chord": fx.RESONATOR_CHORDS},
         "whole": ("note",),
     },
+    # the keys' second round (fx3-worklet.js). A reverse delay: every
+    # `time` s played backwards once it has passed, two heads crossfaded;
+    # `sync` as the delay's
+    "reverse": {
+        "label": "Reverse delay",
+        "params": {
+            "time": (0.05, 2.0, 0.5),
+            "sync": (0.0, 5.0, 1.0),
+            "feedback": (0.0, 0.9, 0.3),
+            "mix": (0.0, 1.0, 0.5),
+        },
+    },
 }
 
 
@@ -1034,6 +1049,12 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
             "brightness": 0.75,
             "mix": 0.7,
         },
+    },
+    "reverse": {
+        "Swell": {"sync": 1.0, "feedback": 0.2, "mix": 0.45},
+        "Backwards wash": {"sync": 0.0, "time": 1.2, "feedback": 0.6, "mix": 0.6},
+        "Stutter": {"sync": 4.0, "feedback": 0.4, "mix": 0.5},
+        "Ghost": {"sync": 2.0, "feedback": 0.75, "mix": 0.35},
     },
 }
 
@@ -2227,7 +2248,7 @@ CHAIN_PRESETS: dict[str, dict] = {
 # treatment belongs before the space it is heard in)
 SPACE_KINDS = frozenset(
     {"reverb", "plate", "spring", "convolve", "shimmer", "granular"}
-    | {"delay", "pingpong", "tape_echo"}
+    | {"delay", "pingpong", "tape_echo", "reverse"}
 )
 
 
@@ -3012,6 +3033,12 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
             "noise": p["noise"],
             "mix": p["mix"],
         }
+    if kind == "reverse":  # `sync` as the delay's
+        sync = int(p["sync"])
+        time = (
+            _DELAY_BEATS[sync] * 60.0 / arr.bpm if sync in _DELAY_BEATS else p["time"]
+        )
+        return "reverse", {"time": time, "feedback": p["feedback"], "mix": p["mix"]}
     if kind == "resonator":
         return "resonator", {
             "note": float(round(p["note"])),
