@@ -138,7 +138,7 @@
       l[k + "At"] = url;
     }).catch(() => {});
   }
-  const ready = () => layers.every((l) => (!l.smp || l.smpAt === l.smp) && (!l.wtb || l.wtbAt === l.wtb));
+  const ready = () => layers.every((l) => ["smp", "wtb", "pex"].every((k) => !l[k] || l[k + "At"] === l[k]));
 
   function ir(url) {
     const full = `${url}&sr=${ctx.sampleRate}`;
@@ -258,7 +258,7 @@
         l = layers[i] = { node, gain, chain: null };
       }
       l.node.port.postMessage({ type: "params", p: lp });
-      sampler(l, lp.sampler_live);
+      sampler(l, lp.sampler_live); sampler(l, lp.piano_extras_live, "extras", "pex");
       sampler(l, lp.wt_live, "wtable", "wtb");
       l.gain.gain.setTargetAtTime(lp.gain ?? 1, ctx.currentTime, 0.02);
       // a pre-rendered lane that can't stand in live never sounds through

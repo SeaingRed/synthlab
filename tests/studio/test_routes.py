@@ -386,6 +386,7 @@ EXPECTED_ROUTES = [
     # the live voice's sampler buffers (sampler.live_payload), lock-free
     (["GET"], "/sampler/live/{sid}.bin"),
     (["GET"], "/sampler/piano/{instrument}.bin"),
+    (["GET"], "/sampler/piano/{instrument}/extras.bin"),
     (["GET"], "/song/calibration.json"),  # mic latency
     (["GET"], "/song/cell/{section_id}/{track_id}.wav"),  # "solo this cell"
     # the pattern editor's ▶ Play on a pool pattern, through a lane's sound
@@ -735,6 +736,7 @@ LOCK_FREE = {
     "/theme",
     "/sampler/live/{sid}.bin",  # reads only the self-locking sample store
     "/sampler/piano/{instrument}.bin",  # reads only the piano's folder (a build: s)
+    "/sampler/piano/{instrument}/extras.bin",  # the same, for its extras
     "/wavetable/live/{tid}.bin",  # the same of the self-locking table store
     # the Sample Lab's audition and its job's status line: the source store
     # (self-locking) and the job's own state, never the session

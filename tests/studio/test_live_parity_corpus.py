@@ -2466,6 +2466,8 @@ def test_parity_errors_are_reported(rendered):
 PROVED_ELSEWHERE = {
     "sampler_instrument": "tests/test_piano_live.py",
     "piano_tuning": "tests/test_piano_live.py",
+    "piano_release": "tests/test_piano_live.py",
+    "piano_resonance": "tests/test_piano_live.py",
 }
 
 

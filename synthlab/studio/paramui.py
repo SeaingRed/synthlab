@@ -843,10 +843,10 @@ _ENTRIES: list[tuple[str, Ui]] = [
     # the live set's header carries each zone's cents (?tuning= on its URL)
     ("piano_tuning", Ui(None, worklet=_sampler_gate(sampler.live_instrument_ok),
         why="the piano's tuning: its card sets it")),
-    # the extras: the engine's alone so far, so a key with them on takes the
-    # /note WAV
+    # the extras: key-up bursts in the voice (sampler-worklet.js `ups`), read
+    # from GET /sampler/piano/<id>/extras.bin
     *[
-        (name, Ui(None, worklet=lambda p, n=name: getattr(p, n) == 0,
+        (name, Ui(None, worklet=_sampler_gate(sampler.live_instrument_ok),
             why="the piano's extras: its card sets them"))
         for name in ("piano_release", "piano_resonance")
     ],

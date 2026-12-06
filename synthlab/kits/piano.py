@@ -509,3 +509,43 @@ def extras_tail(p) -> float:
     if float(getattr(p, "piano_release", 0.0) or 0.0) > 0:
         return RELEASE_TAIL
     return 0.0
+
+
+def extras_payload(instrument: str) -> bytes:
+    """The extras as the live keys read them (`sampler.pack_live`, int16):
+    one source per zone (`load`'s samples, the engine's) and `extras`, each
+    zone's kind, keys, velocities, root, gain, velocity tracking and decay,
+    as `release_sounds` reads them."""
+    from types import SimpleNamespace
+
+    from synthlab import sampler
+
+    root = str(fetch.kit_dir(INSTRUMENTS[instrument]))
+    sources, info = [], []
+    for kind in ("release", "resonance"):
+        for z in _extras(root, kind):
+            x = load(z.sample, instrument)
+            if x is None:
+                continue
+            n = len(x)
+            src = SimpleNamespace(buf=x, end=n, lo=0, hi=n, looping=False)
+            sources.append(({}, src))
+            keep = ("lo", "hi", "root", "vlo", "vhi", "gain", "veltrack", "rt_decay")
+            row = {k: getattr(z, k) for k in keep}
+            info.append(row | {"kind": kind, "src": len(sources) - 1})
+    return sampler.pack_live(sources, 2, {"slices": False, "extras": info}, "i16")
+
+
+def extras_bytes(instrument: str) -> bytes:
+    """`extras_payload`, built once beside the live set
+    (`live/<id>-extras-<LIVE_REV>.bin`)."""
+    d = fetch.kit_dir(INSTRUMENTS[instrument]) / "live"
+    path = d / f"{instrument}-extras-{LIVE_REV}.bin"
+    if path.is_file():
+        return path.read_bytes()
+    body = extras_payload(instrument)
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(body)
+    tmp.replace(path)
+    return body

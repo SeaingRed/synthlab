@@ -330,6 +330,8 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
         **worklet.voice_tables(),
         # osc1's sampler buffers for the live voice (None: no live sampler)
         "sampler_live": sampler.live_url(resolved),
+        # the piano's key-up noise and string resonance (None: off)
+        "piano_extras_live": sampler.extras_url(resolved),
         # your own wavetable's mip stack (None: none plays, or not here)
         "wt_live": wt_live_url(resolved),
         # the slots a key sounds on — the view's ▶ set (`audible_layers`)

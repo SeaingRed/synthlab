@@ -231,3 +231,121 @@ def test_the_route_serves_the_retuned_set(grand, tmp_path, monkeypatch):
     assert client.get("/sampler/piano/salamander.bin?tuning=bent").status_code == 404
     monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
     assert client.get("/sampler/piano/salamander.bin?tuning=retuned").status_code == 404
+
+
+# ---- the extras: the key-up noise and the string resonance ---------------------
+UPS = """
+const fs = require("fs");
+const job = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+globalThis.sampleRate = job.sr;
+eval(fs.readFileSync(process.argv[2] + "/sampler-worklet.js", "utf8"));
+const sb = fs.readFileSync(job.payload), sn = sb.readUInt32LE(0);
+const meta = JSON.parse(sb.subarray(4, 4 + sn).toString("utf8"));
+const raw = sb.buffer.slice(sb.byteOffset + 4 + sn, sb.byteOffset + sb.length);
+const S = globalThis.synthlabSampler;
+const P = { ...S.set("u", meta, new Int16Array(raw), job.sr), extras: meta.extras };
+const B = S.ups(P, job.T, job.key, job.vel, job.held);
+const n = job.n, L = new Float32Array(n), R = new Float32Array(n);
+for (let i = 0; i < n; i += 128) {
+  const l = new Float32Array(128), r = new Float32Array(128);
+  for (let b = 0; b < B.length; b++) if (B[b] && !S.mixUp(B[b], l, r, 128)) B[b] = null;
+  const c = Math.min(128, n - i);
+  L.set(l.subarray(0, c), i); R.set(r.subarray(0, c), i);
+}
+const both = [Buffer.from(L.buffer), Buffer.from(R.buffer)];
+fs.writeFileSync(job.out, Buffer.concat(both));
+"""
+
+
+def _ups(tmp_path, key, vel, held, n, **amounts):
+    (tmp_path / "x.bin").write_bytes(piano.extras_bytes("salamander"))
+    p = Patch(osc1="sampler", sampler_instrument="salamander", osc1_level=0.7)
+    p = Patch(**{**p.to_json(), **amounts})
+    keep = ("piano_release", "piano_resonance", "osc1_level")
+    job = {
+        "sr": SR,
+        "n": n,
+        "key": key,
+        "vel": vel,
+        "held": held,
+        "payload": str(tmp_path / "x.bin"),
+        "T": {k: v for k, v in p.to_json().items() if k in keep},
+        "out": str(tmp_path / "u.f32"),
+    }
+    (tmp_path / "job.json").write_text(json.dumps(job), encoding="utf-8")
+    (tmp_path / "u.cjs").write_text(UPS, encoding="utf-8")
+    cmd = ["node", str(tmp_path / "u.cjs"), str(STATIC), str(tmp_path / "job.json")]
+    subprocess.run(cmd, check=True, timeout=120)
+    raw = np.fromfile(tmp_path / "u.f32", dtype=np.float32).astype(np.float64)
+    return raw.reshape(2, -1).T
+
+
+def test_the_extras_payload_is_every_zone_in_int16(grand):
+    meta, data = _split(piano.extras_payload("salamander"))
+    assert meta["fmt"] == "i16" and meta["ch"] == 2
+    kinds = [e["kind"] for e in meta["extras"]]
+    assert kinds.count("release") == 7 and kinds.count("resonance") == 4  # no harmV3
+    assert len(data) == 2 * sum(s["n"] for s in meta["sources"])
+    first = meta["extras"][0]
+    assert first["gain"] == pytest.approx(10 ** (-37 / 20)) and first["rt_decay"] == 2
+
+
+@needs_node
+@pytest.mark.parametrize(
+    "key, vel, held, amounts",
+    [
+        (60, 1.0, 0.5, {"piano_release": 1.0}),
+        (61, 0.3, 1.2, {"piano_resonance": 1.0}),
+        (22, 0.8, 0.2, {"piano_release": 2.0, "piano_resonance": 0.5}),
+    ],
+)
+def test_the_worklet_plays_the_engines_extras(grand, tmp_path, key, vel, held, amounts):
+    n = int(2.5 * SR)
+    got = _ups(tmp_path, key, vel, held, n, **amounts)
+    want = np.zeros((n, 2))
+    add = piano.release_sounds(
+        "salamander",
+        key,
+        vel,
+        held,
+        amounts.get("piano_release", 0.0),
+        amounts.get("piano_resonance", 0.0),
+    )
+    want[: len(add)] = add[:n] * 0.7
+    assert np.abs(want).max() > 0.005
+    assert np.abs(got - want).max() <= 2e-4 * np.abs(want).max() + 1e-4
+
+
+def test_patch_names_the_extras_while_an_amount_is_up(grand, monkeypatch):
+    p = Patch(osc1="sampler", sampler_instrument="salamander")
+    assert sampler.extras_url(p) is None
+    on = Patch(osc1="sampler", sampler_instrument="salamander", piano_resonance=1.0)
+    want = f"/sampler/piano/salamander/extras.bin?rev={piano.LIVE_REV}"
+    assert sampler.extras_url(on) == want
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
+    assert sampler.extras_url(on) is None and not sampler.live_ok(on)
+    assert sampler.live_ok(p)  # the extras' files are none of its business
+
+
+def test_the_route_serves_the_extras_built_once(grand, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from synthlab.studio.app import create_app
+
+    client = TestClient(create_app(data_dir=tmp_path / "data"))
+    r = client.get(f"/sampler/piano/salamander/extras.bin?rev={piano.LIVE_REV}")
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+    assert r.content == piano.extras_payload("salamander")
+    monkeypatch.setattr(piano, "extras_payload", lambda i: b"")
+    assert client.get("/sampler/piano/salamander/extras.bin").content == r.content
+    assert client.get("/sampler/piano/nope/extras.bin").status_code == 404
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
+    assert client.get("/sampler/piano/salamander/extras.bin").status_code == 404
+
+
+def test_the_voice_bursts_the_extras_at_the_key_up():
+    js = (STATIC / "voice-worklet.js").read_text(encoding="utf-8")
+    assert 'm.type === "extras"' in js and "synthlabSampler.ups(" in js
+    assert "synthlabSampler.mixUp(" in js
+    fx = (STATIC / "livefx.js").read_text(encoding="utf-8")
+    assert 'lp.piano_extras_live, "extras", "pex"' in fx

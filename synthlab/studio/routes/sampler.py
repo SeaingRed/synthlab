@@ -147,6 +147,26 @@ def sampler_piano(instrument: str, tuning: str = "natural") -> Response:
     )
 
 
+@router.get("/sampler/piano/{instrument}/extras.bin")
+@lock_free
+def sampler_piano_extras(instrument: str) -> Response:
+    """The piano's extras for the live keys (`piano.extras_payload`: the
+    key-up noises and the string resonance, int16), built once beside the
+    live set; named by `piano.LIVE_REV` (`sampler.extras_url`), so
+    immutable. Lock-free, as the set. Not downloaded: a 404."""
+    from synthlab.kits import piano
+
+    if instrument not in piano.INSTRUMENTS or not piano.ready(instrument):
+        return Response(status_code=404)
+    if not piano.extras_ready(instrument):
+        return Response(status_code=404)
+    return Response(
+        piano.extras_bytes(instrument),
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
 def _piano_card(svc: StudioService, **extra) -> str:
     """The piano card's HTML (in place, not out of band)."""
     tpl = svc.templates.get_template("fragments/piano_card.html")

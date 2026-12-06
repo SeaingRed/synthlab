@@ -1327,11 +1327,10 @@ def live_ok(p) -> bool:
     if getattr(p, "sampler_instrument", ""):  # its own live set, its own budget
         from synthlab.kits import piano
 
-        retuned = getattr(p, "piano_tuning", "natural") == "retuned"
         return (
             live_instrument_ok(p)
             and piano.ready(p.sampler_instrument)
-            and (not retuned or piano.extras_ready(p.sampler_instrument))
+            and (not _wants_extras(p) or piano.extras_ready(p.sampler_instrument))
         )
     return live_stretch_ok(p) and live_size(p) <= LIVE_MAX_SAMPLES
 
@@ -1444,6 +1443,31 @@ def live_url(p) -> str | None:
     if not valid_id(sid):
         return None
     return f"/sampler/live/{sid}.bin?{urlencode(_live_query(p))}"
+
+
+def _wants_extras(p) -> bool:
+    """Does the piano patch read its extras' files (the retuned tuning, the
+    key-up noise, the string resonance)?"""
+    return getattr(p, "piano_tuning", "natural") == "retuned" or _bursts(p)
+
+
+def _bursts(p) -> bool:
+    """Is either of the piano's key-up amounts up?"""
+    amounts = (getattr(p, k, 0.0) for k in ("piano_release", "piano_resonance"))
+    return any(float(a or 0.0) > 0 for a in amounts)
+
+
+def extras_url(p) -> str | None:
+    """Where the live voice gets the piano's extras (the key-up noise and
+    the string resonance: `piano.extras_payload`), while the live set plays
+    and either amount is up; else None."""
+    if not getattr(p, "sampler_instrument", "") or live_url(p) is None:
+        return None
+    if not _bursts(p):  # (live_url: the extras are here)
+        return None
+    from synthlab.kits import piano
+
+    return f"/sampler/piano/{p.sampler_instrument}/extras.bin?rev={piano.LIVE_REV}"
 
 
 def live_settings(query: dict) -> Settings:
