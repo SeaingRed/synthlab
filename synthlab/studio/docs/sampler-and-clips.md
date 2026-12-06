@@ -1164,6 +1164,25 @@ skips the preview: the card is what you see); the live keys stay silent
 play an instrument carries its credit in `NOTES.txt` (`projectzip.
 uses_piano`), beside the drum kit's.
 
+**The extras** (the key-up noise, the string resonance, the pedal, the
+retuned tuning: the engine half is `docs/engine.md`, "The piano's
+extras") download with the piano: `StudioService.pianos` is
+`KitJobs(fetch.PIANO, also=(fetch.PIANO_EXTRAS,))`, one job over both
+manifests (`size`, `availability` and the progress span both). A piano
+already here without them is offered them alone ("Download its release
+and pedal sounds (18 MB)"; it plays without them). Once all of it is
+here the card holds **the piano's own controls**: Tuning (as recorded /
+retuned) and Key-up, Strings and Pedal (off / ½ / 1 / 2) — buttons only,
+since the `#patch` form around the card posts on every input. Each posts
+`POST /fragment/piano/set` (`piano_tuning`, any of the three amounts,
+held to 0..2; one undo step) and the card comes back with the panel
+(`samplerview.watch` reads the four). The three grands play retuned with
+all three at 1; their cards were measured again with them on. A sound
+that wants an extra while it is missing is not live (`sampler.live_ok`)
+and its render is the toast; the keys fetch `GET
+/sampler/piano/<id>/extras.bin` (`sampler.extras_url`, /patch.json and
+the lanes' `piano_extras_live`) only while an amount is up.
+
 ### Undo order
 
 **Undo order**: `push_undo_step(before)` goes AFTER the edit — it keeps a

@@ -381,6 +381,36 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   `RENDER_REV` bump. The studio half (the sampler panel's card, the
   download job, the three grands) is `synthlab/studio/docs/sampler-and-clips.md`,
   "The grand piano".
+- **The piano's extras** (`synthlab/kits/piano.py`'s last section, Patch
+  `piano_tuning`, `piano_release`, `piano_resonance`, `piano_pedal`;
+  `tests/test_piano.py`, `test_piano_live.py`): Salamander's own
+  release-noise, string-resonance and pedal recordings and Markus
+  Fiedler's retuned tuning, a second manifest (`fetch.PIANO_EXTRAS`,
+  `salamander_extras.json`, 142 files, 18 MB) in the piano's folder.
+  **Tuning** "retuned": each zone's `tune` from `Data/tune_ret.txt`, its
+  cents a region (`retuned_cents`); "natural" is the recording. **The
+  key-up noise and the resonance** (0..2, the SFZ's 0..200 %): added in
+  `Synth.note` from the gate, beside `feel.release_noise` —
+  `release_sounds` reads `Data/hammer.txt` (`rel1..88`, one a key) and
+  `Data/str_res.txt` (`harmS` to velocity 44, `harmL` from 45, 23 zones
+  each a minor third apart; the quiet `harmV3` set, a -58 dB peak, is left
+  out of the manifest) with their groups' opcodes: each zone that holds
+  the key and the velocity step, read at the key's pitch (straight lines,
+  `read_at`), x amount x the group's volume x (1 - t) + t v^2 (its
+  `amp_veltrack`, v the step / 127) x 10^(-rt_decay x held / 20) (quieter
+  the longer the key was held), x osc1's level. `note_span` keeps
+  `EXTRAS_TAIL` (3.25 s) past the gate for the resonance, `RELEASE_TAIL`
+  (0.5) for the noise alone. **The pedal** is live only (the engine never
+  reads `piano_pedal`, as `pedal_res`): `pedal_wav` serves a take at its
+  SFZ volume (`PEDAL_DB`, -20 down / -19 up). **A render that needs an
+  extra while it is missing raises `KitError`**, as the piano does. Live:
+  `extras_payload` (every rel and harm zone, int16, built once beside the
+  live set) is read by sampler-worklet.js's `ups` / `mixUp` from the
+  key-up as bursts that outlive the voice, `release_sounds` line for line
+  (held to it under node within 2e-4 of peak, the int16 grid). At their
+  defaults every render is the one before: `KEY_ADDED_FIELDS`, no
+  `RENDER_REV`. The SFZ's "one of two at random" pedal take is a turn
+  here (D1, D2, D1...): never a random draw.
 - **Stem separation** (`synthlab/stems.py`, the `stems` extra): HT-Demucs
   as an ONNX graph on onnxruntime — not PyTorch, whose Windows-on-ARM
   wheels stop at cp312. `separate(mix, run)` is the chunked overlap-add

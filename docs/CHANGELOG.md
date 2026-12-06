@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The grand piano, closer up**: the key coming up, the strings ringing
+  on as the damper falls and the pedal's own sound, all recorded from the
+  same piano, plus its retuned tuning (the recording's small tuning
+  errors evened out). The three grands play them; the piano card sets the
+  tuning and each amount (off, half, full, double). They download with
+  the piano (18 MB more); a piano already here is offered them alone. The
+  pedal's sound plays on the live keys only.
 - **A sampled grand piano**: Grand Piano, Soft Grand and Bright Grand on
   the Library's keys shelf, played from a concert grand recorded in
   sixteen velocity layers (Salamander Grand Piano, CC-BY 3.0). It
