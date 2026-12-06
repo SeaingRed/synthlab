@@ -60,7 +60,7 @@ UTILITY_UNITS = frozenset({"utility"})
 CLIP_UNITS = frozenset({"convolve"})
 # the keys' second round (fx3-worklet.js): not offered to the sound agent
 # either (its schema's budget)
-KEYS_FX_UNITS = frozenset({"reverse", "freeze"})
+KEYS_FX_UNITS = frozenset({"reverse", "freeze", "hall"})
 # an LFO unit's `sync` (the auto-filter's, the tremolo's): 0 its own `rate`
 # in Hz, else one cycle a note length (beats: `LFO_BEATS`, resolve_unit)
 LFO_SYNC = (
@@ -702,6 +702,20 @@ FX_UNITS: dict[str, dict] = {
             "mix": (0.0, 1.0, 0.6),
         },
     },
+    # a shimmer hall the keys play live: an eight-line hall whose own wet,
+    # pitch-shifted by `interval`, is fed back into it at `shimmer`
+    "hall": {
+        "label": "Shimmer hall",
+        "params": {
+            "decay": (0.5, 20.0, 4.0),
+            "size": (0.3, 1.5, 1.0),
+            "damping": (0.0, 1.0, 0.4),
+            "shimmer": (0.0, 1.0, 0.4),
+            "interval": (0.0, 4.0, 0.0),
+            "mix": (0.0, 1.0, 0.35),
+        },
+        "choices": {"interval": fx.HALL_INTERVAL_NAMES},
+    },
 }
 
 
@@ -1073,6 +1087,13 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
         "Long hold": {"size": 0.8, "decay": 30.0, "mix": 0.6},
         "Short swell": {"size": 0.12, "decay": 2.0, "mix": 0.5},
         "Struck": {"size": 0.2, "drop": 3.0, "decay": 6.0, "mix": 0.6},
+    },
+    "hall": {
+        "Plain hall": {"shimmer": 0.0, "decay": 3.0, "mix": 0.3},
+        "Shimmer": {"shimmer": 0.5, "decay": 6.0, "mix": 0.4},
+        "Heaven": {"shimmer": 0.8, "decay": 12.0, "damping": 0.2, "mix": 0.5},
+        "Fifths": {"shimmer": 0.6, "interval": 1.0, "decay": 8.0, "mix": 0.4},
+        "Under": {"shimmer": 0.5, "interval": 4.0, "damping": 0.6, "mix": 0.35},
     },
 }
 
@@ -2266,7 +2287,7 @@ CHAIN_PRESETS: dict[str, dict] = {
 # treatment belongs before the space it is heard in)
 SPACE_KINDS = frozenset(
     {"reverb", "plate", "spring", "convolve", "shimmer", "granular"}
-    | {"delay", "pingpong", "tape_echo", "reverse", "freeze"}
+    | {"delay", "pingpong", "tape_echo", "reverse", "freeze", "hall"}
 )
 
 
@@ -3051,6 +3072,8 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
             "noise": p["noise"],
             "mix": p["mix"],
         }
+    if kind == "hall":  # its interval: semitones
+        return "hall", {**p, "interval": fx.HALL_INTERVALS[int(p["interval"])]}
     if kind == "reverse":  # `sync` as the delay's
         sync = int(p["sync"])
         time = (

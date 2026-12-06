@@ -35,7 +35,7 @@ def test_space_kinds_are_the_rooms_and_the_echoes():
     assert SPACE_KINDS == {
         "reverb", "plate", "spring", "convolve", "shimmer", "granular",
         "delay", "pingpong", "tape_echo",
-        "reverse", "freeze",  # the keys' second round: an echo, a hold
+        "reverse", "freeze", "hall",  # the keys' second round: an echo, a hold, a room
     }  # fmt: skip
 
 

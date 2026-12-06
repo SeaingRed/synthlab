@@ -518,6 +518,21 @@ UNITS: dict[str, list[dict]] = {
             "params": {"size": 0.1, "drop": 3.0, "decay": 1.5, "mix": 1.0},
         }
     ],
+    # the shimmer hall: as it comes, and small, dark, a fifth up, shimmering hard
+    "hall": [{"kind": "hall", "params": {}}],
+    "hall_fifth": [
+        {
+            "kind": "hall",
+            "params": {
+                "decay": 2.0,
+                "size": 0.5,
+                "damping": 0.8,
+                "shimmer": 0.9,
+                "interval": 1.0,
+                "mix": 0.6,
+            },
+        }
+    ],
     "resonator": [
         {
             "kind": "resonator",
@@ -648,7 +663,7 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
     }
     fx3 = FXW.with_name("fx3-worklet.js").read_text(encoding="utf-8")
     own = fx3.split("const kinds = new Set([", 1)[1].split("]);", 1)[0]
-    assert set(re.findall(r'"(\w+)"', own)) == {"reverse", "freeze"}
+    assert set(re.findall(r'"(\w+)"', own)) == {"reverse", "freeze", "hall"}
     assert 'addModule("/static/fx3-worklet.js")' in js
 
 

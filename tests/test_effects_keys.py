@@ -165,3 +165,71 @@ def test_freeze_is_causal_and_silent_in_silence():
     np.testing.assert_array_equal(y[:cut], y2[:cut])
     assert not fx.chain(np.zeros((SR, 2)), [fx.freeze()]).any()
     assert fx.chain(x, [fx.freeze()]).shape == x.shape
+
+
+# --- the shimmer hall -----------------------------------------------------------
+
+
+def _hall(x, **kw):
+    return fx.chain(x, [fx.hall(**{"mix": 1.0, **kw})])
+
+
+def _band_db(y, f0):
+    spec = np.abs(np.fft.rfft(y * np.hanning(len(y)))) ** 2
+    f = np.fft.rfftfreq(len(y), 1 / SR)
+    return 10 * np.log10(spec[(f > f0 * 0.97) & (f < f0 * 1.03)].sum() + 1e-30)
+
+
+def test_the_hall_rings_down_at_its_decay():
+    rng = np.random.default_rng(5)
+    x = np.zeros((4 * SR, 2))
+    x[: SR // 20] = rng.standard_normal((SR // 20, 2)) * 0.5
+    y = _hall(x, decay=3.0, shimmer=0.0, damping=0.0)
+
+    def db(a, b):
+        seg = y[int(a * SR) : int(b * SR)]
+        return 10 * np.log10(np.mean(seg**2))
+
+    drop = db(1.5, 1.6) - db(0.5, 0.6)
+    assert drop == pytest.approx(-20.0, abs=4.0)  # 60 dB a 3 s
+
+
+def test_white_noise_comes_back_near_its_own_level():
+    rng = np.random.default_rng(7)
+    x = rng.standard_normal((4 * SR, 2)) * 0.2
+    for decay in (1.5, 8.0):
+        y = _hall(x, decay=decay, shimmer=0.0)
+        ratio = np.sqrt(np.mean(y[2 * SR :] ** 2)) / np.sqrt(np.mean(x**2))
+        assert 0.5 < ratio < 2.0, (decay, ratio)
+
+
+def test_the_shimmer_climbs_an_octave():
+    t = np.arange(int(0.3 * SR)) / SR
+    tone = np.concatenate([0.5 * np.sin(2 * np.pi * 440 * t), np.zeros(3 * SR)])
+    plain = _hall(tone, decay=4.0, shimmer=0.0)
+    shim = _hall(tone, decay=4.0, shimmer=0.7, interval=12.0)
+    tail = slice(int(1.0 * SR), int(2.5 * SR))
+    assert _band_db(shim[tail], 880) - _band_db(plain[tail], 880) > 10
+    fifth = _hall(tone, decay=4.0, shimmer=0.7, interval=7.0)
+    assert _band_db(fifth[tail], 659.3) - _band_db(plain[tail], 659.3) > 10
+
+
+def test_the_hall_is_stable_at_its_extremes():
+    rng = np.random.default_rng(9)
+    x = rng.standard_normal((8 * SR, 2)) * 0.3
+    y = _hall(x, decay=20.0, shimmer=1.0, size=1.5, damping=0.0)
+    assert np.isfinite(y).all() and np.abs(y).max() < 10
+
+
+def test_the_hall_is_causal_and_silent_in_silence():
+    rng = np.random.default_rng(11)
+    x = rng.standard_normal((SR, 2)) * 0.3
+    x2 = x.copy()
+    x2[SR // 2 :] = 0.0
+    kw = {"decay": 2.0, "shimmer": 0.5, "mix": 0.5}
+    y, y2 = _hall(x, **kw), _hall(x2, **kw)
+    np.testing.assert_array_equal(y[: SR // 2], y2[: SR // 2])
+    assert not _hall(np.zeros((SR, 2))).any()
+    mono = rng.standard_normal(SR // 4)
+    assert _hall(mono).shape == mono.shape
+    assert np.array_equal(fx.chain(mono, [fx.hall(mix=0.0)]), mono)
