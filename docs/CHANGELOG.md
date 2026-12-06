@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Perform FX on the Synths page**: six pads to hold over everything you
+  hear (keys, drums, the looper's loops): a low-pass or high-pass sweep,
+  an echo throw, a reverb wash, a stutter locked to the beat and a tape
+  stop. Shift latches a pad. They sit after the looper, so a loop never
+  records them.
 - **Deeper classic effects**: the reverb gets pre-delay and damping (a
   dark hall, a slap room); the chorus up to six voices, its delay, tempo
   sync and an **ensemble** — the lush string-machine shimmer, made for
