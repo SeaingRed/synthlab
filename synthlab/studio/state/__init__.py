@@ -195,6 +195,8 @@ class StudioState(
         # like the undo ring — after a restart nothing is lit until a slot
         # is pressed.
         self.ab_live: str | None = None
+        # locked Synths panel names (session-only): skipped by Chaos Dice
+        self.panel_locks: set[str] = set()
         # automatic stash of whatever a load overwrote — the guaranteed way
         # back after a stray card click (loads also re-mark the baseline, so
         # revert can never reach the pre-load sound without this)

@@ -49,10 +49,107 @@ def as_array(value, n: int) -> np.ndarray:
     return np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(arr)), arr)
 
 
-def note_to_hz(note: str | float | int) -> float:
+TUNINGS: dict[str, tuple[float, ...]] = {
+    "12-TET": tuple(100.0 * k for k in range(1, 13)),
+    "Just Intonation": (
+        1200.0 * float(np.log2(16 / 15)),
+        1200.0 * float(np.log2(9 / 8)),
+        1200.0 * float(np.log2(6 / 5)),
+        1200.0 * float(np.log2(5 / 4)),
+        1200.0 * float(np.log2(4 / 3)),
+        1200.0 * float(np.log2(45 / 32)),
+        1200.0 * float(np.log2(3 / 2)),
+        1200.0 * float(np.log2(8 / 5)),
+        1200.0 * float(np.log2(5 / 3)),
+        1200.0 * float(np.log2(9 / 5)),
+        1200.0 * float(np.log2(15 / 8)),
+        1200.0,
+    ),
+    "Pythagorean": (
+        90.225,
+        203.91,
+        294.135,
+        407.82,
+        498.045,
+        611.73,
+        701.955,
+        792.18,
+        905.865,
+        996.09,
+        1109.775,
+        1200.0,
+    ),
+    "Quarter-Tone": tuple(50.0 * k for k in range(1, 25)),
+    "Bohlen-Pierce": tuple(
+        1200.0 * float(np.log2(3.0)) * k / 13.0 for k in range(1, 14)
+    ),
+    "Carlos Alpha": tuple(78.0 * k for k in range(1, 16)),
+}
+
+
+def parse_scl(text: str) -> tuple[float, ...]:
+    """Parse a Scala .scl tuning file into a tuple of positive cents steps
+    ending with the period (e.g. 1200.0 for an octave)."""
+    lines = [
+        ln.strip()
+        for ln in text.splitlines()
+        if ln.strip() and not ln.strip().startswith("!")
+    ]
+    if len(lines) < 2:
+        raise ValueError("Invalid .scl file: missing header or count")
+    count = int(lines[1].split()[0])
+    cents: list[float] = []
+    for raw in lines[2 : 2 + count]:
+        tok = raw.split()[0]
+        if "/" in tok:
+            num, den = tok.split("/", 1)
+            cents.append(1200.0 * float(np.log2(float(num) / float(den))))
+        else:
+            cents.append(float(tok))
+    if len(cents) != count or count == 0:
+        raise ValueError("Invalid .scl file: pitch count mismatch")
+    return tuple(cents)
+
+
+def midi_to_hz(
+    midi: float | int,
+    tuning: str | tuple[float, ...] = "12-TET",
+    root_midi: int = 60,
+    root_hz: float | None = None,
+) -> float:
+    """Convert MIDI note number to Hz under `tuning` (name in TUNINGS or .scl cents)."""
+    if tuning == "12-TET" and root_hz is None:
+        return 440.0 * 2 ** ((float(midi) - 69) / 12)
+    steps = (
+        TUNINGS.get(tuning, TUNINGS["12-TET"]) if isinstance(tuning, str) else tuning
+    )
+    n = len(steps)
+    period = steps[-1]
+    base_hz = root_hz if root_hz is not None else 440.0 * 2 ** ((root_midi - 69) / 12)
+    rel = float(midi) - root_midi
+    octs = int(np.floor(rel / n))
+    deg = rel - octs * n
+    lo = int(np.floor(deg))
+    frac = deg - lo
+    c0 = 0.0 if lo == 0 else steps[lo - 1]
+    c1 = steps[lo] if lo < n else period
+    cents = octs * period + c0 + (c1 - c0) * frac
+    return float(base_hz * (2.0 ** (cents / 1200.0)))
+
+
+def tuning_table(
+    tuning: str | tuple[float, ...] = "12-TET", root_midi: int = 60
+) -> list[float]:
+    """128-entry MIDI-to-Hz lookup table for live AudioWorklet playback."""
+    return [midi_to_hz(m, tuning=tuning, root_midi=root_midi) for m in range(128)]
+
+
+def note_to_hz(
+    note: str | float | int, tuning: str | tuple[float, ...] = "12-TET"
+) -> float:
     """'A4' -> 440.0, 'C#3' -> 138.59, 69 -> 440.0 (MIDI numbers work too)."""
     if isinstance(note, (int, float)):
-        return 440.0 * 2 ** ((float(note) - 69) / 12)
+        return midi_to_hz(note, tuning=tuning)
     name = note.strip()
     table = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
     semis = table[name[0].upper()]
@@ -62,7 +159,7 @@ def note_to_hz(note: str | float | int) -> float:
         i += 1
     octave = int(name[i:])
     midi = 12 * (octave + 1) + semis
-    return 440.0 * 2 ** ((midi - 69) / 12)
+    return midi_to_hz(midi, tuning=tuning)
 
 
 def db(gain_db: float) -> float:

@@ -95,3 +95,25 @@ def test_invalid_drum_param_key_does_not_crash():
     p = preset("bass_reese")
     arr = Arrangement(drums=[["kick", 0]], drum_params={"kick": {"bogus": 1.0}})
     build_song(p, arr).render()  # must not raise
+
+
+def test_drum_modes_and_layer2_render_distinctly():
+    for voice in ("kick", "snare", "hat", "clap", "tom", "rim", "crash"):
+        analog = drums.hit(voice)
+        fm = drums.hit(voice, mode="fm")
+        modal = drums.hit(voice, mode="modal")
+        layered = drums.hit(voice, layer2=0.8)
+        assert float(np.max(np.abs(fm))) > 0.1
+        assert float(np.max(np.abs(modal))) > 0.1
+        assert float(np.max(np.abs(layered))) > 0.1
+        assert not np.allclose(analog, fm, atol=1e-3)
+        assert not np.allclose(analog, modal, atol=1e-3)
+        assert not np.allclose(analog, layered, atol=1e-3)
+
+
+def test_custom_choke_groups_round_trip(tmp_path):
+    s = StudioState(tmp_path)
+    s.arrangement.drum_chokes = {"tom": "A", "rim": "A"}
+    s.save()
+    s2 = StudioState(tmp_path)
+    assert s2.arrangement.drum_chokes == {"tom": "A", "rim": "A"}

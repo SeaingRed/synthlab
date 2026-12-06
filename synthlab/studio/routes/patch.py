@@ -11,6 +11,7 @@ from dataclasses import replace
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
+from ... import core
 from ...params import MOD_SLOTS, clamp, lerp
 from ...sequencer import midi
 from ...synth import Patch
@@ -87,6 +88,10 @@ def _merge_arrangement(svc: StudioService, form: dict) -> Arrangement:
     }
     if not any(k.startswith("drum.") for k in form):
         keep["drums"] = s.arrangement.drums
+    if "tuning" in form and form["tuning"] in core.TUNINGS:
+        keep["tuning"] = form["tuning"]
+    else:
+        keep["tuning"] = getattr(s.arrangement, "tuning", "12-TET")
     # each cell-lane field is carried by its own prefix — the bass
     # quick-key posts vel.* with no cell.*, so one shared test would
     # drop the velocities. The note grid's own post carries `span`
@@ -487,15 +492,111 @@ def fragment_morph(request: Request, form: StrForm, svc: Svc) -> Response:
 @router.post("/fragment/panel/reset")
 def panel_reset(request: Request, form: StrForm, svc: Svc) -> Response:
     group = form.get("group", "")
-    specs = group_specs(group)
-    if specs is None:
+    mode = form.get("mode", "default")
+    if mode not in ("default", "sound"):
+        return Response(status_code=422)
+    if group == "Mod matrix":
+        field_names = [
+            f"{slot}_{suf}"
+            for slot in MOD_SLOTS
+            for suf in ("src", "dst", "amt", "on", "curve")
+        ]
+    else:
+        specs = group_specs(group)
+        if specs is None:
+            return Response(status_code=404)
+        field_names = [spec.name for spec in specs]
+    s: StudioState = svc.state
+    ref = Patch()
+    if mode == "sound":
+        from ..state.model import _patch_from_json
+
+        base = s._baseline_data("sound")
+        if base and isinstance(base.get("patch"), dict):
+            ref = _patch_from_json(base["patch"]) or Patch()
+    s.push_history()  # the panel's own tooltip promises Ctrl+Z undoes it
+    s.patch = replace(s.patch, **{n: getattr(ref, n) for n in field_names})
+    s.save()
+    return svc.full_page_with_preview(request)
+
+
+@router.post("/fragment/panel/lock")
+def panel_lock(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Toggle a Synths panel's lock (skipped by Chaos Dice)."""
+    group = form.get("group", "")
+    if group != "Mod matrix" and group_specs(group) is None:
         return Response(status_code=404)
     s: StudioState = svc.state
-    defaults = Patch()
-    s.push_history()  # the panel's own tooltip promises Ctrl+Z undoes it
-    s.patch = replace(
-        s.patch, **{spec.name: getattr(defaults, spec.name) for spec in specs}
-    )
+    if group in s.panel_locks:
+        s.panel_locks.remove(group)
+    else:
+        s.panel_locks.add(group)
+    return svc.full_page_with_preview(request)
+
+
+@router.post("/fragment/chaos")
+def fragment_chaos(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Chaos Dice: mutate all unlocked Synths panels in one undo step."""
+    from ...explore.breed import mutate
+
+    s: StudioState = svc.state
+    unlocked: set[str] = set()
+    for name, specs in PARAM_GROUPS:
+        if name not in s.panel_locks:
+            unlocked.update(spec.name for spec in specs)
+    if "Mod matrix" in s.panel_locks:
+        for slot in MOD_SLOTS:
+            unlocked.difference_update(
+                {
+                    f"{slot}_src",
+                    f"{slot}_dst",
+                    f"{slot}_amt",
+                    f"{slot}_on",
+                    f"{slot}_curve",
+                }
+            )
+    if not unlocked:
+        return svc.toast("Every panel is locked — unlock at least one to mutate.")
+    wildness = form.get("wildness", s.breed_wildness)
+    amount = WILDNESS.get(wildness, WILDNESS["normal"])
+    for _ in range(5):
+        mutated, _ = mutate(s.patch, amount)
+        changes = {
+            n: getattr(mutated, n)
+            for n in unlocked
+            if getattr(mutated, n) != getattr(s.patch, n)
+        }
+        if changes:
+            s.push_history()
+            s.patch = replace(s.patch, **changes)
+            break
+    s.save()
+    return svc.full_page_with_preview(request)
+
+
+@router.post("/fragment/ab/load")
+def ab_load(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Load any library, factory, or saved sound into A/B slot A or B for morphing."""
+    from .. import sounds
+
+    slot = form.get("slot", "b")
+    if slot not in ("a", "b"):
+        return Response(status_code=422)
+    pick = form.get("pick", "")
+    if ":" not in pick:
+        return Response(status_code=422)
+    source, ident = pick.split(":", 1)
+    try:
+        found = sounds.find(svc, source, ident)
+    except (KeyError, ValueError):
+        return Response(status_code=404)
+    s: StudioState = svc.state
+    if slot == "a":
+        s.slot_a = found.patch
+    else:
+        s.slot_b = found.patch
+    if s.ab_live == slot:
+        s.ab_live = None
     s.save()
     return svc.full_page_with_preview(request)
 

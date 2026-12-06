@@ -86,6 +86,26 @@
     {% include "fragments/layer_strip.html" %}
     </div>
   </div>
+  {#- load any sound into A/B slot A or B for morphing (outside #sound-bar) -#}
+  <div id="ab-load-pop" class="pop menu" popover aria-label="Load sound into A/B slot">
+    <form hx-post="/fragment/ab/load" hx-target="body" hx-swap="innerMorph" class="ab-load-form">
+      <label class="caps">Morph target
+        <select name="pick" class="field field-s" aria-label="sound to load into A/B slot">
+          {% for grp, items in sound_menu or [] %}
+          <optgroup label="{{ grp }}">
+            {% for src, name, _lay, _star in items %}
+            <option value="{{ src }}:{{ name }}">{{ name }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="ab-load-acts">
+        <button type="submit" name="slot" value="a" class="btn btn-s" popovertarget="ab-load-pop" popovertargetaction="hide">Load → A</button>
+        <button type="submit" name="slot" value="b" class="btn btn-s" popovertarget="ab-load-pop" popovertargetaction="hide">Load → B</button>
+      </div>
+    </form>
+  </div>
   {# one Save for the sound, opened from the sound bar (it used to be in the
      dock AND the bar); a sibling, not inside #sound-bar, which is a form #}
   {#- the name comes prefilled with the sound's and selected (audio.js, on
@@ -183,11 +203,30 @@
     {% set specs = by["Motion"] %}
     {% set src_spec = specs | selectattr("name", "equalto", "mod1_src") | first %}
     {% set dst_spec = specs | selectattr("name", "equalto", "mod1_dst") | first %}
-    <fieldset class="panel patch-panel module" id="panel-mod-matrix" data-module="synths.mod-matrix">
+    <fieldset class="panel patch-panel module" id="panel-mod-matrix" data-module="synths.mod-matrix" data-ctx="Mod matrix">
       <legend class="module-head"><span class="panel-name" title="Routes: a source moves a target, by an amount. Drag a lead from a source jack to a target jack, or set a route's row; right-click a row for more. ⚄ draws a random mix; ⋯ has the ready-made ones.">Mod matrix</span>
         {#- mixes (modmixes.py, POST /fragment/mod/mix): the four routes and
             the LFO set in one move, one undo step; ⚄ a random musical one -#}
         <span class="panel-tools">
+        {% set mod_locked = "Mod matrix" in (panel_locks or ()) %}
+        <button type="button" class="btn btn-ghost btn-icon btn-s panel-lock" hx-post="/fragment/panel/lock"
+                hx-vals='{"group": "Mod matrix"}' hx-target="body" hx-swap="innerMorph"
+                data-cmd="Lock / unlock Mod matrix" data-cmd-group="Panels"
+                aria-pressed="{{ 'true' if mod_locked else 'false' }}"
+                aria-label="{{ 'unlock Mod matrix' if mod_locked else 'lock Mod matrix' }}"
+                title="{{ 'locked: Chaos Dice skips Mod matrix (click to unlock)' if mod_locked else 'lock Mod matrix so Chaos Dice keeps it' }}"><svg class="icon-lock" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.5" rx="1.2"/>{% if mod_locked %}<path d="M4 5.2V3.5a2 2 0 0 1 4 0v1.7"/>{% else %}<path d="M4 5.2V3.2a2 2 0 0 1 3.7-1"/>{% endif %}</svg></button>
+        <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/fragment/panel/reset"
+                hx-vals='{"group": "Mod matrix", "mode": "sound"}' hx-target="body" hx-swap="innerMorph"
+                data-cmd="Reset Mod matrix to sound" data-cmd-group="Panels"
+                data-menu="↺ Reset to sound"
+                title="reset Mod matrix back to the sound's original routes (Ctrl+Z undoes it)"
+                aria-label="reset Mod matrix to sound">↺</button>
+        <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/fragment/panel/reset"
+                hx-vals='{"group": "Mod matrix", "mode": "default"}' hx-target="body" hx-swap="innerMorph"
+                data-cmd="Complete reset Mod matrix" data-cmd-group="Panels"
+                data-menu="✕ Complete reset (defaults)"
+                title="complete reset: unplug all Mod matrix routes (Ctrl+Z undoes it)"
+                aria-label="complete reset Mod matrix">✕</button>
         <button type="button" class="btn btn-ghost btn-s mix-dice" hx-post="/fragment/mod/mix"
                 hx-vals='{"name": "random"}' hx-target="body" hx-swap="innerMorph"
                 data-cmd="Mod matrix: a random mix" data-cmd-group="Panels"
@@ -267,7 +306,7 @@
     {% else %}
     {% set specs = by[group_name] %}
     {% set gid = group_name | lower | replace(" ", "-") %}
-    <fieldset class="panel patch-panel module" id="panel-{{ gid }}" data-module="synths.{{ gid }}">
+    <fieldset class="panel patch-panel module" id="panel-{{ gid }}" data-module="synths.{{ gid }}" data-ctx="{{ group_name }}">
       <legend class="module-head"><span class="panel-name"{% if notes[group_name] %} title="{{ notes[group_name] }}"{% endif %}>{{ group_name }}</span>
         {#- one ⋯ a panel (not "Defaults · Randomise · Presets" as three
             buttons a row, on every panel). A popover, not a
@@ -275,6 +314,25 @@
             cut off / drawn behind the next panel. Its rows stay commands
             while it is shut. -#}
         <span class="panel-tools">
+        {% set locked = group_name in (panel_locks or ()) %}
+        <button type="button" class="btn btn-ghost btn-icon btn-s panel-lock" hx-post="/fragment/panel/lock"
+                hx-vals='{{ {"group": group_name} | tojson }}' hx-target="body" hx-swap="innerMorph"
+                data-cmd="Lock / unlock {{ group_name }}" data-cmd-group="Panels"
+                aria-pressed="{{ 'true' if locked else 'false' }}"
+                aria-label="{{ 'unlock ' ~ group_name if locked else 'lock ' ~ group_name }}"
+                title="{{ 'locked: Chaos Dice skips ' ~ group_name ~ ' (click to unlock)' if locked else 'lock ' ~ group_name ~ ' so Chaos Dice keeps it' }}"><svg class="icon-lock" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.5" rx="1.2"/>{% if locked %}<path d="M4 5.2V3.5a2 2 0 0 1 4 0v1.7"/>{% else %}<path d="M4 5.2V3.2a2 2 0 0 1 3.7-1"/>{% endif %}</svg></button>
+        <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/fragment/panel/reset"
+                hx-vals='{{ {"group": group_name, "mode": "sound"} | tojson }}' hx-target="body" hx-swap="innerMorph"
+                data-cmd="Reset {{ group_name }} to sound" data-cmd-group="Panels"
+                data-menu="↺ Reset to sound"
+                title="reset {{ group_name }} back to the sound's original settings (Ctrl+Z undoes it)"
+                aria-label="reset {{ group_name }} to sound">↺</button>
+        <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/fragment/panel/reset"
+                hx-vals='{{ {"group": group_name, "mode": "default"} | tojson }}' hx-target="body" hx-swap="innerMorph"
+                data-cmd="Complete reset {{ group_name }}" data-cmd-group="Panels"
+                data-menu="✕ Complete reset (defaults)"
+                title="complete reset: put {{ group_name }} back to factory defaults (Ctrl+Z undoes it)"
+                aria-label="complete reset {{ group_name }}">✕</button>
         <button type="button" class="btn btn-ghost btn-icon btn-s pp-open" popovertarget="pp-{{ gid }}"
                 aria-label="{{ group_name }}: defaults, randomise, presets" title="{{ group_name }}: defaults, randomise, presets">⋯</button>
         <div popover id="pp-{{ gid }}" class="panel-presets pop menu"

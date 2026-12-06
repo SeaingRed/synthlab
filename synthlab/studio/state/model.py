@@ -230,6 +230,7 @@ class Arrangement:
     drum_samples: dict[str, str] = field(default_factory=dict, metadata=_lane("drum"))
     # voice -> {"level": 0..1.5, "mute": bool, "solo": bool, "prob": 0..1}
     drum_mix: dict[str, dict] = field(default_factory=dict, metadata=_lane("drum"))
+    drum_chokes: dict[str, str] = field(default_factory=dict, metadata=_lane("drum"))
     # "clip": the clip lane: [{"clip": name, "at_bar": int,
     # "gain": f}] — bounced phrases / kept takes placed on the Perform
     # timeline.
@@ -268,6 +269,7 @@ class Arrangement:
     # Both ABSENT when unset (4/4, no ramp) wherever an arrangement is
     # written down, as the three above: no saved state or key moves
     meter: str = field(default="4/4", metadata=_lane("shared"))
+    tuning: str = field(default="12-TET", metadata=_lane("shared"))
     ramp: list = field(default_factory=list, metadata=_lane("shared"))
     # the loop's chord track (`schema.CHORDS`, gen/chordtrack.py:
     # degrees of the loop's key, `at` / `len` in beats): what Perform's chord

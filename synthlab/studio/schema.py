@@ -40,6 +40,7 @@ from dataclasses import replace
 from functools import cache
 from types import SimpleNamespace
 
+from .. import core
 from .. import stems as _stems
 from ..params import clamp
 from ..sequencer import midi
@@ -64,8 +65,10 @@ ARR_OPTIONAL = (
     # plays the electronic voices
     "drum_kit",
     "drum_mics",
+    "drum_chokes",
     "strum",
     "meter",
+    "tuning",
     "ramp",
     "chords",
     # the note grid's timing inside a step (free record)
@@ -83,7 +86,7 @@ ARR_OPTIONAL = (
 # an optional field whose unset value is not falsy: the meter, unset at 4/4
 # (`meter.py`; a loop or a section in another meter, and a section's ramp,
 # came after every saved state and pinned key)
-ARR_NEUTRAL = {"meter": "4/4"}
+ARR_NEUTRAL = {"meter": "4/4", "tuning": "12-TET"}
 
 
 def arr_unset(key: str, value) -> bool:
@@ -889,6 +892,8 @@ def _color(x) -> str:
 
 
 def _drum_spec_node(spec: dict) -> Node:
+    if spec["kind"] == "choice":
+        return Choice(spec["choices"], spec["default"])
     lo, hi = spec["min"], spec["max"]
     if spec["kind"] == "bool":
         num = Num(lo, hi)
@@ -1185,6 +1190,9 @@ def nodes() -> SimpleNamespace:
         "drum_samples": MapOf(
             drum_voice, Str(nonempty=True), max_len=len(ALL_DRUM_ROWS)
         ),
+        "drum_chokes": MapOf(
+            drum_voice, Choice(("A", "B", "C", "D"), "A"), max_len=len(ALL_DRUM_ROWS)
+        ),
         "drum_mix": MapOf(
             drum_voice,
             Record(
@@ -1217,6 +1225,7 @@ def nodes() -> SimpleNamespace:
         # the bar (meter.py): absent at 4/4; a ramp only a section's render
         # sets (`song_model.section_arrangement`), never a saved loop
         "meter": meter_name,
+        "tuning": Choice(tuple(core.TUNINGS), "12-TET"),
         "ramp": Leaf(_ramp, list, example=[140.0, 16.0, 0.0]),
         # the loop's chord track (Perform's chord lane): absent when unset
         "chords": Opt(chord_track),

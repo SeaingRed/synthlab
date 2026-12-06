@@ -41,7 +41,7 @@
 // it is held when the arp goes off (`sound`, `arpHeld`, `arpOff`).
 // 730 -> 745: the typing keys' velocity (`typedVel`, the dock's #kbd-vel and
 // #kbd-human, kept per browser), which chords.js / letters.js / columns.js read too.
-// Budget: <= 745 code lines.
+// Budget: <= 749 code lines.
 
 (() => {
   "use strict";
@@ -396,7 +396,11 @@
     window.synthlab.liveMod(name, value);
   });
 
-  function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+  function midiToFreq(midi) {
+    const t = patch?.tuning_hz;
+    if (t && midi >= 0 && midi < t.length) return t[Math.round(midi)];
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
   function freqOf(el) { return midiToFreq(12 * (octave + Number(el.dataset.rel) + 1) + Number(el.dataset.note)); }
   // Parses "E3"-style note names (NOTE_NAMES + octave) into a frequency —
   // shares the midi math with freqOf but works from a plain string (the

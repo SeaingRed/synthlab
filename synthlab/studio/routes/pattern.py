@@ -57,6 +57,55 @@ def with_toast(resp: Response, message: str) -> Response:
     return resp
 
 
+@router.post("/fragment/pattern/notes/breed")
+def pattern_notes_breed(form: StrForm, svc: Svc) -> Response:
+    """Generate 6 deterministic note variations from the working loop."""
+    import html
+
+    from fastapi.responses import HTMLResponse
+
+    from ..gen import pattern_breed
+
+    s: StudioState = svc.state
+    a = s.arrangement
+    seed = int(form.get("seed", random.randrange(1_000_000)))
+    children = pattern_breed.breed_notes(
+        a.cells, bars=a.bars, steps=a.steps_per_bar, seed=seed, count=6
+    )
+    rows = []
+    for ch in children:
+        payload = html.escape(json.dumps({"cells": ch["cells"]}), quote=True)
+        label = html.escape(ch["label"])
+        rows.append(
+            '<button type="button" class="menu-item" '
+            'hx-post="/fragment/pattern/notes/breed/apply" '
+            f'hx-vals="{payload}" hx-swap="none" '
+            'popovertarget="note-breed-pop" popovertargetaction="hide">'
+            f"{label}</button>"
+        )
+    reroll = (
+        '<button type="button" class="menu-item" '
+        'hx-post="/fragment/pattern/notes/breed" '
+        'hx-target="#note-breed-list" hx-swap="innerHTML">↻ Roll 6 more</button>'
+    )
+    return HTMLResponse("".join(rows) + '<hr class="menu-sep">' + reroll)
+
+
+@router.post("/fragment/pattern/notes/breed/apply")
+@pattern_edit
+def pattern_notes_breed_apply(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Apply a bred note variation in one pattern-undo step."""
+    s: StudioState = svc.state
+    a = s.arrangement
+    try:
+        raw = json.loads(form.get("cells", "[]"))
+    except ValueError:
+        return Response(status_code=422)
+    cells = [tuple(c) for c in raw if isinstance(c, (list, tuple)) and len(c) == 2]
+    s.arrangement = replace(a, cells=cells)
+    return svc.do_render(request)
+
+
 @router.post("/fragment/pattern/notes/{op}")
 @pattern_edit
 def pattern_notes(request: Request, op: str, form: StrForm, svc: Svc) -> Response:

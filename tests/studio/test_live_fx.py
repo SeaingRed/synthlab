@@ -136,6 +136,57 @@ UNITS: dict[str, list[dict]] = {
             "params": {"feedback": 0.4, "mix": 0.5, "ping_pong": 1.0, "sync": 2},
         }
     ],
+    "delay_insert_drive": [
+        {
+            "kind": "delay",
+            "params": {
+                "time": 0.12,
+                "feedback": 0.5,
+                "mix": 0.6,
+                "ping_pong": 0.0,
+                "insert": 1,
+                "insert_amt": 0.7,
+            },
+        }
+    ],
+    "delay_insert_freqshift": [
+        {
+            "kind": "delay",
+            "params": {
+                "time": 0.12,
+                "feedback": 0.5,
+                "mix": 0.6,
+                "ping_pong": 0.0,
+                "insert": 5,
+                "insert_amt": 0.5,
+            },
+        }
+    ],
+    "tape_echo_insert_fold": [
+        {
+            "kind": "tape_echo",
+            "params": {
+                "time": 0.12,
+                "feedback": 0.5,
+                "wow": 0.0,
+                "mix": 0.6,
+                "insert": 2,
+                "insert_amt": 0.6,
+            },
+        }
+    ],
+    "pingpong_insert_highpass": [
+        {
+            "kind": "pingpong",
+            "params": {
+                "time": 0.12,
+                "feedback": 0.5,
+                "mix": 0.6,
+                "insert": 4,
+                "insert_amt": 0.7,
+            },
+        }
+    ],
     "chorus": [{"kind": "chorus", "params": {"rate": 0.9, "depth": 5.0, "mix": 0.6}}],
     "flanger": [
         {
@@ -441,6 +492,18 @@ UNITS: dict[str, list[dict]] = {
         {"kind": "limiter", "params": {"gain": 9.0}},
         {"kind": "autofilter", "params": {"env": 1.0, "sens": 12.0, "mode": 1.0}},
     ],
+    "resonator": [
+        {
+            "kind": "resonator",
+            "params": {
+                "note": 60.0,
+                "chord": 3.0,
+                "decay": 0.5,
+                "brightness": 0.6,
+                "mix": 0.5,
+            },
+        }
+    ],
     # a unit's band (band-worklet.js): each band, a memoryless unit, a
     # stateful one, a stereo one on one channel, a clocked one, the OTT on
     # the side, and a stack with bands and none
@@ -555,6 +618,7 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
         "limiter",
         "transient",
         "mbdrive",
+        "resonator",
     }
 
 

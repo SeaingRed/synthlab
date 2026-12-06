@@ -37,7 +37,7 @@
                      "master": "Applies to every layer (and the drums on the Loops page) after they are mixed.",
                      "drums": "Applies to the whole drum kit."} %}
   {% set tgt = 'hx-target="#fx-scope-' ~ scope ~ '" hx-select="#fx-scope-' ~ scope ~ '"' %}
-  <fieldset class="panel fx-scope module" id="fx-scope-{{ scope }}" data-module="fx.{{ scope }}"{% if only %} hx-swap-oob="outerMorph"{% endif %}>
+  <fieldset class="panel fx-scope module" id="fx-scope-{{ scope }}" data-module="fx.{{ scope }}" data-ctx="{{ title }}"{% if only %} hx-swap-oob="outerMorph"{% endif %}>
     <legend class="module-head"><span class="panel-name"{% if fx_notes[scope] %} title="{{ fx_notes[scope] }}"{% endif %}>{{ title }}</span>
       <select data-cmd="Add effect to {{ title }}" data-cmd-group="Effects" class="field field-s fx-adder" aria-label="add effect to {{ title }}"
               {% if focus == (scope, 0, "adder") %}autofocus{% endif %}
@@ -60,6 +60,18 @@
               data-cmd="Add effect chain to {{ title }}" data-cmd-group="Effects"
               aria-label="add a whole effects chain to {{ title }}"
               title="Browse the {{ chain_browser.count }} effect chains: by purpose or genre, searchable — one click adds one">+ add chain…</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/fragment/fx/reset"
+              hx-vals='{"scope": "{{ scope }}", "mode": "sound"}' {{ tgt | safe }} hx-swap="outerHTML"
+              data-cmd="Reset {{ title }} to sound" data-cmd-group="Effects"
+              data-menu="↺ Reset {{ title }} to sound"
+              title="reset {{ title }} back to the sound's original FX (Ctrl+Z undoes it)"
+              aria-label="reset {{ title }} to sound">↺</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/fragment/fx/reset"
+              hx-vals='{"scope": "{{ scope }}", "mode": "default"}' {{ tgt | safe }} hx-swap="outerHTML"
+              data-cmd="Clear {{ title }}" data-cmd-group="Effects"
+              data-menu="✕ Clear {{ title }} (complete reset)"
+              title="complete reset: clear {{ title }} back to dry (Ctrl+Z undoes it)"
+              aria-label="clear {{ title }}">✕</button>
       <div popover id="fx-chains-{{ scope }}" class="pop fx-chains" role="dialog" data-ctx="Effect chains for {{ title }}"
            aria-label="Effect chains for {{ title }}">
         <div class="fxc-head">
