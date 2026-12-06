@@ -56,7 +56,7 @@
 // The convolution (a clip's IR, effects.convolve_ir: GET /fx/ir.wav?kind=clip)
 // is the same node; no IR here comes as mix 0 and no URL: the dry pass.
 // 206 -> 207: the pedal resonance synced on every stack (pedalres.js).
-// Budget: <= 207 code lines. (205 + the load handed to the flight recorder)
+// Budget: <= 208 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set)
 
 (() => {
   "use strict";
@@ -127,13 +127,14 @@
     if (!url || l[k + "At"] === url) return;
     if (!smps.has(url)) {
       smps.set(url, fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => {
-        const n = new DataView(b).getUint32(0, true);
-        return { meta: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), data: new Float32Array(b, 4 + n) };
+        const n = new DataView(b).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+        return { meta, data: meta.fmt === "i16" ? new Int16Array(b, 4 + n) : new Float32Array(b, 4 + n) }; // a piano's set: int16
       }).catch((e) => { smps.delete(url); throw e; }));
     }
     smps.get(url).then((d) => {
       if (l[k] !== url) return; // the lane moved on to another sound
-      l.node.port.postMessage({ type, url, meta: d.meta, data: d.data.slice() });
+      const data = d.data.slice(); // the copy is handed over, not cloned (a piano's set is ~166 MB)
+      l.node.port.postMessage({ type, url, meta: d.meta, data }, [data.buffer]);
       l[k + "At"] = url;
     }).catch(() => {});
   }

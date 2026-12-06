@@ -1,0 +1,189 @@
+"""The grand piano on the live keys (synthlab/kits/piano.py's live set,
+GET /sampler/piano/<id>.bin, static/sampler-worklet.js; docs/engine.md,
+"The grand piano").
+
+The keys play a lighter set than a render: six layers spread over the
+kit's, each sample cut to its register's tail and faded. It is sent as
+int16. The worklet reads it as a zone map, and that read is held here to
+the engine's own zone render of the same live set, sample for sample (to
+the int16 grid). What this cannot hold: how it sounds (nobody has
+listened), or how a long held low note feels when its tail fades early.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import struct
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from synthlab import sampler
+from synthlab.core import SR
+from synthlab.kits import fetch, piano
+from synthlab.synth import Patch
+from tests.pianokit import SECONDS, hz, make_piano
+
+pytest.importorskip("soundfile")
+STATIC = Path("synthlab/studio/static").resolve()
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node runs it")
+
+
+@pytest.fixture
+def grand(tmp_path, monkeypatch):
+    root = make_piano(tmp_path / "piano")
+    monkeypatch.setenv(fetch.PIANO_ENV, str(root))
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    piano.forget()
+    yield root
+    piano.forget()
+
+
+def _split(body: bytes):
+    n = struct.unpack("<I", body[:4])[0]
+    assert (4 + n) % 4 == 0
+    meta = json.loads(body[4 : 4 + n])
+    return meta, np.frombuffer(body[4 + n :], dtype="<i2")
+
+
+# ---- the set ----------------------------------------------------------------
+def test_six_layers_spread_over_the_kits_and_tails_by_register():
+    assert piano.live_layers(16) == (1, 4, 7, 10, 13, 16)
+    assert piano.live_layers(3) == (1, 2, 3)
+    assert piano.live_tail(21) == pytest.approx(8.0)  # A0
+    assert piano.live_tail(108) == pytest.approx(2.5)  # C8
+    assert piano.live_tail(60) < piano.live_tail(40)
+
+
+def test_a_live_source_is_cut_at_its_tail_and_faded(grand, monkeypatch):
+    monkeypatch.setattr(piano, "TAIL_LOW", 1.0)
+    monkeypatch.setattr(piano, "TAIL_HIGH", 1.0)
+    full, cut = sampler.get("piano/C4v3"), sampler.get("piano/C4v3@live")
+    assert len(cut) == SR  # one second
+    assert np.allclose(cut[: SR // 2], full[: SR // 2])  # untouched before the fade
+    assert cut[-1].max() == pytest.approx(0.0, abs=1e-6)
+    mid = SR - int(piano.FADE * SR / 2)
+    assert np.allclose(cut[mid], full[mid] * 0.5, atol=1e-3)
+    assert sampler.get("piano/C4v3@other") is None
+
+
+def test_the_payload_is_the_live_map_in_int16(grand):
+    meta, data = _split(piano.live_payload("salamander"))
+    assert meta["fmt"] == "i16" and meta["vgain"] and meta["ch"] == 2
+    zones = piano.zones("salamander", live=True)
+    assert len(meta["zones"]) == len(zones) == 6  # 2 notes x 3 layers
+    assert [(z["lo"], z["vlo"], z["vhi"]) for z in meta["zones"]] == [
+        (z.lo, z.vlo, z.vhi) for z in zones
+    ]
+    assert len(data) == 2 * sum(s["n"] for s in meta["sources"])
+    # the first source, its left channel, is the engine's to the int16 grid
+    n0 = meta["sources"][0]["n"]
+    src, _ = sampler._whole_source(sampler.get(zones[0].sample), sampler.Settings())
+    assert np.abs(data[:n0] / 32767 - src.buf[:n0, 0]).max() <= 1 / 32767
+
+
+# ---- the worklet ------------------------------------------------------------
+HARNESS = """
+const fs = require("fs");
+const job = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+globalThis.sampleRate = job.sr;
+// the shipped module, as the worklet scope holds it (eval: a classic script)
+eval(fs.readFileSync(process.argv[2] + "/sampler-worklet.js", "utf8"));
+const sb = fs.readFileSync(job.payload), sn = sb.readUInt32LE(0);
+const meta = JSON.parse(sb.subarray(4, 4 + sn).toString("utf8"));
+const raw = sb.buffer.slice(sb.byteOffset + 4 + sn, sb.byteOffset + sb.length);
+const data = meta.fmt === "i16" ? new Int16Array(raw) : new Float32Array(raw);
+const m = globalThis.synthlabSampler.set("u", meta, data, job.sr);
+const n = job.n, L = new Float32Array(n), R = new Float32Array(n);
+const F = new Float64Array(64).fill(job.hz);
+const o = new Float64Array(64), oR = new Float64Array(64);
+const v = { sp: [], target: job.hz, n: 0, freq: job.hz, vel: job.vel, rr: 0 };
+const P = { T: job.T, F, port: null };
+for (let i = 0; i < n; i += 64) {
+  const c = Math.min(64, n - i);
+  globalThis.synthlabSampler.read(m, job.T, v, 0, F, o, oR, c, P);
+  L.set(o.subarray(0, c), i); R.set(oR.subarray(0, c), i);
+}
+const both = [Buffer.from(L.buffer), Buffer.from(R.buffer)];
+fs.writeFileSync(job.out, Buffer.concat(both));
+"""
+
+
+def _live(tmp_path, key: int, vel: float) -> np.ndarray:
+    (tmp_path / "p.bin").write_bytes(piano.live_payload("salamander"))
+    p = Patch(osc1="sampler", sampler_instrument="salamander")
+    job = {
+        "sr": SR,
+        "n": int(SECONDS * SR),
+        "hz": hz(key),
+        "vel": vel,
+        "payload": str(tmp_path / "p.bin"),
+        "T": {k: v for k, v in p.to_json().items() if k.startswith("sampler")},
+        "out": str(tmp_path / "o.f32"),
+    }
+    (tmp_path / "job.json").write_text(json.dumps(job), encoding="utf-8")
+    (tmp_path / "h.cjs").write_text(HARNESS, encoding="utf-8")
+    cmd = ["node", str(tmp_path / "h.cjs"), str(STATIC), str(tmp_path / "job.json")]
+    subprocess.run(cmd, check=True, timeout=120)
+    raw = np.fromfile(tmp_path / "o.f32", dtype=np.float32).astype(np.float64)
+    return raw.reshape(2, -1).T
+
+
+def _engine(key: int, vel: float) -> np.ndarray:
+    n = int(SECONDS * SR)
+    p = Patch(osc1="sampler", sampler_instrument="salamander")
+    st = sampler.Settings.of(p, vel)
+    zones = piano.zones("salamander", live=True)
+    return sampler._render_zones(np.full(n, hz(key)), n, SR, st, zones, hz(key))
+
+
+@needs_node
+@pytest.mark.parametrize("key, vel", [(60, 1.0), (61, 0.69), (22, 0.3), (58, 0.12)])
+def test_the_worklet_plays_the_engines_live_map(grand, tmp_path, key, vel):
+    want, got = _engine(key, vel), _live(tmp_path, key, vel)
+    assert np.abs(want).max() > 0.05
+    assert np.abs(got - want).max() <= 2e-4 * np.abs(want).max() + 1e-4
+
+
+# ---- the wire ---------------------------------------------------------------
+def test_patch_names_the_live_set_once_the_piano_is_here(grand, monkeypatch):
+    p = Patch(osc1="sampler", sampler_instrument="salamander")
+    url = sampler.live_url(p)
+    assert url == f"/sampler/piano/salamander.bin?rev={piano.LIVE_REV}"
+    assert sampler.live_ok(p)
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": False)
+    assert sampler.live_url(p) is None and not sampler.live_ok(p)
+    assert (
+        sampler.live_url(
+            Patch(
+                osc1="sampler", sampler_instrument="salamander", sampler_mode="formant"
+            )
+        )
+        is None
+    )
+
+
+def test_the_route_serves_it_built_once(grand, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from synthlab.studio.app import create_app
+
+    client = TestClient(create_app(data_dir=tmp_path / "data"))
+    r = client.get(f"/sampler/piano/salamander.bin?rev={piano.LIVE_REV}")
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+    assert r.content == piano.live_payload("salamander")
+    built = []
+    monkeypatch.setattr(piano, "live_payload", lambda i: built.append(i) or b"")
+    assert client.get("/sampler/piano/salamander.bin").content == r.content  # from disk
+    assert not built
+    assert client.get("/sampler/piano/nope.bin").status_code == 404
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": False)
+    assert client.get("/sampler/piano/salamander.bin").status_code == 404
+
+
+def test_the_page_reads_int16_and_hands_the_buffer_over():
+    js = (STATIC / "livefx.js").read_text(encoding="utf-8")
+    assert 'fmt === "i16"' in js and "Int16Array" in js

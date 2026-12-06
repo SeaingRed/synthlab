@@ -1094,6 +1094,8 @@ def zone_settings(st: Settings, z: Zone) -> Settings:
     """What one zone plays: its sample at its root, its own span and loop
     where it has them, else the patch's; no chops."""
     kw: dict = {"sample": z.sample, "root": z.root, "slices": "", "zones": ""}
+    if st.instrument:  # an instrument's sample, whole, never the patch's span or loop
+        kw.update(start=0.0, end=1.0, loop="off")
     kw["instrument"] = ""
     if z.start is not None:
         kw.update(start=z.start, end=z.end)
@@ -1319,6 +1321,10 @@ def live_ok(p) -> bool:
     is studio/paramui.py's (`_FORMANT_UNSEEN`, `_cross_fm_ok`)."""
     if p.osc1 != "sampler":
         return True
+    if getattr(p, "sampler_instrument", ""):  # its own live set, its own budget
+        from synthlab.kits import piano
+
+        return live_instrument_ok(p) and piano.ready(p.sampler_instrument)
     return live_stretch_ok(p) and live_size(p) <= LIVE_MAX_SAMPLES
 
 
@@ -1418,6 +1424,10 @@ def live_url(p) -> str | None:
         return f"/sampler/live/{sid}.bin?raw=1" if valid_id(sid) else None
     if p.osc1 != "sampler" or not live_ok(p):
         return None
+    if getattr(p, "sampler_instrument", ""):
+        from synthlab.kits import piano
+
+        return f"/sampler/piano/{p.sampler_instrument}.bin?rev={piano.LIVE_REV}"
     sid = p.sampler_sample
     if p.sampler_zones:
         sid = next(iter(zone_samples(p.sampler_zones)), "")
@@ -1520,9 +1530,25 @@ def live_payload(sid: str, st: Settings) -> bytes:
                 if whole is not None:
                     src, s0 = whole
                     sources.append(({"s0": s0, "pitch": 0.0}, src))
+    extra = {"slices": not zoned and not st.raw and bool(parse_slices(st.slices))}
+    if zoned:
+        extra["zones"] = zones
+    return pack_live(sources, ch, extra)
+
+
+def pack_live(sources: list, ch: int, extra: dict, fmt: str = "f32") -> bytes:
+    """`live_payload`'s wire: a uint32 header length, the JSON header (`sr`,
+    `ch`, per source `n` / `end` / `lo` / `hi` / `looping` and its own info,
+    then `extra`), space-padded to 4 bytes, then each source's samples a
+    channel at a time — float32, or with `fmt` "i16" int16 on the 1/32767
+    grid (an instrument's live set: half the bytes; the header says so)."""
     head, data = [], []
     for info, src in sources:
-        buf = np.ascontiguousarray(src.buf[:, :ch].T, dtype="<f4")
+        buf = np.ascontiguousarray(src.buf[:, :ch].T)
+        if fmt == "i16":
+            buf = np.round(np.clip(buf, -1.0, 1.0) * 32767).astype("<i2")
+        else:
+            buf = buf.astype("<f4")
         head.append(
             {
                 **info,
@@ -1534,14 +1560,9 @@ def live_payload(sid: str, st: Settings) -> bytes:
             }
         )
         data.append(buf.tobytes())
-    header = {
-        "sr": SR,
-        "ch": ch,
-        "sources": head,
-        "slices": not zoned and not st.raw and bool(parse_slices(st.slices)),
-    }
-    if zoned:
-        header["zones"] = zones
+    header = {"sr": SR, "ch": ch, "sources": head, **extra}
+    if fmt != "f32":
+        header["fmt"] = fmt
     meta = json.dumps(header, separators=(",", ":")).encode()
     meta += b" " * (-len(meta) % 4)  # the samples start 4-byte aligned (Float32Array)
     return struct.pack("<I", len(meta)) + meta + b"".join(data)

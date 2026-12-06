@@ -120,6 +120,26 @@ def sampler_live(sid: str, request: Request) -> Response:
     )
 
 
+@router.get("/sampler/piano/{instrument}.bin")
+@lock_free
+def sampler_piano(instrument: str) -> Response:
+    """The keys' set of an instrument (`synthlab.kits.piano.live_payload`:
+    its live layers, cut tails, int16), built once into the piano's folder.
+    Named by `piano.LIVE_REV` in its URL (`sampler.live_url`), so immutable.
+    Lock-free: a first build decodes every live file (seconds) and reads
+    only the piano's folder. Not downloaded: a 404, never an empty payload,
+    which would be cached for good."""
+    from synthlab.kits import piano
+
+    if instrument not in piano.INSTRUMENTS or not piano.ready(instrument):
+        return Response(status_code=404)
+    return Response(
+        piano.live_bytes(instrument),
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
 def use_clip(
     request: Request, svc: Svc, name: str, say: str = "", land: str = "editor"
 ) -> Response:
