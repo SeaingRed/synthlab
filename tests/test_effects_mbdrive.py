@@ -182,12 +182,27 @@ def test_the_unit_is_registered_with_its_mode_a_choice_and_three_presets():
         "mbdrive",
         {"low": 12.0, "mid": 1.0, "high": 1.0, "mode": "fuzz", "mix": 1.0},
     )
-    # appended: every unit before it keeps its place (the utility and the
-    # convolution came after it, appended in their turn)
+    # appended: every unit before it keeps its place (the utility, the
+    # convolution, the resonator and the keys' second round came after it,
+    # appended in their turn)
     units = list(FX_UNITS)
     assert units[units.index("transient") + 1] == "mbdrive"
-    assert units[units.index("mbdrive") + 1 :] == ["utility", "convolve"]
-    assert list(FX_PRESETS)[-2:] == ["mbdrive", "utility"]
+    assert units[units.index("mbdrive") + 1 :] == [
+        "utility",
+        "convolve",
+        "resonator",
+        "reverse",
+        "freeze",
+        "hall",
+    ]
+    presets = list(FX_PRESETS)
+    assert presets[presets.index("mbdrive") + 1 :] == [
+        "utility",
+        "resonator",
+        "reverse",
+        "freeze",
+        "hall",
+    ]
     # kept from the sound agent, as the dynamics units are (its schema's budget)
     from synthlab.studio.agent.tools import AGENT_FX
 
