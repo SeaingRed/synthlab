@@ -245,7 +245,12 @@ def _read_file(path: Path) -> np.ndarray | None:
 
 
 def get(sid) -> np.ndarray | None:
-    """The sample's audio (stereo float32 at SR), or None."""
+    """The sample's audio (stereo float32 at SR), or None. An instrument's
+    zone ("piano/C4v8") comes from its own folder (`synthlab.kits.piano`)."""
+    if isinstance(sid, str) and sid.startswith("piano/"):
+        from synthlab.kits import piano
+
+        return piano.load(sid)
     if not valid_id(sid):
         return None
     x = _MEM.get(sid)
@@ -874,6 +879,9 @@ class Settings:
     # the live payload only (`live_payload`): the sample as stored, for the
     # granular shape, which reads it unprepared. `render` never reads it
     raw: bool = False
+    # an instrument (`synthlab.kits.piano`: "salamander"): when set, its
+    # zone map plays instead of `sample`, `slices` and `zones`
+    instrument: str = ""
 
     @classmethod
     def of(cls, p, velocity: float = 1.0, rr: int = 0) -> Settings:
@@ -893,6 +901,7 @@ class Settings:
             p.sampler_zones,
             velocity,
             rr,
+            instrument=getattr(p, "sampler_instrument", ""),
         )
 
 
@@ -1031,6 +1040,11 @@ def render(freq, n: int, sr: int = SR, settings: Settings | None = None, key_hz=
     """The sampler oscillator: stereo (n, 2), or zeros (n,) when there is
     nothing to play."""
     st = settings or Settings()
+    if st.instrument:
+        from synthlab.kits import piano
+
+        piano.require(st.instrument)
+        return _render_zones(freq, n, sr, st, piano.zones(st.instrument), key_hz)
     if st.zones:
         zones = parse_zones(st.zones)
         if zones:
@@ -1080,6 +1094,7 @@ def zone_settings(st: Settings, z: Zone) -> Settings:
     """What one zone plays: its sample at its root, its own span and loop
     where it has them, else the patch's; no chops."""
     kw: dict = {"sample": z.sample, "root": z.root, "slices": "", "zones": ""}
+    kw["instrument"] = ""
     if z.start is not None:
         kw.update(start=z.start, end=z.end)
     if z.own_loop:
@@ -1105,6 +1120,10 @@ def _render_zones(freq, n: int, sr: int, st: Settings, zones: list[Zone], key_hz
         if y.ndim == 1:  # a zone with nothing to play (its sample missing)
             continue
         g = w * 10.0 ** (z.gain / 20.0)
+        if st.instrument:  # its layers carry the dynamics: the net is √v
+            from synthlab.kits import piano
+
+            g *= piano.velocity_gain(st.velocity)
         y = y * g if g != 1.0 else y
         out = y if out is None else out + y
     return np.zeros(n) if out is None else out
@@ -1272,6 +1291,22 @@ def _grains_read(p) -> bool:
     """Does a granular oscillator read the sample (osc1 or osc2: osc3 never
     plays a recording)?"""
     return "granular" in (p.osc1, p.osc2)
+
+
+def clean_instrument(text) -> str:
+    """An instrument id the sampler knows (`synthlab.kits.piano.INSTRUMENTS`),
+    else ""."""
+    from synthlab.kits import piano
+
+    return text if isinstance(text, str) and text in piano.INSTRUMENTS else ""
+
+
+def live_instrument_ok(p) -> bool:
+    """Does the live voice play this patch's instrument? None set; or the
+    tape read ("resample", no stretch) — not the grain train."""
+    if not getattr(p, "sampler_instrument", ""):
+        return True
+    return p.sampler_mode == "resample" and stretch_is_one(p.sampler_stretch)
 
 
 def live_ok(p) -> bool:

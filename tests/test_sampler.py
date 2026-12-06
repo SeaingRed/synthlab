@@ -384,7 +384,7 @@ def test_transients_hear_a_kick_after_a_snare():
 
 def test_breeding_never_draws_a_sampler_field():
     names = [n for n in PARAMS if n.startswith("sampler_")]
-    assert len(names) == 13  # + sampler_zones
+    assert len(names) == 14  # + sampler_zones, sampler_instrument
     assert not set(names) & set(GENES)
     for n in names:
         if PARAMS[n].kind != "meta":

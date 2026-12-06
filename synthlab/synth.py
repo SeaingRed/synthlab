@@ -608,6 +608,10 @@ class Patch:
     # the strings an open damper lets ring, live only (static/pedalres.js):
     # the engine never reads it — a loop has no pedal
     pedal_res: float = 0.0
+    # an instrument the sampler plays (synthlab/kits/piano.py: "salamander",
+    # the grand piano, downloaded on request): its zone map instead of
+    # sampler_sample / _zones / _slices. "" = none
+    sampler_instrument: str = ""
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""

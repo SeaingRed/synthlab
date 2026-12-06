@@ -837,6 +837,9 @@ _ENTRIES: list[tuple[str, Ui]] = [
         lambda p: not p.sampler_zones
         or sampler.live_size(p) <= sampler.LIVE_MAX_SAMPLES),
         why="the zone map: the sampler panel's zone editor and auto-map set it")),
+    # its own live payload (GET /sampler/piano/<id>.bin): the tape read only
+    ("sampler_instrument", Ui(None, worklet=_sampler_gate(sampler.live_instrument_ok),
+        why="an instrument id: the Library's instrument sounds set it")),
     # read live from GET /wavetable/live/<id>.bin (wavetables.live_payload)
     ("wt_custom", Ui(None, worklet=EXACT,
         why="a content hash: the wavetable picker's own tables, + from clip and "

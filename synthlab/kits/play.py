@@ -124,10 +124,16 @@ class SampleCache:
                     hit = self._items.get(key)
                 if hit is None:
                     audio, file_sr = self._decode(path)
-                    hit = _stereo(audio, file_sr, sr)
+                    hit = self._prepare(audio, file_sr, sr)
                     hit.flags.writeable = False
                     self._put(key, hit)
         return hit
+
+    @staticmethod
+    def _prepare(audio: np.ndarray, sr: int, want: int) -> np.ndarray:
+        """A decoded file as the cache keeps it (the piano's cache prepares
+        its own: synthlab/kits/piano.py)."""
+        return _stereo(audio, sr, want)
 
     @staticmethod
     def _decode(path: Path):
