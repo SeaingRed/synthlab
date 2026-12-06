@@ -58,12 +58,13 @@ def piano_wanted(root: Path) -> list[str]:
 
 
 def piano_extras(root: Path) -> list[str]:
-    """The release noises (rel1..rel88), the string resonance (harmS / harmL /
-    harmV3, 23 each), the pedal (pedalD1/2, pedalU1/2) and the data files
-    that place them, with the retuned tuning."""
+    """The release noises (rel1..rel88), the string resonance (harmS and
+    harmL, 23 each: the quiet harmV3 set, a -58 dB peak, is left out), the
+    pedal (pedalD1/2, pedalU1/2) and the data files that place them, with
+    the retuned tuning."""
     paths = {f"Data/{n}" for n in ("hammer.txt", "str_res.txt", "pedal.txt")}
     paths.add("Data/tune_ret.txt")
-    extra = r"(rel\d+|harm(S|L|V3)[A-G]#?\d|pedal[DU][12])\.flac"
+    extra = r"(rel\d+|harm[SL][A-G]#?\d|pedal[DU][12])\.flac"
     for p in (root / "Samples").glob("*.flac"):
         if re.fullmatch(extra, p.name):
             paths.add(p.relative_to(root).as_posix())

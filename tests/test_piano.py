@@ -16,7 +16,7 @@ import pytest
 from synthlab import sampler
 from synthlab.core import SR
 from synthlab.kits import fetch, piano
-from tests.pianokit import LEAD, LEVEL, RETUNED, make_piano
+from tests.pianokit import HARM_L, HARM_S, LEAD, LEVEL, REL_HZ, RETUNED, make_piano
 from tests.pianokit import hz as _hz
 
 pytest.importorskip("soundfile")
@@ -30,6 +30,12 @@ def grand(tmp_path, monkeypatch):
     piano.forget()
     yield root
     piano.forget()
+
+
+def _peak_hz(y: np.ndarray) -> float:
+    x = y[:, 0] if y.ndim == 2 else y
+    spec = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 19))
+    return float(np.argmax(spec)) * SR / (1 << 19)
 
 
 def _f0(y: np.ndarray) -> float:
@@ -153,3 +159,81 @@ def test_retuned_without_the_extras_is_refused(grand, monkeypatch):
         sampler.render(_hz(60), 100, SR, st)
     st = sampler.Settings.of(_patch(), 1.0)  # natural needs none
     sampler.render(_hz(60), 100, SR, st)
+
+
+# --- the key-up noises and the string resonance (the extras) -----------------------
+
+
+def _note(key, gate, total=2.5, velocity=1.0, **kw):
+    from synthlab.synth import Patch, Synth
+
+    p = Patch(
+        osc1="sampler",
+        osc1_level=1.0,
+        sampler_instrument="salamander",
+        release=0.35,
+        **kw,
+    )
+    return Synth(p).note(key, total, velocity=velocity, gate=gate)
+
+
+def _added(key, gate, velocity=1.0, total=2.5, **kw):
+    """What the extras add to a note: the note with them less without."""
+    plain = _note(key, gate, total, velocity=velocity)
+    return _note(key, gate, total, velocity=velocity, **kw) - plain
+
+
+def test_the_extras_are_off_until_asked_and_never_read(grand_extras, monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("reached the extras")
+
+    monkeypatch.setattr(piano, "release_sounds", boom)
+    _note(60, 0.5)  # renders without them
+
+
+def test_the_key_up_noise_lands_at_the_gate_at_salamanders_level(grand_extras):
+    d = _added(60, 0.5, piano_release=1.0)
+    g = int(0.5 * SR)
+    assert not d[: g - 1].any()
+    assert _peak_hz(d[g : g + SR // 5]) == pytest.approx(REL_HZ, abs=20)
+    # volume -37 dB, full velocity (tracking 82 %: 1), held 0.5 s at 2 dB/s
+    want = 10 ** (-37 / 20) * 10 ** (-2 * 0.5 / 20)
+    assert np.abs(d).max() == pytest.approx(want, rel=0.1)
+    assert np.abs(_added(60, 0.5, piano_release=2.0)).max() == pytest.approx(
+        2 * want, rel=0.1
+    )
+
+
+def test_a_key_held_longer_comes_up_quieter(grand_extras):
+    short = np.abs(_added(60, 0.2, total=3.0, piano_release=1.0)).max()
+    long = np.abs(_added(60, 2.0, total=3.0, piano_release=1.0)).max()
+    assert 20 * np.log10(long / short) == pytest.approx(-2 * 1.8, abs=0.3)
+
+
+def test_the_string_resonance_is_its_zones_at_the_keys_pitch_soft_or_loud(grand_extras):
+    g = int(0.4 * SR)
+    loud = _added(61, 0.4, piano_resonance=1.0)[g:]
+    assert _peak_hz(loud) == pytest.approx(2 * _hz(61), abs=3)  # C4's, a semitone up
+    soft = _added(61, 0.4, velocity=0.3, piano_resonance=1.0)[g:]
+    # loud: harmL at -4 dB; soft: harmS at 0 dB, its velocity tracking 95 %
+    v = round(0.3 * 127) / 127
+    lvl_l = HARM_L * 10 ** (-4 / 20) * 10 ** (-6 * 0.4 / 20)
+    lvl_s = HARM_S * ((1 - 0.95) + 0.95 * v * v) * 10 ** (-7 * 0.4 / 20)
+    assert np.abs(loud).max() == pytest.approx(lvl_l, rel=0.15)
+    assert np.abs(soft).max() == pytest.approx(lvl_s, rel=0.15)
+
+
+def test_the_buffer_makes_room_for_the_resonance():
+    from synthlab.sequencer import note_span
+    from synthlab.synth import Patch
+
+    plain = Patch(osc1="sampler", sampler_instrument="salamander", release=0.35)
+    res = Patch(**{**plain.to_json(), "piano_resonance": 1.0})
+    assert note_span(0.5, plain) == pytest.approx(0.85)
+    assert note_span(0.5, res) == pytest.approx(0.5 + piano.EXTRAS_TAIL)
+
+
+def test_the_extras_without_their_files_are_refused(grand, monkeypatch):
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
+    with pytest.raises(fetch.KitError, match="extras"):
+        _note(60, 0.5, piano_release=1.0)

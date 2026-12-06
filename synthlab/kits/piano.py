@@ -53,7 +53,7 @@ CREDIT = "Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0"
 CREDIT_URL = "https://github.com/sfzinstruments/SalamanderGrandPiano"
 PREFIX = "piano/"
 LEAD = 0.002  # s kept before the hammer
-_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?")
+_NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?|rel\d+|harm[SL][A-G]#?\d")
 LIVE_COUNT = 6  # layers on the keys
 TAIL_LOW, TAIL_HIGH = 8.0, 2.5  # s a live sample keeps at A0 / C8
 FADE = 0.5  # s of fade at its end
@@ -207,6 +207,13 @@ def load(sid: str, instrument: str = "salamander") -> np.ndarray | None:
     live = name.endswith("@live")
     name = name.removesuffix("@live")
     path = fetch.kit_dir(INSTRUMENTS[instrument]) / "Samples" / f"{name}.flac"
+    if not live and not name[0].isupper():  # an extra: as it is, from its start
+        if not path.is_file():
+            return None
+        try:
+            return CACHE.get(path, SR)
+        except fetch.KitError:
+            return None
     if not path.is_file():
         return None
     try:
@@ -285,6 +292,7 @@ def forget() -> None:
         _READY.clear()
     _map.cache_clear()
     _cents.cache_clear()
+    _extras.cache_clear()
 
 
 def require(instrument: str, extras: bool = False) -> None:
@@ -358,3 +366,146 @@ def retune(body: bytes, tuned: list) -> bytes:
     head = json.dumps(meta, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     return struct.pack("<I", len(head)) + head + body[4 + n :]
+
+
+# --- the extras: the key-up noises and the string resonance -------------------
+# Played from a key's release (`release_sounds`, `Synth.note` beside
+# `feel.release_noise`): Salamander's own groups and levels, read from its
+# `Data/hammer.txt` and `Data/str_res.txt`. Its quiet third resonance set
+# (harmV3, a -58 dB peak) is left out, under everything else.
+
+EXTRAS_TAIL = 3.25  # s a note's buffer keeps past its gate for the resonance
+RELEASE_TAIL = 0.5  # s for the key-up noise alone
+_TOKEN = re.compile(r"(<\w+>)|(\w+)=(\S+)")
+_EXTRA_FILES = {"release": "hammer.txt", "resonance": "str_res.txt"}
+
+
+@dataclass(frozen=True)
+class Extra:
+    sample: str  # "piano/rel40", "piano/harmLC4"
+    lo: int
+    hi: int
+    root: int
+    vlo: int
+    vhi: int
+    gain: float  # its group's volume, as a gain
+    veltrack: float  # 0..1 of the velocity curve (v^2) it follows
+    rt_decay: float  # dB a second the key was held
+
+
+def read_extras(root: Path, kind: str) -> list[Extra]:
+    """One of the extras' SFZ files ("release": hammer.txt, "resonance":
+    str_res.txt) as its regions, each with its group's opcodes; harmV3 is
+    left out."""
+    try:
+        text = (root / "Data" / _EXTRA_FILES[kind]).read_text(encoding="utf-8")
+    except OSError as err:
+        raise fetch.KitError(_EXTRAS_MISSING) from err
+    text = "\n".join(line.split("//")[0] for line in text.splitlines())
+    out, group, region = [], {}, None
+
+    def close(r):
+        if r is None:
+            return
+        op = {**group, **r}
+        name = op.get("sample", "").removesuffix(".$EXT")
+        if "harmV3" in name or not name:
+            return
+        key = op.get("key")
+        lo = int(op.get("lokey", key if key is not None else 0))
+        hi = int(op.get("hikey", key if key is not None else 127))
+        out.append(
+            Extra(
+                PREFIX + name,
+                lo,
+                hi,
+                int(op.get("pitch_keycenter", key if key is not None else lo)),
+                int(op.get("lovel", 0)),
+                int(op.get("hivel", 127)),
+                10.0 ** (float(op.get("volume", 0.0)) / 20.0),
+                float(op.get("amp_veltrack", 100.0)) / 100.0,
+                float(op.get("rt_decay", 0.0)),
+            )
+        )
+
+    for head, k, v in _TOKEN.findall(text):
+        if head:
+            close(region)
+            region = {} if head == "<region>" else None
+            if head in ("<group>", "<master>"):
+                group = {}
+        elif region is not None:
+            region[k] = v
+        else:
+            group[k] = v
+    close(region)
+    return out
+
+
+@lru_cache(maxsize=8)
+def _extras(root: str, kind: str) -> tuple[Extra, ...]:
+    return tuple(read_extras(Path(root), kind))
+
+
+def read_at(x: np.ndarray, ratio: float) -> np.ndarray:
+    """`x` (n, 2) read at `ratio` times its speed, straight lines between
+    samples (the live voice's read)."""
+    n = len(x)
+    if n < 2:
+        return np.zeros((0, 2))
+    m = int(np.floor((n - 1) / ratio)) + 1
+    pos = np.arange(m) * ratio
+    i0 = np.minimum(np.floor(pos).astype(np.int64), n - 2)
+    fr = (pos - i0)[:, None]
+    return x[i0] * (1.0 - fr) + x[i0 + 1] * fr
+
+
+def release_sounds(
+    instrument: str,
+    key: int,
+    velocity: float,
+    held: float,
+    release: float,
+    resonance: float,
+) -> np.ndarray | None:
+    """What a key's release adds (m, 2), from the release on: its key-up
+    noise at `release` and its string resonance at `resonance` (0..2: the
+    SFZ's 0..200 % amounts), each zone that holds the key and the note's
+    velocity read at the key's pitch, x its volume x the velocity curve
+    ((1 - track) + track v^2, v the 0..127 step over 127) x its decay over
+    the `held` seconds. None when nothing plays."""
+    from synthlab.sampler import velocity_step
+
+    root = str(fetch.kit_dir(INSTRUMENTS[instrument]))
+    vs = velocity_step(velocity)
+    vn = vs / 127.0
+    parts = []
+    for kind, amount in (("release", release), ("resonance", resonance)):
+        if amount <= 0:
+            continue
+        for z in _extras(root, kind):
+            if not (z.lo <= key <= z.hi and z.vlo <= vs <= z.vhi):
+                continue
+            x = load(z.sample, instrument)
+            if x is None:
+                continue
+            level = amount * z.gain * ((1.0 - z.veltrack) + z.veltrack * vn * vn)
+            level *= 10.0 ** (-z.rt_decay * held / 20.0)
+            parts.append(read_at(x, 2.0 ** ((key - z.root) / 12.0)) * level)
+    if not parts:
+        return None
+    out = np.zeros((max(len(p) for p in parts), 2))
+    for part in parts:
+        out[: len(part)] += part
+    return out
+
+
+def extras_tail(p) -> float:
+    """Seconds a note's buffer keeps past its gate for the patch's extras."""
+    if not getattr(p, "sampler_instrument", ""):
+        return 0.0
+    if float(getattr(p, "piano_resonance", 0.0) or 0.0) > 0:
+        return EXTRAS_TAIL
+    if float(getattr(p, "piano_release", 0.0) or 0.0) > 0:
+        return RELEASE_TAIL
+    return 0.0

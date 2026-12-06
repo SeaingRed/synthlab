@@ -466,6 +466,8 @@ KEY_ADDED_FIELDS = {
     "sampler_instrument": "",
     # the piano as recorded: every older key stands
     "piano_tuning": "natural",
+    "piano_release": 0.0,
+    "piano_resonance": 0.0,
 }
 
 

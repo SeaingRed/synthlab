@@ -59,15 +59,15 @@ def test_the_extras_are_a_second_manifest_in_the_pianos_folder(monkeypatch, tmp_
 def test_the_extras_hold_the_release_resonance_pedal_samples_and_their_data():
     files = {e["path"]: e for e in fetch.manifest(fetch.PIANO_EXTRAS)}
     rel = [p for p in files if re.fullmatch(r"Samples/rel\d+\.flac", p)]
-    harm = [p for p in files if re.fullmatch(r"Samples/harm(S|L|V3)[A-G]#?\d\.flac", p)]
+    harm = [p for p in files if re.fullmatch(r"Samples/harm[SL][A-G]#?\d\.flac", p)]
     pedal = [p for p in files if re.fullmatch(r"Samples/pedal[DU][12]\.flac", p)]
     assert len(rel) == 88 and len(pedal) == 4
-    assert len(harm) == 3 * 23
+    assert len(harm) == 2 * 23  # harmV3, a -58 dB peak, is left out
     for need in ("Data/hammer.txt", "Data/str_res.txt", "Data/pedal.txt"):
         assert need in files
     assert "Data/tune_ret.txt" in files
-    assert len(files) == 88 + 69 + 4 + 4
+    assert len(files) == 88 + 46 + 4 + 4
     assert all(len(e["sha256"]) == 64 and e["size"] > 0 for e in files.values())
-    assert 15e6 < sum(e["size"] for e in files.values()) < 30e6
+    assert 10e6 < sum(e["size"] for e in files.values()) < 30e6
     # nothing the piano itself already fetches
     assert not set(files) & {e["path"] for e in fetch.manifest(fetch.PIANO)}
