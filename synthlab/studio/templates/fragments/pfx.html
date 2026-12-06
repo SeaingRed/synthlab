@@ -1,0 +1,25 @@
+{# synthlab/studio/templates/fragments/pfx.html #}
+{# The Perform FX strip (static/pfx.js; docs synths.md, "Perform FX"): six
+   hold pads on the whole output, after the volume, where the looper's
+   loops come in. Everything heard bends; nothing is recorded (the looper
+   records the mix before it). Hold to play; Shift+press latches, as does
+   the keyboard's Enter or the palette. No route, no state. A module of the
+   Synths page (`synths.pfx`). #}
+<section id="pfx" class="pfx panel module" data-module="synths.pfx" aria-label="Perform FX">
+  <h3 class="caps module-head" title="Hold a pad to bend everything you hear — keys, drums, the looper's loops — and let go to come back. Shift+press latches. Never recorded into a loop or a take.">Perform FX
+    <span class="summary-sub">hold · Shift latches</span></h3>
+  <div class="pfx-pads" role="group" aria-label="Perform FX pads">
+    {% for fx, label, hint in [
+      ("lp", "LP sweep", "a resonant low-pass closing over a bar"),
+      ("hp", "HP sweep", "a resonant high-pass opening over a bar"),
+      ("echo", "Echo throw", "a dotted-1/8 echo; its tail rings on after you let go"),
+      ("wash", "Reverb wash", "a big room; its tail rings on after you let go"),
+      ("stutter", "Stutter", "from the next 1/16, that 1/16 round and round"),
+      ("tape", "Tape stop", "the speed falls to nothing over a beat"),
+    ] %}
+    <button type="button" class="btn pfx-pad" data-pfx="{{ fx }}" aria-pressed="false"
+            data-cmd="Perform FX: latch {{ label }}" data-cmd-group="Perform FX"
+            title="{{ label }}: {{ hint }}. Hold to play; Shift+press latches">{{ label }}</button>
+    {% endfor %}
+  </div>
+</section>

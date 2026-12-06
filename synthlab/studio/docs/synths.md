@@ -577,6 +577,47 @@ Not built: overdub onto a slot (clear it and record again), tempo
 changes inside a set, the beat in a loop, the looper on another page,
 MIDI control of the pads.
 
+## Perform FX
+
+**The Perform FX strip** (`fragments/pfx.html`, `static/pfx.js`, module
+`synths.pfx`, after the looper in the Perform fold;
+`tests/studio/test_perform_fx_strip.py`): six hold pads on **the whole
+output, after the volume**. audio.js's `insertFx(a, b)` puts the strip
+between `out` and the limiter, so the looper's loops (which come in at
+`out`) bend with everything else. **Nothing it does is recorded**: the
+looper and every take hear `master`, before it. It is not in an export
+either, because it is a performance, as Perform's loop FX are
+(`loop-and-perform.md`, "Performance FX").
+
+- **LP / HP sweep**: a resonant filter (Q 6) swept over a bar (18 kHz →
+  220 Hz, or 30 Hz → 3.5 kHz).
+- **Echo throw**: a dotted-1/8 send (feedback 0.55, through a 3 kHz
+  low-pass). The send closes on release and the tail rings on.
+- **Reverb wash**: a send into a 3.5 s room (a hashed-noise impulse,
+  never a random stream). The room joins the graph only while it sounds:
+  it is disconnected 4 s after the release.
+- **Stutter**: from the next 1/16 of the clock, that 1/16 round and
+  round (a delay fed for one slice, then fed back at 1).
+- **Tape stop**: the speed falls to zero in a straight line over a beat
+  (held to 0.4-1.5 s), then silence. It is a delay whose time is
+  t² / 2T (`pfxPlan.tapeCurve`).
+
+LP, HP, stutter and tape each **replace** the dry signal, so pressing one
+lets the last go. Echo and wash add to it. **Hold** a pad to play it.
+**Shift+press** latches it, as does a click with no pointer (the
+keyboard's Enter, or the palette: each pad's `data-cmd`); the next press
+lets it go. A page without the strip lets everything go
+(`htmx:after:swap`). No keyboard letters, because typing plays the keys
+on this page.
+
+**The clock** is the looper's own clock while it runs, else the page
+loop's while ▶ plays, else none (the page's tempo, from now).
+
+Native nodes only (biquads, delays, a convolver), built on the first
+press and kept: no worklet, no route, no state. `pfxPlan` is the pure
+half (grid, echo time, tape time and curve, the sweeps), which the test
+runs under node.
+
 ## Chord bar
 
 The chord bar (`#chord-bar`) is the keyboard dock's Play tools — the

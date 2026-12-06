@@ -62,13 +62,14 @@
 // it plays a cell's loop alone (loopdeck.js).
 // 762 -> 764: the line offset (`lineTime`: every playhead and lit step moved
 // against the sound by the ms the deck's Rec ▾ menu sets, per browser).
-// Budget: <= 766 code lines (764 -> 766: the volume after the mix, `out`, for the looper).
+// Budget: <= 767 code lines (764 -> 766: the volume after the mix, `out`, for the looper;
+// 767: insertFx, the Perform FX strip's place between the volume and the limiter).
 
 (() => {
   "use strict";
   const XFADE = 0.06; // seconds
 
-  let ctx = null, analyser = null, master = null, out = null;
+  let ctx = null, analyser = null, master = null, out = null, limiter = null;
   let liveOutNode = null;
   let current = null;            // {src, gain}
   // the loop's playback gain: preview-ready's `gain` (dB) — a saved loop of
@@ -92,7 +93,7 @@
     analyser.fftSize = 2048;
     // Brick-wall limiter: loop (0.89 peak) + pad one-shots (0.95) + live
     // keys sum past 1.0 and hard-clip at the output as drum "static".
-    const limiter = new DynamicsCompressorNode(ctx, { threshold: -1, knee: 0, ratio: 20, attack: 0.001, release: 0.05 });
+    limiter = new DynamicsCompressorNode(ctx, { threshold: -1, knee: 0, ratio: 20, attack: 0.001, release: 0.05 });
     // master: the page's mix at unity (what a take with the beat and the
     // looper record); out: the volume after it, where the looper's own loops
     // come in — so a loop never records itself
@@ -1116,6 +1117,8 @@
     getCtx: () => ctx,
     getMaster: () => master,
     getOut: () => out, // after the mix: the volume, the limiter (looper.js plays its loops here)
+    // pfx.js, the Perform FX strip: between the volume and the limiter, after the looper records
+    insertFx: (a, b) => { out.disconnect(limiter); out.connect(a); b.connect(limiter); },
     getAnalyser: () => analyser, // motion.js draws the scope/spectrum from it
     lastBuffer: () => restBuffer,
     lastBufferUrl: () => restBufUrl, // motion.js reuses the decoded loop instead of refetching it

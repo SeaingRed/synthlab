@@ -249,8 +249,11 @@ def test_every_island_states_a_budget_and_keeps_it():
     # lit) — keyrec.js, the take, sat at its budget and owns one take, not
     # twelve players — and looprec-worklet.js, its recorder in the
     # AudioWorklet scope (raw samples between two frames: MediaRecorder is
-    # half a second late to stop) — 91
-    assert len(islands) == 91, [p.name for p in islands]
+    # half a second late to stop) — 91;
+    # pfx.js is the Synths page's Perform FX strip (six hold pads on the
+    # whole output, after the volume): looper.js sat at its budget and owns
+    # the loops, not what bends them — 92
+    assert len(islands) == 92, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -299,7 +302,7 @@ def test_island_served_and_within_budget(tmp_path):
     # crossfade, log sliders, dock filter, curve scroll).
     # 580 -> 625 (performance FX): loopFx over the sounding buffer — rate
     # ramps, loop-window stutter/freeze, reversed-buffer swap.
-    assert len(lines) <= 766, f"audio.js is {len(lines)} code lines (budget 766)"
+    assert len(lines) <= 767, f"audio.js is {len(lines)} code lines (budget 767)"
 
 
 def test_xy_pad_reaches_sounding_voices():
@@ -401,6 +404,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/pedalres.js",
         "/static/pen.js",
         "/static/perform.js",
+        "/static/pfx.js",
         "/static/piano.js",
         "/static/roll.js",
         "/static/rowsounds.js",

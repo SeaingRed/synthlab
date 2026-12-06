@@ -7706,3 +7706,9 @@ html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
 .looper-pad [data-looper="play"] { grid-area: play; justify-self: stretch; }
 .looper-pad [data-looper="clear"] { grid-area: clear; }
 .looper-pad .led[data-on="clip"] { --led: var(--danger); }
+
+/* the Perform FX strip (fragments/pfx.html, pfx.js): six hold pads; one
+   sounding is lit, one latched stays pressed */
+.pfx-pads { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s1); }
+.pfx-pad { min-height: 3em; white-space: normal; touch-action: none; user-select: none; }
+.pfx-pad[data-on] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }

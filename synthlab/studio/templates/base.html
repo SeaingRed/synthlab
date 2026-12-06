@@ -42,6 +42,7 @@
      playing", the cue under each ▶, Space and Shift+Space #}
   {#- the looper before the transport: its Space, while lit, comes first -#}
   <script src="{{ asset('/static/looper.js') }}" defer></script>
+  <script src="{{ asset('/static/pfx.js') }}" defer></script>
   <script src="{{ asset('/static/transport.js') }}" defer></script>
   {# GSAP, served from static/ (CSP is script-src 'self' 'wasm-unsafe-eval'), then the motion
      island that drives the scope/spectrum/meter and the UI motion. The repository does not
