@@ -56,8 +56,8 @@
 // The convolution (a clip's IR, effects.convolve_ir: GET /fx/ir.wav?kind=clip)
 // is the same node; no IR here comes as mix 0 and no URL: the dry pass.
 // 206 -> 207: the pedal resonance synced on every stack (pedalres.js).
-// Budget: <= 210 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set;
-// 210: that set handed over whole, never kept twice)
+// Budget: <= 212 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set;
+// 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
   "use strict";
@@ -314,12 +314,15 @@
   // the first one never reached the key bus again. A failed start is not
   // kept, so the next key tries again.
   let starting = null;
+  // A worklet module's revved URL (base.html's `worklets` meta): a bare one could run a stale cached copy
+  let revs = null; // read at the first start: livefx.js also loads in node (the parity harnesses)
+  S.worklet = (n) => `/static/${n}?v=${(revs ??= Object.fromEntries((document.querySelector('meta[name="worklets"]')?.content ?? "").split(" ").filter(Boolean).map((x) => x.split("="))))[n] ?? ""}`;
   const start = (p) => (starting ??= (async () => {
     ctx = S.getCtx();
-    await Promise.all([ctx.audioWorklet.addModule("/static/voice-worklet.js"), ctx.audioWorklet.addModule("/static/sampler-worklet.js"), ctx.audioWorklet.addModule("/static/grain-worklet.js"),
-      ctx.audioWorklet.addModule("/static/fx-worklet.js"), ctx.audioWorklet.addModule("/static/eq-worklet.js"),
-      ctx.audioWorklet.addModule("/static/vox-worklet.js"), ctx.audioWorklet.addModule("/static/fx2-worklet.js"), ctx.audioWorklet.addModule("/static/fx3-worklet.js"),
-      ctx.audioWorklet.addModule("/static/band-worklet.js"), loadTables(p?.tables), loadWasm()]);
+    await Promise.all([ctx.audioWorklet.addModule(S.worklet("voice-worklet.js")), ctx.audioWorklet.addModule(S.worklet("sampler-worklet.js")), ctx.audioWorklet.addModule(S.worklet("grain-worklet.js")),
+      ctx.audioWorklet.addModule(S.worklet("fx-worklet.js")), ctx.audioWorklet.addModule(S.worklet("eq-worklet.js")),
+      ctx.audioWorklet.addModule(S.worklet("vox-worklet.js")), ctx.audioWorklet.addModule(S.worklet("fx2-worklet.js")), ctx.audioWorklet.addModule(S.worklet("fx3-worklet.js")),
+      ctx.audioWorklet.addModule(S.worklet("band-worklet.js")), loadTables(p?.tables), loadWasm()]);
     masterIn ??= ctx.createGain();
     setStack(p);
     return { port: { postMessage: post } };

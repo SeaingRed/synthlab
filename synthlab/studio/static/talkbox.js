@@ -80,7 +80,7 @@
         stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       } catch { return toast("The talkbox needs the microphone: allow it for this page.", "error"); }
       try {
-        loaded ??= c.audioWorklet.addModule("/static/talk-worklet.js");
+        loaded ??= c.audioWorklet.addModule(window.synthlab.worklet("talk-worklet.js"));
         await loaded;
       } catch (err) { stream.getTracks().forEach((t) => t.stop()); return toast(`The talkbox did not load: ${err?.message || err}`, "error"); }
       if (me.cancelled) return stream.getTracks().forEach((t) => t.stop()); // clicked off while asking
