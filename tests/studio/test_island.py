@@ -589,7 +589,7 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     assert len(_code_lines(sampler_js)) <= 87
     exports = "globalThis.synthlabSampler = { set, read, pick, ups, mixUp }"
     assert exports in sampler_js.read_text(encoding="utf-8")
-    assert 'addModule("/static/sampler-worklet.js")' in LIVEFX.read_text(
+    assert 'addModule(S.worklet("sampler-worklet.js"))' in LIVEFX.read_text(
         encoding="utf-8"
     )
     # formant mode's grain train: a third module in the voice's scope
@@ -602,12 +602,14 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
         encoding="utf-8"
     )
     assert "globalThis.synthlabGrains" in sampler_js.read_text(encoding="utf-8")
-    assert 'addModule("/static/grain-worklet.js")' in LIVEFX.read_text(encoding="utf-8")
+    assert 'addModule(S.worklet("grain-worklet.js"))' in LIVEFX.read_text(
+        encoding="utf-8"
+    )
     # the module is fetched and compiled by livefx.js, never a script tag
     assert "voice-dsp" not in client.get("/").text
     assert "registerProcessor" in WORKLET.read_text(encoding="utf-8")
     html = client.get("/").text
-    assert "voice-worklet" not in html  # loaded via addModule, never a script tag
+    assert not re.search(r"<script[^>]*-worklet", html)  # addModule, never a script tag
     # loaded by the key engine's graph (livefx.js), which piano.js starts
     assert "audioWorklet" in LIVEFX.read_text(encoding="utf-8")
     assert "window.synthlab.live.start(" in PIANO.read_text(encoding="utf-8")

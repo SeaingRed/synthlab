@@ -664,7 +664,7 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
     fx3 = FXW.with_name("fx3-worklet.js").read_text(encoding="utf-8")
     own = fx3.split("const kinds = new Set([", 1)[1].split("]);", 1)[0]
     assert set(re.findall(r'"(\w+)"', own)) == {"reverse", "freeze", "hall"}
-    assert 'addModule("/static/fx3-worklet.js")' in js
+    assert 'addModule(S.worklet("fx3-worklet.js"))' in js
 
 
 def test_every_unit_is_classified_and_the_live_ones_have_a_case():
@@ -851,7 +851,7 @@ def test_an_eq_in_the_rack_keeps_the_keys_live(tmp_path):
         }
     ]
     assert client.get("/static/eq-worklet.js").status_code == 200
-    assert 'addModule("/static/eq-worklet.js")' in LIVEFX.read_text(encoding="utf-8")
+    assert 'addModule(S.worklet("eq-worklet.js"))' in LIVEFX.read_text(encoding="utf-8")
 
 
 def test_reverb_is_dry_plus_the_served_room(tmp_path):
@@ -956,7 +956,9 @@ def test_the_spring_is_dry_plus_the_served_spring(tmp_path):
     np.testing.assert_allclose(served, fx.spring_ir(1.5, 0.4, 0.8, sr=48000), atol=1e-7)
     assert client.get("/fx/ir.wav?kind=spring&drip=2").status_code == 422
     assert 'u.kind === "spring"' in LIVEFX.read_text(encoding="utf-8")
-    assert 'addModule("/static/fx2-worklet.js")' in LIVEFX.read_text(encoding="utf-8")
+    assert 'addModule(S.worklet("fx2-worklet.js"))' in LIVEFX.read_text(
+        encoding="utf-8"
+    )
 
 
 @node

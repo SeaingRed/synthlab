@@ -152,7 +152,7 @@
   // ---- recording -------------------------------------------------------------
   async function wire(c) {
     if (nodeCtx !== c) {
-      await c.audioWorklet.addModule("/static/looprec-worklet.js");
+      await c.audioWorklet.addModule(window.synthlab.worklet("looprec-worklet.js"));
       node = new AudioWorkletNode(c, "loop-rec", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: "explicit" });
       node.connect(c.destination); node.port.onmessage = heard; nodeCtx = c; from = null;
     }

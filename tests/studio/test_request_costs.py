@@ -58,6 +58,27 @@ def test_revved_static_urls_are_immutable(tmp_path):
     assert client.get(f"/static/nope.js?v={rev}").status_code == 404
 
 
+def test_worklet_modules_load_by_their_own_rev(tmp_path):
+    """`audioWorklet.addModule` takes each module's revved URL (the page's
+    `worklets` meta, `synthlab.worklet(name)`): a bare URL ran a copy the
+    browser had cached before the no-cache header beside a new
+    voice-worklet.js ("synthlabSampler.ups is not a function")."""
+    import re
+
+    client = make_client(tmp_path)
+    hashes = client.app.state.svc.templates.env.globals["static_hashes"]
+    page = client.get("/").text
+    meta = re.search(r'<meta name="worklets" content="([^"]*)"', page)
+    assert meta, "no worklets meta"
+    got = dict(x.split("=") for x in meta.group(1).split())
+    want = {n: h for n, h in hashes.items() if n.endswith("-worklet.js")}
+    assert got == want and "sampler-worklet.js" in got
+    static = Path(__file__).parents[2] / "synthlab" / "studio" / "static"
+    for f in static.glob("*.js"):
+        bare = re.findall(r'addModule\(\s*"/static/', f.read_text(encoding="utf-8"))
+        assert not bare, f"{f.name} loads a worklet module by its bare URL"
+
+
 def test_a_slider_post_builds_no_page_context(tmp_path, monkeypatch):
     """A patch post's regions (the reset menu, "edited", the chain bar, the
     drawings) render from their lean contexts: a whole `page_context` (both
