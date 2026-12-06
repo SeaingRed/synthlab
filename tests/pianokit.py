@@ -30,12 +30,22 @@ def hz(key: float) -> float:
     return 440.0 * 2 ** ((key - 69) / 12)
 
 
-def make_piano(root: Path) -> Path:
+# every key: A0 sampled up to B3, C4 from there (a phrase anywhere sounds)
+WIDE = """<region> lokey=0 hikey=59 pitch_keycenter=21 sample=A0$VEL.$EXT
+<region> lokey=60 hikey=127 pitch_keycenter=60 sample=C4$VEL.$EXT
+"""
+
+
+def make_piano(root: Path, wide: bool = False) -> Path:
+    """The stand-in piano under `root`; `wide`: its two notes span every
+    key, so a phrase in any register sounds."""
     import soundfile as sf
 
     (root / "Data").mkdir(parents=True)
     (root / "Samples").mkdir()
-    (root / "Data" / "region.txt").write_text(REGION, encoding="utf-8")
+    (root / "Data" / "region.txt").write_text(
+        WIDE if wide else REGION, encoding="utf-8"
+    )
     (root / "Data" / "notes.txt").write_text(NOTES, encoding="utf-8")
     sr = 48000
     for name, key in (("A0", 21), ("C4", 60)):

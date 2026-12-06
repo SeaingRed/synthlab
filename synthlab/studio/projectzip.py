@@ -138,6 +138,32 @@ def uses_kit(payload) -> bool:
     return False
 
 
+def uses_piano(payload) -> bool:
+    """Does any sound in a persisted payload play a sampled instrument (a
+    `sampler_instrument` set: the grand piano)?"""
+    stack = [payload]
+    while stack:
+        node = stack.pop()
+        items = node.items() if isinstance(node, dict) else enumerate(node)
+        for key, value in items:
+            if key == "sampler_instrument" and value:
+                return True
+            if isinstance(value, (dict, list)):
+                stack.append(value)
+    return False
+
+
+def piano_notes() -> str:
+    """NOTES.txt's part for a project that plays the grand piano."""
+    from ..kits.piano import CREDIT, CREDIT_URL
+
+    return (
+        "This project plays the grand piano:\n"
+        f"  {CREDIT}\n  {CREDIT_URL}\n"
+        "The piano is not in this bundle: download it on the sampler panel.\n"
+    )
+
+
 def kit_notes() -> str:
     """NOTES.txt for a project that plays the acoustic kit."""
     from .kitjobs import CREDIT, CREDIT_URL
@@ -161,8 +187,11 @@ def build(payload: dict, data_dir: Path) -> bytes:
     clips = clip_dir(data_dir)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         zip_write(z, PROJECT, project_text(payload))
-        if uses_kit(payload):
-            zip_write(z, NOTES, kit_notes())
+        notes = (kit_notes() if uses_kit(payload) else "") + (
+            piano_notes() if uses_piano(payload) else ""
+        )
+        if notes:
+            zip_write(z, NOTES, notes)
         # audio is stored, not deflated: 16-bit PCM barely compresses (the
         # stems export measured deflating it as half its time)
         for sid in sorted(sample_refs(payload)):

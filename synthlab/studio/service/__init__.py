@@ -71,6 +71,7 @@ from fastapi.templating import Jinja2Templates
 
 from ...core import SR
 from ...explore import SpaceStore
+from ...kits import fetch, piano
 from ...params import PARAMS, denorm, norm
 from ...sequencer import midi, name_of
 from ...synth import Patch
@@ -274,6 +275,8 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "lab": ("contexts",),
     # the Kit page's download of the acoustic kit (`kit_context`)
     "kits": ("contexts",),
+    # the grand piano's download (`piano_context`)
+    "pianos": ("contexts",),
     "data_dir": ("contexts",),
     # the agent drawer's session, drawn by `page_context`
     "agent": ("page",),
@@ -345,5 +348,7 @@ class StudioService(
         self.lab = LabJobs(self.data_dir, self.events)
         # the acoustic kit's download (one at a time, its own thread)
         self.kits = KitJobs(self.events)
+        # the grand piano's download (the same job over `fetch.PIANO`)
+        self.pianos = KitJobs(self.events, fetch.PIANO, lambda: piano.forget())
         # the clip hub's undo steps (an Apply, an Update of a clip): runtime
         self.hub = HubSession()

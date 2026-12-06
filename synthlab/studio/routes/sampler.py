@@ -24,6 +24,7 @@ import wave
 from dataclasses import replace
 
 from fastapi import Request, Response
+from fastapi.responses import HTMLResponse
 
 from ... import params, sampler, sfz
 from ...audio import read_pcm16
@@ -43,6 +44,7 @@ from ..routing import (
     render_outside_lock,
     studio_router,
 )
+from ..service import StudioService
 from ..state import StudioState
 from ..words import plural
 from .macros import param_rows_oob
@@ -137,6 +139,51 @@ def sampler_piano(instrument: str) -> Response:
         piano.live_bytes(instrument),
         media_type="application/octet-stream",
         headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
+def _piano_card(svc: StudioService, **extra) -> str:
+    """The piano card's HTML (in place, not out of band)."""
+    tpl = svc.templates.get_template("fragments/piano_card.html")
+    return tpl.render(piano=svc.piano_context(**extra))
+
+
+@router.post("/fragment/piano/download")
+@render_outside_lock
+def fragment_piano_download(request: Request, svc: Svc) -> Response | OutsideLock:
+    """Fetch the grand piano (`StudioService.pianos`: one at a time, its
+    own thread, every file checked against its pinned SHA-256). Asking
+    whether it is here stats each of its files, so the answer — the card,
+    polling the job — is drawn with the studio lock released: it reads the
+    job and the disk, never the session."""
+
+    def run() -> Response:
+        if svc.pianos.start() == "busy":
+            return svc.toast("The piano is already downloading.")
+        here = svc.pianos.state() is None
+        return HTMLResponse(_piano_card(svc, just_ready=here))
+
+    return OutsideLock(run)
+
+
+@router.post("/fragment/piano/cancel")
+def fragment_piano_cancel(request: Request, svc: Svc) -> Response:
+    """Stop the piano's download: the files that landed stay (the next
+    Download carries on); the card keeps polling until the job has ended."""
+    svc.pianos.cancel()
+    return HTMLResponse(_piano_card(svc))
+
+
+@router.get("/fragment/piano/job")
+@lock_free
+def fragment_piano_job(request: Request) -> Response:
+    """The piano card, polled once a second while the download runs. The
+    answer that finds the job ended with the piano here (`watch=1`) asks
+    the page for its sound again: /patch.json then names the live set."""
+    svc: StudioService = request.app.state.svc
+    ended = request.query_params.get("watch") == "1" and not svc.pianos.busy()
+    return HTMLResponse(
+        _piano_card(svc, just_ready=ended and not svc.pianos.last_error())
     )
 
 

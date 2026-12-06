@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .. import percussion
+from ..kits.fetch import KitError
 from ..params import taper
 from . import (
     beatgen,
@@ -296,6 +297,13 @@ def create_app(
         `still_playing`, or extra headers/composition (the curve editor)
         catch RenderError themselves and call `toast()` directly instead of
         relying on this handler."""
+        return svc.toast(str(exc), still_playing=True)
+
+    @app.exception_handler(KitError)
+    def kit_error_toast(request: Request, exc: KitError) -> HTMLResponse:
+        """A render that needs a downloaded instrument that is not here
+        (the grand piano: `kits.piano.require`) refuses rather than render
+        silence under a key; the page says why, as for a RenderError."""
         return svc.toast(str(exc), still_playing=True)
 
     for router in ROUTERS:

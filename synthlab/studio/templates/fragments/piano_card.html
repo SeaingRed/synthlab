@@ -1,0 +1,37 @@
+{# synthlab/studio/templates/fragments/piano_card.html
+   The sampler panel's card for a sampled instrument (the grand piano:
+   `kits.piano`, `StudioService.piano_context`), standing where one
+   sample's waveform, pitch and chops would. While the piano is not on this
+   machine a render that needs it refuses (a toast) and the keys stay
+   silent: the card offers the download (`KitJobs` over `fetch.PIANO`).
+   While it downloads the card polls itself (`GET /fragment/piano/job`),
+   and the answer that finds it landed asks the page for its sound again,
+   so /patch.json names the live set. #}
+<section id="piano-card" class="piano-card" role="group" aria-label="{{ piano.label }}"
+         {% if piano.job %}hx-get="/fragment/piano/job?watch=1" hx-trigger="every 1s" hx-swap="outerMorph"{% endif %}>
+  <p class="sampler-meta"><strong>{{ piano.label }}</strong> · a concert grand, 30 notes in 16 velocity layers</p>
+  {%- if piano.job %}
+  <span class="led" data-on="armed" aria-hidden="true"></span>
+  <progress value="{{ piano.job.done }}" max="{{ piano.job.total }}" aria-label="the piano's download"></progress>
+  <span class="kit-job" role="status" aria-live="polite">{{ piano.job.label }} — {{ piano.job.done }}/{{ piano.job.total }} MB</span>
+  <button type="button" class="btn btn-s" hx-post="/fragment/piano/cancel" hx-target="#piano-card" hx-swap="outerMorph"
+          data-cmd="Cancel the piano's download" data-cmd-group="Sampler"
+          title="stop the download: what has landed stays, and the next Download carries on from there">cancel</button>
+  {%- elif not piano.ready %}
+  <span class="kit-missing">{{ "Finish downloading" if piano.partial else "Download" }} the piano ({{ piano.size }}{{ " left" if piano.partial }})</span>
+  <button type="button" class="btn btn-s btn-primary" hx-post="/fragment/piano/download" hx-target="#piano-card" hx-swap="outerMorph"
+          data-cmd="Download the grand piano" data-cmd-group="Sampler"
+          title="fetch {{ piano.label }} ({{ piano.size }}, CC-BY 3.0) into this machine's kit folder — once; every file is checked against its pinned SHA-256">Download</button>
+  <span class="kit-note" title="a render that needs the piano says so instead of playing silence">silent until it lands</span>
+  {%- if piano.error %}
+  <span class="kit-error" role="alert">{{ piano.error }}</span>
+  {%- endif %}
+  {%- else %}
+  <span class="kit-note">Here: 16 velocity layers in the loop and the song, 6 on the live keys</span>
+  {%- endif %}
+  <p class="kit-credit"><a href="{{ piano.credit_url }}" target="_blank" rel="noopener noreferrer">{{ piano.credit }}</a></p>
+  {%- if piano.just_ready %}
+  {#- the piano landed: this page's sound again, now with the piano -#}
+  <i hidden hx-post="/fragment/preview" hx-vals='{"view": "editor"}' hx-trigger="load" hx-swap="none"></i>
+  {%- endif %}
+</section>

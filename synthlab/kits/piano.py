@@ -48,6 +48,9 @@ from synthlab.kits import fetch
 from synthlab.kits.play import SampleCache
 
 INSTRUMENTS = {"salamander": fetch.PIANO}
+# what a project playing the piano credits (its NOTES.txt) and the card shows
+CREDIT = "Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0"
+CREDIT_URL = "https://github.com/sfzinstruments/SalamanderGrandPiano"
 PREFIX = "piano/"
 LEAD = 0.002  # s kept before the hammer
 _NAME = re.compile(r"[A-G]#?\d+v\d+(@live)?")
