@@ -116,8 +116,8 @@ class RevvedStaticFiles(StaticFiles):
     `immutable` — a page load revalidates nothing, and editing one file
     re-downloads that file alone (one rev for the whole folder, the newest
     mtime's, sent all ~82 again after any edit). Any other URL (no `v`, a
-    stale one, the worklet module) keeps the default ETag/Last-Modified
-    revalidation."""
+    stale one, the worklet module) is `no-cache`: revalidated by its
+    ETag / Last-Modified on every use."""
 
     def __init__(self, *args, hashes: dict[str, str], **kwargs):
         super().__init__(*args, **kwargs)
@@ -129,6 +129,11 @@ class RevvedStaticFiles(StaticFiles):
         own = self.hashes.get(path.replace("\\", "/"))
         if response.status_code in (200, 304) and own and query.get("v") == [own]:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif response.status_code in (200, 304):
+            # revalidate every time: with no Cache-Control a browser caches
+            # by heuristic and skips it — an unrevved worklet module ran
+            # stale beside a new livefx.js after an update
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
 

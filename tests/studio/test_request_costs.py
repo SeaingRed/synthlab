@@ -51,6 +51,10 @@ def test_revved_static_urls_are_immutable(tmp_path):
         r = client.get(url)
         assert r.status_code == 200 and "etag" in r.headers
         assert "immutable" not in r.headers.get("cache-control", "")
+        # ... and revalidate every time: without a Cache-Control the browser
+        # caches heuristically and skips it, so an unrevved worklet module
+        # (`audioWorklet.addModule`) ran stale beside a new livefx.js
+        assert r.headers.get("cache-control") == "no-cache"
     assert client.get(f"/static/nope.js?v={rev}").status_code == 404
 
 
