@@ -4,14 +4,19 @@
    A card's name loads it into the layer being edited; with more than one
    sound in the stack, or a card with layers of its own (`data-layered`),
    it first asks what it replaces — this layer / the whole sound / add as
-   a layer (soundmenu.js; the default focused is what it always did). #}
+   a layer (soundmenu.js; the default focused is what it always did).
+   A card with a `kind` (the Core shelf's: a recipe, a factory sound or an
+   instrument side by side) loads and auditions from its own source. #}
+{% set KIND_ROUTE = {"recipes": "recipe", "factory": "factory", "instrument": "instrument", "library": "library"} %}
 {% macro shelf(title, sounds, source, route, family="") %}
   {% if sounds %}
   <section class="dock-shelf">
   <h3 class="lib-section caps">{{ title }} <small>{{ sounds | length }}</small></h3>
   <ul class="sound-cards">
     {% for p in sounds %}
-    {% set pop_id = "sc-pop-" ~ route ~ "-" ~ (family | lower | replace(" ", "-")) ~ "-" ~ loop.index %}
+    {% set source = p.kind or source %}
+    {% set route = KIND_ROUTE[p.kind] if p.kind else route %}
+    {% set pop_id = "sc-pop-" ~ (title | lower | replace(" ", "-") | replace("·", "")) ~ "-" ~ loop.index %}
     <li>
       <article class="sound-card factory" data-ctx="{{ p.name }}" data-ctx-pop="{{ pop_id }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
                 data-tags="{{ ((p.tags | list) + ([family] if family and family not in p.tags else [])) | join(' ') }}"
@@ -102,13 +107,19 @@
     {% endfor %}
   </ul>
   </section>
-  {# Every sound there is, without leaving Synths: the factory set, the
-     genre recipes (whole Sounds: their FX, curves and layers come too) and
-     the Library's families, dark to bright. While a song track's sound is
+  {# Every sound there is, without leaving Synths
+     (tests/studio/test_sound_dock.py holds it to the one sound menu): the
+     factory set, the genre recipes (whole Sounds: their FX, curves and
+     layers come too), the Core shelf by category (its recipes, the factory
+     sounds it lists and the sampled grands) and the Library's families,
+     dark to bright. While a song track's sound is
      being edited a load here lands in that track — going to the Library
      page ends the edit and loads into the loop instead. #}
   {{ shelf("Factory", factory, "factory", "factory") }}
   {{ shelf("Recipes", recipes | default([]), "recipes", "recipe") }}
+  {% for cat, cards in core | default([]) %}
+  {{ shelf("Core · " ~ cat, cards, "recipes", "recipe", cat) }}
+  {% endfor %}
   {% for family, members in library | default([]) %}
   {{ shelf(family, members, "library", "library", family) }}
   {% endfor %}
