@@ -24,13 +24,13 @@
 // modulation on the processor's own sample count, as the engine's on a
 // buffer's. tests/studio/test_live_fx.py runs this under node against
 // effects.py.
-// Budget: <= 218 code lines.
+// Budget: <= 240 code lines.
 
 (() => {
   const TAU = 2 * Math.PI;
   const kinds = new Set(["autofilter", "tremolo", "tape", "pingpong", "formant_shift", "freqshift", "exciter", "vocoder_fx",
     "ott", "limiter", "transient", // the dynamics
-    "mbdrive"]); // the multiband drive: the OTT's bands, the drive's shapes
+    "mbdrive", "resonator"]); // the multiband drive & modal resonator
   const F = () => globalThis.synthlabFx; // fx-worklet.js's Hist, rbj, biq, wander
   const pole = (t, sr) => Math.exp(-1 / (t * sr));
   // effects._envelope_follower, one sample: the larger of a fast and a slow one-pole on |x|
@@ -98,7 +98,18 @@
       Object.assign(s, keep ? { d, b: o.b, i: o.i } : { d, b: [0, 1, 2].map(() => new Float64Array(d)), i: 0 });
       s.f = [0, 1].map((c) => [F().rbj("highpass", u.lowcut, 0.707, sr), F().rbj("lowpass", u.highcut, 0.707, sr)]
         .map((f, j) => Object.assign(f, o.f ? { z1: o.f[c][j].z1, z2: o.f[c][j].z2 } : {})));
+      s.ins = F().fbInit(u, o.ins, 2, sr);
       s.tail = d * (Math.ceil(Math.log(1e-6 / 4) / Math.log(fb)) + 3) + 2048;
+    } else if (k === "resonator") {
+      const f0 = 440 * 2 ** ((u.note - 69) / 12), q = 6 + 70 * Math.min(1, Math.max(0, u.decay));
+      const br = Math.min(1, Math.max(0, u.brightness));
+      s.b = u.ratios.map((r, j) => {
+        const fc = f0 * r;
+        if (fc >= 0.48 * sr || fc <= 20) return null;
+        const g = Math.pow(0.35 + 0.65 * br, j) / Math.sqrt(q);
+        return { g, l: bp(fc, q, sr, o.b?.[j]?.l), r: bp(fc, q, sr, o.b?.[j]?.r) };
+      }).filter(Boolean);
+      s.tail = Math.ceil(q * 2048);
     } else if (k === "formant_shift") { // the bank (fixed: its followers and the bells' states kept), the bells' gains anew
       Object.assign(s, { b: o.b || u.centres.map((f) => ({ e: [bp(f, u.q, sr), bp(f, u.q, sr)], f: follower(...u.follow, sr) })),
         z: o.z || new Float64Array(4 * u.centres.length), E: o.E || new Float64Array(u.centres.length), c: null, tail: 16384 });
@@ -164,8 +175,9 @@
         if (s.pk) { a = biq(s.pk[0], a); b = biq(s.pk[1], b); }
         a = biq(s.lo[0], biq(s.top[0], a)); b = biq(s.lo[1], biq(s.top[1], b));
       } else if (k === "pingpong") { // effects._pingpong: the sum onto the left line, left -> right -> left
-        const j = s.i, [xb, lb, rb] = s.b, fb = u.feedback, near = (1 + u.width) / 2, far = (1 - u.width) / 2;
-        const l = biq(s.f[0][1], biq(s.f[0][0], xb[j] + fb * rb[j])), r = biq(s.f[1][1], biq(s.f[1][0], fb * lb[j]));
+        const j = s.i, [xb, lb, rb] = s.b, fb = u.feedback, near = (1 + u.width) / 2, far = (1 - u.width) / 2, ins = s.ins;
+        const rFb = ins ? F().fbStep(ins, 0, rb[j], n, sr) : rb[j], lFb = ins ? F().fbStep(ins, 1, lb[j], n, sr) : lb[j];
+        const l = biq(s.f[0][1], biq(s.f[0][0], xb[j] + fb * rFb)), r = biq(s.f[1][1], biq(s.f[1][0], fb * lFb));
         xb[j] = (x + y) * 0.5; lb[j] = l; rb[j] = r; s.i = j + 1 === s.d ? 0 : j + 1;
         a = x + (l * near + r * far); b = y + (r * near + l * far);
       } else if (k === "formant_shift" && u.shift !== 0) { // effects._formant_shift: bells in series, each at the envelope at f / r over its own
@@ -243,6 +255,9 @@
         if (u.noise > 0) car += u.noise * tick(n, 0);
         s.b.forEach((q, j) => { out += follow(q.f, Math.abs(biq(q.m[1], biq(q.m[0], m)))) * u.tilts[j] * biq(q.c[1], biq(q.c[0], car)); });
         a = b = out;
+      } else if (k === "resonator") {
+        a = 0; b = 0;
+        for (const v of s.b) { a += v.g * biq(v.l, x); b += v.g * biq(v.r, y); }
       }
       L[i] = x * (1 - u.mix) + a * u.mix; R[i] = y * (1 - u.mix) + b * u.mix;
     }

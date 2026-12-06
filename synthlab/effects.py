@@ -433,20 +433,110 @@ def _delay_line_numpy(
     return y
 
 
+DELAY_INSERTS = ("none", "drive", "fold", "bitcrush", "highpass", "freqshift")
+
+
+class _DelayInsert:
+    """Causal per-echo feedback processor for delay, tape_echo, and pingpong."""
+
+    def __init__(self, kind: str, amt: float, channels: int, sr: int):
+        self.kind = kind if kind in DELAY_INSERTS else "none"
+        self.amt = float(np.clip(amt, 0.0, 1.0))
+        self.sr = sr
+        self.hp_b = self.hp_a = self.hp_z = None
+        self.secs = self.zs = self.held = None
+        if self.kind == "highpass":
+            fc = 60.0 * (2.0 ** (6.0 * self.amt))
+            self.hp_b, self.hp_a = biquad_coeffs("highpass", fc, 0.707, sr)
+            self.hp_z = np.zeros((2, channels)) if channels > 1 else np.zeros(2)
+        elif self.kind == "freqshift":
+            self.secs = _hilbert_sections()
+            self.zs = [
+                [np.zeros((2, channels)) if channels > 1 else np.zeros(2) for _ in p]
+                for p in self.secs
+            ]
+            self.held = np.zeros((1, channels)) if channels > 1 else np.zeros(1)
+
+    def step(self, u: np.ndarray, start_n: int) -> np.ndarray:
+        k, a = self.kind, self.amt
+        if k == "none":
+            return u
+        if k == "drive":
+            g = 1.0 + 7.0 * a
+            return np.tanh(u * g) / np.tanh(g)
+        if k == "fold":
+            f = 1.0 + 3.0 * a
+            return np.sin(u * f * np.pi) * 0.8
+        if k == "bitcrush":
+            lv = 2 ** int(round(14.0 - 10.0 * a))
+            return np.round(u * lv) / lv
+        if k == "highpass":
+            out, self.hp_z = _linear_filter(self.hp_b, self.hp_a, u, 0, self.hp_z)
+            return out
+        # freqshift: SSB upper sideband (+5..+120 Hz per echo)
+        shift = 5.0 + 115.0 * a
+        theta = 2 * np.pi * shift * (start_n + np.arange(len(u))) / self.sr
+        cos = np.cos(theta)[:, None] if u.ndim == 2 else np.cos(theta)
+        sin = np.sin(theta)[:, None] if u.ndim == 2 else np.sin(theta)
+        halves = []
+        for c, path in enumerate(self.secs):
+            v = np.ascontiguousarray(u, dtype=np.float64)
+            for idx, (b, aa) in enumerate(path):
+                v, self.zs[c][idx] = _linear_filter(b, aa, v, 0, self.zs[c][idx])
+            halves.append(v)
+        if u.ndim == 2:
+            late = np.vstack([self.held, halves[0]])
+            self.held = late[-1:]
+        else:
+            late = np.concatenate([self.held, halves[0]])
+            self.held = late[-1:]
+        return late[:-1] * cos + halves[1] * sin
+
+
+def _delay_line_insert(
+    x: np.ndarray, time: float, feedback, insert: str, insert_amt: float, sr: int
+) -> np.ndarray:
+    n = len(x)
+    d = n_samples(time, sr)
+    y = x.copy()
+    if d <= 0 or d >= n:
+        return y
+    swept = isinstance(feedback, np.ndarray)
+    ins = _DelayInsert(insert, insert_amt, 1, sr)
+    for i in range(d, n, d):
+        j = min(i + d, n)
+        fb = feedback[i:j] if swept else feedback
+        y[i:j] += fb * ins.step(y[i - d : i - d + (j - i)], i)
+    return y
+
+
 def _delay(
-    x, time=0.375, feedback=0.35, mix=0.3, damping=4000.0, ping_pong=False, sr=SR
+    x,
+    time=0.375,
+    feedback=0.35,
+    mix=0.3,
+    damping=4000.0,
+    ping_pong=False,
+    insert="none",
+    insert_amt=0.5,
+    sr=SR,
 ):
     st = to_stereo(x)
+    line_fn = (
+        _delay_line
+        if insert == "none"
+        else lambda arr, t, fb, s: _delay_line_insert(arr, t, fb, insert, insert_amt, s)
+    )
     if ping_pong:
-        left = _delay_line(st[:, 0], time * 2, feedback, sr)
+        left = line_fn(st[:, 0], time * 2, feedback, sr)
         right_in = np.concatenate([np.zeros(n_samples(time, sr)), st[:, 1]])[: len(x)]
-        right = _delay_line(right_in, time * 2, feedback, sr)
+        right = line_fn(right_in, time * 2, feedback, sr)
         wet = np.column_stack([left, right])
     else:
         wet = np.column_stack(
             [
-                _delay_line(st[:, 0], time, feedback, sr),
-                _delay_line(st[:, 1], time * 1.02, feedback, sr),
+                line_fn(st[:, 0], time, feedback, sr),
+                line_fn(st[:, 1], time * 1.02, feedback, sr),
             ]
         )
     wet = np.column_stack(
@@ -459,7 +549,15 @@ def _delay(
     return out if is_stereo(x) else out.mean(axis=1)
 
 
-def delay(time=0.375, feedback=0.35, mix=0.3, damping=4000.0, ping_pong=False):
+def delay(
+    time=0.375,
+    feedback=0.35,
+    mix=0.3,
+    damping=4000.0,
+    ping_pong=False,
+    insert="none",
+    insert_amt=0.5,
+):
     return partial(
         _delay,
         time=time,
@@ -467,6 +565,8 @@ def delay(time=0.375, feedback=0.35, mix=0.3, damping=4000.0, ping_pong=False):
         mix=mix,
         damping=damping,
         ping_pong=ping_pong,
+        insert=insert,
+        insert_amt=insert_amt,
     )
 
 
@@ -1803,7 +1903,16 @@ def tape_pole(tone: float, sr: int = SR) -> float:
 
 
 def _tape_echo(
-    x, time=0.3, feedback=0.45, wow=0.3, tone=0.5, drive=0.3, mix=0.35, sr=SR
+    x,
+    time=0.3,
+    feedback=0.45,
+    wow=0.3,
+    tone=0.5,
+    drive=0.3,
+    mix=0.35,
+    insert="none",
+    insert_amt=0.5,
+    sr=SR,
 ):
     """A tape echo: the input onto a loop of tape read back `time` s later
     by a head that wavers (`wow`: wow and flutter), and every pass through
@@ -1821,18 +1930,27 @@ def _tape_echo(
     head = tape_head(n, time, wow, sr)
     a = tape_pole(tone, sr)
     g = 1.0 + 4.0 * float(drive)
-    native = kernel("tape_echo")
+    native = kernel("tape_echo") if insert == "none" else None
     if native is not None:
         fb = np.ascontiguousarray(as_array(feedback, n), dtype=np.float64)
         tap = native(np.ascontiguousarray(st, dtype=np.float64), head, fb, a, g)
     else:
-        tap = _tape_echo_taps_numpy(st, head, feedback, a, g)
+        tap = _tape_echo_taps_numpy(st, head, feedback, a, g, insert, insert_amt, sr)
     wet = st + tap
     res = st * (1 - mix) + wet * mix
     return res if is_stereo(x) else res.mean(axis=1)
 
 
-def _tape_echo_taps_numpy(st, head, feedback, a: float, g: float) -> np.ndarray:
+def _tape_echo_taps_numpy(
+    st,
+    head,
+    feedback,
+    a: float,
+    g: float,
+    insert: str = "none",
+    insert_amt: float = 0.5,
+    sr: int = SR,
+) -> np.ndarray:
     """The tape echo's taps (what the head reads, filtered and saturated),
     a block shorter than the shortest delay at a time: the native
     `tape_echo` is this a sample at a time."""
@@ -1845,6 +1963,7 @@ def _tape_echo_taps_numpy(st, head, feedback, a: float, g: float) -> np.ndarray:
     tape = np.zeros((n + 1, 2))  # the last row: silence, read before the start
     tap = np.zeros((n, 2))
     held = np.zeros(2)
+    ins = _DelayInsert(insert, insert_amt, 2, sr) if insert != "none" else None
     for i in range(0, n, step):
         j = min(i + step, n)
         at = lo[i:j]
@@ -1854,11 +1973,21 @@ def _tape_echo_taps_numpy(st, head, feedback, a: float, g: float) -> np.ndarray:
         y = _lfilter([1.0 - a], [1.0, -a], r, zi=(a * held)[None, :])
         held = y[-1]
         tap[i:j] = np.tanh(y * g) / g
-        tape[i:j] = st[i:j] + fb[i:j] * tap[i:j]
+        fb_sig = ins.step(tap[i:j], i) if ins is not None else tap[i:j]
+        tape[i:j] = st[i:j] + fb[i:j] * fb_sig
     return tap
 
 
-def tape_echo(time=0.3, feedback=0.45, wow=0.3, tone=0.5, drive=0.3, mix=0.35):
+def tape_echo(
+    time=0.3,
+    feedback=0.45,
+    wow=0.3,
+    tone=0.5,
+    drive=0.3,
+    mix=0.35,
+    insert="none",
+    insert_amt=0.5,
+):
     return partial(
         _tape_echo,
         time=time,
@@ -1867,6 +1996,8 @@ def tape_echo(time=0.3, feedback=0.45, wow=0.3, tone=0.5, drive=0.3, mix=0.35):
         tone=tone,
         drive=drive,
         mix=mix,
+        insert=insert,
+        insert_amt=insert_amt,
     )
 
 
@@ -2597,6 +2728,8 @@ def _pingpong(
     highcut=6000.0,
     width=1.0,
     mix=0.35,
+    insert="none",
+    insert_amt=0.5,
     sr=SR,
 ):
     """A ping-pong delay: the input (both channels summed) onto the left
@@ -2618,11 +2751,23 @@ def _pingpong(
     lb, la = biquad_coeffs("lowpass", highcut, 0.707, sr)
     z = np.zeros((2, 2, 2))  # [side][high-pass, low-pass] state
     left, right = np.zeros(n), np.zeros(n)
+    ins_l = _DelayInsert(insert, insert_amt, 1, sr) if insert != "none" else None
+    ins_r = _DelayInsert(insert, insert_amt, 1, sr) if insert != "none" else None
     for i in range(d, n, d):
         j = min(i + d, n)
+        r_fb = (
+            ins_l.step(right[i - d : j - d], i)
+            if ins_l is not None
+            else right[i - d : j - d]
+        )
+        l_fb = (
+            ins_r.step(left[i - d : j - d], i)
+            if ins_r is not None
+            else left[i - d : j - d]
+        )
         ins = (
-            mono[i - d : j - d] + fb[i:j] * right[i - d : j - d],
-            fb[i:j] * left[i - d : j - d],
+            mono[i - d : j - d] + fb[i:j] * r_fb,
+            fb[i:j] * l_fb,
         )
         for side, (u, out) in enumerate(zip(ins, (left, right), strict=True)):
             u, z[side, 0] = _linear_filter(hb, ha, u, -1, z[side, 0])
@@ -2634,7 +2779,14 @@ def _pingpong(
 
 
 def pingpong(
-    time=0.375, feedback=0.45, lowcut=120.0, highcut=6000.0, width=1.0, mix=0.35
+    time=0.375,
+    feedback=0.45,
+    lowcut=120.0,
+    highcut=6000.0,
+    width=1.0,
+    mix=0.35,
+    insert="none",
+    insert_amt=0.5,
 ):
     return partial(
         _pingpong,
@@ -2644,6 +2796,8 @@ def pingpong(
         highcut=highcut,
         width=width,
         mix=mix,
+        insert=insert,
+        insert_amt=insert_amt,
     )
 
 
@@ -3484,4 +3638,77 @@ def _convolve(x, ir="", mix=0.3, predelay=0.0, lowcut=20.0, highcut=20000.0, sr=
 def convolve(ir="", mix=0.3, predelay=0.0, lowcut=20.0, highcut=20000.0):
     return partial(
         _convolve, ir=ir, mix=mix, predelay=predelay, lowcut=lowcut, highcut=highcut
+    )
+
+
+# ----------------------------------------------------------------------------
+# resonator  (6-voice tuned modal bandpass bank)
+# ----------------------------------------------------------------------------
+
+RESONATOR_CHORDS = ("unison", "fifth", "octave", "minor", "major", "inharmonic")
+RESONATOR_RATIOS: dict[str, tuple[float, ...]] = {
+    "unison": (1.0, 1.003, 0.997, 2.0, 1.5, 3.0),
+    "fifth": (1.0, 1.5, 2.0, 3.0, 4.0, 6.0),
+    "octave": (0.5, 1.0, 2.0, 4.0, 8.0, 1.004),
+    "minor": (
+        1.0,
+        2.0 ** (3 / 12),
+        2.0 ** (7 / 12),
+        2.0,
+        2.0 ** (15 / 12),
+        2.0 ** (19 / 12),
+    ),
+    "major": (
+        1.0,
+        2.0 ** (4 / 12),
+        2.0 ** (7 / 12),
+        2.0,
+        2.0 ** (16 / 12),
+        2.0 ** (19 / 12),
+    ),
+    "inharmonic": (1.0, 1.414, 2.13, 2.89, 3.76, 5.11),
+}
+
+
+def _resonator(
+    x,
+    note=60.0,
+    chord="minor",
+    decay=0.5,
+    brightness=0.6,
+    mix=0.5,
+    sr=SR,
+):
+    """6-voice tuned resonator bank: excites a chord of narrow bandpass
+    resonators from any input signal (drums, noise, vocals, synths)."""
+    st = to_stereo(x)
+    n = len(st)
+    if n == 0:
+        return x
+    f0 = 440.0 * (2.0 ** ((float(note) - 69.0) / 12.0))
+    ratios = RESONATOR_RATIOS.get(chord, RESONATOR_RATIOS["minor"])
+    q = 6.0 + 70.0 * float(np.clip(decay, 0.0, 1.0))
+    bright = float(np.clip(brightness, 0.0, 1.0))
+    wet = np.zeros_like(st)
+    src = np.ascontiguousarray(st, dtype=np.float64)
+    for j, r in enumerate(ratios):
+        fc = f0 * r
+        if fc >= 0.48 * sr or fc <= 20.0:
+            continue
+        gain = ((0.35 + 0.65 * bright) ** j) / np.sqrt(q)
+        b, a = biquad_coeffs("bandpass", fc, q, sr)
+        v = _lfilter(b, a, src)
+        wet += gain * v
+    res = st * (1.0 - mix) + wet * mix
+    return res if is_stereo(x) else res.mean(axis=1)
+
+
+def resonator(note=60.0, chord="minor", decay=0.5, brightness=0.6, mix=0.5):
+    return partial(
+        _resonator,
+        note=note,
+        chord=chord,
+        decay=decay,
+        brightness=brightness,
+        mix=mix,
     )

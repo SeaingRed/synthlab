@@ -35,7 +35,7 @@
 // 310 -> 314: a unit's band (band-worklet.js, a fifth module in this scope:
 // its state on the unit, the run round the unit's own, its rest when culled;
 // and the utility's state and run, whose twin is there).
-// Budget: <= 316 code lines (314 -> 316: the deeper classics — a chorus's voices and ensemble, a phaser's stages, a delay's tone).
+// Budget: <= 355 code lines (316 -> 355: delay feedback insert helper).
 
 const TAU = 2 * Math.PI;
 const LOOK = 1 << 15; // history per channel: 0.68 s at 48 kHz (chorus/flanger read ~30 ms back)
@@ -79,7 +79,34 @@ class Hist {
 const wander = (u, t) => u.wander.reduce((w, [hz, ph, amp]) => w + amp * Math.sin(TAU * hz * t + ph), 0) / u.wander_norm;
 const panGains = (p) => { const a = (Math.min(1, Math.max(-1, p)) + 1) * Math.PI / 4; return [Math.cos(a) * Math.SQRT2, Math.sin(a) * Math.SQRT2]; }; // effects.pan's law
 const soft = (x, a) => (a > 0 ? Math.tanh(x * a) / Math.tanh(a) : x); // core.soft_clip
-globalThis.synthlabFx = { Hist, rbj, biq, panGains, wander }; // vox- and fx2-worklet.js's: their units run in this scope
+const fbInit = (u, old, ch, sr) => {
+  const k = u.insert || "none", a = Math.min(1, Math.max(0, u.insert_amt ?? 0.5));
+  if (k === "none") return null;
+  const keep = old && old.k === k && old.a === a && old.ch === ch;
+  if (k === "highpass") return { k, a, ch, hp: keep ? old.hp : Array.from({ length: ch }, () => rbj("highpass", 60 * Math.pow(2, 6 * a), 0.707, sr)) };
+  if (k === "freqshift" && u.hilbert) {
+    const sec = keep ? old.sec : Array.from({ length: ch }, () => u.hilbert.map((p) => p.map((v) => ({ b0: v * v, b1: 0, b2: -1, a1: 0, a2: -v * v, z1: 0, z2: 0 }))));
+    return { k, a, ch, sec, held: keep ? old.held : new Float64Array(ch) };
+  }
+  return { k, a, ch };
+};
+const fbStep = (st, c, x, n, sr) => {
+  const { k, a } = st;
+  if (k === "drive") { const g = 1 + 7 * a; return Math.tanh(x * g) / Math.tanh(g); }
+  if (k === "fold") return Math.sin(x * (1 + 3 * a) * Math.PI) * 0.8;
+  if (k === "bitcrush") { const lv = Math.pow(2, Math.round(14 - 10 * a)); return Math.round(x * lv) / lv; }
+  if (k === "highpass") return biq(st.hp[c], x);
+  if (k === "freqshift" && st.sec) {
+    const th = TAU * (5 + 115 * a) * (n / sr);
+    let p = x, q = x;
+    for (const f of st.sec[c][0]) p = biq(f, p);
+    for (const f of st.sec[c][1]) q = biq(f, q);
+    const re = st.held[c]; st.held[c] = p;
+    return re * Math.cos(th) + q * Math.sin(th);
+  }
+  return x;
+};
+globalThis.synthlabFx = { Hist, rbj, biq, panGains, wander, fbInit, fbStep }; // vox- and fx2-worklet.js's: their units run in this scope
 const vox = () => globalThis.synthlabVox; // the pitch shifter and the vocal units (vox-worklet.js)
 const fx2 = () => globalThis.synthlabFx2; // fx2-worklet.js's units
 const band = () => globalThis.synthlabBand; // a unit's band (band-worklet.js)
@@ -115,6 +142,7 @@ class SynthlabFx extends AudioWorkletProcessor {
       Object.assign(s, keep ? { L: old.L, R: old.R, off: old.off } : { L: line(dl), R: line(dr), off: pp ? line(nSamples(u.time, sr)) : null });
       const tone = keep && old.u?.damping === u.damping; // its damping (the echoes' tone): the lowpasses ring on while it stands
       s.fl = tone ? old.fl : rbj("lowpass", u.damping, 0.707, sr); s.fr = tone ? old.fr : rbj("lowpass", u.damping, 0.707, sr);
+      s.ins = fbInit(u, old.ins, 2, sr);
       s.tail = ring(Math.max(dl, dr), u.feedback) + (pp ? nSamples(u.time, sr) : 0) + 1024;
     } else if (u.kind === "comb") {
       const d = Math.max(1, Math.round(sr / Math.max(u.tune, 1e-6)));
@@ -152,6 +180,7 @@ class SynthlabFx extends AudioWorkletProcessor {
     } else if (u.kind === "tape_echo") { // the tape keeps what is on it while it is long enough
       const top = (u.time + u.tape_wow[0] + u.tape_wow[1]) * sr + 4, size = 2 ** Math.ceil(Math.log2(top)), ok = old.tL?.m === size - 1;
       Object.assign(s, { tL: ok ? old.tL : new Hist(size), tR: ok ? old.tR : new Hist(size), zL: old.zL || 0, zR: old.zR || 0 });
+      s.ins = fbInit(u, old.ins, 2, sr);
       s.tail = ring(Math.ceil(top), Math.min(u.feedback, 0.999)) + 1024;
     } else if (u.kind === "telephone") { // two band-passes a channel, their state kept through a drag
       s.f = [0, 1, 2, 3].map((j) => Object.assign(rbj("bandpass", u.centre, u.q, sr), old.f ? { z1: old.f[j].z1, z2: old.f[j].z2 } : {}));
@@ -207,9 +236,15 @@ class SynthlabFx extends AudioWorkletProcessor {
     } else if (k === "width") {
       for (let i = 0; i < N; i++) { const mid = (L[i] + R[i]) * 0.5, side = (L[i] - R[i]) * 0.5 * u.amount; L[i] = mid + side; R[i] = mid - side; }
     } else if (k === "delay") { // effects._delay: wet = the fed-back line (dry included), lowpassed
-      const fb = u.feedback, m = u.mix;
+      const fb = u.feedback, m = u.mix, ins = s.ins;
       for (let i = 0; i < N; i++) {
-        const wl = biq(s.fl, feed(s.L, L[i], fb)), wr = biq(s.fr, feed(s.R, s.off ? plain(s.off, R[i]) : R[i], fb));
+        let wl, wr;
+        if (ins) {
+          const rx = s.off ? plain(s.off, R[i]) : R[i];
+          const yl = L[i] + fb * fbStep(ins, 0, s.L.buf[s.L.i], n0 + i, sr); s.L.buf[s.L.i] = yl; s.L.i = s.L.i + 1 === s.L.d ? 0 : s.L.i + 1;
+          const yr = rx + fb * fbStep(ins, 1, s.R.buf[s.R.i], n0 + i, sr); s.R.buf[s.R.i] = yr; s.R.i = s.R.i + 1 === s.R.d ? 0 : s.R.i + 1;
+          wl = biq(s.fl, yl); wr = biq(s.fr, yr);
+        } else { wl = biq(s.fl, feed(s.L, L[i], fb)); wr = biq(s.fr, feed(s.R, s.off ? plain(s.off, R[i]) : R[i], fb)); }
         L[i] = L[i] * (1 - m) + wl * m; R[i] = R[i] * (1 - m) + wr * m;
       }
     } else if (k === "chorus") this.chorus(s, L, R, N);
@@ -274,8 +309,9 @@ class SynthlabFx extends AudioWorkletProcessor {
     for (let i = 0; i < N; i++) {
       const t = (this.n + i) / sr, d = (u.time + u.wow * (dw * wander(u, t) + fw * Math.sin(TAU * fh * t))) * sr;
       s.zL = (1 - a) * s.tL.at(d - 1) + a * s.zL; s.zR = (1 - a) * s.tR.at(d - 1) + a * s.zR; // the last pushed is n - 1
-      const pl = Math.tanh(s.zL * g) / g, pr = Math.tanh(s.zR * g) / g;
-      s.tL.push(L[i] + u.feedback * pl); s.tR.push(R[i] + u.feedback * pr);
+      const pl = Math.tanh(s.zL * g) / g, pr = Math.tanh(s.zR * g) / g, ins = s.ins;
+      const fl = ins ? fbStep(ins, 0, pl, this.n + i, sr) : pl, fr = ins ? fbStep(ins, 1, pr, this.n + i, sr) : pr;
+      s.tL.push(L[i] + u.feedback * fl); s.tR.push(R[i] + u.feedback * fr);
       L[i] = L[i] * (1 - m) + (L[i] + pl) * m; R[i] = R[i] * (1 - m) + (R[i] + pr) * m;
     }
   }

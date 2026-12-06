@@ -95,6 +95,7 @@ FX_LIVE: dict[str, str] = {
     "limiter": "js",
     "transient": "js",
     "mbdrive": "js",
+    "resonator": "js",
     "utility": "js",
     "convolve": "native",
     "spring": "native",
@@ -448,13 +449,23 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
                 f"/fx/ir.wav?kind=spring&decay={kw['decay']:.6g}"
                 f"&tone={kw['tone']:.6g}&drip={kw['drip']:.6g}"
             )
-        elif u["kind"] in ("doubler", "tape_echo"):  # their wander's sines
-            unit |= {"wander": fx._WANDER, "wander_norm": fx._WANDER_NORM}
-            unit |= (
-                {"adt_wobble": fx.ADT_WOBBLE, "adt_level": fx.ADT_LEVEL}
-                if u["kind"] == "doubler"
-                else {"tape_wow": fx.TAPE_WOW, "tape_tone": fx.TAPE_TONE}
-            )
+        elif u["kind"] in ("delay", "tape_echo", "pingpong"):
+            if kw.get("insert") == "freqshift":
+                unit["hilbert"] = fx.HILBERT_PAIR
+            if u["kind"] == "tape_echo":
+                unit |= {
+                    "wander": fx._WANDER,
+                    "wander_norm": fx._WANDER_NORM,
+                    "tape_wow": fx.TAPE_WOW,
+                    "tape_tone": fx.TAPE_TONE,
+                }
+        elif u["kind"] == "doubler":  # their wander's sines
+            unit |= {
+                "wander": fx._WANDER,
+                "wander_norm": fx._WANDER_NORM,
+                "adt_wobble": fx.ADT_WOBBLE,
+                "adt_level": fx.ADT_LEVEL,
+            }
         elif u["kind"] == "rotary":  # the cabinet's constants
             unit |= {
                 "crossover": fx.ROTARY_CROSSOVER,
@@ -481,6 +492,10 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
             }
         elif u["kind"] == "vgate":
             unit["attack"] = fx.VGATE_ATTACK
+        elif u["kind"] == "resonator":
+            unit["ratios"] = list(
+                fx.RESONATOR_RATIOS.get(kw["chord"], fx.RESONATOR_RATIOS["minor"])
+            )
         elif u["kind"] == "utility":  # bass mono's crossover Q (band-worklet.js)
             unit["xover_q"] = fx.UTILITY_Q
         elif u["kind"] in _FX2:  # the FX2 units' constants (fx2-worklet.js)

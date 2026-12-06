@@ -25,6 +25,7 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from ... import core
 from .. import (
     arppattern,
     beatgen,
@@ -257,6 +258,7 @@ class Page:
             "band_choices": BAND_CHOICES,
             "max_seconds": MAX_TAKE_SECONDS,
             "scales": SCALE_CHOICES,
+            "tunings": list(core.TUNINGS),
             "phrases": PHRASES,
             "audition": s.audition,
             "vs_beat": s.vs_beat,
@@ -275,6 +277,7 @@ class Page:
             "slot_a": s.slot_a,
             "slot_b": s.slot_b,
             "ab_live": s.ab_live,
+            "panel_locks": set(s.panel_locks),
             "layers": s.layers,
             "active_layer": s.active_layer,
             "fx_units": FX_UNITS,

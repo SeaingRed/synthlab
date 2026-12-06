@@ -45,6 +45,7 @@ FX2_UNITS = frozenset(
         "freqshift",
         "exciter",
         "vocoder_fx",
+        "resonator",
     }
 )
 # the dynamics units (the mix's dynamics, fx2-worklet.js too).
@@ -156,8 +157,11 @@ FX_UNITS: dict[str, dict] = {
             # resolved from arr.bpm in build_chain, like pump's beats
             "sync": (0.0, 5.0, 0.0),
             "damping": (1000.0, 16000.0, 4000.0),  # the echoes' tone (a lowpass)
+            "insert": (0.0, 5.0, 0.0),
+            "insert_amt": (0.0, 1.0, 0.5),
         },
-        "added": ("damping",),
+        "choices": {"insert": fx.DELAY_INSERTS},
+        "added": ("damping", "insert", "insert_amt"),
     },
     "reverb": {
         "label": "Reverb",
@@ -348,7 +352,11 @@ FX_UNITS: dict[str, dict] = {
             "drive": (0.0, 1.0, 0.3),
             "mix": (0.0, 1.0, 0.35),
             "sync": (0.0, 5.0, 0.0),
+            "insert": (0.0, 5.0, 0.0),
+            "insert_amt": (0.0, 1.0, 0.5),
         },
+        "choices": {"insert": fx.DELAY_INSERTS},
+        "added": ("insert", "insert_amt"),
     },
     # effects.bandpass twice at `centre`, `width` octaves wide, then driven
     "telephone": {
@@ -512,7 +520,11 @@ FX_UNITS: dict[str, dict] = {
             "highcut": (1000.0, 16000.0, 6000.0),
             "width": (0.0, 1.0, 1.0),
             "mix": (0.0, 1.0, 0.35),
+            "insert": (0.0, 5.0, 0.0),
+            "insert_amt": (0.0, 1.0, 0.5),
         },
+        "choices": {"insert": fx.DELAY_INSERTS},
+        "added": ("insert", "insert_amt"),
     },
     # a spring tank: dispersive (every echo a chirp — `drip`), dark (`tone`)
     "spring": {
@@ -650,6 +662,18 @@ FX_UNITS: dict[str, dict] = {
             "highcut": (1000.0, 20000.0, 20000.0),
         },
         "ir": "",
+    },
+    "resonator": {
+        "label": "Resonator",
+        "params": {
+            "note": (24.0, 96.0, 60.0),
+            "chord": (0.0, 5.0, 3.0),
+            "decay": (0.0, 1.0, 0.5),
+            "brightness": (0.0, 1.0, 0.6),
+            "mix": (0.0, 1.0, 0.5),
+        },
+        "choices": {"chord": fx.RESONATOR_CHORDS},
+        "whole": ("note",),
     },
 }
 
@@ -987,6 +1011,29 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
         "Wide": {"width": 1.5, "bass_mono": 150.0},
         "Polarity flip": {"flip_l": 1.0, "flip_r": 1.0},
         "-6 dB": {"gain": -6.0},
+    },
+    "resonator": {
+        "Minor body": {
+            "note": 60.0,
+            "chord": 3.0,
+            "decay": 0.5,
+            "brightness": 0.6,
+            "mix": 0.5,
+        },
+        "Glass bell": {
+            "note": 72.0,
+            "chord": 5.0,
+            "decay": 0.85,
+            "brightness": 0.9,
+            "mix": 0.6,
+        },
+        "Metallic ring": {
+            "note": 48.0,
+            "chord": 5.0,
+            "decay": 0.7,
+            "brightness": 0.75,
+            "mix": 0.7,
+        },
     },
 }
 
@@ -2872,15 +2919,19 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
         time = (
             _DELAY_BEATS[sync] * 60.0 / arr.bpm if sync in _DELAY_BEATS else p["time"]
         )
+        insert = fx.DELAY_INSERTS[int(p.get("insert", 0))]
+        insert_amt = p.get("insert_amt", 0.5)
         if kind == "tape_echo":
-            rest = {k: v for k, v in p.items() if k not in ("time", "sync")}
-            return "tape_echo", {"time": time, **rest}
+            rest = {k: v for k, v in p.items() if k not in ("time", "sync", "insert")}
+            return "tape_echo", {"time": time, "insert": insert, **rest}
         return "delay", {
             "time": time,
             "feedback": p["feedback"],
             "mix": p["mix"],
             "ping_pong": p["ping_pong"] >= 0.5,
             "damping": p["damping"],
+            "insert": insert,
+            "insert_amt": insert_amt,
         }
     if kind == "pitch":  # whole semitones: a knob between two is no interval
         return "pitch", {"semis": float(round(p["semis"])), "mix": p["mix"]}
@@ -2944,11 +2995,12 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
         return kind, rest
     if kind == "pingpong":  # `sync` as the delay's
         sync = int(p["sync"])
-        rest = {k: v for k, v in p.items() if k not in ("time", "sync")}
+        rest = {k: v for k, v in p.items() if k not in ("time", "sync", "insert")}
         time = (
             _DELAY_BEATS[sync] * 60.0 / arr.bpm if sync in _DELAY_BEATS else p["time"]
         )
-        return "pingpong", {"time": time, **rest}
+        insert = fx.DELAY_INSERTS[int(p.get("insert", 0))]
+        return "pingpong", {"time": time, "insert": insert, **rest}
     if kind == "vocoder_fx":  # its carrier: the chord's notes in the key, in Hz
         key, scale = tune_key(p, arr)
         chord = tuple(fx.VOCODER_FX_CHORDS)[int(p["chord"])]
@@ -2958,6 +3010,14 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
             "bands": int(round(p["bands"])),
             "shift": p["shift"],
             "noise": p["noise"],
+            "mix": p["mix"],
+        }
+    if kind == "resonator":
+        return "resonator", {
+            "note": float(round(p["note"])),
+            "chord": fx.RESONATOR_CHORDS[int(p["chord"])],
+            "decay": p["decay"],
+            "brightness": p["brightness"],
             "mix": p["mix"],
         }
     return kind, dict(p)  # every remaining unit's params map 1:1 onto its factory

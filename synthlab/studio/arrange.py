@@ -1515,8 +1515,14 @@ def build_song(
     # delays odd-numbered start steps by `arr.swing * step_beats`, taken
     # from lengthening the preceding rest and shortening the note by the
     # same amount (floored so the note never drops below step_beats / 8).
+    tuning = getattr(arr, "tuning", "12-TET")
     for i, (pitch, steps) in enumerate(sorted(by_pitch.items())):
-        events: list[tuple[str | None, float] | tuple[str | None, float, float]] = []
+        events: list[
+            tuple[str | float | None, float] | tuple[str | float | None, float, float]
+        ] = []
+        note_pitch: str | float = (
+            core.note_to_hz(pitch, tuning=tuning) if tuning != "12-TET" else pitch
+        )
         cursor = 0
         for start, run in _merge_runs(steps, _row_breaks(breaks, arr.cuts, pitch)):
             shift = arr.swing * step_beats if start % 2 == 1 else 0.0
@@ -1527,7 +1533,7 @@ def build_song(
             if shift:
                 duration_beats = max(duration_beats - shift, step_beats / 8)
             velocity = arr.velocities.get(str(start), 0.9)
-            events.append((pitch, duration_beats, velocity))
+            events.append((note_pitch, duration_beats, velocity))
             cursor = start + run
         song.track(f"synth{i}")
         if curve_arrays:
@@ -2166,7 +2172,19 @@ def _schedule_drums(
     # closed-hat row still silenced every open hat it no longer played over.
     # `drum_hits` walks "hat" before "ohat", so this is filled first.
     closed: list[float] = []
-    for voice, hits in drum_hits(arr):
+    all_hits = list(drum_hits(arr))
+    chokes_map = getattr(arr, "drum_chokes", None) or {}
+    group_beats: dict[str, list[float]] = {}
+    if chokes_map:
+        for v_row, v_hits in all_hits:
+            grp = chokes_map.get(v_row)
+            if grp:
+                group_beats.setdefault(grp, []).extend(
+                    h[0] for h in v_hits if h.art != "choke"
+                )
+        for grp in group_beats:
+            group_beats[grp].sort()
+    for voice, hits in all_hits:
         clip = _voice_sample(arr, voice, clip_root)
         acoustic = kit is not None and clip is None and voice in ACOUSTIC_ROWS
         if voice == "hat":
@@ -2217,9 +2235,13 @@ def _schedule_drums(
                 src = tuned[(which, h.tune)]
             cut = h.until  # a ratchet's next retrigger cuts this one
             rings = voice == "ohat" or (voice == "hat" and h.art in HAT_RINGERS)
+            grp = chokes_map.get(voice)
             for nxt in (
                 _next_after(closed, beat, loop_beats) if rings else None,
                 _next_after(chokes, beat, loop_beats),
+                _next_after(group_beats[grp], beat, loop_beats)
+                if grp and grp in group_beats
+                else None,
             ):
                 if nxt is not None:
                     cut = nxt if cut is None else min(cut, nxt)

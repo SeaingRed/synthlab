@@ -15,7 +15,7 @@ import numpy as np
 from fastapi import Query, Response
 from fastapi.responses import RedirectResponse
 
-from ... import sampler
+from ... import core, sampler
 from ...core import SR, note_to_hz
 from ...effects import convolve_ir, plate_ir, reverb_ir, spring_ir, to_stereo
 from ...sequencer import midi, yield_to_live
@@ -344,6 +344,10 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
         ),
         "view": keys_view,
     }
+    tuning = getattr(s.arrangement, "tuning", "12-TET")
+    if tuning != "12-TET":
+        payload["tuning"] = tuning
+        payload["tuning_hz"] = core.tuning_table(tuning)
     return Response(
         json.dumps(payload),
         media_type="application/json",

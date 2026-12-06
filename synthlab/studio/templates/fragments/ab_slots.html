@@ -19,6 +19,10 @@
   <button type="button" class="btn btn-s btn-icon" hx-post="/fragment/ab/swap" hx-target="body"
           hx-swap="innerMorph" title="go to the other slot" data-cmd="A/B: go to the other slot"
           aria-label="go to the other slot">⇄</button>
+  <button type="button" class="btn btn-s btn-icon" popovertarget="ab-load-pop"
+          data-cmd="A/B: load sound into slot" data-cmd-group="Sound"
+          title="load any sound into slot A or B for morphing"
+          aria-label="load any sound into slot A or B">▾</button>
   {#- the morph's place is kept while there is nothing to morph toward:
       the sound bar's row never reflows when the second slot fills -#}
   {#- (drawn unlit — "Morph" over an empty slot — so the place reads as

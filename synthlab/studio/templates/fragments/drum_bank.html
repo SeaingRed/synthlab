@@ -51,7 +51,9 @@
       <label>seed <input class="field field-s" type="number" name="seed" min="0" max="999999" value="{{ beat_seed }}"></label>
       <button type="submit" class="btn btn-s" data-cmd="Randomise the beat">Randomise</button>
       <button data-cmd="Mutate the beat" type="button" class="btn btn-s" hx-post="/fragment/drums/mutate" hx-target="#drum-bank" hx-swap="outerHTML">Mutate</button>
+      <button data-cmd="Breed beat variations" type="button" class="btn btn-s" hx-post="/fragment/drums/breed" hx-target="#beat-breed-list" hx-swap="innerHTML" popovertarget="beat-breed-pop" title="generate 6 variations of this beat to pick from">Breed…</button>
       <button data-cmd="Clear the beat" type="button" class="btn btn-s btn-danger bank-clear" hx-post="/fragment/drums/clear" hx-target="#drum-bank" hx-swap="outerHTML">Clear</button>
+      <div popover id="beat-breed-pop" class="pop menu" aria-label="Bred beat variations"><div id="beat-breed-list"></div></div>
     </form>
     {# a genre kit is a pattern plus the voices shaped for it (swing, the
        velocity lane, kick/rim/hat tuning) and its Randomise style: it

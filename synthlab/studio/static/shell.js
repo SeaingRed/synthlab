@@ -35,9 +35,7 @@
 // 6. The views' jump keys, Alt+Shift+1…0 in the rail's order.
 // 7. Full screen (#fullscreen-btn, the rail): the Fullscreen API on the
 //    whole document; pressed while it holds, however it was left (Esc).
-// Budget: <= 118 code lines (95 -> 118: the skip links, the
-// theme toggle and the jump keys — the shell's, and too small for an
-// island of their own).
+// Budget: <= 130 code lines (118 -> 130: preserve #sound-dock / #preset-list scroll across htmx swaps).
 
 (() => {
   "use strict";
@@ -160,6 +158,21 @@
   const fs = document.getElementById("fullscreen-btn");
   fs?.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {}));
   document.addEventListener("fullscreenchange", () => fs?.setAttribute("aria-pressed", String(!!document.fullscreenElement)));
+
+  // ---- preserve Synths sound dock scroll across swaps -----------------------
+  let dockScroll = null;
+  document.addEventListener("htmx:before:swap", () => {
+    const d = document.getElementById("sound-dock"), l = document.getElementById("preset-list");
+    dockScroll = d || l ? { d: d?.scrollTop ?? 0, l: l?.scrollTop ?? 0 } : null;
+  });
+  const restoreDock = () => {
+    if (!dockScroll) return;
+    const d = document.getElementById("sound-dock"), l = document.getElementById("preset-list");
+    if (d) d.scrollTop = dockScroll.d;
+    if (l) l.scrollTop = dockScroll.l;
+  };
+  document.addEventListener("htmx:after:swap", restoreDock);
+  document.addEventListener("htmx:after:settle", () => { restoreDock(); dockScroll = null; });
 
   // ---- the status strip's task line ---------------------------------------
   const box = document.getElementById("toasts");

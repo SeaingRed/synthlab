@@ -35,10 +35,20 @@
         </div>
       </div>
       {% for spec in specs %}
-      <div class="param" data-kind="{{ 'pills' if spec.kind == 'bool' else 'range' }}">
-        {# bool renders a radiogroup, not a single control — see editor.html #}
-        <label {% if spec.kind == "bool" %}id="lbl-d-{{ voice }}-{{ spec.name }}"{% else %}for="d-{{ voice }}-{{ spec.name }}"{% endif %}>{{ spec.label }}</label>
-        {% if spec.kind == "bool" %}
+      <div class="param" data-kind="{{ 'pills' if spec.kind in ('bool', 'choice') else 'range' }}">
+        {# bool/choice renders a radiogroup, not a single control — see editor.html #}
+        <label {% if spec.kind in ("bool", "choice") %}id="lbl-d-{{ voice }}-{{ spec.name }}"{% else %}for="d-{{ voice }}-{{ spec.name }}"{% endif %}>{{ spec.label }}</label>
+        {% if spec.kind == "choice" %}
+        <div class="pills seg" id="d-{{ voice }}-{{ spec.name }}" role="radiogroup" aria-labelledby="lbl-d-{{ voice }}-{{ spec.name }}">
+          {% for value in spec.choices %}
+          <label>
+            <input type="radio" name="{{ voice }}.{{ spec.name }}" value="{{ value }}"
+                   {% if drum_values[voice][spec.name] == value %}checked{% endif %}>
+            <span>{{ value }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% elif spec.kind == "bool" %}
         <div class="pills seg" id="d-{{ voice }}-{{ spec.name }}" role="radiogroup" aria-labelledby="lbl-d-{{ voice }}-{{ spec.name }}">
           {% for value, label in [("0", "Off"), ("1", "On")] %}
           <label>
@@ -71,6 +81,16 @@
         <span class="curve-spacer" aria-hidden="true"></span>
       </div>
       {% endfor %}
+      {% set choke_grp = (arrangement.drum_chokes or {}).get(voice, "") %}
+      <div class="param" data-kind="select">
+        <label for="d-{{ voice }}-choke">Choke</label>
+        <select class="field field-s" id="d-{{ voice }}-choke" name="choke.{{ voice }}">
+          <option value="" {% if not choke_grp %}selected{% endif %}>—</option>
+          {% for g in ("A", "B", "C", "D") %}
+          <option value="{{ g }}" {% if choke_grp == g %}selected{% endif %}>Group {{ g }}</option>
+          {% endfor %}
+        </select>
+      </div>
     </fieldset>
     {% endfor %}
   </form>

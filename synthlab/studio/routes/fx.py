@@ -111,6 +111,33 @@ def _fx_response(
     return HTMLResponse(fx_rack_fragment(svc, view, focus), headers=headers)
 
 
+@router.post("/fragment/fx/reset")
+def fx_reset(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Reset an FX rack back to the loaded sound's FX (`mode=sound`) or
+    clear it to completely dry (`mode=default`)."""
+    scope = form.get("scope", "")
+    mode = form.get("mode", "default")
+    s: StudioState = svc.state
+    chain = s.fx_chain(scope)
+    if chain is None or mode not in ("sound", "default"):
+        return Response(status_code=422)
+    before = copy.deepcopy(chain)
+    if mode == "sound":
+        base_scope = "fx_drums" if scope == "drums" else "fx"
+        key = {
+            "layer": "layer_fx",
+            "master": "state.fx_master",
+            "drums": "state.fx_drums",
+        }[scope]
+        base = s._baseline_data(base_scope)
+        target = (base or {}).get(key) or []
+        chain[:] = clean_chain(copy.deepcopy(target))
+    else:
+        chain[:] = []
+    s.push_fx_undo(scope, before)
+    return _fx_response(svc, request, (scope, 0, "adder"))
+
+
 @router.post("/fragment/fx/add")
 def fx_add(request: Request, form: StrForm, svc: Svc) -> Response:
     s: StudioState = svc.state

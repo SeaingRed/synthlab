@@ -40,6 +40,9 @@
     <button data-cmd="Undo the last tweak" data-keys="Ctrl+Z" type="button" class="btn btn-s sb-btn" hx-post="/fragment/undo"
             hx-target="body" hx-swap="innerMorph"
             title="undo the last tweak (Ctrl+Z)" aria-label="undo the last tweak">↶ Undo</button>
+    <button data-cmd="Chaos Dice: mutate unlocked panels" type="button" class="btn btn-s sb-btn" hx-post="/fragment/chaos"
+            hx-target="body" hx-swap="innerMorph"
+            title="mutate all unlocked panels at the current breed wildness (Ctrl+Z undoes it)" aria-label="mutate unlocked panels">⚄ Mutate</button>
     </span>
     <div class="compare sb-group" role="group" aria-label="compare two versions">
       <span class="caps">A/B</span>
@@ -203,6 +206,11 @@
       <label><span class="visually-hidden">scale</span><select class="field field-s" name="scale_name" aria-label="scale">
         {% for sc in scales %}
         <option {% if arrangement.scale_name == sc %}selected{% endif %}>{{ sc }}</option>
+        {% endfor %}
+      </select></label>
+      <label><span class="visually-hidden">tuning</span><select class="field field-s" name="tuning" aria-label="tuning" title="microtonal tuning table">
+        {% for tn in tunings or ["12-TET"] %}
+        <option value="{{ tn }}" {% if arrangement.tuning == tn %}selected{% endif %}>{{ tn }}</option>
         {% endfor %}
       </select></label>
     </fieldset>

@@ -69,12 +69,25 @@ def fragment_drums(request: Request, form: StrForm, svc: Svc) -> Response:
             key = f"{voice}.{spec['name']}"
             if key not in form:
                 continue
+            if spec["kind"] == "choice":
+                if form[key] in spec["choices"]:
+                    changes[spec["name"]] = form[key]
+                continue
             try:
                 v = float(form[key])
             except ValueError:
                 continue
             v = min(spec["max"], max(spec["min"], v))
             changes[spec["name"]] = bool(v) if spec["kind"] == "bool" else v
+        choke_key = f"choke.{voice}"
+        if choke_key in form:
+            grp = form[choke_key]
+            chokes = dict(getattr(s.arrangement, "drum_chokes", {}) or {})
+            if grp in ("A", "B", "C", "D"):
+                chokes[voice] = grp
+            else:
+                chokes.pop(voice, None)
+            s.arrangement = replace(s.arrangement, drum_chokes=chokes)
         if changes:
             merged = dict(s.arrangement.drum_params.get(voice, {}))
             merged.update(changes)
@@ -570,6 +583,57 @@ def fragment_drums_mutate(request: Request, svc: Svc) -> Response:
         arr, drums=drums, drum_hits=clean_hits(arr.drum_hits, drums)
     )
     s.beat_seed = seed
+    return _bank_response(svc, request)
+
+
+@router.post("/fragment/drums/breed")
+def fragment_drums_breed(form: StrForm, svc: Svc) -> Response:
+    """Generate 6 deterministic beat variations from the current drum grid."""
+    import html
+    import json
+
+    from ..gen import pattern_breed
+
+    s: StudioState = svc.state
+    arr = s.arrangement
+    seed = int(form.get("seed", random.randrange(1_000_000)))
+    children = pattern_breed.breed_beats(
+        arr.drums, bars=arr.drum_bars, steps=arr.drum_steps, seed=seed, count=6
+    )
+    rows = []
+    for ch in children:
+        payload = html.escape(json.dumps({"drums": ch["drums"]}), quote=True)
+        label = html.escape(ch["label"])
+        rows.append(
+            '<button type="button" class="menu-item" '
+            'hx-post="/fragment/drums/breed/apply" '
+            f'hx-vals="{payload}" hx-target="#drum-bank" hx-swap="outerHTML" '
+            'popovertarget="beat-breed-pop" popovertargetaction="hide">'
+            f"{label}</button>"
+        )
+    reroll = (
+        '<button type="button" class="menu-item" hx-post="/fragment/drums/breed" '
+        'hx-target="#beat-breed-list" hx-swap="innerHTML">↻ Roll 6 more</button>'
+    )
+    return HTMLResponse("".join(rows) + '<hr class="menu-sep">' + reroll)
+
+
+@router.post("/fragment/drums/breed/apply")
+@pattern_edit
+def fragment_drums_breed_apply(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Apply a bred beat variation in one pattern-undo step."""
+    import json
+
+    s: StudioState = svc.state
+    arr = s.arrangement
+    try:
+        raw = json.loads(form.get("drums", "[]"))
+    except ValueError:
+        return Response(status_code=422)
+    drums = [list(c) for c in raw if isinstance(c, (list, tuple)) and len(c) == 2]
+    s.arrangement = replace(
+        arr, drums=drums, drum_hits=clean_hits(arr.drum_hits, drums)
+    )
     return _bank_response(svc, request)
 
 

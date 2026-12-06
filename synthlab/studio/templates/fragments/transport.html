@@ -231,6 +231,9 @@
                     title="Busier: chord tones on the silent offbeats" aria-label="busier notes" data-cmd="Busier notes" data-cmd-group="Pattern">busier</button>
             <button type="button" class="btn btn-s pt wide" hx-post="/fragment/gen" hx-vals='{"lane": "notes", "kind": "sparser"}' hx-swap="none"
                     title="Sparser: the weakest notes out — off the beat and off the chord first" aria-label="sparser notes" data-cmd="Sparser notes" data-cmd-group="Pattern">sparser</button>
+            <button type="button" class="btn btn-s pt wide" hx-post="/fragment/pattern/notes/breed" hx-target="#note-breed-list" hx-swap="innerHTML" popovertarget="note-breed-pop"
+                    title="Generate 6 variations of these notes to pick from" aria-label="breed note variations" data-cmd="Breed note variations" data-cmd-group="Pattern">Breed…</button>
+            <div popover id="note-breed-pop" class="pop menu" aria-label="Bred note variations"><div id="note-breed-list"></div></div>
           </div>
           <div class="ptm-row" role="group" aria-label="clipboard">
             <span class="caps ptm-cap">clipboard</span>

@@ -403,6 +403,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/clip/bounce"),
     (["POST"], "/clip/upload"),
     (["POST"], "/debug/incident"),  # the flight recorder (studio/flightrec.py)
+    (["POST"], "/fragment/ab/load"),
     (["POST"], "/fragment/ab/{action}"),
     (["POST"], "/fragment/agent/ab"),  # the Sound agent drawer (studio/agent)
     (["POST"], "/fragment/agent/apply"),
@@ -425,6 +426,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/breed/restore"),
     (["POST"], "/fragment/breed/star"),
     (["POST"], "/fragment/breed/wildness"),
+    (["POST"], "/fragment/chaos"),
     (["POST"], "/fragment/chords/code"),
     (["POST"], "/fragment/chords/grid"),
     # Perform's chord lane: the working loop's chord track
@@ -447,6 +449,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/drums/bank/factory"),  # factory restore
     (["POST"], "/fragment/drums/bank/load/{slot}"),
     (["POST"], "/fragment/drums/bank/save/{slot}"),
+    (["POST"], "/fragment/drums/breed"),
+    (["POST"], "/fragment/drums/breed/apply"),
     (["POST"], "/fragment/drums/clear"),
     (["POST"], "/fragment/drums/grid"),
     (["POST"], "/fragment/drums/kit"),  # genre kits
@@ -471,6 +475,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/fx/chain"),  # "+ add chain…" presets
     (["POST"], "/fragment/fx/move"),
     (["POST"], "/fragment/fx/remove"),
+    (["POST"], "/fragment/fx/reset"),
     (["POST"], "/fragment/fx/set"),
     (["POST"], "/fragment/gen"),  # a generator on the loop's beat
     (["POST"], "/fragment/grid/span"),
@@ -493,12 +498,15 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/mod/mix"),  # the mod matrix in one move (modmixes.py)
     (["POST"], "/fragment/morph"),
     (["POST"], "/fragment/panel/dice"),
+    (["POST"], "/fragment/panel/lock"),
     (["POST"], "/fragment/panel/preset/load"),
     (["POST"], "/fragment/panel/preset/save"),
     (["POST"], "/fragment/panel/reset"),
     (["POST"], "/fragment/patch"),
     (["POST"], "/fragment/pattern/drums/{op}"),
     (["POST"], "/fragment/pattern/import"),  # a .mid file into the note grid
+    (["POST"], "/fragment/pattern/notes/breed"),
+    (["POST"], "/fragment/pattern/notes/breed/apply"),
     (["POST"], "/fragment/pattern/notes/{op}"),
     (["POST"], "/fragment/pattern/undo"),
     (["POST"], "/fragment/perform/bank/{slot}"),

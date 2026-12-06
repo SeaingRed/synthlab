@@ -7,6 +7,8 @@ check) so a slider can never send a value the engine wasn't designed for.
 
 from __future__ import annotations
 
+from .. import drums as _drums
+
 DRUM_VOICES: tuple[str, ...] = (
     "kick",
     "snare",
@@ -252,7 +254,29 @@ DRUM_PARAMS: list[tuple[str, list[dict]]] = [
     ),
 ]
 
-_SPECS_BY_VOICE: dict[str, list[dict]] = dict(DRUM_PARAMS)
+_SPECS_BY_VOICE: dict[str, list[dict]] = {
+    v: [
+        *specs,
+        {
+            "name": "mode",
+            "label": "Mode",
+            "choices": _drums.DRUM_MODES,
+            "default": "analog",
+            "kind": "choice",
+        },
+        {
+            "name": "layer2",
+            "label": "Layer 2",
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.01,
+            "default": 0.0,
+            "kind": "range",
+        },
+    ]
+    for v, specs in DRUM_PARAMS
+}
+DRUM_PARAMS = [(v, _SPECS_BY_VOICE[v]) for v, _ in DRUM_PARAMS]
 
 
 def specs_of(voice: str) -> list[dict]:
@@ -265,12 +289,14 @@ def defaults_of(voice: str) -> dict:
     return {spec["name"]: spec["default"] for spec in specs_of(voice)}
 
 
-def clamp(voice: str, name: str, value: float) -> float | bool:
-    """Clamp a raw value to its spec's [min, max]; bool kind -> 0.0/1.0."""
+def clamp(voice: str, name: str, value: float | str) -> float | bool | str:
+    """Clamp a raw value to its spec's [min, max]; bool -> 0/1; choice -> valid str."""
     for spec in specs_of(voice):
         if spec["name"] == name:
+            if spec["kind"] == "choice":
+                return value if value in spec["choices"] else spec["default"]
             lo, hi = spec["min"], spec["max"]
-            v = min(hi, max(lo, value))
+            v = min(hi, max(lo, float(value)))
             return v
     return value
 
