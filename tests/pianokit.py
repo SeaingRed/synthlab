@@ -36,9 +36,18 @@ WIDE = """<region> lokey=0 hikey=59 pitch_keycenter=21 sample=A0$VEL.$EXT
 """
 
 
-def make_piano(root: Path, wide: bool = False) -> Path:
+# the extras (`extras=True`): the retuned tuning, a cents a region (A0, C4)
+TUNE_RET = """// Retuned
+#define $TUNE01 30
+#define $TUNE02 -20
+"""
+RETUNED = {21: 30.0, 60: -20.0}  # key centre -> cents
+
+
+def make_piano(root: Path, wide: bool = False, extras: bool = False) -> Path:
     """The stand-in piano under `root`; `wide`: its two notes span every
-    key, so a phrase in any register sounds."""
+    key, so a phrase in any register sounds; `extras`: the extras'
+    files too (`make_extras`)."""
     import soundfile as sf
 
     (root / "Data").mkdir(parents=True)
@@ -55,4 +64,12 @@ def make_piano(root: Path, wide: bool = False) -> Path:
             x = np.concatenate([np.zeros(int(LEAD * sr)), level * tone])
             path = root / "Samples" / f"{name}v{layer}.flac"
             sf.write(str(path), np.column_stack([x, x]), sr, subtype="PCM_24")
+    if extras:
+        make_extras(root)
+    return root
+
+
+def make_extras(root: Path) -> Path:
+    """The extras' files under a stand-in piano: the retuned tuning."""
+    (root / "Data" / "tune_ret.txt").write_text(TUNE_RET, encoding="utf-8")
     return root

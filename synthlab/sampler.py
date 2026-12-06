@@ -882,6 +882,7 @@ class Settings:
     # an instrument (`synthlab.kits.piano`: "salamander"): when set, its
     # zone map plays instead of `sample`, `slices` and `zones`
     instrument: str = ""
+    tuning: str = "natural"  # the instrument's ("retuned": its extras')
 
     @classmethod
     def of(cls, p, velocity: float = 1.0, rr: int = 0) -> Settings:
@@ -902,6 +903,7 @@ class Settings:
             velocity,
             rr,
             instrument=getattr(p, "sampler_instrument", ""),
+            tuning=getattr(p, "piano_tuning", "natural"),
         )
 
 
@@ -1043,8 +1045,9 @@ def render(freq, n: int, sr: int = SR, settings: Settings | None = None, key_hz=
     if st.instrument:
         from synthlab.kits import piano
 
-        piano.require(st.instrument)
-        return _render_zones(freq, n, sr, st, piano.zones(st.instrument), key_hz)
+        piano.require(st.instrument, extras=st.tuning == "retuned")
+        zones = piano.zones(st.instrument, tuning=st.tuning)
+        return _render_zones(freq, n, sr, st, zones, key_hz)
     if st.zones:
         zones = parse_zones(st.zones)
         if zones:
@@ -1324,7 +1327,12 @@ def live_ok(p) -> bool:
     if getattr(p, "sampler_instrument", ""):  # its own live set, its own budget
         from synthlab.kits import piano
 
-        return live_instrument_ok(p) and piano.ready(p.sampler_instrument)
+        retuned = getattr(p, "piano_tuning", "natural") == "retuned"
+        return (
+            live_instrument_ok(p)
+            and piano.ready(p.sampler_instrument)
+            and (not retuned or piano.extras_ready(p.sampler_instrument))
+        )
     return live_stretch_ok(p) and live_size(p) <= LIVE_MAX_SAMPLES
 
 
@@ -1427,7 +1435,9 @@ def live_url(p) -> str | None:
     if getattr(p, "sampler_instrument", ""):
         from synthlab.kits import piano
 
-        return f"/sampler/piano/{p.sampler_instrument}.bin?rev={piano.LIVE_REV}"
+        url = f"/sampler/piano/{p.sampler_instrument}.bin?rev={piano.LIVE_REV}"
+        retuned = getattr(p, "piano_tuning", "natural") == "retuned"
+        return url + "&tuning=retuned" if retuned else url
     sid = p.sampler_sample
     if p.sampler_zones:
         sid = next(iter(zone_samples(p.sampler_zones)), "")

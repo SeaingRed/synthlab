@@ -612,6 +612,9 @@ class Patch:
     # the grand piano, downloaded on request): its zone map instead of
     # sampler_sample / _zones / _slices. "" = none
     sampler_instrument: str = ""
+    # the instrument's tuning: "natural" (as recorded) or "retuned" (the
+    # piano's own retuned version, a few cents a region: its extras)
+    piano_tuning: str = "natural"
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""

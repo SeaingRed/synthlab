@@ -16,7 +16,7 @@ import pytest
 from synthlab import sampler
 from synthlab.core import SR
 from synthlab.kits import fetch, piano
-from tests.pianokit import LEAD, LEVEL, make_piano
+from tests.pianokit import LEAD, LEVEL, RETUNED, make_piano
 from tests.pianokit import hz as _hz
 
 pytest.importorskip("soundfile")
@@ -113,4 +113,43 @@ def test_a_patch_without_the_instrument_never_reaches_it(grand, monkeypatch):
     from synthlab.synth import Patch
 
     st = sampler.Settings.of(Patch(osc1="sampler"), 1.0)
+    sampler.render(_hz(60), 100, SR, st)
+
+
+# --- the retuned tuning (the extras' Data/tune_ret.txt) ---------------------------
+
+
+@pytest.fixture
+def grand_extras(tmp_path, monkeypatch):
+    root = make_piano(tmp_path / "piano", extras=True)
+    monkeypatch.setenv(fetch.PIANO_ENV, str(root))
+    monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": True)
+    piano.forget()
+    yield root
+    piano.forget()
+
+
+def test_retuned_moves_each_region_by_its_own_cents(grand_extras):
+    for key, cents in RETUNED.items():
+        for tuning, want in (("natural", 0.0), ("retuned", cents)):
+            st = sampler.Settings.of(_patch(piano_tuning=tuning), 1.0)
+            y = sampler.render(_hz(key), SR, SR, st)
+            got = 1200 * math.log2(_f0(y) / _hz(key))
+            assert got == pytest.approx(want, abs=3), (key, tuning, got)
+
+
+def test_the_zones_carry_the_retuned_cents(grand_extras):
+    tunes = {z.root: z.tune for z in piano.zones("salamander", tuning="retuned")}
+    assert tunes == RETUNED
+    assert {z.tune for z in piano.zones("salamander")} == {0.0}
+    assert piano.retuned_cents(grand_extras) == [30.0, -20.0]
+
+
+def test_retuned_without_the_extras_is_refused(grand, monkeypatch):
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": False)
+    st = sampler.Settings.of(_patch(piano_tuning="retuned"), 1.0)
+    with pytest.raises(fetch.KitError, match="extras"):
+        sampler.render(_hz(60), 100, SR, st)
+    st = sampler.Settings.of(_patch(), 1.0)  # natural needs none
     sampler.render(_hz(60), 100, SR, st)

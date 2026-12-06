@@ -247,6 +247,8 @@ FILTER_TYPES = ("ladder", "lowpass", "bandpass", "highpass", "notch", "none")
 # how many voices a patch plays at once (sequencer.mono_lines),
 # and when it glides
 VOICE_MODES = ("poly", "mono", "legato")
+# an instrument's tuning (synthlab/kits/piano.py): as recorded, or retuned
+PIANO_TUNINGS = ("natural", "retuned")
 GLIDE_MODES = ("always", "legato")
 # appended so saved indexes stand: the gene keeps
 # the six (FILTER_TYPES), these are the type's cap and filter 2's choices.
@@ -474,6 +476,7 @@ _SPECTRAL_WHY = "a spectral setting: it plays a recording, not a bred sound"
 _FEEL_WHY = "the playing feel: how a sound answers the hand, set by hand"
 _WARP_WHY = "a hand-made phase warp: breeding never draws one"
 _OSC3_WHY = "a hand-made third oscillator: breeding never draws one"
+_PIANO_WHY = "the downloaded piano's own settings, set on its card"
 _VOICE_WHY = "how the keys and the loop play the sound, not the sound itself"
 _SAMPLE_WHY = "a sampler setting: it shapes a recording, not a bred sound"
 _ROUTE_WHY = (
@@ -902,6 +905,15 @@ _ALL: list[Param] = [
     # the sampler's instrument (synthlab/kits/piano.py): an id, set by the
     # Library's instrument sounds; appended last
     _p("sampler_instrument", "meta", live=_SAMPLING),
+    # the instrument's tuning (synthlab/kits/piano.py `TUNINGS`): heard only
+    # while an instrument plays; appended last
+    _p(
+        "piano_tuning",
+        "cat",
+        cap=PIANO_TUNINGS,
+        live=lambda p: _SAMPLING(p) and bool(getattr(p, "sampler_instrument", "")),
+        nogene=_PIANO_WHY,
+    ),
 ]
 
 PARAMS: dict[str, Param] = {p.name: p for p in _ALL}

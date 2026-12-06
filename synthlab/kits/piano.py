@@ -116,27 +116,53 @@ def live_tail(key: int) -> float:
     return TAIL_LOW + (TAIL_HIGH - TAIL_LOW) * t
 
 
+_TUNE = re.compile(r"#define\s+\$TUNE(\d+)\s+(-?\d+(?:\.\d+)?)")
+
+
+def retuned_cents(root: Path) -> list[float]:
+    """The retuned version's cents, a region each in the map's order
+    (`Data/tune_ret.txt`: `$TUNE01` is the first region's), from the extras."""
+    try:
+        text = (root / "Data" / "tune_ret.txt").read_text(encoding="utf-8")
+    except OSError as err:
+        raise fetch.KitError(_EXTRAS_MISSING) from err
+    found = {int(k): float(v) for k, v in _TUNE.findall(text)}
+    return [found.get(i + 1, 0.0) for i in range(max(found, default=0))]
+
+
+@lru_cache(maxsize=4)
+def _cents(root: str) -> tuple[float, ...]:
+    return tuple(retuned_cents(Path(root)))
+
+
 def zones(
-    instrument: str, layers: tuple[int, ...] | None = None, live: bool = False
+    instrument: str,
+    layers: tuple[int, ...] | None = None,
+    live: bool = False,
+    tuning: str = "natural",
 ) -> list:
     """The instrument's zone map: a zone per note and layer (`layers`, 1-based,
     picks some; None: every one — or with `live` the keys' set, its samples
-    the cut ones), each spanning centre to centre."""
+    the cut ones), each spanning centre to centre; "retuned" gives each
+    region its `retuned_cents` as the zone's fine tune."""
     from synthlab.sampler import Zone
 
-    m = _map(str(fetch.kit_dir(INSTRUMENTS[instrument])))
+    root = str(fetch.kit_dir(INSTRUMENTS[instrument]))
+    m = _map(root)
+    cents = _cents(root) if tuning == "retuned" else ()
     if live:
         layers = live_layers(len(m.layers))
     tag = "@live" if live else ""
     picked = [i for i in range(len(m.layers)) if layers is None or i + 1 in layers]
     centres = [(m.layers[i][0] + m.layers[i][1]) // 2 for i in picked]
     out = []
-    for r in m.regions:
+    for k, r in enumerate(m.regions):
+        tune = cents[k] if k < len(cents) else 0.0
         for j, i in enumerate(picked):
             vlo = centres[j - 1] if j > 0 else 0
             vhi = centres[j + 1] if j + 1 < len(picked) else 127
             sid = f"{PREFIX}{r.name}v{i + 1}{tag}"
-            out.append(Zone(sid, r.lo, r.hi, r.root, vlo, vhi))
+            out.append(Zone(sid, r.lo, r.hi, r.root, vlo, vhi, tune=tune))
     return out
 
 
@@ -231,18 +257,43 @@ def ready(instrument: str = "salamander") -> bool:
     return ok
 
 
+_EXTRAS_MISSING = (
+    "The grand piano's extras (its tuning, release and pedal sounds) are "
+    "not downloaded yet: download them on the sampler panel."
+)
+EXTRAS = {"salamander": fetch.PIANO_EXTRAS}
+
+
+def extras_ready(instrument: str = "salamander") -> bool:
+    """Are the instrument's extras downloaded? Held as `ready` is."""
+    now = time.monotonic()
+    tag = f"{instrument}+extras"
+    with _READY_LOCK:
+        hit = _READY.get(tag)
+        if hit and now - hit[0] < READY_SECONDS:
+            return hit[1]
+    ok = bool(fetch.availability(EXTRAS[instrument]).get("ready"))
+    with _READY_LOCK:
+        _READY[tag] = (now, ok)
+    return ok
+
+
 def forget() -> None:
     """Drop what `ready` and the map remember (a download ended, a test moved
     the folder)."""
     with _READY_LOCK:
         _READY.clear()
     _map.cache_clear()
+    _cents.cache_clear()
 
 
-def require(instrument: str) -> None:
-    """Raise `KitError` unless the instrument is here."""
+def require(instrument: str, extras: bool = False) -> None:
+    """Raise `KitError` unless the instrument is here (and, `extras`, its
+    extras too: a render that needs them never renders silence for them)."""
     if instrument not in INSTRUMENTS:
         raise fetch.KitError(f"No instrument called {instrument!r}.")
+    if extras and ready(instrument) and not extras_ready(instrument):
+        raise fetch.KitError(_EXTRAS_MISSING)
     if not ready(instrument):
         kit = INSTRUMENTS[instrument]
         mb = round(sum(e["size"] for e in fetch.manifest(kit)) / 1e6)
@@ -273,9 +324,15 @@ def live_payload(instrument: str) -> bytes:
     return sampler.pack_live(sources, 2, extra, "i16")
 
 
-def live_bytes(instrument: str) -> bytes:
+def live_bytes(instrument: str, tuning: str = "natural") -> bytes:
     """`live_payload`, built once and kept in the piano's folder
-    (`live/<id>-<LIVE_REV>.bin`): building decodes every live file."""
+    (`live/<id>-<LIVE_REV>.bin`): building decodes every live file.
+    "retuned" is the same samples under a header whose zones carry their
+    cents (`retune`): no second file."""
+    if tuning == "retuned":
+        return retune(
+            live_bytes(instrument), zones(instrument, live=True, tuning=tuning)
+        )
     d = fetch.kit_dir(INSTRUMENTS[instrument]) / "live"
     path = d / f"{instrument}-{LIVE_REV}.bin"
     if path.is_file():
@@ -286,3 +343,18 @@ def live_bytes(instrument: str) -> bytes:
     tmp.write_bytes(body)
     tmp.replace(path)
     return body
+
+
+def retune(body: bytes, tuned: list) -> bytes:
+    """A live set (`sampler.pack_live`'s wire) with each zone's `tune` from
+    `tuned` (the same map, in the same order): only the header moves."""
+    import json
+    import struct
+
+    n = struct.unpack("<I", body[:4])[0]
+    meta = json.loads(body[4 : 4 + n])
+    for info, z in zip(meta["zones"], tuned, strict=True):
+        info["tune"] = z.tune
+    head = json.dumps(meta, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    return struct.pack("<I", len(head)) + head + body[4 + n :]

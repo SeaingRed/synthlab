@@ -840,6 +840,9 @@ _ENTRIES: list[tuple[str, Ui]] = [
     # its own live payload (GET /sampler/piano/<id>.bin): the tape read only
     ("sampler_instrument", Ui(None, worklet=_sampler_gate(sampler.live_instrument_ok),
         why="an instrument id: the Library's instrument sounds set it")),
+    # the live set's header carries each zone's cents (?tuning= on its URL)
+    ("piano_tuning", Ui(None, worklet=_sampler_gate(sampler.live_instrument_ok),
+        why="the piano's tuning: its card sets it")),
     # read live from GET /wavetable/live/<id>.bin (wavetables.live_payload)
     ("wt_custom", Ui(None, worklet=EXACT,
         why="a content hash: the wavetable picker's own tables, + from clip and "

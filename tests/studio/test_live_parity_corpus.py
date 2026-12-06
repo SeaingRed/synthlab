@@ -2460,11 +2460,24 @@ def test_parity_errors_are_reported(rendered):
                 print(f"{engine}: {tag} {got} js-wasm {res['js_wasm']:.1e}")
 
 
+# fields whose proof cannot live here: the downloaded piano is no corpus
+# case (nothing may download in a test). Each names the file that holds the
+# worklet to the engine on the stand-in piano (tests/pianokit.py)
+PROVED_ELSEWHERE = {
+    "sampler_instrument": "tests/test_piano_live.py",
+    "piano_tuning": "tests/test_piano_live.py",
+}
+
+
 def test_every_admitted_field_maps_to_a_parity_case():
     """A field joins WORKLET_FIELDS or GATED only with a case here proving
     the worklet reproduces it. A new admission without one fails this test."""
     admitted = set(worklet.WORKLET_FIELDS) | set(worklet.GATED)
-    missing = {f for f in admitted if f not in FIELD_CASES and not _default_only(f)}
+    missing = {
+        f
+        for f in admitted
+        if f not in FIELD_CASES and f not in PROVED_ELSEWHERE and not _default_only(f)
+    }
     assert not missing, f"admitted without a parity case: {sorted(missing)}"
     assert set(FIELD_CASES.values()) <= set(CASES)
     for field, case in FIELD_CASES.items():
