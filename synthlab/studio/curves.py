@@ -49,6 +49,7 @@ FX_LANES: dict[str, tuple[str, ...]] = {
     "flanger": ("mix",),
     "delay": ("feedback", "mix"),
     "reverse": ("mix",),
+    "freeze": ("mix",),
     "reverb": ("mix",),
     "fold": ("mix",),
     "ringmod": ("mix",),

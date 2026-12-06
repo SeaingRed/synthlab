@@ -509,6 +509,15 @@ UNITS: dict[str, list[dict]] = {
             "band": "high",
         }
     ],
+    # the freeze: at the release (the default), and caught in the attack's
+    # fall with a short loop at full level
+    "freeze": [{"kind": "freeze", "params": {}}],
+    "freeze_quick": [
+        {
+            "kind": "freeze",
+            "params": {"size": 0.1, "drop": 3.0, "decay": 1.5, "mix": 1.0},
+        }
+    ],
     "resonator": [
         {
             "kind": "resonator",
@@ -639,7 +648,7 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
     }
     fx3 = FXW.with_name("fx3-worklet.js").read_text(encoding="utf-8")
     own = fx3.split("const kinds = new Set([", 1)[1].split("]);", 1)[0]
-    assert set(re.findall(r'"(\w+)"', own)) == {"reverse"}
+    assert set(re.findall(r'"(\w+)"', own)) == {"reverse", "freeze"}
     assert 'addModule("/static/fx3-worklet.js")' in js
 
 

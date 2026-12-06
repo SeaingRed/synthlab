@@ -60,7 +60,7 @@ UTILITY_UNITS = frozenset({"utility"})
 CLIP_UNITS = frozenset({"convolve"})
 # the keys' second round (fx3-worklet.js): not offered to the sound agent
 # either (its schema's budget)
-KEYS_FX_UNITS = frozenset({"reverse"})
+KEYS_FX_UNITS = frozenset({"reverse", "freeze"})
 # an LFO unit's `sync` (the auto-filter's, the tremolo's): 0 its own `rate`
 # in Hz, else one cycle a note length (beats: `LFO_BEATS`, resolve_unit)
 LFO_SYNC = (
@@ -690,6 +690,18 @@ FX_UNITS: dict[str, dict] = {
             "mix": (0.0, 1.0, 0.5),
         },
     },
+    # a freeze: a released note hangs on — the last `size` s held as a loop
+    # once the note falls `drop` dB under its peak, until the next note
+    "freeze": {
+        "label": "Freeze",
+        "params": {
+            "size": (0.05, 2.0, 0.3),
+            "drop": (1.0, 24.0, 6.0),
+            "threshold": (-60.0, -10.0, -40.0),
+            "decay": (0.5, 30.0, 8.0),
+            "mix": (0.0, 1.0, 0.6),
+        },
+    },
 }
 
 
@@ -1055,6 +1067,12 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
         "Backwards wash": {"sync": 0.0, "time": 1.2, "feedback": 0.6, "mix": 0.6},
         "Stutter": {"sync": 4.0, "feedback": 0.4, "mix": 0.5},
         "Ghost": {"sync": 2.0, "feedback": 0.75, "mix": 0.35},
+    },
+    "freeze": {
+        "Pad hold": {"size": 0.4, "decay": 12.0, "mix": 0.7},
+        "Long hold": {"size": 0.8, "decay": 30.0, "mix": 0.6},
+        "Short swell": {"size": 0.12, "decay": 2.0, "mix": 0.5},
+        "Struck": {"size": 0.2, "drop": 3.0, "decay": 6.0, "mix": 0.6},
     },
 }
 
@@ -2248,7 +2266,7 @@ CHAIN_PRESETS: dict[str, dict] = {
 # treatment belongs before the space it is heard in)
 SPACE_KINDS = frozenset(
     {"reverb", "plate", "spring", "convolve", "shimmer", "granular"}
-    | {"delay", "pingpong", "tape_echo", "reverse"}
+    | {"delay", "pingpong", "tape_echo", "reverse", "freeze"}
 )
 
 

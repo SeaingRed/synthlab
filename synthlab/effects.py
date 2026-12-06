@@ -17,7 +17,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy import fft as sp_fft
 from scipy.ndimage import minimum_filter1d
-from scipy.signal import lfilter_zi
+from scipy.signal import lfilter, lfilter_zi
 from scipy.signal._sigtools import _linear_filter  # lfilter minus the dispatch
 
 from ._native import kernel
@@ -3771,3 +3771,84 @@ def _reverse(x, time=0.5, feedback=0.3, mix=0.5, sr=SR):
 
 def reverse(time=0.5, feedback=0.3, mix=0.5):
     return partial(_reverse, time=time, feedback=feedback, mix=mix)
+
+
+# --- the freeze ------------------------------------------------------------------
+
+FREEZE_FOLLOW = 0.02  # s: the level follower's one-pole (on the power)
+FREEZE_FADE = 0.03  # s: a hold's fade in, and its fade out under the next note
+FREEZE_END_DB = 100.0  # a hold stops this far down its decay (60 dB a `decay`)
+
+
+def freeze_loop(c: np.ndarray, x: int) -> np.ndarray:
+    """A capture (S, ch) as a loop of S - x samples: its first x samples
+    crossfaded (equal power) with the x after the loop's end, so the wrap
+    from the loop's last sample lands on the capture's own next one."""
+    p = len(c) - x
+    ph = (np.arange(x) + 0.5) / x * (np.pi / 2)
+    loop = c[:p].copy()
+    loop[:x] = c[:x] * np.sin(ph)[:, None] + c[p : p + x] * np.cos(ph)[:, None]
+    return loop
+
+
+def _freeze(x, size=0.3, drop=6.0, threshold=-40.0, decay=8.0, mix=0.6, sr=SR):
+    """A freeze for the keys: a released note hangs on. A follower on the
+    input's power (a one-pole, `FREEZE_FOLLOW`) marks a note's start where
+    it rises over `threshold` dB; once it falls `drop` dB under that note's
+    peak (the key let go, or a struck note's fall), the last `size` s
+    (`reverse_segment`: even) are captured and held as a loop
+    (`freeze_loop`, a quarter of it crossfaded), faded in over
+    `FREEZE_FADE`, falling 60 dB a `decay` s and stopped `FREEZE_END_DB`
+    down. The next note fades the hold out over `FREEZE_FADE` and is caught
+    in turn; a new capture replaces the old at once. One capture a note.
+    Every decision is the follower's, sample by sample: causal, scalar
+    settings, no switch to flip. wet = the input + the hold (as the delay's:
+    `mix` is the hold's level). Each channel its own."""
+    a = np.asarray(x, dtype=np.float64)
+    n = len(a)
+    if n == 0:
+        return x
+    st = a.reshape(n, -1)
+    m = st.mean(axis=1)
+    c = np.exp(-1.0 / (FREEZE_FOLLOW * sr))
+    y = lfilter([1.0 - c], [1.0, -c], m * m)
+    thr, ratio = 10.0 ** (threshold / 10.0), 10.0 ** (-drop / 10.0)
+    on = y >= thr
+    onsets = np.flatnonzero(on & ~np.concatenate([[False], on[:-1]]))
+    bounds = [*onsets.tolist(), n]
+    freezes = []
+    for k, o in enumerate(onsets.tolist()):
+        seg = y[o : bounds[k + 1]]
+        hit = np.flatnonzero(seg < np.maximum.accumulate(seg) * ratio)
+        if len(hit):
+            freezes.append(o + int(hit[0]))
+    s = reverse_segment(size, sr)
+    xf = s // 4
+    p = s - xf
+    fade = max(1, int(np.floor(FREEZE_FADE * sr + 0.5)))
+    end = int(np.ceil(decay * sr * FREEZE_END_DB / 60.0))
+    dec = 10.0 ** (-3.0 / (decay * sr))
+    wet = np.zeros_like(st)
+    for i, f in enumerate(freezes):
+        cap = np.zeros((s, st.shape[1]))
+        lo = max(0, f - s)
+        cap[s - (f - lo) :] = st[lo:f]
+        loop = freeze_loop(cap, xf)
+        later = onsets[onsets > f]
+        o = int(later[0]) if len(later) else None
+        stop = min(f + end, freezes[i + 1] if i + 1 < len(freezes) else n)
+        if o is not None:
+            stop = min(stop, o + fade)
+        tau = np.arange(stop - f)
+        g = dec**tau * np.minimum(1.0, tau / fade)
+        if o is not None and o < stop:
+            g[o - f :] *= np.maximum(0.0, 1.0 - (np.arange(o, stop) - o) / fade)
+        wet[f:stop] = loop[tau % p] * g[:, None]
+    out = st * (1 - mix) + (st + wet) * mix
+    return out.reshape(a.shape)
+
+
+def freeze(size=0.3, drop=6.0, threshold=-40.0, decay=8.0, mix=0.6):
+    return partial(
+        _freeze, size=size, drop=drop, threshold=threshold, decay=decay, mix=mix
+    )

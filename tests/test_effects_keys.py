@@ -87,3 +87,81 @@ def test_reverse_mix_blends_and_keeps_the_shape():
     assert y.shape == st.shape
     np.testing.assert_allclose(y[:, 0], -y[:, 1])  # each channel its own
     assert fx.chain(x, [fx.reverse()]).shape == x.shape
+
+
+# --- the freeze -----------------------------------------------------------------
+
+
+def _tone(hz, seconds, amp=0.5, fall=0.05):
+    """A steady sine, then a straight fall to silence over `fall` s."""
+    n, m = int(seconds * SR), int(fall * SR)
+    t = np.arange(n + m) / SR
+    env = np.concatenate([np.ones(n), np.linspace(1.0, 0.0, m)])
+    return amp * np.sin(2 * np.pi * hz * t) * env
+
+
+def _peak_hz(y):
+    spec = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 18))
+    return float(np.argmax(spec)) * SR / (1 << 18)
+
+
+def _frz(x, **kw):
+    return fx.chain(x, [fx.freeze(**{"mix": 1.0, **kw})])
+
+
+def test_a_released_note_hangs_on_at_its_own_pitch():
+    x = np.concatenate([_tone(440, 0.5), np.zeros(2 * SR)])
+    y = _frz(x, size=0.3, decay=20.0)
+    held = y[int(0.8 * SR) : int(1.8 * SR)]
+    assert np.sqrt(np.mean(held**2)) > 0.5 * 0.5 / np.sqrt(2) * 0.8
+    assert _peak_hz(held) == pytest.approx(440, abs=2)
+    # the seam: no window of the hold drops far under the rest
+    rms = [
+        np.sqrt(np.mean(held[i : i + 441] ** 2)) for i in range(0, len(held) - 441, 441)
+    ]
+    assert min(rms) > 0.5 * max(rms)
+
+
+def test_a_held_note_never_freezes():
+    x = _tone(330, 2.0, fall=0.0)
+    np.testing.assert_allclose(_frz(x, mix=0.7), x, atol=1e-12)
+
+
+def test_the_hold_dies_away_by_its_decay_then_stops():
+    x = np.concatenate([_tone(440, 0.5), np.zeros(4 * SR)])
+    y = _frz(x, size=0.2, decay=1.0)
+    gone = np.flatnonzero(np.abs(y) > 0)[-1] / SR
+    # the freeze lands in the fall (~0.5 s); then 100 dB at 60 dB a decay
+    assert gone == pytest.approx(0.5 + 100 / 60, abs=0.08)
+    early = np.abs(y[int(0.7 * SR) : int(0.8 * SR)]).max()
+    late = np.abs(y[int(1.7 * SR) : int(1.8 * SR)]).max()
+    assert 20 * np.log10(late / early) == pytest.approx(-60, abs=3)
+
+
+def test_a_new_note_fades_the_hold_out_and_is_caught_in_turn():
+    a = np.concatenate([_tone(440, 0.4), np.zeros(int(0.3 * SR))])
+    b = np.concatenate([_tone(660, 0.4), np.zeros(SR)])
+    x = np.concatenate([a, b])
+    y = _frz(x, size=0.2, decay=20.0)
+    on = len(a)
+    fade = int(fx.FREEZE_FADE * SR)
+    # B's steady part: the hold of A gone a fade after B starts
+    np.testing.assert_allclose(
+        y[on + fade + 64 : on + int(0.35 * SR)],
+        x[on + fade + 64 : on + int(0.35 * SR)],
+        atol=1e-12,
+    )
+    assert _peak_hz(y[on + int(0.6 * SR) :]) == pytest.approx(660, abs=2)
+
+
+def test_freeze_is_causal_and_silent_in_silence():
+    x = np.concatenate([_tone(440, 0.4), np.zeros(SR)])
+    st = np.column_stack([x, 0.5 * x])
+    y = fx.chain(st, [fx.freeze(size=0.25, decay=5.0, mix=0.8)])
+    st2 = st.copy()
+    st2[int(0.6 * SR) :] = 0.3  # a different future
+    y2 = fx.chain(st2, [fx.freeze(size=0.25, decay=5.0, mix=0.8)])
+    cut = int(0.6 * SR)
+    np.testing.assert_array_equal(y[:cut], y2[:cut])
+    assert not fx.chain(np.zeros((SR, 2)), [fx.freeze()]).any()
+    assert fx.chain(x, [fx.freeze()]).shape == x.shape
