@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 
 from .. import sounds
 from ..factory import FACTORY
+from ..recipes import core_cards
 from ..routing import RawForm, StrForm, Svc, prompt_value, studio_router
 from ..service import (
     StudioService,
@@ -28,9 +29,11 @@ def preset_list_fragment(svc: StudioService, just_saved: str = "") -> HTMLRespon
         presets=sounds.yours(s),
         just_saved=just_saved,
         factory=[{k: e[k] for k in ("name", "tags", "spectrum")} for e in FACTORY],
-        # the dock's other shelves (the page's own "library" section)
+        # the dock's other shelves, as the page draws them (page_context's
+        # "library" section): the genre recipes, the Core shelf, the families
         library=library_by_family(),
-        recipes=recipe_cards(),
+        recipes=[c for c in recipe_cards() if "core" not in c["tags"]],
+        core=core_cards(),
     )
     return HTMLResponse(html)
 

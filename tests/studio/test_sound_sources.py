@@ -49,9 +49,11 @@ def stand_in_piano(tmp_path_factory, monkeypatch):
     from synthlab.kits import fetch, piano
     from tests.pianokit import make_piano
 
-    root = make_piano(tmp_path_factory.mktemp("piano") / "p", wide=True)
+    root = make_piano(tmp_path_factory.mktemp("piano") / "p", wide=True, extras=True)
     monkeypatch.setenv(fetch.PIANO_ENV, str(root))
     monkeypatch.setattr(piano, "ready", lambda instrument="salamander": True)
+    # the grands play its extras too (instruments.py)
+    monkeypatch.setattr(piano, "extras_ready", lambda instrument="salamander": True)
     piano.forget()
     yield
     piano.forget()
