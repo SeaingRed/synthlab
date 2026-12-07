@@ -4979,25 +4979,36 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view[data-view="editor"] .perform-tools-body { grid-template-columns: minmax(0, 1fr); }
   #view[data-view="editor"] #xypad-panel { border-left: 0; }
   #view[data-view="editor"] .macro-rack { border-bottom: 1px solid var(--line); }
-  /* the pedalboard in a column: two units a row, each half the rack, on
-     the rack's own left edge; a unit too narrow for that takes a row */
+  /* the pedalboard in a column: one full-width hardware unit per row,
+     with left/right gutters for the in/out jacks and patch leads */
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] {
+    padding-inline: 34px; row-gap: 18px; }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .cable {
+    width: 0; height: 0; margin: 0; overflow: hidden; }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-io:not(:last-child) {
+    width: 14px; margin-inline: -30px 16px; }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-io:last-child {
+    width: 24px; margin-inline: 8px -32px; }
   #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit {
-    flex: 1 1 calc(50% - var(--fx-gap) - 1px); max-width: calc(50% - var(--fx-gap) - 1px); min-width: 130px;
-    padding-inline: var(--s1); }
-  /* (three dials a row in a half-rack unit, whatever the density) */
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] .fx-knobs { gap: var(--s0) 0; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] .fx-param:not(.fx-pattern, .fx-choice) { flex: 0 0 33.33%; min-width: 0; }
+    flex: 0 0 calc(100% - 1px); max-width: calc(100% - 1px); min-width: 0;
+    padding: var(--s1) var(--s15);
+    background: linear-gradient(180deg, color-mix(in oklab, var(--bg-raised), var(--text) 3%), var(--bg-inset));
+    box-shadow: var(--bevel), var(--e1); }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit[data-off] {
+    background: none; box-shadow: none; }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] .fx-knobs {
+    gap: var(--s1) var(--s15); justify-content: flex-start; }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] .fx-param:not(.fx-pattern, .fx-choice) {
+    flex: 1 1 52px; max-width: 72px; min-width: 44px; }
   /* an empty rack there is its head and the one-press suggestion: one line */
   #view[data-view="editor"] > #fx-rack .fx-units:has(> .fx-none) > .fx-io { display: none; }
   #view[data-view="editor"] > #fx-rack .fx-units > .fx-none { font-size: 0; }
   #view[data-view="editor"] > #fx-rack fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 0 1 auto; }
-  /* (a half-rack unit's head: its name gives way, and the two move keys
-     show under the hand — the unit's right click lists them too) */
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit > header { gap: var(--s0); }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit > header > strong { min-width: 0;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit:not(:hover, :focus-within)
-    .fx-acts > [data-menu^="Move"] { display: none; }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit > header {
+    gap: var(--s15); padding-bottom: var(--s0); margin-bottom: var(--s1);
+    border-bottom: 1px solid color-mix(in oklab, var(--line), transparent 35%); }
+  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit > header > strong {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* (a knob under a finger is section 9f's.) Spelt with "hover: none" first
