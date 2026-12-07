@@ -169,6 +169,10 @@ FILTER_LABELS = {
     "phaser": "Phaser",
     "diode": "Diode 24",
     "peak": "Peak",
+    "chord_min": "Chord Min",
+    "chord_maj": "Chord Maj",
+    "chord_7th": "Chord 7th",
+    "filter_table": "Filter Table",
 }
 # the general LFOs' shapes as their menus say them
 LFO_SHAPE_LABELS = {

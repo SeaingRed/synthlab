@@ -262,6 +262,10 @@ FILTER_TYPES_ALL = (
     "phaser",
     "diode",
     "peak",
+    "chord_min",
+    "chord_maj",
+    "chord_7th",
+    "filter_table",
 )
 # where filter 2 sits: nowhere (every older patch), after filter 1, or
 # beside it (the two outputs averaged)

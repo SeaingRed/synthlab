@@ -9,7 +9,16 @@
    Synths page (`synths.macros`): it moves anywhere there,
    and its assign form still finds it by id. #}
 <section id="macros" class="macro-rack panel module" data-module="synths.macros" aria-label="Macros"{% if macros_oob is defined and macros_oob %} hx-swap-oob="outerHTML"{% endif %}>
-  <h2 class="rack-title caps module-head" title="One knob moves up to three parameters — e.g. “Open” = cutoff + resonance + drive. Open “assign” under a macro to pick them.">Macros</h2>
+  <div class="module-head macro-head">
+    <h2 class="rack-title caps" title="One knob moves up to three parameters — e.g. “Open” = cutoff + resonance + drive. Open “assign” under a macro to pick them.">Macros</h2>
+    <span class="macro-head-tools">
+      {% for key, label, tip in [("wump", "+ Wump", "One-click Wump macro: Cutoff + Resonance + Drive"), ("chord", "+ Chord", "One-click Chord macro: Filter Env + Resonance + Filter 2"), ("harm", "+ Harm", "One-click Harmonic macro: WT Pos + FM Index + Cutoff")] %}
+      <button type="button" class="btn btn-s btn-ghost macro-setup-btn"
+              hx-post="/fragment/macro/setup" hx-vals='{"preset": "{{ key }}"}' hx-swap="none"
+              title="{{ tip }}">{{ label }}</button>
+      {% endfor %}
+    </span>
+  </div>
   <div class="macro-row">
     {% for m in macros %}
     {% set i = loop.index0 %}

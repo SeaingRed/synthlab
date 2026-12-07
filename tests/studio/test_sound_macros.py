@@ -632,3 +632,24 @@ def test_a_recipe_refuses_a_variant_with_the_wrong_knob_count():
             macros=SPEC,
             variants=[{"name": "Dark", "values": [0.1]}],
         )
+
+
+def test_one_click_macro_setup_wump_and_new_filters(client):
+    import numpy as np
+
+    from synthlab.core import filt, filter_response
+
+    s = client.app.state.studio
+    r = client.post("/fragment/macro/setup", data={"preset": "wump"}, headers=HX)
+    assert r.status_code == 200
+    assert any(m["name"] == "Wump" for m in s.macros)
+    wump = next(m for m in s.macros if m["name"] == "Wump")
+    assert [t["param"] for t in wump["targets"]] == ["cutoff", "resonance", "drive"]
+
+    sig = np.sin(2 * np.pi * 220.0 * np.arange(512) / 48000.0)
+    freqs = np.array([110.0, 440.0, 1760.0])
+    for kind in ("chord_min", "chord_maj", "chord_7th", "filter_table"):
+        y = filt(sig, kind, 440.0, 0.5, 1.0, 48000)
+        assert y.shape == sig.shape and np.isfinite(y).all()
+        resp = filter_response(kind, 440.0, 0.5, freqs, 48000)
+        assert resp.shape == freqs.shape and np.isfinite(resp).all()

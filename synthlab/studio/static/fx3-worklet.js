@@ -15,10 +15,14 @@
 // them); every head runs on the processor's own sample count, as the
 // engine's on a buffer's. tests/studio/test_live_fx.py runs this under
 // node against effects.py.
-// Budget: <= 140 code lines.
+// Budget: <= 145 code lines.
 
 (() => {
-  const kinds = new Set(["reverse", "freeze", "hall"]);
+  const kinds = new Set(["reverse", "freeze", "hall", "rezsynth", "harm_bands"]);
+  const bp = (fc, q, sr) => {
+    const w0 = 2 * Math.PI * Math.min(sr * 0.45, Math.max(20, fc)) / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al;
+    return [al / a0, -al / a0, -2 * Math.cos(w0) / a0, (1 - al) / a0];
+  };
   const fbOf = (u) => Math.min(Math.max(u.feedback, 0), u.fb_max);
   // the decay of a line fed back at fb to 1e-6 of its peak, in passes
   const passes = (fb) => (fb > 0 ? Math.ceil(Math.log(1e-6 / 4) / Math.log(Math.min(fb, 0.999))) : 0);
@@ -48,6 +52,17 @@
       const c = Math.exp(-2 * Math.PI * u.top * 2 ** (-u.damp_oct * u.damping) / sr);
       Object.assign(s, { gains, c, b0: 1 - c, W, M: M - 1, ratio: 2 ** (u.interval / 12), q: u.gain * 2 ** (u.damp_comp * u.damping) * Math.sqrt(1 - gbar * gbar) / gbar });
       s.tail = Math.ceil(u.decay * sr * 100 / 60 * (1 + 4 * u.shimmer)) + Math.max(...lens) + 4096;
+    } else if (u.kind === "rezsynth" || u.kind === "harm_bands") {
+      const bank = u.kind === "rezsynth";
+      const f0 = bank ? 440 * 2 ** ((u.note - 69) / 12) : Math.min(2000, Math.max(20, u.fundamental));
+      const q = bank ? 2 + 38 * Math.min(1, Math.max(0, u.res)) : 1.5 + 18 * Math.min(1, Math.max(0, u.q));
+      const freqs = bank ? u.ratios.map((r) => f0 * r) : [1, 2, 3, 4, 5, 6].map((k) => f0 * k);
+      const m = bank ? Math.min(1, Math.max(0, u.morph)) : 0, tl = bank ? 0 : Math.min(1, Math.max(-1, u.tilt)), oe = bank ? 0 : Math.min(1, Math.max(-1, u.odd_even));
+      const ws = freqs.map((_, k) => bank ? 0.45 * ((1 - m) * (1 - 0.12 * k) + m * (0.4 + 0.15 * k))
+        : 0.35 * Math.max(0.1, 1 + tl * ((k - 2.5) / 2.5)) * Math.max(0.1, 1 + oe * ((k + 1) % 2 === 0 ? 1 : -1)));
+      const st = o.bands?.length === freqs.length ? o.bands : freqs.map(() => [0, 0, 0, 0]);
+      s.bands = freqs.map((fc, k) => ({ c: bp(fc, q, sr), w: ws[k], s: st[k] }));
+      s.tail = Math.ceil(q * sr * 0.05);
     }
     return s;
   }
@@ -115,6 +130,18 @@
         const wl = ((o[0] + o[2]) + (o[4] + o[6])) * s.q, wr = ((o[1] + o[3]) + (o[5] + o[7])) * s.q;
         L[i] = L[i] * (1 - mix) + wl * mix; R[i] = R[i] * (1 - mix) + wr * mix;
       }
+    } else if (u.kind === "rezsynth" || u.kind === "harm_bands") {
+      const mix = Math.min(1, Math.max(0, u.mix)), bands = s.bands;
+      for (let i = 0; i < N; i++) {
+        const xl = L[i], xr = R[i];
+        let wl = 0, wr = 0;
+        for (let k = 0; k < bands.length; k++) {
+          const { c: [b0, b2, a1, a2], w, s: st } = bands[k];
+          const yl = b0 * xl + st[0]; st[0] = -a1 * yl + st[1]; st[1] = b2 * xl - a2 * yl; wl += w * yl;
+          const yr = b0 * xr + st[2]; st[2] = -a1 * yr + st[3]; st[3] = b2 * xr - a2 * yr; wr += w * yr;
+        }
+        L[i] = xl * (1 - mix) + wl * mix; R[i] = xr * (1 - mix) + wr * mix;
+      }
     }
   }
 
@@ -123,6 +150,7 @@
     if (s.u.kind === "reverse") s.y.forEach((v) => v.fill(0));
     if (s.u.kind === "hall") { s.yr.fill(0); s.ap.forEach((c) => c.forEach((a) => { a.x.fill(0); a.y.fill(0); })); s.ln.forEach((l) => { l.b.fill(0); l.z = 0; }); }
     if (s.u.kind === "freeze") { s.h.forEach((v) => v.fill(0)); Object.assign(s, { y: 0, on: false, pk: 0, armed: false, B: null, o: -1 }); }
+    if (s.bands) s.bands.forEach((b) => b.s.fill(0));
   }
 
   globalThis.synthlabFx3 = { kinds, init, run, quiet };

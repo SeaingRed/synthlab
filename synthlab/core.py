@@ -2305,14 +2305,37 @@ def _allpass(x, cutoff, q, sr):
     return x - 2.0 * biquad(x, "bandpass", cutoff, q, sr)
 
 
+_CHORD_RATIOS = {
+    "chord_min": (1.0, 2.0 ** (3.0 / 12.0), 2.0 ** (7.0 / 12.0), 2.0),
+    "chord_maj": (1.0, 2.0 ** (4.0 / 12.0), 2.0 ** (7.0 / 12.0), 2.0),
+    "chord_7th": (1.0, 2.0 ** (3.0 / 12.0), 2.0 ** (7.0 / 12.0), 2.0 ** (10.0 / 12.0)),
+}
+_FILTER_TABLE_FRAMES = (
+    (0.8, 1.6, 2.5),
+    (0.85, 1.9, 3.6),
+    (1.0, 2.4, 4.8),
+    (1.2, 3.0, 6.0),
+)
+
+
+def _filter_table_ratios(fc):
+    pos = np.clip(np.log2(np.maximum(fc, 45.0) / 45.0) / 8.5, 0.0, 1.0) * 3.0
+    idx = np.minimum(np.floor(pos).astype(int), 2)
+    frac = pos - idx
+    frames = np.asarray(_FILTER_TABLE_FRAMES, dtype=np.float64)
+    return tuple(
+        frames[idx, k] * (1.0 - frac) + frames[idx + 1, k] * frac for k in range(3)
+    )
+
+
 def filter_response(kind: str, fc: float, res: float, f, sr: int = SR) -> np.ndarray:
     """`filt`'s complex response at the frequencies `f` for a steady cutoff
     and resonance (the drive's clip left out): the Filter panel's drawing."""
     f = np.asarray(f, dtype=np.float64)
     z1 = np.exp(-2j * np.pi * f / sr)
 
-    def bq(k, q):
-        b, a = biquad_coeffs(k, fc, q, sr)
+    def bq(k, q, freq=fc):
+        b, a = biquad_coeffs(k, min(sr * 0.49, max(20.0, float(freq))), q, sr)
         return (b[0] + b[1] * z1 + b[2] * z1**2) / (a[0] + a[1] * z1 + a[2] * z1**2)
 
     if kind == "none":
@@ -2335,6 +2358,14 @@ def filter_response(kind: str, fc: float, res: float, f, sr: int = SR) -> np.nda
         d = sr / min(sr * 0.49, max(sr / COMB_MAX, fc))
         s = math.sqrt((1 - abs(g)) * math.sqrt(1 - g * g))
         return s / (1 - g * np.exp(-2j * np.pi * f * d / sr))
+    if kind in _CHORD_RATIOS:
+        q = 2.0 + res * 18.0
+        return 0.15 + 0.35 * sum(bq("bandpass", q, fc * r) for r in _CHORD_RATIOS[kind])
+    if kind == "filter_table":
+        q = 1.6 + res * 12.0
+        return 0.15 + 0.45 * sum(
+            bq("bandpass", q, fc * float(r)) for r in _filter_table_ratios(fc)
+        )
     raise ValueError(f"unknown filter type: {kind}")
 
 
@@ -2368,6 +2399,18 @@ def filt(x: np.ndarray, kind: str, cutoff, resonance, drive=1.0, sr: int = SR):
         return x + bp * (g[:, None] if x.ndim == 2 else g)
     if kind in ("comb_plus", "comb_minus"):
         return comb(x, cutoff, resonance, 1.0 if kind == "comb_plus" else -1.0, sr)
+    if kind in _CHORD_RATIOS:
+        q = 2.0 + res * 18.0
+        fc = np.asarray(cutoff, dtype=np.float64)
+        return 0.15 * x + 0.35 * sum(
+            biquad(x, "bandpass", fc * r, q, sr) for r in _CHORD_RATIOS[kind]
+        )
+    if kind == "filter_table":
+        q = 1.6 + res * 12.0
+        fc = np.asarray(cutoff, dtype=np.float64)
+        return 0.15 * x + 0.45 * sum(
+            biquad(x, "bandpass", fc * r, q, sr) for r in _filter_table_ratios(fc)
+        )
     raise ValueError(f"unknown filter type: {kind}")
 
 

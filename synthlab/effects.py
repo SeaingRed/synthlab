@@ -3987,3 +3987,63 @@ def hall(decay=4.0, size=1.0, damping=0.4, shimmer=0.4, interval=12.0, mix=0.35)
         interval=interval,
         mix=mix,
     )
+
+
+def _band_bank(x, freqs, weights, q: float, mix: float, sr: int = SR):
+    """Parallel 6-band RBJ bandpass bank (shared by rezsynth and harm_bands)."""
+    a = np.asarray(x, dtype=np.float64)
+    n = len(a)
+    if n == 0 or mix <= 0.0:
+        return x
+    st = a.reshape(n, -1)
+    wet = np.zeros_like(st)
+    for fc, w in zip(freqs, weights, strict=True):
+        fc_c = float(np.clip(fc, 20.0, sr * 0.45))
+        b, ac = biquad_coeffs("bandpass", fc_c, q, sr)
+        for c in range(st.shape[1]):
+            wet[:, c] += w * lfilter(b, ac, st[:, c])
+    out = st * (1.0 - mix) + wet * mix
+    return out.mean(axis=1) if a.ndim == 1 else out.reshape(a.shape)
+
+
+def _rezsynth(x, note=48.0, chord="minor", res=0.75, morph=0.45, mix=0.65, sr=SR):
+    ratios = RESONATOR_RATIOS.get(chord, RESONATOR_RATIOS["minor"])
+    f0 = 440.0 * (2.0 ** ((float(note) - 69.0) / 12.0))
+    q = 2.0 + 38.0 * float(np.clip(res, 0.0, 1.0))
+    m = float(np.clip(morph, 0.0, 1.0))
+    freqs = [f0 * r for r in ratios]
+    weights = [
+        0.45 * ((1.0 - m) * (1.0 - 0.12 * k) + m * (0.4 + 0.15 * k))
+        for k in range(len(ratios))
+    ]
+    return _band_bank(x, freqs, weights, q, float(np.clip(mix, 0.0, 1.0)), sr)
+
+
+def rezsynth(note=48.0, chord="minor", res=0.75, morph=0.45, mix=0.65):
+    return partial(_rezsynth, note=note, chord=chord, res=res, morph=morph, mix=mix)
+
+
+def _harm_bands(x, fundamental=110.0, tilt=0.0, odd_even=0.0, q=0.6, mix=0.75, sr=SR):
+    f0 = float(np.clip(fundamental, 20.0, 2000.0))
+    tl = float(np.clip(tilt, -1.0, 1.0))
+    oe = float(np.clip(odd_even, -1.0, 1.0))
+    qv = 1.5 + 18.0 * float(np.clip(q, 0.0, 1.0))
+    freqs = [f0 * (k + 1) for k in range(6)]
+    weights = [
+        0.35
+        * max(0.1, 1.0 + tl * ((k - 2.5) / 2.5))
+        * max(0.1, 1.0 + oe * (1.0 if (k + 1) % 2 == 0 else -1.0))
+        for k in range(6)
+    ]
+    return _band_bank(x, freqs, weights, qv, float(np.clip(mix, 0.0, 1.0)), sr)
+
+
+def harm_bands(fundamental=110.0, tilt=0.0, odd_even=0.0, q=0.6, mix=0.75):
+    return partial(
+        _harm_bands,
+        fundamental=fundamental,
+        tilt=tilt,
+        odd_even=odd_even,
+        q=q,
+        mix=mix,
+    )

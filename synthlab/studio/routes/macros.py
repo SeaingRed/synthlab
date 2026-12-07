@@ -39,6 +39,58 @@ def apply_macro(s: StudioState, index: int) -> list[str]:
     return soundmacros.apply(s, index)[0]
 
 
+_MACRO_SETUPS: dict[str, tuple[str, list[dict]]] = {
+    "wump": (
+        "Wump",
+        [
+            {"param": "cutoff", "amt": 0.85},
+            {"param": "resonance", "amt": 0.45},
+            {"param": "drive", "amt": 0.55},
+        ],
+    ),
+    "chord": (
+        "Chord",
+        [
+            {"param": "filter_env", "amt": 0.75},
+            {"param": "resonance", "amt": 0.5},
+            {"param": "filter2_cutoff", "amt": 0.65},
+        ],
+    ),
+    "harm": (
+        "Harm",
+        [
+            {"param": "wt_pos", "amt": 0.8},
+            {"param": "fm_index", "amt": 0.55},
+            {"param": "cutoff", "amt": 0.6},
+        ],
+    ),
+}
+
+
+@router.post("/fragment/macro/setup")
+def fragment_macro_setup(request: Request, form: StrForm, svc: Svc) -> Response:
+    """One-click macro setup (e.g. Wump, Chord, Harm): picks the first free
+    macro slot (or Macro 1), wires its targets, and applies it live."""
+    s: StudioState = svc.state
+    preset = str(form.get("preset", "")).strip().lower()
+    if preset not in _MACRO_SETUPS or not s.macros:
+        return svc.toast("Unknown macro setup.", status=422)
+    name, targets = _MACRO_SETUPS[preset]
+    idx = next((i for i, m in enumerate(s.macros) if not m.get("targets")), 0)
+    before = s.patch_snapshot()
+    m = s.macros[idx]
+    m["name"] = name
+    m["targets"] = [dict(t) for t in targets if t["param"] in MACRO_PARAMS]
+    for k in ("owner", "slot", "sound"):
+        m.pop(k, None)
+    m["value"] = 0.35
+    moved, _ = soundmacros.apply(s, idx)
+    s.push_undo_step(before)
+    s.save_soon()
+    extra = macro_fragment(svc, oob=True) + param_rows_oob(svc, moved)
+    return svc.do_render(request, extra, view="editor")
+
+
 @router.post("/fragment/macro/variant")
 def fragment_macro_variant(request: Request, form: StrForm, svc: Svc) -> Response:
     """A dock chip: the loaded sound's knobs to one of its variants, no

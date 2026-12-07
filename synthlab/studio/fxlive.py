@@ -99,6 +99,8 @@ FX_LIVE: dict[str, str] = {
     "reverse": "js",  # fx3-worklet.js
     "freeze": "js",
     "hall": "js",
+    "rezsynth": "js",
+    "harm_bands": "js",
     "utility": "js",
     "convolve": "native",
     "spring": "native",
@@ -514,7 +516,7 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
                 "fade": fx.FREEZE_FADE,
                 "end_db": fx.FREEZE_END_DB,
             }
-        elif u["kind"] == "resonator":
+        elif u["kind"] in ("resonator", "rezsynth"):
             unit["ratios"] = list(
                 fx.RESONATOR_RATIOS.get(kw["chord"], fx.RESONATOR_RATIOS["minor"])
             )

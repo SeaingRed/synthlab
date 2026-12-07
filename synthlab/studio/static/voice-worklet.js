@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1367 code lines (1363 -> 1367: the piano's extras, its message and bursts).
+// Budget: <= 1390 code lines (1367 -> 1390: chord_min/maj/7th and filter_table filters).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -177,7 +177,14 @@ const LFOS = [2, 3, 4, 5, 6];
 // the filters (core.filt): every type's code in xpost (voice.ts the
 // same), its SVF q's, the comb's ring and limits, the diode's bias, the bell
 const XT = { ladder: 0, lowpass: 1, highpass: 2, bandpass: 3, notch: 4, none: 5, lowpass24: 6,
-  highpass24: 7, comb_plus: 8, comb_minus: 9, phaser: 10, diode: 11, peak: 12 };
+  highpass24: 7, comb_plus: 8, comb_minus: 9, phaser: 10, diode: 11, peak: 12,
+  chord_min: 13, chord_maj: 14, chord_7th: 15, filter_table: 16 };
+const CHORD_R = {
+  13: [1, 2 ** (3 / 12), 2 ** (7 / 12), 2],
+  14: [1, 2 ** (4 / 12), 2 ** (7 / 12), 2],
+  15: [1, 2 ** (3 / 12), 2 ** (7 / 12), 2 ** (10 / 12)],
+};
+const FT_FRAMES = [[0.8, 1.6, 2.5], [0.85, 1.9, 3.6], [1.0, 2.4, 4.8], [1.2, 3.0, 6.0]];
 const RING = 2048, COMB_MAX = 2000, COMB_FB = 0.97, DIODE_B = 0.25, TB = Math.tanh(DIODE_B), PEAK_DB = 18;
 // core.lfo_ext: the logistic map, the per-note keys (synth._RANDOM_KEY,
 // _LFO_FREE_KEY), an empty drawing's triangle
@@ -1305,16 +1312,23 @@ class SynthlabVoice extends AudioWorkletProcessor {
   // comb's feedback g, the comb's output gain s and its delay i + fr
   xcoef(type, fc, res) {
     const sr = sampleRate, g = Math.tan(Math.PI * fc / sr), t = XT[type] ?? 1;
-    const st = (q) => {
-      const kk = 1 / Math.max(q, 0.05), a1 = 1 / (1 + g * (g + kk));
-      return [kk, a1, g * a1, g * g * a1];
+    const st = (q, f = fc) => {
+      const gf = f === fc ? g : Math.tan(Math.PI * Math.min(sr * 0.49, Math.max(20, f)) / sr);
+      const kk = 1 / Math.max(q, 0.05), a1 = 1 / (1 + gf * (gf + kk));
+      return [kk, a1, gf * a1, gf * gf * a1];
     };
-    const c = { t, a: null, b: null, g: 0, s: 1, i: 0, fr: 0 };
+    const c = { t, a: null, b: null, m: null, g: 0, s: 1, i: 0, fr: 0 };
     if (t <= 4) { c.a = st(0.707 + res * 6); c.b = st(0.707); } // the ladder and the one-SVF types
     else if (t === 6 || t === 7) { c.a = st(0.5412); c.b = st(1.3066 + res * 5); } // LP24_Q1, Q2 + res x LP24_RES
     else if (t === 11) { c.a = st(0.5 + res * 5.5); c.b = st(0.5); } // the diode: DIODE_Q, DIODE_RES, DIODE_Q2
     else if (t === 10) c.a = st(0.5 + res * 3); // the phaser's all-passes
     else if (t === 12) { c.a = st(1); c.g = Math.pow(10, PEAK_DB * res / 20) - 1; }
+    else if (t >= 13 && t <= 15) c.m = CHORD_R[t].map((r) => st(2 + res * 18, fc * r));
+    else if (t === 16) {
+      const p = Math.min(1, Math.max(0, Math.log2(Math.max(fc, 45) / 45) / 8.5)) * 3;
+      const idx = Math.min(Math.floor(p), 2), fr = p - idx, a = FT_FRAMES[idx], b = FT_FRAMES[idx + 1];
+      c.m = [0, 1, 2].map((k) => st(1.6 + res * 12, fc * (a[k] * (1 - fr) + b[k] * fr)));
+    }
     else if (t === 8 || t === 9) {
       const f = Math.min(sr * 0.49, Math.max(sr / COMB_MAX, fc)), dl = sr / f;
       c.i = Math.floor(dl); c.fr = dl - c.i; c.g = (t === 8 ? 1 : -1) * Math.min(COMB_FB, Math.max(0, res));
@@ -1377,6 +1391,14 @@ class SynthlabVoice extends AudioWorkletProcessor {
   xf(v, ch, fi, x, c, d, td) {
     const s = v.xs, o = (ch * 2 + fi) * 6, t = c.t;
     if (t === 5) return x;
+    if (t >= 13 && t <= 16) {
+      let sum = 0;
+      for (let k = 0; k < c.m.length; k++) {
+        this.svf(s, k < 3 ? o + 2 * k : 26 + (ch * 2 + fi) * 2, x, c.m[k]);
+        sum += c.m[k][0] * this.bp;
+      }
+      return 0.15 * x + (t === 16 ? 0.45 : 0.35) * sum;
+    }
     if (t === 8 || t === 9) { // the comb: y = x + g (y[n - i] (1 - fr) + y[n - i - 1] fr), out s y
       const R = v.xr, b = (ch * 2 + fi) * RING, p = s[24 + fi], M = RING - 1;
       const y = x + c.g * ((1 - c.fr) * R[b + ((p - c.i) & M)] + c.fr * R[b + ((p - c.i - 1) & M)]);
@@ -1417,7 +1439,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     const w = this.wasm, cf = v.c, fc = this.flags.fmt ? v.fc : null, perD = this.routed.has("drive");
     const [faa, fad] = this.S.formant_amount, r = Math.exp(-TAU * 12 / sampleRate), tr = v.rel;
     const driven = cf.type === "ladder" || cf.type === "diode";
-    if (v.w >= 0) {
+    if (v.w >= 0 && !(cf.f1?.t > 12) && !(cf.f2?.t > 12)) {
       const { ex, K, buf } = w;
       if (!v.xs) { v.xat = ex.xslot(v.w); v.xs = new Float64Array(buf, v.xat, 32).fill(0); new Float64Array(buf, v.xat + 256, 4 * RING).fill(0); }
       if (fc) { fc.bands.forEach((b, i) => K.set(b, 32 + 5 * i)); K[47] = fc.makeup; }
@@ -1429,7 +1451,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
       if (tr) v.q = pk < QUIET ? v.q + c : 0;
       return;
     }
-    v.xs ??= new Float64Array(32); v.xr ??= new Float64Array(4 * RING);
+    v.xs ??= new Float64Array(36); v.xr ??= new Float64Array(4 * RING);
     const { A, B, G, DR } = this, dc = v.dc, st = k.stereo, xs = v.xs;
     let pk = 0;
     for (let j = 0; j < c; j++) {

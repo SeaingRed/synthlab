@@ -7794,3 +7794,8 @@ html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
 .cockpit .sound-bar { padding-block: var(--s1); gap: var(--s1); }
 html[data-theme="day"] :is(.arr-block, .arr-block.repeat) { border-color: color-mix(in oklab, var(--text) 35%, transparent); color: var(--text); }
 html[data-theme="day"] :is(.arr-block-repeat, .arr-track-fx, .meter-scale, .mix-peak) { color: var(--text); opacity: 0.85; }
+.macro-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); flex-wrap: wrap; }
+.macro-head .rack-title { margin: 0; }
+.macro-head-tools { display: inline-flex; gap: 2px; flex-wrap: wrap; }
+.macro-setup-btn { min-height: 20px; padding: 0 var(--s1); font-size: var(--fs-2xs); color: var(--text-dim); border-color: var(--line); }
+.macro-setup-btn:hover { color: var(--accent-text); border-color: var(--accent); }

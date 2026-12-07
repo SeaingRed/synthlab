@@ -124,6 +124,24 @@ UNITS: dict[str, list[dict]] = {
     "fold": [{"kind": "fold", "params": {"amount": 2.2, "mix": 0.6}}],
     "bitcrush": [{"kind": "bitcrush", "params": {"bits": 6, "downsample": 3}}],
     "ringmod": [{"kind": "ringmod", "params": {"freq": 330.0, "mix": 0.7}}],
+    "rezsynth": [
+        {
+            "kind": "rezsynth",
+            "params": {"note": 52.0, "chord": 4, "res": 0.7, "morph": 0.5, "mix": 0.7},
+        }
+    ],
+    "harm_bands": [
+        {
+            "kind": "harm_bands",
+            "params": {
+                "fundamental": 140.0,
+                "tilt": 0.3,
+                "odd_even": -0.4,
+                "q": 0.55,
+                "mix": 0.8,
+            },
+        }
+    ],
     "comb": [{"kind": "comb", "params": {"tune": 180.0, "feedback": 0.85, "mix": 0.6}}],
     "width": [{"kind": "width", "params": {"amount": 1.8}}],
     "delay": [
@@ -663,7 +681,13 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
     }
     fx3 = FXW.with_name("fx3-worklet.js").read_text(encoding="utf-8")
     own = fx3.split("const kinds = new Set([", 1)[1].split("]);", 1)[0]
-    assert set(re.findall(r'"(\w+)"', own)) == {"reverse", "freeze", "hall"}
+    assert set(re.findall(r'"(\w+)"', own)) == {
+        "reverse",
+        "freeze",
+        "hall",
+        "rezsynth",
+        "harm_bands",
+    }
     assert 'addModule(S.worklet("fx3-worklet.js"))' in js
 
 

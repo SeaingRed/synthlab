@@ -60,7 +60,7 @@ UTILITY_UNITS = frozenset({"utility"})
 CLIP_UNITS = frozenset({"convolve"})
 # the keys' second round (fx3-worklet.js): not offered to the sound agent
 # either (its schema's budget)
-KEYS_FX_UNITS = frozenset({"reverse", "freeze", "hall"})
+KEYS_FX_UNITS = frozenset({"reverse", "freeze", "hall", "rezsynth", "harm_bands"})
 # an LFO unit's `sync` (the auto-filter's, the tremolo's): 0 its own `rate`
 # in Hz, else one cycle a note length (beats: `LFO_BEATS`, resolve_unit)
 LFO_SYNC = (
@@ -716,6 +716,30 @@ FX_UNITS: dict[str, dict] = {
             "mix": (0.0, 1.0, 0.35),
         },
         "choices": {"interval": fx.HALL_INTERVAL_NAMES},
+    },
+    # RezSynth: 6-band chordal/harmonic resonator bank (fx3-worklet.js)
+    "rezsynth": {
+        "label": "RezSynth",
+        "params": {
+            "note": (24.0, 96.0, 48.0),
+            "chord": (0.0, 5.0, 3.0),
+            "res": (0.05, 0.98, 0.75),
+            "morph": (0.0, 1.0, 0.45),
+            "mix": (0.0, 1.0, 0.65),
+        },
+        "choices": {"chord": fx.RESONATOR_CHORDS},
+        "whole": ("note",),
+    },
+    # Harmonic Bands: 6-band live harmonic spectral filter bank (fx3-worklet.js)
+    "harm_bands": {
+        "label": "Harmonic Bands",
+        "params": {
+            "fundamental": (40.0, 800.0, 110.0),
+            "tilt": (-1.0, 1.0, 0.0),
+            "odd_even": (-1.0, 1.0, 0.0),
+            "q": (0.1, 0.95, 0.6),
+            "mix": (0.0, 1.0, 0.75),
+        },
     },
 }
 
@@ -3124,6 +3148,14 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
             "chord": fx.RESONATOR_CHORDS[int(p["chord"])],
             "decay": p["decay"],
             "brightness": p["brightness"],
+            "mix": p["mix"],
+        }
+    if kind == "rezsynth":
+        return "rezsynth", {
+            "note": float(round(p["note"])),
+            "chord": fx.RESONATOR_CHORDS[int(p["chord"])],
+            "res": p["res"],
+            "morph": p["morph"],
             "mix": p["mix"],
         }
     return kind, dict(p)  # every remaining unit's params map 1:1 onto its factory
