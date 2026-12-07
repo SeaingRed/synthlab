@@ -62,7 +62,7 @@
 // it plays a cell's loop alone (loopdeck.js).
 // 762 -> 764: the line offset (`lineTime`: every playhead and lit step moved
 // against the sound by the ms the deck's Rec ▾ menu sets, per browser).
-// Budget: <= 840 code lines (767 -> 840: Sounds dock type chips, Source/Type grouping, and collapsible shelves).
+// Budget: <= 850 code lines (767 -> 850: Sounds dock type chips, Source/Type grouping, and color tones).
 // 767: insertFx, the Perform FX strip's place between the volume and the limiter).
 
 (() => {
@@ -571,21 +571,26 @@
   let dockType = "", dockGroup = "source";
   const collapsedShelves = new Set();
   const TYPE_SHELVES = [
-    ["Bass", /\bbass\b|\bsub\b|\b808\b|\breese\b/],
-    ["Lead", /\blead\b/],
-    ["Pad", /\bpad\b|\bdrone\b|\bambient\b/],
-    ["Keys", /\bkeys\b|\bpiano\b|\borgan\b|\bclav\b|\bfm\b/],
-    ["Pluck", /\bpluck\b|\bstring\b|\bmallet\b/],
-    ["FX", /\bfx\b|\bwhoop\b|\bzap\b|\bwhoosh\b|\briser\b|\bimpact\b/],
+    ["Bass", "bass", /\bbass\b|\bsub\b|\b808\b|\breese\b/],
+    ["Lead", "lead", /\blead\b/],
+    ["Pad", "pad", /\bpad\b|\bdrone\b|\bambient\b/],
+    ["Keys", "keys", /\bkeys\b|\bpiano\b|\borgan\b|\bclav\b|\bfm\b/],
+    ["Pluck", "pluck", /\bpluck\b|\bstring\b|\bmallet\b/],
+    ["FX", "fx", /\bfx\b|\bwhoop\b|\bzap\b|\bwhoosh\b|\briser\b|\bimpact\b/],
   ];
+  const toneOf = (c, shelf) => {
+    const hay = `${c?.dataset.name || ""} ${c?.dataset.tags || ""} ${shelf || ""}`.toLowerCase();
+    return TYPE_SHELVES.find(([, , re]) => re.test(hay))?.[1] || "other";
+  };
   function regroupDock() {
     const list = document.getElementById("preset-list");
     if (!list) return;
     for (const li of list.querySelectorAll(".sound-cards > li")) {
       if (!li.dataset.originShelf) li.dataset.originShelf = li.closest(".dock-shelf")?.dataset.shelf || "";
+      const c = li.querySelector(".sound-card");
+      if (c && !c.dataset.tone) c.dataset.tone = toneOf(c, li.dataset.originShelf);
     }
-    list.querySelectorAll(".dock-shelf[data-temp-group]").forEach((s) => s.remove());
-    const origShelves = [...list.querySelectorAll(".dock-shelf[data-shelf]")];
+    const origShelves = [...list.querySelectorAll(".dock-shelf[data-shelf]:not([data-temp-group])")];
     if (dockGroup === "source") {
       for (const sh of origShelves) {
         sh.hidden = false;
@@ -593,20 +598,23 @@
         if (!ul) continue;
         for (const li of list.querySelectorAll(`.sound-cards > li[data-origin-shelf="${CSS.escape(sh.dataset.shelf)}"]`)) ul.appendChild(li);
       }
+      list.querySelectorAll(".dock-shelf[data-temp-group]").forEach((s) => s.remove());
       return;
     }
-    const buckets = new Map([...TYPE_SHELVES.map(([k]) => [k, []]), ["Other", []]]);
-    for (const li of list.querySelectorAll(".sound-cards > li")) {
+    const allItems = [...list.querySelectorAll(".sound-cards > li")];
+    const buckets = new Map([...TYPE_SHELVES.map(([k, t]) => [k, { tone: t, items: [] }]), ["Other", { tone: "other", items: [] }]]);
+    for (const li of allItems) {
       const c = li.querySelector(".sound-card"), hay = `${c?.dataset.name || ""} ${c?.dataset.tags || ""} ${li.dataset.originShelf || ""}`.toLowerCase();
-      const hit = TYPE_SHELVES.find(([, re]) => re.test(hay));
-      buckets.get(hit ? hit[0] : "Other").push(li);
+      const hit = TYPE_SHELVES.find(([, , re]) => re.test(hay));
+      buckets.get(hit ? hit[0] : "Other").items.push(li);
     }
     for (const sh of origShelves) sh.hidden = true;
+    list.querySelectorAll(".dock-shelf[data-temp-group]").forEach((s) => s.remove());
     const anchor = list.querySelector(".dock-more");
-    for (const [label, items] of buckets) {
+    for (const [label, { tone, items }] of buckets) {
       if (!items.length) continue;
       const sec = document.createElement("section");
-      sec.className = "dock-shelf"; sec.dataset.shelf = label; sec.dataset.tempGroup = "1";
+      sec.className = "dock-shelf"; sec.dataset.shelf = label; sec.dataset.tempGroup = "1"; sec.dataset.tone = tone;
       sec.innerHTML = `<h3 class="lib-section caps"><button type="button" class="dock-shelf-toggle" aria-expanded="true"><span class="shelf-chev" aria-hidden="true">▾</span> ${label} <small>${items.length}</small></button></h3><ul class="sound-cards"></ul>`;
       const ul = sec.querySelector(".sound-cards");
       for (const li of items) ul.appendChild(li);
@@ -620,7 +628,7 @@
     const q = box.value.trim().toLowerCase(), active = !!q || !!dockType;
     for (const card of document.querySelectorAll(".sound-card")) {
       const hay = `${card.dataset.name} ${card.dataset.tags || ""} ${card.closest("li")?.dataset.originShelf || ""}`.toLowerCase();
-      const typeOk = !dockType || (dockType === "starred" ? card.classList.contains("starred") : hay.includes(dockType));
+      const typeOk = !dockType || (dockType === "starred" ? card.classList.contains("starred") : (card.dataset.tone === dockType || hay.includes(dockType)));
       card.closest("li").hidden = !typeOk || (!!q && !hay.includes(q));
     }
     let any = !active;

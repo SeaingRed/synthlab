@@ -7729,16 +7729,39 @@ html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
 .ab-load-form > label { display: grid; gap: var(--s1); }
 .ab-load-acts { display: flex; gap: var(--s1); justify-content: flex-end; }
 
-/* Sounds dock type chips, Source/Type grouping, and collapsible shelves */
+/* Sounds dock type chips, Source/Type grouping, collapsible shelves & type colour coding */
 .dock-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1); margin-top: var(--s1); }
-.dock-chips { display: flex; flex-wrap: wrap; gap: 3px; }
-.dock-chips .chip { padding: 2px 6px; font-size: var(--fs-2xs); }
+.dock-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dock-chips .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; font-size: var(--fs-2xs); border-radius: 999px; }
+:is(.sound-card, .dock-shelf, .dock-chips .chip)[data-tone="bass"],
+.dock-chips .chip[data-dock-type="bass"] { --tone: var(--accent); --tone-text: var(--accent-text); }
+:is(.sound-card, .dock-shelf, .dock-chips .chip)[data-tone="lead"],
+.dock-chips .chip[data-dock-type="lead"] { --tone: var(--signal); --tone-text: var(--signal-text); }
+:is(.sound-card, .dock-shelf, .dock-chips .chip)[data-tone="pad"],
+.dock-chips .chip[data-dock-type="pad"] { --tone: var(--ai); --tone-text: var(--ai-text); }
+:is(.sound-card, .dock-shelf, .dock-chips .chip)[data-tone="keys"],
+.dock-chips .chip[data-dock-type="keys"] { --tone: var(--go); --tone-text: var(--go-text); }
+:is(.sound-card, .dock-shelf, .dock-chips .chip)[data-tone="pluck"],
+.dock-chips .chip[data-dock-type="pluck"] { --tone: var(--pause); --tone-text: var(--pause-text); }
+:is(.sound-card, .dock-shelf, .dock-chips .chip)[data-tone="fx"],
+.dock-chips .chip[data-dock-type="fx"] { --tone: var(--danger); --tone-text: var(--danger-text); }
+.dock-chips .chip[data-dock-type="starred"] { --tone: var(--accent); --tone-text: var(--accent-text); }
+.dock-chips .chip[data-dock-type]:not([data-dock-type=""])::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone, var(--text-dim)); }
+.dock-chips .chip[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--tone, var(--accent)) 22%, transparent);
+  border-color: var(--tone, var(--accent)); color: var(--tone-text, var(--text)); }
 .dock-group { display: inline-flex; }
 .dock-shelf-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; width: 100%; }
 .dock-shelf-toggle:hover { color: var(--text); }
+.dock-shelf[data-temp-group] .dock-shelf-toggle { color: var(--tone-text, var(--text-dim)); }
 .dock-shelf.is-collapsed .sound-cards { display: none; }
 .dock-shelf.is-collapsed .shelf-chev { transform: rotate(-90deg); }
 .shelf-chev { display: inline-block; transition: transform 120ms ease; }
+.sound-card[data-tone]:not([data-tone="other"]) { border-left-color: color-mix(in oklab, var(--tone) 75%, transparent); }
+.sound-card[data-tone]:not([data-tone="other"]):hover { background: color-mix(in oklab, var(--tone) 10%, transparent); }
+.sound-card[data-tone]:not([data-tone="other"]) .spark path { fill: var(--tone); opacity: 0.85; }
+.sound-card[data-tone]:not([data-tone="other"]) .tagchips i:first-child { color: var(--tone-text); }
 
 /* Pen-friendly lock quick-pills, Synths header compaction, and Day theme contrast polish */
 .lock-head { display: grid; gap: 2px; align-items: start; }
