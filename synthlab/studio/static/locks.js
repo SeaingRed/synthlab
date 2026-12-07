@@ -13,7 +13,7 @@
 // It posts through `synthlab.post` with its own queued source (base.html
 // #lock-post-from), never the #transport form: the menu is unnamed and its
 // change stops here. The roll comes back by its region's watch.
-// Budget: <= 90 code lines (tests/studio/test_island.py).
+// Budget: <= 98 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
   const root = document.documentElement, S = () => window.synthlab || {};
@@ -41,6 +41,7 @@
       if (want && sel.querySelector(`option[value="${CSS.escape(want)}"]`)) sel.value = want;
       if (!sel.value) sel.selectedIndex = 1;
       const mine = locksOf(row)[sel.value] || {};
+      for (const p of row.querySelectorAll(".lock-pill")) p.setAttribute("aria-pressed", String(p.dataset.lockPick === sel.value));
       for (const lane of row.querySelectorAll(".lock-lane")) show(lane, mine[lane.dataset.step]?.x, mine[lane.dataset.step]?.t);
     }
   }
@@ -80,6 +81,12 @@
     drag = null;
     if (!d || !d.set.size || !field(d.row)) return;
     post({ field: field(d.row), step: [...d.set.keys()].join(","), x: [...d.set.values()].join(",") });
+  });
+  document.addEventListener("click", (e) => {
+    const p = e.target.closest?.(".lock-pill");
+    if (!p) return;
+    const sel = rowOf(p)?.querySelector(".lock-field");
+    if (sel) { sel.value = p.dataset.lockPick; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   });
   document.addEventListener("dblclick", (e) => {
     const lane = e.target.closest?.(".lock-lane.locked");

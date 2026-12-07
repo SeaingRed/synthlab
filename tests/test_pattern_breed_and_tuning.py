@@ -89,3 +89,13 @@ def test_pattern_breed_beats_and_notes_are_deterministic():
     n2 = pattern_breed.breed_notes(notes_a, bars=1, steps=16, seed=7, count=5)
     assert n1 == n2
     assert len(n1) >= 3
+
+
+def test_modal_oscillator_renders_audibly():
+    from synthlab.synth import Synth
+
+    x = core.osc("modal", 220.0, core.n_samples(0.3))
+    assert float(np.max(np.abs(x))) > 0.2
+    p = Patch(osc1="modal", release=0.3)
+    y = Synth(p).note("A3", 0.3)
+    assert float(np.max(np.abs(y))) > 0.05

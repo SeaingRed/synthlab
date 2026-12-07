@@ -226,7 +226,7 @@ OSC2_SHAPES = (None, "sine", "saw", "square", "triangle", "fm", "pluck", "waveta
 # "sampler", "fm4", "granular" and "spectral" (appended) — a random
 # 4-operator patch is rarely a sound, a sample is no number to breed, and a
 # longer shape gene would re-draw every seeded litter
-HAND_SHAPES = ("noise", "sampler", "fm4", "granular", "spectral")
+HAND_SHAPES = ("noise", "sampler", "fm4", "granular", "spectral", "modal")
 # oscillator 3's shapes: every oscillator shape but those that play a
 # recording — sampler, granular, spectral (the sampler's panel, its live
 # payload and the project's sample bundling follow osc1 / osc2). It has no

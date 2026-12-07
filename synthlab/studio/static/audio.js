@@ -62,7 +62,7 @@
 // it plays a cell's loop alone (loopdeck.js).
 // 762 -> 764: the line offset (`lineTime`: every playhead and lit step moved
 // against the sound by the ms the deck's Rec ▾ menu sets, per browser).
-// Budget: <= 767 code lines (764 -> 766: the volume after the mix, `out`, for the looper;
+// Budget: <= 840 code lines (767 -> 840: Sounds dock type chips, Source/Type grouping, and collapsible shelves).
 // 767: insertFx, the Perform FX strip's place between the volume and the limiter).
 
 (() => {
@@ -568,30 +568,100 @@
   // Sounds-dock filter: same idea over .sound-card (user + factory), by
   // name and tags. Reapplied after swaps so the query survives a reload
   // of the list.
+  let dockType = "", dockGroup = "source";
+  const collapsedShelves = new Set();
+  const TYPE_SHELVES = [
+    ["Bass", /\bbass\b|\bsub\b|\b808\b|\breese\b/],
+    ["Lead", /\blead\b/],
+    ["Pad", /\bpad\b|\bdrone\b|\bambient\b/],
+    ["Keys", /\bkeys\b|\bpiano\b|\borgan\b|\bclav\b|\bfm\b/],
+    ["Pluck", /\bpluck\b|\bstring\b|\bmallet\b/],
+    ["FX", /\bfx\b|\bwhoop\b|\bzap\b|\bwhoosh\b|\briser\b|\bimpact\b/],
+  ];
+  function regroupDock() {
+    const list = document.getElementById("preset-list");
+    if (!list) return;
+    for (const li of list.querySelectorAll(".sound-cards > li")) {
+      if (!li.dataset.originShelf) li.dataset.originShelf = li.closest(".dock-shelf")?.dataset.shelf || "";
+    }
+    list.querySelectorAll(".dock-shelf[data-temp-group]").forEach((s) => s.remove());
+    const origShelves = [...list.querySelectorAll(".dock-shelf[data-shelf]")];
+    if (dockGroup === "source") {
+      for (const sh of origShelves) {
+        sh.hidden = false;
+        const ul = sh.querySelector(".sound-cards");
+        if (!ul) continue;
+        for (const li of list.querySelectorAll(`.sound-cards > li[data-origin-shelf="${CSS.escape(sh.dataset.shelf)}"]`)) ul.appendChild(li);
+      }
+      return;
+    }
+    const buckets = new Map([...TYPE_SHELVES.map(([k]) => [k, []]), ["Other", []]]);
+    for (const li of list.querySelectorAll(".sound-cards > li")) {
+      const c = li.querySelector(".sound-card"), hay = `${c?.dataset.name || ""} ${c?.dataset.tags || ""} ${li.dataset.originShelf || ""}`.toLowerCase();
+      const hit = TYPE_SHELVES.find(([, re]) => re.test(hay));
+      buckets.get(hit ? hit[0] : "Other").push(li);
+    }
+    for (const sh of origShelves) sh.hidden = true;
+    const anchor = list.querySelector(".dock-more");
+    for (const [label, items] of buckets) {
+      if (!items.length) continue;
+      const sec = document.createElement("section");
+      sec.className = "dock-shelf"; sec.dataset.shelf = label; sec.dataset.tempGroup = "1";
+      sec.innerHTML = `<h3 class="lib-section caps"><button type="button" class="dock-shelf-toggle" aria-expanded="true"><span class="shelf-chev" aria-hidden="true">▾</span> ${label} <small>${items.length}</small></button></h3><ul class="sound-cards"></ul>`;
+      const ul = sec.querySelector(".sound-cards");
+      for (const li of items) ul.appendChild(li);
+      anchor ? list.insertBefore(sec, anchor) : list.appendChild(sec);
+    }
+  }
   function applyDockFilter() {
     const box = document.getElementById("dock-filter");
     if (!box) return;
-    const q = box.value.trim().toLowerCase();
+    regroupDock();
+    const q = box.value.trim().toLowerCase(), active = !!q || !!dockType;
     for (const card of document.querySelectorAll(".sound-card")) {
-      const hay = `${card.dataset.name} ${card.dataset.tags || ""}`.toLowerCase();
-      card.closest("li").hidden = !!q && !hay.includes(q);
+      const hay = `${card.dataset.name} ${card.dataset.tags || ""} ${card.closest("li")?.dataset.originShelf || ""}`.toLowerCase();
+      const typeOk = !dockType || (dockType === "starred" ? card.classList.contains("starred") : hay.includes(dockType));
+      card.closest("li").hidden = !typeOk || (!!q && !hay.includes(q));
     }
-    // each shelf counts what it shows ("2 of 18") and goes when it shows none
-    let any = !q;
+    let any = !active;
     for (const shelf of document.querySelectorAll("#preset-list .dock-shelf")) {
+      if (dockGroup === "source" && shelf.dataset.tempGroup) continue;
+      if (dockGroup === "type" && !shelf.dataset.tempGroup) { shelf.hidden = true; continue; }
       const all = shelf.querySelectorAll(".sound-cards > li").length;
       const shown = all - shelf.querySelectorAll(".sound-cards > li[hidden]").length, n = shelf.querySelector(".lib-section small");
-      const says = q ? `${shown} of ${all}` : String(all);
-      if (n && n.textContent !== says) n.textContent = says; // (only what moved: a new text node restyles #view)
-      shelf.hidden = !!q && !shown;
+      const says = active ? `${shown} of ${all}` : String(all);
+      if (n && n.textContent !== says) n.textContent = says;
+      shelf.hidden = active && !shown;
+      const collapsed = !active && collapsedShelves.has(shelf.dataset.shelf);
+      shelf.classList.toggle("is-collapsed", collapsed);
+      const btn = shelf.querySelector(".dock-shelf-toggle");
+      if (btn) btn.setAttribute("aria-expanded", String(!collapsed));
       any ||= shown > 0;
     }
-    const none = document.getElementById("dock-none");
-    const asked = none?.querySelector("q");
+    const none = document.getElementById("dock-none"), asked = none?.querySelector("q");
     if (none) { none.hidden = any; if (asked.textContent !== box.value.trim()) asked.textContent = box.value.trim(); }
     rove();
   }
   document.addEventListener("input", (e) => { if (e.target.id === "dock-filter") applyDockFilter(); });
+  document.addEventListener("click", (e) => {
+    const tp = e.target.closest?.("[data-dock-type]");
+    if (tp) {
+      dockType = tp.dataset.dockType;
+      document.querySelectorAll("[data-dock-type]").forEach((b) => b.setAttribute("aria-pressed", String(b === tp)));
+      return applyDockFilter();
+    }
+    const gp = e.target.closest?.("[data-dock-group]");
+    if (gp) {
+      dockGroup = gp.dataset.dockGroup;
+      document.querySelectorAll("[data-dock-group]").forEach((b) => b.setAttribute("aria-pressed", String(b === gp)));
+      return applyDockFilter();
+    }
+    const sh = e.target.closest?.(".dock-shelf-toggle");
+    if (sh) {
+      const name = sh.closest(".dock-shelf")?.dataset.shelf;
+      if (name) { collapsedShelves.has(name) ? collapsedShelves.delete(name) : collapsedShelves.add(name); applyDockFilter(); }
+    }
+  });
   document.addEventListener("htmx:after:settle", applyDockFilter);
   // The sounds list is ONE Tab stop, as the step grids are (it was 3-6
   // stops a card, 60 cards before the sound bar: 501 Tabs to ▶). Only the

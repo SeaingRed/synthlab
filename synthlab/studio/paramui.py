@@ -348,7 +348,7 @@ _ENTRIES: list[tuple[str, Ui]] = [
     # "sampler" plays live only as _osc1_ok admits it; otherwise a sampler
     # sound's keys take the server-rendered WAV path
     ("osc1", _ui(_S, "Oscillator 1", _osc1_ok, widget="pills",
-        extra=("fm4", "sampler", "granular", "spectral"),
+        extra=("fm4", "sampler", "granular", "spectral", "modal"),
         hint="The main waveform. FM, FM4, pluck, wavetable, sampler, granular "
              "and spectral show their own settings.")),
     ("osc1_level", _ui(_S, "Osc 1 level", EXACT,
@@ -378,7 +378,7 @@ _ENTRIES: list[tuple[str, Ui]] = [
         mod_label="Osc 1 warp 2",
         hint="How far oscillator 1's second warp bends. Draw it or route to it.")),
     ("osc2", _ui(_S, "Oscillator 2", _osc2_ok, widget="pills", subhead="Oscillator 2",
-        extra=("fm4",), hint="A second waveform layered on the first.")),
+        extra=("fm4", "modal"), hint="A second waveform layered on the first.")),
     ("osc2_level", _ui(_S, "Osc 2 level", EXACT,
         hint="How loud oscillator 2 is in the mix.")),
     ("osc2_octave", _ui(_S, "Osc 2 octave", EXACT,

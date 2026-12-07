@@ -305,7 +305,8 @@ def test_island_served_and_within_budget(tmp_path):
     # crossfade, log sliders, dock filter, curve scroll).
     # 580 -> 625 (performance FX): loopFx over the sounding buffer — rate
     # ramps, loop-window stutter/freeze, reversed-buffer swap.
-    assert len(lines) <= 767, f"audio.js is {len(lines)} code lines (budget 767)"
+    # 767 -> 840: Sounds dock type chips, Source/Type grouping, and collapsible shelves.
+    assert len(lines) <= 840, f"audio.js is {len(lines)} code lines (budget 840)"
 
 
 def test_xy_pad_reaches_sounding_voices():

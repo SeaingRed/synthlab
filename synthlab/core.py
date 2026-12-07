@@ -942,6 +942,36 @@ def pluck(
     return out / peak * 0.8
 
 
+def modal(
+    freq: float | np.ndarray,
+    n: int,
+    sr: int = SR,
+    damping: float = 0.5,
+    bright: float = 0.9,
+    seed: int = 0,
+) -> np.ndarray:
+    """Damped 6-mode physical-modeling resonator (struck glass / marimba / bell)."""
+    if n <= 0:
+        return np.zeros(0)
+    f0 = float(np.mean(freq))
+    t = time_axis(n, sr)
+    ratios = (1.0, 2.0, 2.756, 3.92, 5.404, 7.11)
+    rng = np.random.default_rng(int(seed))
+    out = np.zeros(n)
+    base_decay = 0.12 + 2.2 * (1.0 - float(np.clip(damping, 0.0, 0.99)))
+    br = float(np.clip(bright, 0.05, 1.0))
+    for j, r in enumerate(ratios):
+        fc = f0 * r
+        if fc >= 0.45 * sr or fc <= 20.0:
+            continue
+        tau = max(0.01, base_decay / (1.0 + 0.65 * j))
+        amp = (0.35 + 0.65 * br) ** j
+        ph = float(rng.uniform(0.0, 2.0 * np.pi))
+        out += amp * np.sin(2.0 * np.pi * fc * t + ph) * np.exp(-t / tau)
+    peak = float(np.max(np.abs(out))) or 1.0
+    return out / peak * 0.8
+
+
 WAVEFORMS: dict[str, Callable[..., np.ndarray]] = {
     "sine": sine,
     "saw": saw,
@@ -1343,6 +1373,15 @@ def osc(shape: str, freq, n: int, sr: int = SR, **kw) -> np.ndarray:
         )
     if shape == "pluck":
         return pluck(
+            freq,
+            n,
+            sr,
+            damping=kw.get("damping", 0.5),
+            bright=kw.get("bright", 0.9),
+            seed=kw.get("seed", 0),
+        )
+    if shape == "modal":
+        return modal(
             freq,
             n,
             sr,

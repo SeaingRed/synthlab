@@ -50,6 +50,17 @@
     {#- outside #preset-list, so a refresh of the list keeps what is typed -#}
     <input type="search" class="field field-s" id="dock-filter" placeholder="Filter sounds…"
            autocomplete="off" aria-label="filter sounds by name or tag">
+    <div class="dock-tools">
+      <div class="dock-chips" id="dock-chips" role="group" aria-label="Filter sounds by type">
+        {% for val, lbl in [("", "All"), ("starred", "★"), ("bass", "Bass"), ("lead", "Lead"), ("pad", "Pad"), ("keys", "Keys"), ("pluck", "Pluck"), ("fx", "FX")] %}
+        <button type="button" class="chip" data-dock-type="{{ val }}" aria-pressed="{{ 'true' if val == '' else 'false' }}">{{ lbl }}</button>
+        {% endfor %}
+      </div>
+      <div class="seg dock-group" id="dock-group" role="group" aria-label="Group sounds by">
+        <button type="button" data-dock-group="source" aria-pressed="true" title="group by Yours, Factory, Recipes, Library">Source</button>
+        <button type="button" data-dock-group="type" aria-pressed="false" title="group by sound type (Bass, Lead, Pad, Keys, Pluck, FX)">Type</button>
+      </div>
+    </div>
     {% include "fragments/sound_variants.html" %}
     </div>
     {% include "fragments/presets.html" %}

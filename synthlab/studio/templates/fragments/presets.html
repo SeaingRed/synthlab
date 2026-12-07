@@ -10,8 +10,8 @@
 {% set KIND_ROUTE = {"recipes": "recipe", "factory": "factory", "instrument": "instrument", "library": "library"} %}
 {% macro shelf(title, sounds, source, route, family="") %}
   {% if sounds %}
-  <section class="dock-shelf">
-  <h3 class="lib-section caps">{{ title }} <small>{{ sounds | length }}</small></h3>
+  <section class="dock-shelf" data-shelf="{{ title }}">
+  <h3 class="lib-section caps"><button type="button" class="dock-shelf-toggle" aria-expanded="true"><span class="shelf-chev" aria-hidden="true">▾</span> {{ title }} <small>{{ sounds | length }}</small></button></h3>
   <ul class="sound-cards">
     {% for p in sounds %}
     {% set source = p.kind or source %}
@@ -56,8 +56,8 @@
       shelf goes with its heading -#}
   <p class="empty-state" id="dock-none" role="status" hidden><span>No sound matches <q></q>: clear it (Esc), or
     <a {{ view_link("/view/library") }}>search the Library →</a></span></p>
-  <section class="dock-shelf">
-  <h3 class="lib-section caps">Yours <small>{{ presets | length }}</small></h3>
+  <section class="dock-shelf" data-shelf="Yours">
+  <h3 class="lib-section caps"><button type="button" class="dock-shelf-toggle" aria-expanded="true"><span class="shelf-chev" aria-hidden="true">▾</span> Yours <small>{{ presets | length }}</small></button></h3>
   {% if not presets %}<p class="empty-state">Sounds you save land here: “Save sound…” in the bar. {% include "fragments/empty_play.html" %}</p>{% endif %}
   <ul class="sound-cards">
     {% for p in presets %}

@@ -37,7 +37,7 @@
 //   "Keep set → Song" posts it (POST /looper/song: sections, a lane a slot).
 //   Nothing is kept per page load: it starts clean, no slot and no set (each
 //   loop stays a take in the Loops list).
-// Budget: <= 280 code lines (250 -> 280: the review — a loop key per take,
+// Budget: <= 286 code lines (250 -> 286: loop key per take + loop-to-sample).
 // the stop snapped to the bar heard, the take kept in chunks, the clock on
 // a resume its own).
 
@@ -282,6 +282,8 @@
       play.disabled = !filled(s) || mine; play.textContent = s.on ? "■" : "▶"; x.disabled = !filled(s) && !mine;
     }
     el.querySelector('[data-looper="keep"]').disabled = !set.live || !slots.some((s) => s.clip);
+    const smp = el.querySelector('[data-looper="sample"]');
+    if (smp) smp.disabled = !slots[sel]?.clip;
     const at = setAt(now), out = $("looper-clock"), say = set.live ? `bar ${Math.floor(at) + 1} · ${clockOf(at * set.bar)}` : "no set";
     if (out && out.textContent !== say) out.textContent = say;
   }
@@ -300,6 +302,7 @@
     t.closest("button")?.blur(); // Space must not click it again (Keep set twice, a second New set)
     if (what === "source") localStorage.setItem(SRC, keysOnly() ? "all" : "keys");
     else if (what === "keep") void keepSet();
+    else if (what === "sample" && slots[sel]?.clip && globalThis.htmx) globalThis.htmx.ajax("POST", "/fragment/sampler/clip", { values: { name: slots[sel].clip }, target: "body", swap: "innerMorph" });
     else if (what === "new") newSet();
     else if (what === "play") void toggle(sel);
     else if (what === "clear") clear(slots[sel]);
