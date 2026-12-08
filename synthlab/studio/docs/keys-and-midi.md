@@ -929,9 +929,11 @@ and swing.
 **Typing has a touch** (piano.js `typedVel`, `tests/studio/test_typed_velocity.py`):
 the QWERTY group's Velocity menu (`#kbd-vel`) — hard 1.0 (the default,
 and the sound as made), medium 0.7, soft 0.45 — and **human**
-(`#kbd-human`: each typed note +-0.08 round it, held to 0.1..1). A
-preference (`localStorage` `synthlab.kbdVel` / `synthlab.kbdHuman`), no
-route, no state. The rows, letters and columns layouts, the chords and
+(`#kbd-human`, a slider 0..0.25, 0 off: each typed note up to that amount
+either side, a step past 1 folded back under it so a full velocity varies
+too, held to 0.1..1). A preference (`localStorage` `synthlab.kbdVel` /
+`synthlab.kbdHumanAmt`; a browser with the old switch `synthlab.kbdHuman`
+on reads 0.25), no route, no state. The rows, letters and columns layouts, the chords and
 the on-screen focus key read it (`window.synthlab.typedVel`); MIDI and the
 pen keep their own velocity. What a velocity does to a sound beyond its
 level is the sound's playing feel (`docs/engine.md`, "Playing feel").

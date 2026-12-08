@@ -1,5 +1,5 @@
 """The typing keys' velocity (the keyboard dock's QWERTY Velocity): hard
-(1.0, the default), medium, soft, and human (a little either side). A
+(1.0, the default), medium, soft, and human (an amount, up to 0.25 either side). A
 preference (localStorage), no route; every typed note reads it, and MIDI
 and the pen keep their own (studio docs/keys-and-midi.md, "Velocity")."""
 
@@ -26,9 +26,12 @@ def test_the_dock_offers_the_typing_velocity(tmp_path):
     values = re.findall(r'<option value="([\d.]+)"', sel.group(0))
     assert values == ["1", "0.7", "0.45"]  # hard (today's), medium, soft
     assert 'data-cmd="Typing velocity' in sel.group(0)
-    human = re.search(r'<button[^>]*id="kbd-human"[^>]*>', html)
-    assert human and 'aria-pressed="false"' in human.group(0)
-    assert 'data-cmd="Typing velocity: human' in human.group(0)
+    # human: an amount, 0 (off, the default) to 0.25 either side
+    human = re.search(r'<input[^>]*id="kbd-human"[^>]*>', html)
+    assert human, "no #kbd-human slider"
+    tag = human.group(0)
+    assert 'type="range"' in tag and 'min="0"' in tag and 'max="0.25"' in tag
+    assert 'value="0"' in tag
 
 
 def test_every_typed_note_reads_it_and_nothing_else_does():
@@ -40,3 +43,11 @@ def test_every_typed_note_reads_it_and_nothing_else_does():
     for name, least in (("chords.js", 4), ("letters.js", 2), ("columns.js", 1)):
         src = (STATIC / name).read_text(encoding="utf-8")
         assert src.count("typedVel") >= least, name
+
+
+def test_human_is_an_amount_up_to_a_quarter_either_side():
+    piano = (STATIC / "piano.js").read_text(encoding="utf-8")
+    assert "synthlab.kbdHumanAmt" in piano
+    assert "* 0.12" not in piano  # the old fixed spread
+    # a browser that had the old switch on keeps it on, at the widest
+    assert re.search(r'kbdHuman"\) === "1" \? "0\.25"', piano)

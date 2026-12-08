@@ -183,8 +183,8 @@ def test_the_unit_is_registered_with_its_mode_a_choice_and_three_presets():
         {"low": 12.0, "mid": 1.0, "high": 1.0, "mode": "fuzz", "mix": 1.0},
     )
     # appended: every unit before it keeps its place (the utility, the
-    # convolution, the resonator and the keys' second round came after it,
-    # appended in their turn)
+    # convolution, the resonator, the keys' second round and the chordal
+    # filters came after it, appended in their turn)
     units = list(FX_UNITS)
     assert units[units.index("transient") + 1] == "mbdrive"
     assert units[units.index("mbdrive") + 1 :] == [
@@ -194,6 +194,8 @@ def test_the_unit_is_registered_with_its_mode_a_choice_and_three_presets():
         "reverse",
         "freeze",
         "hall",
+        "rezsynth",
+        "harm_bands",
     ]
     presets = list(FX_PRESETS)
     assert presets[presets.index("mbdrive") + 1 :] == [
