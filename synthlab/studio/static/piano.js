@@ -133,22 +133,19 @@
   // pressure info", not "half pressure" — those play at full velocity.
   const velOf = (e) => (e.pressure > 0 && e.pressure !== 0.5 ? Math.min(1, 0.25 + e.pressure) : 1);
   // The typing keys' velocity (the dock's #kbd-vel, kept per browser; #kbd-human:
-  // each typed note up to 0.12 either side, folded back under 1 so a full velocity varies too).
-  // Every typed note reads it; MIDI and the pen keep their own.
+  // each typed note up to that amount, 0..0.25, either side, folded back under 1
+  // so a full velocity varies too). Every typed note reads it; MIDI and the pen keep their own.
+  const humanAmt = () => Number(localStorage.getItem("synthlab.kbdHumanAmt") ?? (localStorage.getItem("synthlab.kbdHuman") === "1" ? "0.25" : "0")) || 0;
   const typedVel = () => {
-    const v = Number(localStorage.getItem("synthlab.kbdVel")) || 1, d = (Math.random() * 2 - 1) * 0.12;
-    return localStorage.getItem("synthlab.kbdHuman") === "1" ? Math.max(0.1, v + d > 1 ? v - Math.abs(d) : v + d) : v;
+    const v = Number(localStorage.getItem("synthlab.kbdVel")) || 1, d = (Math.random() * 2 - 1) * humanAmt();
+    return Math.max(0.1, v + d > 1 ? v - Math.abs(d) : v + d);
   };
   window.synthlab.typedVel = typedVel; // chords.js, letters.js, columns.js
-  const velPick = document.getElementById("kbd-vel"), humanBtn = document.getElementById("kbd-human");
+  const velPick = document.getElementById("kbd-vel"), human = document.getElementById("kbd-human");
   if (velPick) velPick.value = localStorage.getItem("synthlab.kbdVel") || "1";
-  humanBtn?.setAttribute("aria-pressed", String(localStorage.getItem("synthlab.kbdHuman") === "1"));
+  if (human) { human.value = String(humanAmt()); human.style.setProperty("--fill", `${(humanAmt() / 0.25) * 100}%`); }
   velPick?.addEventListener("change", () => localStorage.setItem("synthlab.kbdVel", velPick.value));
-  humanBtn?.addEventListener("click", () => {
-    const on = humanBtn.getAttribute("aria-pressed") !== "true";
-    humanBtn.setAttribute("aria-pressed", String(on));
-    localStorage.setItem("synthlab.kbdHuman", on ? "1" : "0");
-  });
+  human?.addEventListener("input", () => localStorage.setItem("synthlab.kbdHumanAmt", human.value));
 
   function pitchOf(noteIndex, octOffset = 0) {
     return `${NOTE_NAMES[noteIndex]}${octave + octOffset}`;

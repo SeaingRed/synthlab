@@ -218,8 +218,10 @@
               title="How hard the typing keys play: hard is full velocity (the sound as made); medium and soft are gentler and, on a sound with velocity tone, darker and slower. MIDI and the pen keep their own">
         <option value="1">hard</option><option value="0.7">medium</option><option value="0.45">soft</option>
       </select>
-      <button type="button" id="kbd-human" class="btn btn-s" aria-pressed="false" data-cmd="Typing velocity: human on / off"
-              title="Human: each typed note a little softer or harder than the velocity set"><i class="led" aria-hidden="true"></i>human</button>
+      {#- human: how far each typed note strays from the velocity set,
+          0 (off) to 0.25 either side (piano.js, kept per browser) -#}
+      <label class="kbd-strum kbd-human" title="Human: each typed note this much softer or harder than the velocity set, at random — all the way left is off, all the way right up to a quarter either side (a full velocity only ever goes softer)">human
+        <input type="range" id="kbd-human" min="0" max="0.25" step="0.01" value="0" data-default="0" style="--fill: 0%" aria-label="typing velocity: human amount"></label>
       {#- on a page with pads (Perform): what typing plays there — the keys,
           as on every page (the default), or the pads and the performance
           FX (Q W E R / A S D F, C V B N · I O P). piano.js shows it where
