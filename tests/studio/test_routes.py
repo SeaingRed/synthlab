@@ -497,6 +497,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/load"),
     # the lock lane (routes/pattern.py `note_lock`)
     (["POST"], "/fragment/locks"),
+    # one-click macro setups (Wump, Chord, Harm: routes/macros.py)
+    (["POST"], "/fragment/macro/setup"),
     (["POST"], "/fragment/macro/variant"),
     (["POST"], "/fragment/macro/{index}"),
     (["POST"], "/fragment/macro/{index}/assign"),

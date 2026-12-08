@@ -963,6 +963,8 @@ CASES: list[Case] = [
     C("/fragment/layer/clear", "editor", {"index": "1"}, _layer2),
     # a dock chip: the loaded sound's knobs to a variant
     C("/fragment/macro/variant", "editor", {"name": "Dark"}, _variant_sound),
+    # a one-click macro setup: a free slot wired and moved
+    C("/fragment/macro/setup", "editor", {"preset": "wump"}),
     C(
         "/fragment/macro/{index}",
         "editor",
