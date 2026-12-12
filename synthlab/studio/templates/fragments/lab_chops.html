@@ -43,13 +43,12 @@
   </div>
   {% if not src.chop_rows %}
   {# one action, on topic: the first Auto the grid allows #}
-  <div class="empty-state"><h3>No chops yet</h3><p>A chop is a slice kept here with its own stems and cleaning,
-    to keep as a clip later: ✂ Chop on the selection, a double-click on a lane, or {{ src.region.label }} in pieces:</p>
+  <div class="empty-state"><h3>No chops yet</h3><p>Double-click a lane, click ✂ Chop, or auto-slice {{ src.region.label }}:</p>
     {% set first_rule = 'bars' if src.grid.set else 'transients' %}
-    <button type="button" class="btn btn-s" id="chop-auto-empty" hx-post="/lab/chop"
+    <button type="button" class="btn btn-s btn-primary" id="chop-auto-empty" hx-post="/lab/chop"
             hx-vals='{"source": "{{ src.id }}", "op": "auto", "rule": "{{ first_rule }}"}'
             hx-target="#lab-body" hx-swap="outerMorph" hx-disable="this"
-            data-menu="Cut the region into chops">✂ a chop {{ 'a bar' if src.grid.set else 'a hit' }}</button></div>
+            data-menu="Cut the region into chops">✂ Slice by {{ 'bars' if src.grid.set else 'hits' }}</button></div>
   {% endif %}
   <ul class="chop-list">
     {% for c in src.chop_rows %}
@@ -83,7 +82,7 @@
                 data-menu="Use the lanes' mix"
                 {% if c.selected %}data-cmd="Selected chop: use the lanes' mix"{% endif %}
                 title="use the lanes' mix: this chop plays and keeps what is ticked now ({{ src.what }}), at the lanes' levels"
-                aria-label="use the lanes' mix for chop {{ c.name }}">use the lanes' mix</button>
+                aria-label="use the lanes' mix for chop {{ c.name }}">sync mix</button>
       </div>
       {% if c.needs %}
       <p class="lab-error">This chop {{ c.needs }}: separate the song that way again, or use the lanes' mix.</p>

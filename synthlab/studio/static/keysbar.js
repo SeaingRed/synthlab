@@ -159,8 +159,9 @@
   let watched = [];
   const put = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); }; // only what moved
   function frame() {
-    const dock = $("keys-dock"), slot = $("keys-slot");
+    const dock = $("keys-dock"), slot = $("keys-slot"), head = dock?.querySelector(":scope > .kbd-head");
     if (!dock) return;
+    if (head && !dock.classList.contains("folded")) put(dock, "--kbd-head-w", `${head.offsetWidth + 10}px`);
     put(root, "--keys-h", `${dock.offsetHeight}px`);
     const b = slot?.offsetParent ? slot.getBoundingClientRect() : null, cs = getComputedStyle(document.body);
     const body = document.body.getBoundingClientRect(), l = body.left + parseFloat(cs.paddingLeft), r = body.right - parseFloat(cs.paddingRight);

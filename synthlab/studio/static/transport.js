@@ -33,11 +33,9 @@
 // (each keeps its own Space). In the keys' letters layout (letters.js) a
 // held Space is a chord's modifier: a tap with no letter in it calls
 // `space` on its keyup.
-// Budget: <= 202 code lines (190 + Perform's cue naming its parts and length:
-// "the loop · notes + drums · 2 bars"; Synths' "beat only"
-// phrase naming the beat; Space handed to the letters layout
-// while it is a modifier; 202: the read-out's values written where they
-// are read, when they move).
+// 202: the read-out's values written where they are read, when they move;
+// 202 -> 245: keyboard-dock play/stop/bpm sync).
+// Budget: <= 245 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -157,6 +155,15 @@
       set("np-pause", "hidden", !(e?.pause && state === "playing"));
       set("np-resume", "hidden", !(e?.play && state === "paused"));
       set("global-stop", "disabled", !e && !w);
+      set("kbd-stop", "disabled", !e && !w);
+      const kp = $("kbd-play"), b = mainPlay(), x = b ? on.get(b.dataset.player) : e;
+      if (kp) {
+        const onNow = x?.state === "playing";
+        if (kp.getAttribute("aria-pressed") !== String(onNow)) kp.setAttribute("aria-pressed", String(onNow));
+        const glyph = onNow && x?.pause ? "⏸" : onNow ? "■" : "▶";
+        if (kp.textContent !== glyph) kp.textContent = glyph;
+        if (kp.disabled !== (!b && !x)) kp.disabled = !b && !x;
+      }
     }
     marks(t);
     if (on.size || waits.size || said) raf = requestAnimationFrame(frame);
@@ -240,10 +247,31 @@
       if (b.getAttribute("aria-label") !== say) b.setAttribute("aria-label", say);
       if (!("tip" in b.dataset) && b.title !== `${say} (Space)`) b.title = `${say} (Space)`;
     }
+    const kb = $("kbd-bpm");
+    if (kb && document.activeElement !== kb) {
+      const src = document.querySelector('#view input[name="bpm"], #t-bpm');
+      const v = src ? Number(src.value) : parseFloat(document.querySelector(".st-tempo")?.textContent || "");
+      if (Number.isFinite(v) && v > 0 && Number(kb.value) !== v) kb.value = String(Math.round(v * 10) / 10);
+    }
     raf ||= requestAnimationFrame(frame); // the idle line names the cue too
   }
   document.addEventListener("htmx:after:settle", cues);
   setInterval(cues, 400); // the marker, the selection, a loop toggled: all redraw within a beat
+  document.addEventListener("change", (e) => {
+    const kb = e.target.closest?.("#kbd-bpm");
+    if (!kb) return;
+    const v = Math.min(300, Math.max(30, Number(kb.value) || 120));
+    kb.value = String(v);
+    const src = document.querySelector('#view input[name="bpm"]:not([type="hidden"])');
+    if (src) {
+      src.value = String(v);
+      src.dispatchEvent(new Event("input", { bubbles: true }));
+      src.dispatchEvent(new Event("change", { bubbles: true }));
+      if (src.form?.classList.contains("lab-grid")) src.form.requestSubmit?.();
+    } else {
+      window.htmx?.ajax("POST", "/fragment/arrangement", { values: { bpm: String(v) }, swap: "none" });
+    }
+  });
 
   // ---- the keys -------------------------------------------------------------------
   const OWN_SPACE = "input, .grid, .pkey, #chord-bar, #perform-pads, .jam-grid, .ctile, [role=slider]:not(#song-ruler)";
@@ -265,9 +293,16 @@
   }
   Object.assign(S.transport, { space, OWN_SPACE }); // letters.js: a Space tap, and what keeps its own Space
   document.addEventListener("click", (e) => {
-    if (e.target.closest?.("#global-stop")) stopAll();
+    if (e.target.closest?.("#global-stop, #kbd-stop")) stopAll();
     else if (e.target.closest?.("#np-pause")) main()?.pause?.();
     else if (e.target.closest?.("#np-resume")) main()?.play?.();
+    else if (e.target.closest?.("#kbd-play")) {
+      const b = mainPlay(), x = b ? on.get(b.dataset.player) : main();
+      if (x?.state === "paused") x.play();
+      else if (x?.state === "playing" && x.pause) x.pause();
+      else if (b) b.click();
+      else if (x) stop(x.id);
+    }
   });
   document.addEventListener("DOMContentLoaded", changed);
 })();

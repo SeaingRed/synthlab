@@ -29,6 +29,17 @@
             data-cmd="Show / hide the keyboard" data-cmd-group="View"
             aria-label="keyboard"
             title="Hide or show the keyboard and the chord pads, on this page (typing still plays while it is hidden)">⌨<span class="kbd-head-word"> keyboard</span></button>
+    <div class="kbd-transport" role="group" aria-label="Transport">
+      <button type="button" id="kbd-play" class="btn btn-icon btn-s btn-play" aria-pressed="false"
+              aria-label="play or pause" title="Play / pause (Space)">▶</button>
+      <button type="button" id="kbd-stop" class="btn btn-icon btn-s btn-stop" disabled
+              aria-label="stop everything" title="Stop everything (Shift+Space)">■</button>
+      <label class="kbd-bpm" title="Tempo (BPM)">
+        <span class="caps">bpm</span>
+        <input type="number" id="kbd-bpm" class="field field-s" min="30" max="300" step="1"
+               value="{{ arrangement.bpm | round | int if arrangement is defined else 120 }}" aria-label="tempo in bpm">
+      </label>
+    </div>
     {#- what the keys play, while folded (keysbar.js): the toolbar says it when open -#}
     <output class="kbd-sum" id="kbd-sum" title="What the keys play: the chord or note sounding (else Play's choice) · the typing layout · the octave"></output>
   </div>

@@ -56,11 +56,12 @@
   function load() {
     if (!split || !S.fetchBuffer) return;
     S.ensureCtx?.();
-    const r = ++rev;
+    const r = ++rev, ts = Date.now();
     for (const v of new Set(Object.values(DRUMS))) {
-      S.fetchBuffer(`/drum/${v}/hit.wav?r=${r}`).then((b) => { if (r === rev) bufs.set(v, b); }).catch(() => {});
+      S.fetchBuffer(`/drum/${v}/hit.wav?r=${ts}-${r}`).then((b) => { if (r === rev) bufs.set(v, b); }).catch(() => {});
     }
   }
+  const loadSoon = () => { clearTimeout(again); again = setTimeout(load, 200); };
   function hit(voice) {
     const b = bufs.get(voice), c = S.getCtx?.();
     if (!b || !c) { if (!bufs.size) load(); return; }
@@ -76,13 +77,14 @@
     e.preventDefault(); e.stopImmediatePropagation(); // before chords.js's rows and piano.js's letters
     if (!e.repeat) hit(DRUMS[e.code]);
   }, true);
-  // an edit that can move the kit (not every knob of a synth): refetch
-  const KIT_POSTS = /drum|kit|beat|gen|project|bank|undo|redo|reset|revert|preset/;
+  // an edit that can move the kit (a drum/kit/preset/slot/clip/undo post or preview-ready): refetch
+  const KIT_POSTS = /drum|kit|beat|gen|project|bank|undo|redo|reset|revert|preset|slot|clip|loop|fx/;
   document.addEventListener("htmx:after:request", (e) => {
     const rq = e.detail?.ctx?.request;
-    if (!split || (rq?.method || "GET") === "GET" || !KIT_POSTS.test(rq?.action || "")) return;
-    clearTimeout(again); again = setTimeout(load, 300); // one refetch for a burst of edits
+    if (!split || (rq?.method || "GET").toUpperCase() === "GET" || !KIT_POSTS.test(rq?.action || "")) return;
+    loadSoon();
   });
+  document.addEventListener("preview-ready", () => { if (split) loadSoon(); });
 
   // ---- the panel's two choices ---------------------------------------------
   function sync() {
@@ -98,6 +100,11 @@
     sync();
     document.dispatchEvent(new Event("key-order")); // chords.js relabels the keys; keysbar.js redraws its strip
   });
+  let lastView = document.getElementById("view")?.dataset.view || "";
   document.addEventListener("DOMContentLoaded", () => { sync(); load(); });
-  document.addEventListener("htmx:after:settle", sync);
+  document.addEventListener("htmx:after:settle", () => {
+    sync();
+    const v = document.getElementById("view")?.dataset.view || "";
+    if (v !== lastView) { lastView = v; if (split) load(); }
+  });
 })();

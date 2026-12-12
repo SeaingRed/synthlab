@@ -40,3 +40,18 @@ def test_it_records_the_whole_mix_but_never_its_own_loops():
     assert "connect(S.getOut())" in LOOPER  # the loops play in after the mix
     assert "S.getMaster()" in LOOPER  # the mix is what it records ("everything")
     assert "getMaster()" not in LOOPER.split("function gainOf")[1].split("}")[0]
+
+
+def test_looper_shows_beats_progress_and_fixed_length():
+    frag = Path("synthlab/studio/templates/fragments/looper.html").read_text(encoding="utf-8")
+    assert 'id="looper-beats"' in frag
+    assert 'data-looper="len"' in frag
+    assert 'data-looper="count"' in frag
+    assert 'data-looper="dub"' in frag
+    assert 'class="looper-left"' in frag
+    assert 'class="looper-wave"' in frag
+    assert 'class="looper-prog"' in frag
+    assert "queued-play" in LOOPER and "queued-stop" in LOOPER
+    assert "paintBeats" in LOOPER
+    assert "mixBuf" in LOOPER and "drawWave" in LOOPER and "countIn" in LOOPER
+

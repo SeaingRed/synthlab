@@ -391,6 +391,12 @@ html[data-look="phosphor"], .look-sw[data-look="phosphor"] {
   --tint: var(--night, 2.6) var(--day, 1.8); --tint-ink: var(--night, 6) var(--day, 2);
   --hue-accent: 78; --hue-signal: 150; --hue-go: 178; --hue-pause: 105; --hue-danger: 25; --hue-ai: 290;
   --black-level: 0.5; --hue-glow: 150; }
+/* Brushed Metal — anodized charcoal (night) & bead-blasted silver aluminum
+   (day) with glowing warm amber LEDs and machined steel accents */
+html[data-look="brushed-metal"], .look-sw[data-look="brushed-metal"] {
+  --hue-neutral: 245; --hue-ink: 245; --tint: 0.35; --tint-ink: 0.2; --chroma: 0.85;
+  --hue-accent: 52; --hue-danger: 22; --hue-pause: 86; --hue-go: 152; --hue-signal: 215; --hue-ai: 295;
+  --contrast: 1.05; --black-level: 0.12; --hue-glow: 52; }
 /* the colours a script reads (motion.js, deckart.js, the Visuals): typed,
    so getComputedStyle hands it a resolved colour, not the formula */
 @property --bg { syntax: "<color>"; inherits: true; initial-value: transparent; }
@@ -1188,6 +1194,13 @@ html[data-latch="armed"] #piano { box-shadow: 0 -2px 0 var(--signal); }
   padding: var(--s15) var(--s2); container: keys / inline-size;
   margin-inline: var(--keys-l, 0px) var(--keys-r, 0px); }
 .kbd-head { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.kbd-transport { display: inline-flex; align-items: center; gap: var(--s1);
+  padding-right: var(--s2); border-right: 1px solid var(--line); }
+.kbd-bpm { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-xs); color: var(--text-dim); }
+.kbd-bpm input[type="number"] { width: 4.5em; padding-inline: var(--s1); text-align: center;
+  font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.kbd-bpm input[type="number"]::-webkit-inner-spin-button,
+.kbd-bpm input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .keys-fold { justify-self: start; font-size: var(--fs-xs); color: var(--text-dim); }
 /* folded, the bar still says what the keys play (keysbar.js #kbd-sum) */
 .kbd-sum { font-size: var(--fs-xs); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1202,16 +1215,10 @@ html[data-embed] .keys-dock { display: none; }
    are a slimmer row — Synths keeps its own */
 #view:not([data-view="editor"]) ~ .keys-dock .pkey { height: 52px; }
 #view:not([data-view="editor"]) ~ .keys-dock .pkey.black { height: 32px; }
-/* ... and open, the dock's head ("⌨ keyboard") stands at the toolbar's
-   left end, not on a row of its own (folded it is the row) */
+/* open, the dock's head sits cleanly as its top strip (never overlapping a
+   wrapped toolbar row) */
 @media (min-width: 901px) {
-  .keys-dock:not(.folded) > .kbd-head { position: absolute; z-index: 1;
-    left: var(--s2); bottom: var(--s15); min-height: var(--kbd-row-h, 28px); }
-  .keys-dock:not(.folded) .kbd-bar { padding-left: var(--kbd-head-w, 30px); }
-  /* open, the head is its ⌨ alone (the word is its title and name): with
-     the keys arp in Play the toolbar had 95 px too few at 1920 comfy and
-     Tools went to a second row); folded the word is back */
-  .keys-dock:not(.folded) .kbd-head-word { display: none; }
+  .keys-dock:not(.folded) > .kbd-head { min-height: var(--kbd-row-h, 24px); }
 }
 @media (pointer: coarse) { html:not([data-pen]) { .keys-dock .pkey { height: 96px; } .keys-dock .pkey.black { height: 60px; }
 } }
@@ -5250,11 +5257,14 @@ html[data-embed] .teb-line a { display: none; }
 .lab-import { display: grid; gap: var(--s15); align-content: start; }
 /* the import box: a `.filepick` drawn as a drop target (the dashed edge
    is kept for those) */
-.lab-drop { display: flex; align-items: center; justify-content: center;
-  min-height: var(--h-l); padding: 0 var(--s3); font-size: var(--fs-s); color: var(--text-dim);
-  border: 1px dashed var(--line-strong); border-radius: var(--r-s); cursor: pointer;
-  transition: border-color var(--t-fast), color var(--t-fast); }
-.lab-drop:hover, .lab-drop.over { border-color: var(--accent); color: var(--text); }
+.lab-drop { display: flex; align-items: center; justify-content: center; gap: var(--s15);
+  min-height: calc(var(--h-l) + 6px); padding: var(--s1) var(--s3); font-size: var(--fs-s); color: var(--text);
+  background: var(--bg-inset); border: 1.5px dashed var(--line-strong); border-radius: var(--r-s); cursor: pointer;
+  transition: border-color var(--t-fast), background-color var(--t-fast), color var(--t-fast); }
+.lab-drop:hover, .lab-drop.over { border-color: var(--accent); color: var(--accent-text);
+  background: color-mix(in oklch, var(--accent), var(--bg-inset) 92%); }
+.lab-drop-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--r-round);
+  background: color-mix(in oklch, var(--accent), transparent 82%); color: var(--accent-text); font-weight: var(--fw-b); }
 .lab-body { display: grid; gap: var(--s3); min-width: 0; }
 /* the separation's status: an LED, the progress as a segmented meter */
 .lab-job { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
@@ -5278,7 +5288,8 @@ html[data-embed] .teb-line a { display: none; }
 .lab-panel { display: grid; gap: var(--s3); }
 .lab-name { margin: 0; font-size: var(--fs-m); }
 /* the song's bar: its name, tempo and grid, key, zoom — one wrapping row */
-.lab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15) var(--s4); min-width: 0; }
+.lab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15) var(--s3); min-width: 0;
+  padding-bottom: var(--s1); border-bottom: 1px solid var(--line); }
 .lab-grid { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15); margin: 0; }
 .lab-panel label { display: inline-flex; align-items: center; gap: var(--s1);
   font-size: var(--fs-xs); color: var(--text-dim); }
@@ -5439,13 +5450,13 @@ html[data-embed] .teb-line a { display: none; }
   justify-content: space-between; }
 .lab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15); }
 .lab-actions.seg > .caps { padding: 0 var(--s1); }
-.chop-list { list-style: none; margin: 0; padding: 0; display: grid; align-content: start;
+.chop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); align-content: start;
   max-height: 520px; overflow-y: auto; }
-.chop-row { display: grid; gap: var(--s1); padding: var(--s15) var(--s1); min-width: 0;
-  border-top: 1px solid var(--line); border-left: 2px solid transparent; }
-.chop-row:hover { background: color-mix(in oklab, var(--text), transparent 96%); }
-.chop-row.on { border-left-color: var(--accent);
-  background: color-mix(in oklch, var(--accent), transparent 92%); }
+.chop-row { display: grid; gap: var(--s1); padding: var(--s15) var(--s2); min-width: 0;
+  background: var(--bg-inset); border: 1px solid var(--line); border-left: 3px solid transparent; border-radius: var(--r-s); }
+.chop-row:hover { border-color: var(--line-strong); background: color-mix(in oklab, var(--text), var(--bg-inset) 4%); }
+.chop-row.on { border-color: color-mix(in oklch, var(--accent), var(--line) 55%); border-left-color: var(--accent);
+  background: color-mix(in oklch, var(--accent), var(--bg-inset) 90%); }
 .chop-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15); min-width: 0; }
 .chop-line .lab-error { flex: 1 1 100%; }
 .chop-name { flex: 1 1 8em; min-width: 0; }
@@ -7706,21 +7717,46 @@ html[data-roll-lane="lock"] .grid.roll > .lockrow { display: grid; }
 .sound-variants .sv-head { color: var(--text-dim); }
 
 /* the live looper (fragments/looper.html, looper.js): twelve slots in a
-   grid, each its letter, its light (armed amber, recording red, playing the
-   signal), its bars, its level knob, ▶ / ■ and ✕; the selected one ringed */
-.looper-pads { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s1); }
-.looper-pad { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "letter led" "bars bars" "knob knob" "play clear";
-  align-items: center; justify-items: center; gap: 2px var(--s1); padding: var(--s1); min-width: 0;
+   grid, each its letter, its light (armed/queued amber, recording red, playing the
+   signal), its bars & beats/time left, its reset progress bar, its level knob, ▶ / ■ and ✕; the selected one ringed */
+.looper .module-head { flex-wrap: wrap; row-gap: var(--s1); margin-bottom: var(--s15); }
+.looper .module-tools { display: flex; flex-wrap: wrap; gap: var(--s1); margin-left: 0; flex-basis: 100%; }
+.looper-beats { display: inline-flex; align-items: center; gap: 3px; margin-inline: var(--s1); vertical-align: middle; }
+.looper-pip { display: block; width: 6px; height: 10px; border-radius: 2px; background: var(--line); }
+.looper-pip[data-downbeat="1"] { height: 14px; }
+.looper-pip[data-on="1"] { background: var(--signal); box-shadow: 0 0 6px var(--signal); }
+.looper-pip[data-downbeat="1"][data-on="1"] { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.looper-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.looper-pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s15); }
+.looper-pad { display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "letter letter led" "bars bars left" "wave wave wave" "prog prog prog" "knob knob knob" "play dub clear";
+  align-items: center; justify-items: center; gap: 3px var(--s1); padding: var(--s1); min-width: 0;
   border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg-inset); cursor: pointer; }
 .looper-pad[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .looper-pad:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .looper-pad[data-state="empty"] { opacity: .7; }
+.looper-pad[data-state="playing"] { border-color: color-mix(in oklab, var(--signal) 55%, var(--line)); }
+.looper-pad[data-state="armed"], .looper-pad[data-state="queued-play"], .looper-pad[data-state="queued-stop"] { border-color: var(--accent); }
 .looper-pad[data-state="rec"] { border-color: var(--danger); }
 .looper-letter { grid-area: letter; justify-self: start; font-weight: 600; color: var(--text); }
-.looper-bars { grid-area: bars; font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.looper-bars { grid-area: bars; justify-self: start; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.looper-left { grid-area: left; justify-self: end; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
+.looper-pad[data-state="playing"] .looper-left { color: var(--text); }
+.looper-pad[data-state="rec"] .looper-left { color: var(--danger-text); }
+.looper-pad[data-state="armed"] .looper-left,
+.looper-pad[data-state="queued-play"] .looper-left,
+.looper-pad[data-state="queued-stop"] .looper-left { color: var(--accent-text); }
+.looper-wave { grid-area: wave; width: 100%; height: 22px; display: block; border-radius: 2px; }
+.looper-pad[data-state="empty"] .looper-wave { opacity: .25; }
+.looper-prog { grid-area: prog; justify-self: stretch; height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--line) 70%, transparent); overflow: hidden; }
+.looper-prog > i { display: block; height: 100%; width: 0%; background: var(--signal); }
+.looper-pad[data-state="rec"] .looper-prog > i { background: var(--danger); }
+.looper-pad[data-state="armed"] .looper-prog > i,
+.looper-pad[data-state="queued-play"] .looper-prog > i,
+.looper-pad[data-state="queued-stop"] .looper-prog > i { background: var(--accent); }
 .looper-pad .led { grid-area: led; }
 .looper-pad .knob { grid-area: knob; }
 .looper-pad [data-looper="play"] { grid-area: play; justify-self: stretch; }
+.looper-pad [data-looper="dub"] { grid-area: dub; }
 .looper-pad [data-looper="clear"] { grid-area: clear; }
 .looper-pad .led[data-on="clip"] { --led: var(--danger); }
 
@@ -7799,3 +7835,141 @@ html[data-theme="day"] :is(.arr-block-repeat, .arr-track-fx, .meter-scale, .mix-
 .macro-head-tools { display: inline-flex; gap: 2px; flex-wrap: wrap; }
 .macro-setup-btn { min-height: 20px; padding: 0 var(--s1); font-size: var(--fs-2xs); color: var(--text-dim); border-color: var(--line); }
 .macro-setup-btn:hover { color: var(--accent-text); border-color: var(--accent); }
+
+/* ---------- Brushed Metal Look (alternative hardware finish, night & day) ---------- */
+html[data-look="brushed-metal"] {
+  --bm-grain: repeating-linear-gradient(90deg,
+    var(--night, color-mix(in oklab, var(--white), transparent 96%)) var(--day, color-mix(in oklab, var(--white), transparent 76%)) 0 1px,
+    transparent 1px 2px,
+    var(--night, color-mix(in oklab, var(--black), transparent 95%)) var(--day, color-mix(in oklab, var(--black), transparent 92%)) 2px 3px,
+    transparent 3px 6px);
+  --bm-sheen: linear-gradient(168deg,
+    var(--night, color-mix(in oklab, var(--white), transparent 92%)) var(--day, color-mix(in oklab, var(--white), transparent 32%)) 0%,
+    transparent 42%,
+    var(--night, color-mix(in oklab, var(--black), transparent 70%)) var(--day, color-mix(in oklab, var(--black), transparent 88%)) 100%);
+  --bm-panel-bevel:
+    inset 0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 86%)) var(--day, color-mix(in oklab, var(--white), transparent 10%)),
+    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--black), transparent 38%)) var(--day, color-mix(in oklab, var(--black), transparent 80%)),
+    0 2px 8px var(--night, color-mix(in oklab, var(--black), transparent 50%)) var(--day, color-mix(in oklab, var(--black), transparent 86%));
+  --bm-btn-bevel:
+    inset 0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 84%)) var(--day, color-mix(in oklab, var(--white), transparent 14%)),
+    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--black), transparent 45%)) var(--day, color-mix(in oklab, var(--black), transparent 80%)),
+    0 1px 2px var(--night, color-mix(in oklab, var(--black), transparent 60%)) var(--day, color-mix(in oklab, var(--black), transparent 88%));
+  --bm-well-shadow:
+    inset 0 1px 3px var(--night, color-mix(in oklab, var(--black), transparent 30%)) var(--day, color-mix(in oklab, var(--black), transparent 76%)),
+    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--white), transparent 92%)) var(--day, color-mix(in oklab, var(--white), transparent 35%));
+}
+html[data-look="brushed-metal"] body {
+  background-image: var(--bm-sheen), var(--bm-grain);
+}
+html[data-look="brushed-metal"] :is(.module, .panel, .drum-panel, .fx-unit, .strip, .view-head, .sound-bar, .transport, .drum-bank, .lab-import, .lab-panel, .lab-sources, .lab-card, .keys-dock, .topbar, .statusbar, .vizbar, .pop, .card, .rack-sec) {
+  background-image: var(--bm-sheen), var(--bm-grain);
+  box-shadow: var(--bm-panel-bevel);
+}
+/* Marantz-style dark recessed display windows for Scope & Spectrum */
+html[data-look="brushed-metal"] .viz-cell {
+  background: color-mix(in oklab, var(--black), var(--bg-inset) 18%);
+  border-color: color-mix(in oklab, var(--black), var(--line-strong) 40%);
+  box-shadow:
+    inset 0 2px 6px color-mix(in oklab, var(--black), transparent 25%),
+    0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 20%));
+}
+html[data-look="brushed-metal"] :is(.module-well, .lab-drop, .chop-row, .field, .seg, .bend-strip) {
+  box-shadow: var(--bm-well-shadow);
+}
+html[data-look="brushed-metal"] :is(.btn, .seg > button, .seg > label, .hit-pad, .note-pad, .chord-pad, .launch, .bank-slot):not(.btn-primary):not(.btn-ghost) {
+  background-image: linear-gradient(180deg,
+    var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 18%)) 0%,
+    transparent 52%,
+    var(--night, color-mix(in oklab, var(--black), transparent 76%)) var(--day, color-mix(in oklab, var(--black), transparent 90%)) 100%);
+  box-shadow: var(--bm-btn-bevel);
+}
+html[data-look="brushed-metal"] .btn-primary {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--white), transparent 60%),
+    inset 0 -1px 0 color-mix(in oklab, var(--black), transparent 60%),
+    0 1px 4px color-mix(in oklch, var(--accent), transparent 60%);
+}
+html[data-look="brushed-metal"] .btn.btn-play:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.65; color: var(--text-dim);
+}
+html[data-look="brushed-metal"] .led[data-on] {
+  box-shadow: 0 0 6px color-mix(in oklch, var(--glow), transparent 15%), inset 0 1px 1px color-mix(in oklab, var(--white), transparent 40%);
+}
+/* Larger machined + radial-brushed rotary knobs with knurled rim, tick ring & glowing amber LED */
+html[data-look="brushed-metal"] input[type="range"].knob:not(.fader) {
+  --knob: 34px;
+  --bm-cap-hi: var(--night, color-mix(in oklab, var(--knob-face), var(--white) 34%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 86%));
+  --bm-cap-mid: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 6%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 28%));
+  --bm-cap-lo: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 56%)) var(--day, color-mix(in oklab, var(--knob-face), var(--black) 28%));
+  --bm-knurl-a: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 72%)) var(--day, color-mix(in oklab, var(--knob-face), var(--black) 48%));
+  --bm-knurl-b: var(--night, color-mix(in oklab, var(--knob-face), var(--white) 28%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 76%));
+  --bm-tick: color-mix(in oklab, var(--text), transparent 52%);
+  --bm-led: var(--glow);
+  box-shadow:
+    0 2px 5px var(--night, color-mix(in oklab, var(--black), transparent 30%)) var(--day, color-mix(in oklab, var(--black), transparent 72%)),
+    inset 0 0 0 1px var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 45%));
+  background:
+    /* Glowing amber LED pointer bar */
+    conic-gradient(from 225deg,
+      transparent 0 calc(var(--knob-at) - 2.4%),
+      var(--bm-led) 0 calc(var(--knob-at) + 2.4%),
+      transparent 0) center / 58% 58% no-repeat,
+    /* Radial brushed conical aluminum cap */
+    conic-gradient(from 35deg,
+      var(--bm-cap-hi) 0deg, var(--bm-cap-mid) 55deg, var(--bm-cap-lo) 115deg,
+      var(--bm-cap-hi) 175deg, var(--bm-cap-mid) 235deg, var(--bm-cap-lo) 295deg,
+      var(--bm-cap-hi) 360deg) center / 68% 68% no-repeat,
+    /* Inner cap bevel ring */
+    radial-gradient(closest-side,
+      transparent 65%,
+      var(--night, color-mix(in oklab, var(--white), transparent 82%)) var(--day, color-mix(in oklab, var(--white), transparent 12%)) 68%,
+      var(--night, color-mix(in oklab, var(--black), transparent 25%)) var(--day, color-mix(in oklab, var(--black), transparent 65%)) 72%,
+      transparent 74%),
+    /* Machined knurled outer collar */
+    repeating-conic-gradient(from 0deg,
+      var(--bm-knurl-a) 0deg 3deg,
+      var(--bm-knurl-b) 3deg 6deg) center / 82% 82% no-repeat,
+    /* Outer 270-degree dial tick marks */
+    repeating-conic-gradient(from 225deg,
+      var(--bm-tick) 0deg 1.8deg,
+      transparent 1.8deg 15deg),
+    /* Active amber value arc */
+    conic-gradient(from 225deg,
+      var(--bm-led) 0 var(--knob-at),
+      var(--knob-track) 0 75%,
+      transparent 0);
+  -webkit-mask-image: none;
+}
+html[data-look="brushed-metal"] .knob-s:not(.fader) { --knob: 28px; }
+html[data-look="brushed-metal"] .knob-l:not(.fader) { --knob: 46px; }
+html[data-look="brushed-metal"] input[type="range"].knob:not(.fader):hover {
+  filter: brightness(1.06);
+}
+html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fader) {
+  background:
+    conic-gradient(from 225deg,
+      transparent 0 calc(var(--knob-at) - 2.2%),
+      var(--bm-led) 0 calc(var(--knob-at) + 2.2%),
+      transparent 0) center / 56% 56% no-repeat,
+    conic-gradient(from 35deg,
+      var(--bm-cap-hi) 0deg, var(--bm-cap-mid) 55deg, var(--bm-cap-lo) 115deg,
+      var(--bm-cap-hi) 175deg, var(--bm-cap-mid) 235deg, var(--bm-cap-lo) 295deg,
+      var(--bm-cap-hi) 360deg) center / 66% 66% no-repeat,
+    radial-gradient(closest-side,
+      transparent 63%,
+      var(--night, color-mix(in oklab, var(--white), transparent 84%)) var(--day, color-mix(in oklab, var(--white), transparent 15%)) 66%,
+      var(--night, color-mix(in oklab, var(--black), transparent 30%)) var(--day, color-mix(in oklab, var(--black), transparent 70%)) 70%,
+      transparent 72%),
+    repeating-conic-gradient(from 0deg,
+      var(--bm-knurl-a) 0deg 3deg,
+      var(--bm-knurl-b) 3deg 6deg) center / 80% 80% no-repeat,
+    repeating-conic-gradient(from 225deg,
+      var(--bm-tick) 0deg 1.8deg,
+      transparent 1.8deg 15deg),
+    conic-gradient(from 225deg,
+      var(--knob-track) 0 min(37.5%, var(--knob-at)),
+      var(--bm-led) 0 max(37.5%, var(--knob-at)),
+      var(--knob-track) 0 75%,
+      transparent 0);
+}

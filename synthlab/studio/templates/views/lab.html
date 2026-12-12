@@ -13,7 +13,7 @@
   <header class="view-head">
     <div>
       <h1>Lab</h1>
-      <p class="view-sub">The Sample Lab: bring in a song, split it into stems, cut out the parts you want.</p>
+      <p class="view-sub">Import a song, split stems, and slice out loops or clips.</p>
       <div id="head-how" class="pop head-how" popover><p class="view-how">1. Import a recording and check
         its tempo and bar 1 (the ruler numbers the bars). 2. Separate splits
         it into drums, bass, vocals and the rest, a lane each. 3. Drag on a
@@ -40,12 +40,13 @@
           hx-target="#lab-body" hx-swap="outerHTML" hx-trigger="change" hx-sync="this:queue all">
       <label class="filepick lab-drop" id="lab-drop"
              title="WAV, FLAC, MP3 or OGG, up to {{ lab.max_minutes }} minutes and {{ lab.max_mb }} MB; {{ lab.max_sources }} songs at most. Whether you may sample or separate a recording you did not make is for you to check; the Lab does not.">
-        drop or choose a song
+        <span class="lab-drop-icon" aria-hidden="true">+</span>
+        <span>Drop or choose a song</span>
         <input type="file" id="lab-file" name="file"
                accept=".wav,.flac,.mp3,.ogg,audio/*" {% if not lab.codec %}disabled{% endif %}>
       </label>
     </form>
-    <p class="lab-meta lab-limits">wav flac mp3 ogg · {{ lab.max_minutes }} min · {{ lab.max_mb }} MB · {{ lab.max_sources }} songs</p>
+    <p class="lab-meta lab-limits">WAV · FLAC · MP3 · OGG · max {{ lab.max_minutes }}m / {{ lab.max_mb }} MB</p>
     {% if not lab.codec %}<p class="lab-error"><strong>Importing needs the soundfile package
       (uv sync --all-extras).</strong></p>{% endif %}
   </section>

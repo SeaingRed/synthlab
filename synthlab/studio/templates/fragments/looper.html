@@ -14,8 +14,15 @@
          data-meter="{{ arrangement.meter if arrangement is defined and arrangement.meter else '4/4' }}"
          data-max-seconds="{{ limits.MAX_KEY_TAKE_SECONDS }}">
   <h3 class="caps module-head" title="Record loops of what you play, on the bar lines; each plays round until stopped, at its own level — a whole live song, kept to the Song page">Looper
-    <span class="summary-sub" id="looper-clock" aria-live="off">no set</span>
+    <span class="looper-beats" id="looper-beats" aria-hidden="true"></span>
+    <span class="summary-sub looper-clock" id="looper-clock" aria-live="off">no set</span>
     <span class="module-tools">
+      <button type="button" class="btn btn-s" id="looper-len" data-looper="len" data-len="0"
+              data-cmd="Looper: cycle recording bar length (free / 1 / 2 / 4 / 8)" data-cmd-group="Looper"
+              title="Loop recording length: free (Space stops on the bar line) or fixed 1, 2, 4, or 8 bars (stops automatically on the bar line)">Len: free</button>
+      <button type="button" class="btn btn-s" id="looper-count" data-looper="count" data-count="0"
+              data-cmd="Looper: toggle 1-bar count-in before first record" data-cmd-group="Looper"
+              title="Count-in before the first loop records: off (starts on the next bar line) or 1 bar (4 beats to get your hands on the keys)">Count-in: off</button>
       <button type="button" class="btn btn-s" id="looper-source" data-looper="source" data-src="everything"
               data-cmd="Looper: record everything heard / the keys only" data-cmd-group="Looper"
               title="What a loop records: everything heard (the keys, the drums, the pads, a loop you play — never the looper's own loops) or the keys alone. Space on this page is always the looper's: it records on the selected empty slot, or plays / stops a filled one; Shift+Space stops everything.">Records: everything</button>
@@ -37,9 +44,13 @@
       <span class="looper-letter">{{ letter }}</span>
       <span class="led" aria-hidden="true"></span>
       <span class="looper-bars">empty</span>
+      <span class="looper-left" aria-hidden="true"></span>
+      <canvas class="looper-wave" width="120" height="22" aria-hidden="true"></canvas>
+      <span class="looper-prog" aria-hidden="true"><i></i></span>
       <input type="range" class="knob knob-s" min="0" max="1.5" step="0.01" value="1" data-default="1"
              style="--fill: 66.7%" aria-label="Slot {{ letter }} level" title="Slot {{ letter }}'s level (the middle-ish mark is as recorded; double-click returns there)">
       <button type="button" class="btn btn-s btn-ghost" data-looper="play" aria-label="Play or stop slot {{ letter }} at the next bar" title="▶ / ■ at the next bar" disabled>▶</button>
+      <button type="button" class="btn btn-s btn-ghost" data-looper="dub" aria-label="Overdub onto slot {{ letter }} at the next bar" title="Overdub a new layer onto slot {{ letter }} at the next bar" disabled>+</button>
       <button type="button" class="btn btn-s btn-ghost" data-looper="clear" aria-label="Clear slot {{ letter }}" title="Clear the slot (its take stays in the Loops list)" disabled>✕</button>
     </div>
     {% endfor %}

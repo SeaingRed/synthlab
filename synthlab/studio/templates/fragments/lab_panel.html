@@ -63,12 +63,12 @@
          {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if not src %}
   {# the Lab with no song: ONE action, on topic, and the steps ahead #}
-  <div class="empty-state lab-start"><h3>Bring in a song</h3>
-    <p>Drop a recording on the box at the left, or choose one. The Lab reads its tempo and key, then:</p>
+  <div class="empty-state lab-start"><h3>Import a song to start slicing</h3>
+    <p>Drop an audio file on the left or choose one below. Lab detects its tempo and key automatically:</p>
     <ol class="lab-steps">
-      <li><strong>split it into stems</strong> — drums, bass, vocals and the rest, a lane each</li>
-      <li><strong>pick a sample</strong> — drag across a lane; it snaps to bars, and Ctrl + wheel zooms in</li>
-      <li><strong>keep it</strong> — Enter keeps it as a clip; or a sampler sound, a chop, a beat</li>
+      <li><strong>Split stems</strong> — isolate drums, bass, vocals, and other instruments</li>
+      <li><strong>Select a region</strong> — drag across any lane (snaps to bars; Ctrl + wheel zooms)</li>
+      <li><strong>Save loops &amp; clips</strong> — press Enter to keep a clip, or send to Sampler / Beat</li>
     </ol>
     <label class="btn btn-s btn-primary" for="lab-file">Choose a song</label></div>
   {% else %}
@@ -107,11 +107,10 @@
             data-cmd="Back to the detected tempo and bar line"
             {% if not (src.grid.user_bpm or src.grid.user_offset) %}disabled{% endif %}>↺ reset</button>
     <p class="lab-readout">
-      {% if src.bpm_detected %}detected {{ src.bpm_detected }} bpm · {{ src.bpm_percent }}% sure
-      {%- if src.bpm_percent < 30 %} — check it by ear{% endif %}
-      {%- if src.meter_guess == 3 %} · <span class="lab-meter" title="Its beats repeat in threes more strongly than in fours ({{ src.meter_percent }}% ahead): a waltz, or a 6/8 felt in two. The grid below still counts four a bar">sounds in 3</span>{% endif %}
-      {% else %}no clear tempo: type one{% endif %}
-      {% if src.grid.set %}· {{ src.bars }} bars, bar 1 at {{ src.offset }} s{% endif %}
+      {% if src.bpm_detected %}{{ src.bpm_detected }} bpm · {{ src.bpm_percent }}% sure
+      {%- if src.meter_guess == 3 %} · <span class="lab-meter" title="Beats repeat in threes more strongly than fours ({{ src.meter_percent }}% ahead)">3/4 feel</span>{% endif %}
+      {% else %}type tempo{% endif %}
+      {% if src.grid.set %} · {{ src.bars }} bars{% endif %}
     </p>
   </form>
 
@@ -133,13 +132,12 @@
             title="read the key again from the stems: no drums, and the bass line decides between the key and its relative">read again</button>
     {% endif %}
     <p class="lab-readout" id="lab-key-readout">
-      {% if src.key_user %}set by you{% if src.key_detected %} · detected {{ src.key_detected }}, {{ src.key_percent }}% sure{% endif %}
+      {% if src.key_user %}set by you{% if src.key_detected %} · {{ src.key_detected }} ({{ src.key_percent }}%){% endif %}
       {% elif src.key_detected %}{{ src.key_percent }}% sure of the scale
-      {%- if src.key_percent < 30 %} — check it by ear{% endif %}
-      {%- if src.key_alt %} · could be its relative, {{ src.key_alt }}{% endif %}
+      {%- if src.key_alt %} · or {{ src.key_alt }}{% endif %}
       {%- if src.key_tonic == 'bass' %} · the bass line picked {{ src.key_detected }} over {{ src.key_scores_alt }}{% endif %}
-      {%- if src.key_from == 'stems' %} · read from the stems, without the drums{% endif %}
-      {% else %}no clear key: pick one if you know it{% endif %}
+      {%- if src.key_from == 'stems' %} · without the drums{% endif %}
+      {% else %}unknown key{% endif %}
     </p>
   </form>
   {% if src.has_stems %}
@@ -377,7 +375,7 @@
       {# not separated: the one place that says stems exist, and makes them #}
       <div class="lab-lane lab-cta">
         <p><span class="caps">stems</span> <strong>drums · bass · vocals · other</strong> —
-          separate the song to take one part alone: the acapella, the beat, the bass line.</p>
+          split stems to isolate or remix individual parts.</p>
         {{ separate_buttons(true) }}
       </div>
       {% endif %}
@@ -419,7 +417,7 @@
     <div class="lab-cards">
     <article class="lab-card module" id="make-voice">
       <h4>Vocal instrument <span class="lab-from" title="read from one stem alone, whatever is ticked: the lane levels are not used">from {{ vocal_from }}</span></h4>
-      <p class="lab-meta">The longest held note, looped, keeping its formants as you play. Opens on Synths.{% if not src.has_stems %} No stems yet: only a voice alone works.{% endif %}</p>
+      <p class="lab-meta">Longest held note, looped as a playable synth. → Synths</p>
       <div class="lab-card-do">
         <button type="button" class="btn btn-icon btn-s audition" data-note="{{ src.vocals_url }}"
                 data-cmd="Hear what the vocal instrument reads" aria-label="hear the {{ vocal_from }} in the region"
@@ -432,7 +430,7 @@
     </article>
     <article class="lab-card module" id="make-vchops">
       <h4>Vocal chops <span class="lab-from" title="read from one stem alone, whatever is ticked: the lane levels are not used">from {{ vocal_from }}</span></h4>
-      <p class="lab-meta">A syllable on each key, ready to play a new line. Opens on Synths.</p>
+      <p class="lab-meta">Slices each syllable across the keyboard. → Synths</p>
       <div class="lab-card-do">
         <button type="button" class="btn btn-icon btn-s audition" data-note="{{ src.vocals_url }}"
                 data-cmd="Hear what the vocal chops read" aria-label="hear the {{ vocal_from }} in the region"
@@ -445,10 +443,9 @@
     </article>
     <article class="lab-card module" id="make-beat">
       <h4>Drum pattern <span class="lab-from" title="read from one stem alone, whatever is ticked: the lane levels are not used">from {{ drums_from }}</span></h4>
-      <p class="lab-meta">Kick, snare and hats of its first {{ lab.pattern_bars }} bars as steps — a guess to edit. → the drum grid on Kit, or a beat in the Song's pool.{% if not src.has_stems %} No stems yet: only drums alone work.{% endif %}</p>
+      <p class="lab-meta">Extracts kick, snare, and hats ({{ lab.pattern_bars }} bars) into steps.</p>
       {% if src.region.mode != 'bars' %}
       <div class="lab-card-do">
-        <span class="lab-meta">A pattern sits on bar lines:</span>
         <button type="button" class="btn btn-s" hx-post="/lab/region" hx-vals='{"mode": "bars"}' hx-include="closest form"
                 hx-target="#lab-body" hx-swap="outerHTML" data-cmd="Put the region on the bar lines"
                 {% if not src.grid.set %}disabled title="the song has no tempo yet: type one above"{% endif %}>snap the selection to bars</button>
@@ -456,7 +453,7 @@
       {% else %}
       {% if lab.loop_tempo %}
       <label class="lab-meta" title="so the beat plays at its own speed"><input type="checkbox" class="check" name="loop_tempo" checked>
-        the loop takes this song’s {{ lab.loop_tempo | int }} bpm (the loop’s is {{ '%g' | format(lab.session_bpm | round(1)) }})</label>
+        the loop takes this song’s {{ lab.loop_tempo | int }} bpm (loop: {{ '%g' | format(lab.session_bpm | round(1)) }})</label>
       {% endif %}
       <div class="lab-card-do">
         <button type="button" class="btn btn-icon btn-s audition" data-note="{{ src.drums_url }}"
@@ -476,7 +473,7 @@
     </article>
     <article class="lab-card module" id="make-kit">
       <h4>Drum kit <span class="lab-from" title="read from one stem alone, whatever is ticked: the lane levels are not used">from {{ drums_from }}</span></h4>
-      <p class="lab-meta">One clean hit per drum — kick, snare, hats — cut as clips onto the drum rows. → Kit</p>
+      <p class="lab-meta">Cuts one clean kick, snare, and hat onto Kit rows.</p>
       <div class="lab-card-do">
         <button type="button" class="btn btn-icon btn-s audition" data-note="{{ src.drums_url }}"
                 data-cmd="Hear what the drum kit reads" aria-label="hear the {{ drums_from }} in the region"
@@ -490,7 +487,7 @@
     </article>
     <article class="lab-card module" id="make-take">
       <h4>Song take <span class="lab-from" title="what the lanes feed: the ticked stems at their levels, else the recording">from {{ src.what }}</span></h4>
-      <p class="lab-meta">Stretched to the Song page’s {{ '%g' | format(lab.song.bpm) }} bpm, held to whole bars, on its first audio track. → Song</p>
+      <p class="lab-meta">Time-stretched to Song ({{ '%g' | format(lab.song.bpm) }} bpm) on track 1.</p>
       {% if lab.song.sections %}
       <div class="lab-card-do">
         <select class="field field-s" name="section_id" aria-label="the section the region goes in">

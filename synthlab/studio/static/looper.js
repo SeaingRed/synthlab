@@ -37,26 +37,33 @@
 //   "Keep set → Song" posts it (POST /looper/song: sections, a lane a slot).
 //   Nothing is kept per page load: it starts clean, no slot and no set (each
 //   loop stays a take in the Loops list).
-// Budget: <= 286 code lines (250 -> 286: loop key per take + loop-to-sample).
+// Budget: <= 440 code lines (250 -> 286: loop key per take + loop-to-sample;
+// 286 -> 370: live beat pips, pad reset progress, beats/time left, queued states, fixed bar length;
+// 370 -> 440: 1-bar count-in, slot overdub, mini waveform preview).
 // the stop snapped to the bar heard, the take kept in chunks, the clock on
 // a resume its own).
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
-  const KEY = "synthlab.looper", SRC = "synthlab.looperSource", LET = "ABCDEFGHIJKL", MAX_LOG = 4096;
+  const KEY = "synthlab.looper", SRC = "synthlab.looperSource", LEN = "synthlab.looperLen", CNT = "synthlab.looperCountIn", LENS = [0, 1, 2, 4, 8], LET = "ABCDEFGHIJKL", MAX_LOG = 4096;
   const $ = (id) => document.getElementById(id), root = () => $("looper");
-  const slots = [...LET].map((letter) => ({ letter, id: "", n: 0, clip: "", bars: 0, level: 1, buf: null, src: null, gain: null, on: false }));
+  const slots = [...LET].map((letter) => ({ letter, id: "", n: 0, clip: "", bars: 0, level: 1, buf: null, peaks: null, src: null, gain: null, on: false, at: 0, stopAt: 0 }));
   // a slot's loops: "A", then "A2"… once cleared and recorded again (a play in the log names its loop);
   // set.takes: every loop of the set by its key, {clip, bars} — a cleared one still plays in the set's past
   let own = null; // the looper's own clock {t0, bar, bpm}: null while the page's ▶ gives the bar lines
-  let set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: 2, bpm: 120 }, rec = null, sel = 0, node = null, nodeCtx = null, from = null, was = false;
+  let set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: 2, bpm: 120 }, rec = null, sel = 0, node = null, nodeCtx = null, from = null, was = false, raf = 0;
   const r3 = (x) => Math.round(x * 1000) / 1000, ctx = () => S.getCtx?.();
   const keysOnly = () => localStorage.getItem(SRC) === "keys"; // else everything heard (the mix)
+  const lenBars = () => { const v = Number(localStorage.getItem(LEN)) || 0; return LENS.includes(v) ? v : 0; };
+  const countIn = () => localStorage.getItem(CNT) === "1";
   const filled = (s) => !!(s.buf || s.clip);
-  const barLen = () => (S.barBeats?.() || 4) * 60 / (S.tempo?.() || 120);
+  const bb = () => S.barBeats?.() || 4;
+  const barLen = () => bb() * 60 / (S.tempo?.() || 120);
   const maxSec = () => Number(root()?.dataset.maxSeconds) || 60;
   const setAt = (t) => (set.ref == null ? set.base : set.base + (t - set.ref) / set.bar);
+  const fmtSec = (t) => `${Math.max(0, t).toFixed(1)}s`;
+  const meterLabel = () => root()?.dataset.meter || `${bb()}/4`;
 
   // ---- nothing kept: a page load starts clean (no slot, no set); an earlier version's slots are dropped
   try { localStorage.removeItem(KEY); } catch {}
@@ -90,9 +97,17 @@
     const c = ctx(), src = c.createBufferSource(), t = Math.max(at, c.currentTime + 0.005), d = s.buf.duration;
     src.buffer = s.buf; src.loop = true; src.connect(gainOf(s));
     src.start(t, (t - at) % d);
-    s.src = src;
+    s.src = src; s.at = at; s.stopAt = 0;
   }
-  function stopSrc(s, at = 0) { try { s.src?.stop(at); } catch {} s.src = null; }
+  function stopSrc(s, at = 0) {
+    if (at > (ctx()?.currentTime ?? 0) + 0.005) {
+      try { s.src?.stop(at); } catch {}
+      s.stopAt = at;
+      return;
+    }
+    try { s.src?.stop(at); } catch {}
+    s.src = null; s.at = 0; s.stopAt = 0;
+  }
   async function load(s) {
     if (s.buf || !s.clip) return !!s.buf;
     try { s.buf = await S.fetchBuffer(`/clip/${encodeURIComponent(s.clip)}.wav`, `Slot ${s.letter}'s loop is no longer in the clips.`); }
@@ -111,7 +126,7 @@
   // Shift+Space, the rail's stop: every loop stops, a take is dropped, the set's clock stands at the bar line ahead
   function halt() {
     const c = ctx(), t = c?.currentTime ?? 0;
-    for (const s of slots) { if (s.src) { stopSrc(s); log("stop", s, t); } s.on = false; }
+    for (const s of slots) { if (s.src) { stopSrc(s); log("stop", s, t); } s.on = false; s.at = 0; s.stopAt = 0; }
     if (rec) cancel("Stopped, so the take was dropped.");
     if (set.live && set.ref != null) { set.base = Math.ceil(setAt(t) - 1e-6); set.ref = null; }
     own = null; paint();
@@ -122,6 +137,12 @@
       s.on = false;
       if (runs()) { const at = nextBar(ctx()); stopSrc(s, at); log("stop", s, at); }
       else stopSrc(s);
+      return paint();
+    }
+    const c = ctx();
+    if (s.stopAt && c && c.currentTime < s.stopAt) {
+      const at = s.stopAt;
+      s.on = true; startSrc(s, at); log("play", s, at, s.level);
       return paint();
     }
     S.ensureCtx?.(); ctx()?.resume?.();
@@ -137,7 +158,7 @@
     const c = ctx(), on = !!S.isPlaying?.();
     if (c && was && !on && !own) {
       const t = c.currentTime;
-      for (const s of slots) if (s.src) { stopSrc(s); log("stop", s, t); }
+      for (const s of slots) { if (s.src) { stopSrc(s); log("stop", s, t); } s.at = 0; s.stopAt = 0; }
       if (rec) cancel("The loop stopped, so the take was dropped.");
       if (set.live) { set.base = Math.ceil(setAt(t) - 1e-6); set.ref = null; }
     }
@@ -145,6 +166,7 @@
       const at = S.nextBar(c.currentTime, 0.05);
       if (at != null) resume(at);
     }
+    if (c) for (const s of slots) if (!s.on && s.stopAt && c.currentTime >= s.stopAt) { s.src = null; s.at = 0; s.stopAt = 0; }
     was = on;
     paint();
   }
@@ -159,17 +181,24 @@
     const src = keysOnly() ? S.talkbox?.out?.() || S.keyTap() : S.getMaster();
     if (from !== src) { try { from?.disconnect(node); } catch {} src.connect(node); from = src; }
   }
-  async function record(i) {
+  async function record(i, dub = false) {
+    if (rec) return;
+    const s = slots[i];
+    if (dub && !(await load(s))) return;
     S.ensureCtx?.();
     const c = ctx();
     c.resume?.();
     await wire(c);
-    const at = nextBar(c), bar = own ? own.bar : barLen(), lag = S.outLatency?.() || 0, sr = c.sampleRate;
-    const most = Math.max(1, Math.floor(maxSec() / bar));
+    const fresh = !runs();
+    let at = nextBar(c);
+    const bar = own ? own.bar : barLen(), lag = S.outLatency?.() || 0, sr = c.sampleRate;
+    if (fresh && !dub && countIn()) at += bar;
+    const fixed = dub ? s.bars : lenBars(), most = Math.max(1, Math.floor(maxSec() / bar)), target = fixed ? Math.min(most, fixed) : most;
     if (!set.live) begin(at);
     else if (set.ref == null) resume(at);
-    const max = Math.round(most * bar * sr); // the take is kept here, chunk by chunk (the worklet allocates nothing)
-    rec = { i, at, lag, bar, most, sr, from: Math.round((at + lag) * sr), bars: most, end: at + most * bar,
+    if (dub && !s.on) { s.on = true; stopSrc(s); startSrc(s, at); log("play", s, at, s.level); }
+    const max = Math.round(target * bar * sr); // the take is kept here, chunk by chunk (the worklet allocates nothing)
+    rec = { i, at, lag, bar, most: target, fixed: !!(dub || fixed), dub, sr, from: Math.round((at + lag) * sr), bars: target, end: at + target * bar,
       L: new Float32Array(max), R: new Float32Array(max), got: 0 };
     node.port.postMessage({ arm: rec.from, max });
     paint();
@@ -198,6 +227,15 @@
     b.copyToChannel(L.subarray(0, Math.min(n, len)), 0); b.copyToChannel(R.subarray(0, Math.min(n, len)), 1);
     return b;
   };
+  const mixBuf = (orig, L, R, n, off, sr) => {
+    const len = orig.length, b = ctx().createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const dst = b.getChannelData(ch), src = orig.getChannelData(Math.min(ch, orig.numberOfChannels - 1)), add = ch ? R : L;
+      dst.set(src);
+      for (let k = 0, m = Math.min(n, len); k < m; k++) { const j = (off + k) % len; dst[j] = Math.max(-1, Math.min(1, dst[j] + add[k])); }
+    }
+    return b;
+  };
   function heard({ data: m }) {
     const r = rec;
     if (m.chunk) { // into the take, the pair back to the worklet's pool (a cancelled take's too)
@@ -207,8 +245,16 @@
     if (!r || m.done == null) return;
     rec = null;
     const s = slots[r.i], len = Math.round(r.bars * r.bar * r.sr);
+    s.n += 1; s.id = s.n === 1 ? s.letter : `${s.letter}${s.n}`; s.peaks = null;
+    if (r.dub && s.buf) {
+      const d = s.buf.duration, off = Math.round((((r.at - (s.at || r.at)) % d + d) % d) * r.sr);
+      s.buf = mixBuf(s.buf, r.L, r.R, m.done, off, r.sr); s.clip = ""; s.on = true;
+      set.takes[s.id] = { clip: "", bars: s.bars };
+      const phase = s.at || r.at; stopSrc(s); startSrc(s, phase);
+      paint(); keepTake(s, r, s.id);
+      return;
+    }
     stopSrc(s);
-    s.n += 1; s.id = s.n === 1 ? s.letter : `${s.letter}${s.n}`;
     s.buf = bufOf(r.L, r.R, m.done, len, r.sr); s.bars = r.bars; s.clip = ""; s.on = true;
     set.takes[s.id] = { clip: "", bars: r.bars };
     startSrc(s, r.end); // the head hands over where the loop starts: the same samples there
@@ -248,44 +294,131 @@
   function clear(s) {
     if (rec?.i === LET.indexOf(s.letter)) cancel();
     if (s.on && runs()) log("stop", s, ctx().currentTime);
-    stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, on: false, id: "" }); // (its loop stays in set.takes)
+    stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, id: "", at: 0, stopAt: 0 }); // (its loop stays in set.takes)
   }
   function newSet() {
     if (rec) cancel();
-    for (const s of slots) { stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, on: false, level: 1, id: "", n: 0 }); s.gain && (s.gain.gain.value = 1); }
+    for (const s of slots) { stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, level: 1, id: "", n: 0, at: 0, stopAt: 0 }); s.gain && (s.gain.gain.value = 1); }
     set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: barLen(), bpm: S.tempo?.() || 120 }; sel = 0; own = null;
     paint();
   }
 
   // ---- the module drawn -----------------------------------------------------------
   const clockOf = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  const activeClk = () => (own ? { t0: own.t0, bar: own.bar, bb: bb() }
+    : S.isPlaying?.() && S.loopStart?.() != null ? { t0: S.loopStart(), bar: barLen(), bb: bb() } : null);
+  function paintBeats(clk, now) {
+    const box = $("looper-beats"), n = clk ? clk.bb : bb();
+    if (!box) return { idx: -1, left: n };
+    if (box.children.length !== n) box.innerHTML = Array.from({ length: n }, (_, k) => `<i class="looper-pip" data-downbeat="${k === 0 ? 1 : 0}"></i>`).join("");
+    let idx = -1, left = n;
+    if (clk && now >= clk.t0) {
+      const bp = (now - clk.t0) / clk.bar, inB = bp - Math.floor(bp);
+      idx = Math.min(n - 1, Math.floor(inB * n));
+      left = Math.max(1, Math.ceil((1 - inB) * n));
+    }
+    [...box.children].forEach((p, k) => p.dataset.on = k === idx ? "1" : "0");
+    return { idx, left };
+  }
+  function peaksOf(s) {
+    if (s.peaks || !s.buf) return s.peaks;
+    const ch = s.buf.getChannelData(0), n = 36, step = Math.max(1, Math.floor(ch.length / n)), out = [];
+    for (let k = 0; k < n; k++) {
+      let mx = 0; const end = Math.min(ch.length, (k + 1) * step);
+      for (let j = k * step; j < end; j += Math.max(1, Math.floor(step / 16))) { const a = Math.abs(ch[j]); if (a > mx) mx = a; }
+      out.push(mx);
+    }
+    const top = Math.max(0.05, ...out);
+    return (s.peaks = out.map((v) => Math.min(1, v / top)));
+  }
+  function drawWave(pad, s, state, prog) {
+    const cv = pad.querySelector(".looper-wave");
+    if (!cv) return;
+    const pk = peaksOf(s), q = state === "playing" || state === "rec" ? Math.round(prog / 3) : -1;
+    const sig = pk ? `${s.id}:${state}:${q}` : "empty";
+    if (cv.dataset.sig === sig) return;
+    cv.dataset.sig = sig;
+    const g = cv.getContext("2d"), w = cv.width, h = cv.height;
+    g.clearRect(0, 0, w, h);
+    if (!pk) return;
+    const st = getComputedStyle(pad), dim = st.getPropertyValue("--text-dim").trim() || "#888";
+    const hot = st.getPropertyValue(state === "rec" ? "--danger" : "--signal").trim() || "#4cd4b0";
+    const bw = w / pk.length;
+    pk.forEach((v, k) => {
+      const bh = Math.max(2, v * (h - 2)), x = k * bw + 0.5, y = (h - bh) / 2;
+      g.fillStyle = (q >= 0 && ((k + 0.5) / pk.length) * 100 <= prog) ? hot : dim;
+      g.globalAlpha = (q >= 0 && ((k + 0.5) / pk.length) * 100 <= prog) ? 0.95 : 0.4;
+      g.fillRect(x, y, Math.max(1.5, bw - 1.5), bh);
+    });
+    g.globalAlpha = 1;
+  }
   function paint() {
     const el = root();
     if (!el) return;
-    const c = ctx(), now = c?.currentTime ?? 0, sp = $("looper-source");
-    const what = keysOnly() ? "keys" : "everything";
+    const c = ctx(), now = c?.currentTime ?? 0, sp = $("looper-source"), lp = $("looper-len"), cp = $("looper-count");
+    const what = keysOnly() ? "keys" : "everything", fixed = lenBars(), ci = countIn();
     if (sp && sp.dataset.src !== what) { sp.dataset.src = what; sp.textContent = `Records: ${what}`; }
+    if (lp && +lp.dataset.len !== fixed) { lp.dataset.len = String(fixed); lp.textContent = fixed ? `Len: ${fixed} bar${fixed === 1 ? "" : "s"}` : "Len: free"; }
+    if (cp && cp.dataset.count !== (ci ? "1" : "0")) { cp.dataset.count = ci ? "1" : "0"; cp.textContent = ci ? "Count-in: 1 bar" : "Count-in: off"; }
+    const clk = activeClk(), beatSec = (clk?.bar || barLen()) / (clk?.bb || bb()), { idx: beatIdx, left: beatsLeftBar } = paintBeats(clk, now);
     for (const pad of el.querySelectorAll(".looper-pad")) {
       const i = LET.indexOf(pad.dataset.slot), s = slots[i], mine = rec?.i === i;
-      const state = mine ? (now >= rec.at + rec.lag ? "rec" : "armed") : filled(s) ? (s.on ? "playing" : "stopped") : "empty";
+      const state = mine ? (now >= rec.at + rec.lag ? "rec" : "armed") : filled(s)
+        ? (s.on ? (now < s.at ? "queued-play" : "playing") : s.stopAt && now < s.stopAt ? "queued-stop" : "stopped") : "empty";
       if (pad.dataset.state !== state) pad.dataset.state = state;
       pad.setAttribute("aria-selected", String(i === sel)); pad.tabIndex = i === sel ? 0 : -1;
       const led = pad.querySelector(".led");
       if (state === "empty" || state === "stopped") led.removeAttribute("data-on");
-      else led.setAttribute("data-on", state === "rec" ? "clip" : state === "armed" ? "armed" : "");
-      const said = mine ? (state === "rec" ? "● rec" : "armed") : filled(s) ? `${s.bars} bar${s.bars === 1 ? "" : "s"}` : "empty";
-      const bars = pad.querySelector(".looper-bars");
-      if (bars.textContent !== said) bars.textContent = said;
+      else led.setAttribute("data-on", state === "rec" ? "clip" : state === "playing" ? "" : "armed");
+      let said = "empty", left = "", prog = 0;
+      if (state === "armed") {
+        const dt = Math.max(0, rec.at + rec.lag - now), bl = Math.max(1, Math.ceil(dt / beatSec - 1e-4));
+        said = rec.dub ? "dub arm" : "armed"; left = `in ${bl}b · ${fmtSec(dt)}`; prog = Math.max(0, Math.min(100, (1 - dt / (rec.bar || 2)) * 100));
+      } else if (state === "rec") {
+        const elap = Math.max(0, now - (rec.at + rec.lag)), bp = elap / rec.bar, cb = Math.floor(bp) + 1, cbt = Math.min(bb(), Math.floor((bp % 1) * bb()) + 1);
+        const tag = rec.dub ? "● dub" : "●";
+        if (rec.stopping) {
+          const dt = Math.max(0, rec.end - now), bl = Math.max(1, Math.ceil(dt / beatSec - 1e-4));
+          said = `${tag} stop ${rec.bars}b`; left = `${bl}b · ${fmtSec(dt)}`; prog = Math.max(0, Math.min(100, (1 - dt / rec.bar) * 100));
+        } else if (rec.fixed) {
+          const dt = Math.max(0, rec.end - now), bl = Math.max(1, Math.ceil(dt / beatSec - 1e-4));
+          said = `${tag} ${Math.min(rec.most, cb)}.${cbt}/${rec.most}`; left = `${bl}b · ${fmtSec(dt)}`; prog = Math.min(100, (elap / (rec.most * rec.bar)) * 100);
+        } else {
+          const rem = (1 - (bp % 1)) * rec.bar, bl = Math.max(1, Math.ceil(rem / beatSec - 1e-4));
+          said = `${tag} ${cb}.${cbt}`; left = `${bl}b · ${fmtSec(rem)}`; prog = (bp % 1) * 100;
+        }
+      } else if (state === "queued-play" || state === "queued-stop") {
+        const dt = Math.max(0, (state === "queued-play" ? s.at : s.stopAt) - now), bl = Math.max(1, Math.ceil(dt / beatSec - 1e-4));
+        said = `${s.bars} bar${s.bars === 1 ? "" : "s"}`; left = `${state === "queued-play" ? "▶" : "■"} in ${bl}b`;
+        prog = Math.max(0, Math.min(100, (1 - dt / (clk?.bar || barLen())) * 100));
+      } else if (state === "playing") {
+        const dur = s.bars * (clk?.bar || barLen()), elap = ((now - s.at) % dur + dur) % dur, frac = elap / dur;
+        const cb = Math.min(s.bars, Math.floor(frac * s.bars) + 1), rem = dur - elap, bl = Math.max(1, Math.ceil(rem / beatSec - 1e-4));
+        said = `bar ${cb}/${s.bars}`; left = `${bl}b · ${fmtSec(rem)}`; prog = frac * 100;
+      } else if (state === "stopped") {
+        said = `${s.bars} bar${s.bars === 1 ? "" : "s"}`;
+      }
+      const barsEl = pad.querySelector(".looper-bars"), leftEl = pad.querySelector(".looper-left"), progEl = pad.querySelector(".looper-prog i");
+      if (barsEl.textContent !== said) barsEl.textContent = said;
+      if (leftEl && leftEl.textContent !== left) leftEl.textContent = left;
+      if (progEl) progEl.style.width = `${prog.toFixed(1)}%`;
+      drawWave(pad, s, state, prog);
       const k = pad.querySelector("input");
       if (document.activeElement !== k && +k.value !== s.level) { k.value = s.level; k.style.setProperty("--fill", `${(s.level / 1.5) * 100}%`); }
-      const [play, x] = pad.querySelectorAll("button");
-      play.disabled = !filled(s) || mine; play.textContent = s.on ? "■" : "▶"; x.disabled = !filled(s) && !mine;
+      const [play, dubBtn, x] = pad.querySelectorAll("button");
+      play.disabled = !filled(s) || mine; play.textContent = s.on ? "■" : "▶";
+      if (dubBtn) dubBtn.disabled = !filled(s) || !!rec;
+      if (x) x.disabled = !filled(s) && !mine;
     }
     el.querySelector('[data-looper="keep"]').disabled = !set.live || !slots.some((s) => s.clip);
     const smp = el.querySelector('[data-looper="sample"]');
     if (smp) smp.disabled = !slots[sel]?.clip;
-    const at = setAt(now), out = $("looper-clock"), say = set.live ? `bar ${Math.floor(at) + 1} · ${clockOf(at * set.bar)}` : "no set";
+    const at = setAt(now), out = $("looper-clock");
+    const say = set.live
+      ? (clk && beatIdx >= 0 ? `bar ${Math.floor(at) + 1} · ${beatIdx + 1}/${clk.bb} · ${beatsLeftBar}b left · ${clockOf(at * set.bar)}` : `bar ${Math.floor(at) + 1} · ${clockOf(at * set.bar)}`)
+      : (clk && beatIdx >= 0 ? `${meterLabel()} · ${beatIdx + 1}/${clk.bb} · ${beatsLeftBar}b left` : `${meterLabel()} · ready`);
     if (out && out.textContent !== say) out.textContent = say;
+    if ((runs() || rec) && !raf) raf = requestAnimationFrame(() => { raf = 0; paint(); });
   }
 
   // ---- the gestures -------------------------------------------------------------
@@ -301,10 +434,13 @@
     if (pad) sel = LET.indexOf(pad.dataset.slot);
     t.closest("button")?.blur(); // Space must not click it again (Keep set twice, a second New set)
     if (what === "source") localStorage.setItem(SRC, keysOnly() ? "all" : "keys");
+    else if (what === "len") localStorage.setItem(LEN, String(LENS[(LENS.indexOf(lenBars()) + 1) % LENS.length]));
+    else if (what === "count") localStorage.setItem(CNT, countIn() ? "0" : "1");
     else if (what === "keep") void keepSet();
     else if (what === "sample" && slots[sel]?.clip && globalThis.htmx) globalThis.htmx.ajax("POST", "/fragment/sampler/clip", { values: { name: slots[sel].clip }, target: "body", swap: "innerMorph" });
     else if (what === "new") newSet();
     else if (what === "play") void toggle(sel);
+    else if (what === "dub") void record(sel, true);
     else if (what === "clear") clear(slots[sel]);
     paint();
   });
@@ -338,7 +474,7 @@
     const pad = e.target.closest?.("#looper .looper-pad");
     if (!pad || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
-    sel = (sel + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 })[e.key] + 12) % 12;
+    sel = (sel + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 })[e.key] + 12) % 12;
     paint(); root()?.querySelector(`[data-slot="${LET[sel]}"]`)?.focus();
   });
   document.addEventListener("htmx:after:settle", paint);
