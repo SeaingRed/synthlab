@@ -1065,6 +1065,12 @@ html:not([data-density="comfy"]) {
   .song-drawer .drum-grid-8 .art-cell { --step-h: 20px; } /* (the drawer's lane) */
   .drums-view:has(.artrow) { --lanes-h: 60px; }
   .kit-pads .hit-pad { width: 100%; height: 32px; } /* (over the dense pad's 52 px square) */
+  &[data-look="brushed-metal"] {
+    --r-xs: 4px; --r-s: 6px; --r-m: 9px; --r-l: 12px; --r-pill: 999px; --radius: 8px;
+    .knob:not(.knob-s, .knob-l):not(.fader) { --knob: 32px; }
+    .knob-s:not(.fader) { --knob: 27px; }
+    .knob-l:not(.fader) { --knob: 44px; }
+  }
 }
 @media (min-width: 1200px) and (min-height: 1000px) {
   html:not([data-density="comfy"]) {

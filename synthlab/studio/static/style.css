@@ -7836,59 +7836,98 @@ html[data-theme="day"] :is(.arr-block-repeat, .arr-track-fx, .meter-scale, .mix-
 .macro-setup-btn { min-height: 20px; padding: 0 var(--s1); font-size: var(--fs-2xs); color: var(--text-dim); border-color: var(--line); }
 .macro-setup-btn:hover { color: var(--accent-text); border-color: var(--accent); }
 
-/* ---------- Brushed Metal Look (alternative hardware finish, night & day) ---------- */
+/* ---------- Brushed Metal Look (CNC satin aluminum & gunmetal hardware, night & day) ---------- */
 html[data-look="brushed-metal"] {
-  --bm-grain: repeating-linear-gradient(90deg,
-    var(--night, color-mix(in oklab, var(--white), transparent 96%)) var(--day, color-mix(in oklab, var(--white), transparent 76%)) 0 1px,
-    transparent 1px 2px,
-    var(--night, color-mix(in oklab, var(--black), transparent 95%)) var(--day, color-mix(in oklab, var(--black), transparent 92%)) 2px 3px,
-    transparent 3px 6px);
-  --bm-sheen: linear-gradient(168deg,
-    var(--night, color-mix(in oklab, var(--white), transparent 92%)) var(--day, color-mix(in oklab, var(--white), transparent 32%)) 0%,
-    transparent 42%,
-    var(--night, color-mix(in oklab, var(--black), transparent 70%)) var(--day, color-mix(in oklab, var(--black), transparent 88%)) 100%);
+  --r-xs: 4px; --r-s: 6px; --r-m: 10px; --r-l: 14px; --r-pill: 999px; --radius: 9px;
+  --bm-sheen: linear-gradient(180deg,
+    var(--night, color-mix(in oklab, var(--white), transparent 94%)) var(--day, color-mix(in oklab, var(--white), transparent 38%)) 0%,
+    transparent 38%,
+    var(--night, color-mix(in oklab, var(--black), transparent 80%)) var(--day, color-mix(in oklab, var(--black), transparent 93%)) 100%);
   --bm-panel-bevel:
-    inset 0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 86%)) var(--day, color-mix(in oklab, var(--white), transparent 10%)),
-    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--black), transparent 38%)) var(--day, color-mix(in oklab, var(--black), transparent 80%)),
-    0 2px 8px var(--night, color-mix(in oklab, var(--black), transparent 50%)) var(--day, color-mix(in oklab, var(--black), transparent 86%));
+    inset 0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 88%)) var(--day, color-mix(in oklab, var(--white), transparent 12%)),
+    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--black), transparent 45%)) var(--day, color-mix(in oklab, var(--black), transparent 86%)),
+    0 3px 10px -2px var(--night, color-mix(in oklab, var(--black), transparent 48%)) var(--day, color-mix(in oklab, var(--black), transparent 86%));
+  --bm-btn-grad: linear-gradient(180deg,
+    var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 22%)) 0%,
+    transparent 55%,
+    var(--night, color-mix(in oklab, var(--black), transparent 82%)) var(--day, color-mix(in oklab, var(--black), transparent 93%)) 100%);
   --bm-btn-bevel:
     inset 0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 84%)) var(--day, color-mix(in oklab, var(--white), transparent 14%)),
-    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--black), transparent 45%)) var(--day, color-mix(in oklab, var(--black), transparent 80%)),
-    0 1px 2px var(--night, color-mix(in oklab, var(--black), transparent 60%)) var(--day, color-mix(in oklab, var(--black), transparent 88%));
+    0 1px 2px var(--night, color-mix(in oklab, var(--black), transparent 55%)) var(--day, color-mix(in oklab, var(--black), transparent 86%));
   --bm-well-shadow:
-    inset 0 1px 3px var(--night, color-mix(in oklab, var(--black), transparent 30%)) var(--day, color-mix(in oklab, var(--black), transparent 76%)),
-    inset 0 -1px 0 var(--night, color-mix(in oklab, var(--white), transparent 92%)) var(--day, color-mix(in oklab, var(--white), transparent 35%));
+    inset 0 1.5px 3px var(--night, color-mix(in oklab, var(--black), transparent 38%)) var(--day, color-mix(in oklab, var(--black), transparent 82%)),
+    0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 93%)) var(--day, color-mix(in oklab, var(--white), transparent 30%));
 }
 html[data-look="brushed-metal"] body {
-  background-image: var(--bm-sheen), var(--bm-grain);
+  background-image: var(--brushed);
 }
-html[data-look="brushed-metal"] :is(.module, .panel, .drum-panel, .fx-unit, .strip, .view-head, .sound-bar, .transport, .drum-bank, .lab-import, .lab-panel, .lab-sources, .lab-card, .hub-list, .hub-bench, .hub-filter, .keys-dock, .topbar, .statusbar, .vizbar, .pop, .card, .rack-sec) {
-  background-image: var(--bm-sheen), var(--bm-grain);
+/* Satin anodized faceplates — organic horizontal brush noise (--brushed), zero vertical stripes */
+html[data-look="brushed-metal"] :is(.module, .panel, .drum-panel, .fx-unit, .strip, .sound-bar, .transport, .drum-bank, .lab-import, .lab-panel, .lab-sources, .lab-card, .hub-list, .hub-bench, .hub-filter, .keys-dock, .topbar, .statusbar, .vizbar, .pop, .card, .rack-sec) {
+  background-image: var(--bm-sheen), var(--brushed);
   box-shadow: var(--bm-panel-bevel);
 }
-/* Marantz-style dark recessed display windows for Scope, Spectrum, and Waveforms */
-html[data-look="brushed-metal"] :is(.viz-cell, .hub-wavebar, .lab-strip) {
-  background: color-mix(in oklab, var(--black), var(--bg-inset) 18%);
-  border-color: color-mix(in oklab, var(--black), var(--line-strong) 40%);
+/* Marantz-style dark obsidian glass display windows for Scope & Spectrum */
+html[data-look="brushed-metal"] .viz-cell {
+  border-radius: var(--r-s);
+  overflow: hidden;
+  background: color-mix(in oklab, var(--black), var(--bg-inset) 14%);
+  border: 1px solid color-mix(in oklab, var(--black), var(--line-strong) 45%);
   box-shadow:
-    inset 0 2px 6px color-mix(in oklab, var(--black), transparent 25%),
-    0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 20%));
+    inset 0 2px 6px color-mix(in oklab, var(--black), transparent 30%),
+    0 1px 0 var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 22%));
 }
-html[data-look="brushed-metal"] :is(.module-well, .lab-drop, .chop-row, .field, .seg, .bend-strip) {
+html[data-look="brushed-metal"] .viz-cell > canvas.module-well {
+  background: linear-gradient(175deg, color-mix(in oklab, var(--white), transparent 93%), transparent 38%),
+    color-mix(in oklab, var(--black), var(--bg-inset) 12%);
+  border: 0;
+  box-shadow: inset 0 2px 5px color-mix(in oklab, var(--black), transparent 35%);
+}
+html[data-look="brushed-metal"] :is(.viz-cell::before, .viz-cell .viz-name) {
+  color: color-mix(in oklab, var(--white), transparent 32%);
+}
+/* Recessed wells & inputs */
+html[data-look="brushed-metal"] :is(.module-well:not(.viz-cell > canvas), .lab-drop, .chop-row, .field, .bend-strip) {
+  border-radius: var(--r-s);
   box-shadow: var(--bm-well-shadow);
 }
-html[data-look="brushed-metal"] :is(.btn, .seg > button, .seg > label, .hit-pad, .note-pad, .chord-pad, .launch, .bank-slot):not(.btn-primary):not(.btn-ghost) {
-  background-image: linear-gradient(180deg,
-    var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 18%)) 0%,
-    transparent 52%,
-    var(--night, color-mix(in oklab, var(--black), transparent 76%)) var(--day, color-mix(in oklab, var(--black), transparent 90%)) 100%);
+/* Sleek recessed segmented pill tracks — flush unselected items, raised metallic active thumb */
+html[data-look="brushed-metal"] .seg {
+  border-radius: calc(var(--r-s) + 1px);
+  padding: 2px;
+  gap: 2px;
+  background: var(--night, color-mix(in oklab, var(--bg-inset), var(--black) 22%)) var(--day, color-mix(in oklab, var(--bg-inset), var(--black) 6%));
+  border: 1px solid var(--line);
+  box-shadow: var(--bm-well-shadow);
+}
+html[data-look="brushed-metal"] .seg > :is(button, label) {
+  border-radius: calc(var(--r-s) - 1px);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
+}
+html[data-look="brushed-metal"] .seg > :is(button:hover:not(:disabled), label:hover) {
+  background: color-mix(in oklab, var(--text), transparent 93%);
+}
+html[data-look="brushed-metal"] .seg > :is(button[aria-pressed="true"], label:has(input:checked)) {
+  background-color: var(--bg-raised);
+  background-image: var(--bm-btn-grad);
+  border-color: color-mix(in oklch, var(--accent), var(--line-strong) 55%);
+  box-shadow: var(--bm-btn-bevel);
+  color: var(--text);
+}
+/* Smooth machined rounded hardware buttons & pads */
+html[data-look="brushed-metal"] :is(.btn, .hit-pad, .note-pad, .chord-pad, .launch, .bank-slot):not(.btn-primary):not(.btn-ghost) {
+  border-radius: var(--r-s);
+  background-image: var(--bm-btn-grad);
   box-shadow: var(--bm-btn-bevel);
 }
 html[data-look="brushed-metal"] .btn-primary {
+  border-radius: var(--r-s);
   box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--white), transparent 60%),
-    inset 0 -1px 0 color-mix(in oklab, var(--black), transparent 60%),
-    0 1px 4px color-mix(in oklch, var(--accent), transparent 60%);
+    inset 0 1px 0 color-mix(in oklab, var(--white), transparent 58%),
+    inset 0 -1px 0 color-mix(in oklab, var(--black), transparent 62%),
+    0 2px 6px -1px color-mix(in oklch, var(--accent), transparent 55%);
 }
 html[data-look="brushed-metal"] .btn.btn-play:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.65; color: var(--text-dim);
@@ -7896,80 +7935,78 @@ html[data-look="brushed-metal"] .btn.btn-play:is(:disabled, [aria-disabled="true
 html[data-look="brushed-metal"] .led[data-on] {
   box-shadow: 0 0 6px color-mix(in oklch, var(--glow), transparent 15%), inset 0 1px 1px color-mix(in oklab, var(--white), transparent 40%);
 }
-/* Larger machined + radial-brushed rotary knobs with knurled rim, tick ring & glowing amber LED */
+/* 100% circular CNC spun-aluminum rotary knobs (zero square layers, zero jagged spokes) */
 html[data-look="brushed-metal"] input[type="range"].knob:not(.fader) {
   --knob: 34px;
-  --bm-cap-hi: var(--night, color-mix(in oklab, var(--knob-face), var(--white) 34%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 86%));
-  --bm-cap-mid: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 6%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 28%));
-  --bm-cap-lo: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 56%)) var(--day, color-mix(in oklab, var(--knob-face), var(--black) 28%));
-  --bm-knurl-a: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 72%)) var(--day, color-mix(in oklab, var(--knob-face), var(--black) 48%));
-  --bm-knurl-b: var(--night, color-mix(in oklab, var(--knob-face), var(--white) 28%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 76%));
-  --bm-tick: color-mix(in oklab, var(--text), transparent 52%);
-  --bm-led: var(--glow);
+  --bm-cap-top: var(--night, color-mix(in oklab, var(--knob-face), var(--white) 32%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 88%));
+  --bm-cap-mid: var(--night, color-mix(in oklab, var(--knob-face), var(--white) 10%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 52%));
+  --bm-cap-base: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 18%)) var(--day, color-mix(in oklab, var(--knob-face), var(--white) 12%));
+  --bm-cap-edge: var(--night, color-mix(in oklab, var(--knob-face), var(--black) 45%)) var(--day, color-mix(in oklab, var(--knob-face), var(--black) 16%));
+  --bm-rim-hi: var(--night, color-mix(in oklab, var(--white), transparent 76%)) var(--day, color-mix(in oklab, var(--white), transparent 8%));
+  --bm-moat: var(--night, color-mix(in oklab, var(--black), var(--bg-inset) 16%)) var(--day, color-mix(in oklab, var(--black), var(--bg-inset) 58%));
+  --bm-track: var(--night, color-mix(in oklab, var(--text), transparent 84%)) var(--day, color-mix(in oklab, var(--black), transparent 84%));
+  border-radius: 50%;
   box-shadow:
-    0 2px 5px var(--night, color-mix(in oklab, var(--black), transparent 30%)) var(--day, color-mix(in oklab, var(--black), transparent 72%)),
-    inset 0 0 0 1px var(--night, color-mix(in oklab, var(--white), transparent 90%)) var(--day, color-mix(in oklab, var(--white), transparent 45%));
+    0 2px 5px -1px var(--night, color-mix(in oklab, var(--black), transparent 32%)) var(--day, color-mix(in oklab, var(--black), transparent 76%)),
+    inset 0 0 0 1px var(--night, color-mix(in oklab, var(--white), transparent 92%)) var(--day, color-mix(in oklab, var(--black), transparent 88%));
   background:
-    /* Glowing amber LED pointer bar */
+    /* 1. Center spun-aluminum apex pin (stops LED pointer cleanly inside cap) */
+    radial-gradient(closest-side, var(--bm-cap-top) 0%, var(--bm-cap-mid) 15%, transparent 19%),
+    /* 2. Glowing warm-amber LED pointer slot */
     conic-gradient(from 225deg,
-      transparent 0 calc(var(--knob-at) - 2.4%),
-      var(--bm-led) 0 calc(var(--knob-at) + 2.4%),
+      transparent 0 calc(var(--knob-at) - 2%),
+      var(--glow) 0 calc(var(--knob-at) + 2%),
       transparent 0) center / 58% 58% no-repeat,
-    /* Radial brushed conical aluminum cap */
-    conic-gradient(from 35deg,
-      var(--bm-cap-hi) 0deg, var(--bm-cap-mid) 55deg, var(--bm-cap-lo) 115deg,
-      var(--bm-cap-hi) 175deg, var(--bm-cap-mid) 235deg, var(--bm-cap-lo) 295deg,
-      var(--bm-cap-hi) 360deg) center / 68% 68% no-repeat,
-    /* Inner cap bevel ring */
+    /* 3. Upper-left & lower-right elliptical brushed-metal specular sheen */
+    radial-gradient(ellipse 30% 18% at 38% 30%,
+      var(--night, color-mix(in oklab, var(--white), transparent 78%)) var(--day, color-mix(in oklab, var(--white), transparent 24%)),
+      transparent 75%),
+    radial-gradient(ellipse 26% 15% at 63% 68%,
+      var(--night, color-mix(in oklab, var(--white), transparent 89%)) var(--day, color-mix(in oklab, var(--white), transparent 52%)),
+      transparent 75%),
+    /* 4. Perfect circular 3D cap + razor chamfer highlight + recessed dark moat */
     radial-gradient(closest-side,
-      transparent 65%,
-      var(--night, color-mix(in oklab, var(--white), transparent 82%)) var(--day, color-mix(in oklab, var(--white), transparent 12%)) 68%,
-      var(--night, color-mix(in oklab, var(--black), transparent 25%)) var(--day, color-mix(in oklab, var(--black), transparent 65%)) 72%,
-      transparent 74%),
-    /* Machined knurled outer collar */
-    repeating-conic-gradient(from 0deg,
-      var(--bm-knurl-a) 0deg 3deg,
-      var(--bm-knurl-b) 3deg 6deg) center / 82% 82% no-repeat,
-    /* Outer 270-degree dial tick marks */
-    repeating-conic-gradient(from 225deg,
-      var(--bm-tick) 0deg 1.8deg,
-      transparent 1.8deg 15deg),
-    /* Active amber value arc */
+      var(--bm-cap-mid) 0%,
+      var(--bm-cap-base) 53%,
+      var(--bm-cap-edge) 61%,
+      var(--bm-rim-hi) 63.5%,
+      var(--bm-moat) 66.5% 73.5%,
+      transparent 76%),
+    /* 5. Outer 270-degree glowing amber value arc */
     conic-gradient(from 225deg,
-      var(--bm-led) 0 var(--knob-at),
-      var(--knob-track) 0 75%,
+      var(--glow) 0 var(--knob-at),
+      var(--bm-track) 0 75%,
       transparent 0);
   -webkit-mask-image: none;
 }
 html[data-look="brushed-metal"] .knob-s:not(.fader) { --knob: 28px; }
 html[data-look="brushed-metal"] .knob-l:not(.fader) { --knob: 46px; }
 html[data-look="brushed-metal"] input[type="range"].knob:not(.fader):hover {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
 }
 html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fader) {
   background:
+    radial-gradient(closest-side, var(--bm-cap-top) 0%, var(--bm-cap-mid) 15%, transparent 19%),
     conic-gradient(from 225deg,
-      transparent 0 calc(var(--knob-at) - 2.2%),
-      var(--bm-led) 0 calc(var(--knob-at) + 2.2%),
-      transparent 0) center / 56% 56% no-repeat,
-    conic-gradient(from 35deg,
-      var(--bm-cap-hi) 0deg, var(--bm-cap-mid) 55deg, var(--bm-cap-lo) 115deg,
-      var(--bm-cap-hi) 175deg, var(--bm-cap-mid) 235deg, var(--bm-cap-lo) 295deg,
-      var(--bm-cap-hi) 360deg) center / 66% 66% no-repeat,
+      transparent 0 calc(var(--knob-at) - 2%),
+      var(--glow) 0 calc(var(--knob-at) + 2%),
+      transparent 0) center / 58% 58% no-repeat,
+    radial-gradient(ellipse 30% 18% at 38% 30%,
+      var(--night, color-mix(in oklab, var(--white), transparent 78%)) var(--day, color-mix(in oklab, var(--white), transparent 24%)),
+      transparent 75%),
+    radial-gradient(ellipse 26% 15% at 63% 68%,
+      var(--night, color-mix(in oklab, var(--white), transparent 89%)) var(--day, color-mix(in oklab, var(--white), transparent 52%)),
+      transparent 75%),
     radial-gradient(closest-side,
-      transparent 63%,
-      var(--night, color-mix(in oklab, var(--white), transparent 84%)) var(--day, color-mix(in oklab, var(--white), transparent 15%)) 66%,
-      var(--night, color-mix(in oklab, var(--black), transparent 30%)) var(--day, color-mix(in oklab, var(--black), transparent 70%)) 70%,
-      transparent 72%),
-    repeating-conic-gradient(from 0deg,
-      var(--bm-knurl-a) 0deg 3deg,
-      var(--bm-knurl-b) 3deg 6deg) center / 80% 80% no-repeat,
-    repeating-conic-gradient(from 225deg,
-      var(--bm-tick) 0deg 1.8deg,
-      transparent 1.8deg 15deg),
+      var(--bm-cap-mid) 0%,
+      var(--bm-cap-base) 53%,
+      var(--bm-cap-edge) 61%,
+      var(--bm-rim-hi) 63.5%,
+      var(--bm-moat) 66.5% 73.5%,
+      transparent 76%),
     conic-gradient(from 225deg,
-      var(--knob-track) 0 min(37.5%, var(--knob-at)),
-      var(--bm-led) 0 max(37.5%, var(--knob-at)),
-      var(--knob-track) 0 75%,
+      var(--bm-track) 0 min(37.5%, var(--knob-at)),
+      var(--glow) 0 max(37.5%, var(--knob-at)),
+      var(--bm-track) 0 75%,
       transparent 0);
 }

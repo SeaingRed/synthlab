@@ -49,8 +49,8 @@
 // (The view entrance is pagemotion.js's, the page transition.)
 // 265 -> 270: a meter's level moves its cover on the compositor (`level`: a
 // paused animation seeked to the level), never through a style write;
-// `meterLevel` reads it back (271).
-// Budget: <= 271 code lines.
+// `meterLevel` reads it back (271 -> 305: tactile GSAP switch/knob/popover/theme springs).
+// Budget: <= 305 code lines.
 
 (() => {
   "use strict";
@@ -368,13 +368,42 @@
     panel.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     G()?.fromTo(panel, { "--flash": 1 }, { "--flash": 0, duration: 1.4, delay: 0.25, ease: "power2.out" });
   });
-  // a card acknowledges the click that auditions or loads it — the dock's,
-  // the Library's and the Breed board's alike
+  // a card acknowledges the click that auditions, loads, slices or slots it
   document.addEventListener("click", (e) => {
-    const hit = e.target.closest?.(".sound-card .load, .sound-card .audition, .lib-card button, .tile button");
-    const card = hit?.closest(".sound-card, .lib-card, .tile");
+    const hit = e.target.closest?.(".sound-card .load, .sound-card .audition, .lib-card button, .tile button, .chop-row button, .hub-row .audition, .lab-card button, .vis-card [data-use]");
+    const card = hit?.closest(".sound-card, .lib-card, .tile, .chop-row, .hub-row, .lab-card, .vis-card");
     if (card) G()?.fromTo(card, { "--flash": 1 }, { "--flash": 0, duration: 0.8, ease: "power2.out" });
+    if (e.target.closest?.(".theme-toggle")) {
+      const v = document.getElementById("view");
+      if (v) G()?.fromTo(v, { filter: "brightness(1.06)" }, { filter: "brightness(1)", duration: 0.3, ease: "power2.out", overwrite: "auto", clearProps: "filter" });
+    }
   });
+  document.addEventListener("synthlab-colours", () => {
+    const v = document.getElementById("view");
+    if (v) G()?.fromTo(v, { filter: "brightness(1.05)" }, { filter: "brightness(1)", duration: 0.28, ease: "power2.out", overwrite: "auto", clearProps: "filter" });
+  });
+  // tactile hardware springs on buttons, segments, rotary knobs and popovers (compositor-only)
+  let heldKnob = null;
+  document.addEventListener("pointerdown", (e) => {
+    const g = G();
+    if (!g || e.button !== 0) return;
+    const k = e.target.closest?.('input[type="range"].knob:not(:disabled)');
+    if (k) { heldKnob = k; g.to(k, { scale: 1.07, duration: 0.14, ease: "power2.out", overwrite: "auto" }); return; }
+    const b = e.target.closest?.(".btn:not(:disabled), .seg > button:not(:disabled), .seg > label");
+    if (b) g.fromTo(b, { scale: 0.96 }, { scale: 1, duration: 0.22, ease: "back.out(2.4)", overwrite: "auto", clearProps: "scale" });
+  });
+  const dropKnob = () => {
+    if (!heldKnob) return;
+    const k = heldKnob; heldKnob = null;
+    G()?.to(k, { scale: 1, duration: 0.24, ease: "back.out(2.2)", overwrite: "auto", clearProps: "scale" });
+  };
+  document.addEventListener("pointerup", dropKnob);
+  document.addEventListener("pointercancel", dropKnob);
+  document.addEventListener("toggle", (e) => {
+    const g = G(), p = e.target;
+    if (!g || e.newState !== "open" || !(p instanceof HTMLElement) || !p.matches(".pop[popover]:not(#tip)")) return;
+    g.fromTo(p, { scale: 0.96, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.18, ease: "power2.out", overwrite: "auto", clearProps: "scale,opacity,visibility" });
+  }, true);
   // a value that moved leaves an afterglow on what changed — a knob, a fader,
   // a slider, a step (style.css 39): --after 1 -> 0 on the control itself, the
   // class only while it decays; each input of a drag restarts it (a hand, a
