@@ -7862,12 +7862,12 @@ html[data-look="brushed-metal"] {
 html[data-look="brushed-metal"] body {
   background-image: var(--bm-sheen), var(--bm-grain);
 }
-html[data-look="brushed-metal"] :is(.module, .panel, .drum-panel, .fx-unit, .strip, .view-head, .sound-bar, .transport, .drum-bank, .lab-import, .lab-panel, .lab-sources, .lab-card, .keys-dock, .topbar, .statusbar, .vizbar, .pop, .card, .rack-sec) {
+html[data-look="brushed-metal"] :is(.module, .panel, .drum-panel, .fx-unit, .strip, .view-head, .sound-bar, .transport, .drum-bank, .lab-import, .lab-panel, .lab-sources, .lab-card, .hub-list, .hub-bench, .hub-filter, .keys-dock, .topbar, .statusbar, .vizbar, .pop, .card, .rack-sec) {
   background-image: var(--bm-sheen), var(--bm-grain);
   box-shadow: var(--bm-panel-bevel);
 }
-/* Marantz-style dark recessed display windows for Scope & Spectrum */
-html[data-look="brushed-metal"] .viz-cell {
+/* Marantz-style dark recessed display windows for Scope, Spectrum, and Waveforms */
+html[data-look="brushed-metal"] :is(.viz-cell, .hub-wavebar, .lab-strip) {
   background: color-mix(in oklab, var(--black), var(--bg-inset) 18%);
   border-color: color-mix(in oklab, var(--black), var(--line-strong) 40%);
   box-shadow:

@@ -42,7 +42,7 @@
              value="{{ t.end if t.end else '' }}" placeholder="{{ to_end }}" aria-label="end, in seconds (empty: the clip's end)"></label>
       <label class="hub-check"><input type="checkbox" class="check" name="reverse" {% if t.reverse %}checked{% endif %}> reverse</label>
       <span class="hub-tune-acts">
-        <button type="button" class="btn btn-s" hx-post="/hub/tune/keep" hx-target="body" hx-swap="innerMorph"
+        <button type="button" class="btn btn-s{{ ' btn-primary' if b.tuned }}" hx-post="/hub/tune/keep" hx-target="body" hx-swap="innerMorph"
                 hx-include="#hub-tune" data-cmd="Keep the tuned clip as a new clip" data-cmd-group="Clip hub"
                 title="keep the tuned audio as a new clip (this one stays as it is)">Keep as new clip</button>
         {% if b.kind == "clip" %}
@@ -66,7 +66,10 @@
   {% set r = None %}{% include "fragments/hub_result.html" %}
   {% endif %}
   {% else %}
-  <p class="hub-hint hub-pick">Pick a clip on the left to hear it, tune it, send it, or make a beat
-    or a part from it.</p>
+  <div class="empty-state hub-hint hub-pick">
+    <h3>Select a clip</h3>
+    <p>Pick a clip on the left to listen, tune pitch/rate, send to a drum row or song, or generate a beat or melody from it.</p>
+    <a class="btn btn-s btn-primary" {{ view_link("/view/lab") }}>Slice a song in Lab →</a>
+  </div>
   {% endif %}
 </section>

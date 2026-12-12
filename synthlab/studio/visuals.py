@@ -74,6 +74,12 @@ VARIATIONS: tuple[Variation, ...] = (
             "scope",
             "Slices of the wave flying in from the horizon, a terrain.",
         ),
+        (
+            "ribbon-scope",
+            "Ribbon scope",
+            "scope",
+            "A dual-layer oscilloscope ribbon with a filled harmonic envelope.",
+        ),
     ),
     *_family(
         "Spectrums",
@@ -177,6 +183,18 @@ VARIATIONS: tuple[Variation, ...] = (
             "scope",
             "The dominant pitch over time on note lanes, named in cents.",
         ),
+        (
+            "marantz-vu",
+            "Dual VU",
+            "both",
+            "Twin backlit analog L/R VU meters with damped needles and peak LEDs.",
+        ),
+        (
+            "phase-corr",
+            "Stereo phase",
+            "both",
+            "Twin L/R peak-hold bars over a live phase-correlation meter.",
+        ),
     ),
     *_family(
         "Generative",
@@ -203,6 +221,18 @@ VARIATIONS: tuple[Variation, ...] = (
             "Ripples",
             "both",
             "A kick drops a stone, the music a pebble now and then.",
+        ),
+        (
+            "aurora",
+            "Aurora",
+            "both",
+            "Flowing multi-band light curtains that sway and brighten on kicks.",
+        ),
+        (
+            "orbitals",
+            "Orbitals",
+            "both",
+            "Concentric harmonic rings with orbiting nodes driven by bass, mids and highs.",
         ),
     ),
 )

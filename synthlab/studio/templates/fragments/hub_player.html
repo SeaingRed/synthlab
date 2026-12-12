@@ -6,8 +6,9 @@
    (`/hub/audio.wav?item=…&semis=…`), a stem streamed from the Lab. #}
 {% set b = hub.bench %}{% set it = hub.item %}
 <div class="player hub-player" id="hub-player">
-  <button type="button" class="btn btn-icon player-play" aria-pressed="false"
-          aria-label="play / pause {{ it.name }}" title="play / pause"
+  <button type="button" class="btn btn-icon btn-play player-play" id="hub-play" aria-pressed="false"
+          data-player="media" data-keys="Space" data-plays="{{ it.name }}"
+          aria-label="play / pause {{ it.name }}" title="Play / pause (Space)"
           data-cmd="Play the clip on the bench" data-cmd-group="Clip hub">▶</button>
   <span class="player-bar hub-wavebar" role="slider" tabindex="0" aria-label="position in {{ it.name }}"
         aria-valuemin="0" aria-valuemax="{{ it.seconds }}" aria-valuenow="0" title="click to seek · ← → step">

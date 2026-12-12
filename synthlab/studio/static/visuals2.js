@@ -16,7 +16,7 @@
 // sprites drawn once off the document (`text`).
 // Calm motion (colours.js): nothing here tweens; the surface stops turning, the
 // plasma drifts at a fifth of its pace and the ripples fade where they are.
-// Budget: <= 450 code lines.
+// Budget: <= 580 code lines (450 -> 580: Ribbon scope, Dual VU, Stereo phase, Aurora, Orbitals).
 
 (() => {
   "use strict";
@@ -483,5 +483,141 @@
       }
     }
     g.fillStyle = rgba(f.c.signal, 0.3 + f.live); g.fillRect(0, h - Math.max(1, f.dpr), w * Math.min(1, f.live * 1.5), Math.max(1, f.dpr));
+  } });
+
+  // ---- expanded variety: Ribbon scope, Dual VU, Stereo & phase, Aurora, Orbitals --------
+  add({ id: "ribbon-scope", name: "Ribbon scope", kind: "scope", draw(g, f) {
+    const { w, h, wave, dpr } = f, span = Math.min(wave.length, 512), off = trig(wave, span), mid = h * 0.5;
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = rgba(f.c.line, 0.45 + f.kick * 0.35); g.lineWidth = dpr;
+    g.beginPath(); g.moveTo(0, mid); g.lineTo(w, mid); g.stroke();
+    const step = Math.max(1, Math.floor(span / 128));
+    g.beginPath();
+    for (let i = 0; i < span; i += step) {
+      const x = (i / (span - 1)) * w, y = mid + ((wave[off + i] - 128) / 128) * (h * 0.44);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.lineTo(w, mid); g.lineTo(0, mid); g.closePath();
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, rgba(f.c.accent, 0.32)); gr.addColorStop(0.5, rgba(f.c.signal, 0.14)); gr.addColorStop(1, rgba(f.c.accent, 0.32));
+    g.fillStyle = gr; g.fill();
+    g.beginPath();
+    for (let i = 0; i < span; i += step) {
+      const x = (i / (span - 1)) * w, y = mid + ((wave[off + i] - 128) / 128) * (h * 0.44);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    K.glowLine(g, f, 4.5, 1.6);
+  } });
+
+  add({ id: "marantz-vu", name: "Dual VU", kind: "both", draw(g, f) {
+    const { w, h, s, dpr } = f, lr = sides(f), gap = 6 * dpr, bw = (w - gap) / 2;
+    let rmsL = f.rms, rmsR = f.rms;
+    if (lr) {
+      let sl = 0, sr = 0;
+      for (let i = 0; i < lr.l.length; i += 4) { sl += lr.l[i] * lr.l[i]; sr += lr.r[i] * lr.r[i]; }
+      rmsL = Math.sqrt(sl / (lr.l.length / 4)); rmsR = Math.sqrt(sr / (lr.r.length / 4));
+    }
+    const atk = 1 - Math.exp(-f.dt / 0.045), rel = 1 - Math.exp(-f.dt / 0.22);
+    const tl = clamp(rmsL * 2.4, 0, 1.15), tr = clamp(rmsR * 2.4, 0, 1.15);
+    s.l = (s.l ?? 0) + (tl - (s.l ?? 0)) * (tl > (s.l ?? 0) ? atk : rel);
+    s.r = (s.r ?? 0) + (tr - (s.r ?? 0)) * (tr > (s.r ?? 0) ? atk : rel);
+    g.clearRect(0, 0, w, h);
+    const vals = [s.l, s.r];
+    for (let i = 0; i < 2; i++) {
+      const x0 = i * (bw + gap), cx = x0 + bw * 0.5, cy = h * 1.18, rad = Math.min(bw * 0.46, h * 0.98);
+      const gr = g.createLinearGradient(x0, 0, x0, h);
+      gr.addColorStop(0, rgba(f.c.signal, 0.2)); gr.addColorStop(1, rgba(f.c.signal, 0.05));
+      g.fillStyle = gr; g.fillRect(x0, 0, bw, h);
+      g.strokeStyle = rgba(f.c.line, 0.65); g.lineWidth = dpr; g.strokeRect(x0 + 0.5, 0.5, bw - 1, h - 1);
+      for (let k = 0; k <= 12; k++) {
+        const a = -Math.PI * 0.8 + (k / 12) * Math.PI * 0.6, hot = k >= 9;
+        g.strokeStyle = rgba(hot ? f.c.danger : f.c.text, hot ? 0.9 : 0.45);
+        g.lineWidth = (k % 3 === 0 ? 1.5 : 1) * dpr;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * rad * 0.84, cy + Math.sin(a) * rad * 0.84);
+        g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); g.stroke();
+      }
+      const v = vals[i], ang = -Math.PI * 0.8 + clamp(v, 0, 1.05) * Math.PI * 0.6;
+      g.strokeStyle = rgba(v > 0.85 ? f.c.danger : f.c.accent, 0.95); g.lineWidth = 1.8 * dpr;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ang) * rad * 0.96, cy + Math.sin(ang) * rad * 0.96); g.stroke();
+      g.fillStyle = rgba(v > 0.85 ? f.c.danger : f.c.accent, v > 0.72 ? 0.95 : 0.2);
+      g.beginPath(); g.arc(x0 + bw - 6 * dpr, 6 * dpr, 2.5 * dpr, 0, TAU); g.fill();
+    }
+  } });
+
+  add({ id: "phase-corr", name: "Stereo phase", kind: "both", draw(g, f) {
+    const { w, h, s, dpr } = f, lr = sides(f);
+    let pkL = f.rms * 1.4, pkR = f.rms * 1.4, corr = 1;
+    if (lr) {
+      let sl = 0, sr = 0, dot = 0; pkL = pkR = 0;
+      for (let i = 0; i < lr.l.length; i += 2) {
+        const a = lr.l[i], b = lr.r[i];
+        sl += a * a; sr += b * b; dot += a * b;
+        if (Math.abs(a) > pkL) pkL = Math.abs(a);
+        if (Math.abs(b) > pkR) pkR = Math.abs(b);
+      }
+      corr = sl * sr > 1e-9 ? clamp(dot / Math.sqrt(sl * sr), -1, 1) : 1;
+    }
+    const fall = f.dt * 0.65;
+    s.pl = Math.max(clamp(pkL * 1.2, 0, 1), (s.pl ?? 0) - fall);
+    s.pr = Math.max(clamp(pkR * 1.2, 0, 1), (s.pr ?? 0) - fall);
+    s.c = (s.c ?? 1) + (corr - (s.c ?? 1)) * (1 - Math.exp(-f.dt / 0.08));
+    g.clearRect(0, 0, w, h);
+    const pad = 4 * dpr, bh = Math.max(3 * dpr, (h - pad * 4) / 3), bw = w - pad * 2;
+    const drawBar = (y, v, pk) => {
+      g.fillStyle = rgba(f.c.line, 0.35); g.fillRect(pad, y, bw, bh);
+      g.fillStyle = rgba(v > 0.88 ? f.c.danger : f.c.signal, 0.85); g.fillRect(pad, y, bw * clamp(v, 0, 1), bh);
+      g.fillStyle = rgba(f.c.accent, 0.95); g.fillRect(pad + bw * clamp(pk, 0, 0.99), y, 2 * dpr, bh);
+    };
+    drawBar(pad, pkL * 1.2, s.pl); drawBar(pad * 2 + bh, pkR * 1.2, s.pr);
+    const py = pad * 3 + bh * 2, mid = pad + bw * 0.5, px = pad + ((s.c + 1) * 0.5) * bw;
+    g.fillStyle = rgba(f.c.line, 0.35); g.fillRect(pad, py, bw, bh);
+    g.fillStyle = rgba(f.c.text, 0.35); g.fillRect(mid - 0.5 * dpr, py, dpr, bh);
+    g.fillStyle = rgba(s.c < 0 ? f.c.danger : f.c.accent, 0.9);
+    g.fillRect(Math.min(mid, px), py, Math.max(3 * dpr, Math.abs(px - mid)), bh);
+  } });
+
+  add({ id: "aurora", name: "Aurora", kind: "both", draw(g, f) {
+    const { w, h, s, dpr } = f, lo = third(f.bands, 0, 18), mi = third(f.bands, 18, 45), hi = third(f.bands, 45, 72);
+    s.t = (s.t || 0) + f.dt * (0.4 + mi * 1.8) * (calm() ? 0.2 : 1);
+    g.clearRect(0, 0, w, h);
+    const layers = [
+      { ink: f.c.signal, amp: 0.22 + lo * 0.35, freq: 2.2, phase: s.t, y0: h * 0.58, a: 0.38 },
+      { ink: f.c.accent, amp: 0.16 + mi * 0.32, freq: 3.4, phase: -s.t * 1.3, y0: h * 0.48, a: 0.32 + f.kick * 0.25 },
+      { ink: mix(f.c.signal, f.c.accent, 0.5), amp: 0.12 + hi * 0.28, freq: 4.8, phase: s.t * 1.9, y0: h * 0.38, a: 0.28 },
+    ];
+    for (const L of layers) {
+      g.beginPath(); g.moveTo(0, h);
+      for (let i = 0; i <= 36; i++) {
+        const u = i / 36, b = f.bands[Math.min(71, Math.floor(u * 71))];
+        const y = L.y0 - Math.sin(u * L.freq * Math.PI + L.phase) * h * L.amp - b * h * 0.22;
+        g.lineTo(u * w, y);
+      }
+      g.lineTo(w, h); g.closePath();
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, rgba(L.ink, L.a)); gr.addColorStop(1, rgba(L.ink, 0.02));
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = rgba(L.ink, Math.min(0.95, L.a + 0.35)); g.lineWidth = 1.2 * dpr; g.stroke();
+    }
+  } });
+
+  add({ id: "orbitals", name: "Orbitals", kind: "both", draw(g, f) {
+    const { w, h, s, dpr } = f, cx = w * 0.5, cy = h * 0.5, R = Math.min(w, h) * 0.42;
+    const lo = third(f.bands, 0, 18), mi = third(f.bands, 18, 45), hi = third(f.bands, 45, 72);
+    s.t = (s.t || 0) + f.dt * (0.7 + f.live * 2.5) * (calm() ? 0.15 : 1);
+    g.clearRect(0, 0, w, h);
+    const rings = [
+      { r: R * (0.34 + lo * 0.18 + f.kick * 0.12), n: 3, sp: 1.1, ink: f.c.accent },
+      { r: R * (0.64 + mi * 0.16), n: 5, sp: -0.75, ink: f.c.signal },
+      { r: R * (0.92 + hi * 0.12), n: 7, sp: 0.45, ink: mix(f.c.signal, f.c.text, 0.35) },
+    ];
+    for (const rg of rings) {
+      g.strokeStyle = rgba(rg.ink, 0.25 + f.live * 0.35); g.lineWidth = dpr;
+      g.beginPath(); g.ellipse(cx, cy, rg.r * Math.min(1.8, w / Math.max(1, h) * 0.65), rg.r, 0, 0, TAU); g.stroke();
+      const rx = rg.r * Math.min(1.8, w / Math.max(1, h) * 0.65);
+      for (let i = 0; i < rg.n; i++) {
+        const a = s.t * rg.sp + (i / rg.n) * TAU, px = cx + Math.cos(a) * rx, py = cy + Math.sin(a) * rg.r;
+        g.fillStyle = rgba(rg.ink, 0.85); g.beginPath(); g.arc(px, py, (2 + f.kick * 2.2) * dpr, 0, TAU); g.fill();
+      }
+    }
   } });
 })();
