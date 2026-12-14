@@ -424,6 +424,15 @@ class Presets:
         self.load_sound(patch, chain, label=label, knobs=knobs)
         return True
 
+    def match_preview(self) -> None:
+        """After a "whole sound" load from the Library: the session is the
+        card's preview — no master chain (the preview is the sound on its
+        own: no session FX) and the lane at full level. The stack stash
+        the whole load just took holds both, so "before last load" brings
+        them back."""
+        self.fx_master = []
+        self.layers[self.active_layer]["gain"] = 1.0
+
     def _load_alone(
         self,
         patch: Patch,
@@ -466,8 +475,10 @@ class Presets:
 
     def _stack_snapshot(self) -> dict:
         """Everything a Sound's load replaces besides the patch: the other
-        lanes, the main lane's FX, the curves."""
+        lanes, the main lane's FX, the curves — and the master chain, which
+        a load like the preview (`match_preview`) takes off."""
         return {
+            "fx_master": copy.deepcopy(self.fx_master),
             "layers": copy.deepcopy(self.layers),
             "main_fx": copy.deepcopy(self.layers[self.active_layer].get("fx") or []),
             "curves": copy.deepcopy(self.curves),
@@ -497,6 +508,8 @@ class Presets:
             active = self.layers[self.active_layer]
             active["fx"] = schema.conform(prev["main_fx"], n.FX)
             self.curves = schema.conform(prev["curves"], n.CURVES)
+            if "fx_master" in prev:  # (a stash taken before it has none)
+                self.fx_master = schema.conform(prev["fx_master"], n.FX)
             if "macros" in prev:  # (a stash taken before sound macros has none)
                 self.macros = schema.conform(prev["macros"], n.MACROS)
                 self.sound_variants = schema.conform(

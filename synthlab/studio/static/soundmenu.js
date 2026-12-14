@@ -16,7 +16,11 @@
 // sound brings layers of its own (`data-layered`): this layer / the whole
 // sound / ＋ add as a layer, the default — what a load always did — focused.
 // Synths' Load (a card's name in #preset-list) asks the same, in the same
-// popover with no list, and posts its own route with `as`.
+// popover with no list, and posts its own route with `as`. So does the
+// Library's Use (a card's Use or a variant, main#view's `data-stack`), the
+// whole sound focused — and there "whole" means as previewed: `match=1`
+// (no master FX, the lane at full level) and the keys' own touch reset
+// (piano.js `keysMatch`); with nothing else to replace it is that at once.
 // - the Song drawer's sound (`[data-track-sound]`, fragments/song_drawer.html:
 //   the track the pattern plays on) opens the same menu for that TRACK —
 //   POST /song/track/<id>/sound, nothing asked (a track holds one sound).
@@ -24,7 +28,7 @@
 //   swap the sound as they go (debounced), so a playing ▶ Play or song is
 //   heard through each (`song-changed` {now}: where it stands). One open,
 //   or one run of steps on the button, is one `browse` token: ONE undo step.
-// Budget: <= 210 code lines.
+// Budget: <= 218 code lines.
 
 (() => {
   "use strict";
@@ -131,10 +135,10 @@
     if (stack() < 2 && !layered) return send(value, "");
     for (const id of ["spk-head", "spk-list", "spk-none"]) $(id).hidden = true;
     $("spk-choice").hidden = false;
-    $("spk-say").textContent = `“${name}”${at.lane != null ? ` into lane ${at.lane + 1}` : ""}: what does it replace?`;
+    $("spk-say").textContent = `“${name}”${at.lane != null ? ` into lane ${at.lane + 1}` : ""}: what does it replace?${at.lib ? " The whole sound plays as previewed: no other layers or master FX, the keys at full touch, no Room or strum (Before last load brings it all back)." : ""}`;
     $("spk-choice").dataset.value = value;
     $("spk-choice").querySelector('[data-as="add"]').disabled = stack() >= 4; // every slot holds a sound
-    $("spk-choice").querySelector(`[data-as="${layered ? "whole" : "layer"}"]`).focus();
+    $("spk-choice").querySelector(`[data-as="${layered || at.lib ? "whole" : "layer"}"]`).focus();
   }
 
   function send(value, how) {
@@ -145,6 +149,7 @@
       flush();
     } else if (go.card) { // Synths' Load: its own route, as the card posts it, told what it replaces
       const vals = { ...JSON.parse(go.card.getAttribute("hx-vals") || "{}"), as: how };
+      if (go.lib && how === "whole") { vals.match = "1"; s.keysMatch?.(); } // as the card's preview plays it
       s.post?.(go.card.getAttribute("hx-post"), vals, { target: "body", swap: "innerMorph" });
     } else {
       s.post?.("/fragment/perform/lane/sound", { index: String(go.lane), sound: value, as: how });
@@ -170,7 +175,7 @@
     $("spk-choice").hidden = true;
     $("spk-for").textContent = at.card ? "Load" : at.track ? `${at.trackName} · every section` : at.name ? `lane ${at.lane + 1} · ${at.name}` : `a new lane ${at.lane + 1}`;
     p.showPopover({ source: opener });
-    if (at.card) return pick("", at.card.closest(".sound-card").dataset.name, at.layered);
+    if (at.card) return pick("", at.card.closest("[data-name]").dataset.name, at.layered);
     for (const id of ["spk-head", "spk-list"]) $(id).hidden = false;
     $("spk-star").setAttribute("aria-pressed", String(star));
     build();
@@ -204,6 +209,16 @@
     e.preventDefault();
     e.stopImmediatePropagation();
     open(btn, { card: btn, layered });
+  }, true);
+  // the Library's Use: the whole sound, as previewed — asked when there is more to replace
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest?.(".library-view .lib-use, .library-view .lib-var");
+    if (!btn || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const layered = btn.closest(".lib-card")?.hasAttribute("data-layered") ?? false;
+    if (stack() < 2 && !layered) { at = { card: btn, lib: true }; return send("", "whole"); }
+    open(btn, { card: btn, layered, lib: true });
   }, true);
 
   document.addEventListener("input", (e) => { if (e.target.id === "spk-q") filter(); });

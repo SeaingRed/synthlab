@@ -66,7 +66,9 @@ def preset_load(request: Request, form: RawForm, svc: Svc) -> Response:
     sound = sounds.find(svc, "preset", str(form.get("name", "")))
     if sound is None:
         return svc.toast("Preset not found.")
-    return svc.adopt(request, sound, str(form.get("as", "")))
+    return svc.adopt(
+        request, sound, str(form.get("as", "")), match=form.get("match") == "1"
+    )
 
 
 @router.post("/fragment/factory/load")
@@ -74,7 +76,9 @@ def factory_load(request: Request, form: RawForm, svc: Svc) -> Response:
     sound = sounds.find(svc, "factory", str(form.get("name", "")))
     if sound is None:
         return svc.toast("Factory sound not found.")
-    return svc.adopt(request, sound, str(form.get("as", "")))
+    return svc.adopt(
+        request, sound, str(form.get("as", "")), match=form.get("match") == "1"
+    )
 
 
 @router.post("/fragment/restore_prev")

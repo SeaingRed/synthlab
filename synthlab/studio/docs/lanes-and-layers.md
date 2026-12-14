@@ -156,6 +156,20 @@ sound (`data-stack` on the strip) or the card brings layers
 version) — otherwise loading "Acid Alley" after adding "Nebula
 Sweep" as layer 2 would silently swap Nebula out.
 
+**The Library's Use asks it too** (soundmenu.js; main#view's `data-stack`,
+a card's `data-layered`, `tests/studio/test_library_use.py`), the whole
+sound focused — and there **whole is the sound as its card previewed it**:
+the post carries `match=1`, so after the whole load
+`StudioState.match_preview` takes the master chain off (the preview is
+the sound on its own: no session FX) and sets the lane to full level, and
+the page resets the keys' own touch (piano.js `keysMatch`: velocity hard,
+human 0, Room 0, strum 0 — per browser, never in the session). The stack
+stash the whole load takes holds the master chain too
+(`_stack_snapshot`), so "before last load" brings everything back. With
+one sound and a card without layers nothing is asked: Use is that
+whole load at once. "This layer" and "add" stay as on Synths and never
+touch the master chain or the keys.
+
 ### Sections
 
 Sections: `section_arrangement` adds each sounding layer's
