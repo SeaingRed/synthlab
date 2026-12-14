@@ -818,3 +818,115 @@ def test_kit_fills_its_page_and_a_module_still_drops_under_the_bus_fx(studio):
     assert tree["d"] == "col" and tree["k"][-1]["t"] == ["drums.transport"], tree
     filled = page.evaluate(_FILLED, '[data-module="fx.rack"]')
     assert fx["y"] + fx["height"] - filled < 24
+
+
+def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(studio):
+    page = studio.page
+    # 1. 1200-1599px tier: #patch[data-ws-on] fills the full patch width (never
+    #    trapped in 1/3 grid track or shrunk by align-items: start)
+    page.set_viewport_size({"width": 1250, "height": 900})
+    page = studio.open("editor")
+    legend = page.locator("#panel-filter > legend .panel-name").bounding_box()
+    amp = _mod(page, "synths.amp-envelope").bounding_box()
+    _drop(
+        page,
+        legend,
+        (amp["x"] + amp["width"] / 2, amp["y"] + amp["height"] / 2),
+        at=(4, 4),
+    )
+    patch_box = page.locator("#patch").bounding_box()
+    split_box = page.locator("#patch > ws-dock > ws-split").bounding_box()
+    assert abs(split_box["width"] - patch_box["width"]) < 4, (split_box, patch_box)
+    col_widths = page.evaluate(
+        "() => [...document.querySelectorAll("
+        "'#patch > ws-dock > ws-split > :not(.ws-sash)')]"
+        ".map((c) => c.getBoundingClientRect().width)"
+    )
+    assert len(col_widths) == 3 and min(col_widths) >= 205, col_widths
+
+    # 2. 2x scope + Brushed Metal: --top-h tracks .topdock live so #sound-dock
+    #    never tucks under it, and .knob-s keeps its smaller tier size
+    page.evaluate(
+        "() => { document.documentElement.dataset.look = 'brushed-metal'; }"
+    )
+    page.click("#viz-size")
+    page.wait_for_function(
+        "() => document.documentElement.dataset.vizSize === '2' && "
+        "Math.abs(parseFloat(getComputedStyle(document.documentElement)"
+        ".getPropertyValue('--top-h')) - "
+        "document.querySelector('.topdock').offsetHeight) <= 2"
+    )
+    top_bot = page.locator(".topdock").bounding_box()
+    dock_box = page.locator("#sound-dock").bounding_box()
+    assert dock_box["y"] >= top_bot["y"] + top_bot["height"] - 1, (dock_box, top_bot)
+    knobs = page.evaluate(
+        "() => [document.querySelector("
+        "'#patch .knob:not(.knob-s, .knob-l, .fader)')?.offsetWidth,"
+        " document.querySelector('#view .knob.knob-s')?.offsetWidth]"
+    )
+    assert knobs[0] and knobs[1] and knobs[1] < knobs[0], knobs
+
+    # 3. Wide carved 4-column layout: sash dblclick evens pixel weights without
+    #    crushing siblings, corrupted mixed-unit weights self-heal, and narrowing
+    #    to 1150px wraps columns cleanly with no crushed panels or clipped cards
+    page.click("#view .ws-open")
+    page.click('#ws-menu [data-cmd="Reset the layout"]')
+    page.set_viewport_size({"width": 2250, "height": 1000})
+    studio.settle()
+    fx_leg = page.locator("#fx-scope-master > legend").bounding_box()
+    lfx = _mod(page, "fx.layer").bounding_box()
+    _drop(page, fx_leg, (lfx["x"] + lfx["width"] / 2, lfx["y"] + 8), at=(8, 6))
+    sash = page.locator('#view > ws-dock > ws-split[data-d="row"] > .ws-sash').first
+    sbox = sash.bounding_box()
+    page.mouse.dblclick(sbox["x"] + sbox["width"] / 2, sbox["y"] + 40)
+    page.wait_for_timeout(100)
+    wide_cols = page.evaluate(
+        "() => [...document.querySelectorAll("
+        "'#view > ws-dock > ws-split[data-d=row] > :not(.ws-sash)')]"
+        ".map((c) => c.getBoundingClientRect().width)"
+    )
+    assert min(wide_cols) >= 195, wide_cols
+
+    # Inject legacy mixed-unit weights (1 beside 420) and verify auto-heal on reload
+    page.evaluate(
+        """() => {
+          const raw = JSON.parse(localStorage.getItem('synthlab.ws'));
+          const t = raw.editor.docks.synths;
+          if (t && t.d === 'row') {
+            t.s = t.s.map((_, i) => (i === t.s.length - 1 ? 420 : 1));
+          }
+          localStorage.setItem('synthlab.ws', JSON.stringify(raw));
+        }"""
+    )
+    page.reload(wait_until="networkidle")
+    healed_cols = page.evaluate(
+        "() => [...document.querySelectorAll("
+        "'#view > ws-dock > ws-split[data-d=row] > :not(.ws-sash)')]"
+        ".map((c) => c.getBoundingClientRect().width)"
+    )
+    assert min(healed_cols) >= 195, healed_cols
+
+    # Narrow to 1150px: columns wrap cleanly, zero horizontal overflow, no 45px panels
+    page.set_viewport_size({"width": 1150, "height": 900})
+    page.wait_for_timeout(150)
+    narrow = page.evaluate(
+        """() => {
+          const sel = '#view ws-split[data-d=row] > :not(.ws-sash)';
+          const cols = [...document.querySelectorAll(sel)]
+            .map((c) => c.getBoundingClientRect().width).filter((w) => w > 0);
+          const bass = document.querySelector('.bass-module')?.getBoundingClientRect();
+          const cards = [...document.querySelectorAll('#bass-panels .meter-card')]
+            .map((c) => c.getBoundingClientRect());
+          return {
+            overX: document.documentElement.scrollWidth - innerWidth,
+            minCol: Math.min(...cols),
+            bassClip: bass ? cards.some((c) => c.right > bass.right + 2) : false,
+          };
+        }"""
+    )
+    assert (
+        narrow["overX"] <= 0
+        and narrow["minCol"] >= 180
+        and not narrow["bassClip"]
+    ), narrow
+

@@ -31,10 +31,11 @@
 //     column to the cockpit's edge, --keys-l / --keys-r); folded, #kbd-sum
 //     says what the keys play (the sounding chord or note, else Play's
 //     choice · the layout · the octave).
-// Budget: <= 116 code lines (90 -> 110: a note's name, the
+// Budget: <= 120 code lines (90 -> 110: a note's name, the
 // folded dock's summary, the frame's measure; -> 116: a
 // response's settles answered once a frame, the strip and the measure
-// written only when they changed).
+// written only when they changed; -> 120: live --top-h measure of .topdock
+// across 2× scope height and wrapped status bars).
 
 (() => {
   "use strict";
@@ -159,7 +160,8 @@
   let watched = [];
   const put = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); }; // only what moved
   function frame() {
-    const dock = $("keys-dock"), slot = $("keys-slot"), head = dock?.querySelector(":scope > .kbd-head");
+    const dock = $("keys-dock"), slot = $("keys-slot"), top = document.querySelector(".topdock"), head = dock?.querySelector(":scope > .kbd-head");
+    if (top && !root.hasAttribute("data-embed") && top.offsetHeight) put(root, "--top-h", `${top.offsetHeight}px`);
     if (!dock) return;
     if (head && !dock.classList.contains("folded")) put(dock, "--kbd-head-w", `${head.offsetWidth + 10}px`);
     put(root, "--keys-h", `${dock.offsetHeight}px`);
@@ -167,7 +169,7 @@
     const body = document.body.getBoundingClientRect(), l = body.left + parseFloat(cs.paddingLeft), r = body.right - parseFloat(cs.paddingRight);
     put(dock, "--keys-l", b ? `${Math.max(0, Math.round(b.left - l))}px` : "0px");
     put(dock, "--keys-r", b ? `${Math.max(0, Math.round(r - b.right))}px` : "0px");
-    const now = [dock, slot, document.body].filter(Boolean);
+    const now = [dock, slot, top, document.body].filter(Boolean);
     if (now.some((el, i) => el !== watched[i]) || now.length !== watched.length) { sized.disconnect(); now.forEach((el) => sized.observe(el)); watched = now; }
   }
 })();

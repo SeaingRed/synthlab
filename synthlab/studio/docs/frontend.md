@@ -349,7 +349,7 @@ play that note, the modifiers held make the chord on it: `keys-and-midi.md`,
 before chords.js, whose window capture it must come before; `columns.js`,
 <= 65, is the third layout — each keyboard column a root, its note, major
 and minor, the number row a choice: "Columns" there — loaded after
-letters.js (it reads the switch) and before chords.js; `workspace.js`, <= 645, is the workspace — modules moved, tabbed,
+letters.js (it reads the switch) and before chords.js; `workspace.js`, <= 675, is the workspace — modules moved, tabbed,
 folded, floating, focused, a page's layouts and added modules: "Workspace:
 modules you can move" below — deferred (in `<head>` without `defer`, its
 45 KB would hold the parser): colours.js, which
@@ -777,8 +777,8 @@ of a page that shares one of its ids needs its own (Perform's Loops panel
 is `loops-panel`, the strip `key-takes`; its master knob and the Mix fader `#pf-volume` /
 `#mix-volume`, `data-volume`).
 
-**`--keys-h`**: the keyboard dock is sticky at the window's foot, after
-`#view` in the page's flow, and its height (keysbar.js measures it with a
+**`--keys-h` and `--top-h`**: the keyboard dock is sticky at the window's foot, after
+`#view` in the page's flow, and its height (keysbar.js measures it and `.topdock` with a
 ResizeObserver, on `<html>`; 0 in a frame, where it is not drawn) is what a
 window-high view leaves it: every `height: calc(100dvh - var(--top-h))`
 of a view is `calc(100dvh - var(--top-h) - var(--keys-h))` (the Library,

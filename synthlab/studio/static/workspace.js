@@ -39,9 +39,9 @@
 // posts); a module's own actions are in its context menu (menu.js asks
 // `synthlab.workspace.rows`). Keys: F6 / Shift+F6 the next / previous
 // module, Alt+Shift+arrows move the focused one.
-// Budget: <= 645 code lines (the tree and its
+// Budget: <= 675 code lines (the tree and its
 // carving ~90, drawing it ~70, folds / floats / focus / added modules ~110,
-// the drag and its zones ~80, the sashes ~45, the keyboard ~35, the Layout
+// the drag and its zones ~80, the sashes ~60, the keyboard ~35, the Layout
 // menu and the tabs ~40, the context menu's rows ~20; 530 -> 536 for a
 // module's own fold button opening it when collapsed: the keys dock;
 // 536 -> 590: a column's foot (the space below its last module) as a
@@ -52,7 +52,9 @@
 // an old Synths layout carried over to the split modules ~12, tabs kept
 // through a replace; the "can't leave" cue went, -10; 630 -> 645: no
 // stretched last module — the room under a
-// module of the server's grid, to its place's foot, is a drop zone ~15).
+// module of the server's grid, to its place's foot, is a drop zone ~15;
+// 645 -> 670: row weights normalised to one unit across sashes, corrupted
+// mixed-unit rows healed on load, responsive column role tags ~20).
 
 (() => {
   "use strict";
@@ -208,6 +210,10 @@
       const sum = p.s.reduce((a, b) => a + (b || 1), 0);
       p.k.forEach((q, j) => { k.push(q); s.push(n.d === "row" ? ((p.s[j] || 1) * (w || sum)) / sum : p.s[j]); });
     });
+    if (n.d === "row" && k.length > 1) {
+      const ws = s.map((x) => (x > 0 ? x : 1));
+      if (Math.max(...ws) / Math.min(...ws) > 12) for (let i = 0; i < s.length; i++) s[i] = 1;
+    }
     return k.length > 1 ? { d: n.d, k, s } : k[0] || null;
   }
   // `id` to a side of `target` ("left" "right" "top" "bottom"), or into its group ("tab");
@@ -293,6 +299,8 @@
     return s;
   }
   function draw(dock, tree) {
+    const before = JSON.stringify(tree);
+    tree = prune(tree) || tree;
     const ms = members(dock), mods = new Map(ms.map((m) => [idOf(m), m])), r = rec(true);
     // a module of a dock inside this one that the tree names (a panel out of
     // its form) is drawn here; one another dock's tree names is that dock's
@@ -302,7 +310,7 @@
     const late = [...mods.values()].filter((m) => !locate(tree, idOf(m)) && homeDock(m) === dock && !theirs(idOf(m)));
     for (const m of late) tree = place(tree, idOf(m), null, "bottom"); // one the tree never saw: at the foot
     r.docks[dock.dataset.wsDock] = tree;
-    if (late.length) commit();
+    if (late.length || JSON.stringify(tree) !== before) commit();
     const old = [...dock.children].filter((c) => c.matches("ws-dock")), fresh = mk("ws-dock");
     let at = old[0] || ms.map((m) => anchors.get(idOf(m))).filter((a) => a?.isConnected)
       .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))[0];
@@ -338,8 +346,12 @@
         if (!el) return;
         if (made++) sp.insertBefore(sash(n.d), el);
         el.dataset.wsAt = [...path, i].join(".");
-        if (n.d === "row") el.style.setProperty("--g", String(n.s[i] || 1));
-        else if (n.s[i]) { el.style.setProperty("--h", `${n.s[i]}px`); el.dataset.h = ""; } // (data-h: what style.css 44 reads — never [style*="--h"])
+        if (n.d === "row") {
+          el.style.setProperty("--g", String(n.s[i] || 1));
+          const cids = leaves(c).flatMap((l) => l.t);
+          if (cids.some((x) => (x === "synths.panels" ? !r.docks["synths.panels"]?.t : /^(perform\.(notes|drums)|drums\.bank|clips\.bench)$/.test(x)))) el.dataset.wsRole = "main";
+          else if (cids.length === 1 && (cids[0] === "synths.sounds" || cids[0] === "perform.loops")) el.dataset.wsRole = "rail";
+        } else if (n.s[i]) { el.style.setProperty("--h", `${n.s[i]}px`); el.dataset.h = ""; } // (data-h: what style.css 44 reads — never [style*="--h"])
       });
       return made ? sp : (sp.remove(), null);
     };
@@ -708,27 +720,44 @@
 
   // ---- the sashes: a row's two neighbours share their width, a column's upper one takes a height
   let sashing = null;
+  function splitOf(a) {
+    const dock = a.closest("[data-ws-on]"), t = rec()?.docks[dock?.dataset.wsDock];
+    if (!t || !a.dataset.wsAt) return null;
+    const pa = a.dataset.wsAt.split("."), i = +pa.pop();
+    return { split: nodeAt(t, pa.join(".")), i };
+  }
+  // normalise every sibling in a row split to its rendered pixel width first,
+  // so dragging or evening two neighbours never mixes pixel weights with unit weights
+  function normRow(sp, split) {
+    for (const el of sp.children) {
+      if (el.classList.contains("ws-sash") || !el.dataset.wsAt) continue;
+      const k = +el.dataset.wsAt.split(".").pop(), w = Math.max(1, Math.round(el.getBoundingClientRect().width));
+      split.s[k] = w;
+      el.style.setProperty("--g", String(w));
+    }
+  }
   document.addEventListener("pointerdown", (e) => {
     const s = e.target.closest?.(".ws-sash");
     if (!s || e.button !== 0) return;
     e.preventDefault();
-    const a = s.previousElementSibling, b = s.nextElementSibling, row = s.dataset.d === "row";
+    const a = s.previousElementSibling, b = s.nextElementSibling, row = s.dataset.d === "row", info = splitOf(a);
+    if (row && info) normRow(a.parentElement, info.split);
     sashing = { s, a, b, row, at: row ? e.clientX : e.clientY, wa: a.getBoundingClientRect()[row ? "width" : "height"], wb: b.getBoundingClientRect().width };
     s.setPointerCapture(e.pointerId);
     root.classList.add("resizing");
     root.classList.toggle("resizing-y", !row);
   });
   function sized(a, b, row, wa, wb) {
-    const dock = a.closest("[data-ws-on]"), t = rec()?.docks[dock?.dataset.wsDock];
-    if (!t) return;
-    const pa = a.dataset.wsAt.split("."), i = +pa.pop(), split = nodeAt(t, pa.join("."));
+    const info = splitOf(a);
+    if (!info) return;
+    const { split, i } = info;
     if (row) { const j = +b.dataset.wsAt.split(".").pop(); split.s[i] = wa; split.s[j] = wb; a.style.setProperty("--g", String(wa)); b.style.setProperty("--g", String(wb)); }
     else { split.s[i] = wa; if (wa) { a.style.setProperty("--h", `${wa}px`); a.dataset.h = ""; } else { a.style.removeProperty("--h"); delete a.dataset.h; } }
   }
   document.addEventListener("pointermove", (e) => {
     if (!sashing) return;
     const { a, b, row, at, wa, wb } = sashing, d = (row ? e.clientX : e.clientY) - at;
-    if (row) { const x = Math.max(120 - wa, Math.min(wb - 120, d)); sized(a, b, true, Math.round(wa + x), Math.round(wb - x)); }
+    if (row) { const fl = Math.min(180, Math.floor((wa + wb) / 2)), x = Math.max(fl - wa, Math.min(wb - fl, d)); sized(a, b, true, Math.round(wa + x), Math.round(wb - x)); }
     else sized(a, b, false, Math.round(Math.max(40, wa + d)));
   });
   const endSash = () => { if (!sashing) return; sashing = null; root.classList.remove("resizing", "resizing-y"); commit(); window.dispatchEvent(new Event("synthlab-geometry")); };
@@ -737,18 +766,25 @@
   document.addEventListener("dblclick", (e) => {
     const s = e.target.closest?.(".ws-sash");
     if (!s) return;
-    const a = s.previousElementSibling, b = s.nextElementSibling, row = s.dataset.d === "row";
-    sized(a, b, row, row ? 1 : null, 1);
+    const a = s.previousElementSibling, b = s.nextElementSibling, row = s.dataset.d === "row", info = splitOf(a);
+    if (row && info) {
+      normRow(a.parentElement, info.split);
+      const j = +b.dataset.wsAt.split(".").pop(), even = Math.max(1, Math.round(((info.split.s[info.i] || 1) + (info.split.s[j] || 1)) / 2));
+      sized(a, b, true, even, even);
+    } else sized(a, b, false, null, 1);
     commit();
+    window.dispatchEvent(new Event("synthlab-geometry"));
   });
   document.addEventListener("keydown", (e) => {
     const s = e.target.closest?.(".ws-sash"), row = s?.dataset.d === "row";
     const by = s && (row ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 })[e.key];
     if (!by) return;
     e.preventDefault();
-    const a = s.previousElementSibling, b = s.nextElementSibling, n = by * (e.shiftKey ? 64 : 16);
+    const a = s.previousElementSibling, b = s.nextElementSibling, n = by * (e.shiftKey ? 64 : 16), info = splitOf(a);
+    if (row && info) normRow(a.parentElement, info.split);
     const wa = a.getBoundingClientRect()[row ? "width" : "height"], wb = b.getBoundingClientRect().width;
-    if (row) sized(a, b, true, Math.round(wa + n), Math.round(wb - n)); else sized(a, b, false, Math.round(Math.max(40, wa + n)));
+    if (row) { const fl = Math.min(180, Math.floor((wa + wb) / 2)), x = Math.max(fl - wa, Math.min(wb - fl, n)); sized(a, b, true, Math.round(wa + x), Math.round(wb - x)); }
+    else sized(a, b, false, Math.round(Math.max(40, wa + n)));
     commit();
   });
 

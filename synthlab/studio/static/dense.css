@@ -69,6 +69,7 @@ body { line-height: 1.35; }
   .vi { width: 20px; height: 20px; }
   .vizbar { padding: 4px 8px; }
   .vizbar :is(#scope, #spectrum) { height: 28px; }
+  &[data-viz-size="2"] { --top-h: 87px; }
   &[data-viz-size="2"] .vizbar :is(#scope, #spectrum) { height: 56px; } /* &: this file nests in html:not(comfy) */
   .dock[popover] { top: calc(var(--top-h) + 7px); max-height: calc(100dvh - var(--top-h) - 15px); }
   .song-view { --arr-head-w: 212px; } /* 176 + the lane's sound menu */
@@ -247,7 +248,7 @@ body { line-height: 1.35; }
   /* --- Song: pool | playlist + master strip, the editor docked under them
      (beside them from 2200 px). The lanes share the playlist's height. --- */
   .song-view { height: calc(100dvh - var(--top-h) - var(--keys-h)); min-height: 0;
-    grid-template-columns: var(--pool-w, var(--rack-w)) minmax(0, 1fr);
+    grid-template-columns: min(var(--pool-w, clamp(188px, 15vw, var(--rack-w))), 32vw) minmax(0, 1fr);
     /* the playlist keeps room for its tool bar and four tracks under the ruler, the heads, the
        energy and the chords (a track's head is 52 px at its lowest): a tall
        editor scrolls in its own pane before it takes that. The editor
@@ -277,7 +278,7 @@ body { line-height: 1.35; }
   .drawer-splitter-x, .song-view:has(> .song-drawer[hidden]) .drawer-splitter-y { display: none; }
   /* the playlist's pane: the lanes scroll in it both ways, the master strip
      stands beside them, the whole stems and the foot sit under them */
-  .song-arranger { grid-template-columns: minmax(0, 1fr) 132px;
+  .song-arranger { grid-template-columns: minmax(0, 1fr) clamp(108px, 10vw, 132px);
     grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: var(--s1) 3px; padding: var(--s1);
     overflow: hidden; }
   .song-arranger > * { grid-column: 1; }
@@ -354,8 +355,8 @@ body { line-height: 1.35; }
      | the live strip, the launcher, the editor | the right column. The
      tiling itself is style.css 42's, in both densities; here, the dense
      sizes: the right column 300 px, the panel 320, the tiles' seams --- */
-  .perform-view { --lane-w-d: 300px; --loops-w: 320px;
-    grid-template-columns: var(--loops-col) minmax(0, 1fr) var(--lane-w, var(--lane-w-d)); }
+  .perform-view { --lane-w-d: clamp(220px, 18vw, 300px); --loops-w: clamp(220px, 19vw, 320px);
+    grid-template-columns: var(--loops-col) minmax(0, 1fr) min(var(--lane-w, var(--lane-w-d)), 34vw); }
   .perform-side { gap: 1px; background: var(--line); }
   .perform-side > .module { border: 0; border-radius: 0; }
   .perform-view .inspector, .perform-view .play-module { background: var(--ah-tile); }
@@ -525,7 +526,7 @@ body { line-height: 1.35; }
 
   /* Breed: the rack | the board, 4 x 2 */
   #view.breed-view { grid-template: "head head" auto "rack board" minmax(0, 1fr)
-      / var(--rack-w) minmax(0, 1fr);
+      / clamp(190px, 15vw, var(--rack-w)) minmax(0, 1fr);
     > .breed-rack { grid-area: rack; border: 0; border-radius: 0; overflow-y: auto; }
     /* the eight cards tile the board 4 x 2 and share its height (one row
        of eight at 2560 would leave 900 px of nothing under it); each card's spectrum is at most ~40 % of it and the rest is
@@ -572,7 +573,7 @@ body { line-height: 1.35; }
   /* Lab: the songs | the song: its bar; the selection over its lanes,
      which take the height | the chops over what else it becomes */
   #view.lab-view { gap: 0 1px; grid-template: "head head" auto "import panel" auto "job panel" auto
-      "notice panel" auto "songs panel" minmax(0, 1fr) / var(--rack-w) minmax(0, 1fr);
+      "notice panel" auto "songs panel" minmax(0, 1fr) / clamp(190px, 15vw, var(--rack-w)) minmax(0, 1fr);
     > .view-head { border-bottom: 1px solid var(--line); }
     > .lab-import { grid-area: import; }
     #lab-body { display: contents; }
@@ -585,7 +586,7 @@ body { line-height: 1.35; }
     .lab-sources { grid-area: songs; overflow-y: auto; padding-inline: var(--s15); }
     .lab-panel { grid-area: panel; padding: 0; gap: 1px; background: var(--line);
       grid-template: "bar bar" auto "lanes chops" minmax(0, 1fr) "lanes make" minmax(0, 1.2fr)
-        / minmax(0, 1fr) clamp(300px, 23vw, 380px); }
+        / minmax(0, 1fr) clamp(256px, 23vw, 380px); }
     .lab-panel:has(> .empty-state) { grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       background: var(--bg-raised); padding: var(--s3); }
     .lab-panel > .empty-state { place-self: center; }
@@ -904,7 +905,7 @@ body { line-height: 1.35; }
      master is a fifth of the window, filled top to bottom: its meter and
      fader beside the read-outs, the spectrum, the stereo field and the
      loudness history, the target, the master FX (D47) */
-  #view.mixer-view { grid-template-columns: minmax(0, 1fr) auto minmax(380px, 20%); }
+  #view.mixer-view { grid-template-columns: minmax(0, 1fr) auto minmax(clamp(260px, 23vw, 380px), 20%); }
   .mixer-view .mix-strips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(116px, 1fr); }
   .mixer-view .mix-strips > .mix-strip { width: auto; }
 }
@@ -1067,9 +1068,11 @@ html:not([data-density="comfy"]) {
   .kit-pads .hit-pad { width: 100%; height: 32px; } /* (over the dense pad's 52 px square) */
   &[data-look="brushed-metal"] {
     --r-xs: 4px; --r-s: 6px; --r-m: 9px; --r-l: 12px; --r-pill: 999px; --radius: 8px;
-    .knob:not(.knob-s, .knob-l):not(.fader) { --knob: 32px; }
-    .knob-s:not(.fader) { --knob: 27px; }
-    .knob-l:not(.fader) { --knob: 44px; }
+    .knob:not(.knob-s, .knob-l):not(.fader) { --knob: 28px; }
+    .knob-s:not(.fader) { --knob: 23px; }
+    .row-knobs .knob-s { --knob: clamp(15px, calc((100cqh - 32px) / var(--rows, 8) - 4px), 22px); }
+    .song-drawer .row-knobs .knob-s { --knob: 15px; }
+    .knob-l:not(.fader) { --knob: 42px; }
   }
 }
 @media (min-width: 1200px) and (min-height: 1000px) {
