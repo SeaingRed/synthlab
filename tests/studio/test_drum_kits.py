@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from synthlab import drums
 from synthlab.core import SR
 from synthlab.studio import beatgen
-from synthlab.studio.drumfactory import DRUM_FACTORY, DRUM_KITS
+from synthlab.studio.drumfactory import DRUM_FACTORY, DRUM_KITS, kit_params
 from synthlab.studio.drumlab import specs_of
 from synthlab.studio.server import create_app
 from synthlab.studio.state import DRUM_ROWS
@@ -145,7 +145,12 @@ def test_kits_are_valid_and_in_range():
             specs = {sp["name"]: sp for sp in specs_of(voice)}
             assert set(params) <= set(specs), (name, voice)
             for k, v in params.items():
+                if specs[k]["kind"] == "choice":
+                    assert v in specs[k]["choices"], (name, k)
+                    continue
                 assert specs[k]["min"] <= float(v) <= specs[k]["max"], (name, k)
+        for voice, level in kit.get("levels", {}).items():
+            assert voice in DRUM_ROWS and 0.0 < level <= 1.5, (name, voice)
         for step, vel in kit["vel"].items():
             assert 0 <= int(step) < 16 and 0.0 <= vel <= 1.0
     # the bank's factory slots are untouched by the kits
@@ -200,7 +205,7 @@ def test_loading_a_kit_sets_pattern_feel_voices_and_style(tmp_path, name):
     assert (arr.drum_bars, arr.drum_steps) == (1, 16)
     assert arr.drum_swing == pytest.approx(kit["pattern"]["swing"])
     assert arr.drum_vel == kit["vel"]
-    for voice, params in kit["params"].items():
+    for voice, params in kit_params(kit).items():
         assert arr.drum_params[voice] == params
     assert (s.beat_style, s.beat_seed) == (kit["style"], kit["seed"])
     # loaded as a whole: nothing reads "changed" afterwards
@@ -223,3 +228,100 @@ def test_the_bank_offers_the_kits(tmp_path):
         assert f'<option value="{name}"' in html
     for style in GENRE_STYLES:  # its value the id, its label the display name
         assert f'<option value="{style}" ' in html
+
+
+# ------------------------------------------------ a kit is the whole kit
+
+
+def _mess(s) -> None:
+    """Every voice off its default, a strip's level down, one muted."""
+    from dataclasses import replace
+
+    s.arrangement = replace(
+        s.arrangement,
+        drum_params={
+            v: {"mode": "fm", "layer2": 0.9}
+            | ({"decay": 0.11} if v in ("kick", "tom") else {})
+            for v in DRUM_ROWS
+        },
+        drum_mix={"snare": {"level": 0.3, "mute": True}, "tom": {"level": 0.2}},
+    )
+
+
+@pytest.mark.parametrize("keep", ["", "pattern"])
+def test_a_kit_replaces_every_voice_and_level_nothing_lingers(tmp_path, keep):
+    client = make_client(tmp_path)
+    s = client.app.state.studio
+    _mess(s)
+    name = "Garage Rim"
+    data = {"kit": name} | ({"keep": keep} if keep else {})
+    r = client.post(
+        "/fragment/drums/kit",
+        data=data,
+        headers={"HX-Current-URL": "http://x/view/drums"},
+    )
+    assert r.status_code == 200
+    full = kit_params(DRUM_KITS[name])
+    for voice in DRUM_ROWS:
+        assert s.arrangement.drum_params[voice] == full[voice], voice
+    levels = DRUM_KITS[name].get("levels", {})
+    mix = s.arrangement.drum_mix
+    for voice in DRUM_ROWS:
+        assert mix.get(voice, {}).get("level", 1.0) == levels.get(voice, 1.0), voice
+    assert mix["snare"]["mute"] is True  # how you play it stays yours
+
+
+def test_kit_params_are_the_defaults_under_the_kit():
+    from synthlab.studio.drumlab import defaults_of
+
+    for kit in DRUM_KITS.values():
+        full = kit_params(kit)
+        assert set(full) == set(DRUM_ROWS)
+        for voice in DRUM_ROWS:
+            assert full[voice] == defaults_of(voice) | kit["params"].get(voice, {})
+
+
+def test_every_kit_has_a_character_of_its_own():
+    """Each kit reaches past tune and decay — a mode or a layer 2 somewhere —
+    and the kits sit clearly apart: measured on each kit's eight hits
+    (log2 centroid, log2 length to -30 dB, flatness), the median distance to
+    the nearest other kit was 0.085 when every kit was the analog voices
+    tuned a little (the floor here is that, nearly doubled)."""
+    for name, kit in DRUM_KITS.items():
+        used = {k for p in kit["params"].values() for k in p}
+        assert used & {"mode", "layer2"}, name
+    modes = {p.get("mode") for k in DRUM_KITS.values() for p in k["params"].values()}
+    assert {"fm", "modal"} <= modes
+    feats = {}
+    for name, kit in DRUM_KITS.items():
+        full = kit_params(kit)
+        feats[name] = np.array([_feats(drums.hit(v, **full[v])) for v in DRUM_ROWS])
+    names = list(feats)
+    nearest = [
+        min(np.abs(feats[a] - feats[b]).mean() for b in names if b != a) for a in names
+    ]
+    assert np.median(nearest) >= 0.15, np.median(nearest)
+
+
+def _feats(x: np.ndarray) -> np.ndarray:
+    m = x.mean(axis=1) if x.ndim == 2 else x
+    p = np.abs(np.fft.rfft(m, n=1 << 15)) ** 2
+    f = np.fft.rfftfreq(1 << 15, 1 / SR)
+    env = np.abs(m)
+    idx = np.nonzero(env > env.max() * 10 ** (-30 / 20))[0]
+    dur = (idx[-1] + 1) / SR
+    flat = np.exp(np.mean(np.log(p[1:] + 1e-20))) / (np.mean(p[1:]) + 1e-20)
+    return np.array(
+        [np.log2((f * p).sum() / p.sum()), np.log2(dur), np.log10(flat + 1e-12) / 3]
+    )
+
+
+def test_picking_a_kit_in_the_menu_puts_it_under_the_beat(tmp_path):
+    import re
+
+    html = make_client(tmp_path).get("/view/drums").text
+    sel = re.search(r'<select[^>]*name="kit"[^>]*>', html)
+    assert sel, "no kit select"
+    tag = sel.group(0)
+    assert 'hx-post="/fragment/drums/kit"' in tag and "change" in tag
+    assert "keep" in tag and "pattern" in tag and "hx-sync" in tag

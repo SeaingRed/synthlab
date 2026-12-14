@@ -29,7 +29,7 @@ import random
 from dataclasses import replace
 
 from . import audition, beatgen, drumops, limits
-from .drumfactory import DRUM_KITS
+from .drumfactory import DRUM_KITS, kit_mix
 from .render import loop_refusal
 from .state import StudioState, drum_grid
 from .words import plural
@@ -187,9 +187,10 @@ def roll_style(s: StudioState, style: str, seed: int) -> None:
 
 def swap_kit_under(s: StudioState, kit_name: str) -> bool:
     """The kit's voices under the beat on the grid (`drumops.swap_kit`):
-    the pattern, its swing, velocities, per-hit data and the rows' samples
-    stay. The Drums page's "Swap kit, keep beat" and Beat ▾'s kit. False
-    for an unknown kit."""
+    the whole kit — every voice's settings and level (`kit_params`,
+    `kit_mix`); the pattern, its swing, velocities, per-hit data, the rows'
+    samples and the strips' mute / solo stay. The Kit page's kit menu and
+    "Swap kit, keep beat", and Beat ▾'s kit. False for an unknown kit."""
     kit = DRUM_KITS.get(kit_name)
     if kit is None:
         return False
@@ -197,7 +198,8 @@ def swap_kit_under(s: StudioState, kit_name: str) -> bool:
         drumops.loop_lane(s.arrangement), kit, s.arrangement.drum_samples
     )
     params = dict(s.arrangement.drum_params) | swap["params"]
-    s.arrangement = replace(s.arrangement, drum_params=params)
+    mix = kit_mix(kit, s.arrangement.drum_mix)
+    s.arrangement = replace(s.arrangement, drum_params=params, drum_mix=mix)
     s.beat_style, s.beat_seed = kit["style"], kit["seed"]
     return True
 

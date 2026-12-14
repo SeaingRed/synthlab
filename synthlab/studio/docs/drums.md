@@ -347,7 +347,11 @@ style of another meter takes the loop there first.
   (its 3 in 8 is `..x..x.x`), so it is asked for one step on:
   `x..x..x.`.
 - **Kit swap that keeps the beat** (`POST /fragment/drums/kit` with
-  `keep=pattern`): only the kit's voices load. The pattern, its swing
+  `keep=pattern`; the genre kit menu posts it as you pick, "Swap kit,
+  keep beat" too): only the kit's voices load — **the whole kit**, every
+  electronic voice at the kit's settings over its defaults and the kit's
+  strip level (`drumfactory.kit_params` / `kit_mix`; a strip's mute, solo
+  and chance stay), so nothing lingers from the kit before. The pattern, its swing
   and velocity lane, the per-hit data, the rows' own swing and the
   rows' sample assignments stay, row for row — every kit is the same
   eight voices, so "by voice role" is the row itself. (Switching the

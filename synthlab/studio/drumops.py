@@ -323,18 +323,18 @@ def with_hidden(lane: dict, was: dict) -> dict:
 
 def swap_kit(lane: dict, kit: dict, samples: Mapping | None = None) -> dict:
     """What a kit swap that KEEPS THE BEAT loads from `kit`
-    (`drumfactory.DRUM_KITS[...]`): the voices' shaping — nothing of the
-    pattern. The lane (its cells, velocities, per-hit data, row swings)
-    and the rows' sample assignments are returned as they were, row for
-    row: both kits are the same eight voices, so "by voice role" is the
-    row itself, and a row the kit does not shape keeps the shaping it had
-    (`unshaped` names those that carry hits)."""
-    played = {c[0] for c in lane["drums"]}
+    (`drumfactory.DRUM_KITS[...]`): the voices' shaping — the whole kit,
+    every voice at the kit's settings over its defaults
+    (`drumfactory.kit_params`) — and nothing of the pattern. The lane (its
+    cells, velocities, per-hit data, row swings) and the rows' sample
+    assignments are returned as they were, row for row: both kits are the
+    same eight voices, so "by voice role" is the row itself."""
+    from .drumfactory import kit_params
+
     return {
         "lane": _with(lane),
-        "params": {v: dict(p) for v, p in kit["params"].items()},
+        "params": kit_params(kit),
         "samples": dict(samples or {}),
-        "unshaped": sorted(played - set(kit["params"]), key=ALL_DRUM_ROWS.index),
     }
 
 

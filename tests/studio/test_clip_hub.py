@@ -29,7 +29,7 @@ from synthlab import sampler
 from synthlab.studio import cliphub, clipmake, clipmorph, loops, samplerview, takecoach
 from synthlab.studio.agent.config import AgentConfig
 from synthlab.studio.clips import list_clips, save_clip
-from synthlab.studio.drumfactory import DRUM_KITS
+from synthlab.studio.drumfactory import DRUM_KITS, kit_params
 from synthlab.studio.gen import notes as nt
 from synthlab.studio.server import create_app
 
@@ -416,8 +416,8 @@ def test_a_named_kit_half_time_and_a_style_blend(client):
     a = s.arrangement
     assert a.drum_bars == 4  # two bars, half-time
     assert {
-        k: v for k, v in a.drum_params.items() if k in DRUM_KITS[kit]["params"]
-    } == {k: dict(v) for k, v in DRUM_KITS[kit]["params"].items()}
+        k: v for k, v in a.drum_params.items() if k in kit_params(DRUM_KITS[kit])
+    } == kit_params(DRUM_KITS[kit])
     assert s.beat_style == "techno" and s.fx_drums and s.fx_drums[0]["kind"]
 
 

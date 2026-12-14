@@ -714,7 +714,17 @@ answer because the kit panels move): pattern + swing, the velocity
 lane (`vel`: the garage ghost kick is step 7 at 0.35 with nothing else
 on that step — `drum_vel` is per step, not per voice), per-voice Drum
 Lab params (hat `tone` 4800 = band-passed hats) and the Randomise
-style/seed. Baselines "pattern" and "kit"; `active_slot` cleared.
+style/seed. **Each kit has a character** (`drumfactory._CHARACTER`,
+merged into its params): voices' modes (fm: metallic; modal: struck,
+tuned — Chiptune all fm, Nine Inch Wails fm with layer 2, Cinematic and
+Sixties Studio modal), layer 2 snaps and the strips' `levels`; and **a
+kit is a whole kit** (`kit_params`: every voice's defaults under the
+kit's settings, `kit_mix`: every strip's level), on a load, a swap and
+the clip hub's named kit alike. Measured on the eight hits (log2
+centroid, log2 length to -30 dB, flatness): the median distance to the
+nearest other kit went 0.085 -> 0.160, pinned at >= 0.15
+(`tests/studio/test_drum_kits.py`); whether a kit sounds like its genre is
+the ear's. Baselines "pattern" and "kit"; `active_slot` cleared.
 `DRUM_FACTORY` (the 8 bank slots) is separate from the kits.
 
 ### Beat styles

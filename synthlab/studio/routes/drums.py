@@ -31,7 +31,7 @@ from .. import patternops as po
 from .. import song_model as sm
 from ..arrange import _voice_sample, arrangement_from_form, clean_hits
 from ..clips import clip_dir, clip_hash, save_clip
-from ..drumfactory import DRUM_KITS
+from ..drumfactory import DRUM_KITS, kit_mix, kit_params
 from ..drumlab import DRUM_PARAMS, DRUM_VOICES, defaults_of, preset_of
 from ..gen import drums as gd
 from ..render import RenderError, RenderResult, _to_wav_bytes, loop_refusal
@@ -526,8 +526,12 @@ def fragment_drums_kit(request: Request, form: StrForm, svc: Svc) -> Response:
     style/seed for Randomise. The kit panels move too, so the whole view
     comes back (with this view's preview).
 
+    A kit is the whole kit: every electronic voice gets the kit's
+    settings over its defaults and the kit's level (`drumfactory.
+    kit_params` / `kit_mix`), so nothing lingers from the kit before.
+
     `keep=pattern` swaps the kit under the beat: only the voices' shaping
-    (and the Randomise style) load — the pattern, its swing and velocity
+    and levels (and the Randomise style) load — the pattern, its swing and velocity
     lane, the per-hit data, the rows' own swing and the rows' sample
     assignments all stay, row for row (`drumops.swap_kit`: every kit is the
     same eight voices, so a row's part stays on its row). Nothing in the
@@ -543,9 +547,10 @@ def fragment_drums_kit(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.full_page_with_preview(request)
     s.arrangement = replace(s.arrangement, drum_vel=dict(kit["vel"]))
     s.apply_pattern(kit["pattern"])
-    params = dict(s.arrangement.drum_params)
-    params.update({v: dict(p) for v, p in kit["params"].items()})
-    s.arrangement = replace(s.arrangement, drum_params=params)
+    # the whole kit: every voice's settings and level (`kit_params`, `kit_mix`)
+    params = dict(s.arrangement.drum_params) | kit_params(kit)
+    mix = kit_mix(kit, s.arrangement.drum_mix)
+    s.arrangement = replace(s.arrangement, drum_params=params, drum_mix=mix)
     s.mark_baseline("kit", kit["pattern"]["name"])
     s.beat_style, s.beat_seed = kit["style"], kit["seed"]
     s.active_slot = None  # its beat is not any slot's

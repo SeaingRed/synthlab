@@ -643,3 +643,203 @@ DRUM_KITS: dict[str, dict] = {
         "vel": {},
     },
 }
+
+
+# Each kit's character: what reaches past tune and decay — a voice's mode
+# (analog / fm: metallic, zapped / modal: struck, tuned partials), its
+# layer 2 (a bright noise snap on the attack), the full ranges, and the
+# strips' levels (`levels`, voice -> level; the rest at 1). Merged into the
+# kits' own params below, so a kit is one table of what it sets. Every kit
+# is a WHOLE kit (`kit_params`): a voice or a setting it does not name is
+# that voice's default, never what the last kit or a tweak left behind.
+# Measured apart (tests/studio/test_drum_kits.py): whether a kit sounds
+# like its genre is the owner's ear, not a test.
+_CHARACTER: dict[str, dict] = {
+    "Melodic Techno": {
+        "params": {
+            "kick": {"layer2": 0.12},
+            "rim": {"mode": "modal"},
+            "tom": {"mode": "modal", "tune": 150.0, "decay": 0.55},
+            "crash": {"decay": 2.6},
+        },
+        "levels": {"hat": 0.85, "ohat": 0.8},
+    },
+    "Garage Rim": {
+        "params": {
+            "rim": {"mode": "modal", "layer2": 0.2},
+            "snare": {"tune": 235.0, "decay": 0.11, "snap": 0.9, "layer2": 0.35},
+            "clap": {"layer2": 0.2},
+        },
+        "levels": {"rim": 0.9, "kick": 0.95},
+    },
+    "Filter House": {
+        "params": {
+            "clap": {"layer2": 0.3},
+            "ohat": {"layer2": 0.15},
+            "tom": {"mode": "fm", "tune": 130.0},
+        },
+        "levels": {"ohat": 0.9},
+    },
+    "Two-Step": {
+        "params": {
+            "rim": {"mode": "fm"},
+            "snare": {"layer2": 0.25},
+            "hat": {"layer2": 0.1},
+        },
+        "levels": {"rim": 0.85},
+    },
+    "Trance": {
+        "params": {
+            "kick": {"layer2": 0.35},
+            "clap": {"layer2": 0.3},
+            "ohat": {"layer2": 0.2},  # (the crash stays cut to a ride)
+        },
+        "levels": {"crash": 0.8},
+    },
+    "Just Ice": {
+        "params": {
+            "kick": {"layer2": 0.3},
+            "snare": {"layer2": 0.45},
+            "clap": {"mode": "fm"},
+            "hat": {"mode": "fm"},
+        },
+    },
+    "Nine Inch Wails": {
+        "params": {
+            "kick": {"mode": "fm", "layer2": 0.6},
+            "snare": {"layer2": 0.5},
+            "hat": {"mode": "fm", "layer2": 0.3},
+            "clap": {"mode": "fm", "layer2": 0.5},
+            "tom": {"mode": "fm"},
+            "rim": {"mode": "fm", "layer2": 0.4},
+            "crash": {"mode": "fm"},
+        },
+    },
+    "Psych Haze": {
+        "params": {
+            "snare": {"tone": 0.75},
+            "tom": {"mode": "modal"},
+            "crash": {"mode": "modal", "decay": 2.6},
+            "ohat": {"mode": "modal"},
+        },
+        "levels": {"hat": 0.7, "crash": 0.85},
+    },
+    "Sixties Studio": {
+        "params": {
+            "kick": {"mode": "modal"},  # (short and dry: its own decay)
+            "snare": {"mode": "modal", "tone": 0.7},
+            "tom": {"mode": "modal"},
+            "crash": {"decay": 2.2},
+        },
+        "levels": {"hat": 0.75},
+    },
+    "Hip-Hop 808": {
+        "params": {
+            "kick": {"decay": 0.95, "click": 0.25},
+            "snare": {"layer2": 0.3},
+            "clap": {"layer2": 0.35},
+            "rim": {"mode": "fm"},
+        },
+        "levels": {"hat": 0.8},
+    },
+    "Drum and Bass": {
+        "params": {
+            "snare": {"layer2": 0.55},
+            "hat": {"layer2": 0.2},
+            "kick": {"layer2": 0.25},
+            "ohat": {"mode": "fm"},
+        },
+    },
+    "Dubstep": {
+        "params": {
+            "kick": {"drive": 3.6, "layer2": 0.3},
+            "snare": {"layer2": 0.65},
+            "clap": {"layer2": 0.45},
+            "crash": {"mode": "fm", "decay": 2.0},
+        },
+    },
+    "Synthwave": {
+        "params": {
+            "snare": {"decay": 0.42, "layer2": 0.3},
+            "tom": {"mode": "fm", "tune": 140.0, "decay": 0.55},
+            "crash": {"decay": 2.6},
+        },
+        "levels": {"tom": 0.9},
+    },
+    "Future Bass": {
+        "params": {
+            "kick": {"layer2": 0.2},
+            "snare": {"layer2": 0.35},
+            "clap": {"layer2": 0.5},
+            "ohat": {"mode": "modal"},
+        },
+    },
+    "Lo-Fi": {
+        "params": {
+            "kick": {"click": 0.05, "drive": 1.1},
+            "snare": {"mode": "modal", "tone": 0.2},
+            "hat": {"decay": 0.05, "tone": 5000.0},
+            "ohat": {"tone": 5500.0},
+            "tom": {"mode": "modal"},
+        },
+        "levels": {"hat": 0.6, "ohat": 0.6, "crash": 0.6},
+    },
+    "Cinematic": {
+        "params": {
+            "kick": {"mode": "modal"},
+            "snare": {"mode": "modal"},
+            "tom": {"mode": "modal", "decay": 0.95},
+            "crash": {"mode": "modal", "decay": 3.0},
+        },
+    },
+    "Chiptune": {
+        "params": {
+            # every voice fm but the open hat: an fm one stops ringing
+            # soon enough to read as a closed hat (test_drumhits' floor)
+            v: {"mode": "fm"}
+            for v in ("kick", "snare", "hat", "clap", "tom", "rim", "crash")
+        },
+    },
+    "Hardstyle": {
+        "params": {
+            "kick": {"click": 0.9, "layer2": 0.5},
+            "clap": {"layer2": 0.4},
+            "snare": {"layer2": 0.3},
+        },
+    },
+    "Phonk": {
+        "params": {
+            "rim": {"mode": "fm"},
+            "hat": {"layer2": 0.25},
+            "kick": {"layer2": 0.15},
+        },
+        "levels": {"rim": 0.85},
+    },
+}
+for _name, _ch in _CHARACTER.items():
+    _kit = DRUM_KITS[_name]
+    for _v, _p in _ch["params"].items():
+        _kit["params"][_v] = {**_kit["params"].get(_v, {}), **_p}
+    _kit["levels"] = dict(_ch.get("levels", {}))
+del _name, _ch, _kit, _v, _p
+
+
+def kit_params(kit: dict) -> dict[str, dict]:
+    """The whole kit: every electronic voice's settings — its defaults
+    (`drumlab.defaults_of`) under what the kit names. What a load and a
+    swap put on the eight voices, so nothing lingers from the kit before."""
+    from .drumlab import DRUM_PARAMS, defaults_of
+
+    return {v: defaults_of(v) | kit["params"].get(v, {}) for v, _ in DRUM_PARAMS}
+
+
+def kit_mix(kit: dict, mix: dict) -> dict:
+    """`mix` (the arrangement's `drum_mix`) with each electronic voice's
+    level the kit's (`levels`, else 1); a strip's mute, solo and chance
+    stay — how you play it, not the kit."""
+    from .drumlab import DRUM_PARAMS
+
+    out = {v: dict(m) for v, m in mix.items()}
+    for v, _ in DRUM_PARAMS:
+        out.setdefault(v, {})["level"] = float(kit.get("levels", {}).get(v, 1.0))
+    return out

@@ -55,11 +55,16 @@
       <button data-cmd="Clear the beat" type="button" class="btn btn-s btn-danger bank-clear" hx-post="/fragment/drums/clear" hx-target="#drum-bank" hx-swap="outerHTML">Clear</button>
       <div popover id="beat-breed-pop" class="pop menu" aria-label="Bred beat variations"><div id="beat-breed-list"></div></div>
     </form>
-    {# a genre kit is a pattern plus the voices shaped for it (swing, the
-       velocity lane, kick/rim/hat tuning) and its Randomise style: it
-       changes the kit panels too, so it answers with the whole view #}
+    {# a genre kit is a pattern plus the voices shaped for it (every
+       voice's settings and level over its defaults: drumfactory.kit_params)
+       and its Randomise style: it changes the kit panels too, so it answers
+       with the whole view. Picking one in the menu puts it under the beat
+       at once (keep=pattern); Load kit brings its beat too #}
     <form class="bank-kit" aria-label="Kit" hx-post="/fragment/drums/kit" hx-target="body" hx-swap="innerMorph">
-      <label>genre kit <select class="field field-s" name="kit">
+      <label>genre kit <select class="field field-s" name="kit"
+              hx-post="/fragment/drums/kit" hx-trigger="change" hx-vals='{"keep": "pattern"}'
+              hx-target="body" hx-swap="innerMorph" hx-sync="this:queue last"
+              data-cmd="Pick a genre kit (under the beat)" title="the kit under the beat at once: every drum's settings and level; the beat stays (Load kit brings its beat too)">
         {% for k, style in drum_kits %}<option value="{{ k }}" {% if style == beat_style %}selected{% endif %}>{{ k }}</option>{% endfor %}
       </select></label>
       <button type="submit" class="btn btn-s" data-cmd="Load the genre kit" title="load the kit's pattern, swing, velocities and voice shaping">Load kit</button>
