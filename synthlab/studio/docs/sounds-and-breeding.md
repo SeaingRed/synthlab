@@ -722,7 +722,7 @@ kit is a whole kit** (`kit_params`: every voice's defaults under the
 kit's settings, `kit_mix`: every strip's level), on a load, a swap and
 the clip hub's named kit alike. Measured on the eight hits (log2
 centroid, log2 length to -30 dB, flatness): the median distance to the
-nearest other kit went 0.085 -> 0.160, pinned at >= 0.15
+nearest other kit went 0.085 -> 0.166, pinned at >= 0.15
 (`tests/studio/test_drum_kits.py`); whether a kit sounds like its genre is
 the ear's. Baselines "pattern" and "kit"; `active_slot` cleared.
 `DRUM_FACTORY` (the 8 bank slots) is separate from the kits.
