@@ -70,7 +70,12 @@ class Browse:
         return patch, {**chain, "main_fx": fx}, values
 
     def adopt(
-        self, request: Request, sound: Sound, how: str = "", variant: str = ""
+        self,
+        request: Request,
+        sound: Sound,
+        how: str = "",
+        variant: str = "",
+        match: bool = False,
     ) -> Response:
         """Use = "I want this sound". Load it (`StudioState.load_sound`:
         "before last load" stash, the slot unmuted, the sound — and a
@@ -83,7 +88,9 @@ class Browse:
         when there are layers); "" is what a load has always done.
         `variant` names one of the sound's knob positions: it loads turned
         to them (`soundmacros.turned`) — that is the sound picked, its
-        baseline "<sound> · <variant>"."""
+        baseline "<sound> · <variant>". `match` (the Library's "whole
+        sound"): the session as the card's preview has it besides —
+        `StudioState.match_preview`."""
         s = self.state
         if how not in s.LOAD_AS:
             return Response(status_code=422)
@@ -96,6 +103,8 @@ class Browse:
             label = f"{label} · {variant}"
         if not s.load_sound_as(patch, chain, how=how, label=label, knobs=knobs):
             return self.toast("Every layer holds a sound — clear one first (✕).")
+        if match and how == "whole":
+            s.match_preview()
         s.save()
         if sound.home_view and self.view_of(request) == sound.home_view:
             return self.full_page_with_preview(

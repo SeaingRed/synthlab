@@ -73,7 +73,7 @@ so the button says so. #}
     factory sounds as well as recipes) -#}
 {%- set base = {"recipes": "/recipe/", "factory": "/factory/", "instrument": "/instrument/"}.get(kind, "/library/") %}
 {%- set tags = e.tags | default([]) | reject("equalto", family) | list %}
-<article class="lib-card{{ ' active' if here }}" data-name="{{ e.name }}" data-ctx="{{ e.name }}"
+<article class="lib-card{{ ' active' if here }}" data-name="{{ e.name }}" data-ctx="{{ e.name }}"{% if e.layered %} data-layered{% endif %}
  data-tags="{{ ((e.tags | default([])) + [family]) | join(' ') | lower }}">
 <button type="button" class="audition lib-play" data-note="{{ base }}{{ e.name | urlencode }}/audition.wav"
  data-menu="Hear on its own" aria-label="hear {{ e.name }}"{% if e.how %} title="{{ e.how }}"{% endif %}>
@@ -126,7 +126,10 @@ where the sound sits dark -> bright within its family #}
 {% set fams = fams + (core | default([]) | map(attribute=0) | reject("in", fams) | list) %}
 {% set tones = ["dark", "mid", "bright"] | select("in", library_tags) | list %}
 {% set genres = library_tags | reject("in", fams + tones) | list %}
-<main class="cockpit library-view" id="view" hx-history-elt data-view="library">
+{#- data-stack: how many sounds a Use could replace — over one (or a card
+    with layers of its own, data-layered) Use asks first: the whole sound,
+    as previewed / this layer / add as a layer (soundmenu.js) -#}
+<main class="cockpit library-view" id="view" hx-history-elt data-view="library" data-stack="{{ lib_stack | default(1) }}">
   <header class="view-head">
     <h1>Library</h1>
     <p class="view-sub">{{ total }} ready-made sounds, every family from dark to bright{% if core %}, a core library of {{ core | map(attribute=1) | map('length') | sum }} named for what they are{% endif %}{% if recipes %}, plus {{ recipes | length }} genre recipes that bring their own effects{% endif %}.</p>

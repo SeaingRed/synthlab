@@ -19,7 +19,9 @@ def library_load(request: Request, form: RawForm, svc: Svc) -> Response:
     sound = sounds.find(svc, "library", str(form.get("name", "")))
     if sound is None:
         return svc.toast("Library sound not found.")
-    return svc.adopt(request, sound, str(form.get("as", "")))
+    return svc.adopt(
+        request, sound, str(form.get("as", "")), match=form.get("match") == "1"
+    )
 
 
 @router.post("/fragment/recipe/load")
@@ -31,7 +33,11 @@ def recipe_load(request: Request, form: RawForm, svc: Svc) -> Response:
     if sound is None:
         return svc.toast("Recipe not found.")
     return svc.adopt(
-        request, sound, str(form.get("as", "")), str(form.get("variant", ""))
+        request,
+        sound,
+        str(form.get("as", "")),
+        str(form.get("variant", "")),
+        match=form.get("match") == "1",
     )
 
 
@@ -66,7 +72,9 @@ def instrument_load(request: Request, form: RawForm, svc: Svc) -> Response:
     sound = sounds.find(svc, "instrument", str(form.get("name", "")))
     if sound is None:
         return svc.toast("Instrument not found.")
-    return svc.adopt(request, sound, str(form.get("as", "")))
+    return svc.adopt(
+        request, sound, str(form.get("as", "")), match=form.get("match") == "1"
+    )
 
 
 @router.get("/instrument/{name}/audition.wav")

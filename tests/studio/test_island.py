@@ -502,7 +502,8 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # sound; a note it plays is due at a context time; `arpOff`)
     # 730 -> 745: the typing keys' velocity (typedVel, #kbd-vel, #kbd-human)
     # 745 -> 749: microtonal tuning_hz lookup in midiToFreq
-    assert len(_code_lines(PIANO)) <= 749  # +Ctrl+Z undo, slider live-mod bridge
+    # 749 -> 760: keysMatch (the keys as a Library card's preview plays it)
+    assert len(_code_lines(PIANO)) <= 760  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):

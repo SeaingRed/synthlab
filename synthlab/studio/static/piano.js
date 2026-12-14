@@ -41,7 +41,8 @@
 // it is held when the arp goes off (`sound`, `arpHeld`, `arpOff`).
 // 730 -> 745: the typing keys' velocity (`typedVel`, the dock's #kbd-vel and
 // #kbd-human, kept per browser), which chords.js / letters.js / columns.js read too.
-// Budget: <= 749 code lines.
+// 749 -> 760: `keysMatch`, the keys as a Library card's preview plays them.
+// Budget: <= 760 code lines.
 
 (() => {
   "use strict";
@@ -146,6 +147,19 @@
   if (human) { human.value = String(humanAmt()); human.style.setProperty("--fill", `${(humanAmt() / 0.25) * 100}%`); }
   velPick?.addEventListener("change", () => localStorage.setItem("synthlab.kbdVel", velPick.value));
   human?.addEventListener("input", () => localStorage.setItem("synthlab.kbdHumanAmt", human.value));
+  // a sound used "whole" from the Library (soundmenu.js): the keys as its preview plays
+  // it — full velocity, no human, no Room, no strum (each control told, so its own listener keeps it)
+  window.synthlab.keysMatch = () => {
+    localStorage.setItem("synthlab.kbdVel", "1");
+    localStorage.setItem("synthlab.kbdHumanAmt", "0");
+    const v = document.getElementById("kbd-vel"), h = document.getElementById("kbd-human");
+    if (v) v.value = "1";
+    if (h) { h.value = "0"; h.style.setProperty("--fill", "0%"); }
+    for (const id of ["space", "kbd-strum"]) {
+      const el = document.getElementById(id);
+      if (el && Number(el.value)) { el.value = "0"; el.dispatchEvent(new Event("input", { bubbles: true })); }
+    }
+  };
 
   function pitchOf(noteIndex, octOffset = 0) {
     return `${NOTE_NAMES[noteIndex]}${octave + octOffset}`;

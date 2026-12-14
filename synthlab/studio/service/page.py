@@ -366,6 +366,12 @@ class Page:
             ctx["recipes"] = [c for c in recipe_cards() if "core" not in c["tags"]]
             ctx["core"] = core_cards()
             ctx["sound_favs"] = sounds.favourites(s.data_dir)  # the cards' ★
+            # how many sounds a Use could replace (soundmenu.js asks over one)
+            ctx["lib_stack"] = 1 + sum(
+                1
+                for i, lay in enumerate(s.layers)
+                if i != s.active_layer and lay.get("patch")
+            )
             ctx["library_tags"] = library_tags() + [
                 t
                 for t in [cat for cat, _ in ctx["core"]] + recipe_tags()
