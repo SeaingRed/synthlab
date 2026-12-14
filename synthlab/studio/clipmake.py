@@ -47,7 +47,7 @@ from ..analysis import drumhits, voiced
 from ..core import SR
 from ..sequencer import SCALES, midi, name_of, scale
 from . import beatgen, drumops, labmake, limits, samplerview
-from .drumfactory import DRUM_KITS
+from .drumfactory import DRUM_KITS, kit_mix
 from .fxrack import CHAIN_PRESETS, chain_preset
 from .gen import drums as gd
 from .gen import loop as gl
@@ -502,6 +502,7 @@ def make_beat(
         spec = DRUM_KITS[kit]
         swap = drumops.swap_kit(drumops.loop_lane(arr), spec, arr.drum_samples)
         fields["drum_params"] = dict(arr.drum_params) | swap["params"]
+        fields["drum_mix"] = kit_mix(spec, arr.drum_mix)  # the whole kit: levels too
         for lane_name in drumhits.LANES:
             samples.pop(lane_name, None)
         c.style = c.style or spec["style"]

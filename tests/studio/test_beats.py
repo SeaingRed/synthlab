@@ -23,7 +23,8 @@ from fastapi.testclient import TestClient
 
 from synthlab.studio import beatgen, drumops, limits, schema
 from synthlab.studio.arrange import drum_hits
-from synthlab.studio.drumfactory import DRUM_KITS
+from synthlab.studio.drumfactory import DRUM_KITS, kit_params
+from synthlab.studio.drumlab import defaults_of
 from synthlab.studio.gen import drums as gd
 from synthlab.studio.server import create_app
 from synthlab.studio.state import DRUM_ROWS, Arrangement
@@ -352,13 +353,14 @@ def test_a_kit_swap_that_keeps_the_beat_loads_only_the_voices(client):
         "drum_bars",
         "drum_steps",
         "drum_samples",
-        "drum_mix",
     ):
         assert getattr(a, k) == getattr(before, k), k
     kit = DRUM_KITS["Trance"]
-    for voice, params in kit["params"].items():
+    for voice, params in kit_params(kit).items():
         assert a.drum_params[voice] == params
-    assert a.drum_params["tom"] == {"tune": 111.0}  # a voice the kit does not shape
+    # the whole kit: a voice it does not name is back at its default
+    assert a.drum_params["tom"] == defaults_of("tom")
+    assert a.drum_mix["crash"]["level"] == kit["levels"]["crash"]
     assert (s.beat_style, s.beat_seed) == (kit["style"], kit["seed"])
     # nothing in the grid moved: no pattern undo step
     assert "Nothing to undo in the pattern." in _toast(_undo(client))
@@ -369,11 +371,7 @@ def test_a_kit_swap_that_keeps_the_beat_loads_only_the_voices(client):
     assert swap["lane"] == drumops.loop_lane(before) and swap["samples"] == {
         "clap": "hit"
     }
-    assert swap["unshaped"] == []
-    odd = drumops.swap_kit(
-        {"bars": 1, "steps": 16, "drums": [["tom", 0], ["rim", 3]], "drum_vel": {}}, kit
-    )
-    assert odd["unshaped"] == ["tom", "rim"]
+    assert swap["params"] == kit_params(kit)
 
 
 # --- variations A-D -----------------------------------------------------------------
