@@ -2089,7 +2089,7 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
 .lib-card.active { border-color: var(--accent); background: color-mix(in oklab, var(--accent), var(--bg-raised) 92%); }
 .lib-play { all: unset; box-sizing: border-box; cursor: pointer; display: grid; min-width: 0;
   grid-template: "lamp name hz" auto "spark spark spark" 34px "tags tags tags" auto / auto minmax(0, 1fr) auto;
-  align-items: center; gap: var(--s1) var(--s15); padding: var(--s15) var(--s2) var(--s15) var(--s15);
+  align-items: center; align-content: start; gap: var(--s1) var(--s15); padding: var(--s15) var(--s2) var(--s15) var(--s15);
   border-radius: inherit; }
 .lib-play:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* the pilot lamp (the transport keys' jewel, section 15): dark glass in the
@@ -2132,8 +2132,15 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
 .lib-card > .lib-acts { align-self: end; justify-self: end; z-index: 1; padding: 0 var(--s2) var(--s15) 0; }
 .lib-card > .lib-detail, .lib-acts i { display: none; }
 .lib-acts { display: flex; align-items: center; gap: 2px; }
-/* a sound's variants beside Use: ▶ hears one, its name loads it turned there */
-.lib-vars { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: var(--s1); }
+/* a sound's variants, a row of their own under the card (inside the keys they
+   wrapped up over its name, spectrum and keys): each ▶ + its name, one pill —
+   ▶ hears it, the name loads the sound turned there */
+.lib-card > .lib-vars { grid-area: 2 / 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 2px; min-width: 0; padding: 0 var(--s2) var(--s15) var(--s15); }
+.lib-v { display: flex; min-width: 0; }
+.lib-v > .lib-var-hear { flex: none; border-start-end-radius: 0; border-end-end-radius: 0; }
+.lib-v > .lib-var { flex: 1; min-width: 0; justify-content: center; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; border-start-start-radius: 0; border-end-start-radius: 0; }
 /* a shipped sound's ★ (fragments/sound_star.html): dim until it is one */
 .lib-star { color: var(--text-faint); }
 .lib-star[aria-pressed="true"] { color: var(--accent-text); }
