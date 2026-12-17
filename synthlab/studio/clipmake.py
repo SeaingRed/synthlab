@@ -47,7 +47,7 @@ from ..analysis import drumhits, voiced
 from ..core import SR
 from ..sequencer import SCALES, midi, name_of, scale
 from . import beatgen, drumops, labmake, limits, samplerview
-from .drumfactory import DRUM_KITS, kit_mix
+from .drumfactory import DRUM_KITS, kit_fields
 from .fxrack import CHAIN_PRESETS, chain_preset
 from .gen import drums as gd
 from .gen import loop as gl
@@ -500,9 +500,7 @@ def make_beat(
             c.said.append("No hit stood alone to cut a kit from: the kit stays.")
     elif kit != "keep":
         spec = DRUM_KITS[kit]
-        swap = drumops.swap_kit(drumops.loop_lane(arr), spec, arr.drum_samples)
-        fields["drum_params"] = dict(arr.drum_params) | swap["params"]
-        fields["drum_mix"] = kit_mix(spec, arr.drum_mix)  # the whole kit: levels too
+        fields |= kit_fields(spec, arr)  # the whole kit: voices and levels
         for lane_name in drumhits.LANES:
             samples.pop(lane_name, None)
         c.style = c.style or spec["style"]

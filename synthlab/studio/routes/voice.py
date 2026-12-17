@@ -173,8 +173,7 @@ def voice_preset(form: StrForm, svc: Svc) -> Response:
     said = f"{preset['label']}: the vocoder is set"
     sound = sounds.find(svc, "recipes", preset.get("sound", ""))
     if sound is not None:
-        s.push_history()
-        s.load_sound(sound.patch, sound.chain, label=sound.label)
+        s.load_sound(sound.patch, sound.chain, label=sound.label)  # one undo step
         s.save()
         said += f", and Synths plays “{sound.label}” — Ctrl+Z there brings yours back"
     return HTMLResponse(voice_panel_fragment(svc), headers=_toast_header(said + "."))

@@ -83,6 +83,12 @@ _KEY = "drag_key"
 # the macros' knob positions before the step (`knob_positions`): a knob
 # moves a patch, so undoing the patch puts the knob back with it
 _KNOBS = "knobs"
+# what a patch step also keeps when one press changed more of the sound than
+# the patch (`StudioState.sound_step`: a Sound's load, which replaces the
+# other lanes, the main lane's FX, the curves, the master chain, the
+# macros): all of that as it was (`undo_stack`), so Ctrl+Z puts the whole
+# sound back, not just its patch under the new lanes
+_STACK = "stack"
 
 
 def _sound_of(track: dict) -> dict:
@@ -228,9 +234,11 @@ class History:
                 self._history_at = now
                 return
         patch_still = _patch_to_json(self.patch) == {
-            k: v for k, v in before.items() if k not in (_SOUND_BASE, _KNOBS)
+            k: v for k, v in before.items() if k not in (_SOUND_BASE, _KNOBS, _STACK)
         }
         if _KNOBS in before and before[_KNOBS] != self.knob_positions():
+            patch_still = False
+        if _STACK in before and before[_STACK] != self.undo_stack():
             patch_still = False
         if also_fx is not None:
             scope, chain = also_fx
@@ -315,7 +323,13 @@ class History:
                 self.perform_slots = step["slots"]
                 return None
             whole = step.get("whole")  # a section opened, a lane's sound
-            if whole is None and step["arr"] == self.pattern_snapshot()["arr"]:
+            kit = step.get("kit")  # a kit applied (`apply_kit`)
+            same_kit = kit is None or kit == self.kit_snapshot()
+            if (
+                whole is None
+                and same_kit
+                and step["arr"] == self.pattern_snapshot()["arr"]
+            ):
                 continue  # nothing to see: undo the one before it
             if whole is not None:
                 # the loop as it was before a section or a lane's sound
@@ -334,6 +348,8 @@ class History:
             if back != was:  # the lanes the step does not hold follow
                 self.fit_other_lanes(was, back)
             self.arrangement = replace(self.arrangement, **step["arr"])
+            if kit is not None:
+                self.put_kit(kit)
             if "played" in step:  # a take's loop placed again by its length
                 from .. import loops  # lazy: loops reads the model this package holds
 
@@ -595,6 +611,9 @@ class History:
                 step.pop(_KEY, None)
                 base = step.pop(_SOUND_BASE, None)
                 also = step.pop(_FX_ALSO, None)
+                stack = step.pop(_STACK, None)
+                if stack is not None:  # before the knobs: it holds the macros
+                    self.put_undo_stack(stack)
                 self.put_knobs_back(step.pop(_KNOBS, None))
                 self.patch = _patch_from_json(step) or self.patch
                 if also is not None:

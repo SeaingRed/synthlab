@@ -362,16 +362,13 @@ def test_a_kit_swap_that_keeps_the_beat_loads_only_the_voices(client):
     assert a.drum_params["tom"] == defaults_of("tom")
     assert a.drum_mix["crash"]["level"] == kit["levels"]["crash"]
     assert (s.beat_style, s.beat_seed) == (kit["style"], kit["seed"])
-    # nothing in the grid moved: no pattern undo step
+    # one pattern undo step puts the kit back with the beat (`apply_kit`)
+    _undo(client)
+    assert _arr(client) == before
     assert "Nothing to undo in the pattern." in _toast(_undo(client))
     # the plain load still replaces the beat
     _post(client, "/fragment/drums/kit", {"kit": "Trance"})
     assert _arr(client).drums != before.drums and _arr(client).drum_hits == {}
-    swap = drumops.swap_kit(drumops.loop_lane(before), kit, before.drum_samples)
-    assert swap["lane"] == drumops.loop_lane(before) and swap["samples"] == {
-        "clap": "hit"
-    }
-    assert swap["params"] == kit_params(kit)
 
 
 # --- variations A-D -----------------------------------------------------------------

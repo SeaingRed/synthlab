@@ -843,3 +843,14 @@ def kit_mix(kit: dict, mix: dict) -> dict:
     for v, _ in DRUM_PARAMS:
         out.setdefault(v, {})["level"] = float(kit.get("levels", {}).get(v, 1.0))
     return out
+
+
+def kit_fields(kit: dict, arr) -> dict:
+    """What a kit sets on the arrangement `arr`, the one answer every
+    place that applies a kit uses (`StudioState.apply_kit`, the clip
+    hub's beat): every voice's settings (`kit_params`, over any key the
+    old ones had besides) and every strip's level (`kit_mix`)."""
+    return {
+        "drum_params": dict(arr.drum_params) | kit_params(kit),
+        "drum_mix": kit_mix(kit, arr.drum_mix),
+    }

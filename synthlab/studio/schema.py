@@ -310,12 +310,15 @@ class Choice(Node):
     """One of a fixed set of scalars; returns the canonical option (so
     `2.0` for an int option comes back as `2`). Non-scalars — lists, dicts,
     bools — are rejected before the lookup, so an unhashable value can
-    never raise TypeError here."""
+    never raise TypeError here. `example`: a value for the schema's own
+    tests when the default means "unset" and is left out (`ARR_NEUTRAL`),
+    as `Num`'s and `Leaf`'s."""
 
-    def __init__(self, options: Iterable, default=None):
+    def __init__(self, options: Iterable, default=None, *, example=None):
         self.options = tuple(options)
         super().__init__(self.options[0] if default is None else default)
         self._canon = {o: o for o in self.options}
+        self.example = example
 
     def conform(self, x):
         if not _hashable_scalar(x):
@@ -1225,7 +1228,7 @@ def nodes() -> SimpleNamespace:
         # the bar (meter.py): absent at 4/4; a ramp only a section's render
         # sets (`song_model.section_arrangement`), never a saved loop
         "meter": meter_name,
-        "tuning": Choice(tuple(core.TUNINGS), "12-TET"),
+        "tuning": Choice(tuple(core.TUNINGS), "12-TET", example="Just Intonation"),
         "ramp": Leaf(_ramp, list, example=[140.0, 16.0, 0.0]),
         # the loop's chord track (Perform's chord lane): absent when unset
         "chords": Opt(chord_track),

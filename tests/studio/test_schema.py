@@ -54,7 +54,7 @@ def _example(node):
         lo = node.lo if math.isfinite(node.lo) else min(0.0, node.hi)
         return int(lo) if node.integer else float(lo)
     if isinstance(node, schema.Choice):
-        return node.default()
+        return node.example if node.example is not None else node.default()
     if isinstance(node, schema.Str):
         return "x"
     if isinstance(node, schema.Bool):

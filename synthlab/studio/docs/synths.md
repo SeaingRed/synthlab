@@ -434,12 +434,13 @@ makes, through the same state methods:
 | a new beat (every `beatgen.STYLES`, grouped "new: house & techno"… by `beatgen.STYLE_FAMILIES`, each by `style_name`: "Filter house break"; Drums' style select the same) | `beatpick.roll_style` (cells + `dress` + the style's swing) | Drums' Randomise (`POST /fragment/drums/randomise` calls it) |
 | none | "over the beat" off; the beat stays | the checkbox |
 
-and a **kit** select beside it: `beatpick.swap_kit_under` — Drums' "Swap
-kit, keep beat" (`POST /fragment/drums/kit` `keep=pattern` calls it).
+and a **kit** select beside it: `StudioState.apply_kit(keep_pattern=True)` —
+as Drums' "Swap kit, keep beat" and kit menu (`POST /fragment/drums/kit`
+`keep=pattern`).
 Any pick but none turns "over the beat" on.
 
 - **Each select posts itself** (`POST /fragment/beat/pick`,
-  `routes/patch.py`, over `beatpick.apply` / `swap_kit_under`) with
+  `routes/patch.py`, over `beatpick.apply` / `apply_kit`) with
   `hx-trigger="input consume"`: the select's own handler stops its
   `input` before it reaches the sound bar's form, whose post (and its
   `vs_beat`) would otherwise fire too and undo the pick; `hx-vals` blanks
@@ -453,7 +454,7 @@ Any pick but none turns "over the beat" on.
   a pick posted twice writes the same beat; the same state draws the same
   menu (the sound bar's watch holds `beatpick.watch`).
 - A pick is one pattern undo step (`@pattern_edit`: Ctrl+Z on Perform /
-  Drums); a beat too long for the tempo is refused before it is stored
+  Drums; a kit's holds the kit, `apply_kit`); a beat too long for the tempo is refused before it is stored
   (`loop_refusal`) and nothing changes.
 - **▶ beat** (`#play-beat`, `data-player="beat"`): the beat alone, looped
   at the loop's tempo, to play the keys over just the drums. `GET

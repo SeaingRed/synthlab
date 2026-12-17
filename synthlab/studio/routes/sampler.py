@@ -79,7 +79,6 @@ def adopt_audio(
     if sv.silent(audio):
         return svc.toast("That audio is silent: nothing to sample.")
     sid = sampler.save(s.sample_dir, audio, sr)
-    before = s.patch_snapshot()
     found = sv.detected_root(sid)
     patch = sv.sampler_patch(sid, name, found if found is not None else root)
     if chop == "transients":
@@ -88,8 +87,7 @@ def adopt_audio(
         patch = replace(patch, sampler_slices=sampler.clean_slices(chop))
     if fields:
         patch = params.clamp(replace(patch, **fields))
-    s.load_sound(patch, label=name)
-    s.push_undo_step(before)
+    s.load_sound(patch, label=name)  # one undo step
     s.save()
     return svc.land_on(request, land, say, kind=kind)
 
@@ -397,13 +395,12 @@ def sampler_rebake(request: Request, form: StrForm, svc: Svc) -> Response:
     sid = sampler.save(s.sample_dir, audio, sampler.SR)
     was = s.patch.name or "the sound"
     name = _next_generation(s.patch.name)
-    before = s.patch_snapshot()
     rack_before = copy.deepcopy(rack)
-    s.load_sound(sv.sampler_patch(sid, name, midi(inp.arr.root)), label=name)
-    # the FX are in the sample now: the rack empties with the same press
-    # (the chain as stored, so `fx_chain` keeps the same list)
-    s.fx_chain("layer")[:] = []
-    s.push_undo_step(before, also_fx=("layer", rack_before))
+    with s.sound_step():  # one Ctrl+Z gives the sound and its rack back
+        s.load_sound(sv.sampler_patch(sid, name, midi(inp.arr.root)), label=name)
+        # the FX are in the sample now: the rack empties with the same press
+        # (the chain as stored, so `fx_chain` keeps the same list)
+        s.fx_chain("layer")[:] = []
     s.save()
     fx = plural(len(fxrack.active(rack_before)), "unit")
     say = (
@@ -486,16 +483,17 @@ def sampler_zone_add(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast("That clip is gone or silent: nothing to add.")
     if len(sv.zones_of(s.patch)) >= sampler.MAX_ZONES:
         return svc.toast(f"A sound holds {sampler.MAX_ZONES} zones at most.")
-    before = s.patch_snapshot()
-    if not sv.sampling(s.patch):
-        patch = sv.sampler_patch(sid, name)
-        s.load_sound(sv.with_zones(patch, sv.as_zones(patch)), label=name)
-        say = f"{name} is the sampler's first zone: ＋ zone on another adds the next."
-    else:
-        s.patch = sv.add_zone(s.patch, sid)
-        z = sv.zones_of(s.patch)[-1]
-        say = f"{name} is zone {len(sv.zones_of(s.patch))}: {sv.zone_keys(z)}."
-    s.push_undo_step(before)
+    with s.sound_step():
+        if not sv.sampling(s.patch):
+            patch = sv.sampler_patch(sid, name)
+            s.load_sound(sv.with_zones(patch, sv.as_zones(patch)), label=name)
+            say = (
+                f"{name} is the sampler's first zone: ＋ zone on another adds the next."
+            )
+        else:
+            s.patch = sv.add_zone(s.patch, sid)
+            z = sv.zones_of(s.patch)[-1]
+            say = f"{name} is zone {len(sv.zones_of(s.patch))}: {sv.zone_keys(z)}."
     s.save()
     return svc.land_on(request, "editor", say)
 
@@ -517,11 +515,9 @@ def sampler_zones_map(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast("None of those clips has audio to map.")
     zones = sv.auto_map(list(dict.fromkeys(sids)), mode)
     label = form.get("label", "").strip()[:60] or names[0]
-    before = s.patch_snapshot()
     s.load_sound(
         sv.with_zones(sv.sampler_patch(zones[0].sample, label), zones), label=label
     )
-    s.push_undo_step(before)
     s.save()
     how = "by pitch" if mode == "pitch" else "a key each from C4"
     say = f"{plural(len(zones), 'zone')} mapped {how}: play them from the keys."
@@ -637,13 +633,11 @@ def sampler_sfz(
         except sfz.SfzError as err:
             return svc.toast(str(err))
         with s.lock:
-            before = s.patch_snapshot()
             first = inst.zones[0]
             patch = sv.sampler_patch(first.sample, inst.name, first.root)
             patch = sv.with_zones(patch, inst.zones)
             patch = params.clamp(replace(patch, **inst.envelope))
             s.load_sound(patch, label=inst.name)
-            s.push_undo_step(before)
             s.save()
             say = sfz.summary(inst)
             if not sampler.live_ok(patch):

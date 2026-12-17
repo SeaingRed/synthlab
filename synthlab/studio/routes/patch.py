@@ -338,7 +338,7 @@ def fragment_beat_pick(request: Request, form: StrForm, svc: Svc) -> Response:
     its selects on "" again; the answer is the preview."""
     s: StudioState = svc.state
     if kit := form.get("beat_kit", ""):
-        if not beatpick.swap_kit_under(s, kit):
+        if not s.apply_kit(kit, keep_pattern=True):  # its own undo step
             return svc.toast("No such kit.")
         s.vs_beat = True
     elif pick := form.get("beat_pick", ""):

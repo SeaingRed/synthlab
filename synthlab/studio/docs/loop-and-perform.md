@@ -464,7 +464,11 @@ opens the new one again; Esc or a click away shuts it.
 runtime, 32 deep, tagged with the active layer): any route marked
 `@pattern_edit` (`routing.py`: every grid post, pattern tool, drum row
 tool, bank/kit/lib load, beat launch, chord write) that moved the grids
-is one step. `/fragment/pattern/undo`; grid.js binds Ctrl+Z to it on
+is one step — unless its handler pushed a step of its own (a kit's,
+`apply_kit`; a launch's whole loop; a beat opened): then that step alone,
+never a second plain one on top that would be undone first and put back
+half the press. A kit's step holds the kit too (`"kit"`:
+`kit_snapshot` / `put_kit`). `/fragment/pattern/undo`; grid.js binds Ctrl+Z to it on
 Perform and Drums (window capture, before piano.js's patch undo). A step
 from another layer is refused (its cells are that slot's). Cleared on
 import/new session.
