@@ -737,7 +737,8 @@ def _commit(
             resp.headers["HX-Retarget"] = "body"
             resp.headers["HX-Reswap"] = "innerMorph"
         return resp
-    pattern_before = s.pattern_snapshot()
+    # (with the kit: a beat's kit goes back with it — `apply_kit`'s step)
+    pattern_before = s.pattern_snapshot() | {"kit": s.kit_snapshot()}
     fields = dict(c.arr)
     if c.target == "beat":
         asked = replace(s.arrangement, **fields)
@@ -752,7 +753,10 @@ def _commit(
             )
             kept.append(name)
             samples[lane] = name
-        extra = {k: fields[k] for k in ("drum_params", "bpm") if k in fields}
+        # the kit the plan named (`kit_fields`: voices and levels) and tempo
+        extra = {
+            k: fields[k] for k in ("drum_params", "drum_mix", "bpm") if k in fields
+        }
         s.arrangement = replace(
             s.arrangement,
             drum_vel=dict(fields["drum_vel"]),
@@ -790,13 +794,14 @@ def _commit(
         if c.patch is not None:
             if plan["sound"]["source"] == "clip":  # its sample, kept on disk now
                 sampler.save(s.sample_dir, audio, SR)
-            patch_before = s.patch_snapshot()
-            s.load_sound(c.patch, c.chain, label=c.sound_label or c.patch.name)
-            s.push_undo_step(patch_before)
-        if c.fx is not None:
-            s.layers[s.active_layer]["fx"] = copy.deepcopy(c.fx)
+        with s.sound_step():  # the sound and its FX: one Ctrl+Z on Synths
+            if c.patch is not None:
+                s.load_sound(c.patch, c.chain, label=c.sound_label or c.patch.name)
+            if c.fx is not None:
+                s.layers[s.active_layer]["fx"] = copy.deepcopy(c.fx)
         where = "the Loops page"
-    if s.pattern_snapshot()["arr"] != pattern_before["arr"]:
+    moved = s.pattern_snapshot()["arr"] != pattern_before["arr"]
+    if moved or s.kit_snapshot() != pattern_before["kit"]:
         s.push_pattern_undo(pattern_before)
     loop = _keep_as_loop(s, job.ref, c.target)
     s.save()

@@ -402,6 +402,7 @@ def test_the_drum_grids_own_ctrl_z_takes_an_applied_beat_back(client):
 def test_a_named_kit_half_time_and_a_style_blend(client):
     s = _st(client)
     kit = next(iter(DRUM_KITS))
+    kit0 = (s.arrangement.drum_params, s.arrangement.drum_mix, s.arrangement.drums)
     plan = json.dumps(
         {
             "target": "beat",
@@ -418,7 +419,15 @@ def test_a_named_kit_half_time_and_a_style_blend(client):
     assert {
         k: v for k, v in a.drum_params.items() if k in kit_params(DRUM_KITS[kit])
     } == kit_params(DRUM_KITS[kit])
+    # the whole kit: its levels too (`kit_fields`), and Ctrl+Z takes the
+    # beat and the kit back together
+    levels = DRUM_KITS[kit].get("levels", {})
+    assert all(a.drum_mix[v]["level"] == levels.get(v, 1.0) for v in a.drum_mix)
     assert s.beat_style == "techno" and s.fx_drums and s.fx_drums[0]["kind"]
+    # the grids' own Ctrl+Z takes the beat and its kit back together
+    assert s.pop_pattern_undo() is None
+    a = s.arrangement
+    assert (a.drum_params, a.drum_mix, a.drums) == kit0
 
 
 def test_undo_is_refused_once_the_session_moved_on(client):

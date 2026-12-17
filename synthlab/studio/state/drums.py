@@ -11,9 +11,19 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from ..drumfactory import DRUM_FACTORY
+from ..drumfactory import DRUM_FACTORY, DRUM_KITS, kit_fields
 from ..files import dir_sig, safe_name
-from .model import BANK_SLOTS, DRUM_LANE, Arrangement, _clean_pattern, _read_json
+from .model import (
+    BANK_SLOTS,
+    DRUM_LANE,
+    RESET_SCOPES,
+    Arrangement,
+    _clean_pattern,
+    _read_json,
+)
+
+# the kit's fields: what "revert kit" covers is what a kit's undo step holds
+KIT_FIELDS = tuple(f.removeprefix("arr.") for f in RESET_SCOPES["kit"][1])
 
 # the beat library's patterns as last read, per data dir: (dir_sig, patterns)
 _LIB_CACHE: dict[Path, tuple] = {}
@@ -27,6 +37,8 @@ class DrumBank:
     data_dir: Path
     arrangement: Arrangement
     beat_style: str
+    beat_seed: int
+    baselines: dict
     drum_bank: list
     active_slot: int | None
     beat_vars: dict[str, dict]
@@ -150,6 +162,56 @@ class DrumBank:
             "drum_kit": p.get("kit") or "",
             "drum_mics": dict(p.get("mics") or {}),
         }
+
+    def kit_snapshot(self) -> dict:
+        """The kit as a pattern undo step holds it (`apply_kit`): its
+        fields (`KIT_FIELDS`), the Randomise style it set and the "kit"
+        baseline."""
+        a = self.arrangement
+        return {f: copy.deepcopy(getattr(a, f)) for f in KIT_FIELDS} | {
+            "style": self.beat_style,
+            "seed": self.beat_seed,
+            "base": copy.deepcopy(self.baselines.get("kit")),
+        }
+
+    def put_kit(self, kit: dict) -> None:
+        """A `kit_snapshot` back (Ctrl+Z on a kit's step)."""
+        self.arrangement = replace(self.arrangement, **{f: kit[f] for f in KIT_FIELDS})
+        self.beat_style, self.beat_seed = kit["style"], kit["seed"]
+        if kit["base"] is None:
+            self.baselines.pop("kit", None)
+        else:
+            self.baselines["kit"] = kit["base"]
+
+    def apply_kit(self, name: str, *, keep_pattern: bool) -> bool:
+        """A genre kit (`drumfactory.DRUM_KITS`) — the one way every page
+        applies one (the Kit page's Load kit, its menu and Swap kit, Synths'
+        Beat ▾ kit). The whole kit: every voice's settings and every
+        strip's level (`kit_fields`; the strips' mute, solo and chance and
+        the rows' samples stay), and its Randomise style. `keep_pattern`
+        swaps it under the beat on the grid; else its pattern and velocity
+        lane come too, and it is the "kit" baseline. ONE pattern undo step
+        (Ctrl+Z on Perform and the Kit page) puts the beat and the kit
+        back together; a pick that moves nothing is none. False for an
+        unknown kit."""
+        kit = DRUM_KITS.get(name)
+        if kit is None:
+            return False
+        step = self.pattern_snapshot() | {"kit": self.kit_snapshot()}
+        if not keep_pattern:
+            self.arrangement = replace(self.arrangement, drum_vel=dict(kit["vel"]))
+            self.apply_pattern(kit["pattern"])
+            self.active_slot = None  # its beat is not any slot's
+        self.arrangement = replace(
+            self.arrangement, **kit_fields(kit, self.arrangement)
+        )
+        if not keep_pattern:
+            self.mark_baseline("kit", kit["pattern"]["name"])
+        self.beat_style, self.beat_seed = kit["style"], kit["seed"]
+        moved = step["arr"] != self.pattern_snapshot()["arr"]
+        if moved or step["kit"] != self.kit_snapshot():
+            self.push_pattern_undo(step)
+        return True
 
     def apply_pattern(self, pattern: dict) -> None:
         """Put a pattern on the grid (`pattern_fields`)."""

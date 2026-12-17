@@ -331,11 +331,9 @@ class SongBridge:
             self.add_layer(patch, fx, select=False, slot=index)
             self.set_follow(index, None)
         else:
-            before = self.patch_snapshot()
             top = self._history[-1] if self._history else None
             if not self.load_sound_as(patch, chain, how=how, label=label, select=False):
                 return False
-            self.push_undo_step(before)
             if self._history and self._history[-1] is not top:
                 step["whole"]["sound_step"] = self._history[-1]
         self.push_pattern_undo(step)

@@ -194,13 +194,19 @@ def pattern_edit(endpoint):
     (cells, velocity lanes, slides, either grid's length) becomes ONE
     pattern undo step (`StudioState.push_pattern_undo`, Ctrl+Z on Perform
     and Drums). The handler must take `svc: Svc`. A request that moved
-    nothing pushes nothing."""
+    nothing pushes nothing; one whose handler pushed (or undid) a step of
+    its own — a kit's, a launch's, a beat opened — is that step alone: a
+    second, plain step on top of it would be undone first and put back
+    only half of what the press did."""
 
     @functools.wraps(endpoint)
     def run(*args, **kwargs):
         state = kwargs["svc"].state
         before = state.pattern_snapshot()
+        top = state.newest_pattern_step()
         result = endpoint(*args, **kwargs)
+        if state.newest_pattern_step() is not top:
+            return result
         if state.pattern_snapshot()["arr"] != before["arr"]:
             state.push_pattern_undo(before)
         return result

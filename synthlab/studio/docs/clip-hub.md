@@ -201,9 +201,10 @@ What each make really does — and its limits, which the result says:
   (`gen.drums.fill`), the swing. The kit: **own** cuts one clean hit a
   lane (`labmake.kit_hits`: only a hit that is that drum *alone*; on a busy
   loop often only the hats qualify) onto those rows' sample slots;
-  a **named kit** loads its voices' shaping as a kit swap that keeps the
-  beat does (`drumops.swap_kit`) and sets the four transcribed rows back to
-  synth. A beat with no hits and no style to blend is refused.
+  a **named kit** loads its voices' shaping and strip levels as every kit
+  does (`drumfactory.kit_fields`) and sets the four transcribed rows back
+  to synth. The grids' Ctrl+Z takes the beat and that kit back together
+  (the step holds the kit: `StudioState.kit_snapshot`). A beat with no hits and no style to blend is refused.
 - **→ Notes** (`make_notes`): **melody** — YIN on one line
   (`voiced.pitch_track`, 70-1100 Hz), a sixteenth step the median of its
   voiced frames (half the step at least), snapped to the key, held while

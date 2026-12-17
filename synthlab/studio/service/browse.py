@@ -89,8 +89,9 @@ class Browse:
         `variant` names one of the sound's knob positions: it loads turned
         to them (`soundmacros.turned`) — that is the sound picked, its
         baseline "<sound> · <variant>". `match` (the Library's "whole
-        sound"): the session as the card's preview has it besides —
-        `StudioState.match_preview`."""
+        sound"): the session as the card's preview has it besides
+        (`load_sound_as(preview=True)`). One undo step: Ctrl+Z on Synths
+        puts back everything the load replaced."""
         s = self.state
         if how not in s.LOAD_AS:
             return Response(status_code=422)
@@ -101,10 +102,10 @@ class Browse:
                 return self.toast("No such variant.")
             patch, chain, knobs = turned
             label = f"{label} · {variant}"
-        if not s.load_sound_as(patch, chain, how=how, label=label, knobs=knobs):
+        if not s.load_sound_as(
+            patch, chain, how=how, label=label, knobs=knobs, preview=match
+        ):
             return self.toast("Every layer holds a sound — clear one first (✕).")
-        if match and how == "whole":
-            s.match_preview()
         s.save()
         if sound.home_view and self.view_of(request) == sound.home_view:
             return self.full_page_with_preview(

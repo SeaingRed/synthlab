@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import json
+from contextlib import contextmanager
 from dataclasses import fields, replace
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from ...synth import Patch
 from .. import schema
 from ..files import safe_name
 from ..paramui import PARAM_GROUPS
+from .history import _STACK
 from .model import (
     LEGACY_PANELS,
     Arrangement,
@@ -64,6 +66,9 @@ class Presets:
     active_layer: int
     layer_focus: bool
     loop_edit: dict[int, dict]
+    fx_master: list[dict]
+    main_layer: int
+    _sound_step_open: bool
 
     # -- presets ------------------------------------------------------------
     def preset_dir(self) -> Path:
@@ -224,7 +229,21 @@ class Presets:
 
         `knobs`: where the sound's own macros start (a variant: the patch
         and FX are already turned to them, `soundmacros.turned`); the
-        centre when not given."""
+        centre when not given.
+
+        One undo step (`sound_step`): Ctrl+Z puts back everything it
+        replaced — the patch, the lanes, FX, curves and knobs."""
+        with self.sound_step():
+            self._load_sound(patch, chain, label=label, knobs=knobs)
+
+    def _load_sound(
+        self,
+        patch: Patch,
+        chain: dict | None,
+        *,
+        label: str,
+        knobs: list[float] | None,
+    ) -> None:
         lingers = self._sound_lingers() if chain is None else {}
         self.sound_brought = None
         self.stash_prev()
@@ -403,6 +422,7 @@ class Presets:
         label: str = "",
         select: bool = True,
         knobs: list[float] | None = None,
+        preview: bool = False,
     ) -> bool:
         """`load_sound`, told what the sound replaces (`LOAD_AS`) — with
         two layers, a load that is not told would silently swap the one
@@ -412,26 +432,92 @@ class Presets:
         Sound's layers, or emptied when it brings none (`_load_alone`).
         "add": into a free slot as a layer following the main lane at ±0
         (`add_layer`, `select` as there), its FX with it — False when
-        every slot holds a sound, and nothing is loaded."""
+        every slot holds a sound, and nothing is loaded.
+
+        `preview` (the Library's "whole sound"): with "whole", the session
+        is the card's preview besides — no master chain (the preview is
+        the sound on its own: no session FX) and the lane at full level.
+        "before last load" and Ctrl+Z bring both back. Every load but
+        "add" is one undo step (`sound_step`)."""
         if how == "add":
             fx = (chain or {}).get("main_fx") or []
             return self.add_layer(patch, fx, select=select) is not None
         if how == "layer" and chain is not None:
             chain = {**chain, "layers": None}
-        if how == "whole" and (chain is None or chain["layers"] is None):
-            self._load_alone(patch, chain, label, knobs)
-            return True
-        self.load_sound(patch, chain, label=label, knobs=knobs)
+        with self.sound_step():
+            if how == "whole" and (chain is None or chain["layers"] is None):
+                self._load_alone(patch, chain, label, knobs)
+            else:
+                self.load_sound(patch, chain, label=label, knobs=knobs)
+            if preview and how == "whole":
+                self.fx_master = []
+                self.layers[self.active_layer]["gain"] = 1.0
         return True
 
-    def match_preview(self) -> None:
-        """After a "whole sound" load from the Library: the session is the
-        card's preview — no master chain (the preview is the sound on its
-        own: no session FX) and the lane at full level. The stack stash
-        the whole load just took holds both, so "before last load" brings
-        them back."""
-        self.fx_master = []
-        self.layers[self.active_layer]["gain"] = 1.0
+    # -- one press, one undo step ---------------------------------------------
+    @contextmanager
+    def sound_step(self):
+        """Everything one press does to the sound — a load, and whatever
+        the same press does besides (a resample empties the rack, the
+        clip hub sets the lane's FX) — as ONE step on the patch ring,
+        never joined to a drag a moment earlier. It holds the patch (with
+        the "sound" baseline and the knobs, `patch_snapshot`) and, when
+        any of it moved, the rest of the sound (`undo_stack`): Ctrl+Z
+        after a Sound's load puts back the lanes, FX and curves it
+        replaced, not just the patch under the new ones. A step opened
+        inside another is part of it: loads nest. A press that raises
+        pushes nothing; one that moved nothing pushes nothing."""
+        if self._sound_step_open:
+            yield
+            return
+        before = self.patch_snapshot()
+        stack = self.undo_stack()
+        self._sound_step_open = True
+        try:
+            yield
+        finally:
+            self._sound_step_open = False
+        if self.undo_stack() != stack:
+            before = before | {_STACK: stack}
+        self.push_undo_step(before)
+
+    def undo_stack(self) -> dict:
+        """The sound besides the patch, as a load may replace it: every
+        lane (the edited one's FX, level and mute with them), the curves,
+        the master chain, the macros and the sound's variants, which lane
+        is the main one, "This layer", what the last Sound brought
+        (`sound_brought`, so the next load's clean-up reads the sound
+        that is back) and the saved loops open on the lanes."""
+        return {
+            "layers": copy.deepcopy(self.layers),
+            "curves": copy.deepcopy(self.curves),
+            "fx_master": copy.deepcopy(self.fx_master),
+            "macros": copy.deepcopy(self.macros),
+            "sound_variants": copy.deepcopy(self.sound_variants),
+            "sound_brought": copy.deepcopy(self.sound_brought),
+            "main_layer": self.main_layer,
+            "layer_focus": self.layer_focus,
+            # (each one's "mark" stays the very step in the pattern ring)
+            "loop_edit": {k: dict(e) for k, e in self.loop_edit.items()},
+        }
+
+    def put_undo_stack(self, stack: dict) -> None:
+        """An `undo_stack` back (Ctrl+Z on a `sound_step`). A lane that
+        comes back is not the one its slot's undo ring belonged to: the
+        ring goes."""
+        for i, lay in enumerate(stack["layers"]):
+            if i < len(self.layers) and self.layers[i] != lay:
+                self.layers[i] = lay
+                if i != self.active_layer:
+                    self._layer_undo.pop(i, None)
+        self.curves = stack["curves"]
+        self.fx_master = stack["fx_master"]
+        self.macros = stack["macros"]
+        self.sound_variants = stack["sound_variants"]
+        self.sound_brought = stack["sound_brought"]
+        self.main_layer = stack["main_layer"]
+        self.layer_focus = stack["layer_focus"]
+        self.loop_edit = stack["loop_edit"]
 
     def _load_alone(
         self,
@@ -476,7 +562,7 @@ class Presets:
     def _stack_snapshot(self) -> dict:
         """Everything a Sound's load replaces besides the patch: the other
         lanes, the main lane's FX, the curves — and the master chain, which
-        a load like the preview (`match_preview`) takes off."""
+        a load like the preview (`load_sound_as(preview=True)`) takes off."""
         return {
             "fx_master": copy.deepcopy(self.fx_master),
             "layers": copy.deepcopy(self.layers),

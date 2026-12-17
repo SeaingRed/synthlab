@@ -130,6 +130,7 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # whole by a layer switch and a track edit; emptied by a loaded session
     "_history": ("history", "layers", "song", "persist"),
     "_history_at": ("history", "layers", "song", "persist"),
+    "_sound_step_open": ("presets",),
     # the inactive slots' rings, stashes and baselines, by slot index: kept by
     # a layer switch; a slot's entry dropped by whatever puts a new lane in it
     "_layer_undo": ("layers", "presets", "song", "persist"),
@@ -209,6 +210,9 @@ class StudioState(
         # "that drag was a mistake", not cross-session history
         self._history: list[dict] = []
         self._history_at: float = -1e9
+        # inside a `sound_step` (one press, one undo step): a load nested in
+        # it is part of the outer step
+        self._sound_step_open: bool = False
         # the inactive layer slots' own undo rings and LAYER_SCOPES
         # baselines, by slot index (runtime, like the ring): select_layer
         # swaps them, so undo/revert only ever reach the slot on screen

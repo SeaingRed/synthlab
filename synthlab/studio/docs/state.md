@@ -23,7 +23,8 @@ entry points onto `schema`, the clip-reference traversal),
 lane, followers, `lanes` / `loop_mix`, the strip's actions),
 `history.py` (`History`: the patch undo ring — whose steps are the patch
 or, `push_fx_undo`, one session FX rack's chain before an edit
-(`synths.md`, "Undo of a rack edit") — `stash_for_load`'s step,
+(`synths.md`, "Undo of a rack edit") — `stash_for_load`'s step, and
+a `sound_step`'s (`presets.py`), which holds the rest of the sound too,
 the pattern undo ring, the song's undo / redo ring), `song.py` (`SongBridge`: `loop_to_section`,
 `section_to_loop`, `apply_pool_beat`, the track-sound edit),
 `drums.py` (`DrumBank`: the bank and the pattern library files),
@@ -93,6 +94,19 @@ layers that have notes, so a round trip keeps their tracks. Loads
 (`stash_for_load`: A/B switches, panel presets, `section_to_loop`) stash
 `slot_prev` *and* push one undo step; panel reset pushes one too; a
 project import or a section open clears the rings they replace.
+
+**A Sound's load is one undo step that holds all it replaced**
+(`StudioState.sound_step`, a context manager `load_sound` and
+`load_sound_as` open themselves): the patch (`patch_snapshot`) and, when
+any of it moved, `undo_stack` — every lane, the curves, the master
+chain, the macros and variants, the main lane, "This layer",
+`sound_brought` and the saved loops open on the lanes. Ctrl+Z on Synths
+(`pop_history` → `put_undo_stack`) puts all of it back, as "before last
+load" does. A press that does more than load (a resample empties the
+rack; the clip hub sets the lane's FX; ＋ zone) wraps itself in one
+`sound_step` and the loads inside it join it; a press that moved nothing,
+or raised, pushes nothing. "add" (a new layer in another slot) is no
+sound step. Callers never take a `patch_snapshot` around a load.
 
 ### A track edit owns the track's whole sound
 

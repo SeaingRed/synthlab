@@ -350,14 +350,18 @@ style of another meter takes the loop there first.
   `keep=pattern`; the genre kit menu posts it as you pick, "Swap kit,
   keep beat" too): only the kit's voices load — **the whole kit**, every
   electronic voice at the kit's settings over its defaults and the kit's
-  strip level (`drumfactory.kit_params` / `kit_mix`; a strip's mute, solo
+  strip level (`drumfactory.kit_fields`; a strip's mute, solo
   and chance stay), so nothing lingers from the kit before. The pattern, its swing
   and velocity lane, the per-hit data, the rows' own swing and the
   rows' sample assignments stay, row for row — every kit is the same
   eight voices, so "by voice role" is the row itself. (Switching the
   kit's *sound*, Electronic / Acoustic, is a different post that moves
-  the open hat: "The acoustic kit".) Nothing in the
-  grid moves, so it is no pattern undo step.
+  the open hat: "The acoustic kit".) **Every kit entry is
+  `StudioState.apply_kit`** (Load kit, the menu, Swap kit, Synths' Beat ▾
+  kit) and is one pattern undo step whose step holds the kit
+  (`KIT_FIELDS`, the "kit" scope's fields, with the Randomise style and
+  the "kit" baseline): Ctrl+Z puts the beat and the voices back together.
+  The same kit again moves nothing and is no step.
 - **A style's feel** (`beatgen.STYLE_FEEL`, `dress`): ghosts with a
   velocity of their own, a chance a hit, the rows' own swing, the build
   style `roll` — added to a beat it generated; `generate` and every

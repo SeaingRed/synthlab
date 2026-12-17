@@ -7,8 +7,8 @@ primitives stay there.
 
 The beat workflow's own half: what a grid form
 says about hits (`hits_from_form`, `row_swing_from_form`), Euclid a row,
-the loop's lane both ways (`loop_lane`, `loop_fields`), and a kit swapped
-under a beat (`swap_kit`). All pure: a lane in, a lane out.
+the loop's lane both ways (`loop_lane`, `loop_fields`). All pure: a lane
+in, a lane out.
 """
 
 from __future__ import annotations
@@ -319,23 +319,6 @@ def with_hidden(lane: dict, was: dict) -> dict:
 
 
 # --- a kit under a beat -------------------------------------------------------------
-
-
-def swap_kit(lane: dict, kit: dict, samples: Mapping | None = None) -> dict:
-    """What a kit swap that KEEPS THE BEAT loads from `kit`
-    (`drumfactory.DRUM_KITS[...]`): the voices' shaping — the whole kit,
-    every voice at the kit's settings over its defaults
-    (`drumfactory.kit_params`) — and nothing of the pattern. The lane (its
-    cells, velocities, per-hit data, row swings) and the rows' sample
-    assignments are returned as they were, row for row: both kits are the
-    same eight voices, so "by voice role" is the row itself."""
-    from .drumfactory import kit_params
-
-    return {
-        "lane": _with(lane),
-        "params": kit_params(kit),
-        "samples": dict(samples or {}),
-    }
 
 
 # --- the rows a grid draws ----------------------------------------------------------

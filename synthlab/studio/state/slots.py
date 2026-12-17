@@ -399,10 +399,8 @@ class Slots:
             return
         curves = schema.conform(extras.get("curves") or {}, schema.nodes().CURVES)
         if lane == self.active_layer:
-            before = self.patch_snapshot()
             chain = {"layers": None, "main_fx": fx, "curves": curves}
             self.load_sound_as(patch, chain, how="layer", label=label)
-            self.push_undo_step(before)
             return
         self.layers[lane] = {
             **lay,

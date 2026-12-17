@@ -31,7 +31,6 @@ from .. import patternops as po
 from .. import song_model as sm
 from ..arrange import _voice_sample, arrangement_from_form, clean_hits
 from ..clips import clip_dir, clip_hash, save_clip
-from ..drumfactory import DRUM_KITS, kit_mix, kit_params
 from ..drumlab import DRUM_PARAMS, DRUM_VOICES, defaults_of, preset_of
 from ..gen import drums as gd
 from ..render import RenderError, RenderResult, _to_wav_bytes, loop_refusal
@@ -527,33 +526,19 @@ def fragment_drums_kit(request: Request, form: StrForm, svc: Svc) -> Response:
     comes back (with this view's preview).
 
     A kit is the whole kit: every electronic voice gets the kit's
-    settings over its defaults and the kit's level (`drumfactory.
-    kit_params` / `kit_mix`), so nothing lingers from the kit before.
+    settings over its defaults and the kit's level
+    (`drumfactory.kit_fields`), so nothing lingers from the kit before.
 
-    `keep=pattern` swaps the kit under the beat: only the voices' shaping
-    and levels (and the Randomise style) load — the pattern, its swing and velocity
-    lane, the per-hit data, the rows' own swing and the rows' sample
-    assignments all stay, row for row (`drumops.swap_kit`: every kit is the
-    same eight voices, so a row's part stays on its row). Nothing in the
-    grid moves, so it is no pattern undo step; "revert kit" takes it back."""
+    `keep=pattern` (the kit menu, "Swap kit, keep beat") swaps the kit
+    under the beat: only the voices' shaping and levels (and the Randomise
+    style) load — the pattern, its swing and velocity lane, the per-hit
+    data, the rows' own swing and the rows' sample assignments all stay,
+    row for row (every kit is the same eight voices, so a row's part stays
+    on its row). Either way one pattern undo step puts the beat and the
+    kit back (`StudioState.apply_kit`, which Synths' Beat ▾ kit calls too)."""
     s: StudioState = svc.state
-    kit = DRUM_KITS.get(form.get("kit", ""))
-    if kit is None:
+    if not s.apply_kit(form.get("kit", ""), keep_pattern=form.get("keep") == "pattern"):
         return svc.toast("No such kit.")
-    if form.get("keep") == "pattern":
-        # (Synths' Beat ▾ kit makes the same swap: beatpick.swap_kit_under)
-        beatpick.swap_kit_under(s, form["kit"])
-        s.save()
-        return svc.full_page_with_preview(request)
-    s.arrangement = replace(s.arrangement, drum_vel=dict(kit["vel"]))
-    s.apply_pattern(kit["pattern"])
-    # the whole kit: every voice's settings and level (`kit_params`, `kit_mix`)
-    params = dict(s.arrangement.drum_params) | kit_params(kit)
-    mix = kit_mix(kit, s.arrangement.drum_mix)
-    s.arrangement = replace(s.arrangement, drum_params=params, drum_mix=mix)
-    s.mark_baseline("kit", kit["pattern"]["name"])
-    s.beat_style, s.beat_seed = kit["style"], kit["seed"]
-    s.active_slot = None  # its beat is not any slot's
     s.save()
     return svc.full_page_with_preview(request)
 

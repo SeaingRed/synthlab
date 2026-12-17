@@ -696,9 +696,7 @@ def _play_sound(s: StudioState, sound, label: str) -> bool:
     step; False when there is none to load."""
     if sound is None:
         return False
-    before = s.patch_snapshot()
     s.load_sound(*sound, label=label)
-    s.push_undo_step(before)
     return True
 
 
