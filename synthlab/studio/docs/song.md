@@ -1136,8 +1136,9 @@ edit is a `_commit` (one undo step, saved, `song-changed`).
 
 ### Undo and redo
 
-**Undo and redo** (`state/history.py`, `routes/song.py`
-`_commit`, `static/songedit.js`; `tests/studio/test_song_undo.py`,
+**Undo and redo** (`state/history.py`, `state/song.py` `edit_song`,
+`routes/song.py` `_commit`, `static/songedit.js`;
+`tests/studio/test_song_edit.py`, `tests/studio/test_song_undo.py`,
 `tests/browser/test_song.py`). Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y on the Song
 page, and the topbar's ↶ ↷, whose tooltips name the step ("Undo: clear
 cell").
@@ -1147,14 +1148,20 @@ cell").
   *reference* to that clip, which now plays the updated audio — the old
   audio is not kept anywhere.
 - **A step is the whole song as it was before one edit.** Every song
-  edit already goes through `_commit` (copy, conform, caps, commit);
-  `_commit` hands the song it replaced to `state.song_undo_push(old,
-  label, key, window)`, so *every* route is one step without code of its
-  own — cells, the drawer's grid / tools / length, sections, tracks and
-  their mix, lanes, the pool, takes and placed clips, the Lab's beat —
-  and a new route is covered by calling `_commit`. Its `label=` is what
-  the buttons say. "Add loop to song" (`state.loop_to_section`, not a
-  `_commit`) pushes its own. A commit that moved nothing, or was
+  edit goes through **`state.edit_song(change, label=, key=, window=)`**:
+  `change` edits a copy, the copy is conformed and held to the caps
+  (`song_model.length_problem`; refused only when the edit takes the
+  song past them, so an over-long import can still be cut down), it
+  replaces the song, and the song it replaced goes to
+  `state.song_undo_push(old, label, key, window)`. So *every* edit is one
+  step without code of its own — cells, the drawer's grid / tools /
+  length, sections, tracks and their mix, lanes, the pool, takes and
+  placed clips, the Lab's beat, "Add loop to song"
+  (`state.loop_into_song`) and the loop's kit on the drums — and a new
+  one is covered by calling it. The routes call it through `_commit`,
+  which only turns a `SongError` into a 422 toast and answers with the
+  regions. Its `label=` is what the buttons say. Never assign
+  `state.song` and push by hand. A commit that moved nothing, or was
   refused, is no step. The old song object is kept as it is (a commit
   makes a fresh one), so a step costs no copy; undo swaps the session's
   song with the step's and moves the step to the redo stack; **a new

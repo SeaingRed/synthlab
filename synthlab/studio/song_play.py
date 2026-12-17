@@ -34,7 +34,6 @@ from scipy.signal import lfilter, lfilter_zi
 
 from ..analysis import integrated_loudness, peak_db, true_peak_db
 from ..core import SR, n_samples, scan
-from . import limits
 from . import song_model as sm
 from .render import RenderError
 
@@ -43,46 +42,12 @@ CEILING = 0.97  # and no sample of any cycle goes past this
 
 
 def check_length(song: dict) -> None:
-    """Refuse a song over `MAX_SONG_SECONDS`, or holding a section whose
-    cycle is over `MAX_SECTION_SECONDS`, from the song's numbers alone —
-    before anything renders (a 64-bar section at 40 bpm is a 384 s cycle).
-    Raises RenderError, which the routes answer with a 422 toast."""
-    total = sm.song_seconds(song)
-    if total > limits.MAX_SONG_SECONDS:
-        raise RenderError(
-            f"The song is {total:.0f}s — the cap is "
-            f"{limits.MAX_SONG_SECONDS:.0f}s. Trim some repeats or bars."
-        )
-    bar = 4 * 60.0 / song["bpm"]
-    for sec in song["sections"]:
-        cycle = sm.cycle_bars(song, sec) * bar
-        if sm.timed(song, sec):  # its own bar and tempo
-            cycle = sm.section_clock(song, sec).seconds(sm.cycle_bars(song, sec))
-        if cycle > limits.MAX_SECTION_SECONDS:
-            # a take, an automation lane, a trimmed block or a ramp plays
-            # the section as one pass
-            whole = (
-                sec.get("audio")
-                or sec.get("spans")
-                or sec.get("ramp")
-                or sm.section_lanes(song, sec)
-            )
-            why = (
-                "a trimmed block plays it as one pass"
-                if sec.get("spans")
-                else "its tempo ramp plays it as one pass"
-                if sec.get("ramp")
-                else "its take or automation plays it as one pass"
-            )
-            raise RenderError(
-                f"Section “{sec['name']}” renders a {cycle:.0f}s cycle — the "
-                f"cap is {limits.MAX_SECTION_SECONDS:.0f}s. Raise the bpm, or "
-                + (
-                    f"shorten the section ({why})."
-                    if whole
-                    else "use patterns whose lengths divide the section's bars."
-                )
-            )
+    """Refuse a song over its length caps (`song_model.length_problem`)
+    before anything renders. Raises RenderError, which the routes answer
+    with a 422 toast."""
+    problem = sm.length_problem(song)
+    if problem is not None:
+        raise RenderError(problem)
 
 
 def levels(x: np.ndarray) -> tuple[float, float]:

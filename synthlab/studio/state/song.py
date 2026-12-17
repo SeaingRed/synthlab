@@ -13,12 +13,21 @@ A mixin: both bridges read and replace the loop's live fields.
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import asdict, replace
 
 from ...synth import Patch
 from .. import schema, song_bridge
 from .. import song_model as sm
 from .model import DRUM_LANE, Arrangement, _empty_layer, materialise
+
+Said = str | Callable[[], str | None] | None
+"""An undo step's label or key: the text, or a callable read after the
+change (a step named by what the change found)."""
+
+
+def _said(x: Said) -> str | None:
+    return x() if callable(x) else x
 
 
 class SongBridge:
@@ -122,31 +131,63 @@ class SongBridge:
         Returns the section's id and those variations' (letter, pattern
         id), less any that is the section's own beat over again. The
         first loop into an empty song also sets the song's tempo, key and
-        groove. All or nothing: a song cap raises SongError and leaves the
-        song as it was. Ends any track edit first: the loop's OWN sound and
-        kit go into the song, and an edit has a track's standing in them."""
+        groove. One song undo step (`edit_song`); all or nothing: a song
+        cap raises SongError and leaves the song as it was. Ends any track
+        edit first: the loop's OWN sound and kit go into the song, and an
+        edit has a track's standing in them."""
         self.end_track_edit()
-        song = copy.deepcopy(self.song)
         arr = self.loop_arr_dict()
-        if not song["sections"]:
-            song |= {k: arr[k] for k in song_bridge.SONG_WIDE}
-        index = song_bridge.pattern_index(song)
-        name = name or f"Loop {len(song['sections']) + 1}"
         pooled: list[tuple[str, str]] = []
-        sid = song_bridge.add_loop_section(
-            song,
-            index,
-            name,
-            arr,
-            self._loop_lanes(),
-            self.fx_drums,
-            self.curves,
-            beats=self.loop_beats(),
-            letter=self.beat_var,
-            pooled=pooled,
-        )
-        self.song = schema.conform(song, schema.nodes().SONG)
-        return sid, pooled
+        made: list[str] = []
+
+        def change(song: dict) -> None:
+            if not song["sections"]:
+                song |= {k: arr[k] for k in song_bridge.SONG_WIDE}
+            made.append(
+                song_bridge.add_loop_section(
+                    song,
+                    song_bridge.pattern_index(song),
+                    name or f"Loop {len(song['sections']) + 1}",
+                    arr,
+                    self._loop_lanes(),
+                    self.fx_drums,
+                    self.curves,
+                    beats=self.loop_beats(),
+                    letter=self.beat_var,
+                    pooled=pooled,
+                )
+            )
+
+        self.edit_song(change, label="add loop to song")
+        return made[0], pooled
+
+    def edit_song(
+        self,
+        change: Callable[[dict], object],
+        *,
+        label: Said = "song edit",
+        key: Said = None,
+        window: float | None = None,
+    ) -> dict:
+        """THE way the session's song changes: `change` edits a copy, the
+        copy is conformed (`schema`) and held to the length caps
+        (`song_model.length_problem` — refused only when the edit takes
+        the song past them: an over-long import can still be cut down),
+        then it replaces the song as one song undo step (`song_undo_push`
+        with `label`, `key`, `window`; a label or key may be a callable,
+        read after `change`, for a step named by what the change found).
+        Returns the song before. A SongError from `change` or the caps
+        leaves the song and the ring as they were."""
+        old = self.song
+        song = copy.deepcopy(old)
+        change(song)
+        new = schema.conform(song, schema.nodes().SONG)
+        problem = sm.length_problem(new)
+        if problem is not None and sm.length_problem(old) is None:
+            raise sm.SongError(problem)
+        self.song = new
+        self.song_undo_push(old, _said(label) or "song edit", _said(key), window)
+        return old
 
     def loop_as_song(self, name: str = "Loop") -> tuple[dict, str]:
         """The working loop as a song of its own — one section, as "Add
