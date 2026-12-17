@@ -1413,6 +1413,51 @@ def song_seconds(song: dict) -> float:
     return float(sum(section_seconds(song, s) for s in song["sections"]))
 
 
+def length_problem(song: dict) -> str | None:
+    """What is wrong with the song's length, in words, or None: a song
+    over `MAX_SONG_SECONDS`, or a section whose cycle is over
+    `MAX_SECTION_SECONDS` (a 64-bar section at 40 bpm is a 384 s cycle),
+    from the song's numbers alone. `song_play.check_length` raises it
+    before a render; `StudioState.edit_song` refuses an edit with it."""
+    total = song_seconds(song)
+    if total > limits.MAX_SONG_SECONDS:
+        return (
+            f"The song is {total:.0f}s — the cap is "
+            f"{limits.MAX_SONG_SECONDS:.0f}s. Trim some repeats or bars."
+        )
+    bar = 4 * 60.0 / song["bpm"]
+    for sec in song["sections"]:
+        cycle = cycle_bars(song, sec) * bar
+        if timed(song, sec):  # its own bar and tempo
+            cycle = section_clock(song, sec).seconds(cycle_bars(song, sec))
+        if cycle > limits.MAX_SECTION_SECONDS:
+            # a take, an automation lane, a trimmed block or a ramp plays
+            # the section as one pass
+            whole = (
+                sec.get("audio")
+                or sec.get("spans")
+                or sec.get("ramp")
+                or section_lanes(song, sec)
+            )
+            why = (
+                "a trimmed block plays it as one pass"
+                if sec.get("spans")
+                else "its tempo ramp plays it as one pass"
+                if sec.get("ramp")
+                else "its take or automation plays it as one pass"
+            )
+            return (
+                f"Section “{sec['name']}” renders a {cycle:.0f}s cycle — the "
+                f"cap is {limits.MAX_SECTION_SECONDS:.0f}s. Raise the bpm, or "
+                + (
+                    f"shorten the section ({why})."
+                    if whole
+                    else "use patterns whose lengths divide the section's bars."
+                )
+            )
+    return None
+
+
 def content_hash(pattern: dict) -> str:
     """A dedupe key: the sha1 of the pattern's content (its kind and lanes)
     in canonical form — id, name and colour excluded, note lists sorted."""

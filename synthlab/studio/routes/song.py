@@ -11,10 +11,11 @@ app's RenderError handler) before anything renders.
 pattern grid, and the two loop bridges. Every edit:
 
 - runs on a copy of the song and is committed only whole and
-  schema-clean (`_commit`). A refusal (`SongError`, the model's own
-  message) is a 422 toast and changes nothing. So is an edit that would
-  take the song past its length caps (`song_play.check_length`), unless
-  the song was already past them (an imported project is never trapped);
+  schema-clean (`_commit`, over `state.edit_song`). A refusal
+  (`SongError`, the model's own message) is a 422 toast and changes
+  nothing. So is an edit that would take the song past its length caps
+  (`song_model.length_problem`), unless the song was already past them
+  (an imported project is never trapped);
 - answers with the page's regions whose state it moved, out of band
   (`song-arranger`, `song-pool`, `song-topbar`, `song-drawer`, the
   `reset-menu`, whose "changed" dot tracks the song — the route wrapper
@@ -74,7 +75,6 @@ from ..arrange import arrangement_from_form
 from ..events import ORIGIN_HEADER
 from ..gen import build, chordtrack
 from ..gen import drums as gd
-from ..render import RenderError
 from ..routing import (
     OutsideLock,
     StrForm,
@@ -85,6 +85,7 @@ from ..routing import (
 from ..service import StudioService
 from ..state import ALL_DRUM_ROWS, Arrangement, key_ladder, kit_rows
 from ..state.model import NOTE_LANE
+from ..state.song import Said
 from ..words import plural
 from .drums import _extend_hits, _extend_vel
 
@@ -303,19 +304,6 @@ def _listed(names: Iterable[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
 
 
-def _check_length(old: dict, new: dict) -> None:
-    """Refuse an edit that takes the song past its length caps — unless it
-    already was past them, so an over-long import can still be cut down."""
-    try:
-        song_play.check_length(new)
-    except RenderError as err:
-        try:
-            song_play.check_length(old)
-        except RenderError:
-            return
-        raise sm.SongError(str(err)) from None
-
-
 def _idents(svc: StudioService, song: dict) -> dict[str, tuple]:
     """{section id: (head ident, loop ident)}: what each section's two WAVs
     depend on before the song gain, computed without rendering."""
@@ -384,13 +372,6 @@ def _changed(
     return _answer(trigger | (extra or {}))
 
 
-Said = str | Callable[[], str | None] | None
-
-
-def _said(x: Said) -> str | None:
-    return x() if callable(x) else x
-
-
 def _commit(
     svc: StudioService,
     change: Callable[[dict], None],
@@ -414,17 +395,10 @@ def _commit(
     be callables, read after `change` ran (a route that only then knows
     what it did). `at_once`: the edit keeps the timing (a sound swap), so
     the drawer's audition may take it mid-pass (`song-changed`'s `now`)."""
-    s = svc.state
-    old = s.song
-    song = copy.deepcopy(old)
     try:
-        change(song)
-        new = schema.conform(song, schema.nodes().SONG)
-        _check_length(old, new)
+        old = svc.state.edit_song(change, label=label, key=key, window=window)
     except sm.SongError as err:
         return svc.toast(str(err))
-    s.song = new
-    s.song_undo_push(old, _said(label) or "song edit", _said(key), window)
     more = then() if then is not None else None
     return _changed(svc, old, announce=announce, soon=soon, extra=more, at_once=at_once)
 
@@ -563,7 +537,7 @@ def section_time(request: Request, section_id: str, form: StrForm, svc: Svc):
     the end of each pass, from its own at the start (an accelerando or a
     ritardando; "" or "off": none). A section equal to the song's keeps
     nothing (`schema` drops it). Refused past the song's length cap like
-    any edit (`_check_length`)."""
+    any edit (`state.edit_song`)."""
     did: list[str] = []
 
     def tempo(key: str, what: str) -> float | None:
@@ -1609,11 +1583,8 @@ def song_from_loop(request: Request, form: StrForm, svc: Svc) -> Response:
     old = s.song
     try:
         sid, pooled = s.loop_into_song(_title(form.get("name", "")))
-        _check_length(old, s.song)
     except sm.SongError as err:
-        s.song = old
         return svc.toast(str(err))
-    s.song_undo_push(old, "add loop to song")
     if svc.view_of(request) == "song":
         return _changed(svc, old)
     note = _sent_note(svc, old, sid, pooled)
@@ -1682,11 +1653,15 @@ def song_drums_loop_kit(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast("The song has no drums track.")
     if not _loop_kit_differs(svc, old["tracks"][i]):
         return svc.toast("The song's drums already play the loop's kit.")
-    song = copy.deepcopy(old)
-    song_bridge.apply_kit(song["tracks"][i], s.loop_arr_dict())
-    s.song = schema.conform(song, schema.nodes().SONG)
-    s.song_undo_push(old, "the loop's kit on the drums")
-    name = song["tracks"][i]["name"]
+    arr = s.loop_arr_dict()
+    try:
+        s.edit_song(
+            lambda song: song_bridge.apply_kit(song["tracks"][i], arr),
+            label="the loop's kit on the drums",
+        )
+    except sm.SongError as err:
+        return svc.toast(str(err))
+    name = s.song["tracks"][i]["name"]
     said = (
         f"The song's {name} track plays {beatpick.kit_of(s) or 'the loop’s kit'} "
         "now: every section's beat goes through it (Ctrl+Z on Song takes it back)."

@@ -254,10 +254,11 @@ FX included. Keep it that way: never add a second tiling.
   read-only arrays, one master run per section across the plan, its WAVs
   and the export), and `clips.clip_hash` is memoized by file stat. Fetching a
   plan's WAVs re-keys nothing and reads no take twice.
-- **Caps** (`song_play.check_length`: `MAX_SONG_SECONDS`, and
+- **Caps** (`song_model.length_problem`: `MAX_SONG_SECONDS`, and
   `MAX_SECTION_SECONDS` on a section's cycle) are checked from the
-  song's numbers before anything renders: in the plan, the section WAV,
-  both exports and `section_result`.
+  song's numbers before anything renders — `song_play.check_length`
+  raises them in the plan, the section WAV, both exports and
+  `section_result` — and on every edit (`state.edit_song`).
 - **Stems** (`song_play.stem_songs`): one per sounding track, named
   `drums.wav`, `synth-N.wav` and `audio-N.wav`, where N is the track's
   place among its kind, never user text. A stem is the whole song with
