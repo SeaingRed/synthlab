@@ -176,7 +176,8 @@
       for (let i = Math.max(0, o), e = Math.min(c, o + gq); i < e; i++) {
         const jj = i - o, pos = q.first + q.rate * (q.back ? gq - 1 - jj : jj);
         if (!(pos >= 0 && pos <= L - 1)) continue;
-        const k = Math.min(Math.max(Math.floor(pos), 0), L - 2), f = Math.min(Math.max(pos - k, 0), 1), ww = wq[jj];
+        // The bounds check leaves only the last sample needing a left neighbour.
+        const k = pos === L - 1 ? L - 2 : Math.floor(pos), f = pos - k, ww = wq[jj];
         out[i] += (buf[k] * (1 - f) + buf[k + 1] * f) * ww;
         if (bufR) outR[i] += (bufR[k] * (1 - f) + bufR[k + 1] * f) * ww;
       }

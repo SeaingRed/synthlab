@@ -1100,3 +1100,11 @@ html:not([data-density="comfy"]) {
     #view.drums-view .drum-grid-8 > .artrow .art-cell { --step-h: 36px; } /* (the five lanes' 36 px here) */
   }
 }
+
+/* Reserve the space above the knobs equally across all eight voices. */
+@media (min-width: 2200px) and (min-height: 1100px) {
+  #drumkit > .drum-panel .drum-pad-row { height: clamp(150px, 17dvh, 320px); flex: 0 0 auto; }
+}
+@media (min-width: 1200px) and (max-width: 2199px) and (pointer: fine) {
+  #view.drums-view > #fx-rack { max-height: 46px; overflow-y: auto; }
+}

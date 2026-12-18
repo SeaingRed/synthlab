@@ -1,0 +1,19 @@
+<details>
+<summary>Regenerate a section</summary>
+<p>Only generated cells in the selected section change. Handwritten patterns and other sections stay intact. Use song undo to revert.</p>
+<form hx-post="/song/versions" hx-swap="none">
+<input type="hidden" name="mode" value="section">
+<select name="section" aria-label="Section to regenerate">{% for s in sections %}<option value="{{ s.id }}">{{ loop.index }} · {{ s.name }}</option>{% endfor %}</select>
+<label>Seed <input class="field" name="seed" type="number" min="0" max="2147483647" placeholder="Random"></label>
+<button class="btn" hx-disable="this">Regenerate section</button>
+</form>
+</details>
+<details><summary>Project backups</summary>
+<p>Save the current project and its referenced local audio together. Download a backup and use Import project to restore. External instrument packs must be installed separately.</p>
+<form hx-post="/song/versions" hx-target="#version-body" hx-swap="innerHTML">
+<input type="hidden" name="mode" value="backup">
+<button class="btn" hx-disable="this">Save project backup</button>
+<a class="btn" href="/project.zip" download>Download current project</a>
+</form>
+{% for item in backups %}<p><a href="/song/backup/{{ item.key }}" download>{{ item.when }} · {{ item.mb }} MiB · {{ item.key[:8] }}</a></p>{% endfor %}
+</details>

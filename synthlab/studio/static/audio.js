@@ -114,8 +114,8 @@
   }
 
   // (`missing`: what a 404 means to the caller, as its message)
-  async function fetchBuffer(url, missing) {
-    const res = await fetch(url);
+  async function fetchBuffer(url, missing, signal) {
+    const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(res.status === 404 && missing ? missing : `preview fetch ${res.status}`);
     return ctx.decodeAudioData(await res.arrayBuffer());
   }
@@ -422,7 +422,7 @@
 
   let swapToken = 0;
   async function swapTo(url, queue) {
-    ensureCtx();
+    if (playing) ensureCtx();
     // The URL is a content hash (render_key covers every audible input), so
     // same URL means same audio: keep the running loop's phase instead of
     // restarting it. Queued launches still go through — the launcher waits
@@ -592,6 +592,7 @@
     }
     const origShelves = [...list.querySelectorAll(".dock-shelf[data-shelf]:not([data-temp-group])")];
     if (dockGroup === "source") {
+      if (!list.querySelector("[data-temp-group]")) return;
       for (const sh of origShelves) {
         sh.hidden = false;
         const ul = sh.querySelector(".sound-cards");
@@ -621,15 +622,193 @@
       anchor ? list.insertBefore(sec, anchor) : list.appendChild(sec);
     }
   }
+  // Fetch a compact index when the dock is first shown. Only build cards
+  // for the displayed batch, even when Shuffle searches all twenty banks.
+  const recentKey = "synthlab.dock.recent.v1";
+  let discovery, loadingIndex, recentOnly = false, limit = 30, signature = "";
+  let recent = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(recentKey) || "[]");
+    if (Array.isArray(saved)) recent = saved.slice(0,24);
+  } catch {}
+  const cardId = c => c.dataset.source + ":" + c.dataset.name;
+  function remember(key) {
+    recent = [key,...recent.filter(k => k !== key)].slice(0,24);
+    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch {}
+  }
+  async function indexDock() {
+    if (discovery) return;
+    if (!loadingIndex) loadingIndex = fetch("/fragment/dock-index").then(r => {
+      if (!r.ok) throw Error("Sound index unavailable");
+      return r.json();
+    }).then(data => {
+      discovery = {...data, stars:new Set(data.stars)};
+      applyDockFilter();
+    }).catch(() => {
+      loadingIndex = null;
+      const status = document.getElementById("dock-expansion-status");
+      if (status) status.textContent = "Could not load packs. Search again to retry.";
+    });
+    return loadingIndex;
+  }
+  const dockObserver = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) void indexDock();
+  });
+  let watched;
+  function watchDock() {
+    const box = document.getElementById("dock-filter");
+    if (box === watched) return;
+    dockObserver.disconnect();
+    if (!box) { discovery = null; matching = []; }
+    watched = box;
+    if (box) { dockObserver.observe(box); applyDockFilter(); }
+  }
+  document.addEventListener("DOMContentLoaded", watchDock);
+  document.addEventListener("htmx:after:settle", watchDock);
+  function buttonsFor(c) {
+    if (c.querySelector(".dock-hear")) return;
+    const hear = document.createElement("button");
+    hear.type = "button";
+    hear.className = "btn btn-s btn-ghost audition dock-hear";
+    hear.dataset.note = c.dataset.auditionUrl;
+    hear.setAttribute("aria-label","Preview " + c.dataset.name);
+    hear.textContent = "▶";
+    c.append(hear);
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = "btn btn-s btn-ghost dock-star";
+    star.setAttribute("aria-label","Favourite " + c.dataset.name);
+    star.textContent = "★";
+    c.append(star);
+  }
+  function expansionCard([name,family,genre,tags]) {
+    const li = document.createElement("li");
+    li.dataset.expansion = "1";
+    li.dataset.originShelf = "Genre packs";
+    li.innerHTML = '<article class="sound-card factory" data-source="library"><button type="button" class="load" hx-post="/fragment/library/load" hx-target="body" hx-swap="innerMorph"><span class="sc-name"></span><span class="tagchips"></span></button><button type="button" class="btn btn-s btn-ghost sc-more" hx-post="/fragment/layer/add" hx-target="body" hx-swap="innerMorph" title="Add as layer" data-menu="Add as layer">+</button></article>';
+    const c = li.firstChild;
+    Object.assign(c.dataset,{ctx:name,name,tags:tags.join(" "),tone:family,genre,
+      auditionUrl:"/library/"+encodeURIComponent(name)+"/audition.wav"});
+    c.querySelector(".load").setAttribute("hx-vals",JSON.stringify({name}));
+    c.querySelector(".sc-more").setAttribute("hx-vals",JSON.stringify({source:"library",name}));
+    c.querySelector(".sc-more").setAttribute("aria-label","Add " + name + " as layer");
+    c.querySelector(".sc-name").textContent = name;
+    for (const tag of tags) {
+      const chip = document.createElement("i");
+      chip.textContent = tag;
+      c.querySelector(".tagchips").append(chip);
+    }
+    buttonsFor(c);
+    return li;
+  }
+  const cleanSearch = s => s.toLowerCase().replace(/[-_]+/g," ");
+  function dockMatches(key,hay,tone,tags,genre,q,starred) {
+    return (!recentOnly || recent.includes(key)) && (!genre || tags.includes(genre)) &&
+      (!dockType || (dockType === "starred" ? starred : tone === dockType || tags.includes(dockType))) &&
+      (!q || cleanSearch(hay).includes(q));
+  }
+  let matching = [];
+  function showExpansion(list,genre,q) {
+    if (!discovery) return;
+    const select = document.getElementById("dock-genre");
+    if (select.options.length === 1) for (const g of discovery.genres)
+      select.add(new Option(g.replaceAll("-"," ").toUpperCase(),g));
+    matching = discovery.entries.filter(([name,family,g,tags]) => {
+      const key = "library:" + name;
+      return dockMatches(key,name+" "+tags.join(" ")+" genre packs",family,tags,genre,q,discovery.stars.has(key));
+    });
+    if (recentOnly) matching.sort((a,b) => recent.indexOf("library:"+a[0])-recent.indexOf("library:"+b[0]));
+    const sig = JSON.stringify([genre,q,dockType,recentOnly]);
+    if (sig !== signature) { limit = 30; signature = sig; }
+    const status = document.getElementById("dock-expansion-status");
+    if (!status) return;
+    let section = list.querySelector("[data-pack-shelf]");
+    if (!section) {
+      section = document.createElement("section");
+      section.className = "dock-shelf";
+      section.dataset.packShelf = "1";
+      section.dataset.shelf = "Genre packs";
+      section.innerHTML = '<h3 class="lib-section caps"><button type="button" class="dock-shelf-toggle" aria-expanded="true">Genre packs <small></small></button></h3><ul class="sound-cards"></ul>';
+      list.insertBefore(section,status);
+    }
+    const shown = matching.slice(0,limit);
+    const existing = new Map([...list.querySelectorAll("li[data-expansion]")].map(li => [li.firstChild.dataset.name,li]));
+    for (const entry of shown) {
+      if (existing.delete(entry[0])) continue;
+      const li = expansionCard(entry);
+      section.lastChild.append(li);
+      window.htmx?.process(li);
+    }
+    existing.forEach(li => li.remove());
+    section.dataset.empty = String(!shown.length);
+    status.textContent = matching.length ? "Genre packs · " + shown.length + " of " + matching.length : "";
+    document.getElementById("dock-next").hidden = shown.length >= matching.length;
+  }
+  document.addEventListener("change", e => {
+    if (e.target.id === "dock-genre") applyDockFilter();
+  });
+  document.addEventListener("click", async e => {
+    const b = e.target.closest?.("#sound-dock button");
+    if (!b) return;
+    const c = b.closest(".sound-card");
+    if (c && b.matches(".load,.audition,.sc-layer,[hx-post='/fragment/layer/add']")) remember(cardId(c));
+    if (b.id === "dock-next") { limit += 30; applyDockFilter(); }
+    if (b.id === "dock-recent") { recentOnly = !recentOnly; applyDockFilter(); }
+    if (b.matches(".dock-star")) {
+      if (c.dataset.source === "preset") return c.querySelector(".star")?.click();
+      b.disabled = true;
+      try {
+        await indexDock();
+        if (!discovery) return;
+        const form = new FormData();
+        form.set("source",c.dataset.source); form.set("name",c.dataset.name);
+        const result = await window.synthlab.send("/fragment/sound/star",form);
+        if (!result) return;
+        const doc = new DOMParser().parseFromString(result.text,"text/html");
+        const on = doc.querySelector(".lib-star")?.getAttribute("aria-pressed") === "true";
+        if (on) discovery.stars.add(cardId(c)); else discovery.stars.delete(cardId(c));
+        applyDockFilter();
+      } finally { b.disabled = false; }
+    }
+    if (b.id === "dock-random") {
+      await indexDock();
+      const choices = new Map();
+      for (const card of document.querySelectorAll("#preset-list li:not([hidden]) .sound-card"))
+        choices.set(cardId(card),card.dataset.auditionUrl);
+      for (const [name] of matching) choices.set("library:"+name,"/library/"+encodeURIComponent(name)+"/audition.wav");
+      if (!choices.size) return toast("No matching sounds.");
+      const [key,url] = [...choices][Math.floor(Math.random()*choices.size)];
+      try {
+        await window.synthlab.playUrl(url,{solo:true});
+        remember(key);
+        toast("Playing " + key.slice(key.indexOf(":")+1));
+      } catch (err) { toast(String(err.message || err),"error"); }
+    }
+  });
   function applyDockFilter() {
     const box = document.getElementById("dock-filter");
     if (!box) return;
+    const list = document.getElementById("preset-list");
+    if (!list) return;
+    const genre = document.getElementById("dock-genre")?.value || "";
+    const q = cleanSearch(box.value.trim()), active = !!q || !!dockType || !!genre || recentOnly;
+    if (active && !discovery) void indexDock();
+    showExpansion(list,genre,q);
+    for (const btn of document.querySelectorAll("[data-dock-type]"))
+      btn.setAttribute("aria-pressed",String(btn.dataset.dockType === dockType));
+    for (const btn of document.querySelectorAll("[data-dock-group]"))
+      btn.setAttribute("aria-pressed",String(btn.dataset.dockGroup === dockGroup));
+    document.getElementById("dock-recent")?.setAttribute("aria-pressed",String(recentOnly));
     regroupDock();
-    const q = box.value.trim().toLowerCase(), active = !!q || !!dockType;
-    for (const card of document.querySelectorAll(".sound-card")) {
+    for (const card of list.querySelectorAll(".sound-card")) {
       const hay = `${card.dataset.name} ${card.dataset.tags || ""} ${card.closest("li")?.dataset.originShelf || ""}`.toLowerCase();
-      const typeOk = !dockType || (dockType === "starred" ? card.classList.contains("starred") : (card.dataset.tone === dockType || hay.includes(dockType)));
-      card.closest("li").hidden = !typeOk || (!!q && !hay.includes(q));
+      if (discovery) {
+        buttonsFor(card);
+        if (card.dataset.source !== "preset") card.classList.toggle("starred",discovery.stars.has(cardId(card)));
+        card.querySelector(".dock-star").setAttribute("aria-pressed",String(card.classList.contains("starred")));
+      }
+      card.closest("li").hidden = !dockMatches(cardId(card),hay,card.dataset.tone,
+        (card.dataset.tags || "").toLowerCase().split(" "),genre,q,card.classList.contains("starred"));
     }
     let any = !active;
     for (const shelf of document.querySelectorAll("#preset-list .dock-shelf")) {
@@ -639,7 +818,7 @@
       const shown = all - shelf.querySelectorAll(".sound-cards > li[hidden]").length, n = shelf.querySelector(".lib-section small");
       const says = active ? `${shown} of ${all}` : String(all);
       if (n && n.textContent !== says) n.textContent = says;
-      shelf.hidden = active && !shown;
+      shelf.hidden = (active && !shown) || shelf.dataset.empty === "true";
       const collapsed = !active && collapsedShelves.has(shelf.dataset.shelf);
       shelf.classList.toggle("is-collapsed", collapsed);
       const btn = shelf.querySelector(".dock-shelf-toggle");
@@ -688,7 +867,7 @@
   document.addEventListener("keydown", (e) => {
     const card = e.target.closest?.("#preset-list .sound-card");
     if (!card || !e.target.classList.contains("load") || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === " ") { e.preventDefault(); return card.querySelector(".sc-play")?.click(); }
+    if (e.key === " ") { e.preventDefault(); return card.querySelector(".sc-play,.dock-hear")?.click(); }
     const list = dockCards(), i = list.indexOf(card);
     const to = list[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: list.length - 1 }[e.key]];
     if (!to) return;

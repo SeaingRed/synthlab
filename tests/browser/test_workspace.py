@@ -891,7 +891,9 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
     page.evaluate(
         """() => {
           const raw = JSON.parse(localStorage.getItem('synthlab.ws'));
-          const t = raw.editor.docks.synths;
+          const key = Object.keys(raw).find(k => /^editor(@[0-9]+)?$/.test(k));
+          const t = raw[key].docks.synths;
+          if (t?.d !== "row") throw Error("Expected saved synth row");
           if (t && t.d === 'row') {
             t.s = t.s.map((_, i) => (i === t.s.length - 1 ? 420 : 1));
           }
@@ -919,6 +921,9 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
             .map((c) => c.getBoundingClientRect());
           return {
             overX: document.documentElement.scrollWidth - innerWidth,
+            excess: [...document.querySelectorAll("body *")].filter(e =>
+              e.getBoundingClientRect().right > innerWidth + 1).slice(0,5)
+              .map(e => e.tagName + "#" + e.id + "." + e.className),
             minCol: Math.min(...cols),
             bassClip: bass ? cards.some((c) => c.right > bass.right + 2) : false,
           };

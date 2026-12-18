@@ -193,6 +193,7 @@ def test_a_card_auditions_lights_and_its_keys_still_post(library, server):
     pick.locator(".lib-play").click()
     with page.expect_response("**/fragment/library/load"):
         pick.locator(".lib-use").click()
+        page.locator('#spk-choice [data-as="whole"]').click()
     page.wait_for_selector('#view[data-view="editor"]')
     assert server.state.patch.name == want
 
@@ -348,12 +349,13 @@ def test_every_theme_keeps_the_library_legible(library, theme, look):
     assert page.evaluate(CONTRAST) == [], (look, theme)
 
 
-# every buffer source the page starts, and whether something stopped it
+# Track audition sources separately from the background audio graph.
 COUNT_SOURCES = """() => {
   const S = (window.__srcs = []), P = AudioBufferSourceNode.prototype;
+  document.addEventListener('audition-start', e => S.push(e.detail.__r));
   const start = P.start, stop = P.stop;
   P.start = function (...a) { const r = { stopped: false };
-    S.push(r); this.addEventListener('ended', () => (r.stopped = true));
+    this.addEventListener('ended', () => (r.stopped = true));
     this.__r = r; return start.apply(this, a); };
   P.stop = function (...a) { if (this.__r) this.__r.stopped = true;
     return stop.apply(this, a); };

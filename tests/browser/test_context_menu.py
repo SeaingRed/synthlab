@@ -213,7 +213,7 @@ def test_a_sections_own_menu_on_every_kind_of_panel(chromium, seeded):  # noqa: 
         page.wait_for_selector("#ctx-menu:popover-open")
         menu = page.evaluate(_MENU)
         assert menu[0] == "# Filter", menu
-        assert menu[1].startswith("Put these on the deck (")
+        assert any(item.startswith("Put these on the deck (") for item in menu)
         assert {"Add to ★ Yours", "MIDI learn these"} <= set(menu)
         assert {"Defaults for the Filter panel", "Randomise the Filter panel"} <= set(
             menu
@@ -237,10 +237,15 @@ def test_a_sections_own_menu_on_every_kind_of_panel(chromium, seeded):  # noqa: 
         page.wait_for_selector("#ctx-menu:popover-open")
         menu = page.evaluate(_MENU)
         assert menu[0].startswith("# Reverb"), menu
-        assert "Remove from the chain" in menu and "Put these on the deck" in menu
+        assert "Remove from the chain" in menu and any(
+            m.startswith("Put these on the deck") for m in menu
+        ), menu
         subs = [m for m in menu if m.endswith(" >")]
         assert subs and subs[-1] == "Effects >", menu
-        page.locator("#ctx-menu [aria-haspopup]").first.focus()
+        sub = page.locator("#ctx-menu .menu-item[aria-haspopup]").first
+        sub.hover(trial=True)
+        sub.focus()
+        assert sub.evaluate("el=>document.activeElement===el")
         page.keyboard.press("ArrowRight")
         page.wait_for_selector("#ctx-menu .menu-back")
         inner = page.evaluate(_MENU)

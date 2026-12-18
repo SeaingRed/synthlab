@@ -1179,7 +1179,7 @@ def _bounce(svc, loop: dict) -> str | Response:
         svc, loop, made
     )  # a loop's audio is at the keys' level, as a take's
     audio = made.audio() * (10 ** (gain / 20) if gain is not None else 1.0)
-    save_clip(s.data_dir, kept, audio, meta=meta)
+    save_clip(s.data_dir, kept, audio, meta=meta, cap=limits.MAX_KEY_TAKE_SECONDS)
     return kept
 
 
@@ -1623,3 +1623,63 @@ def take_sample(request: Request, form: StrForm, svc: Svc) -> Response:
         return got
     say = f"“{got[0]}” is the sampler sound: the note grid plays it."
     return use_clip(request, svc, got[0], say=say, land="perform")
+
+
+@router.post("/loop/board-list")
+def board_list(request: Request, svc: Svc) -> Response:
+    from fastapi.responses import JSONResponse
+
+    fields = ("name", "title", "kind", "star", "tags", "sound", "bars", "bpm", "root", "scale")
+    return JSONResponse([
+        {k: row[k] for k in fields}
+        for row in loops.listing(svc.state.data_dir)
+        if row["kind"] in ("notes", "beat") and row["notes"]
+    ])
+
+
+@router.post("/loop/board-render")
+def board_render(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Freeze a new clip at board tempo without modifying the source pattern."""
+    s = svc.state
+    name = form.get("name", "")
+    if form.get("take"):
+        name = loops.of_take(s.data_dir, clip_safe(form["take"]))
+    loop = loops.load(s.data_dir, name) if name else None
+    bpm = _number(form.get("bpm", ""), *limits.BPM_RANGE)
+    if not loop or loop["kind"] not in ("notes", "beat") or not bpm:
+        return svc.toast("Choose an available note loop or beat.")
+    if form.get("meter") != loop["meter"]:
+        return svc.toast("Match the loop meter before loading it.")
+    if form.get("current") == "1" and loop["kind"] == "notes":
+        loop = dict(loop, sound=None)
+    loop = dict(loop, key=dict(loop["key"], bpm=bpm))
+    clip = _bounce(svc, loop)
+    if isinstance(clip, Response):
+        return clip
+    bars = (loop["beat"] or loop["lane"])["bars"]
+    return HTMLResponse("", headers={"X-Clip-Name": quote(clip), "X-Board-Bars": str(bars)})
+
+
+@router.post("/loop/board-effect")
+def board_effect(request: Request, form: StrForm, svc: Svc) -> Response:
+    from ..board_fx import MODES, transform
+    from ..clips import load_clip
+
+    directory = svc.state.data_dir
+    name = form.get("clip", "")
+    mode = form.get("effect", "")
+    bpm = _number(form.get("bpm", ""), *limits.BPM_RANGE)
+    bars = _number(form.get("bars", ""), 1, 512)
+    if not name or mode not in MODES or not bpm or not bars or not bars.is_integer():
+        return svc.toast("Choose a recorded loop and effect.")
+    loaded = load_clip(directory, name)
+    if not loaded:
+        return svc.toast("The recording is missing.")
+    audio, sr = loaded
+    if not 64 <= len(audio) <= limits.MAX_KEY_TAKE_SECONDS * sr or sr < 8000:
+        return svc.toast("This clip is outside the loop editor limits.")
+    edited = transform(audio, sr, int(bars), mode)
+    kept = free_clip_name(directory, f"{mode} {name}")
+    save_clip(directory, kept, edited, sr=sr, cap=limits.MAX_KEY_TAKE_SECONDS,
+              meta={"source": f"{mode} of {name}", "bpm": bpm, "bars": int(bars)})
+    return HTMLResponse("", headers={"X-Clip-Name": quote(kept), "X-Board-Bars": str(int(bars))})

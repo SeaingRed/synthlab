@@ -1899,10 +1899,12 @@ def test_gen_on_the_loop_by_keyboard_alone(studio, server):
             break
     assert k.focused() == "the other note tools"
     k.press("Enter")  # Tools ▾ opens; its rows are the next stops
-    for _ in range(40):
-        k.press("Tab")
+    page.wait_for_selector("#ptm-notes:popover-open")
+    k.press("ArrowDown")
+    for _ in range(100):
         if page.evaluate("() => document.activeElement.dataset.cmd") == "Write a bass":
             break
+        k.press("ArrowDown")
     assert page.evaluate("() => document.activeElement.dataset.cmd") == "Write a bass"
     # the seed is drawn per press and a bass may be one held note a bar: the
     # row is that the press wrote a part, as one undo step, with no pointer

@@ -38,6 +38,7 @@ def _settled(studio, view: str) -> None:
     page = studio.page
     page.wait_for_selector(f'#view[data-view="{view}"]')
     page.wait_for_function(_IDLE, timeout=4000)
+    page.wait_for_function("() => (" + _LEFT + ")().length === 0", timeout=2000)
     assert page.evaluate(_LEFT) == []
     assert page.evaluate(_HERE) == f"/view/{view}"
 
@@ -117,5 +118,6 @@ def test_calm_motion_keeps_a_plain_swap(studio):
     studio.nav("drums")
     page.wait_for_timeout(300)
     assert page.evaluate("() => window.__pm") == {"vt": False, "arriving": False}
+    page.wait_for_function("() => (" + _LEFT + ")().length === 0", timeout=2000)
     assert page.evaluate(_LEFT) == []
     page.evaluate("() => localStorage.removeItem('synthlab.motion')")

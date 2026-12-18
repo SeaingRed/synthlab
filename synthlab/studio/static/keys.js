@@ -331,6 +331,10 @@
   document.addEventListener("htmx:after:settle", () => {
     if (!document.querySelector(".pkey")) { clearTimeout(warmTimer); warmToken++; }
   });
+  // Stop requesting old layer notes before a replacement can discard the lanes.
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.(".lib-use, #spk-choice, .lib-var")) { clearTimeout(warmTimer); warmToken++; }
+  }, true);
   async function warm(queue) {
     S.ensureCtx();
     const token = ++warmToken;

@@ -50,6 +50,11 @@
     {#- outside #preset-list, so a refresh of the list keeps what is typed -#}
     <input type="search" class="field field-s" id="dock-filter" placeholder="Filter sounds…"
            autocomplete="off" aria-label="filter sounds by name or tag">
+    <div class="dock-discover">
+      <select class="field field-s" id="dock-genre" aria-label="Sound genre"><option value="">All genres</option></select>
+      <button type="button" class="btn btn-s" id="dock-recent" aria-pressed="false" title="Last 24 sounds heard or selected in this browser">Recent</button>
+      <button type="button" class="btn btn-s" id="dock-random" title="Hear a random matching sound without loading it">Shuffle ▶</button>
+    </div>
     <div class="dock-tools">
       <div class="dock-chips" id="dock-chips" role="group" aria-label="Filter sounds by type">
         {% for val, lbl in [("", "All"), ("starred", "★"), ("bass", "Bass"), ("lead", "Lead"), ("pad", "Pad"), ("keys", "Keys"), ("pluck", "Pluck"), ("fx", "FX")] %}
@@ -98,6 +103,50 @@
     </div>
   </div>
   {#- load any sound into A/B slot A or B for morphing (outside #sound-bar) -#}
+  <div id="model-panel" class="pop menu" popover aria-label="Instrument models">
+    <form hx-post="/fragment/model" hx-target="body" hx-swap="innerMorph" class="ab-load-form">
+      <strong>Make a playable instrument</strong>
+      <label>Source <select class="field field-s" name="model">
+        {% for m in ['additive','modal','waveguide','feedback','vowels','swarm'] %}
+        <option value="{{ m }}">{{ m | title }}</option>
+        {% endfor %}
+      </select></label>
+      <label>Playback <select class="field field-s" name="engine">
+        {% for e in ['sampler','granular','spectral'] %}
+        <option value="{{ e }}">{{ e | title }}</option>
+        {% endfor %}
+      </select></label>
+      <label>Colour <input type="range" name="colour" min="0" max="100" value="65"></label>
+      <label>Motion / decay <input type="range" name="motion" min="0" max="100" value="55"></label>
+      <label>Seed <input class="field field-s" type="number" name="seed" min="0" max="999999" value="1"></label>
+      <small>Renders four seconds and replaces the edited sound. Ctrl+Z restores it.</small>
+      <button type="submit" class="btn btn-primary" popovertarget="model-panel" popovertargetaction="hide">Build instrument</button>
+    </form>
+  </div>
+  <div id="dna-panel" class="pop menu" popover aria-label="Sound DNA">
+    <form hx-post="/fragment/dna" hx-target="body" hx-swap="innerMorph" class="ab-load-form">
+      <strong>Sound DNA</strong>
+      <label>Borrow settings from
+        <select name="donor" class="field field-s">
+          <option value="">Current sound only</option>
+          {% for grp, items in sound_menu or [] %}
+          <optgroup label="{{ grp }}">
+            {% for src, name, _lay, _star in items %}
+            <option value="{{ src }}:{{ name }}">{{ name }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </label>
+      <small>Only checked groups change. Use zero Madness for an exact transfer.</small>
+      {% for key, label in [('tone','Filter and drive'),('motion','Modulation'),('body','Sub and noise'),('shape','Volume envelope'),('pitch','Tuning and glide')] %}
+      <label><input type="checkbox" name="{{ key }}" value="1" {% if loop.index <= 2 %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+      <label>Madness % <input class="field field-s" type="number" name="madness" value="35" min="0" max="100"></label>
+      <label>Seed <input class="field field-s" type="number" name="seed" value="1"></label>
+      <button type="submit" class="btn btn-primary" popovertarget="dna-panel" popovertargetaction="hide">Apply variation</button>
+    </form>
+  </div>
   <div id="ab-load-pop" class="pop menu" popover aria-label="Load sound into A/B slot">
     <form hx-post="/fragment/ab/load" hx-target="body" hx-swap="innerMorph" class="ab-load-form">
       <label class="caps">Morph target

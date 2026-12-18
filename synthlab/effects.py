@@ -121,6 +121,19 @@ def _drive(x, amount=2.0, mix=1.0, mode="soft"):
     return x * (1 - mix) + wet * mix
 
 
+def _mix_owned(dry, wet, mix):
+    """Reuse a private wet buffer, retaining NumPy promotion for other cases."""
+    if (
+        wet.flags.owndata
+        and dry.dtype == wet.dtype == np.float64
+        and type(mix) in (float, int)
+    ):
+        wet *= mix
+        np.add(dry * (1 - mix), wet, out=wet)
+        return wet
+    return dry * (1 - mix) + wet * mix
+
+
 def _clip(x, drive=6.0, ceiling=-1.0, soft=0.3, mix=1.0):
     """A clipper: `drive` dB of gain, then nothing past `ceiling` dB. With
     `soft` = 0 it is a hard clip at the ceiling; above 0 the last `soft`
@@ -144,7 +157,7 @@ def _clip(x, drive=6.0, ceiling=-1.0, soft=0.3, mix=1.0):
         if bent.any():
             v = u[bent]
             wet[bent] = np.copysign(t + room * np.tanh((np.abs(v) - t) / room), v)
-    return x * (1 - mix) + wet * mix
+    return _mix_owned(x, wet, mix)
 
 
 def _bitcrush(x, bits=8, downsample=4):
@@ -545,7 +558,7 @@ def _delay(
             biquad(wet[:, 1], "lowpass", damping, 0.707, sr),
         ]
     )
-    out = st * (1 - mix) + wet * mix
+    out = _mix_owned(st, wet, mix)
     return out if is_stereo(x) else out.mean(axis=1)
 
 
@@ -691,7 +704,7 @@ def _reverb(x, decay=2.0, mix=0.25, size=0.8, damping=0.35, predelay=0.02, sr=SR
     nfft = sp_fft.next_fast_len(n + len(_room(*room)) - 1, True)
     spec = sp_fft.rfft(st, nfft, axis=0) * _room_spectrum(room, nfft)
     wet = sp_fft.irfft(spec, nfft, axis=0)[:n]
-    out = st * (1 - mix) + wet * mix
+    out = _mix_owned(st, wet, mix)
     return out if is_stereo(x) else out.mean(axis=1)
 
 
@@ -3765,7 +3778,7 @@ def _reverse(x, time=0.5, feedback=0.3, mix=0.5, sr=SR):
         wet[i:j] = ga[i:j, None] * line[sa[i:j]] + gb[i:j, None] * line[sb[i:j]]
         if fb > 0:
             line[i:j] = st[i:j] + fb * wet[i:j]
-    out = st * (1 - mix) + wet * mix
+    out = _mix_owned(st, wet, mix)
     return out.reshape(a.shape)
 
 
@@ -3973,7 +3986,7 @@ def _hall(
             ((o[1] + o[3]) + (o[5] + o[7])) * q,
         ]
     )
-    out = st * (1 - mix) + wet * mix
+    out = _mix_owned(st, wet, mix)
     return out.mean(axis=1) if a.ndim == 1 else out.reshape(a.shape)
 
 

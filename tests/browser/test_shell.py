@@ -221,7 +221,7 @@ def test_a_title_becomes_a_tooltip_and_is_handed_back(studio):
     page.keyboard.press("Escape")
     # keyboard focus shows it at once: the tooltip of whatever Tab landed on,
     # and the control keeps its title while it has the focus
-    page.focus("#keys-help")
+    page.focus("#diag-btn")
     page.keyboard.press("Tab")
     page.wait_for_function(
         "() => document.getElementById('tip').matches(':popover-open')"

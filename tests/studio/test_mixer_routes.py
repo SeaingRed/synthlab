@@ -433,3 +433,32 @@ def test_the_stems_sum_to_the_mix_with_a_pan_and_a_return(client):
     assert np.max(np.abs(total - mix)) < STEM_ATOL
     # and the export is the plan, as ever
     assert np.max(np.abs(mix)) > 0.1
+
+
+def test_preview_preserves_song_and_undo(client):
+    post(client, "/song/track/t1/mix", {"role": "bass"}, MIX)
+    strip(client, "td", {"gain": "0.3"})
+    before = json.dumps(song(client))
+    depth = undo_depth(client)
+    r = post(client, "/song/mix", {"op": "preview-balance"}, MIX)
+    assert "Bass" in r.text
+    assert json.dumps(song(client)) == before and undo_depth(client) == depth
+
+
+def test_frequency_check_does_not_change_song(client):
+    before = json.dumps(song(client))
+    r = post(client, "/song/mix/overlap", {}, MIX)
+    assert "Pre-master stems" in r.text
+    assert json.dumps(song(client)) == before
+
+
+def test_full_backup(client):
+    from synthlab.studio import projectzip, versions
+
+    state = client.app.state.studio
+    key = versions.backup(state)
+    assert versions.backup(state) == key
+    assert len(versions.backups(state.data_dir)) == 1
+    r = client.get("/song/backup/" + key)
+    assert r.status_code == 200
+    assert projectzip.read(r.content)

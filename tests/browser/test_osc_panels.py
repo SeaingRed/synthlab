@@ -190,7 +190,7 @@ def test_the_chain_browser_searches_regroups_and_adds(studio, server):
         lambda: pop.evaluate("p => p.matches(':popover-open')"),
         "the browser opens",
     )
-    assert page.evaluate(
+    page.wait_for_function(
         "() => document.activeElement.matches('#fx-chains-layer .fxc-q')"
     )
     rows = pop.locator(".fxc-row:not([hidden])")

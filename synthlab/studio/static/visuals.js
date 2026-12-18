@@ -205,10 +205,10 @@
   }
 
   // ---- shared strokes ----------------------------------------------------------
-  function trace(g, f, x0, w, y0, h, gain = 1) { // the wave across a box
+  function trace(g, f, x0, w, y0, h, gain = 1, stride = 2) { // the wave across a box
     const n = f.wave.length;
     g.beginPath();
-    for (let i = 0; i < n; i += 2) {
+    for (let i = 0; i < n; i += stride) {
       const x = x0 + (i / (n - 1)) * w, y = y0 + h / 2 + ((f.wave[i] - 128) / 128) * (h / 2) * gain;
       i ? g.lineTo(x, y) : g.moveTo(x, y);
     }
@@ -273,7 +273,7 @@
   add({ id: "phosphor", name: "Phosphor", kind: "scope", draw(g, f) {
     const t = trail(f, 0.11);
     g.clearRect(0, 0, f.w, f.h); graticule(g, f);
-    if (f.isLive) { trace(t, f, 0, f.w, 0, f.h, 1.1); glowLine(t, f, 5, 1.3); g.drawImage(t.canvas, 0, 0); return; }
+    if (f.isLive) { trace(t, f, 0, f.w, 0, f.h, 1.1, Math.max(2, Math.ceil(f.wave.length / f.w))); glowLine(t, f, 5, 1.3); g.drawImage(t.canvas, 0, 0); return; }
     g.fillStyle = rgba(f.c.signal, 0.45);
     if (!f.peaks) return g.fillRect(0, f.h / 2, f.w, Math.max(1, f.dpr));
     const W = f.peaks.length / 2;

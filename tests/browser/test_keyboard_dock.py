@@ -475,7 +475,7 @@ def test_the_phrase_play_names_the_phrase_it_plays(studio):
         ".includes('riff · 1 bar + the beat')"
     )
     assert "riff" in page.get_attribute("#play", "aria-label")
-    assert "riff" in page.inner_text("#now-playing .np-label")  # Space plays …
+    assert "Space records looper slot A" in page.inner_text("#now-playing .np-label")
 
 
 _FIRST_SCREEN = """() => {

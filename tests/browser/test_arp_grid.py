@@ -72,11 +72,12 @@ def test_the_arp_is_edited_through_its_notes_on_the_roll(studio):
     one.click()
     _until(page, lambda: _steps(studio.server)[1]["on"] is False, "the rest")
     studio.settle()
-    page.click('.arp-step[data-i="1"] .arp-on')
+    with page.expect_event("response", predicate=lambda r: r.request.method == "POST"):
+        page.click('.arp-step[data-i="1"] .arp-on')
     _until(page, lambda: _steps(studio.server)[1]["on"] is True, "on again")
     # a bar dragged to its foot: the step's velocity near 0
     studio.settle()
-    page.locator('.arp-step[data-i="2"] .arp-bar').scroll_into_view_if_needed()
+    page.locator('.arp-step[data-i="2"] .arp-bar').hover(trial=True)
     bar = page.locator('.arp-step[data-i="2"] .arp-bar').bounding_box()
     page.mouse.move(bar["x"] + bar["width"] / 2, bar["y"] + 4)
     page.mouse.down()

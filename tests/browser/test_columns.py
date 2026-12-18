@@ -23,8 +23,8 @@ from __future__ import annotations
 from .test_letters import FOCUS, HOOK, LIT, PREVENTED, QWERTY
 
 
-def _open(studio, layout: str = "columns"):
-    page = studio.open("editor")
+def _open(studio, layout: str = "columns", view="editor"):
+    page = studio.open(view)
     studio.settle()
     page.click(".kbd-rows-btn")  # the rows' panel: its layout
     page.click(f'#kbd-layout [data-layout="{layout}"]')
@@ -263,7 +263,7 @@ def test_no_key_up_order_or_layout_switch_leaves_a_note_sounding(studio):
 
 def test_space_shift_and_the_browsers_own_keys(studio):
     studio.page.add_init_script(PREVENTED)
-    page = _open(studio)
+    page = _open(studio, view="perform")
     page.keyboard.press("Space")  # the page's ▶
     page.wait_for_function("() => window.synthlab.isPlaying()", timeout=20_000)
     page.keyboard.press("Space")

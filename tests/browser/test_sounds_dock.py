@@ -44,11 +44,14 @@ def test_save_opens_under_its_button_and_lights_the_saved_row(studio, server):
     studio.settle()
     page.click(".sb-save")
     page.wait_for_selector("#save-dialog:popover-open")
+    page.locator("#save-dialog").evaluate(
+        "el => Promise.allSettled(el.getAnimations().map(a => a.finished))"
+    )
     btn, pop = _box(page, ".sb-save"), _box(page, "#save-dialog")
     # under it (flipped to its left edge when the window's right is short)
     assert pop["x"] < btn["x"] + btn["width"] and pop["x"] + pop["width"] > btn["x"]
     # (a subpixel either way: batched runs land it 0.5 px into the button)
-    assert -1 <= pop["y"] - (btn["y"] + btn["height"]) < 40
+    assert -1 <= pop["y"] - (btn["y"] + btn["height"]) < 40, (btn, pop)
     # the whole sound by default, as the Recipes are
     assert page.is_checked("#save-dialog input[name=include_layers]")
     page.fill("#save-dialog input[name=name]", "Round Two")
@@ -100,3 +103,37 @@ def test_the_scope_keeps_its_width_when_the_voice_count_moves(studio):
         " 'the phrase · a long sound name · riff · 2 bars'; }"
     )
     assert page.evaluate(widths) == before
+
+
+def test_genre_discovery(studio, server):
+    page = studio.open("editor")
+    studio.settle()
+    page.set_default_timeout(5000)
+    page.wait_for_selector("#dock-genre option[value=ambient]",state="attached")
+    assert page.locator("li[data-expansion]").count() == 30
+    page.click("#dock-next")
+    assert page.locator("li[data-expansion]").count() == 60
+    page.select_option("#dock-genre","ambient")
+    page.click("[data-dock-type=pad]")
+    card = page.locator("li[data-expansion] .sound-card").first
+    name = card.get_attribute("data-name")
+    assert name.startswith("Ambient") and name.endswith("Pad")
+    page.fill("#dock-filter",name)
+    assert page.locator("li[data-expansion]").count() == 1
+    with page.expect_response("**/audition.wav*") as preview:
+        card.locator(".dock-hear").click()
+    assert preview.value.ok
+    page.click("#dock-random")
+    with page.expect_response("**/fragment/sound/star"):
+        card.locator(".dock-star").click()
+    page.wait_for_selector('li[data-expansion] .dock-star[aria-pressed=true]')
+    page.reload()
+    studio.settle()
+    page.click("[data-dock-type=starred]")
+    page.click("#dock-recent")
+    page.wait_for_selector('li[data-expansion] .dock-star[aria-pressed=true]')
+    assert card.get_attribute("data-name") == name
+    with page.expect_response("**/fragment/library/load"):
+        card.locator(".load").click()
+    studio.settle()
+    assert server.state.patch.name == name

@@ -312,8 +312,9 @@
     soon(() => { due = false; const f = face(!full); full = false; for (const d of decks) d.show(f); });
   }
   // a value: this frame; a click, a change or a swap: this frame and again a beat later (what it started may land late)
+  let trailing;
   for (const type of ["input", "change", "click", "htmx:after:settle", "loop-switched"]) {
-    document.addEventListener?.(type, () => { refresh(type !== "input"); if (type !== "input") setTimeout(refresh, 120); });
+    document.addEventListener?.(type, () => { refresh(type !== "input"); if (type !== "input") { clearTimeout(trailing); trailing = setTimeout(refresh, 120); } });
   }
   let wasOn = false; // the meters, a transport started elsewhere, and the frame after it stopped
   setInterval(() => { const on = ON.Play(); if (st.view === "meter" || on || on !== wasOn) refresh(); wasOn = on; }, 100);

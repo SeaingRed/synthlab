@@ -394,10 +394,21 @@ _BY_NAME = {e["name"]: e for e in LIBRARY}
 _WAS = {e["was"]: e for e in LIBRARY if e.get("was")}
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def genre_bank():
+    path = LIBRARY_PATH.with_name("genres.json")
+    if not path.exists():
+        return {}
+    return {e["name"]: e for e in json.loads(path.read_text(encoding="utf8"))}
+
+
 def get_library(name: str) -> Patch | None:
     """The sound by its name, or by the name it had before (its `was`):
     found either way, it loads under its name now."""
-    e = _BY_NAME.get(name) or _WAS.get(name)
+    e = _BY_NAME.get(name) or _WAS.get(name) or genre_bank().get(name)
     return Patch.from_dict(e["patch"]) if e else None
 
 

@@ -1,0 +1,51 @@
+<h2>Song versions</h2>
+<p>Versions share library audio. Save a new name to branch. Master effects stay live.</p>
+<form hx-post="/song/versions" hx-target="#version-body" hx-swap="innerHTML">
+<input type="hidden" name="mode" value="save">
+<input required maxlength="64" name="name" placeholder="Version name" aria-label="Version name">
+<button class="btn">Save version</button>
+</form>
+<p role="status">{{ message }}</p>
+{% if names %}
+<form hx-post="/song/versions" hx-swap="none">
+<select aria-label="Saved version" name="name">{% for name in names %}<option>{{ name }}</option>{% endfor %}</select>
+<button class="btn" type="button" hx-post="/song/mix/compare" hx-include="closest form" hx-target="#compare-result" hx-swap="innerHTML" hx-disable="this">Compare mixes</button>
+<div id="compare-result" role="status"></div>
+<button class="btn" name="mode" value="mix">Recall mix</button>
+<button class="btn" name="mode" value="song">Restore arrangement</button>
+{% if tracks %}
+<p>One track, keeping its current sends</p>
+<select aria-label="Recall track" name="track">{% for t in tracks %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+<button class="btn" name="mode" value="strip">Recall track</button>
+<button class="btn" name="mode" value="instrument">Restore patch or kit</button>
+{% endif %}
+</form>
+<p>Use song undo to reverse a recall.</p>
+<button class="btn" hx-post="/song/versions/patterns" hx-include="#version-body select[name=name]" hx-target="#saved-patterns" hx-swap="innerHTML">Browse saved patterns</button>
+<div id="saved-patterns"></div>
+<p>Restoring a patch or kit leaves track effects and levels unchanged.</p>
+{% endif %}
+<h2>Performance</h2>
+<p id="version-load">Live audio · waiting for a reading</p>
+<p>Stem cache · {{ mb }} MiB · {{ hits }} hits · {{ evictions }} evictions</p>
+<p>{{ renders.count }} renders · last {{ renders.last_ms }} ms · max {{ renders.max_ms }} ms</p>
+<button class="btn" hx-get="/song/versions" hx-target="#version-body" hx-swap="innerHTML">Refresh readings</button>
+<h2>Mix guidance</h2>
+<p id="live-advice">Play the song to check stereo correlation and peak headroom.</p>
+<button class="btn" hx-post="/song/mix" hx-vals='{"op":"preview-balance"}' hx-target="#balance-preview" hx-swap="innerHTML">Preview balance</button>
+<div id="balance-preview" role="status"></div>
+<button class="btn" hx-post="/song/mix/overlap" hx-disable="this" hx-target="#band-report" hx-swap="innerHTML">Check frequency overlap</button>
+
+<div id="band-report" role="status"></div>
+<details><summary>Combine two takes</summary>
+<p>Use aligned recordings. Replace a phrase in the base with the same interval from another clip. Both originals stay in Clips.</p>
+<form hx-post="/song/versions" hx-target="#version-body" hx-swap="innerHTML">
+<input type="hidden" name="mode" value="comp">
+{% for k, label in [('base','Base'),('donor','Replacement')] %}
+<label>{{ label }} <select name="{{ k }}" required><option value="">Choose clip</option>{% for clip in clips %}<option>{{ clip.name }}</option>{% endfor %}</select></label>
+{% endfor %}
+<label>Start (s) <input required type="number" name="start" min="0" step=".001" value="0"></label>
+<label>End (s) <input required type="number" name="end" min="0" step=".001"></label>
+<button class="btn">Create new clip</button>
+</form></details>
+{% include "fragments/branch_tools.html" %}

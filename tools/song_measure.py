@@ -197,6 +197,22 @@ def child(args) -> dict:
         out["peak"] = round(float(max(audio.max(), -audio.min())), 4)
         out["report"] = report
         out["peak_mb"] = round(peak_rss_mb())
+        if args.edits:
+            from copy import deepcopy
+
+            del audio, wav
+            timings = {}
+            edits = (("warm", None), ("left", -0.32), ("right", 0.32), ("undo", None))
+            for label, pan in edits:
+                trial = deepcopy(song)
+                if pan is not None:
+                    track = next(t for t in trial["tracks"] if t["kind"] == "synth")
+                    track["pan"] = pan
+                start = time.perf_counter()
+                svc.song_plan(trial, master)
+                timings[label] = round(1000 * (time.perf_counter() - start), 1)
+            out["edits_ms"] = timings
+            out["edited_mb"] = round(peak_rss_mb())
     return out
 
 
@@ -216,12 +232,14 @@ def main() -> None:
     ap.add_argument("--synths", type=int, default=8)
     ap.add_argument("--loudness", default="peak", choices=("peak", "streaming", "club"))
     ap.add_argument("--report", action="store_true", help="measure the peak export too")
+    ap.add_argument("--edits", action="store_true", help="time warm pan edits and undo")
     ap.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.child:
         print(json.dumps(child(args)))
         return
     common = ["--seed", str(args.seed), "--loudness", args.loudness]
+    common += ["--edits"] if args.edits else []
     common += ["--report"] if args.report else []
     if args.worst:
         runs = [
@@ -246,6 +264,8 @@ def main() -> None:
             f"  export [{args.loudness}] {r['export_s']} s, {r['wav_mb']} MB WAV, "
             f"peak {r['peak']} · peak RSS {r['peak_mb']} MB (idle {r['idle_mb']})"
         )
+        if args.edits:
+            print("  plan times (ms)", r["edits_ms"], "peak MB", r["edited_mb"])
         if r["report"]:
             print(f"  measures {r['report']}")
 

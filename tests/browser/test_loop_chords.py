@@ -141,7 +141,9 @@ def test_the_keys_can_follow_the_chord_under_the_playhead(studio, server):
         page.wait_for_timeout(250)
     # (a sample before the loop's downbeat is heard — ▶ can cue it twice,
     # moving its start — is the chords in key: nothing is under the playhead)
-    heard = {n for n, t in seen if t > 0}
+    # A retrigger replaces the time origin. Compare only the final playback.
+    restart = max([0] + [i for i in range(1, len(seen)) if seen[i][1] < seen[i - 1][1]])
+    heard = {n for n, t in seen[restart:] if t > 0}
     assert heard <= set(names) and len(heard) >= 2, (seen, names)
     assert page.locator("#chord-bar .chord-pad.now").count() == 1
     page.click("#chords-follow")

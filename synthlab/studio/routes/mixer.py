@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from fastapi import Request, Response
 
-from .. import irs, mixer
+from .. import clips, irs, mixer, takecomp
 from ..render import RenderError
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
 from .song import _commit
@@ -151,7 +151,7 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
             }
 
         return _commit(svc, remove, label="remove a return", then=tell)
-    if op != "balance":
+    if op not in ("balance", "preview-balance"):
         return svc.toast("No such mix action.")
     st = svc.state
     live = st.song
@@ -175,6 +175,23 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
                 return svc.toast(
                     "The song changed while it was measured: press Balance again."
                 )
+            if op == "preview-balance":
+                from html import escape
+
+                from fastapi.responses import HTMLResponse
+
+                moves = mixer.balance(song, levels)
+                if not moves:
+                    return HTMLResponse("No level changes suggested.")
+                rows = "".join(
+                    f"<li>{escape(name)} · {a:.0%} → {b:.0%}</li>"
+                    for name, a, b in moves
+                )
+                return HTMLResponse(
+                    f"<p>Suggested levels for the loudest section</p><ul>{rows}</ul>"
+                    "<p>Use Balance on the mixer to apply. "
+                    "Undo restores the previous levels.</p>"
+                )
             moved: list = []
 
             def change(now: dict) -> None:
@@ -195,3 +212,220 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
             return _commit(svc, change, label="balance the mix", then=tell)
 
     return OutsideLock(run)
+
+
+def _versions(svc, message=""):
+    from fastapi.responses import HTMLResponse
+
+    from .. import versions
+
+    cache = svc.stems.stats()
+    total = cache["hits"] + cache["misses"]
+    return HTMLResponse(
+        svc.templates.get_template("fragments/versions.html").render(
+            clips=clips.list_clips(svc.state.data_dir),
+            sections=svc.state.song["sections"],
+            backups=versions.backups(svc.state.data_dir),
+            names=list(reversed(versions.library(svc.state.data_dir))),
+            tracks=svc.state.song["tracks"],
+            message=message,
+            mb=round(cache.get("bytes", 0) / 2**20),
+            hits=f"{cache['hits'] / total:.0%}" if total else "—",
+            evictions=cache["evictions"],
+            renders=svc.perf.snapshot()["renders"],
+        )
+    )
+
+
+@router.get("/song/versions")
+def version_list(svc: Svc) -> Response:
+    from ..song_model import SongError
+
+    try:
+        return _versions(svc)
+    except (SongError, OSError):
+        return svc.toast("Could not read song versions.")
+
+
+@router.post("/song/versions")
+def version_edit(form: StrForm, svc: Svc) -> Response:
+    from .. import versions
+    from ..song_model import SongError
+
+    mode = form.get("mode")
+    name = form.get("name", "")
+    try:
+        if mode == "backup":
+            try:
+                key = versions.backup(svc.state)
+            except ValueError as exc:
+                return svc.toast(str(exc))
+            return _versions(svc, "Project backup ready · " + key[:8])
+        if mode == "section":
+            import secrets
+
+            try:
+                seed = int(form.get("seed") or secrets.randbelow(2**31))
+                if not 0 <= seed < 2**31:
+                    raise ValueError
+            except ValueError:
+                return svc.toast("Use a seed from 0 to 2147483647.")
+            return _commit(
+                svc,
+                lambda song: versions.regenerate(song, form.get("section"), seed),
+                label="regenerate section",
+                then=lambda: {
+                    "studio-toast": {"message": f"Regenerated section · seed {seed}"}
+                },
+            )
+        if mode == "comp":
+            new = takecomp.combine(svc.state.data_dir, form)
+            return _versions(svc, "Created " + new + " in Clips")
+        if mode == "save":
+            versions.save(svc.state.data_dir, name, svc.state.song)
+            return _versions(svc, "Saved " + name)
+        saved = versions.library(svc.state.data_dir).get(name)
+        if saved is None:
+            return svc.toast("Choose an existing version.")
+        if mode == "pattern":
+            from ..song_model import add_pattern
+
+            p = saved.get("patterns", {}).get(form.get("pattern"))
+            if not p:
+                return svc.toast("Choose a saved pattern.")
+            return _commit(
+                svc,
+                lambda song: add_pattern(song, p["kind"], p["name"], p),
+                label="copy saved pattern",
+            )
+        return _commit(
+            svc,
+            lambda song: versions.recall(song, saved, mode, form.get("track")),
+            label="recall " + name,
+        )
+    except SongError as exc:
+        return svc.toast(str(exc))
+    except OSError:
+        return svc.toast("Could not access the version library.")
+
+
+@router.post("/song/mix/overlap")
+@render_outside_lock
+def overlap(svc: Svc) -> Response | OutsideLock:
+    from fastapi.responses import HTMLResponse
+
+    from .. import mixguide, song_play
+
+    song, master = svc.song_snapshot()
+    if not song["sections"]:
+        return svc.toast("Add a song section before measuring.")
+    tracks = [t["name"] for t in song["tracks"] if song_play._sounds(song, t)]
+    if len(tracks) < 2:
+        return svc.toast("Enable two tracks to compare them.")
+    live = svc.state.song
+
+    def run():
+        rows = []
+        try:
+            for _, audio in svc.iter_song_stems(song, master):
+                rows.append((tracks[len(rows)], mixguide.measure(audio)))
+                del audio
+        except RenderError as err:
+            return svc.toast(str(err))
+        if live is not svc.state.song:
+            return svc.toast("The song changed. Measure again.")
+        return HTMLResponse(
+            svc.templates.get_template("fragments/overlap.html").render(
+                rows=mixguide.overlaps(rows)
+            )
+        )
+
+    return OutsideLock(run)
+
+
+@router.post("/song/mix/compare")
+@render_outside_lock
+def compare_mix(form: StrForm, svc: Svc) -> Response | OutsideLock:
+    from copy import deepcopy
+    from hashlib import sha256
+    from html import escape
+
+    from fastapi.responses import HTMLResponse
+
+    from .. import mixguide, versions
+    from ..song_model import SongError
+
+    current, master = svc.song_snapshot()
+    if not current["sections"]:
+        return svc.toast("Add an opening section first.")
+    alternate = deepcopy(current)
+    name = form.get("name", "")
+    try:
+        saved = versions.library(svc.state.data_dir).get(name)
+        if saved is None:
+            return svc.toast("Choose a saved version.")
+        versions.recall(alternate, saved, "mix")
+    except (OSError, SongError) as exc:
+        return svc.toast(str(exc))
+
+    def run():
+        try:
+            wav = mixguide.compare(svc, current, alternate, master)
+        except (RenderError, SongError) as exc:
+            return svc.toast(str(exc))
+        key = sha256(wav).hexdigest()
+        svc.mix_previews.put(key, wav)
+        return HTMLResponse(
+            f"<p>Opening · current mix then {escape(name)} · matched LUFS</p>"
+            f'<audio controls src="/song/mix/compare/{key}.wav"></audio>'
+        )
+
+    return OutsideLock(run)
+
+
+@router.get("/song/mix/compare/{key}.wav")
+def mix_preview(key: str, svc: Svc) -> Response:
+    wav = svc.mix_previews.get(key)
+    if wav is None:
+        return Response(status_code=404)
+    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/song/versions/patterns")
+def saved_patterns(form: StrForm, svc: Svc) -> Response:
+    from fastapi.responses import HTMLResponse
+
+    from .. import versions
+
+    name = form.get("name", "")
+    try:
+        saved = versions.library(svc.state.data_dir).get(name, {})
+    except (OSError, ValueError):
+        return svc.toast("Cannot read the version library.")
+    return HTMLResponse(
+        svc.templates.get_template("fragments/recover_patterns.html").render(
+            name=name, patterns=saved.get("patterns")
+        )
+    )
+
+
+@router.get("/song/backup/{key}")
+def download_backup(key: str, svc: Svc) -> Response:
+    import re
+    from hashlib import sha256
+
+    if not re.fullmatch("[0-9a-f]{64}", key):
+        return Response(status_code=404)
+    try:
+        data = (svc.state.data_dir / "project_backups" / (key + ".zip")).read_bytes()
+    except OSError:
+        return Response(status_code=404)
+    if sha256(data).hexdigest() != key:
+        return Response("Backup checksum mismatch", status_code=409)
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename=synthlab-{key[:12]}.zip"
+        },
+    )

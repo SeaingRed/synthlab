@@ -1,0 +1,8 @@
+{% if patterns %}
+<form hx-post="/song/versions" hx-swap="none">
+<input type="hidden" name="mode" value="pattern">
+<input type="hidden" name="name" value="{{ name }}">
+<label>From {{ name }} <select name="pattern">{% for pid,p in patterns.items() %}<option value="{{ pid }}">{{ p.name }} · {{ p.kind }}</option>{% endfor %}</select></label>
+<button class="btn">Copy to pattern pool</button>
+</form>
+{% else %}<p>This version has no patterns.</p>{% endif %}

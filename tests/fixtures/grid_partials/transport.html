@@ -1,7 +1,7 @@
 <form id="transport" class="transport module" data-module="perform.notes" data-ctx="Piano roll"
       hx-post="/fragment/arrangement" hx-trigger="input delay:150ms, submit" hx-sync="this:queue last"
       hx-include="#patch, #transport" hx-swap="none"
-      >
+      ><i class="module-glow" aria-hidden="true"></i>
   <div class="transport-controls">
     <div class="ed-head" role="group" aria-label="what the editor shows" data-lane="0" data-bars="2">
       <span class="caps ed-cap">editing</span>
@@ -126,7 +126,12 @@
         <option value="pattern" >▦ pattern</option>
       </select></label><button type="button" class="btn btn-s btn-icon" popovertarget="arp-pat" aria-label="edit the arp pattern"
               data-cmd="Grid arp: edit the arp pattern" data-cmd-group="Pattern"
-              title="The arp pattern (▦): steps with on, velocity, transpose, gate, chance and repeats, its rate, direction, octaves, retrigger and 12 slots — the grid arp plays it in its “▦ pattern” mode, the keys arp in its ▦ mode">▦</button>
+              title="The arp pattern (▦): steps with on, velocity, transpose, gate, chance and repeats, its rate, direction, octaves, retrigger and 12 slots — the grid arp plays it in its “▦ pattern” mode, the keys arp in its ▦ mode">▦</button><div class="seg arp-edit" role="group" aria-label="what the roll edits">
+        <button type="button" data-arp-edit="chord" aria-pressed="true" data-cmd="Roll edits: the chord" data-cmd-group="Pattern"
+                title="Chord: draw the notes the arp walks (the grid as always)">chord</button>
+        <button type="button" data-arp-edit="arp" aria-pressed="false" data-cmd="Roll edits: the arp" data-cmd-group="Pattern"
+                title="Arp: the arp's notes over the chord are the handles — drag one up or down to move its step in key, drag its end for its gate, click to rest it; the bars under the roll set each step (turns the grid arp to ▦ pattern)">arp</button>
+      </div>
       <label>oct <select class="field field-s" name="arp_octaves">
         
         <option selected>1</option>
@@ -364,6 +369,9 @@
                     title="Busier: chord tones on the silent offbeats" aria-label="busier notes" data-cmd="Busier notes" data-cmd-group="Pattern">busier</button>
             <button type="button" class="btn btn-s pt wide" hx-post="/fragment/gen" hx-vals='{"lane": "notes", "kind": "sparser"}' hx-swap="none"
                     title="Sparser: the weakest notes out — off the beat and off the chord first" aria-label="sparser notes" data-cmd="Sparser notes" data-cmd-group="Pattern">sparser</button>
+            <button type="button" class="btn btn-s pt wide" hx-post="/fragment/pattern/notes/breed" hx-target="#note-breed-list" hx-swap="innerHTML" popovertarget="note-breed-pop"
+                    title="Generate 6 variations of these notes to pick from" aria-label="breed note variations" data-cmd="Breed note variations" data-cmd-group="Pattern">Breed…</button>
+            <div popover id="note-breed-pop" class="pop menu" aria-label="Bred note variations"><div id="note-breed-list"></div></div>
           </div>
           <div class="ptm-row" role="group" aria-label="clipboard">
             <span class="caps ptm-cap">clipboard</span>
@@ -586,10 +594,71 @@
       
     </div>
     <div class="velrow chancerow" data-lane="p" role="group" aria-label="chance row" title="Chance: the odds that the notes starting on a step play. Each pass of the loop rolls afresh; a re-render, the Song and the MIDI file play the same rolls. 100 % always plays">
-      <button type="button" class="rowlabel lane-flip" data-roll-lane="" tabindex="-1" aria-label="show the velocity lane" title="chance — press (or PageUp in the lane) for the velocities">chance</button>
+      <button type="button" class="rowlabel lane-flip" data-roll-lane="lock" tabindex="-1" aria-label="show the lock lane" title="chance — press (or PageDown in the lane) for the lock lane">chance</button>
       <div class="vel-lane" data-step="0" role="slider" tabindex="-1" aria-label="chance step 1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.0" value="1"></div><div class="vel-lane idle" data-step="1" role="slider" tabindex="-1" aria-label="chance step 2" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.1" value="1"></div><div class="vel-lane idle" data-step="2" role="slider" tabindex="-1" aria-label="chance step 3" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.2" value="1"></div><div class="vel-lane" data-step="3" role="slider" tabindex="-1" aria-label="chance step 4" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.3" value="1"></div><div class="vel-lane idle" data-step="4" role="slider" tabindex="-1" aria-label="chance step 5" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.4" value="1"></div><div class="vel-lane idle" data-step="5" role="slider" tabindex="-1" aria-label="chance step 6" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.5" value="1"></div><div class="vel-lane idle" data-step="6" role="slider" tabindex="-1" aria-label="chance step 7" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.6" value="1"></div><div class="vel-lane idle" data-step="7" role="slider" tabindex="-1" aria-label="chance step 8" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.7" value="1"></div><div class="vel-lane idle" data-step="8" role="slider" tabindex="-1" aria-label="chance step 9" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.8" value="1"></div><div class="vel-lane" data-step="9" role="slider" tabindex="-1" aria-label="chance step 10" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.9" value="1"></div><div class="vel-lane idle" data-step="10" role="slider" tabindex="-1" aria-label="chance step 11" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.10" value="1"></div><div class="vel-lane idle" data-step="11" role="slider" tabindex="-1" aria-label="chance step 12" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.11" value="1"></div><div class="vel-lane idle" data-step="12" role="slider" tabindex="-1" aria-label="chance step 13" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.12" value="1"></div><div class="vel-lane idle" data-step="13" role="slider" tabindex="-1" aria-label="chance step 14" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.13" value="1"></div><div class="vel-lane idle" data-step="14" role="slider" tabindex="-1" aria-label="chance step 15" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.14" value="1"></div><div class="vel-lane idle" data-step="15" role="slider" tabindex="-1" aria-label="chance step 16" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.15" value="1"></div>
     </div>
     
+    <div class="velrow lockrow" data-lane="lock" role="group" aria-label="lock row" data-locks="{}" title="Lock: a step's own value of one parameter — a note starting there plays with it, the whole note. Drag a bar; Delete or a double-click clears it">
+      <div class="lock-head">
+        <select class="rowlabel lock-field" aria-label="the locked parameter" title="the parameter this lane locks — or back to the velocities">
+          <option value="">vel</option>
+          <option value="cutoff" selected>Cutoff</option>
+          <option value="resonance">Resonance</option>
+          <option value="filter_env">Filter env amount</option>
+          <option value="decay">Decay</option>
+          <option value="release">Release</option>
+          <option value="drive">Drive</option>
+          <option value="osc1_level">Osc 1 level</option>
+          <option value="osc1_detune">Osc 1 detune</option>
+          <option value="osc2_level">Osc 2 level</option>
+          <option value="osc2_detune">Osc 2 detune</option>
+          <option value="sub_level">Sub oscillator</option>
+          <option value="noise_level">Noise</option>
+          <option value="vibrato_depth">Vibrato depth</option>
+          <option value="pwm_depth">Pulse width depth</option>
+          <option value="tremolo_depth">Tremolo depth</option>
+          <option value="filter_lfo_depth">Filter LFO depth</option>
+          <option value="fm_ratio">FM ratio</option>
+          <option value="fm_index">FM index</option>
+          <option value="wt_pos">Wavetable position</option>
+          <option value="formant_amount">Vowel amount</option>
+          <option value="formant_vowel">Vowel a-e-i-o-u</option>
+          <option value="sync_pitch">Sync pitch</option>
+          <option value="pitch_bend">Pitch bend</option>
+          <option value="sampler_stretch">Sample stretch</option>
+          <option value="osc1_warp_amt">Osc 1 warp amount</option>
+          <option value="osc2_warp_amt">Osc 2 warp amount</option>
+          <option value="filter2_cutoff">Filter 2 cutoff</option>
+          <option value="filter2_resonance">Filter 2 resonance</option>
+          <option value="filter2_env">Filter 2 env amount</option>
+          <option value="mod_wheel">Mod wheel</option>
+          <option value="aftertouch">Aftertouch</option>
+          <option value="grain_pos">Grain position</option>
+          <option value="osc3_level">Osc 3 level</option>
+          <option value="osc3_detune">Osc 3 detune</option>
+          <option value="osc3_warp_amt">Osc 3 warp amount</option>
+          <option value="osc1_warp2_amt">Osc 1 warp 2 amount</option>
+          <option value="osc2_warp2_amt">Osc 2 warp 2 amount</option>
+          <option value="osc3_warp2_amt">Osc 3 warp 2 amount</option>
+          <option value="spectral_pos">Spectral position</option>
+          <option value="attack">Attack</option>
+          <option value="sustain">Sustain</option>
+          <option value="filter_attack">Filter attack</option>
+          <option value="filter_decay">Filter decay</option>
+          <option value="filter_sustain">Filter sustain</option>
+          <option value="filter_release">Filter release</option>
+          <option value="glide">Glide</option>
+          </select>
+        <span class="lock-pills" role="group" aria-label="Quick lock parameter">
+          <button type="button" class="btn btn-ghost btn-s lock-pill" data-lock-pick="">vel</button>
+          <button type="button" class="btn btn-ghost btn-s lock-pill" data-lock-pick="cutoff">cut</button>
+          <button type="button" class="btn btn-ghost btn-s lock-pill" data-lock-pick="drive">drv</button>
+          <button type="button" class="btn btn-ghost btn-s lock-pill" data-lock-pick="osc1_warp_amt">wrp</button>
+          <button type="button" class="btn btn-ghost btn-s lock-pill" data-lock-pick="resonance">res</button>
+        </span>
+      </div>
+      <div class="lock-lane" data-step="0" role="slider" tabindex="-1" aria-label="lock step 1" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="1" role="slider" tabindex="-1" aria-label="lock step 2" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="2" role="slider" tabindex="-1" aria-label="lock step 3" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane" data-step="3" role="slider" tabindex="-1" aria-label="lock step 4" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="4" role="slider" tabindex="-1" aria-label="lock step 5" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="5" role="slider" tabindex="-1" aria-label="lock step 6" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="6" role="slider" tabindex="-1" aria-label="lock step 7" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="7" role="slider" tabindex="-1" aria-label="lock step 8" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="8" role="slider" tabindex="-1" aria-label="lock step 9" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane" data-step="9" role="slider" tabindex="-1" aria-label="lock step 10" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="10" role="slider" tabindex="-1" aria-label="lock step 11" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="11" role="slider" tabindex="-1" aria-label="lock step 12" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="12" role="slider" tabindex="-1" aria-label="lock step 13" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="13" role="slider" tabindex="-1" aria-label="lock step 14" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="14" role="slider" tabindex="-1" aria-label="lock step 15" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div><div class="lock-lane idle" data-step="15" role="slider" tabindex="-1" aria-label="lock step 16" aria-valuemin="0" aria-valuemax="1"><div class="lock-bar"></div></div>
+    </div>
     
   </div>
   <div id="loop-chord-menu" class="pop menu ctx-menu" popover role="group" aria-label="This chord of the loop">

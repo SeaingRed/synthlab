@@ -402,7 +402,8 @@
   document.addEventListener("toggle", (e) => {
     const g = G(), p = e.target;
     if (!g || e.newState !== "open" || !(p instanceof HTMLElement) || !p.matches(".pop[popover]:not(#tip)")) return;
-    g.fromTo(p, { scale: 0.96, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.18, ease: "power2.out", overwrite: "auto", clearProps: "scale,opacity,visibility" });
+    // autoAlpha sets visibility:hidden at zero, blurring the newly focused control.
+    if (!p.classList.contains("by-gsap")) g.fromTo(p, { scale: 0.96, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: "power2.out", overwrite: "auto", clearProps: "scale,opacity" });
   }, true);
   // a value that moved leaves an afterglow on what changed — a knob, a fader,
   // a slider, a step (style.css 39): --after 1 -> 0 on the control itself, the

@@ -436,11 +436,22 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
     except ValueError:
         at_bar = 0
     base = f"take-{time.strftime('%Y%m%d-%H%M%S')}"
+    if form.get("pass_number"):
+        try:
+            number = int(str(form["pass_number"]))
+        except ValueError:
+            return svc.toast("Choose a valid recording pass.")
+        if not 1 <= number <= 32:
+            return svc.toast("Choose a pass from 1 to 32.")
+        base += f"-pass-{number:02d}"
     name, n = base, 1
     while (clip_dir(s.data_dir) / f"{clip_safe(name)}.wav").exists():
         n += 1
         name = f"{base}-{n}"
     kept = len(audio) / sr
+    if form.get("library_only") == "1":
+        save_clip(s.data_dir, name, audio, sr=sr, meta={"source": "take"})
+        return JSONResponse({"clip": clip_safe(name)})
     if len(s.song["sections"][si]["audio"]) >= limits.MAX_LANE_CLIPS:
         # refused before anything is written: no orphan clip in the store
         return svc.toast(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")

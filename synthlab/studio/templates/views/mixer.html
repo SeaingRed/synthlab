@@ -19,7 +19,9 @@
     <h1>Mix</h1>
     <p class="view-sub">One strip a track: level, pan, two sends, a duck under the kick, a three-band EQ. Returns and the master on the right.</p>
     <div id="head-how" class="pop head-how" popover><p class="view-how">Drag a fader or a knob (Shift, or a pen’s barrel button: fine), or focus it and use the wheel or the arrow keys; double-click or the eraser is its default; click the value to type one. Tab moves control to control; a knob’s or a fader’s own arrows change it (← → pan a pan knob). A and B send a track to the shared reverb and delay — the first send turned up adds them. Balance sets each track that has a role to its level under the drums. Every change is one Ctrl+Z, and is heard from the next pass.</p></div>
-    <div class="head-tools">{% include "fragments/head_help.html" %}{% include "fragments/reset_menu.html" %}</div>
+    <div class="head-tools">
+      <button class="btn" id="version-open" popovertarget="version-panel" hx-get="/song/versions" hx-target="#version-body" hx-swap="innerHTML">Versions</button>
+      <div class="pop" id="version-panel" popover><div id="version-body"></div></div>{% include "fragments/head_help.html" %}{% include "fragments/reset_menu.html" %}</div>
   </header>
   {% with oob = false %}{% include "fragments/mixer_strips.html" %}{% endwith %}
   <aside class="panel mix-master module" id="mix-master" data-module="mix.master" aria-label="Master">

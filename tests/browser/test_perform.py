@@ -235,7 +235,7 @@ def test_a_section_launch_shows_its_notes_and_ctrl_z_puts_the_loop_back(studio, 
     assert shown.count() == 3  # every note in sight, none hidden
     # the velocity lane under the roll, inside the grid's pane
     lane = page.locator(
-        "#transport .grid.roll > .velrow:not(.chancerow)"
+        "#transport .grid.roll > .velrow[aria-label='velocity row']"
     ).bounding_box()
     pane = page.locator("#transport .grid.roll").bounding_box()
     assert lane["y"] + lane["height"] <= pane["y"] + pane["height"] + 1, (lane, pane)
@@ -308,7 +308,7 @@ def test_the_chance_lane_takes_the_velocity_lanes_place_and_writes_the_chance(
         )
     page = studio.open("perform")
     studio.settle()
-    vel = "#transport .grid.roll > .velrow:not(.chancerow)"
+    vel = "#transport .grid.roll > .velrow[aria-label='velocity row']"
     chance = "#transport .grid.roll > .chancerow"
     assert page.locator(vel).is_visible() and not page.locator(chance).is_visible()
     page.click(f"{vel} .lane-flip")
@@ -329,6 +329,7 @@ def test_the_chance_lane_takes_the_velocity_lanes_place_and_writes_the_chance(
     assert all(v < 0.3 for v in server.state.arrangement.note_chance.values())
     # the keys: back to the velocities (the label), PageDown on step 9, ↓ x 5
     page.click(f"{chance} .lane-flip")
+    page.locator("#transport .lockrow .lock-field").select_option("")
     assert page.locator(vel).is_visible()
     page.locator(f"{vel} .vel-lane").nth(8).focus()
     page.keyboard.press("PageDown")

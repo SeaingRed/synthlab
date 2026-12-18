@@ -19,7 +19,17 @@ from synthlab.studio.recipes import CORE_SHELF, get_recipe, recipe_patch, stack_
 from synthlab.studio.soundmacros import turned
 from synthlab.synth import Patch, Synth
 
-KEYS = list(dict(CORE_SHELF)["keys"])
+SHELF = dict(CORE_SHELF)["keys"]
+KEYS = [name for name in SHELF if not name.startswith("instrument:")]
+
+
+@pytest.mark.parametrize("name", [n for n in SHELF if n.startswith("instrument:")])
+def test_sampled_keys_resolve_to_piano_instruments(name):
+    from synthlab.studio import instruments
+
+    instrument = instruments.get(name.removeprefix("instrument:"))
+    assert instrument is not None
+    assert instruments.patch(instrument).sampler_instrument == "salamander"
 
 
 def _share(x, lo: float, hi: float) -> float:

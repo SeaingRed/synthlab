@@ -139,6 +139,15 @@ where the sound sits dark -> bright within its family #}
   {# 300-odd cards: filtered client-side (audio.js) so it stays instant and
      needs no round trip; a chip's number is how many it would show #}
   <div class="lib-filter module" data-module="library.filter">
+    {% if packs %}
+    <form method="get" hx-boost="false">
+      <select class="field field-s" aria-label="Sound bank" name="pack">
+        <option value="">Original bank</option>
+        {% for genre in packs %}<option value="{{ genre }}"{% if genre == pack %} selected{% endif %}>{{ genre | title }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-s" type="submit">Load bank</button>
+    </form>
+    {% endif %}
     <label class="visually-hidden" for="lib-search">Filter sounds</label>
     <input type="search" class="field field-s" id="lib-search" placeholder="Filter by name or tag…"
            autocomplete="off" spellcheck="false">

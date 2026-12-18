@@ -220,7 +220,9 @@ def toggle_favourite(data_dir: Path, source: str, name: str) -> bool:
     """★ a shipped sound, or take its ★ off; whether it is ★ now. A name no
     shipped sound has changes nothing."""
     key = f"{source}:{name}"
-    if key not in shipped_keys():
+    from .library import genre_bank
+
+    if key not in shipped_keys() and not (source == "library" and name in genre_bank()):
         return False
     favs = favourites(data_dir)
     on = key not in favs

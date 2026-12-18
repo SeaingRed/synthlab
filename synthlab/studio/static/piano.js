@@ -836,6 +836,23 @@
   // Fold by octaves so the pitch class survives.
   const inMidiRange = (m) => { while (m > 127) m -= 12; while (m < 0) m += 12; return m; };
   const fakeKey = (m) => keyEl(m % 12, Math.floor(m / 12) - 1 - octave) || ghostKey(m % 12, Math.floor(m / 12) - 1 - octave);
+  // Replay without key capture, sustain or the keyboard arpeggiator.
+  window.synthlab.loopVoice = {
+    async ready() {
+      window.synthlab.ensureCtx();
+      await window.synthlab.getCtx().resume();
+      await initVoice();
+      return voiceReady && workletCanPlay(patch);
+    },
+    play(id, midi, vel, at, end) {
+      if (!voiceReady || !workletCanPlay(patch)) return false;
+      voiceNode.port.postMessage({type:"noteOn", id, freq:midiToFreq(midi), vel, p:patch, hold:false, at});
+      voiceNode.port.postMessage({type:"noteOff", id, at:end});
+      return true;
+    },
+    release(id, at) { voiceNode?.port.postMessage({type:"noteOff", id, at}); },
+  };
+
   window.synthlab.piano = {
     noteOn: (id, midi, vel, at) => noteOn(id, fakeKey(inMidiRange(midi)), vel, at), noteOff,
     wheel: (w) => setWheel(w), // MIDI pitch bend, -1..1

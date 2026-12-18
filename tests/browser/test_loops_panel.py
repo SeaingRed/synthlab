@@ -179,7 +179,10 @@ def test_the_panel_finds_stars_tags_sorts_and_previews_in_time(studio, server):
     col = page.evaluate(
         "() => getComputedStyle(document.getElementById('view')).gridTemplateColumns"
     )
-    assert col.split()[0] in ("320px", "340px"), col
+    width = float(col.split()[0].removesuffix("px"))
+    viewport = page.evaluate("innerWidth")
+    expected = (max(220, min(320, viewport * 0.19)), max(240, min(340, viewport * 0.2)))
+    assert min(abs(width - w) for w in expected) < 1, col
     assert studio.unexplained() == []
 
 

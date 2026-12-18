@@ -11,6 +11,7 @@ import json
 import math
 import os
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -503,7 +504,7 @@ def _to_wav_bytes(audio: np.ndarray, sr: int = SR) -> bytes:
     return wav_bytes(to_stereo(np.asarray(audio, dtype=np.float64)), sr)
 
 
-def _physical_ram() -> int:
+def _physical_ram(*, available=False) -> int:
     """This machine's RAM in bytes, 0 when it cannot be read."""
     try:
         if os.name == "nt":
@@ -518,9 +519,14 @@ def _physical_ram() -> int:
 
             st = Status()
             st.length = ctypes.sizeof(st)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return 0
+            if available:
+                return int(st.phys_free)
             return int(st.phys)
-        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        return os.sysconf(
+            "SC_AVPHYS_PAGES" if available else "SC_PHYS_PAGES"
+        ) * os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, AttributeError):
         return 0
 
@@ -546,6 +552,15 @@ def _stem_cache_bytes() -> int:
 STEM_CACHE_BYTES = _stem_cache_bytes()
 
 
+def _pressure_budget(current, free, ceiling):
+    """Opt-in hysteresis. Reclaim gradually and keep the most recent stems."""
+    if 0 < free < (768 << 20):
+        return min(ceiling, max(256 << 20, current * 3 // 4))
+    if free > (1536 << 20):
+        return min(ceiling, current + (128 << 20))
+    return current
+
+
 class StemCache(LRU["np.ndarray | SectionAudio | _LaneStem"]):
     """Content-keyed stereo stems. Sections of the loop (main lane, each
     layer, drums) render independently, so a live tweak to one lane reuses
@@ -559,6 +574,9 @@ class StemCache(LRU["np.ndarray | SectionAudio | _LaneStem"]):
         self, max_entries: int = 1024, max_bytes: int | None = STEM_CACHE_BYTES
     ):
         super().__init__(max_entries, max_bytes, sizeof=lambda a: a.nbytes)
+        self._ceiling = max_bytes
+        self._next_check = 0
+        self._adaptive = bool(max_bytes and os.getenv("SYNTHLAB_ADAPTIVE_CACHE") == "1")
 
     # Held as float32, half float64's bytes (RENDER_REV 4): measured on a
     # 480 s song, the stems were ~1.0 GB of a 2.5 GB peak. A stem is
@@ -572,6 +590,11 @@ class StemCache(LRU["np.ndarray | SectionAudio | _LaneStem"]):
         return _widen(super().peek(key))
 
     def put(self, key: str, value) -> None:
+        if self._adaptive and time.monotonic() >= self._next_check:
+            self._next_check = time.monotonic() + 2
+            free = _physical_ram(available=True)
+            with self._lock:
+                self.max_bytes = _pressure_budget(self.max_bytes, free, self._ceiling)
         super().put(key, _narrow(value))
 
 

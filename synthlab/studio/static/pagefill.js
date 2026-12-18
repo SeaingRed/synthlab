@@ -188,6 +188,19 @@
     if (!quarter) return;
     put("mm-st", live ? st : NaN); put("mm-mom", live ? lufs(mom) : NaN); put("mm-int", integrated());
     put("mm-pk", peak.v > 1e-5 ? 20 * Math.log10(peak.v) : NaN); put("mm-pk-max", peak.max > 1e-5 ? 20 * Math.log10(peak.max) : NaN);
+    const advice = $("live-advice");
+    if (advice && $("version-panel")?.matches(":popover-open")) {
+      const notes = [];
+      const load = S.liveLoad, meter = $("version-load");
+      if (meter) {
+        const status = load && performance.now() - load.at < 1500 ? `Live audio · ${load.cpu}% of budget · ${load.voices} voices · ${load.engines}` : "Live audio · idle";
+        if (meter.textContent !== status) meter.textContent = status;
+      }
+      if (live && corr < 0) notes.push("Negative correlation. Check the wide parts in mono.");
+      if (peak.max > 0.89125) notes.push("Less than 1 dB of sample headroom. Measure true peak before export.");
+      const text = notes.join(" ") || (live ? "No current correlation or sample peak warning." : "Play to check correlation and sample peaks.");
+      if (advice.textContent !== text) advice.textContent = text;
+    }
     put("mm-corr", live ? corr : NaN, 2); put("mm-lra", range());
   }
   function drawHist(live) { // the short-term over 30 s, -48..0 LUFS, the target's line on it

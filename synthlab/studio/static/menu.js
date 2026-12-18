@@ -210,7 +210,7 @@
       return true;
     }
     // a link and selected text keep the browser's menu (a new tab, copy), unless a thing claims them
-    if (!c && !thing && (t.closest?.("a[href]") || (!sel.isCollapsed && sel.containsNode(t, true)))) return false;
+    if (!c && ((!thing && t.closest?.("a[href]")) || (!sel.isCollapsed && sel.containsNode(t, true)))) return false;
     const mine = c ? ofControl(c) : [], its = thing?.dataset.ctx ? ofThing(thing) : [];
     // the sections round it, each with rows: the innermost's here (a thing that is one: under the thing's caption), each outer one a submenu
     const skip = new Set(thing?.querySelectorAll("[data-menu]"));

@@ -74,7 +74,11 @@
     try { if (localStorage.getItem(KEY) === "pack") by = "pack"; } catch { /* storage refused: by purpose */ }
     regroup(pop, by);
     filter(pop);
-    pop.querySelector(".fxc-q")?.focus();
+    const field = pop.querySelector(".fxc-q");
+    field?.focus();
+    requestAnimationFrame(() => {
+      if (pop.matches(":popover-open") && document.activeElement?.getAttribute("popovertarget") === pop.id) field?.focus();
+    });
   }, true);
   document.addEventListener("click", (e) => {
     const mode = e.target.closest?.(".fx-chains .fxc-mode");
