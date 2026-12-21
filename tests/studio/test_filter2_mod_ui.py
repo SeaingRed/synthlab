@@ -12,7 +12,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from synthlab.params import MOD_SLOTS
+from synthlab.params import FILTER_TYPES_ALL, MOD_SLOTS
 from synthlab.studio import oscfaces
 from synthlab.studio.chain import chain_summary
 from synthlab.studio.forms import patch_from_form
@@ -46,9 +46,10 @@ def test_filter_2_is_one_block_of_its_own_rows_in_the_filter_panel(client):
     # the route is a stepped control (an id'd radio group), the type a select
     assert 'id="p-filter2_route" role="radiogroup"' in block
     assert '<select id="p-filter2_type" name="filter2_type">' in block
-    # filter 1's type is a select of the thirteen, labelled
+    # filter 1's type is a select of every type, labelled
     sel = _block(panel, '<select id="p-filter_type"', "</select>")
-    assert sel.count("<option") == 13 and ">Comb +<" in sel and ">Ladder 24<" in sel
+    assert sel.count("<option") == len(FILTER_TYPES_ALL)
+    assert ">Comb +<" in sel and ">Ladder 24<" in sel
     # its knobs are knobs
     for name in ("cutoff", "resonance", "key_track", "env"):
         assert 'class="param param-knob" id="row-filter2_' + name in block

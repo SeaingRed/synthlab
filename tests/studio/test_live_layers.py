@@ -319,7 +319,7 @@ const gainNode = () => ({ gain: { setTargetAtTime() {} },
 const ctx = { currentTime: 0, sampleRate: 48000, createGain: gainNode,
   audioWorklet: { addModule: async () => {} } };
 const bus = gainNode();
-globalThis.document = { addEventListener() {} };
+globalThis.document = { addEventListener() {}, querySelector: () => null };
 const hdr = Buffer.from("{}  "); // 4 bytes: the tables start aligned
 const bin = new Uint8Array(4 + hdr.length);
 new DataView(bin.buffer).setUint32(0, hdr.length, true); bin.set(hdr, 4);

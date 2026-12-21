@@ -154,6 +154,7 @@ _DRUM_AND_CLIP_FIELDS = (
     "drum_row_swing",
     "drum_kit",
     "drum_mics",
+    "drum_chokes",
 )
 _CELL_FIELDS = (
     "cells",
@@ -163,6 +164,7 @@ _CELL_FIELDS = (
     "note_chance",
     "note_nudge",
     "note_feel",
+    "note_locks",
 )
 _GRID_FIELDS = (
     "bars",
@@ -174,7 +176,7 @@ _GRID_FIELDS = (
     "arp_pattern",
 )
 # (the bar and a section's tempo ramp, meter.py: shared by both grids)
-_SHARED_FIELDS = ("bpm", "root", "scale_name", "meter", "ramp")
+_SHARED_FIELDS = ("bpm", "root", "scale_name", "meter", "ramp", "tuning")
 
 
 def test_non_synth_field_contracts_match_lane_tags():
@@ -214,11 +216,13 @@ def _fill_non_synth_arrangement(s):
         drum_row_swing={"kick": 0.0},
         drum_kit="naked",
         drum_mics={"overheads": -3.0},
+        drum_chokes={"hat": "B"},
         clips=[{"clip": "take", "at_bar": 1, "gain": 0.8}],
         cells=[["C2", 1]],
         cuts=[["C2", 1]],
         velocities={"1": 0.4},
         note_chance={"1": 0.25},
+        note_locks={"1": {"cutoff": 500.0}},
         slides=[1],
         bars=2,
         steps_per_bar=8,

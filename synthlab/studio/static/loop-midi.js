@@ -1,3 +1,8 @@
+// synthlab/studio/static/loop-midi.js
+// The looper's MIDI file (Synths: the looper, looper.js): every recorded
+// slot's notes as one track of a Standard MIDI File, format 1, built in
+// the page and handed to the browser to save (`synthlab.exportLoopMidi`).
+// Budget: <= 45 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});

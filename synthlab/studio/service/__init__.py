@@ -280,6 +280,9 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "data_dir": ("contexts",),
     # the agent drawer's session, drawn by `page_context`
     "agent": ("page",),
+    # the mix guide's A/B previews (routes/mixer.py's compare puts them, its
+    # .wav serves them): no unit of the service reads them
+    "mix_previews": (),
     # the clip hub's runtime (its undo steps), drawn by its context
     "hub": ("hubpage",),
     # whatever renders a template
