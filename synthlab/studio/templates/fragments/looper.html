@@ -61,7 +61,7 @@
       <summary>Live audio FX · selected slot</summary>
       <div class="module-tools">
         {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
-        <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}"></label>
+        <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}" style="--fill: {{ ((default - low) / (high - low) * 100) | round(1) }}%"></label>
         {% endfor %}
         <button type="button" class="btn btn-s" data-looper="muteFx">Mute</button>
         <button type="button" class="btn btn-s" data-looper="soloFx">Solo</button>

@@ -64,7 +64,10 @@ EXEMPT = {
     # a song, cut the region into chops — and a "Start a song" or "Play the
     # loop" beside them would be off-topic; the
     # region's own ▶ is the Lab's sound, a step further on
-    "fragments/lab_panel.html: Bring in a song": "the next step is an import",
+    "fragments/lab_panel.html: Import a song": "the next step is an import",
+    # the clip hub's bench before a clip is picked: the next step is a clip
+    # from the list beside it (each row's ▶ is the sound)
+    "fragments/hub_bench.html: Select a clip": "the next step is the list beside it",
     "fragments/lab_chops.html: No chops yet": "the next step is a cut",
     "fragments/voice_panel.html: No take yet. R": (
         "its three sources (● Record, Open a file, From the clips) are the "

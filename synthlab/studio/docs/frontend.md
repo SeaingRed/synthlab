@@ -271,7 +271,7 @@ same work over two or three tasks of 60-89 ms; 568 ms of long tasks over six mov
 transition: the cascade's frames restyle ~5 ms each. Three costs it
 avoids: the OOB settles on the old page
 (above), the `<html>` attribute (above), and two islands' writes of what
-had not moved (audio.js `setPlayButton` and the dock filter's counts: a
+had not moved (audio.js `setPlayButton` and sounddock.js's filter counts: a
 text node replaced restyled `#view` through a `:has()` rule, 12 ms style
 + 13 ms layout; kitpads.js asking a drawn pad's visibility, a forced
 layout each settle — it asks once a frame, drawn pads first).
@@ -2290,7 +2290,7 @@ style.css 16), a jump to `#view` past the rail and the top dock; a view
 may add its own at the top of `#view` — Perform's "Skip to the note grid"
 and "Skip to the drum grid" — whose `data-focus` names the control to land
 on (shell.js: a grid's one Tab stop). **A long list is one Tab stop**, as
-the step grids are: Synths' sounds list (audio.js `rove`) lets only the
+the step grids are: Synths' sounds list (sounddock.js `rove`) lets only the
 cursor's card's load button take Tab; ↑ / ↓ / Home / End move it, Enter
 loads, Space hears, the Menu key (Shift+F10) is the card's menu for the
 rest (＋ layer, ★, rename, delete). `tests/browser/test_shell.py` counts

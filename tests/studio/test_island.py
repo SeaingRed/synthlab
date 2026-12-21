@@ -257,8 +257,11 @@ def test_every_island_states_a_budget_and_keeps_it():
     # delay, the freeze, the shimmer hall), a sixth module in the FX
     # worklet's scope: fx-worklet.js and fx2-worklet.js are full — 93;
     # loop-midi.js is the looper's MIDI file (one track a recorded slot):
-    # looper.js keeps the playing, this the writing — 94
-    assert len(islands) == 94, [p.name for p in islands]
+    # looper.js keeps the playing, this the writing — 94;
+    # sounddock.js is the Sounds dock (its filter, the genre packs, Recent,
+    # Shuffle, the list's cursor, ☰), out of audio.js, which outgrew its
+    # budget with it — 95
+    assert len(islands) == 95, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -428,6 +431,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songrec.js",
         "/static/songsel.js",
         "/static/songtake.js",
+        "/static/sounddock.js",
         "/static/soundmenu.js",
         "/static/space.js",
         "/static/steps.js",
@@ -506,7 +510,8 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # 730 -> 745: the typing keys' velocity (typedVel, #kbd-vel, #kbd-human)
     # 745 -> 749: microtonal tuning_hz lookup in midiToFreq
     # 749 -> 760: keysMatch (the keys as a Library card's preview plays it)
-    assert len(_code_lines(PIANO)) <= 760  # +Ctrl+Z undo, slider live-mod bridge
+    # 760 -> 775: the key order and the split, the keys' recording state
+    assert len(_code_lines(PIANO)) <= 775  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):

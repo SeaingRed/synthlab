@@ -41,7 +41,8 @@
 // click away. Under the control that asked (in the window's centre when it
 // is hidden — a row of a closed menu), and it arrives in the studio's
 // motion: a drop and a bloom, the answers after (GSAP; none when calm).
-// Budget: <= 132 code lines (60 + the name popover's 35 + the confirm's 37).
+// Budget: <= 140 code lines (60 + the name popover's 35 + the confirm's 37;
+// + `synthlab.ask`, the same question for a script's own action: looper.js).
 
 (() => {
   "use strict";
@@ -166,11 +167,16 @@
     const d = e.detail, el = d?.ctx?.sourceElement;
     if (!d?.issueRequest) return; // (not htmx 4's: let it ask its own way)
     e.preventDefault();
+    askWith(d, d.ctx.confirm, el);
+  });
+  // the same question for a script's own action (looper.js's boards): true on OK
+  window.synthlab.ask = (question, el) => new Promise((done) => askWith({ issueRequest: () => done(true), dropRequest: () => done(false) }, question, el));
+  function askWith(d, question, el) {
     const p = confirmPop();
     const was = p.held; p.held = null; was?.dropRequest(); // one question at a time: the last one drops
     if (p.matches(":popover-open")) p.hidePopover();
     p.held = d; p.from = el;
-    p.querySelector(".confirm-q").textContent = d.ctx.confirm;
+    p.querySelector(".confirm-q").textContent = question;
     const anchored = el?.isConnected && (el.closest(".lp-acts") ? shown(el) : el.checkVisibility?.() && el);
     p.classList.toggle("confirm-free", !anchored); // a control in a closed menu: the window's centre
     const g = !window.synthlab?.calm?.() && window.gsap; // the entrance: a drop, a bloom, the answers after
@@ -182,5 +188,5 @@
       g.fromTo(p, { filter: "blur(8px)" }, { filter: "blur(0px)", duration: 0.22, ease: "power2.out", clearProps: "filter" }); // (no overshoot: a blur below 0 sticks)
       g.fromTo(p.querySelectorAll(".confirm-q, .dialog-acts .btn"), { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.24, stagger: 0.05, delay: 0.08, ease: "power2.out", clearProps: "transform" });
     }
-  });
+  }
 })();

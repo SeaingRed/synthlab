@@ -72,7 +72,11 @@ either density; until it is pressed it starts on under a finger (a
 two-line row is 80 px there). **The filter says when nothing matches**: each shelf
 (`.dock-shelf`) counts what it shows ("2 of 18") and goes with its
 heading when it shows none, and `#dock-none` names the query, Esc, and
-the Library (audio.js `applyDockFilter`). Save sound… saves the whole sound by default —
+the Library (sounddock.js `applyDockFilter`). **The genre holds**: picked
+from the genre menu, it stays while its sounds are picked one after another
+— a pick redraws the view, and its morph put the menu back to its one
+server option; sounddock.js remembers the genre (`genreWant`) and
+selects it again as it fills the menu. Save sound… saves the whole sound by default —
 "include layers, FX & curves" starts ticked: every layer, its FX and
 curves, the Recipes' format 2 (unticked: the edited layer's patch) — and
 opens under its button (`#save-dialog.dialog`, `position-area`), its

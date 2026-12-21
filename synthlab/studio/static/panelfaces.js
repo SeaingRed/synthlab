@@ -19,7 +19,8 @@
 // 70 -> 120: 5. the drawn LFO shapes (fragments/lfo_draw.html):
 //    the drawing on LFO 1, 2 and 3's rows, edited here and written to its
 //    hidden field (the panels' live parts are this file's).
-// Budget: <= 120 code lines.
+// 120 -> 125: the visual pass's faceplates.
+// Budget: <= 125 code lines.
 
 (() => {
   "use strict";

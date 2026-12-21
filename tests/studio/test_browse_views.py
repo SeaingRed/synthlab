@@ -219,7 +219,9 @@ def test_the_maps_rack_says_the_plot_in_words(tmp_path):
     assert 40 < bright_pct(700) < 60
 
 
-DOCK_RAW, DOCK_GZ = 52_000, 9_000  # the keyboard dock, on every page
+# the keyboard dock, on every page: 68.9 KB raw since the looper, the
+# Perform FX strip and the key order joined it (it was 50.7 KB)
+DOCK_RAW, DOCK_GZ = 70_000, 9_000
 # the arp pattern's editor (fragments/arp_pattern.html): a popover on every
 # page (both arps open it), 16.3 KB raw: 16 steps x 6 fields and 12 slots
 ARP_RAW, ARP_GZ = 17_000, 2_000
@@ -243,9 +245,11 @@ def test_page_weight_did_not_grow_with_the_denser_library(tmp_path):
     # + DOCK: the keyboard dock is every page's (base.html), a fixed
     # 50.7 KB raw / 8.5 KB gzipped that is no row's
     # + a ★ a card (fragments/sound_star.html, ~250 bytes / ~30 gzipped)
+    # + 60: the core library's longer descriptions, in the detail once (the
+    # play button's copy of each as a title went: ~35 KB over 321 rows)
     assert (
         len(html.encode())
-        < rows * (354_645 // 108 + 260) + DOCK_RAW + MENU_RAW + ARP_RAW
+        < rows * (354_645 // 108 + 260 + 60) + DOCK_RAW + MENU_RAW + ARP_RAW
     )
     # 32,400 a row: what the shell every page carries adds, not a row —
     # the islands' script tags, the rail, the Colours popover (its early

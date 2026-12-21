@@ -45,7 +45,7 @@
   {# one action, on topic: the first Auto the grid allows #}
   <div class="empty-state"><h3>No chops yet</h3><p>Double-click a lane, click ✂ Chop, or auto-slice {{ src.region.label }}:</p>
     {% set first_rule = 'bars' if src.grid.set else 'transients' %}
-    <button type="button" class="btn btn-s btn-primary" id="chop-auto-empty" hx-post="/lab/chop"
+    <button type="button" class="btn btn-s" id="chop-auto-empty" hx-post="/lab/chop"
             hx-vals='{"source": "{{ src.id }}", "op": "auto", "rule": "{{ first_rule }}"}'
             hx-target="#lab-body" hx-swap="outerMorph" hx-disable="this"
             data-menu="Cut the region into chops">✂ Slice by {{ 'bars' if src.grid.set else 'hits' }}</button></div>
