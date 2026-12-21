@@ -224,8 +224,8 @@ at the top of the centre:
   is a length.
 - **The meter** (`.deck-meter`, a well of lamps; `.deck-pos`): a lamp a
   bar of what plays (16 at most; a song's 16-bar page), those before lit,
-  the current one pulsing on its beat (`--pulse` written on the meter
-  alone; 1 under calm motion); at rest, the bars ▶ would play. While ⏺ Rec
+  the current one pulsing on its beat (a paused animation of its opacity,
+  `synthlab.seek`; steady under calm motion); at rest, the bars ▶ would play. While ⏺ Rec
   is armed the meter counts in: the beats left in the record red (the
   `keyrec` claim's `at`). The same frame turns the playing cells' rings.
   Nothing runs at rest.

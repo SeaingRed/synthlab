@@ -26,7 +26,9 @@
 //   Nothing runs at rest.
 // - The key read-out follows the note grid's root and scale; the Rec ▾
 //   says where a take lands (keyrec.js presses its buttons).
-// Budget: <= 145 code lines.
+// 145 -> 148: the beat's pulse a paused animation, the rings written in
+// hundredths at most ~12 times a second (frontend.md, "The energy").
+// Budget: <= 148 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -140,11 +142,15 @@
     const a = bars('#transport [name="bars"]'), b = bars('#perform-drum-grid [name="bars"]');
     return (a * b) / gcd(a, b);
   }
+  const ringAt = new WeakMap(); // cell -> the clock when its ring was last written
   function rings(now) {
     const t0 = S.loopStart?.(), bar = ((S.barBeats?.() || 4) * 60) / (S.tempo?.() || 120), on = S.isPlaying?.() && t0 != null;
     for (const c of document.querySelectorAll('#slots .sl-cell[data-state="playing"]')) {
       const len = bar * (+c.dataset.bars || 1), mine = !alone || (+c.dataset.lane === alone.lane && +c.dataset.row === alone.row);
-      c.style.setProperty("--ring", (on && mine ? ((((now - t0) % len) + len) % len) / len : 0).toFixed(3));
+      // a gradient, so painted: written in hundredths and at most ~12 times a
+      // second (a 4-bar loop moves a hundredth in ~80 ms; each write is a pass)
+      const v = (on && mine ? ((((now - t0) % len) + len) % len) / len : 0).toFixed(2), w = ringAt.get(c);
+      if (c.style.getPropertyValue("--ring") !== v && (!w || now - w > 0.08 || v === "0.00")) { c.style.setProperty("--ring", v); ringAt.set(c, now); }
     }
   }
   function frame(ts) {
@@ -160,10 +166,13 @@
       const p = typeof main.pos === "function" ? main.pos() : main.pos, m = /bar (\d+) \/ (\d+)/.exec(p?.text || "");
       if (m) { const page = Math.floor((m[1] - 1) / 16) * 16; n = Math.min(16, m[2] - page); at = m[1] - 1 - page; beat = p.beat ?? 0; text = `${m[1]} / ${m[2]}`; }
     }
-    d.querySelector(".deck-meter")?.style.setProperty("--pulse", S.calm?.() ? "1" : Math.max(0.25, 1 - beat * 2.5).toFixed(2));
     d.querySelectorAll(".deck-meter > i").forEach((l, i) => {
       const v = count ? (i < count ? "count" : "off") : i >= n ? "off" : i < at ? "past" : i === at ? "now" : "";
       if ((l.dataset.s || "") !== v) { if (v) l.dataset.s = v; else delete l.dataset.s; }
+      // the bar now pulses on the beat: a paused animation moved from the clock,
+      // never a style a frame (motion.js `synthlab.seek`; frontend.md, "The energy")
+      if (v === "now") S.seek?.(l, "pulse", [{ opacity: 0.25 }, { opacity: 1 }], S.calm?.() ? 1 : (1 - beat * 2.5 - 0.25) / 0.75);
+      else S.unseek?.(l, "pulse");
     });
     // its text node's data, never textContent: a new text node is a DOM change
     // the page's :has() rules see (frontend.md, "Page weight")

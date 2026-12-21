@@ -207,10 +207,14 @@ def test_roll_mouse_draws_lengthens_moves_copies_and_deletes(studio, server):
     wait(page, lambda: notes(server) == [("C2", 2, 4)], "the drawn note")
     wait(page, lambda: undo_steps(server) == 1, "one undo step")
     # lengthen: its END (the last 6 px of its last step) dragged three steps on
+    # — each drag on the grid the last edit's redraw drew (one on the cells
+    # it replaces is lost: "not attached to the DOM")
+    sync(page, server)
     m.drag(cell("C2", 3), cell("C2", 6), fx=0.94)
     wait(page, lambda: notes(server) == [("C2", 2, 7)], "the longer note")
     wait(page, lambda: undo_steps(server) == 2, "one undo step")
     # ... and back: shorter by two
+    sync(page, server)
     m.drag(cell("C2", 6), cell("C2", 4), fx=0.94)
     wait(page, lambda: notes(server) == [("C2", 2, 5)], "the shorter note")
     # a drag that starts on the note's body is still a paint (the plain drag

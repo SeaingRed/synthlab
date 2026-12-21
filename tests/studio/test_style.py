@@ -118,7 +118,7 @@ def test_coarse_pointer_touch_targets(tmp_path):
 
 def test_luxe_tokens(tmp_path):
     css = TestClient(create_app(data_dir=tmp_path)).get("/static/style.css").text
-    for tok in ["--s1", "--s8", "--fs-xs", "--fs-xl", "--r-m", "--live"]:
+    for tok in ["--s1", "--s8", "--fs-xs", "--fs-xl", "--r-m", "--lit"]:
         assert tok in css, tok
     assert "text-wrap: balance" in css
 
@@ -137,24 +137,22 @@ def test_modern_css_layer(tmp_path):
 
 def test_reactive_light_css(tmp_path):
     css = TestClient(create_app(data_dir=tmp_path)).get("/static/style.css").text
-    # the LED, the slider track glow (x2) and the panel edge-light all
-    # consume the reduced-motion-safe indirection, never --live
-    # directly, so a media query can pin the derived var without fighting
-    # the inline style the JS writes on --live itself.
-    assert "--live-eff: var(--live);" in css
-    assert css.count("var(--live-eff)") >= 5
-    assert "--live-eff: 0" in css
-    # the panels' live light is a layer: its opacity alone
-    # follows the level; no border-color or box-shadow reads --live-eff
-    # (each write repainted every panel). The rest edge rule still comes
-    # after every .viz/.transport `border:` shorthand it must win over.
+    # THE LIGHT: each glowing element says how it glows in three numbers
+    # (--lit-base, --lit, --lit-kick) on the element itself — never on its
+    # ::before / ::after, whose animations read the element's values — and
+    # motion.js moves paused opacity animations; no style is written a frame,
+    # and no rule reads a --live / --kick the script writes any more
+    assert "--live-eff" not in css and "var(--live)" not in css
+    assert "#audio-led { --lit-base: 0; --lit: 1; --lit-kick: 0; }" in css
+    assert ".panel { --lit-base: var(--ignite); --lit: 1; --lit-kick: 0; }" in css
+    # the panels' live light is a layer: its opacity alone follows the level
+    # (a border-color or box-shadow that read it repainted every panel). The
+    # rest edge rule still comes after every .viz/.transport `border:`
+    # shorthand it must win over.
     assert ".panel::before {" in css
     layer = css[css.index(".panel::before {") :]
     layer = layer[: layer.index("}")]
-    assert (
-        "opacity: max(var(--live-eff), var(--ignite))" in layer
-        and "border-radius: inherit" in layer
-    )
+    assert "opacity: var(--lit-base)" in layer and "border-radius: inherit" in layer
     assert "var(--live-eff) * 30%" not in css  # the old edge mix
     assert "var(--live-eff) * var(--ah-glow) * 26px" not in css  # the outer glow
     assert "var(--live-eff) * var(--ah-stage) * 30px" not in css  # the inner wash

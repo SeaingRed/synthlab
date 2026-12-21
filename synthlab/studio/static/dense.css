@@ -304,9 +304,7 @@ body { line-height: 1.35; }
   /* the master strip: one input a track, its lead into the bus, the meter */
   .song-master { display: grid; grid-column: 2; grid-row: 1 / span 4;
     grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s15); min-width: 0; margin: 0;
-    padding: var(--s1) var(--s15); background: var(--bg-inset);
-    /* motion.js writes --live on every .panel; unregistered, --out inherits */
-    --out: var(--live); }
+    padding: var(--s1) var(--s15); background: var(--bg-inset); }
   .song-master h3 { margin: 0; }
   .master-bus { display: grid; grid-template-columns: minmax(0, 1fr) 28px 12px;
     column-gap: var(--s0); min-height: 0; }
@@ -322,7 +320,7 @@ body { line-height: 1.35; }
   .master-leads path.off { stroke: var(--line-ctl); stroke-dasharray: 2 3; }
   .master-leads path.side { stroke: var(--signal); stroke-dasharray: 5 2; }
   .master-meter { align-self: stretch; width: 12px; height: auto;
-    min-height: calc(var(--n) * 18px); --level: calc(var(--out, 0) * 100%); }
+    min-height: calc(var(--n) * 18px); } /* (the level: motion.js's light moves its fill) */
   .master-facts { display: flex; gap: var(--s3); margin: 0;
     font-size: var(--fs-2xs); }
   .master-facts div { display: flex; align-items: baseline; gap: var(--s1); }

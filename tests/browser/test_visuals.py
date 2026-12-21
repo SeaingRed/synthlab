@@ -123,11 +123,12 @@ def test_calm_motion_skips_every_tween(studio):
     page.click("#vis-demo")
 
 
-def test_the_demo_kick_trips_the_kick_detector_and_pumps_a_play_button(studio):
+def test_the_demo_kick_trips_the_kick_detector_and_pumps_the_light(studio):
     """The demo's kick is a real one (a sine falling 120 -> 50 Hz, ~-6 dBFS,
     the chord above the kick's band): motion.js's detector — the one the
-    deck's keys and every ▶ pump on — reads it. A 110 Hz root held the low
-    band full, so `synthlab.kick()` stayed 0 throughout."""
+    deck's keys, every ▶ that is on and the stage light pump on — reads it.
+    A 110 Hz root held the low band full, so `synthlab.kick()` stayed 0
+    throughout."""
     page = studio.open("visuals")
     page.wait_for_function("() => !!window.synthlab?.visuals?.demo")
     page.click("#vis-demo")
@@ -138,13 +139,16 @@ def test_the_demo_kick_trips_the_kick_detector_and_pumps_a_play_button(studio):
           for (let i = 0; i < 120; i++) {
             await new Promise((r) => setTimeout(r, 25));
             kicks.push(window.synthlab.kick());
-            pumps.add(document.getElementById('play').style.getPropertyValue('--kick'));
+            pumps.add(document.getAnimations()
+              .filter((a) => a.effect.composite === 'add' && a.playState === 'paused')
+              .map((a) => Math.round(a.currentTime)).join());
           }
           return { top: Math.max(...kicks), pumps: [...pumps] };
         }"""
     )
     assert seen["top"] > 0.5, seen
-    # the ▶'s --kick moves with it (motion.js writes it on every .btn-play)
+    # the light pumps with it: motion.js's kick animations (added on top of
+    # the level's, on every consumer — the stage light, a ▶ that is on) move
     assert len({p for p in seen["pumps"] if p}) > 2, seen
     page.click("#vis-demo")
 
