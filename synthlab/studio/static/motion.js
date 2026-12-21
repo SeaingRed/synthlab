@@ -53,7 +53,11 @@
 // 305 -> 320: `synthlab.seek` (a value a frame as a paused animation, for
 // every island) and the light as paused animations, rebuilt when a part
 // appears — no style written a frame (frontend.md, "The energy").
-// Budget: <= 320 code lines.
+// 320 -> 340: at rest nothing draws — the loop stops once the output is
+// silent and settled, a timer listens for sound, and `synthlab.wake` /
+// `onWake` start every resting loop again (frontend.md, "At rest, nothing
+// draws").
+// Budget: <= 340 code lines.
 
 (() => {
   "use strict";
@@ -227,8 +231,36 @@
   }
   // the Motion setting moved (colours.js): calm takes the light down at the next frame
   document.addEventListener("synthlab-motion", () => { wasLive = null; }); // data-alive, again
+
+  // AT REST, NOTHING DRAWS (frontend.md, "At rest, nothing draws"): a loop
+  // that asks for a frame and returns still has Chrome build one every
+  // refresh (241 a second, four loops on every page). Once the output is
+  // silent and everything has settled, this loop stops asking, and so do
+  // the islands' (`synthlab.onWake`); `synthlab.wake()` starts them all
+  // again: on sound (the output is listened to 8 times a second by a TIMER,
+  // which draws nothing), a transport, a swap, a press, a resize, a colour.
+  let raf = 0, wokeAt = 0, probe = null;
+  const waiters = new Set();
+  function wake() {
+    wokeAt = performance.now();
+    raf ||= requestAnimationFrame(frame);
+    for (const f of waiters) f();
+  }
+  window.synthlab.wake = wake;
+  window.synthlab.onWake = (f) => waiters.add(f);
+  setInterval(() => {
+    if (raf || document.hidden) return;
+    const an = S().getAnalyser?.();
+    if (S().isPlaying?.() || S().songClock?.()?.playing) return wake();
+    if (!an) return;
+    if (probe?.length !== an.fftSize) probe = new Uint8Array(an.fftSize);
+    an.getByteTimeDomainData(probe);
+    for (let i = 0; i < probe.length; i += 4) if (Math.abs(probe[i] - 128) > 1) return wake();
+  }, 125);
+  for (const t of ["transport-change", "htmx:after:settle", "synthlab-motion", "synthlab-colours", "pointerdown", "keydown", "visibilitychange"]) document.addEventListener(t, wake, true);
+  for (const t of ["resize", "synthlab-geometry"]) addEventListener(t, wake);
   function frame(now) {
-    requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
     if (document.hidden || !S().paced?.("motion", now)) return; // ~60 a second on any display (colours.js)
     const an = S().getAnalyser?.();
     let rms = 0, pk = 0;
@@ -263,6 +295,8 @@
       wave: isLive ? wave : flat, freq: isLive ? freq : null, bands: isLive ? live : rest?.bands || still, peaks: rest?.peaks || null, rate: an?.context.sampleRate || 44100 });
     last = now; dirty = false; wasLive = isLive;
     S().visuals?.render(F, scope, spec);
+    // at rest and settled (a second and a half after the last wake): stop asking
+    if (!isLive && !smooth && !kick && !meterPeak && !restWant && now - wokeAt > 1500) { cancelAnimationFrame(raf); raf = 0; }
   }
   let held = 0, heldAt = 0;
   // a meter's level moves its cover ON THE COMPOSITOR: a paused animation of
@@ -445,5 +479,5 @@
   }, true);
 
   // the frame loop starts first: nothing in settle() may keep the visuals off
-  document.addEventListener("DOMContentLoaded", () => { requestAnimationFrame(frame); wasEdited = !!document.querySelector(".sid-edited"); settle(); });
+  document.addEventListener("DOMContentLoaded", () => { wake(); wasEdited = !!document.querySelector(".sid-edited"); settle(); });
 })();

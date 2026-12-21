@@ -75,7 +75,7 @@
   }
   const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a <= 0 ? 0 : a >= 1 ? 1 : a.toFixed(3)})`;
   let inkGen = 0; // which theme the rest pictures were drawn in
-  const restyle = () => { inks = null; inkGen++; dirty = true; };
+  const restyle = () => { inks = null; inkGen++; dirty = true; S.wake?.(); }; // (a resting loop draws it: motion.js)
   new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-look"] }); // (a hue: synthlab-colours, below)
   document.addEventListener("synthlab-colours", restyle); // a hue moved (colours.js)
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", restyle);
@@ -125,7 +125,7 @@
       for (const x of wave) { const v = (x - 128) / 128; sum += v * v; peak = Math.max(peak, Math.abs(v)); }
       const rms = Math.sqrt(sum / wave.length);
       restF = { wave, freq, bands, rms, peak, live: Math.min(1, rms * 2.5), rate: R };
-      restGen++; dirty = true;
+      restGen++; dirty = true; S.wake?.();
     } catch { /* no sound to measure: the variation's own rest picture stays */ }
   }
   const restSoon = (ms) => { clearTimeout(restTimer); restTimer = setTimeout(restSound, ms); };
@@ -243,7 +243,7 @@
     t.strokeStyle = rgba(f.c.signal, 0.95); t.lineWidth = thin * f.dpr; t.stroke();
   }
   const pair = (lv, i) => Math.max(lv[2 * i], lv[2 * i + 1]); // 72 bands -> 36
-  function add(v) { list.push(v); byId.set(v.id, v); dirty = true; if (want.scope === v.id || want.spectrum === v.id) choice = load(); }
+  function add(v) { list.push(v); byId.set(v.id, v); dirty = true; S.wake?.(); if (want.scope === v.id || want.spectrum === v.id) choice = load(); }
 
   // ---- the variations ------------------------------------------------------------
   add({ id: "classic-scope", name: "Classic scope", kind: "scope", draw(g, f) {
@@ -468,7 +468,7 @@
       if (animate) G()?.fromTo(n, { yPercent: 120, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out", clearProps: "transform" });
     }
   }
-  function changed(animate) { dirty = true; label(animate); document.dispatchEvent(new CustomEvent("visuals-change", { detail: { ...choice } })); }
+  function changed(animate) { dirty = true; S.wake?.(); label(animate); document.dispatchEvent(new CustomEvent("visuals-change", { detail: { ...choice } })); }
   function choose(slot, id) {
     if (!(slot in DEF) || !byId.has(id) || choice[slot] === id) return;
     choice = { ...choice, [slot]: id };

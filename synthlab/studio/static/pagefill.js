@@ -26,7 +26,10 @@
 //   floor and the "what changed" bars run out to their values (GSAP).
 // Motion through G(): none under calm motion (the Motion setting, never
 // the OS's).
-// Budget: <= 200 code lines.
+// 200 -> 215: the mix guide's live advice (209), and the master read-out
+// asking for a frame only while it has something to read (at rest nothing
+// draws: frontend.md).
+// Budget: <= 215 code lines.
 
 (() => {
   "use strict";
@@ -154,11 +157,16 @@
     const t = { x: from };
     counting.set(o, g.to(t, { x: v, duration: 0.24, ease: "power1.out", onUpdate: () => say(t.x) }));
   }
+  // a frame only while there is a read-out and something to read: 2.5 s
+  // after the last sound it stops, and motion.js wakes it on sound or a
+  // swap (frontend.md, "At rest, nothing draws")
+  let mmRaf = 0, quietAt = 0;
+  const sleep = () => { cancelAnimationFrame(mmRaf); mmRaf = 0; };
   function master(now) {
-    requestAnimationFrame(master);
+    mmRaf = requestAnimationFrame(master);
     const read = $("mm-read"), c = S.getCtx?.(), m = S.getMaster?.();
-    if (read !== box) { box = read; if (read) G()?.from(read.parentElement.querySelectorAll(".mm-cell, .mm-scope"), { y: 10, autoAlpha: 0, duration: 0.45, stagger: 0.04, ease: "power2.out", clearProps: "all" }); }
-    if (!read || !c || !m) return;
+    if (read !== box) { box = read; quietAt = now; if (read) G()?.from(read.parentElement.querySelectorAll(".mm-cell, .mm-scope"), { y: 10, autoAlpha: 0, duration: 0.45, stagger: 0.04, ease: "power2.out", clearProps: "all" }); }
+    if (!read || !c || !m) return sleep();
     const t = taps(c, m), { L, R } = t;
     t.a[0].getFloatTimeDomainData(L); t.a[1].getFloatTimeDomainData(R);
     let lr = 0, ll = 0, rr = 0, pk = 0, z = 0;
@@ -170,6 +178,7 @@
     ms.push([now, z / N / (gv * gv)]);
     while (ms.length && now - ms[0][0] > 3000) ms.shift();
     const live = pk > 1e-5, on = !!(S.songClock?.().playing || S.isPlaying?.());
+    if (live || on) quietAt = now; else if (now - quietAt > 2500) return sleep();
     if (on && !playing) reset();
     playing = on;
     if (ll * rr > 1e-12) corr += (lr / Math.sqrt(ll * rr) - corr) * 0.12;
@@ -251,5 +260,7 @@
   }
   function restScopes() { for (const [id, vis] of SCOPES) { const cv = $(id); if (cv && sized(cv) && cv.dataset.rest !== vis && S.visuals?.ink) rest(cv, vis); } }
   document.addEventListener("click", (e) => { if (e.target.closest?.("#mm-int-reset")) { reset(); put("mm-int", NaN); } });
-  document.addEventListener("DOMContentLoaded", () => { S.visuals?.each(scopes); requestAnimationFrame(master); settled(); });
+  document.addEventListener("DOMContentLoaded", () => {
+    S.visuals?.each(scopes); S.onWake?.(() => { mmRaf ||= requestAnimationFrame(master); }); mmRaf ||= requestAnimationFrame(master); settled();
+  });
 })();

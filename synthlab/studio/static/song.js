@@ -44,7 +44,9 @@
 // plan's `bar_starts`): the playhead, the position and a start mid-section.
 // 352 -> 360: the playhead glides on the compositor (`glide`: an animation
 // a moment ahead, restarted on drift), never a translate written each frame.
-// Budget: <= 360 code lines.
+// 360 -> 380: the song versions and the transport's new hooks (376), and
+// the frame asked for only while the song plays (at rest nothing draws).
+// Budget: <= 380 code lines.
 
 (() => {
   "use strict";
@@ -235,7 +237,7 @@
       const lead = S.songCountIn?.(c.currentTime + 0.08, plan, first) || 0; // songrec.js: a count-in bar
       cursor = { ...first, at: c.currentTime + 0.08 + lead };
       const at0 = cursor.at; // pump() moves the cursor on: the claim's start is this one
-      playing = true; prefetch(); pump();
+      playing = true; prefetch(); pump(); songRaf ||= requestAnimationFrame(frame);
       S.transport?.claim("song", { kind: "Song", stop: back, pause, at: at0, lead, beat: 60 / plan.bpm,
         label: () => (here ? `${Array.isArray(loop) ? "range · " : loop ? "loop · " : ""}${here.name}` : "…"),
         pos: () => here && { text: `bar ${here.bar} / ${here.total}`, frac: (here.bar - 1) / here.total, beat: (here.pos * 4) % 1 } });
@@ -351,9 +353,15 @@
     const anim = d ? ph.animate([{ translate: `${x.toFixed(1)}px 0` }, { translate: `${x1.toFixed(1)}px 0` }], { duration: d * 1000, easing: "linear", fill: "forwards" }) : null;
     run = anim && { ph, e, sid: loc.sid, x0: x, x1, t0: t, d, anim };
   }
+  // a frame only while the song plays: a loop asking for one at rest has
+  // Chrome build a frame every refresh, on every page (frontend.md, "At
+  // rest, nothing draws"); play() starts it
+  let songRaf = 0;
   function frame(now) {
-    requestAnimationFrame(frame);
-    if (!playing || !plan || (S.paced && !S.paced("song", now))) return; // ~60 a second on any display (colours.js)
+    songRaf = 0;
+    if (!playing || !plan) return;
+    songRaf = requestAnimationFrame(frame);
+    if (S.paced && !S.paced("song", now)) return; // ~60 a second on any display (colours.js)
     const c = ctx(); // stop if interrupted (a call, a suspended tab)
     if (c.state !== "running") return stop();
     // what is heard now left the graph an output latency ago
@@ -511,5 +519,5 @@
     if (queued || !recs.some((r) => [...r.addedNodes].some((n) => REGIONS.has(n.id)))) return;
     queued = true; queueMicrotask(() => { queued = false; sync(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("DOMContentLoaded", () => { sync(); requestAnimationFrame(frame); });
+  document.addEventListener("DOMContentLoaded", () => { sync(); });
 })();
