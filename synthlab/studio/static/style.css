@@ -518,26 +518,49 @@ input[type="number"] { field-sizing: content; min-width: 6ch; }
    however far down the panel stack you scroll, which is the point of having
    one. Kept thin — it costs vertical room on every view (93 px in
    comfy). */
-.topdock { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--bg);
-  border-bottom: 1px solid var(--line); }
+.topdock { position: sticky; top: 0; z-index: var(--z-sticky);
+  background:
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.012) var(--day, 0.12)) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.03) var(--day, 0.45)), transparent 55%),
+    var(--bg);
+  border-bottom: 1px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.18));
+  box-shadow: 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.045) var(--day, 0.65)),
+    0 8px 22px -14px oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.18)); }
 .topbar {
   display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
   padding: 3px 12px;
 }
 .vizbar { display: flex; gap: 8px; align-items: stretch;
-  padding: 0 12px 4px; background: var(--bg); }
+  padding: 0 12px 5px; background: transparent; }
 .vizbar canvas { display: block; width: 100%; min-width: 0;
-  background: var(--bg-inset); border: 1px solid var(--line);
-  border-radius: var(--radius); }
+  background-color: color-mix(in oklab, var(--bg-inset) 65%, var(--black) 35%);
+  background-image:
+    /* fine oscilloscope micro-graticule over black brushed metal */
+    repeating-linear-gradient(90deg, transparent 0 31px, oklch(from var(--white) l c h / var(--night, 0.03) var(--day, 0.06)) 31px 32px),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.08)) 0 1px, transparent 1px 3px);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.9) var(--day, 0.22));
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 5px 12px -2px oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.18)),
+    inset 0 -3px 8px -2px oklch(from var(--black) l c h / var(--night, 0.75) var(--day, 0.1)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.7)); }
 .vizbar :is(#scope, #spectrum) { height: 28px; margin-top: 0; }
-/* the two visualisers share the window's width half and half; the status
-   strip is a thin row under them */
+/* the two visualisers share the window's width half and half, each behind a
+   crisp-horizon sapphire glass reflection overlay */
 .viz-cell { position: relative; display: flex; min-width: 0; flex: 1 1 0; }
 .viz-cell > canvas { flex: 1; }
-.viz-cell::before { content: attr(data-label); position: absolute; left: 8px; top: 3px;
-  font-size: var(--fs-2xs); letter-spacing: var(--track-caps); text-transform: uppercase;
-  color: var(--text-dim); pointer-events: none; z-index: 1;
-  background: var(--bg-inset); padding: 0 4px; border-radius: 3px; } /* solid: the trace ran through it */
+.viz-cell::after { content: ""; position: absolute; inset: 1px; border-radius: calc(var(--radius) - 1px); pointer-events: none;
+  background: linear-gradient(168deg,
+    oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.42)) 0%,
+    oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.12)) 38%,
+    transparent 38.5%);
+  box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.45)); }
+.viz-cell::before { content: attr(data-label); position: absolute; left: 7px; top: 3px;
+  font-size: 9px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-dim); pointer-events: none; z-index: 2;
+  background: oklch(from var(--bg-inset) l c h / 0.85);
+  border: 1px solid oklch(from var(--line) l c h / 0.5);
+  padding: 0 4px; border-radius: 2px; }
 @media (max-width: 640px) { .viz-cell:has(#spectrum) { display: none; } }
 /* 2× (#viz-size, colours.js): the dock's two visualisers at double height */
 .viz-size { align-self: center; flex: none; padding: 0 var(--s1); }
@@ -629,14 +652,30 @@ html[data-motion="calm"] #audio-led.busy { animation: none; opacity: 0.7; }
 /* ---------- 5. Panels + params (the knobs) ---------- */
 .panels { display: grid; gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.panel { background: var(--bg-raised); border: 1px solid var(--line);
+.panel {
+  background-color: var(--bg-raised);
+  background-image:
+    /* fine horizontal micro-brushed anodized aluminum grain */
+    repeating-linear-gradient(180deg,
+      oklch(from var(--white) l c h / var(--night, 0.013) var(--day, 0.14)) 0 1px,
+      transparent 1px 2px,
+      oklch(from var(--black) l c h / var(--night, 0.09) var(--day, 0.02)) 2px 3px),
+    linear-gradient(180deg,
+      oklch(from var(--white) l c h / var(--night, 0.032) var(--day, 0.48)) 0%,
+      transparent 32%,
+      oklch(from var(--black) l c h / var(--night, 0.16) var(--day, 0.03)) 100%);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.055) var(--day, 0.7)),
+    inset 0 -1px 0 oklch(from var(--black) l c h / var(--night, 0.45) var(--day, 0.08));
   border-radius: var(--radius); padding: 12px 14px; margin: 0;
   container-type: inline-size; min-width: 0; overflow: clip; }
-.panel legend { padding: 0 6px; font-size: var(--fs-xs); letter-spacing: var(--track-caps);
+.panel legend { padding: 0 4px var(--s1); font-size: var(--fs-xs); letter-spacing: var(--track-caps);
   text-transform: uppercase; color: var(--text-dim);
   display: flex; align-items: center; gap: 6px;
-  border-bottom: 1px solid var(--line); padding-bottom: var(--s1);
-  margin-bottom: var(--s1); width: 100%; }
+  border-bottom: 1px solid oklch(from var(--black) l c h / var(--night, 0.65) var(--day, 0.14));
+  box-shadow: 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.6));
+  margin-bottom: calc(var(--s1) + 2px); width: 100%; }
 .panels > .panel legend { grid-column: 1 / -1; }
 .panel legend .mini { width: 20px; height: 20px; padding: 0; font-size: 12px;
   line-height: 1; border-radius: 999px; }
@@ -674,14 +713,22 @@ html[data-motion="calm"] #audio-led.busy { animation: none; opacity: 0.7; }
 .subhead { grid-column: 1 / -1; margin: 8px 0 2px; font-size: var(--fs-xs); font-weight: 600;
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim);
   display: flex; align-items: center; gap: 8px; }
-.subhead::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.subhead::after { content: ""; flex: 1;
+  border-top: 1px solid oklch(from var(--black) l c h / var(--night, 0.65) var(--day, 0.14));
+  border-bottom: 1px solid oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.6)); }
 .subhead small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .curve-slot:empty { display: none; }
 .curve-box h3 { display: flex; align-items: center; gap: var(--s1); margin: 0 0 var(--s1);
   font-size: var(--fs-s); font-weight: var(--fw-b); }
 .curve-box h3 .btn:first-of-type { margin-left: auto; }
-.param output { background: var(--bg-inset); border: 1px solid var(--line);
-  border-radius: 6px; padding: 1px 5px; font-size: var(--fs-xs); color: var(--signal-text);
+.param output {
+  background-color: color-mix(in oklab, var(--bg-inset) 70%, var(--black) 30%);
+  background-image: linear-gradient(165deg, oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.45)) 0%, transparent 45%);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.78) var(--day, 0.2));
+  box-shadow:
+    inset 0 2px 5px oklch(from var(--black) l c h / var(--night, 0.8) var(--day, 0.14)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.65));
+  border-radius: 4px; padding: 1px 6px; font-size: var(--fs-xs); color: var(--signal-text);
   text-align: right; font-variant-numeric: tabular-nums; justify-self: end; }
 .curve-spacer { width: 22px; }
 
@@ -734,33 +781,64 @@ input[type="number"] { cursor: text; }
 select:focus-visible, input[type="number"]:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* range inputs as studio sliders: a slot pressed into the module, lit to
-   the value (teal: what it sounds like), and a fader cap riding it — a
-   machined block with a groove across it, as the Mix view's faders are */
+/* range inputs as precision CNC studio faders: deep milled track slot with
+   recessed shadow + bottom cutout catch-light, illuminated fill rail, and a
+   three-groove anodized metal fader cap */
 input[type="range"] { -webkit-appearance: none; appearance: none;
   height: 26px; background: transparent; cursor: ew-resize; }
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 6px; border-radius: var(--r-xs); box-shadow: var(--well);
-  background: linear-gradient(90deg, var(--signal) var(--fill, 50%), var(--bg-inset) var(--fill, 50%)); }
+  height: 6px; border-radius: var(--r-xs);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.22));
+  box-shadow:
+    inset 0 2px 4px oklch(from var(--black) l c h / var(--night, 0.88) var(--day, 0.2)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.65));
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--signal) 88%, var(--white) 12%) var(--fill, 50%),
+    color-mix(in oklab, var(--bg-inset) 65%, var(--black) 35%) var(--fill, 50%)); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none;
-  width: 10px; height: 16px; margin-top: -5px; border-radius: var(--r-xs);
-  background: linear-gradient(90deg, transparent 40%, color-mix(in oklab, var(--text), transparent 25%) 40% 60%, transparent 60%) center / 100% 60% no-repeat,
-    linear-gradient(180deg, color-mix(in oklab, var(--knob-face), var(--white) 16%), var(--knob-face) 55%, color-mix(in oklab, var(--knob-face), var(--shade) 25%));
-  border: 1px solid color-mix(in oklab, var(--line-strong), var(--shade) 20%);
-  box-shadow: var(--bevel), 0 1px 2px oklch(from var(--shade) l c h / var(--a-well)); }
+  width: 11px; height: 17px; margin-top: -6px; border-radius: 2px;
+  background:
+    /* center bright indicator groove + twin micro grip serrations */
+    linear-gradient(90deg,
+      transparent 22%, oklch(from var(--black) l c h / 0.5) 22% 30%, transparent 30% 44%,
+      color-mix(in oklab, var(--text), var(--white) 25%) 44% 56%,
+      transparent 56% 70%, oklch(from var(--black) l c h / 0.5) 70% 78%, transparent 78%) center / 100% 62% no-repeat,
+    linear-gradient(180deg,
+      color-mix(in oklab, var(--knob-face), var(--white) 26%) 0%,
+      var(--knob-face) 48%,
+      color-mix(in oklab, var(--knob-face), var(--shade) 38%) 100%);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.35));
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.22) var(--day, 0.7)),
+    0 2px 5px oklch(from var(--black) l c h / var(--night, 0.75) var(--day, 0.28)); }
 input[type="range"]:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent), transparent 50%); }
 
 /* Firefox equivalents of the range styling above */
 input[type="range"]::-moz-range-track {
-  height: 6px; border-radius: var(--r-xs); box-shadow: var(--well);
-  background: linear-gradient(90deg, var(--signal) var(--fill, 50%), var(--bg-inset) var(--fill, 50%)); }
+  height: 6px; border-radius: var(--r-xs);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.22));
+  box-shadow:
+    inset 0 2px 4px oklch(from var(--black) l c h / var(--night, 0.88) var(--day, 0.2)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.65));
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--signal) 88%, var(--white) 12%) var(--fill, 50%),
+    color-mix(in oklab, var(--bg-inset) 65%, var(--black) 35%) var(--fill, 50%)); }
 input[type="range"]::-moz-range-thumb {
-  width: 10px; height: 16px; border-radius: var(--r-xs);
-  background: linear-gradient(90deg, transparent 40%, color-mix(in oklab, var(--text), transparent 25%) 40% 60%, transparent 60%) center / 100% 60% no-repeat,
-    linear-gradient(180deg, color-mix(in oklab, var(--knob-face), var(--white) 16%), var(--knob-face) 55%, color-mix(in oklab, var(--knob-face), var(--shade) 25%));
-  border: 1px solid color-mix(in oklab, var(--line-strong), var(--shade) 20%);
-  box-shadow: var(--bevel), 0 1px 2px oklch(from var(--shade) l c h / var(--a-well)); }
+  width: 11px; height: 17px; border-radius: 2px;
+  background:
+    linear-gradient(90deg,
+      transparent 22%, oklch(from var(--black) l c h / 0.5) 22% 30%, transparent 30% 44%,
+      color-mix(in oklab, var(--text), var(--white) 25%) 44% 56%,
+      transparent 56% 70%, oklch(from var(--black) l c h / 0.5) 70% 78%, transparent 78%) center / 100% 62% no-repeat,
+    linear-gradient(180deg,
+      color-mix(in oklab, var(--knob-face), var(--white) 26%) 0%,
+      var(--knob-face) 48%,
+      color-mix(in oklab, var(--knob-face), var(--shade) 38%) 100%);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.35));
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.22) var(--day, 0.7)),
+    0 2px 5px oklch(from var(--black) l c h / var(--night, 0.75) var(--day, 0.28)); }
 input[type="range"]:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent), transparent 50%); }
 
@@ -1023,19 +1101,30 @@ html[data-sounds-compact] .sound-card {
 .vsbeat .led { margin-right: var(--s1); }
 .vsbeat :checked ~ .led { background: var(--accent); box-shadow: 0 0 8px oklch(from var(--accent) l c h / 0.9); }
 .vsbeat:has(:checked) {
-  border-color: color-mix(in oklab, var(--accent) 55%, var(--line-ctl));
-  background: linear-gradient(180deg, oklch(from var(--accent) l c h / calc(0.16 * var(--a-halo) + 0.04)), transparent 80%), var(--bg-inset);
-  box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / 0.12), 0 0 12px -5px oklch(from var(--accent) l c h / calc(0.55 * var(--a-halo))); }
-/* the read-outs: a backlit amp-glass meter window at the rail's end */
+  border-color: oklch(from var(--black) l c h / var(--night, 0.88) var(--day, 0.22));
+  background:
+    linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.45)) 0%, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.12)) 38%, transparent 38.4%),
+    radial-gradient(ellipse 75% 32% at 50% 106%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.03)), transparent 75%),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.08)) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--bg-inset) 62%, var(--black) 38%);
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.45)),
+    inset 0 5px 12px -2px oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.18)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.65)); }
+/* the read-outs: sapphire glass over recessed black brushed metal */
 .ss-sound > .readouts { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; margin-left: auto;
   min-height: var(--h-m);
   background:
-    linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.1) var(--day, 0.55)) 0%, transparent 45%),
-    radial-gradient(ellipse 90% 80% at 50% 110%, oklch(from var(--accent) l c h / calc(0.16 * var(--a-halo) + 0.03)), transparent 75%),
-    var(--bg-inset);
-  border: 1px solid color-mix(in oklab, var(--accent) 32%, var(--line-ctl));
+    linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.48)) 0%, oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.14)) 38%, transparent 38.4%),
+    radial-gradient(ellipse 72% 28% at 50% 106%, oklch(from var(--accent) l c h / calc(0.18 * var(--a-halo) + 0.02)), transparent 75%),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.08)) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--bg-inset) 60%, var(--black) 40%);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.9) var(--day, 0.22));
   border-radius: var(--r-s);
-  box-shadow: var(--well), inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.1) var(--day, 0.6)); }
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.055) var(--day, 0.5)),
+    inset 0 6px 14px -2px oklch(from var(--black) l c h / var(--night, 0.94) var(--day, 0.18)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.7)); }
 .ss-sound > .readouts > span { display: grid; align-content: center; padding: 0 var(--s2);
   font-size: var(--fs-2xs); line-height: 1.1; white-space: nowrap; }
 .ss-sound > .readouts > span + span { border-left: 1px solid var(--line); }
@@ -1075,18 +1164,21 @@ html[data-sounds-compact] .sound-card {
 .ls-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto auto auto auto auto auto; }
 .lrow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center;
-  gap: var(--s15); padding: 0 0 0 var(--s1); min-height: var(--h-m); background: var(--bg-inset);
-  border: 1px solid color-mix(in oklab, var(--line) 75%, transparent); border-left: 2px solid var(--line-ctl);
+  gap: var(--s15); padding: 0 0 0 var(--s1); min-height: var(--h-m);
+  background: color-mix(in oklab, var(--bg-inset) 78%, var(--black) 22%);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.72) var(--day, 0.16));
   border-radius: var(--r-s); }
 .lrow.editing {
-  border-color: color-mix(in oklab, var(--accent) 45%, var(--line-ctl));
-  border-left-color: var(--accent);
+  border-color: oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.24));
   background:
-    linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.08) var(--day, 0.45)) 0%, transparent 42%),
-    radial-gradient(ellipse 75% 110% at 8% 50%, oklch(from var(--accent) l c h / calc(0.22 * var(--a-halo) + 0.04)), transparent 75%),
-    color-mix(in oklab, var(--accent), var(--bg-inset) 88%);
-  box-shadow: inset 3px 0 10px -4px oklch(from var(--accent) l c h / calc(0.75 * var(--a-halo))),
-    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.1) var(--day, 0.6)); }
+    linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.48)) 0%, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.14)) 36%, transparent 36.4%),
+    radial-gradient(ellipse 55% 36% at 22% 108%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.03)), transparent 75%),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.09)) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--bg-inset) 58%, var(--black) 42%);
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.055) var(--day, 0.5)),
+    inset 0 6px 14px -2px oklch(from var(--black) l c h / var(--night, 0.95) var(--day, 0.18)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.7)); }
 .lrow.silent:not(.editing) .l-name, .lrow.silent .l-what { opacity: 0.55; }
 .lrow.empty .l-pick { grid-column: 1 / -1; }
 .l-pick { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; border: 0;
@@ -1150,13 +1242,13 @@ html[data-sounds-compact] .sound-card {
 .kbd-bar { grid-area: tools; }
 #piano { grid-area: keys; position: relative; display: flex; gap: 2px; min-width: 0; touch-action: none;
   container: piano / inline-size; padding: 3px 3px 2px; border-radius: 0 0 8px 8px;
-  background: linear-gradient(180deg, oklch(from var(--black) l c h / var(--night, 0.58) var(--day, 0.16)), var(--bg-inset) 18px);
-  box-shadow: inset 0 2px 6px oklch(from var(--black) l c h / var(--night, 0.65) var(--day, 0.18)),
+  background: linear-gradient(180deg, oklch(from var(--black) l c h / var(--night, 0.72) var(--day, 0.2)), var(--bg-inset) 18px);
+  box-shadow: inset 0 4px 10px oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.2)),
     inset 0 -1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.55));
-  border-top: 2px solid color-mix(in oklab, var(--accent) 42%, var(--line-strong)); }
+  border-top: 2px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.24)); }
 #piano::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; z-index: 4; pointer-events: none;
-  background: linear-gradient(90deg, transparent, oklch(from var(--accent) l c h / 0.55) 18%, oklch(from var(--glow) l c h / 0.55) 50%, oklch(from var(--accent) l c h / 0.55) 82%, transparent);
-  opacity: 0.72; transition: opacity .18s ease, background .18s ease; }
+  background: linear-gradient(90deg, transparent, oklch(from var(--accent) l c h / 0.32) 25%, oklch(from var(--accent) l c h / 0.42) 50%, oklch(from var(--accent) l c h / 0.32) 75%, transparent);
+  opacity: 0.65; transition: opacity .18s ease, background .18s ease; }
 .octave { position: relative; display: flex; flex: 1; gap: 2px; min-width: 0; }
 @container keys (max-width: 940px) {
   .piano-wrap { grid-template-columns: auto auto minmax(0, 1fr);
@@ -1632,85 +1724,113 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
 .cell:checked { background: var(--accent); border-color: var(--accent);
   box-shadow: 0 0 10px -3px var(--accent); }
 .fx-scope { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg-raised); }
-/* the signal chain: machined Marantz backlit amp-glass windows in engine order.
-   Active stages glow warmly from beneath the glass in the theme accent colour;
-   bypassed/off stages sit as powered-down smoked glass. */
+/* the signal chain: sapphire mineral glass over deep black micro-brushed
+   anodized aluminum. No muddy orange clouds — 82% of the chamber stays rich
+   obsidian brushed metal, with a sharp 38%->38.4% optical glass refraction
+   horizon on the front pane and a focused warm under-bezel filament leak. */
 .signal-chain { display: grid; gap: 7px; padding: var(--s15) var(--s2);
   background:
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.012) var(--day, 0.12)) 0 1px, transparent 1px 3px),
     linear-gradient(180deg,
-      oklch(from var(--black) l c h / var(--night, 0.22) var(--day, 0.04)) 0%,
-      transparent 28%),
-    var(--bg-raised); }
+      oklch(from var(--black) l c h / var(--night, 0.32) var(--day, 0.05)) 0%,
+      transparent 32%),
+    var(--bg-raised);
+  border-top: 1px solid oklch(from var(--black) l c h / var(--night, 0.75) var(--day, 0.14));
+  border-bottom: 1px solid oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.18));
+  box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.55)); }
 .chain-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px;
   grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .chain-stages li { position: relative; min-width: 0; display: grid; }
-/* stage to stage is a patch lead (the .cable component), jack to jack
-   across the gap, sagging; lit with warm theme glow when live, dim when off */
 .chain-stages .cable { position: absolute; left: -20px; top: calc(50% - 6px); width: 22px; height: 14px;
   z-index: 1; }
-.chain-stages .cable.live:not(.off) { stroke: color-mix(in oklab, var(--accent) 75%, var(--signal) 25%);
-  filter: drop-shadow(0 0 3px oklch(from var(--accent) l c h / calc(0.6 * var(--a-halo)))); }
-.stage { position: relative; display: grid; gap: 2px; min-width: 0; padding: 7px 10px 6px; border-radius: 6px;
-  border: 1px solid color-mix(in oklab, var(--accent) 46%, var(--line-ctl));
+.chain-stages .cable.live:not(.off) { stroke: color-mix(in oklab, var(--accent) 45%, var(--line-strong) 55%);
+  filter: drop-shadow(0 1px 2px oklch(from var(--black) l c h / 0.75)); }
+.stage { position: relative; display: grid; gap: 2px; min-width: 0; padding: 8px 11px 7px; border-radius: 5px;
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.94) var(--day, 0.24));
   background:
-    linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.11) var(--day, 0.55)) 0%, transparent 44%),
-    radial-gradient(ellipse 95% 85% at 50% 115%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.04)), transparent 74%),
-    linear-gradient(180deg, oklch(from var(--accent) l c h / calc(0.05 * var(--a-halo))) 0%, oklch(from var(--accent) l c h / calc(0.14 * var(--a-halo) + 0.02)) 100%),
-    var(--bg-inset);
+    /* 1. sharp-horizon optical sapphire glass refraction */
+    linear-gradient(166deg,
+      oklch(from var(--white) l c h / var(--night, 0.075) var(--day, 0.52)) 0%,
+      oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.16)) 38%,
+      transparent 38.4%),
+    /* 2. tight, restrained warm filament light leak along the recessed bottom bezel */
+    radial-gradient(ellipse 72% 28% at 50% 106%,
+      oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.03)) 0%,
+      transparent 74%),
+    /* 3. fine horizontal micro-brushed black anodized metal visible behind the glass */
+    repeating-linear-gradient(180deg,
+      oklch(from var(--white) l c h / var(--night, 0.018) var(--day, 0.09)) 0 1px,
+      transparent 1px 2px,
+      oklch(from var(--black) l c h / var(--night, 0.18) var(--day, 0.03)) 2px 3px),
+    color-mix(in oklab, var(--bg-inset) 56%, var(--black) 44%);
   box-shadow:
-    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.14) var(--day, 0.65)),
-    inset 0 -2px 0 oklch(from var(--accent) l c h / 0.52),
-    0 2px 12px -6px oklch(from var(--accent) l c h / calc(0.5 * var(--a-halo)));
+    /* glass top-lip micro catch + deep 4-wall CNC overhang shadow + outer chassis cutout catch-light */
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.5)),
+    inset 0 7px 16px -3px oklch(from var(--black) l c h / var(--night, 0.96) var(--day, 0.22)),
+    inset 0 -5px 12px -4px oklch(from var(--black) l c h / var(--night, 0.86) var(--day, 0.12)),
+    inset 6px 0 12px -5px oklch(from var(--black) l c h / var(--night, 0.82) var(--day, 0.1)),
+    inset -6px 0 12px -5px oklch(from var(--black) l c h / var(--night, 0.82) var(--day, 0.1)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.075) var(--day, 0.75));
   color: var(--text); text-decoration: none;
-  transition: border-color .15s ease, filter .15s ease, transform .08s ease; }
-.stage:hover { border-color: var(--accent); filter: brightness(1.08); }
+  transition: filter .15s ease, transform .08s ease; }
+.stage:hover { filter: brightness(1.15); }
 .stage:active { transform: translateY(1px); }
-.stage b { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--accent-text); font-weight: 600;
-  text-shadow: 0 0 calc(6px * var(--a-halo)) oklch(from var(--accent) l c h / 0.4); }
-.stage span { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* turned off: smoked powered-down glass — unmistakable at a glance */
-.stage.off { border-style: solid; border-color: color-mix(in oklab, var(--line) 75%, transparent);
+.stage b { display: flex; align-items: center; gap: 5px; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: color-mix(in oklab, var(--text-dim) 55%, var(--accent-text) 45%); font-weight: 600; }
+/* pinpoint warm pilot jewel inside active stage header */
+.stage:not(.off) b::before { content: ""; width: 4px; height: 4px; border-radius: 50%; flex: none;
+  background: color-mix(in oklab, var(--accent), var(--white) 35%);
+  box-shadow: 0 0 6px oklch(from var(--accent) l c h / 0.95); }
+.stage span { font-size: 12px; font-weight: 500; color: var(--text);
+  text-shadow: 0 1px 2px oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* turned off: unlit deep black brushed metal behind dark smoked glass */
+.stage.off { border-style: solid; border-color: oklch(from var(--black) l c h / var(--night, 0.9) var(--day, 0.2));
   background:
-    linear-gradient(180deg, oklch(from var(--black) l c h / var(--night, 0.25) var(--day, 0.06)), transparent 50%),
-    var(--bg-inset);
-  box-shadow: inset 0 1px 3px oklch(from var(--black) l c h / var(--night, 0.45) var(--day, 0.1));
-  opacity: 0.72; }
-.stage.off:hover { opacity: 0.95; border-color: var(--line-ctl); filter: none; }
-.stage.off b { color: var(--text-dim); text-shadow: none; }
-.stage.off span { color: var(--text-dim); }
-/* the MOVING modulation strip: smoked glass at rest, full backlit Marantz
-   amp-glass glow the moment any LFO, envelope, curve or mod route moves */
-.chain-motion { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 6px; font-size: var(--fs-xs); color: var(--text-dim);
-  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
-  background:
-    linear-gradient(180deg, oklch(from var(--black) l c h / var(--night, 0.25) var(--day, 0.05)), transparent 55%),
-    var(--bg-inset);
-  box-shadow: inset 0 1px 3px oklch(from var(--black) l c h / var(--night, 0.42) var(--day, 0.08));
-  transition: border-color .18s ease, background .18s ease; }
-.chain-motion:has(.motion-chip) {
-  border-color: color-mix(in oklab, var(--accent) 55%, var(--line-ctl));
-  background:
-    linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.09) var(--day, 0.48)) 0%, transparent 45%),
-    radial-gradient(ellipse 60% 130% at 12% 50%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.05)), transparent 75%),
-    linear-gradient(90deg, oklch(from var(--accent) l c h / calc(0.14 * var(--a-halo) + 0.03)), oklch(from var(--accent) l c h / calc(0.04 * var(--a-halo))) 75%),
-    var(--bg-inset);
+    linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.035) var(--day, 0.35)) 0%, transparent 38%),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.01) var(--day, 0.06)) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--bg-inset) 50%, var(--black) 50%);
   box-shadow:
-    inset 3px 0 0 var(--accent),
-    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.12) var(--day, 0.6)),
-    0 0 16px -6px oklch(from var(--accent) l c h / calc(0.55 * var(--a-halo))); }
-.chain-motion > .caps { margin-right: 4px; color: var(--text-dim); text-decoration: none; font-weight: 700; }
-.chain-motion:has(.motion-chip) > .caps { color: var(--accent-text);
-  text-shadow: 0 0 calc(8px * var(--a-halo)) oklch(from var(--accent) l c h / 0.65); }
-.motion-chip { border: 1px solid color-mix(in oklab, var(--accent) 52%, var(--line-ctl)); border-radius: 999px;
-  padding: 2px 10px;
+    inset 0 7px 15px -3px oklch(from var(--black) l c h / var(--night, 0.96) var(--day, 0.2)),
+    inset 0 -4px 10px -3px oklch(from var(--black) l c h / var(--night, 0.82) var(--day, 0.1)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.65));
+  opacity: 0.68; }
+.stage.off:hover { opacity: 0.94; filter: brightness(1.08); }
+.stage.off b { color: var(--text-dim); }
+.stage.off span { color: var(--text-dim); text-shadow: none; }
+/* the MOVING modulation channel: recessed sapphire glass strip over black
+   brushed metal — crisp, dark, refined, with pinpoint warm jewel badges */
+.chain-motion { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 5px; font-size: var(--fs-xs); color: var(--text-dim);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.22));
   background:
-    linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.12) var(--day, 0.5)), transparent 55%),
-    color-mix(in oklab, var(--accent) 18%, var(--bg-inset));
-  color: var(--accent-text);
-  box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / 0.14),
-    0 0 10px -4px oklch(from var(--accent) l c h / calc(0.55 * var(--a-halo))); }
+    linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.38)) 0%, transparent 38%),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.012) var(--day, 0.07)) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--bg-inset) 54%, var(--black) 46%);
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.45)),
+    inset 0 6px 14px -3px oklch(from var(--black) l c h / var(--night, 0.95) var(--day, 0.18)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.7)); }
+.chain-motion:has(.motion-chip) {
+  background:
+    linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.48)) 0%, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.14)) 38%, transparent 38.4%),
+    radial-gradient(ellipse 40% 45% at 8% 108%, oklch(from var(--accent) l c h / calc(0.22 * var(--a-halo) + 0.03)), transparent 75%),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.09)) 0 1px, transparent 1px 3px),
+    color-mix(in oklab, var(--bg-inset) 54%, var(--black) 46%); }
+.chain-motion > .caps { margin-right: 4px; color: var(--text-dim); text-decoration: none; font-weight: 700; letter-spacing: 0.14em; }
+.chain-motion:has(.motion-chip) > .caps {
+  color: color-mix(in oklab, var(--text) 75%, var(--accent-text) 25%); }
+.motion-chip {
+  border: 1px solid oklch(from var(--line-ctl) l c h / 0.55); border-radius: 4px;
+  padding: 1px 8px;
+  background:
+    linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.5)), transparent 50%),
+    radial-gradient(ellipse 80% 50% at 50% 110%, oklch(from var(--accent) l c h / calc(0.22 * var(--a-halo) + 0.03)), transparent 75%),
+    color-mix(in oklab, var(--bg-raised) 70%, var(--black) 30%);
+  color: color-mix(in oklab, var(--text) 78%, var(--accent-text) 22%);
+  box-shadow:
+    inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.08) var(--day, 0.6)),
+    0 2px 5px -1px oklch(from var(--black) l c h / var(--night, 0.8) var(--day, 0.16)); }
 @media (max-width: 900px) {
   .chain-stages { display: flex; overflow-x: auto; scrollbar-width: none; gap: 16px; }
   .chain-stages li { flex: 0 0 auto; }
@@ -3311,11 +3431,27 @@ html[data-alive] .panel::before, html[data-arriving] .panel::before { will-chang
    level re-filtered both canvases at every write) */
 html[data-alive] :is(#scope, #spectrum) { filter: drop-shadow(0 0 3px color-mix(in oklch, var(--signal), transparent 45%)); }
 
-/* Filter magnitude response + envelope drawings inside their fieldsets */
-.panel-viz { grid-column: 1 / -1; }
-.panel-viz svg { width: 100%; height: 32px; display: block; background: var(--bg-inset);
-  border: 1px solid var(--line); border-radius: 4px; }
-.panel-viz polyline { stroke: var(--signal); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+/* Filter magnitude response + envelope drawings inside their fieldsets:
+   sapphire glass over deep micro-graticule black metal */
+.panel-viz { position: relative; grid-column: 1 / -1; }
+.panel-viz::after { content: ""; position: absolute; inset: 1px; border-radius: 3px; pointer-events: none;
+  background: linear-gradient(168deg,
+    oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.45)) 0%,
+    oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.12)) 38%,
+    transparent 38.5%);
+  box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.45)); }
+.panel-viz svg { width: 100%; height: 34px; display: block;
+  background-color: color-mix(in oklab, var(--bg-inset) 62%, var(--black) 38%);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 23px, oklch(from var(--white) l c h / var(--night, 0.025) var(--day, 0.06)) 23px 24px),
+    repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.07)) 0 1px, transparent 1px 3px);
+  border: 1px solid oklch(from var(--black) l c h / var(--night, 0.88) var(--day, 0.22));
+  border-radius: 4px;
+  box-shadow:
+    inset 0 5px 12px -2px oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.18)),
+    0 1px 0 oklch(from var(--white) l c h / var(--night, 0.055) var(--day, 0.65)); }
+.panel-viz polyline { stroke: var(--signal); stroke-width: 1.3; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 4px oklch(from var(--signal) l c h / calc(0.55 * var(--a-halo)))); }
 
 /* The sampler block (fragments/sampler_panel.html): waveform + markers,
    resample, chops. Display rules only when not [hidden]. */
@@ -4298,58 +4434,56 @@ html[data-alive] .cable.live path { filter: drop-shadow(0 0 3px var(--cable)); }
    already writes), so forms, htmx, the keyboard and a hardware controller
    treat it as any slider; tweak.js gives it the vertical drag. */
 /* drawn as precision machined metal hardware (Marantz / hi-fi anodized cap):
-   conical brushed-metal sheen, milled knurled outer skirt, subtle recessed
-   perimeter shadow, and a hot backlit orange/theme indicator slit & value arc.
-   Pure layered gradients on the native range input: zero extra DOM, crisp at
-   every scale in both Obsidian Night (dark gunmetal) and Porcelain Day (silver). */
+   perfect circular geometry — a 56% brushed-metal + indicator-slit square has
+   corners at 79.2%, completely masked by the circular 55%..81% bevel/groove
+   ring, leaving a crisp 0..55% brushed-metal circle and 81..100% glowing arc. */
 input[type="range"].knob { -webkit-appearance: none; appearance: none; flex: none; margin: 0; padding: 0;
   width: var(--knob, 28px); height: var(--knob, 28px); border-radius: var(--r-round);
   cursor: ns-resize; touch-action: none; border: 0;
   --knob-at: calc(var(--fill, 50%) * 0.75);
-  --knob-track: color-mix(in oklab, var(--text), transparent 84%);
+  --knob-track: color-mix(in oklab, var(--text), transparent 88%);
   --knob-lit: var(--knob-arc, var(--accent));
-  box-shadow: 0 2px 5px -1px color-mix(in oklab, var(--shade), transparent 28%),
-    0 0 0 1px color-mix(in oklab, var(--shade), transparent 55%);
+  box-shadow: 0 3px 6px -1px color-mix(in oklab, var(--shade), transparent 18%);
   background:
-    /* hot backlit indicator slit (white-hot center inside glowing theme slit) */
-    conic-gradient(from 225deg,
-      transparent 0 calc(var(--knob-at) - 2.6%),
-      color-mix(in oklab, var(--knob-lit), transparent 55%) calc(var(--knob-at) - 2.6%),
-      color-mix(in oklab, var(--knob-lit), var(--white) 25%) calc(var(--knob-at) - 1.1%),
-      color-mix(in oklab, var(--knob-lit), var(--white) 55%) var(--knob-at),
-      color-mix(in oklab, var(--knob-lit), var(--white) 25%) calc(var(--knob-at) + 1.1%),
-      color-mix(in oklab, var(--knob-lit), transparent 55%) calc(var(--knob-at) + 2.6%),
-      transparent calc(var(--knob-at) + 2.6%))
-      center / 64% 64% no-repeat,
+    /* 1. circular specular highlight */
     var(--knob-spec),
-    /* inner conical brushed-metal cap sheen */
+    /* 2. circular center hub (turns the indicator slit into a razor-sharp radial filament dash) */
     radial-gradient(closest-side,
-      transparent 0 56%,
-      color-mix(in oklab, var(--white), transparent 76%) 57%,
-      color-mix(in oklab, var(--shade), transparent 45%) 61%,
-      transparent 63%),
-    /* radial brushed-metal reflection across the machined face */
+      color-mix(in oklab, var(--knob-face), var(--white) 10%) 0%,
+      color-mix(in oklab, var(--knob-face), var(--shade) 14%) 22%,
+      transparent 24%),
+    /* 3. circular machined chamfer + deep dark recessed moat (56%..86% opaque: thin precision 87..100% fiber-optic outer ring!) */
     radial-gradient(closest-side,
-      transparent 0 58%,
-      var(--bg-inset) 59%,
-      transparent 63%),
-    conic-gradient(from 35deg,
-      color-mix(in oklab, var(--knob-face), var(--white) 24%) 0deg,
-      color-mix(in oklab, var(--knob-face), var(--shade) 24%) 55deg,
-      color-mix(in oklab, var(--knob-face), var(--white) 16%) 115deg,
-      color-mix(in oklab, var(--knob-face), var(--shade) 34%) 185deg,
-      color-mix(in oklab, var(--knob-face), var(--white) 28%) 245deg,
-      color-mix(in oklab, var(--knob-face), var(--shade) 22%) 310deg,
-      color-mix(in oklab, var(--knob-face), var(--white) 24%) 360deg)
-      center / 64% 64% no-repeat,
-    /* milled knurled outer bezel ring */
-    repeating-conic-gradient(from 0deg,
-      color-mix(in oklab, var(--white), transparent 82%) 0deg 3deg,
-      color-mix(in oklab, var(--shade), transparent 55%) 3deg 6deg)
-      center / 76% 76% no-repeat,
-    /* outer illuminated Marantz value arc */
+      transparent 0 55%,
+      color-mix(in oklab, var(--knob-face), var(--white) 38%) 56.5%,
+      color-mix(in oklab, var(--knob-face), var(--shade) 28%) 63%,
+      color-mix(in oklab, var(--knob-face), var(--shade) 68%) 73%,
+      color-mix(in oklab, var(--bg-inset), var(--black) 45%) 76%,
+      color-mix(in oklab, var(--bg-inset), var(--black) 45%) 85.5%,
+      transparent 87%),
+    /* 4. needle-sharp glowing filament indicator dash */
     conic-gradient(from 225deg,
-      var(--knob-lit) 0 var(--knob-at),
+      transparent 0 calc(var(--knob-at) - 1.8%),
+      color-mix(in oklab, var(--knob-lit), transparent 52%) calc(var(--knob-at) - 1.8%),
+      color-mix(in oklab, var(--knob-lit), var(--white) 35%) calc(var(--knob-at) - 0.8%),
+      color-mix(in oklab, var(--knob-lit), var(--white) 68%) var(--knob-at),
+      color-mix(in oklab, var(--knob-lit), var(--white) 35%) calc(var(--knob-at) + 0.8%),
+      color-mix(in oklab, var(--knob-lit), transparent 52%) calc(var(--knob-at) + 1.8%),
+      transparent calc(var(--knob-at) + 1.8%))
+      center / 57% 57% no-repeat,
+    /* 5. high-contrast dark anodized brushed-metal conical face */
+    conic-gradient(from 35deg,
+      color-mix(in oklab, var(--knob-face), var(--white) 22%) 0deg,
+      color-mix(in oklab, var(--knob-face), var(--shade) 34%) 55deg,
+      color-mix(in oklab, var(--knob-face), var(--white) 14%) 115deg,
+      color-mix(in oklab, var(--knob-face), var(--shade) 42%) 185deg,
+      color-mix(in oklab, var(--knob-face), var(--white) 26%) 245deg,
+      color-mix(in oklab, var(--knob-face), var(--shade) 30%) 310deg,
+      color-mix(in oklab, var(--knob-face), var(--white) 22%) 360deg)
+      center / 57% 57% no-repeat,
+    /* 6. razor-thin precision outer fiber-optic value arc (87%..100%) */
+    conic-gradient(from 225deg,
+      color-mix(in oklab, var(--knob-lit), var(--white) 12%) 0 var(--knob-at),
       var(--knob-track) 0 75%,
       transparent 0); }
 input[type="range"].knob::-webkit-slider-runnable-track { background: none; border: 0; height: 100%; box-shadow: none; }
@@ -4358,7 +4492,7 @@ input[type="range"].knob::-webkit-slider-thumb { -webkit-appearance: none; width
 input[type="range"].knob::-moz-range-track { background: none; border: 0; box-shadow: none; }
 input[type="range"].knob::-moz-range-thumb { width: 0; height: 0; border: 0; background: none; }
 input[type="range"].knob:hover { filter: brightness(1.1);
-  box-shadow: 0 2px 6px -1px color-mix(in oklab, var(--shade), transparent 20%),
+  box-shadow: 0 3px 7px -1px color-mix(in oklab, var(--shade), transparent 14%),
     0 0 10px -3px color-mix(in oklab, var(--knob-lit), transparent 45%); }
 input[type="range"].knob:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 input[type="range"].knob:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -4366,41 +4500,40 @@ input[type="range"].knob:disabled { opacity: 0.4; cursor: not-allowed; }
 /* a two-sided knob (pan, a gain in dB: `data-bipolar`) lights from 12
    o'clock, the middle of its sweep, to its value: centred is no arc at all */
 input[type="range"].knob[data-bipolar] { background:
-  conic-gradient(from 225deg,
-    transparent 0 calc(var(--knob-at) - 2.6%),
-    color-mix(in oklab, var(--knob-lit), transparent 55%) calc(var(--knob-at) - 2.6%),
-    color-mix(in oklab, var(--knob-lit), var(--white) 25%) calc(var(--knob-at) - 1.1%),
-    color-mix(in oklab, var(--knob-lit), var(--white) 55%) var(--knob-at),
-    color-mix(in oklab, var(--knob-lit), var(--white) 25%) calc(var(--knob-at) + 1.1%),
-    color-mix(in oklab, var(--knob-lit), transparent 55%) calc(var(--knob-at) + 2.6%),
-    transparent calc(var(--knob-at) + 2.6%))
-    center / 64% 64% no-repeat,
   var(--knob-spec),
   radial-gradient(closest-side,
-    transparent 0 56%,
-    color-mix(in oklab, var(--white), transparent 76%) 57%,
-    color-mix(in oklab, var(--shade), transparent 45%) 61%,
-    transparent 63%),
+    color-mix(in oklab, var(--knob-face), var(--white) 10%) 0%,
+    color-mix(in oklab, var(--knob-face), var(--shade) 14%) 22%,
+    transparent 24%),
   radial-gradient(closest-side,
-    transparent 0 58%,
-    var(--bg-inset) 59%,
-    transparent 63%),
+    transparent 0 55%,
+    color-mix(in oklab, var(--knob-face), var(--white) 38%) 56.5%,
+    color-mix(in oklab, var(--knob-face), var(--shade) 28%) 63%,
+    color-mix(in oklab, var(--knob-face), var(--shade) 68%) 73%,
+    color-mix(in oklab, var(--bg-inset), var(--black) 45%) 76%,
+    color-mix(in oklab, var(--bg-inset), var(--black) 45%) 85.5%,
+    transparent 87%),
+  conic-gradient(from 225deg,
+    transparent 0 calc(var(--knob-at) - 1.8%),
+    color-mix(in oklab, var(--knob-lit), transparent 52%) calc(var(--knob-at) - 1.8%),
+    color-mix(in oklab, var(--knob-lit), var(--white) 35%) calc(var(--knob-at) - 0.8%),
+    color-mix(in oklab, var(--knob-lit), var(--white) 68%) var(--knob-at),
+    color-mix(in oklab, var(--knob-lit), var(--white) 35%) calc(var(--knob-at) + 0.8%),
+    color-mix(in oklab, var(--knob-lit), transparent 52%) calc(var(--knob-at) + 1.8%),
+    transparent calc(var(--knob-at) + 1.8%))
+    center / 57% 57% no-repeat,
   conic-gradient(from 35deg,
-    color-mix(in oklab, var(--knob-face), var(--white) 24%) 0deg,
-    color-mix(in oklab, var(--knob-face), var(--shade) 24%) 55deg,
-    color-mix(in oklab, var(--knob-face), var(--white) 16%) 115deg,
-    color-mix(in oklab, var(--knob-face), var(--shade) 34%) 185deg,
-    color-mix(in oklab, var(--knob-face), var(--white) 28%) 245deg,
-    color-mix(in oklab, var(--knob-face), var(--shade) 22%) 310deg,
-    color-mix(in oklab, var(--knob-face), var(--white) 24%) 360deg)
-    center / 64% 64% no-repeat,
-  repeating-conic-gradient(from 0deg,
-    color-mix(in oklab, var(--white), transparent 82%) 0deg 3deg,
-    color-mix(in oklab, var(--shade), transparent 55%) 3deg 6deg)
-    center / 76% 76% no-repeat,
+    color-mix(in oklab, var(--knob-face), var(--white) 22%) 0deg,
+    color-mix(in oklab, var(--knob-face), var(--shade) 34%) 55deg,
+    color-mix(in oklab, var(--knob-face), var(--white) 14%) 115deg,
+    color-mix(in oklab, var(--knob-face), var(--shade) 42%) 185deg,
+    color-mix(in oklab, var(--knob-face), var(--white) 26%) 245deg,
+    color-mix(in oklab, var(--knob-face), var(--shade) 30%) 310deg,
+    color-mix(in oklab, var(--knob-face), var(--white) 22%) 360deg)
+    center / 57% 57% no-repeat,
   conic-gradient(from 225deg,
     var(--knob-track) 0 min(37.5%, var(--knob-at)),
-    var(--knob-lit) 0 max(37.5%, var(--knob-at)),
+    color-mix(in oklab, var(--knob-lit), var(--white) 12%) 0 max(37.5%, var(--knob-at)),
     var(--knob-track) 0 75%, transparent 0); }
 /* a tweak in fine mode (Shift, or the pen's barrel button) */
 .tweaking-fine { cursor: row-resize !important; }
