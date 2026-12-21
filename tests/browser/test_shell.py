@@ -443,7 +443,9 @@ def test_the_keyboard_skips_to_the_page_and_the_sounds_are_one_stop(studio):
     assert "skip-link" in page.evaluate(_FOCUS)[1]
     page.keyboard.press("Enter")
     tabs, at = 0, None
-    while tabs < 40:
+    # ~45 stops: the dock's controls, its chips and one per shelf header
+    # (each shelf a disclosure), then the list's one card stop
+    while tabs < 60:
         page.keyboard.press("Tab")
         tabs += 1
         at = page.evaluate(_FOCUS)

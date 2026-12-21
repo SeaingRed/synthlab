@@ -85,13 +85,13 @@ def test_no_instruction_paragraph_is_always_visible(client):
 
 def test_one_primary_action_a_view(client):
     # the page's one primary, and the Save dialog's own submit (a dialog's
-    # primary is its own: the dialog is shut until Save sound… opens it)
+    # primary is its own: the dialog is shut until Save sound… opens it) —
+    # as are the Models and DNA pop-ups' (shut until their buttons open them)
     editor = _view(client, "editor")
-    head, _, rest = editor.partition('id="save-dialog"')
-    assert (
-        head.count("btn-primary") + rest.split("</form>", 1)[1].count("btn-primary")
-        == 1
-    )
+    for own in ('id="save-dialog"', 'id="model-panel"', 'id="dna-panel"'):
+        head, _, rest = editor.partition(own)
+        editor = head + rest.split("</form>", 1)[1]
+    assert editor.count("btn-primary") == 1
     assert 'class="btn btn-s btn-primary sb-save"' in _view(client, "editor")
     assert (
         _view(client, "voice").count("btn-primary") == 1

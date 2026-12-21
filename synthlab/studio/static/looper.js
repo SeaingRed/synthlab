@@ -37,9 +37,14 @@
 //   "Keep set → Song" posts it (POST /looper/song: sections, a lane a slot).
 //   Nothing is kept per page load: it starts clean, no slot and no set (each
 //   loop stays a take in the Loops list).
-// Budget: <= 440 code lines (250 -> 286: loop key per take + loop-to-sample;
+// Budget: <= 820 code lines (250 -> 286: loop key per take + loop-to-sample;
 // 286 -> 370: live beat pips, pad reset progress, beats/time left, queued states, fixed bar length;
-// 370 -> 440: 1-bar count-in, slot overdub, mini waveform preview).
+// 370 -> 440: 1-bar count-in, slot overdub, mini waveform preview;
+// 440 -> 820: the genre board — saved boards and scenes, browsing saved
+// patterns into slots, the board's effects, note variations, freezing notes
+// to audio, the live audio FX a slot, its own MIDI file (loop-midi.js). The
+// board is threaded through the slots and the set: its own island needs an
+// interface between the two first).
 // the stop snapped to the bar heard, the take kept in chunks, the clock on
 // a resume its own).
 
@@ -620,7 +625,7 @@
         const name = prompt("Board name / saved: " + [...boards.keys()].join(", "), "Session")?.trim();
         if (!name) return;
         if (cmd === "saveBoard") {
-          if (boards.has(name) && !confirm("Replace saved board?")) return;
+          if (boards.has(name) && !(await S.ask("Replace the saved board “" + name + "”?", root()))) return;
           boards.set(name, {bar:barLen(), scenes:[...scenes], slots:slots.map(x => ({
             clip:x.clip, bars:x.bars, label:x.label, level:x.level, fx:x.fx, notes:x.notes, originalNotes:x.originalNotes, history:x.history, peaks:peaksOf(x)
           }))});
@@ -630,7 +635,7 @@
           const data = boards.get(name);
           if (!data) return S.toast?.("Board not found.");
           if (Math.abs(data.bar - barLen()) > .001) return S.toast?.("Match the saved bar length: " + data.bar.toFixed(3) + " seconds.");
-          if ((set.live || slots.some(filled)) && !confirm("Replace board and discard current performance log?")) return;
+          if ((set.live || slots.some(filled)) && !(await S.ask("Load “" + name + "” and discard the current performance log?", root()))) return;
           newSet();
           for (const [key,value] of data.scenes) scenes.set(key,value);
           data.slots.forEach((d,i) => d.clip ? assignClip(slots[i],d) : Object.assign(slots[i],d));

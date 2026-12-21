@@ -119,8 +119,8 @@
         <option value="{{ e }}">{{ e | title }}</option>
         {% endfor %}
       </select></label>
-      <label>Colour <input type="range" name="colour" min="0" max="100" value="65"></label>
-      <label>Motion / decay <input type="range" name="motion" min="0" max="100" value="55"></label>
+      <label>Colour <input type="range" name="colour" min="0" max="100" value="65" style="--fill: 65%"></label>
+      <label>Motion / decay <input type="range" name="motion" min="0" max="100" value="55" style="--fill: 55%"></label>
       <label>Seed <input class="field field-s" type="number" name="seed" min="0" max="999999" value="1"></label>
       <small>Renders four seconds and replaces the edited sound. Ctrl+Z restores it.</small>
       <button type="submit" class="btn btn-primary" popovertarget="model-panel" popovertargetaction="hide">Build instrument</button>

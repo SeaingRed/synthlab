@@ -1151,8 +1151,20 @@ html:not([data-density="comfy"]) {
 
 /* Reserve the space above the knobs equally across all eight voices. */
 @media (min-width: 2200px) and (min-height: 1100px) {
-  #drumkit > .drum-panel .drum-pad-row { height: clamp(150px, 17dvh, 320px); flex: 0 0 auto; }
+  html:not([data-density="comfy"]) {
+    #drumkit > .drum-panel .drum-pad-row { height: clamp(150px, 17dvh, 320px); flex: 0 0 auto; }
+  }
 }
-@media (min-width: 1200px) and (max-width: 2199px) and (pointer: fine) {
-  #view.drums-view > #fx-rack { max-height: 46px; overflow-y: auto; }
+@media (min-width: 1200px) and (max-width: 2199px) {
+  html:not([data-density="comfy"]) {
+    #view.drums-view > #fx-rack { max-height: 46px; overflow-y: auto; }
+  }
+}
+/* the keys bar's groups, compact on a wide screen: the label hidden but read */
+@media (min-width: 1800px) {
+  html:not([data-density="comfy"]) {
+    .kbd-bar .kbd-grp :is(.btn, .seg > button) { padding-inline: 3px; }
+    .kbd-bar .kbd-grp > .caps { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .kbd-bar .kbd-grp { padding-inline: 2px; gap: 1px; }
+  }
 }

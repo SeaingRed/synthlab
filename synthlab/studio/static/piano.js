@@ -42,7 +42,9 @@
 // 730 -> 745: the typing keys' velocity (`typedVel`, the dock's #kbd-vel and
 // #kbd-human, kept per browser), which chords.js / letters.js / columns.js read too.
 // 749 -> 760: `keysMatch`, the keys as a Library card's preview plays them.
-// Budget: <= 760 code lines.
+// 760 -> 775: the key order and the split (keyorder.js's rows) and the keys'
+// recording state for the styles.
+// Budget: <= 775 code lines.
 
 (() => {
   "use strict";

@@ -76,7 +76,7 @@ so the button says so. #}
 <article class="lib-card{{ ' active' if here }}" data-name="{{ e.name }}" data-ctx="{{ e.name }}"{% if e.layered %} data-layered{% endif %}
  data-tags="{{ ((e.tags | default([])) + [family]) | join(' ') | lower }}">
 <button type="button" class="audition lib-play" data-note="{{ base }}{{ e.name | urlencode }}/audition.wav"
- data-menu="Hear on its own" aria-label="hear {{ e.name }}"{% if e.how %} title="{{ e.how }}"{% endif %}>
+ data-menu="Hear on its own" aria-label="hear {{ e.name }}">{#- (its description: the detail, once, never a title too: 321 rows' copies were ~35 KB) #}
 <span class="lib-name">{{ e.name }}</span><span class="lib-hz">{{ e.centroid | default(0) | hz }}</span>
 <svg class="spark sig" viewBox="{{ e.spectrum | sig_box }}" preserveAspectRatio="none" aria-hidden="true"><path id="sp-{{ n }}" d="{{ e.spectrum | default([]) | sig_path }}"/></svg><span class="tagchips">{% for t in tags %}{{ chip(t, genres) }}{% endfor %}
 {%- if e.fx %}<i class="fx" title="{{ e.fx | join(' → ') }}">{{ e.fx | length }} fx</i>{% endif %}
@@ -140,7 +140,7 @@ where the sound sits dark -> bright within its family #}
      needs no round trip; a chip's number is how many it would show #}
   <div class="lib-filter module" data-module="library.filter">
     {% if packs %}
-    <form method="get" hx-boost="false">
+    <form method="get">
       <select class="field field-s" aria-label="Sound bank" name="pack">
         <option value="">Original bank</option>
         {% for genre in packs %}<option value="{{ genre }}"{% if genre == pack %} selected{% endif %}>{{ genre | title }}</option>{% endfor %}
