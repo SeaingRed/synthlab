@@ -124,8 +124,9 @@ git add crates uv.lock                # the wheels, SOURCE and the new lock hash
 Each build is stamped with a hash of the Rust sources (`crates/wheels/
 SOURCE`, and `synthlab_dsp.build_info()["source"]` in the module).
 `tests/test_native.py` fails when the committed wheels, the lock or the
-installed module no longer match the sources. The wheels are `abi3-py313`:
-one wheel serves a 3.13 venv (ARM64's native interpreter) and a 3.14 one.
+installed module no longer match the sources. The wheels are `abi3-py313`
+(Python's stable ABI from 3.13 on): the same wheel serves the project's
+3.15 venv on both arches, no rebuild per Python version.
 
 Rust-only checks: `cargo test`, `cargo clippy` and `cargo fmt` from
 `crates/`.

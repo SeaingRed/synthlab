@@ -23,6 +23,7 @@ import logging
 import sys
 import zlib
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -392,9 +393,6 @@ _BY_NAME = {e["name"]: e for e in LIBRARY}
 # a sound's older name (`was`): what an older saved session, a URL, a
 # clip-hub plan or the sound agent may still call it
 _WAS = {e["was"]: e for e in LIBRARY if e.get("was")}
-
-
-from functools import lru_cache
 
 
 @lru_cache(maxsize=1)

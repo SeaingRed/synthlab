@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Python 3.15**: the project now runs on Python 3.15 on both x86-64 and
+  ARM64, with every dependency at its newest release (numpy 2.5, SciPy
+  1.18, uvicorn 0.58, FastAPI and the rest). Recreate your environment:
+  `uv self update`, then `uv venv --python cpython-3.15-windows-<arch>-none
+  && uv sync --all-extras`. The Rust kernels need no rebuild (their wheel
+  is built against Python's stable interface). **The Sample Lab's
+  Separate is unavailable until ONNX Runtime ships a Python 3.15 build**;
+  everything else in the Lab works.
 - **New effects for the keys, all live**: a **reverse delay** (every
   sound comes back backwards as its own swell, synced to the beat or
   free); a **freeze** (let go of a chord and it hangs on as a pad,

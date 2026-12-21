@@ -2,7 +2,7 @@
 
 The model is HT-Demucs (Rouard, Massa, Défossez 2023) as a single ONNX
 graph, run by ONNX Runtime on the CPU. Not PyTorch — its Windows-on-ARM
-wheels stop at Python 3.12 and this project needs 3.13 — and not the
+wheels stop at Python 3.12 — and not the
 `demucs-onnx` package, whose `soxr` dependency has no Windows-on-ARM wheel
 either. What is left to do around the graph is small and is all here:
 

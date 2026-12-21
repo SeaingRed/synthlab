@@ -5,18 +5,23 @@ def test_pack_and_board(studio):
     page.wait_for_selector("text=Neurofunk Orbit Bass", state="attached", timeout=5000)
     studio.open()
     page.on("dialog", lambda dialog: dialog.accept("Orbit"))
-    page.evaluate("() => Object.assign(synthlab.looper.slots()[0], {clip:'Fixture', bars:2, id:'A', n:1})")
+    page.evaluate(
+        "() => Object.assign(synthlab.looper.slots()[0],"
+        " {clip:'Fixture', bars:2, id:'A', n:1})"
+    )
     for cmd in ("rename", "copy", "saveBoard"):
         page.locator(f'[data-looper="{cmd}"]').evaluate("(el) => el.click()")
     page.reload()
     page.locator('[data-looper="loadBoard"]').evaluate("(el) => el.click()")
-    assert page.evaluate("() => synthlab.looper.slots().slice(0,2).map(s=>s.label)") == ["Orbit", "Orbit"]
+    assert page.evaluate(
+        "() => synthlab.looper.slots().slice(0,2).map(s=>s.label)"
+    ) == ["Orbit", "Orbit"]
 
 
 def test_sound_dna_ui(studio):
     page = studio.open()
     page.locator('[popovertarget="dna-panel"]').first.click(timeout=4000)
-    page.locator('#dna-panel [name=madness]').fill("72", timeout=4000)
+    page.locator("#dna-panel [name=madness]").fill("72", timeout=4000)
     with page.expect_response("**/fragment/dna", timeout=6000) as response:
         page.locator("#dna-panel button[type=submit]").click(timeout=4000)
     assert response.value.ok
@@ -36,7 +41,7 @@ def test_live_note_loop(studio):
         document.querySelector('[data-looper=liveNotes]').click();
     }""")
     page.wait_for_function("() => window.calls.length > 0", timeout=4000)
-    assert page.evaluate("() => window.calls[0].slice(1,3)") == [60, .8]
+    assert page.evaluate("() => window.calls[0].slice(1,3)") == [60, 0.8]
     page.evaluate("() => document.querySelector('[data-looper=liveNotes]').click()")
     assert page.evaluate("() => window.released")
 
@@ -52,7 +57,9 @@ def test_live_notes_reach_master(studio):
     }""")
     studio.wait_sound()
     page.evaluate("() => document.querySelector('[data-looper=liveNotes]').click()")
-    assert page.locator('[data-looper=liveNotes]').get_attribute("aria-pressed") == "false"
+    assert (
+        page.locator("[data-looper=liveNotes]").get_attribute("aria-pressed") == "false"
+    )
 
 
 def test_multitrack_notes(studio):
@@ -75,12 +82,16 @@ def test_multitrack_notes(studio):
         document.querySelector('#looper [data-slot=B]').click();
         document.querySelector('[data-looper=liveNotes]').click();
     }""")
-    page.wait_for_function("() => window.calls.some(x=>x[1]===61) && window.calls.filter(x=>x[1]===60).length>=2",timeout=6500)
+    page.wait_for_function(
+        "() => window.calls.some(x=>x[1]===61)"
+        " && window.calls.filter(x=>x[1]===60).length>=2",
+        timeout=6500,
+    )
     with page.expect_download(timeout=4000) as download:
-        page.locator('[data-looper=midi]').evaluate("(el) => el.click()")
+        page.locator("[data-looper=midi]").evaluate("(el) => el.click()")
     data = download.value.path().read_bytes()
     assert data[:4] == b"MThd" and data.count(b"MTrk") == 3
-    page.locator('[data-looper=stopNotes]').evaluate("(el) => el.click()")
+    page.locator("[data-looper=stopNotes]").evaluate("(el) => el.click()")
 
 
 def test_audio_fx(studio):
@@ -92,14 +103,19 @@ def test_audio_fx(studio):
       await c.resume();
       const buf = c.createBuffer(2,2*c.sampleRate,c.sampleRate);
       Object.assign(s.looper.slots()[0], {clip:"Test",bars:1,buf,id:"A"});
-      document.querySelector('[data-looper=rename]').closest('#looper').querySelector('[data-slot=A] [data-looper=play]').disabled=false;
+      document.querySelector('[data-looper=rename]').closest('#looper')
+        .querySelector('[data-slot=A] [data-looper=play]').disabled=false;
       document.querySelector('#looper [data-slot=A] [data-looper=play]').click();
     }""")
-    page.wait_for_function("() => !!synthlab.looper.slots()[0].fxGraph",timeout=3000)
-    page.locator('[data-looper=muteFx]').evaluate("(el) => el.click()")
-    page.wait_for_function("() => synthlab.looper.slots()[0].fxGraph.gate.gain.value < .01", timeout=3000)
-    page.locator('[data-looper=resetFx]').evaluate("(el) => el.click()")
-    page.wait_for_function("() => synthlab.looper.slots()[0].fxGraph.gate.gain.value > .99", timeout=3000)
+    page.wait_for_function("() => !!synthlab.looper.slots()[0].fxGraph", timeout=3000)
+    page.locator("[data-looper=muteFx]").evaluate("(el) => el.click()")
+    page.wait_for_function(
+        "() => synthlab.looper.slots()[0].fxGraph.gate.gain.value < .01", timeout=3000
+    )
+    page.locator("[data-looper=resetFx]").evaluate("(el) => el.click()")
+    page.wait_for_function(
+        "() => synthlab.looper.slots()[0].fxGraph.gate.gain.value > .99", timeout=3000
+    )
 
 
 def test_note_variations(studio):
@@ -115,4 +131,4 @@ def test_note_variations(studio):
       document.querySelector("[data-looper=undoVary]").click();
       return [changed.length, changed[0][2], s.notes, s.clip];
     }""")
-    assert result == [10, 72, [[0, 1, 60, .75]], "Original"]
+    assert result == [10, 72, [[0, 1, 60, 0.75]], "Original"]
