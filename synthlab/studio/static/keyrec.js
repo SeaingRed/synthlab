@@ -183,6 +183,9 @@
     if (sel && sel.value !== len) sel.value = len;
     for (const x of all("[data-key-len]")) x.setAttribute("aria-pressed", String(x.dataset.keyLen === len));
     $("now-playing")?.toggleAttribute("data-rec", !!rec);
+    const kr = !rec ? "" : rec.at == null || heardIn(rec) < 0 ? "armed" : "rec";
+    if (kr) document.documentElement.dataset.keyrec = kr;
+    else delete document.documentElement.dataset.keyrec;
   }
   let ticker = 0;
   const ticking = () => { ticker ||= setInterval(() => { if (!rec) { clearInterval(ticker); ticker = 0; } paint(); }, 200); };

@@ -91,7 +91,8 @@ def test_stacked_typing_rows_tile_through_the_surface():
     # a running key-count start index, not a flat rank * 12 lift
     assert "const startOf = (r) =>" in js
     assert "const semiOffset = (r) => Math.max(0, rank(r)) * 12;" not in js
-    assert "n + ROWS[x].codes.length" in js
+    # (a row's keys in its order — straight or snake: keyorder.js)
+    assert "n + codesOf(x).codes.length" in js
     # wrap past the last pad lifts rather than going dead, by the pad list's
     # own span — the note pads run A3..A5, so a flat +12 fell an octave
     assert "pads[((abs % len) + len) % len]" in js
@@ -99,7 +100,7 @@ def test_stacked_typing_rows_tile_through_the_surface():
     assert "span % 12 === 0" in js
     # the lift has to reach all three trigger paths, not just the piano row
     assert "padNotes(p, lift)" in js and "padOn(p, id, lift)" in js
-    assert "i + startOf(r)" in js
+    assert "const at = (r, i) => startOf(r) +" in js
     assert "padOffset" not in js  # the old slice-into-the-list scheme is gone
 
 

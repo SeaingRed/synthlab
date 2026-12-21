@@ -512,7 +512,7 @@ DEEPER = {
     "chorus": {"voices": 3.0, "delay": 18.0, "ensemble": 0.0, "sync": 0.0},
     "phaser": {"stages": 6.0, "sync": 0.0},
     "flanger": {"delay": 3.0, "sync": 0.0},
-    "delay": {"damping": 4000.0},
+    "delay": {"damping": 4000.0, "insert": 0.0, "insert_amt": 0.5},
 }
 
 

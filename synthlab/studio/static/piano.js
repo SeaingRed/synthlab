@@ -226,6 +226,7 @@
     const tok = `v${++voiceSeq}`;
     voices.set(tok, { el, midi, vel: velocity, arp, holds: new Set(latching ? ["key", "latch"] : ["key"]) });
     active.set(id, tok);
+    el.style?.setProperty("--vel", velocity.toFixed(2));
     paint(el); paintLatch();
     if (arp) window.synthlab.keyHeld?.(tok, midi, velocity); // keyrec.js: "the keys I held"
     if (arp) return void window.synthlab.arp.changed();

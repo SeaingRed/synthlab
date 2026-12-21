@@ -37,35 +37,63 @@ html:not([data-density="comfy"]) {
 body { line-height: 1.35; }
 /* THE dense dial: 24 px on every view (.knob-s 22 and .knob-l 40 stay) */
 .knob:not(.knob-s, .knob-l) { --knob: 24px; }
-/* the side activity bar (desktop): icons over tiny labels, a lit edge on
-   the current view, the tools at its foot */
+/* the side activity bar (desktop): machined anodized faceplate with backlit
+   Marantz amp-glass active window and uniform recessed hardware tool bay */
 @media (min-width: 901px) {
   body { padding-left: var(--nav-w); }
   .topbar { position: fixed; inset: 0 auto 0 0; width: var(--nav-w);
     flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 8px 0;
-    background: var(--brushed), var(--bg-raised); border-right: 1px solid var(--line); z-index: 40; overflow-y: auto;
-    scrollbar-width: none; box-shadow: inset -1px 0 0 oklch(from var(--white) l c h / var(--a-bevel-hi)); }
-  /* the brand: "sl" engraved on a machined badge, lit in the accent */
-  .wordmark { font-size: 0; margin-bottom: 2px; }
+    background:
+      linear-gradient(90deg,
+        oklch(from var(--white) l c h / var(--night, 0.045) var(--day, 0.5)) 0%,
+        transparent 22%,
+        oklch(from var(--black) l c h / var(--night, 0.25) var(--day, 0.06)) 100%),
+      var(--brushed), var(--bg-raised);
+    border-right: 1px solid color-mix(in oklab, var(--line-ctl) 82%, var(--black) 18%);
+    z-index: 40; overflow-y: auto; scrollbar-width: none;
+    box-shadow: inset -1px 0 0 oklch(from var(--white) l c h / var(--a-bevel-hi)),
+      2px 0 18px -10px oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.2)); }
+  /* the brand: "sl" engraved on a machined backlit amp-glass jewel */
+  .wordmark { font-size: 0; margin-bottom: 3px; }
   .wordmark b { filter: none; }
-  .wordmark::before { content: "sl"; display: grid; place-items: center; width: 30px; height: 20px;
+  .wordmark::before { content: "sl"; display: grid; place-items: center; width: 34px; height: 22px;
     font-size: 13px; font-weight: 700; color: var(--accent-text); letter-spacing: -0.02em;
-    border: 1px solid var(--line-ctl); border-radius: var(--r-s); background: var(--cap), var(--knob-face);
-    box-shadow: var(--bevel), var(--cap-lip);
-    text-shadow: 0 0 calc(4px * var(--a-halo)) oklch(from var(--accent) l c h / 0.75); }
-  .views { flex-direction: column; margin: 6px 0 auto; padding: 0;
-    gap: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
-  .views .view { width: var(--nav-w); flex-direction: column; gap: 2px;
-    padding: 7px 0 6px; border-radius: 0; font-size: 10px; letter-spacing: 0.02em;
-    border-left: 2px solid transparent; }
-  .views .view:hover { background: color-mix(in oklab, var(--bg-raised), var(--text) 5%); }
-  /* the page you are on: its lamp the left edge, lit amber, its light
-     washing into the item and round the icon */
-  .views .view.active { background: linear-gradient(90deg, oklch(from var(--accent) l c h / calc(0.16 * var(--a-halo) + 0.04)), transparent 85%);
-    box-shadow: inset 5px 0 9px -5px oklch(from var(--accent) l c h / calc(0.7 * var(--a-halo)));
-    border-left-color: var(--accent); color: var(--text); }
+    border: 1px solid color-mix(in oklab, var(--accent) 42%, var(--line-ctl)); border-radius: 5px;
+    background:
+      linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.14) var(--day, 0.55)) 0%, transparent 45%),
+      radial-gradient(ellipse 80% 70% at 50% 85%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.04)), transparent 75%),
+      var(--bg-inset);
+    box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / 0.12),
+      inset 0 -1px 0 oklch(from var(--accent) l c h / 0.35),
+      0 2px 8px -3px oklch(from var(--accent) l c h / calc(0.45 * var(--a-halo)));
+    text-shadow: 0 0 calc(7px * var(--a-halo)) oklch(from var(--accent) l c h / 0.85); }
+  .views { flex-direction: column; margin: 4px 0 auto; padding: 0 3px; width: 100%;
+    gap: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .views .view { width: 100%; flex-direction: column; gap: 2px;
+    padding: 6px 0 5px; border-radius: 6px; font-size: 10px; letter-spacing: 0.02em;
+    border: 1px solid transparent; transition: background .14s ease, border-color .14s ease, color .14s ease; }
+  .views .view:hover {
+    background: linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.45)), transparent),
+      color-mix(in oklab, var(--bg-raised), var(--text) 5%);
+    border-color: oklch(from var(--line-ctl) l c h / 0.55); color: var(--text); }
+  /* the page you are on: backlit Marantz amp-glass window with warm amber
+     bloom, top glass sheen, glowing left jewel bar and illuminated icon */
+  .views .view.active {
+    background:
+      linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.12) var(--day, 0.5)) 0%, transparent 44%),
+      radial-gradient(ellipse 100% 85% at 0% 50%, oklch(from var(--accent) l c h / calc(0.28 * var(--a-halo) + 0.06)), transparent 78%),
+      linear-gradient(90deg, oklch(from var(--accent) l c h / calc(0.22 * var(--a-halo) + 0.05)), oklch(from var(--accent) l c h / calc(0.05 * var(--a-halo))) 90%),
+      var(--bg-inset);
+    border-color: color-mix(in oklab, var(--accent) 55%, var(--line-ctl));
+    box-shadow:
+      inset 3px 0 0 var(--accent),
+      inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.14) var(--day, 0.6)),
+      0 0 14px -5px oklch(from var(--accent) l c h / calc(0.65 * var(--a-halo)));
+    color: var(--text); }
   .views .view.active .vi { stroke: var(--accent);
-    filter: drop-shadow(0 0 calc(var(--glow-r) * 0.7) oklch(from var(--accent) l c h / calc(0.6 * var(--a-halo)))); }
+    filter: drop-shadow(0 0 calc(var(--glow-r) * 0.9) oklch(from var(--accent) l c h / calc(0.75 * var(--a-halo)))); }
+  .views .view.active .vl { color: var(--accent-text);
+    text-shadow: 0 0 calc(6px * var(--a-halo)) oklch(from var(--accent) l c h / 0.45); }
   .vi { width: 20px; height: 20px; }
   .vizbar { padding: 4px 8px; }
   .vizbar :is(#scope, #spectrum) { height: 28px; }
@@ -134,10 +162,10 @@ body { line-height: 1.35; }
 .sound-card .spark { height: 12px; }
 .ls-seg { padding: 2px 8px; }
 .keys-dock { padding: 4px 8px; gap: 4px; border-radius: 0; }
-.keys-dock .pkey { height: 56px; border-radius: 0 0 3px 3px; }
-.keys-dock .pkey.black { height: 34px; }
-#view:not([data-view="editor"]) ~ .keys-dock .pkey { height: 44px; } /* off Synths (style.css 7b) */
-#view:not([data-view="editor"]) ~ .keys-dock .pkey.black { height: 27px; }
+.keys-dock .pkey { height: 58px; border-radius: 0 0 4px 4px; }
+.keys-dock .pkey.black { height: 35px; border-radius: 0 0 3px 3px; }
+#view:not([data-view="editor"]) ~ .keys-dock .pkey { height: 46px; } /* off Synths (style.css 7b) */
+#view:not([data-view="editor"]) ~ .keys-dock .pkey.black { height: 28px; }
 .keys-dock { --kbd-head-w: 26px; --kbd-row-h: 26px; }
 /* Song: a denser transport and arranger */
 .song-topbar { padding: 4px 8px; gap: 6px 12px; }
@@ -158,22 +186,39 @@ body { line-height: 1.35; }
 
 /* the compact side rail: the button is an icon over its count, like a view */
 @media (min-width: 901px) {
-  .topbar .clips-btn { width: var(--nav-w); height: auto;
-    flex-direction: column; gap: 2px; padding: 7px 0 6px; border: 0; border-radius: 0; background: none;
+  .topbar .clips-btn { width: calc(var(--nav-w) - 6px); height: auto;
+    flex-direction: column; gap: 2px; padding: 6px 0 5px; border: 1px solid transparent; border-radius: 6px; background: none;
     font-size: var(--fs-2xs); letter-spacing: 0.02em; color: var(--text-dim); }
   .topbar .clips-btn:hover { color: var(--text);
-    background: color-mix(in oklab, var(--bg-raised), var(--text) 5%); }
+    background: linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.45)), transparent),
+      color-mix(in oklab, var(--bg-raised), var(--text) 5%);
+    border-color: oklch(from var(--line-ctl) l c h / 0.55); }
   .topbar .clips-btn .vi { display: block; }
   .topbar .clips-btn .cb-more { display: none; }  /* "Loops" alone: the rail is narrow */
   .clip-drawer { inset: 8px 8px 8px auto; max-height: calc(100dvh - 16px); }
 }
 @media (min-width: 901px) {
-  .rail-tools { flex-direction: column; gap: var(--s0);
-    padding-bottom: var(--s1); }
-  .rail-tools .btn { width: 36px; min-width: 36px; height: 28px;
-    min-height: 28px; padding: 0; }
+  .rail-tools { flex-direction: column; gap: 3px; width: 100%; align-items: center;
+    padding: 6px 0 var(--s1); border-top: 1px solid color-mix(in oklab, var(--line) 80%, transparent); }
+  .rail-tools .btn { width: 36px; min-width: 36px; height: 26px; min-height: 26px; padding: 0;
+    border-radius: 5px;
+    border: 1px solid color-mix(in oklab, var(--line) 82%, transparent);
+    background: linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.03) var(--day, 0.4)), transparent),
+      oklch(from var(--bg-inset) l c h / 0.65);
+    box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.5)); }
+  .rail-tools .btn:hover {
+    border-color: color-mix(in oklab, var(--accent) 45%, var(--line-ctl));
+    background: linear-gradient(180deg, oklch(from var(--accent) l c h / 0.08), transparent), var(--bg-raised);
+    color: var(--text); }
+  .rail-tools .btn[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--accent) 68%, var(--line-ctl));
+    background: radial-gradient(ellipse 90% 80% at 50% 80%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.05)), transparent),
+      var(--bg-inset);
+    color: var(--accent-text);
+    box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / 0.14),
+      0 0 10px -3px oklch(from var(--accent) l c h / calc(0.6 * var(--a-halo))); }
   .rail-tools .btn-label { display: none; }
-  .rail-tools .vi { width: 17px; height: 17px; }
+  .rail-tools .vi { width: 16px; height: 16px; }
 }
 /* a short window (a laptop's 768): the rail was 823 px tall and its last
    tools — density, theme — sat below the window in a rail that scrolls

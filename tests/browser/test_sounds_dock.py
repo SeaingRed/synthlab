@@ -39,6 +39,33 @@ def test_a_picked_sound_plays_from_the_keys_and_the_list_stays(studio, server):
     )
 
 
+_SHOWN = """() => [...document.querySelectorAll('#preset-list [data-name]')]
+  .filter((c) => c.checkVisibility()).map((c) => c.dataset.name)"""
+
+
+def test_a_genre_holds_while_its_sounds_are_picked_one_after_another(studio, server):
+    """Picking a sound redraws the view (a morph), which put the genre menu
+    back to its one server option, "All genres": the next sound of the
+    genre was a scroll away. The menu and the list now hold the genre."""
+    page = studio.open("editor")
+    studio.settle()
+    page.select_option("#dock-genre", "dnb")
+    page.wait_for_function(
+        "() => document.querySelectorAll('#preset-list [data-name]').length"
+    )
+    shown = page.evaluate(_SHOWN)
+    assert len(shown) >= 3
+    for i in (1, 2):
+        with page.expect_response("**/load"):
+            page.locator("#preset-list [data-name]:visible").nth(i).click()
+        studio.settle()
+        assert server.state.patch.name == shown[i]
+        assert page.input_value("#dock-genre") == "dnb"
+        assert page.evaluate(_SHOWN) == shown
+    page.select_option("#dock-genre", "")
+    assert len(page.evaluate(_SHOWN)) > len(shown)
+
+
 def test_save_opens_under_its_button_and_lights_the_saved_row(studio, server):
     page = studio.open("editor")
     studio.settle()

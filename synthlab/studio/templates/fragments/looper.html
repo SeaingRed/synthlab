@@ -56,40 +56,42 @@
     </select>
     <button type="button" class="btn btn-s" data-looper="effect">Apply to new slot</button>
   </div>
-  <details>
-    <summary>Live audio FX · selected slot</summary>
-    <div class="module-tools">
-      {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
-      <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}"></label>
-      {% endfor %}
-      <button type="button" class="btn btn-s" data-looper="muteFx">Mute</button>
-      <button type="button" class="btn btn-s" data-looper="soloFx">Solo</button>
-      <button type="button" class="btn btn-s" data-looper="resetFx">Reset FX</button>
-    </div>
-    <small>Applies to recorded audio. Boards save motion settings. Song and MIDI exports omit these monitor effects.</small>
-  </details>
-  <details>
-    <summary>Note variations · selected slot</summary>
-    <div class="module-tools">
-      <label>Transpose <input class="field field-s" type="number" id="board-shift" min="-24" max="24" value="0"></label>
-      <label>Chance % <input class="field field-s" type="number" id="board-chance" min="0" max="100" value="100"></label>
-      <label>Ratchet <input class="field field-s" type="number" id="board-repeat" min="1" max="8" value="1"></label>
-      <label>Euclidean hits / 16 <input class="field field-s" type="number" id="board-hits" min="0" max="16" value="0"></label>
-      <label>Rate <select class="field field-s" id="board-speed"><option value="1">Normal</option><option value="2">Double</option><option value="0.5">Half</option></select></label>
-      <button type="button" class="btn btn-s" data-looper="vary">Apply to notes</button>
-      <button type="button" class="btn btn-s" data-looper="undoVary">Restore notes</button>
-    </div>
-    <small>Live notes and MIDI export use the variation. Chance rolls once per Apply. Zero hits keeps original timing. Audio, freeze and Notes → Song use the saved take.</small>
-  </details>
-  <details class="board-browser">
-    <summary>Browse saved patterns</summary>
-    <button type="button" class="btn btn-s" data-looper="browse">Refresh list</button>
-    <input type="search" class="field field-s" placeholder="Name, key, sound or tag" aria-label="Filter saved patterns" id="board-search">
-    <select class="field field-s" id="board-list" aria-label="Saved patterns" style="max-width:100%"></select>
-    <button type="button" class="btn btn-s" data-looper="original">Add to empty slot</button>
-    <button type="button" class="btn btn-s" data-looper="revoice">Add with current synth</button>
-    <small>Creates a new audio clip at session tempo. Beats use the session kit.</small>
-  </details>
+  <div class="looper-sub">
+    <details>
+      <summary>Live audio FX · selected slot</summary>
+      <div class="module-tools">
+        {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
+        <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}"></label>
+        {% endfor %}
+        <button type="button" class="btn btn-s" data-looper="muteFx">Mute</button>
+        <button type="button" class="btn btn-s" data-looper="soloFx">Solo</button>
+        <button type="button" class="btn btn-s" data-looper="resetFx">Reset FX</button>
+      </div>
+      <small>Applies to recorded audio. Boards save motion settings. Song and MIDI exports omit these monitor effects.</small>
+    </details>
+    <details>
+      <summary>Note variations · selected slot</summary>
+      <div class="module-tools">
+        <label>Transpose <input class="field field-s" type="number" id="board-shift" min="-24" max="24" value="0"></label>
+        <label>Chance % <input class="field field-s" type="number" id="board-chance" min="0" max="100" value="100"></label>
+        <label>Ratchet <input class="field field-s" type="number" id="board-repeat" min="1" max="8" value="1"></label>
+        <label>Euclidean hits / 16 <input class="field field-s" type="number" id="board-hits" min="0" max="16" value="0"></label>
+        <label>Rate <select class="field field-s" id="board-speed"><option value="1">Normal</option><option value="2">Double</option><option value="0.5">Half</option></select></label>
+        <button type="button" class="btn btn-s" data-looper="vary">Apply to notes</button>
+        <button type="button" class="btn btn-s" data-looper="undoVary">Restore notes</button>
+      </div>
+      <small>Live notes and MIDI export use the variation. Chance rolls once per Apply. Zero hits keeps original timing. Audio, freeze and Notes → Song use the saved take.</small>
+    </details>
+    <details class="board-browser">
+      <summary>Browse saved patterns</summary>
+      <button type="button" class="btn btn-s" data-looper="browse">Refresh list</button>
+      <input type="search" class="field field-s" placeholder="Name, key, sound or tag" aria-label="Filter saved patterns" id="board-search">
+      <select class="field field-s" id="board-list" aria-label="Saved patterns" style="max-width:100%"></select>
+      <button type="button" class="btn btn-s" data-looper="original">Add to empty slot</button>
+      <button type="button" class="btn btn-s" data-looper="revoice">Add with current synth</button>
+      <small>Creates a new audio clip at session tempo. Beats use the session kit.</small>
+    </details>
+  </div>
   <div class="looper-pads" role="listbox" aria-label="Looper slots">
     {% for letter in "ABCDEFGHIJKL" %}
     <div class="looper-pad" role="option" tabindex="{{ 0 if loop.first else -1 }}" aria-selected="{{ 'true' if loop.first else 'false' }}"

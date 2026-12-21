@@ -2299,6 +2299,26 @@ CASES: list[Case] = [
     # ...and a send from the hub's bench: the destination's own route; the
     # list says where the clip is used now
     C("/fragment/drums/sample", "clips", {"voice": "kick", "clip": "tone"}, _tone),
+    # the sound's DNA (a donor's groups and a seeded madness) and a modelled
+    # sound (a rendered physical model adopted into the sampler)
+    C("/fragment/dna", "editor", {"madness": "30", "seed": "7", "tone": "1"}),
+    C("/fragment/dna", "editor", {"madness": "x"}),  # refused: a toast
+    C(
+        "/fragment/model",
+        "editor",
+        {"model": "waveguide", "seed": "3", "colour": "50", "motion": "40"},
+    ),
+    # the genre board (Perform): its list is JSON, a bad render or effect a toast
+    C("/loop/board-list", "perform"),
+    C("/loop/board-render", "perform", {"name": "no such loop", "bpm": "120"}),
+    C("/loop/board-effect", "perform", {"clip": "", "effect": "x"}),
+    # the song's versions and the mix guide: a saved version and its patterns,
+    # a compare or a measure refused while the song has nothing to compare
+    C("/song/versions", "song", {"mode": "save", "name": "Take one"}),
+    C("/song/versions", "song", {"mode": "recall", "name": "no such version"}),
+    C("/song/versions/patterns", "song", {"name": "no such version"}),
+    C("/song/mix/compare", "mixer", {"name": "no such version"}),
+    C("/song/mix/overlap", "mixer"),
 ]
 
 

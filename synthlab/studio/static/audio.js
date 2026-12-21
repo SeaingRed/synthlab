@@ -707,12 +707,16 @@
       (!dockType || (dockType === "starred" ? starred : tone === dockType || tags.includes(dockType))) &&
       (!q || cleanSearch(hay).includes(q));
   }
-  let matching = [];
+  // the genre being browsed is remembered here, never read back off the
+  // menu: a morph (a sound picked) resets the menu to the server's one
+  // option, and it is filled again below with this one chosen
+  let matching = [], genreWant = "";
   function showExpansion(list,genre,q) {
     if (!discovery) return;
     const select = document.getElementById("dock-genre");
     if (select.options.length === 1) for (const g of discovery.genres)
       select.add(new Option(g.replaceAll("-"," ").toUpperCase(),g));
+    if (select.value !== genre) select.value = genre;
     matching = discovery.entries.filter(([name,family,g,tags]) => {
       const key = "library:" + name;
       return dockMatches(key,name+" "+tags.join(" ")+" genre packs",family,tags,genre,q,discovery.stars.has(key));
@@ -745,7 +749,7 @@
     document.getElementById("dock-next").hidden = shown.length >= matching.length;
   }
   document.addEventListener("change", e => {
-    if (e.target.id === "dock-genre") applyDockFilter();
+    if (e.target.id === "dock-genre") { genreWant = e.target.value; applyDockFilter(); }
   });
   document.addEventListener("click", async e => {
     const b = e.target.closest?.("#sound-dock button");
@@ -790,7 +794,7 @@
     if (!box) return;
     const list = document.getElementById("preset-list");
     if (!list) return;
-    const genre = document.getElementById("dock-genre")?.value || "";
+    const genre = genreWant;
     const q = cleanSearch(box.value.trim()), active = !!q || !!dockType || !!genre || recentOnly;
     if (active && !discovery) void indexDock();
     showExpansion(list,genre,q);
@@ -1005,7 +1009,8 @@
   // except client-owned controls (no server state behind them) and the one
   // the user is still dragging or typing into. data-springs opts a control
   // (the morph slider) back in: it is meant to snap home after its post.
-  const CLIENT_OWNED = "#volume, [data-volume], #space, #bend-range, #bend-pop :is(input, select), [type=search], [type=file], [type=hidden], :is(#chord-bar, .kbd-bar) :is(input, select), [data-talk]";
+  // (`data-client` marks any other control the page alone owns: the sounds' genre)
+  const CLIENT_OWNED = "#volume, [data-volume], #space, #bend-range, #bend-pop :is(input, select), [type=search], [type=file], [type=hidden], :is(#chord-bar, .kbd-bar) :is(input, select), [data-talk], [data-client]";
   let editing = null, editedAt = 0;
   function rangeFill(t) { t.style.setProperty("--fill", `${((t.value - t.min) / (t.max - t.min || 1)) * 100}%`); }
   function syncControl(el) {

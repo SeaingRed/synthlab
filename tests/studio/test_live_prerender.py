@@ -207,7 +207,9 @@ const posted = [], lanes = [];
 let nodes = 0;
 const meterEl = { hidden: true, textContent: "",
   classList: { on: false, toggle(_c, v) { this.on = v; } } };
-globalThis.document = { addEventListener() {}, getElementById: () => meterEl };
+globalThis.document = {
+  addEventListener() {}, getElementById: () => meterEl, querySelector: () => null,
+};
 globalThis.performance = { now: (() => { let t = 0; return () => (t += 300); })() };
 globalThis.AudioWorkletNode = class {
   constructor(_c, name) {

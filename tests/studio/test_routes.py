@@ -345,6 +345,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/clips"),
     (["GET"], "/fragment/curve-close"),
     (["GET"], "/fragment/curve/{param}"),
+    (["GET"], "/fragment/dock-index"),
     (["GET"], "/fragment/drums/kit/job"),  # the acoustic kit's download line
     (["GET"], "/fragment/free/shaper"),  # free record's shaper (routes/freerec.py)
     # the clip hub (routes/cliphub.py): an item's bench, the filtered list,
@@ -388,14 +389,17 @@ EXPECTED_ROUTES = [
     (["GET"], "/sampler/piano/{instrument}.bin"),
     (["GET"], "/sampler/piano/{instrument}/extras.bin"),
     (["GET"], "/sampler/piano/{instrument}/pedal/{rev}/{name}.wav"),
+    (["GET"], "/song/backup/{key}"),
     (["GET"], "/song/calibration.json"),  # mic latency
     (["GET"], "/song/cell/{section_id}/{track_id}.wav"),  # "solo this cell"
     # the pattern editor's ▶ Play on a pool pattern, through a lane's sound
+    (["GET"], "/song/mix/compare/{key}.wav"),
     (["GET"], "/song/pattern/{pattern_id}/play.wav"),
     (["GET"], "/song/plan.json"),  # the player's plan
     (["GET"], "/song/section/{section_id}.wav"),
     # the finger drums: a voice of the song drums track's own kit
     (["GET"], "/song/track/{track_id}/hit/{voice}.wav"),
+    (["GET"], "/song/versions"),
     (["GET"], "/view/{name}"),
     (["GET"], "/voice/live.json"),  # the live vocal chain, resolved for vocal.js
     (["GET"], "/voice/take.wav"),
@@ -450,6 +454,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/curve/{param}"),
     (["POST"], "/fragment/curve/{param}/clear"),
     (["POST"], "/fragment/curve/{param}/set"),
+    (["POST"], "/fragment/dna"),
     (["POST"], "/fragment/drums"),
     (["POST"], "/fragment/drums/bank/factory"),  # factory restore
     (["POST"], "/fragment/drums/bank/load/{slot}"),
@@ -504,6 +509,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/macro/{index}/assign"),
     (["POST"], "/fragment/meter"),  # the loop's meter (meter.py)
     (["POST"], "/fragment/mod/mix"),  # the mod matrix in one move (modmixes.py)
+    (["POST"], "/fragment/model"),
     (["POST"], "/fragment/morph"),
     (["POST"], "/fragment/panel/dice"),
     (["POST"], "/fragment/panel/lock"),
@@ -608,6 +614,9 @@ EXPECTED_ROUTES = [
     # loops (loops.py, routes/takes.py): a take or the lane, kept with its sound
     (["POST"], "/loop/beat"),
     (["POST"], "/loop/beat/keep"),
+    (["POST"], "/loop/board-effect"),
+    (["POST"], "/loop/board-list"),
+    (["POST"], "/loop/board-render"),
     (["POST"], "/loop/bounce"),
     (["POST"], "/loop/delete"),
     (["POST"], "/loop/edit"),
@@ -655,6 +664,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/meta"),
     (["POST"], "/song/migration-note/clear"),  # shown once
     (["POST"], "/song/mix"),  # the mixer: balance, a return added / removed
+    (["POST"], "/song/mix/compare"),
+    (["POST"], "/song/mix/overlap"),
     (["POST"], "/song/mix/return/{return_id}"),
     (["POST"], "/song/mix/strip/{track_id}"),
     (["POST"], "/song/pattern/add"),
@@ -693,6 +704,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/undo"),
     # keys takes (routes/takes.py): ⏺ Rec's take, keep / discard / clear,
     # → Perform as notes or as a sample
+    (["POST"], "/song/versions"),
+    (["POST"], "/song/versions/patterns"),
     (["POST"], "/take/keys"),
     (["POST"], "/take/keys/capture"),
     (["POST"], "/take/keys/clean"),
@@ -763,6 +776,9 @@ LOCK_FREE = {
 }
 # the long renders: under the lock only to snapshot (`render_outside_lock`)
 RENDER_OUTSIDE_LOCK = {
+    # the mix compare and overlap renders (routes/mixer.py): a song render each
+    "/song/mix/compare",
+    "/song/mix/overlap",
     "/export/song.wav",
     # the Song page's "measure": the export's own render, for its loudness
     "/export/song/loudness",
@@ -953,7 +969,15 @@ def test_lean_fragments_render_exactly_what_the_full_context_renders(tmp_path):
 
     client = _populated_client(tmp_path)
     svc = client.app.state.svc
-    req = Request({"type": "http", "method": "POST", "path": "/", "headers": []})
+    req = Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/",
+            "headers": [],
+            "query_string": b"",
+        }
+    )
     from synthlab.studio.service import REGIONS
 
     # every region's own (lean) render is what the page's full context draws

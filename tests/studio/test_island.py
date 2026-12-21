@@ -255,8 +255,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # the loops, not what bends them — 92;
     # fx3-worklet.js is the keys' second round of FX units (the reverse
     # delay, the freeze, the shimmer hall), a sixth module in the FX
-    # worklet's scope: fx-worklet.js and fx2-worklet.js are full — 93
-    assert len(islands) == 93, [p.name for p in islands]
+    # worklet's scope: fx-worklet.js and fx2-worklet.js are full — 93;
+    # loop-midi.js is the looper's MIDI file (one track a recorded slot):
+    # looper.js keeps the playing, this the writing — 94
+    assert len(islands) == 94, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -393,6 +395,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/library.js",
         "/static/livefx.js",
         "/static/locks.js",
+        "/static/loop-midi.js",
         "/static/loopdeck.js",
         "/static/looper.js",
         "/static/loopspanel.js",
