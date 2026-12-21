@@ -663,8 +663,12 @@ def test_live_mod_push(tmp_path):
 
 
 def test_reactive_light(tmp_path):
-    js = ISLAND.read_text(encoding="utf-8")
-    assert "--live" in js and "setProperty" in js
+    js = Path("synthlab/studio/static/motion.js").read_text(encoding="utf-8")
+    # paused animations moved from the clock, the level's and the kick's
+    # added on top: never a style written a frame (style.css, "THE LIGHT")
+    pump = 'S().seek(el, `kick${part}`, PUMP, k, part, "add")'
+    assert "function light(" in js and pump in js
+    assert 'setProperty("--live"' not in js and 'setProperty("--kick"' not in js
 
 
 SPACE = Path("synthlab/studio/static/space.js")

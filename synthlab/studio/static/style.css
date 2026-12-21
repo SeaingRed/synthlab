@@ -409,36 +409,30 @@ html[data-look="brushed-metal"], .look-sw[data-look="brushed-metal"] {
 @property --ai { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --go { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --pause { syntax: "<color>"; inherits: true; initial-value: transparent; }
-/* --live: 0..1 smoothed RMS. motion.js writes it (~15 Hz) on the consumers
-   only, and it is registered non-inherited: as a plain inherited property on
-   :root, every write restyled the whole document up to 60x a second.
-   --live-eff is the calm-safe indirection consumers read; it is
-   non-inherited too, so a lit .panel never restyles its descendants. */
-@property --live { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --live-eff { syntax: "<number>"; inherits: false; initial-value: 0; }
-/* --kick: 0..1, the low end's onsets (motion.js, beside --live, on the same
-   consumers): the beat's pump in the light. --kick-eff is its calm-
-   safe twin, as --live-eff is --live's. */
-@property --kick { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --kick-eff { syntax: "<number>"; inherits: false; initial-value: 0; }
-/* THE ENERGY (frontend.md, "The energy"): the
-   published reading of the same two numbers — `--energy` (the level, =
-   --live) and `--kick` on <body> (not <html>, whose style deckart.js and
-   visuals.js watch for the hues), and `html[data-alive]` while the output
-   carries signal. motion.js writes them in the same tick as the consumers'
-   --live / --kick, at most ~20 times a second and only while they move;
-   at rest they settle to 0 and nothing is written. Non-inherited, so a
-   write restyles <body> alone: a script, a test or a deck reads them;
-   what DRAWS with them is a consumer (the list below) */
-@property --energy { syntax: "<number>"; inherits: false; initial-value: 0; }
+/* THE LIGHT (frontend.md, "The energy"): the level (0..1, smoothed RMS)
+   and the kick (the low end's onsets) light a few things — each declares
+   how, as three numbers its glowing part reads: `--lit-base` (its opacity
+   at rest), `--lit` (what the level adds at full) and `--lit-kick` (what the
+   kick adds). motion.js moves two PAUSED opacity animations on each from the
+   clock — the level's from base to base + --lit, the kick's added on top
+   (`composite: add`) — so the CSS still says what glows and how much, a
+   state rule may change the numbers (a running grid's module glows more),
+   and no style is written a frame: each write cost the page a restyle and
+   a re-layerize (~1 ms) up to 20 times a second. Under calm motion both
+   sit at 0: the base alone. A script reads `synthlab.energy()` /
+   `synthlab.kick()`; `html[data-alive]` while the output carries signal.
+   The numbers sit on the ELEMENT the light is on, never on its ::before /
+   ::after: an animation's var() reads its element's values. They inherit,
+   so every consumer sets all three (a lit button in a lit panel would take
+   the panel's). */
+#audio-led { --lit-base: 0; --lit: 1; --lit-kick: 0; }
+.panel { --lit-base: var(--ignite); --lit: 1; --lit-kick: 0; }
+.btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec) { --lit-base: 0; --lit: 0; --lit-kick: 0; } /* (lit while on: section 15) */
+.song-playhead { --lit-base: 0; --lit: 0; --lit-kick: 0.9; }
 /* --ignite: 0..1, a module lighting up as it lands on a page change
    (pagemotion.js; section 48). Non-inherited: a panel's glow layer takes it
    (`inherit` there), its controls never restyle */
 @property --ignite { syntax: "<number>"; inherits: false; initial-value: 0; }
-#audio-led, .panel, .viz, #scope, #spectrum, #xyghost, .play,
-.btn-play, .module-glow {
-  --live-eff: var(--live); }
-.play, .btn-play, .song-playhead, .module-glow { --kick-eff: var(--kick); }
 
 /* ---------- 2. Base ---------- */
 * { box-sizing: border-box; }
@@ -586,12 +580,15 @@ html[data-motion="calm"] .views .view.active::after { display: none; }
 /* lit by the level: the lens and its glow fixed, on a layer whose OPACITY is
    the level (a colour and a shadow sized by it repainted the top bar) */
 #audio-led::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  --live-eff: inherit; will-change: opacity; background: var(--signal);
-  box-shadow: 0 0 12px color-mix(in oklch, var(--signal), transparent 40%); opacity: var(--live-eff); }
-  /* (no transition: --live is smoothed in motion.js, and one restarted on
+  background: var(--signal);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--signal), transparent 40%); opacity: 0; }
+  /* (no transition: the level is smoothed in motion.js, and one restarted on
      every write ran a main-thread animation the whole time a loop played) */
 #audio-led[data-state="off"] { background: var(--line); box-shadow: none; }
-#audio-led:is([data-state="off"], .busy, .err)::after { display: none; } /* its own colour: no level over it */
+/* its own colour: no level over it — the glow part stays (an animation made
+   while a part is absent never lights it: motion.js), at nothing */
+#audio-led:is([data-state="off"], .busy, .err) { --lit: 0; }
+html[data-alive] #audio-led::after { will-change: opacity; }
 /* request in flight: amber pulse; network error: solid red until the next
    response arrives (audio.js htmx:error / before:response) */
 #audio-led.busy { background: var(--accent); animation: led-busy 0.9s ease-in-out infinite; }
@@ -907,7 +904,7 @@ html[data-sounds-compact] .sound-card {
    mapping itself is one disclosure away (a .pop under "assign") */
 .macro-rack { min-width: 0; }
 .rack-title { margin: 0 0 var(--s2); }
-.macro-row { display: grid; gap: var(--s2); grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.macro-row { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 .macro { position: relative; display: grid; justify-items: center; gap: var(--s0); min-width: 0;
   padding: var(--s2) var(--s1); text-align: center; }
 .macro + .macro { border-left: 1px solid var(--line); }
@@ -1786,7 +1783,8 @@ html[data-loops="pinned"] .perform-view { --loops-col: var(--loops-w); }
 .deck-lands { font-size: var(--fs-2xs); min-height: 1.3em; }
 .deck-rec-menu > #jam-rec { justify-self: start; }
 /* the bar meter: a lamp a bar, lit to the bar playing, that one pulsing on
-   its beat (--pulse, loopdeck.js: 1 under calm motion); a count-in's beats
+   its beat (a paused animation of its opacity, loopdeck.js; steady under
+   calm motion); a count-in's beats
    in the record red. A display pressed into the strip (.module-well) */
 .deck-meter { display: flex; gap: 3px; align-items: center; flex: none;
   height: 18px; padding: 0 6px; box-shadow: var(--well); }
@@ -1794,7 +1792,8 @@ html[data-loops="pinned"] .perform-view { --loops-col: var(--loops-w); }
   background: color-mix(in oklab, var(--signal), var(--bg-inset) 86%); }
 .deck-meter > i[data-s="off"] { display: none; }
 .deck-meter > i[data-s="past"] { background: color-mix(in oklab, var(--signal), var(--bg-inset) 42%); }
-.deck-meter > i[data-s="now"] { opacity: var(--pulse, 1);
+/* (its pulse on the beat: loopdeck.js's paused animation of its opacity) */
+.deck-meter > i[data-s="now"] {
   background: radial-gradient(ellipse at 50% 35%, color-mix(in oklch, var(--signal), var(--white) 60%), var(--signal) 70%);
   box-shadow: 0 0 calc(var(--glow-r) * 0.8) var(--signal), 0 0 calc(var(--glow-r) * 2) color-mix(in oklch, var(--signal), transparent 55%); }
 .deck-meter > i[data-s="count"] { background: var(--danger);
@@ -2976,7 +2975,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
 #xyline-h { left: 0; right: 0; height: 1px; }
 #xyghost { position: absolute; width: 9px; height: 9px; border-radius: 50%;
   background: var(--signal); translate: -50% -50%; pointer-events: none;
-  opacity: calc(0.35 + var(--live-eff) * 0.4); }
+  --lit-base: 0.35; --lit: 0.4; --lit-kick: 0; opacity: var(--lit-base); }
 .xy-labels { display: flex; justify-content: space-between; font-size: var(--fs-xs);
   color: var(--text-dim); width: min(100%, 320px); margin-inline: auto; }
 #drumxy-panel .xy-labels { width: min(100%, 360px); }
@@ -3062,9 +3061,6 @@ html[data-motion="calm"] .song-playhead { display: none; }
    never a prefers-reduced-motion media block. */
 html[data-motion="calm"] {
   * { animation: none !important; transition: none !important; }
-  #audio-led, .panel, .viz, #scope, #spectrum, #xyghost, .play,
-  .btn-play, .module-glow { --live-eff: 0; }
-  .play, .btn-play, .song-playhead, .module-glow { --kick-eff: 0; }
   /* no blink: a queued pattern reads as a hollow ring instead */
   .launch[data-state="queued"] .launch-state { background: transparent;
     border: 2px solid var(--signal); }
@@ -3075,7 +3071,7 @@ html[data-motion="calm"] {
    those shorthands reset border-color, so an earlier edge-light rule would
    lose by source order at equal specificity. */
 .panel, .viz, .transport { border-color: var(--line); }
-/* THE LIVE GLOW, A LAYER: motion.js writes --live-eff ~20 times a
+/* THE LIVE GLOW, A LAYER: the level moves up to 60 times a
    second, so a glow drawn as a border-color and box-shadows would repaint
    every panel on the page at every write. Each panel holds one glow layer
    (::before, under its content: the panel isolates) drawn once at full
@@ -3086,13 +3082,15 @@ html[data-motion="calm"] {
    only while the output sounds (html[data-alive]). */
 .panel { position: relative; isolation: isolate; }
 .panel::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-  pointer-events: none; --live-eff: inherit; --ignite: inherit;
+  pointer-events: none; --ignite: inherit;
   box-shadow: inset 0 0 0 1px oklch(from var(--signal) l c h / 0.42),
     inset 0 1px 7px -2px oklch(from var(--glow) l c h / calc(0.5 * var(--a-halo))),
     inset 0 0 34px -4px oklch(from var(--signal) l c h / calc(0.22 * var(--ah-stage) + 0.05 * var(--a-halo)));
-  opacity: max(var(--live-eff), var(--ignite)); } /* (--ignite: a page change's arrival, section 48) */
+  opacity: var(--lit-base); } /* (--ignite: a page change's arrival, section 48; the level adds to it) */
 html[data-alive] .panel::before, html[data-arriving] .panel::before { will-change: opacity; }
-#scope, #spectrum { filter: drop-shadow(0 0 calc(var(--live-eff) * 5px) color-mix(in oklch, var(--signal), transparent 45%)); }
+/* the scopes' glow: still, while the output sounds (a shadow sized by the
+   level re-filtered both canvases at every write) */
+html[data-alive] :is(#scope, #spectrum) { filter: drop-shadow(0 0 3px color-mix(in oklch, var(--signal), transparent 45%)); }
 
 /* Filter magnitude response + envelope drawings inside their fieldsets */
 .panel-viz { grid-column: 1 / -1; }
@@ -3691,9 +3689,9 @@ ws-float > .coach { background: var(--bg-raised); border: 1px solid var(--line);
 .btn:is(.btn-stop, .btn-rec):is(:disabled, [aria-disabled="true"]) { color: var(--danger-text); }
 /* the pilot lamp: a jewel lens, dark glass in its own hue while off (never
    absent), lit and blooming while on — a playing ▶ pumps on the kick and
-   breathes with the level (--kick-eff, --live-eff: 0 under calm motion) */
+   breathes with the level (THE LIGHT, section 1: at nothing under calm motion) */
 .btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec)::before { content: ""; position: absolute; top: 3px; left: 3px;
-  width: 6px; height: 6px; border-radius: var(--r-round); pointer-events: none; --kick-eff: inherit; --live-eff: inherit;
+  width: 6px; height: 6px; border-radius: var(--r-round); pointer-events: none;
   background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--lamp), var(--white) 18%) 0 0.6px,
     color-mix(in oklab, var(--lamp), var(--black) 52%) 1.4px, color-mix(in oklab, var(--lamp), var(--black) 80%));
   box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--black), transparent 40%),
@@ -3706,12 +3704,16 @@ ws-float > .coach { background: var(--bg-raised); border: 1px solid var(--line);
     0 0 calc(var(--glow-r) * 2) color-mix(in oklab, var(--lamp), transparent 50%); }
 /* ...and its pump: a fixed, wider bloom on a layer of its own whose OPACITY
    follows the kick and the level (a bloom sized by them repainted the
-   button, and re-layered the page, on every write) */
-.btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec):is([aria-pressed="true"], [data-state="on"])::after {
+   button, and re-layered the page, on every write)
+   — always there, at nothing until the key is on (an animation made while
+   the part is absent never lights it: motion.js) */
+.btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec)::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 6px; height: 6px; border-radius: var(--r-round);
-  pointer-events: none; --kick-eff: inherit; --live-eff: inherit; will-change: opacity;
+  pointer-events: none;
   box-shadow: 0 0 calc(var(--glow-r) * 2 + 12px) color-mix(in oklab, var(--lamp), transparent 35%);
-  opacity: min(1, calc(var(--kick-eff) * 0.9 + var(--live-eff) * 0.35)); }
+  opacity: 0; }
+.btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec):is([aria-pressed="true"], [data-state="on"]) { --lit: 0.35; --lit-kick: 0.9; }
+.btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec):is([aria-pressed="true"], [data-state="on"])::after { will-change: opacity; }
 .btn-s:is(.btn-play, .btn-pause, .btn-stop, .btn-rec)::after { top: 2px; left: 2px; width: 4px; height: 4px; }
 .btn.btn-rec[aria-pressed="true"]::before { animation: rec-pulse 1.2s ease-in-out infinite; }
 html[data-motion="calm"] .btn.btn-rec[aria-pressed="true"]::before { animation: none; }
@@ -4047,7 +4049,7 @@ html[data-latch="on"] #latch-btn > .led { --led: var(--signal); }
    whose control points hang below the ends). `data-signal` colours it:
    audio (teal, the default), mod (amber), clock (text), side (teal, dashed: the kick's audio as a key).
    `.live` lets the lead glow with the output level where motion.js lights
-   it (`--live-eff`); `.off` is an unplugged lead. */
+   it (THE LIGHT, section 1); `.off` is an unplugged lead. */
 .jack { display: inline-block; width: 9px; height: 9px; flex: none; box-sizing: border-box;
   border-radius: var(--r-round); background: var(--bg-inset);
   border: 2px solid var(--line-strong); }
@@ -4067,11 +4069,10 @@ html[data-latch="on"] #latch-btn > .led { --led: var(--signal); }
 /* the lead's light: its glow a still shadow, set once while the
    output sounds (html[data-alive]), and the level moves the lead's opacity
    alone — a write repainted the path's shadow at every level */
-.cable.live { --live-eff: var(--live); opacity: calc(0.55 + var(--live-eff) * 0.45); }
+.cable.live { --lit-base: 0.55; --lit: 0.45; --lit-kick: 0; opacity: var(--lit-base); }
 .cable.live path { opacity: 1; }
 html[data-alive] .cable.live { will-change: opacity; }
 html[data-alive] .cable.live path { filter: drop-shadow(0 0 3px var(--cable)); }
-html[data-motion="calm"] .cable.live { --live-eff: 0; }
 
 /* knob: a native range input drawn as a dial with a value arc. It IS the
    input (name, min, max, step, data-default, the inline --fill the page
@@ -4239,17 +4240,18 @@ select.field { padding-right: 20px; }
 /* now playing (#now-playing, transport.js): the first thing in the strip —
    an LED, the source (caps), its name, where it is, a progress line, what
    waits, and THE stop. Colour by state: green while it plays (the LED
-   pulses on the beat: --np-pulse, 0..1, written each frame, 0 under calm
-   motion), orange paused, amber while it waits (a ring fills: --q), dim
+   pulses on the beat: a paused animation transport.js moves from the clock,
+   still under calm motion), orange paused, amber while it waits (a ring fills: --q), dim
    stopped. */
 .np { display: inline-flex; align-items: center; gap: var(--s15); min-width: 0; flex: 0 100 auto;
   padding: var(--s0) var(--s0) var(--s0) var(--s15); border: 1px solid var(--line); border-radius: var(--r-pill);
   background: var(--bg-inset); color: var(--text-dim); }
 .np-led { position: relative; flex: none; width: 10px; height: 10px; border-radius: var(--r-round); background: var(--line-strong); }
-/* the beat's glow: fixed, on its own layer, its opacity the pulse (a shadow
-   sized by --np-pulse repainted the page round the LED every frame) */
+/* the beat's glow: fixed, on its own layer, its opacity the pulse — a
+   paused animation transport.js moves from the clock (a shadow sized by the
+   pulse repainted the page round the LED every frame) */
 .np-led::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 10px 2px var(--go); opacity: var(--np-pulse, 0); will-change: opacity; }
+  box-shadow: 0 0 10px 2px var(--go); opacity: 0; will-change: opacity; }
 .np-kind { flex: none; }
 .np-label { min-width: 0; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: var(--fw-b); }
 .np-pos, .np-next, .np-also { flex: none; white-space: nowrap; }
@@ -4257,9 +4259,9 @@ select.field { padding-right: 20px; }
 .np-next { color: var(--accent-text); }
 .np-also { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .np-bar { flex: none; width: 56px; height: 3px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
-/* --np-at (0..1, every frame) is a scale, never a width: a width laid the
-   whole page out once a frame while anything played */
-.np-bar > i { display: block; height: 100%; scale: var(--np-at, 0) 1; transform-origin: left; background: var(--go);
+/* the bar's fill is a scale, never a width (a width laid the page out every
+   frame): transport.js moves a paused animation of it from the clock */
+.np-bar > i { display: block; height: 100%; scale: 0 1; transform-origin: left; background: var(--go);
   will-change: scale; } /* its own layer: a scale moved there never repaints the strip */
 .np .btn { flex: none; }
 .np[data-state="playing"], .np[data-state="count-in"] { border-color: color-mix(in oklch, var(--go), transparent 45%); }
@@ -6184,7 +6186,7 @@ html[data-motion="calm"] .jam-pad.queued, html[data-motion="calm"] .jam-scene.qu
 /* ---------- 20. Afterhours: depth and light in the dark ----------
    The night theme's luxury: a nebula behind the page and a fine grain over
    it, surfaces lit on their top edge and dropped into deep shadow, glass
-   where things float, light that breathes with the output (--live) and
+   where things float, light that breathes with the output (THE LIGHT) and
    pumps on the kick (--kick), popovers opening out of a blur, a sweep of
    light across the section the song is in. Everything reads the --ah-*
    tokens, which the day themes set to their neutral, so Porcelain Day is
@@ -6220,13 +6222,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: var(--z-toast); p
 @starting-style { .pop:popover-open { opacity: 0; translate: 0 -6px; scale: 0.97; filter: blur(6px); } }
 /* (the transport pumps on the kick in its pilot lamp: section 15) */
 /* the kick's bloom: a fixed glow on a layer of its own, its OPACITY following
-   the kick (a box-shadow sized by --kick-eff repainted the line on every
+   the kick (a box-shadow sized by the kick repainted the line on every
    kick write, and every repaint re-layered the whole page: Layerize was the
    Song page's largest cost while it played) */
 .song-playhead { box-shadow: 0 0 6px var(--signal), 0 0 18px color-mix(in oklch, var(--signal), transparent 70%); }
 .song-playhead::after { content: ""; position: absolute; inset: 0; pointer-events: none; will-change: opacity;
   box-shadow: 0 0 24px var(--signal), 0 0 58px color-mix(in oklch, var(--signal), transparent 70%);
-  opacity: calc(var(--kick-eff) * 0.9); }
+  opacity: 0; }
 /* a sweep of light across the section the song has just entered */
 .arr-section.playing .sec-block { position: relative; overflow: hidden; }
 .arr-section.playing .sec-block::after { content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -6412,7 +6414,7 @@ input[type="range"]:is(:hover, :focus-visible, :active) {
    takes --ah-solid (the same face, no rim) so it never shows what scrolls
    under it; the bench is a shade lighter than the page (--ah-bench). The
    tiles themselves are placed in the dense tier (dense.css D32). A view's
-   stage light (#stage-light, base.html) breathes with the output (--live)
+   stage light (#stage-light, base.html) breathes with the output (THE LIGHT)
    and pumps on the kick: one fixed layer whose opacity moves, never a
    repaint of a tile. It is its own element, written to directly: as
    #view::after it took the values from #view, and a write on #view (the
@@ -6427,11 +6429,10 @@ input[type="range"]:is(:hover, :focus-visible, :active) {
   var(--bevel); } /* (the live wash in from the edges: the glow layer, section 11) */
 #stage-light { position: fixed; inset: var(--top-h) 0 0 0; z-index: calc(var(--z-sticky) - 1);
   pointer-events: none; will-change: opacity;
-  --live-eff: var(--live); --kick-eff: var(--kick);
+  --lit-base: 0; --lit: calc(var(--ah-stage) * 0.75); --lit-kick: calc(var(--ah-stage) * 0.35);
   background: radial-gradient(70% 46% at 50% 0%, color-mix(in oklch, var(--signal), transparent 84%), transparent 72%),
     radial-gradient(40% 30% at 100% 0%, color-mix(in oklch, var(--glow), transparent 86%), transparent 70%);
-  opacity: calc(var(--ah-stage) * (var(--live-eff) * 0.75 + var(--kick-eff) * 0.35)); }
-html[data-motion="calm"] #stage-light { --live-eff: 0; --kick-eff: 0; }
+  opacity: 0; }
 /* sticky parts: opaque glass */
 :is(.arr-corner, .track-head, .arr-rowhead, .jam-corner, .jam-head, .drum-grid-8 .rowhead, .arr-new-audio > *) {
   background: var(--ah-solid); }
@@ -6909,10 +6910,10 @@ ws-float .ws-added canvas.ws-vis, [data-ws-max] canvas.ws-vis { height: calc(100
      read-out a recessed window;
    - the energy: what is being played lights at its edge — the keys dock
      while a key is down, a step grid's module while it runs (grid.js's
-     `data-running`) — on a ::after whose OPACITY alone follows --live /
-     --kick (a composited layer, `will-change` only while lit: no repaint
+     `data-running`) — on its own element whose OPACITY alone follows the level /
+     the kick (a composited layer, `will-change` only while lit: no repaint
      of the module); the playheads bloom; the now-playing glass pulses on
-     the beat (--np-pulse, transport.js);
+     the beat (transport.js's paused animation);
    - the hand: a value that moved leaves an afterglow (motion.js tweens
      --after on the control while `.afterglow` is on it).
    At rest nothing here runs: the lights fall to 0, their layers stop being
@@ -6932,14 +6933,15 @@ ws-float .ws-added canvas.ws-vis, [data-ws-max] canvas.ws-vis { height: calc(100
 
 /* the status strip's read-out: a recessed window (its glass, its well), and
    while something plays its rim pulses in the go colour on the beat — a
-   layer whose opacity follows --np-pulse (transport.js writes it on .np
-   every frame; 0 under calm motion) */
+   layer whose opacity is a paused animation transport.js moves from the
+   clock (never a style a frame; still under calm motion) */
 .np { position: relative; background-image: var(--glass); box-shadow: var(--well); }
 .np::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0;
   box-shadow: inset 0 0 0 1px oklch(from var(--go) l c h / 0.55), inset 0 0 12px -4px oklch(from var(--go) l c h / 0.6),
     0 0 10px -3px oklch(from var(--go) l c h / calc(0.55 * var(--a-halo)));
   transition: opacity var(--t-slow) var(--ease); }
-.np[data-state="playing"]::after { opacity: calc(0.3 + var(--np-pulse, 0) * 0.7 * var(--a-halo)); transition: none; will-change: opacity; }
+/* (its pulse, 0.3 up to 0.3 + 0.7 x --a-halo: transport.js's paused animation) */
+.np[data-state="playing"]::after { opacity: 0.3; transition: none; will-change: opacity; }
 /* its LED a jewel in the state's colour (playing, paused) */
 .np:is([data-state="playing"], [data-state="paused"]) .np-led { --led: var(--go);
   background: radial-gradient(circle at 38% 32%, color-mix(in oklch, var(--led), var(--white) 70%) 0 12%,
@@ -6959,7 +6961,7 @@ ws-float .ws-added canvas.ws-vis, [data-ws-max] canvas.ws-vis { height: calc(100
    while a loop played (measured, a 240 Hz display), though only an opacity
    moved. Desktop only: there the hosts are positioned. (The keys dock had
    one too that nothing ever lit: gone.) */
-.module-glow { display: none; }
+.module-glow { display: none; --lit-base: 0; --lit: 0; --lit-kick: 0; } /* (lit only where a rule below says so) */
 @media (min-width: 901px) {
   :is(.transport.module, .drum-bank) { position: relative; }
   .module-glow { display: block; position: absolute; inset: 0; z-index: 5;
@@ -6967,13 +6969,13 @@ ws-float .ws-added canvas.ws-vis, [data-ws-max] canvas.ws-vis { height: calc(100
     box-shadow: var(--halo-edge); opacity: 0; transition: opacity var(--t-slow) var(--ease); }
   /* a transport whose grid is not the one running still
      breathes with the output, as its edge did (a border-color: section 11) */
-  .transport.module > .module-glow { opacity: calc(var(--live-eff) * 0.4); transition: none; }
+  .transport.module > .module-glow { --lit-base: 0; --lit: 0.4; --lit-kick: 0; opacity: 0; transition: none; }
   html[data-alive] .transport.module > .module-glow { will-change: opacity; }
   /* not on a pressed key (a `:has` on the key's down class): each press
      restyled and repainted a whole glow layer — the keys' own light says
      they are played */
   :is(.transport.module, .drum-bank):has(.grid[data-running]) > .module-glow {
-    opacity: calc(0.35 + var(--live-eff) * 0.5 + var(--kick-eff) * 0.3); transition: none; will-change: opacity; }
+    --lit-base: 0.35; --lit: 0.5; --lit-kick: 0.3; opacity: var(--lit-base); transition: none; will-change: opacity; }
 }
 
 /* a value that moved: an afterglow on what changed, in the theme's glow
@@ -8038,3 +8040,35 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
       var(--bm-track) 0 75%,
       transparent 0);
 }
+
+#version-panel { margin: auto; width: min(32rem, 92vw); max-height: 85dvh; overflow: auto; padding: 1rem; }
+#version-body form { display: flex; gap: .5rem; flex-wrap: wrap; }
+#version-body :is(p,h2) { margin: .75rem 0; }
+#version-body select { max-width: 100%; }
+
+@media (pointer: coarse) {
+  #ptm-notes .roll-gen .btn.btn-icon { min-width: 44px; min-height: 44px; }
+}
+@media (min-width: 1800px) and (pointer: fine) {
+  .kbd-bar .kbd-grp :is(.btn, .seg > button) { padding-inline: 3px; }
+  .kbd-bar .kbd-grp > .caps { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .kbd-bar .kbd-grp { padding-inline: 2px; gap: 1px; }
+}
+
+#looper .looper-letter { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#looper .looper-wave { height: 40px; }
+#looper.expanded { position: fixed; inset: 3vh 3vw; z-index: 1000; overflow: auto; background: var(--bg, #14171d); }
+#looper.expanded .looper-wave { height: 88px; }
+#looper .looper-pad[data-state="playing"] { border-color: var(--signal); }
+
+.dock-discover {display:flex; gap:4px; align-items:center; flex-wrap:wrap}
+#dock-genre {min-width:0; flex:1; max-width:100%}
+#preset-list .sound-card:has(.dock-hear) {grid-template-columns:minmax(0,1fr) auto auto auto}
+#preset-list .sound-card .dock-hear {grid-area:1 / 2}
+#preset-list .sound-card .dock-star {grid-area:1 / 3}
+#preset-list .sound-card:has(.dock-hear) .sc-more {grid-area:1 / 4}
+#preset-list .dock-star[aria-pressed=true], #dock-recent[aria-pressed=true] {color:var(--accent)}
+#dock-expansion-status {font-size:var(--fs-s);color:var(--text-dim)}
+
+#sound-bar .ab-slots .morph {white-space:nowrap;min-width:124px;min-height:36px}
+#sound-bar .ab-slots .morph input {min-width:0;max-width:48px}

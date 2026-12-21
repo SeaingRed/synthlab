@@ -160,6 +160,7 @@ def test_to_song_from_perform(studio, server):
     page.wait_for_selector("#perform-arrange .to-song-note .tsn-said")
     # the note opens under its button, from its left edge — never squeezed
     # into the 106 px between the window's edge and the button
+    page.locator("#perform-arrange .to-song-note").hover(trial=True)
     note = page.locator("#perform-arrange .to-song-note").bounding_box()
     btn = page.locator("#perform-arrange .to-song").bounding_box()
     below = note["y"] >= btn["y"] + btn["height"] - 1

@@ -38,6 +38,7 @@ What the audio probes prove (nobody *listens* here):
 from __future__ import annotations
 
 import io
+import os
 import re
 import socket
 import threading
@@ -398,16 +399,27 @@ class Studio:
 
 
 @pytest.fixture
-def studio(chromium, server):
+def studio(chromium, server, request, tmp_path):
     context = chromium.new_context(
         viewport={"width": 1400, "height": 900}, accept_downloads=True
     )
     context.add_init_script(_INIT)
     context.set_default_timeout(10_000)
     page = context.new_page()
+    capture = os.getenv("SYNTHLAB_BROWSER_TRACE") == "1"
+    if capture:
+        context.tracing.start(screenshots=True, snapshots=True)
     st = Studio(page, server)
     yield st
     problems = st.unexplained()
+    if capture:
+        if problems or getattr(request.node, "studio_failed", False):
+            print(f"Browser artifacts in {tmp_path}")
+            if not page.is_closed():
+                page.screenshot(path=tmp_path / "failure.png", timeout=3000)
+            context.tracing.stop(path=tmp_path / "trace.zip")
+        else:
+            context.tracing.stop()
     context.close()
     assert not problems, "the page reported errors:\n  " + "\n  ".join(problems)
 
@@ -466,3 +478,11 @@ def confirm_all(page) -> None:
     the question. `test_frontend_contracts.py` drives the popover itself."""
     page.add_init_script(_CONFIRM_ALL)
     page.evaluate(f"() => {{ {_CONFIRM_ALL} }}")
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if report.when == "call":
+        item.studio_failed = report.failed

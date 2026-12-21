@@ -320,6 +320,7 @@ class StudioService(
     def __init__(self, data_dir: Path, templates: Jinja2Templates):
         self.data_dir = Path(data_dir)
         self.state = StudioState(self.data_dir)
+        self.mix_previews: LRU[bytes] = LRU(4, 8 << 20, sizeof=len)
         self.cache = RenderCache()  # /preview/{key}.wav: loops only
         self.notes = NoteCache()  # key/pad one-shots, served by their routes
         self.stems = StemCache()

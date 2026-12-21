@@ -257,18 +257,20 @@
   const virtual = {
     show(f) {
       if (!panel?.isConnected) return;
+      const previous = face;
       turned(f);
       face = f;
       paint(performance.now());
       kick();
       panel.querySelectorAll("[data-key]").forEach((b, i) => {
         const k = f.keys[i];
-        b.lastElementChild.textContent = k.label;
+        if (b.lastElementChild.textContent !== k.label) b.lastElementChild.textContent = k.label;
         b.setAttribute("aria-pressed", String(k.on));
         b.setAttribute("aria-disabled", String(k.off));
       });
       panel.querySelectorAll("[data-dial]").forEach((k, i) => {
-        const c = f.cols[i];
+        const c = f.cols[i], old = previous?.cols[i];
+        if (old && k.value === String(c.raw ?? 0) && Object.keys(c).every(key => c[key] === old[key])) return;
         Object.assign(k, { min: c.lo ?? 0, max: c.hi ?? 1, step: c.step ?? 0.01, disabled: !!c.off });
         k.value = c.raw ?? 0;
         k.style.setProperty("--fill", `${c.frac * 100}%`);
@@ -278,12 +280,14 @@
         k.parentElement.toggleAttribute("data-pinned", !!c.pinned);
       });
       const mode = panel.querySelector("#deck-mode"), meter = panel.querySelector("#deck-meter"), lastEl = D().lastControl();
-      mode.textContent = f.mode === "macro" ? "Macros" : "Focus";
+      const label = f.mode === "macro" ? "Macros" : "Focus";
+      if (mode.textContent !== label) mode.textContent = label;
       mode.setAttribute("aria-pressed", String(f.mode === "focus"));
       panel.querySelector("#deck-meters").setAttribute("aria-pressed", String(!!f.meter));
       meter.hidden = !f.meter;
       meter.style.setProperty("--level", `${(f.meter?.level || 0) * 100}%`);
-      panel.querySelector("#deck-learn-last").textContent = lastEl ? `learn: ${D().nameOf(lastEl)}` : "learn: touch a control";
+      const learn = panel.querySelector("#deck-learn-last"), text = lastEl ? `learn: ${D().nameOf(lastEl)}` : "learn: touch a control";
+      if (learn.textContent !== text) learn.textContent = text;
     },
   };
   function status() {
@@ -337,6 +341,11 @@
   for (const type of ["focusin", "pointerdown"]) document.addEventListener(type, (e) => { if (dialOf(e) >= 0) virtual.show(D().face()); }, true);
   document.addEventListener("keydown", (e) => {
     const i = dialOf(e);
+    if (i >= 0 && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      send({ type: "turn", index: i, ticks: e.key === "ArrowUp" ? 1 : -1 });
+      return;
+    }
     if (i >= 0 && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); reset(i); }
   });
   let drag = null; // a touch on the strip

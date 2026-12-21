@@ -262,7 +262,7 @@ def test_a_right_click_opens_the_things_own_actions_as_a_menu(chromium, seeded):
         tile = page.locator("#breed-board .tile").nth(1)
         tile.locator(".t-name").click(button="right")
         menu = page.locator("#ctx-menu")
-        assert menu.is_visible()
+        menu.wait_for(state="visible")
         items = menu.locator(".menu-item").all_inner_texts()
         assert items[0] == "Hear on its own" and "Use on Synths" in items
         assert any(i.startswith("Star") for i in items)
@@ -279,7 +279,9 @@ def test_a_right_click_opens_the_things_own_actions_as_a_menu(chromium, seeded):
 
         _open(page, seeded, "library")
         page.locator(".lib-card .lib-name").nth(3).click(button="right")
-        assert page.locator("#ctx-menu .menu-item").all_inner_texts() == [
+        assert page.locator(
+            "#ctx-menu:popover-open .menu-item"
+        ).all_text_contents() == [
             "Hear on its own",
             "Favourite",  # its ★ (sound_star.html)
             "Hear in your mix",
@@ -290,13 +292,15 @@ def test_a_right_click_opens_the_things_own_actions_as_a_menu(chromium, seeded):
 
         _open(page, seeded, "lab")
         page.locator(".chop-row .chop-what").first.click(button="right")
-        chop = page.locator("#ctx-menu .menu-item").all_inner_texts()
+        chop = page.locator("#ctx-menu:popover-open .menu-item").all_text_contents()
         assert {"Hear", "Make it the region", "Keep as a clip", "Remove"} <= set(chop)
         with page.expect_response("**/lab/chop/keep"):
             page.locator("#ctx-menu .menu-item", has_text="Keep as a clip").click()
         page.wait_for_selector("[id^=chop-update-]")
         page.locator(".lab-source .lab-meta").first.click(button="right")
-        assert page.locator("#ctx-menu .menu-item").all_inner_texts() == [
+        assert page.locator(
+            "#ctx-menu:popover-open .menu-item"
+        ).all_text_contents() == [
             "Open",
             "Delete from the Lab…",
         ]
@@ -306,7 +310,8 @@ def test_a_right_click_opens_the_things_own_actions_as_a_menu(chromium, seeded):
         page.click('[popovertarget="clip-drawer"]:not(.cd-close)')
         page.wait_for_selector("#clip-drawer:popover-open .cd-clip")
         page.locator("#clip-drawer .cd-clip .sc-name").first.click(button="right")
-        clip = page.locator("#ctx-menu .menu-item").all_inner_texts()
+        page.locator("#ctx-menu:popover-open .menu-item").first.wait_for()
+        clip = page.locator("#ctx-menu:popover-open .menu-item").all_text_contents()
         assert clip[0] == "Hear" and {"Rename…", "Delete…"} <= set(clip)
         page.keyboard.press("Escape")
         assert page.locator("#clip-drawer").evaluate(

@@ -27,7 +27,7 @@ OPS = ("add", "set", "remove", "tempo")
 def _num(form: dict, key: str, what: str) -> float:
     try:
         v = float(form[key])
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         raise sm.SongError(f"{what} is a number.") from None
     if not math.isfinite(v) or abs(v) > 1e9:
         raise sm.SongError(f"{what} is a number.")

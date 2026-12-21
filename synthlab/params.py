@@ -1013,7 +1013,7 @@ def clamp(p):
             continue  # per-sample automation: array-safe, leave alone
         try:
             fval = float(value)
-        except (TypeError, ValueError, OverflowError):  # a 400-digit JSON int
+        except TypeError, ValueError, OverflowError:  # a 400-digit JSON int
             changes[name] = getattr(defaults, name)
             continue
         if not math.isfinite(fval):

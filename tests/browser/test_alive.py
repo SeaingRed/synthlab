@@ -24,13 +24,10 @@ import pytest
 
 from synthlab.studio.views import VIEW_NAMES
 
-# the level as written (motion.js's `light`: the stage light is one of
-# its consumers, and nothing is written under calm motion)
-_READ = (
-    "getComputedStyle(document.getElementById('stage-light'))"
-    ".getPropertyValue('--live')"
-)
-_ENERGY = f"() => {_READ}.trim()"
+# the level as drawn: the top bar's LED glows at exactly the level (its
+# `--lit` 1: motion.js's paused animation), and at nothing under calm motion
+_READ = "getComputedStyle(document.getElementById('audio-led'), '::after').opacity"
+_ENERGY = f"() => {_READ}"
 _ALIVE = "document.documentElement.hasAttribute('data-alive')"
 _EDGE = (
     "() => Number(getComputedStyle("
@@ -49,12 +46,13 @@ _WATCH = """() => { window.__entered = false;
   document.addEventListener('htmx:before:viewTransition',
     () => { window.__entered = true; }, { once: true }); }"""
 _ENTERED = "() => window.__entered === true"
-# the now-playing LED's beat: the most --np-pulse reached over ~1.2 s
+# the now-playing LED's beat: the most its glow's opacity reached over ~1.2 s
+# (a paused animation transport.js moves from the clock)
 _PULSE_MAX = """() => new Promise((ok) => {
-  const box = document.getElementById('now-playing'), t0 = performance.now();
+  const led = document.querySelector('#now-playing .np-led'), t0 = performance.now();
   let most = 0;
   const f = () => {
-    most = Math.max(most, Number(box.style.getPropertyValue('--np-pulse')) || 0);
+    most = Math.max(most, Number(getComputedStyle(led, '::after').opacity) || 0);
     if (performance.now() - t0 < 1200) requestAnimationFrame(f); else ok(most);
   };
   requestAnimationFrame(f);
@@ -111,7 +109,7 @@ def test_calm_motion_writes_no_energy_and_no_afterglow(studio):
     page.wait_for_selector('#view #play[aria-pressed="true"]')
     page.wait_for_function("() => window.synthlab.energy() > 0.05", timeout=15000)
     page.wait_for_timeout(400)
-    assert page.evaluate(_ENERGY) in ("", "0")
+    assert page.evaluate(_ENERGY) == "0"
     assert not page.evaluate(f"() => {_ALIVE}")
     page.click("#view #play")
     studio.nav("editor")

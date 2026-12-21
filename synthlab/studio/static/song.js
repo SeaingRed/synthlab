@@ -126,8 +126,17 @@
   const live = [], bufs = new Map(), ready = new Map(), lastGood = new Map();
   const ctx = () => S.getCtx(), $ = (id) => document.getElementById(id), fail = (err) => S.toast?.(String(err?.message || err));
 
-  const load = (url) => bufs.get(url) || bufs.set(url, S.fetchBuffer(url).then((b) => { ready.set(url, b); return b; },
-    (err) => { bufs.delete(url); throw err; })).get(url);
+  let pendingAudio = new AbortController();
+  function load(url) {
+    if (bufs.has(url)) return bufs.get(url);
+    const signal = pendingAudio.signal;
+    const work = S.fetchBuffer(url, undefined, signal).then((b) => {
+      if (!signal.aborted && bufs.get(url) === work) ready.set(url, b);
+      return b;
+    }, (err) => { if (bufs.get(url) === work) bufs.delete(url); throw err; });
+    bufs.set(url, work);
+    return work;
+  }
   async function fetchPlan(q = "") {
     const res = await fetch("/song/plan.json" + q);
     if (res.ok) return res.json();
@@ -180,7 +189,12 @@
     b.gain.setTargetAtTime(0, ctx().currentTime, 0.01);
     setTimeout(() => { old.forEach((x) => { try { x.src.stop(); } catch {} }); b.disconnect(); }, 80);
   }
-  function halt() { gen++; playing = false; here = null; cursor = null; clearInterval(pumpId); silence(); }
+  function halt() {
+    gen++;
+    pendingAudio.abort();
+    pendingAudio = new AbortController();
+    for (const key of bufs.keys()) if (!ready.has(key)) bufs.delete(key);
+    playing = false; here = null; cursor = null; clearInterval(pumpId); silence(); }
   function stop() { halt(); paused = false; render(); S.transport?.release("song"); }
   // ■: stop, and the marker goes back to the bar ▶ started from (after a ⏸
   // too: `home` is kept across a resume)
@@ -209,7 +223,9 @@
     S.transport?.take("song", "Song"); // the loop, the jam, a solo, a player: one thing plays
     S.transport?.queue("song", { label: `the song from bar ${home + 1}`, at: null });
     try {
-      keep(plan = await fetchPlan(head === true ? "?head=1" : ""));
+      const nextPlan = await fetchPlan(head === true ? "?head=1" : "");
+      if (my !== gen) return;
+      keep(plan = nextPlan);
       const s0 = plan.sections[Math.max(0, indexOf(plan, sel))];
       const first = start(plan, { sid: sel, loop, from: s0 ? barSamples(s0, bars) : 0 });
       if (!first) return;
@@ -225,7 +241,7 @@
         pos: () => here && { text: `bar ${here.bar} / ${here.total}`, frac: (here.bar - 1) / here.total, beat: (here.pos * 4) % 1 } });
       pumpId = setInterval(pump, TICK);
       if (plan.head) refresh(); // the rest renders while the head plays
-    } catch (err) { fail(err); } finally { render(); if (my === gen && !playing) S.transport?.release("song"); }
+    } catch (err) { if (my === gen) fail(err); } finally { render(); if (my === gen && !playing) S.transport?.release("song"); }
   }
   // "song-autoplay" (HX-Trigger of a starter, an auto-arrange, a generator):
   // what was made plays by itself. {head}: a new song, from bar 1 — from

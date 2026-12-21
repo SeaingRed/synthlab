@@ -405,7 +405,7 @@ def place_context(song: dict, section: str = "", at_bar="", track: str = "") -> 
     chosen = next((s for s in secs if s["id"] == section), secs[0])
     try:
         bar = int(at_bar)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         bar = 0
     tracks = [
         {"id": t["id"], "name": t["name"]}

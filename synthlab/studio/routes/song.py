@@ -397,6 +397,11 @@ def _commit(
     the drawer's audition may take it mid-pass (`song-changed`'s `now`)."""
     try:
         old = svc.state.edit_song(change, label=label, key=key, window=window)
+        from ..versions import checkpoint
+
+        checkpoint(
+            svc.state, old, force=isinstance(label, str) and label.startswith("recall ")
+        )
     except sm.SongError as err:
         return svc.toast(str(err))
     more = then() if then is not None else None

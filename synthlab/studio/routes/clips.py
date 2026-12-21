@@ -92,7 +92,7 @@ def clip_upload(
         return svc.toast("That upload is too large.")
     try:
         audio_arr, sr = read_pcm16(upload.data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return svc.toast("Couldn't read that as a 16-bit WAV.")
     if not limits.MIN_SR <= sr <= limits.MAX_SR:
         return svc.toast(f"Unsupported sample rate: {sr} Hz.")

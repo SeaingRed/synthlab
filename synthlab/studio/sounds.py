@@ -113,7 +113,7 @@ def _preset(svc: StudioService, name: str) -> Sound | None:
         return None
     try:
         loaded = preset_from_json(_read_json(path))
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
     if loaded is None:
         return None
@@ -139,7 +139,7 @@ def _row_register(patch: Patch, row: dict, chain: dict | None) -> str:
     and the follow octaves of the layers this Sound brings."""
     try:
         features = Features(**row["features"])
-    except (KeyError, TypeError):
+    except KeyError, TypeError:
         features = None  # no usable measure on the row: the patch decides
     layers = (chain or {}).get("layers") or []
     octaves = tuple(
@@ -206,7 +206,7 @@ def favourites(data_dir: Path) -> set[str]:
     hostile reads as none). Your own sounds' ★ is their preset meta's."""
     try:
         raw = json.loads((Path(data_dir) / FAVOURITES).read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return set()
     return set(schema.conform(raw, schema.nodes().FAVOURITES)["sounds"])
 
@@ -220,7 +220,9 @@ def toggle_favourite(data_dir: Path, source: str, name: str) -> bool:
     """★ a shipped sound, or take its ★ off; whether it is ★ now. A name no
     shipped sound has changes nothing."""
     key = f"{source}:{name}"
-    if key not in shipped_keys():
+    from .library import genre_bank
+
+    if key not in shipped_keys() and not (source == "library" and name in genre_bank()):
         return False
     favs = favourites(data_dir)
     on = key not in favs
@@ -267,7 +269,7 @@ def _layered_file(path: str, mtime_ns: int) -> bool:
     hold a sound), read once per version of the file."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):  # (a hostile file: no layers)
+    except OSError, ValueError, RecursionError:  # (a hostile file: no layers)
         return False
     lanes = data.get("layers") if isinstance(data, dict) else None
     if not isinstance(lanes, list):

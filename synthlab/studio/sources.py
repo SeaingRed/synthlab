@@ -407,7 +407,7 @@ def read_meta(data_dir: Path, sid: str) -> dict | None:
         return None
     try:
         raw = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return None
     meta = clean_meta(raw, sid)
     if not stem_dir_ok(d, meta["stems"]["model"]):
@@ -842,7 +842,7 @@ def _stored(data_dir: Path, meta: dict, stem: str, kind: str) -> np.ndarray:
         return flat
     try:
         pk = np.load(path.with_name(f"{stem}.{kind}.npy"), allow_pickle=False)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return flat
     if pk.shape != (_PEAK_COLUMNS,) or pk.dtype.kind != "f":
         return flat

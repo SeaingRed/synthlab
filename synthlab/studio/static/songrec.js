@@ -55,6 +55,10 @@
     const s = plan.sections[first.i], bar = s.cycle_samples / plan.sr / s.cycle_bars;
     for (let k = 0; k < 4; k++) blip(at + (k * bar) / 4, k === 0);
     Object.assign(rec, { at0: at + bar, dur: s.cycle_samples / plan.sr, bar, bars: s.bars });
+    if (rec.passes && rec.kind === "mic" && rec.dur > capSec()) {
+      rec.passes = false;
+      toast("Loop exceeds the clip length. Recording a single capped take.");
+    }
     document.dispatchEvent(new CustomEvent("song-countin", { detail: { at, bar } }));
     return bar;
   };
@@ -84,6 +88,7 @@
       mode: document.querySelector('input[name="rec_mode"]:checked')?.value || "overdub",
       grid: $("song-quantize")?.value || "1/16", at0: null, events: [], t0: 0, sent: false };
     const r = rec;
+    r.passes = !!$("rec-passes")?.checked;
     if (r.kind !== "mic" && pid) {
       const used = new Set([...document.querySelectorAll(".arr-cell")].filter((c) => c.dataset.patternId === pid).map((c) => c.dataset.sectionId)).size;
       if (used > 1) {
@@ -143,6 +148,25 @@
     try { if (localStorage.getItem("synthlab.micHint")) return; localStorage.setItem("synthlab.micHint", "1"); } catch {}
     toast("Tip: wear headphones, or the mic records the speakers too.");
   }
+  const micLimit = r => r.passes ? Math.min(300, 32 * r.dur) : capSec();
+  async function keepPasses(r, buf, from, n, sr) {
+    const count = Math.ceil(n / (sr * r.dur)), complete = Math.floor(n / (sr * r.dur));
+    const pick = Math.max(0, complete - 1);
+    let saved = 0;
+    for (let i = 0; i < count; i++) {
+      const a = Math.round(i * sr * r.dur), b = Math.min(n, Math.round((i + 1) * sr * r.dur));
+      if (b <= a) continue;
+      const cut = S.getCtx().createBuffer(1, b - a, sr);
+      cut.copyToChannel(buf.getChannelData(0).subarray(from + a, from + b), 0);
+      const body = new FormData();
+      body.append("section_id", r.sid); body.append("track_id", r.tid);
+      body.append("pass_number", String(i + 1));
+      if (i !== pick) body.append("library_only", "1");
+      body.append("file", S.voice.toWav(cut, 1, capSec()), "pass.wav");
+      if (await S.send("/song/take", body)) saved++;
+    }
+    toast("Saved " + saved + " of " + count + " passes in Clips.", saved === count ? "done" : "error");
+  }
   S.songMic = {
     get cap() { return capSec(); },
     armed(tid) { if (tid && $(`trk-${tid}`)?.dataset.kind === "audio") hint(); },
@@ -157,8 +181,9 @@
         const buf = await r.mic.stop(), out = S.outLatency();
         const lat = out || r.mic.input ? out + r.mic.input : (Number($("song-latency")?.value) || 0) / 1000;
         const sr = buf.sampleRate, from = Math.max(0, Math.round((r.at0 - r.mic.began + lat) * sr));
-        const n = Math.min(buf.length - from, Math.round(Math.min(t1, capSec()) * sr));
+        const n = Math.min(buf.length - from, Math.round(Math.min(t1, micLimit(r)) * sr));
         if (n <= 0) return toast("The take was empty.", "error");
+        if (r.passes) return await keepPasses(r, buf, from, n, sr);
         const cut = c.createBuffer(1, n, sr);
         cut.copyToChannel(buf.getChannelData(0).subarray(from, from + n), 0);
         const body = new FormData();
@@ -194,7 +219,7 @@
       if (!clock()?.playing) return finish();
       const t = heard() - r.at0;
       if (r.kind !== "mic" && t >= r.t0 + r.dur) flush(r, r.t0 + r.dur);
-      if (r.kind === "mic" && t >= capSec()) { toast(`The take reached the ${capSec()} s cap — stopped and kept.`); finish(); }
+      if (r.kind === "mic" && t >= micLimit(r)) { toast("Recording limit reached. Saving audio…"); finish(); }
     }
     paint();
   }

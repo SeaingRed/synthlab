@@ -33,8 +33,8 @@ LIT = """() => [...document.querySelectorAll('#piano .pkey.down')]
   .map((k) => window.synthlab.piano.midiOf(k)).sort((a, b) => a - b)"""
 
 
-def _letters(studio):
-    page = studio.open("editor")
+def _letters(studio, view="editor"):
+    page = studio.open(view)
     studio.settle()
     page.click(".kbd-rows-btn")  # the rows' panel: its layout
     page.click('#kbd-layout [data-layout="letters"]')
@@ -164,7 +164,7 @@ def test_ctrl_letters_and_tab_never_reach_the_browser(studio):
 
 
 def test_a_space_tap_plays_and_a_space_held_with_a_letter_does_not(studio):
-    page = _letters(studio)
+    page = _letters(studio, view="perform")
     page.keyboard.press("Space")  # a tap: the page's ▶, on its keyup
     page.wait_for_function("() => window.synthlab.isPlaying()", timeout=20_000)
     page.keyboard.press("Space")  # and again: stopped
@@ -336,6 +336,10 @@ def test_the_layout_is_kept_shows_on_the_keys_and_rows_is_as_it_was(studio):
     page.keyboard.down("ShiftLeft")
     assert page.evaluate("() => window.synthlab.pedal()") is True
     page.keyboard.up("ShiftLeft")
+    page.click('nav.views a[href="/view/perform"]')
+    page.wait_for_selector('#view[data-view="perform"]')
+    studio.settle()
+    page.locator(".view-head h1").click()
     page.keyboard.press("Space")  # rows: Space plays on its keydown, as before
     page.wait_for_function("() => window.synthlab.isPlaying()", timeout=20_000)
     page.keyboard.press("Shift+Space")

@@ -437,7 +437,7 @@ preview's waveform overview and log-band spectrum, decoded on an
 OfflineAudioContext so it draws before any gesture; ResizeObserver-sized,
 no per-frame layout reads, paused while hidden — it
 measures and `visuals.js` draws: "The visualiser registry" below), the
-peak meter, `--live`, and the UI motion on **GSAP** (the page's entrance
+peak meter, the light ("The energy"), and the UI motion on **GSAP** (the page's entrance
 is pagemotion.js's) (`static/gsap.min.js`, served from `static/` — CSP is
 `script-src 'self' 'wasm-unsafe-eval'`; excluded from budgets by name). GSAP
 is not in the repository (its licence is not open source): the first
@@ -640,7 +640,7 @@ Classic spectrum are the defaults.
   colour in the file: alphas are built from the roles (`rgba(c, a)`).
   **No `ctx.font` on a canvas in the document**: Chromium resolves the
   page's style to set it — a style recalc whenever anything moved since
-  (motion.js writes `--live` every few frames), ~1.5 ms, paid by
+  (an island writes a style every few frames), ~1.5 ms, paid by
   whichever draw sets a font first. visuals2.js stamps its text from
   sprites drawn once on an `OffscreenCanvas` (`text`); the needles paint
   their faces once a theme.
@@ -1514,7 +1514,7 @@ the class without an id.
 
 **Depth with restraint**: the elevation ladder is `--e-mod` (a module) <
 `--e1` (a raised control) < `--e2` (a popover, a menu, a tooltip) < `--e3`
-(a drawer, a dialog). The `--live` / `--kick` light on a module is a
+(a drawer, a dialog). The level / kick light on a module is a
 faint inner glow. Every new depth is a token in section 1 (an
 alpha a theme: `--a-bevel-hi`, `--a-bevel-lo`, `--a-well`, `--a-sheen`).
 
@@ -1625,7 +1625,7 @@ says**:
   `html[data-motion="calm"]` in `<head>` before the first paint (full is no
   attribute), and every reduced-motion rule is an `html[data-motion="calm"] …`
   rule, never a `@media (prefers-reduced-motion: reduce)` block (section 10's kill switch — every animation and transition —
-  and the light's `--live-eff` / `--kick-eff` at 0, the playheads hidden,
+  and the light at its base (motion.js holds it at 0), the playheads hidden,
   the blinks stilled, the deck's lean gone…).
 - **One JS source of truth**: `synthlab.calm()` (colours.js), which every
   island that moves asks instead of `matchMedia` — motion.js (`G()`, the
@@ -1675,9 +1675,9 @@ says**:
 - **A value a frame writes is written where it is read, rounded, and only
   when it moves.** Any style change in a frame costs a style pass and a
   re-layerize of the page's 60-90 layers, so a frame with no change in it
-  is the saving: transport.js's `--np-at` on the bar's fill, `--q` on the
-  LED, `--np-pulse` on `.np` only while the beat's pulse decays (all three
-  on `.np` each frame restyled its dozen children 60 times a second); the
+  is the saving: transport.js's `--q` on the LED (a count-in or a queue
+  only); the bar's fill and the beat's pulse are not written at all —
+  paused animations (`synthlab.seek`, below); the
   meters (`synthlab.meterPut`: whole percent, and a peak that settles to
   0 — 0.9x a frame never reached it, a write a frame for minutes after a
   stop); a readout's text node's `data`, never a new node. No CSS
@@ -1693,7 +1693,7 @@ says**:
 **One signal, measured once, published once.** motion.js measures
 the master analyser each frame for the scope (`smooth`, the level; `kick`,
 the low end's onsets). The same two numbers are written, in one tick, at
-most ~20 times a second and only while they move:
+every paced frame (~60 a second):
 
 - as **`synthlab.energy()`** and **`synthlab.kick()`** — the published
   reading, for a script, a test, a deck — with `html[data-alive]` while
@@ -1704,25 +1704,42 @@ most ~20 times a second and only while they move:
   thread while a loop played (a 240 Hz display: `--energy` on `<body>`
   went 2026-11-28); on `<html>` deckart.js and visuals.js would read the
   palette again, 20 times a second;
-- on **the consumers** that draw with them as `--live` and `--kick`
-  (`LIT` in motion.js: the panels, the transports, the keys dock, the drum
-  bank, the play keys, the playheads, the stage light `#stage-light`…),
-  each reading the calm-safe `--live-eff` / `--kick-eff` (0 under calm
-  motion, section 10: "Motion: full or calm").
+- on **the consumers** that draw with them (`LIT` in motion.js: an
+  element and its glowing part — the top bar's LED, the panels, the play
+  keys that are on, the leads, the song's playhead, the stage light
+  `#stage-light`, the modules' glow) as **two PAUSED opacity animations**
+  moved by `currentTime`: the level's, from `--lit-base` to `--lit-base` +
+  `--lit`, and the kick's, 0 to `--lit-kick`, added on top (`composite:
+  add`). Each consumer says how it glows in those three numbers, **on the
+  element itself** (an animation on its `::before` / `::after` reads its
+  element's values), all three every time (they inherit: a lit button in a
+  lit panel took the panel's), and a state rule may change them (a
+  running grid's module glows more; a ▶ not on is 0). **No style is written
+  a frame**: `--live` / `--kick` written on the consumers ~20 times a
+  second cost the page a restyle and a re-layerize each time — measured on
+  the owner's Loops page (2560 x 1300, a copy of the session, Chrome's own
+  trace), rendering while it played fell from ~130 ms a second to ~50, the
+  layer rebuild from ~57 to ~5, and the light now moves every paced frame
+  instead of 20 times a second. **An animation made while its part is
+  absent never lights it** (a `::after` that a state rule draws later, a
+  module folded or hidden): the set and its animations are made afresh on
+  a settle, on a transport change, when the sound starts or stops and
+  every 2 s while it plays; and a consumer's part exists in every state,
+  at nothing where it is not lit (the LED off, a ▶ not on).
 
 **At rest it settles**: when the output goes quiet the level and the kick
 snap to exactly 0, one last write is made and nothing more —
 `tests/browser/test_alive.py` plays the loop, sees `synthlab.energy()`
 move and `data-alive` set, stops, and sees both back to 0. **Under calm motion
-nothing is written** (motion.js checks before it writes), no afterglow is
+both animations sit at 0** (each consumer at its base), no afterglow is
 added and the rail's sweep is gone; the static depth stays.
 
 What draws with it (style.css 39):
 - **the module being played** lights at its edge in the glow
   (`--halo-edge`): a step grid's module while it runs (grid.js sets `data-running` on the
   grid once when it starts and removes it at rest — never per frame). The
-  light is a `::after` whose **opacity alone** follows `--live-eff` and
-  `--kick-eff`: a composited layer (`will-change` only while lit), no
+  light is its own element (`.module-glow`) whose **opacity alone** follows
+  the level and the kick: a composited layer (`will-change` only while lit), no
   repaint of the module. **Never on a key or pad press**: the
   keys dock lit by a `:has` on a pressed key, or a key's / a pad's glow
   decaying through a `box-shadow` transition, makes a press block the main
@@ -1731,14 +1748,14 @@ What draws with it (style.css 39):
   a 0 ms timer. Desktop only (≥ 901 px, where the hosts are
   positioned); under calm motion it holds one still light. A transport
   whose grid is not the running one still breathes on the same layer
-  (opacity `--live-eff` × 0.4, not a border-color);
+  (`--lit` 0.4, not a border-color);
 - **every panel's live glow is a layer too** (style.css 11): each `.panel` holds one `::before` (the panel is
   positioned and isolated, the layer at `z-index: -1`, under its content)
   drawn once at full strength — a lit inner edge in the signal, a glow lip
   at its top, a wash in from the edges (the stage's: none by day) — and
   the level moves its **opacity alone** (promoted while
   `html[data-alive]`) — not the panel's `border-color` and two
-  `box-shadow`s moving with `--live-eff`, where every write (~20 a second)
+  `box-shadow`s moving with the level, where every write (~20 a second)
   repaints every panel on the page. No outer halo past the panel's edge
   (`overflow: clip` clips a layer inside it); the inner edge is brighter
   instead. Measured against the `box-shadow` form (headless Chromium,
@@ -1753,9 +1770,9 @@ What draws with it (style.css 39):
   base.html — it was `#view::after`, lit by a write on `#view`) and the
   scope's halo.
 
-**Rules for a new consumer**: read `--live-eff` / `--kick-eff` (add the
-element to motion.js's `LIT` and to both lists in style.css — section 1's
-and section 10's); animate `opacity` or `transform` on a layer of its own,
+**Rules for a new consumer**: give it `--lit-base` / `--lit` / `--lit-kick`
+on the element (all three) and its part in motion.js's `LIT`; its glow is
+`opacity` on a layer of its own, and the part exists in every state;
 never a `box-shadow` or a `filter` on a large or repeated element; **the
 element written to is small or the glow's own** — never a page-sized
 container (`<body>`, `#view`, a view's grid): give the glow an element of
@@ -1765,6 +1782,15 @@ beside `:has(.grid)`): every inline write — the glow's, a meter's, a
 playhead's — re-ran the `:has()` over the module's whole subtree (the
 note grid: ~2,400 elements). Mark such state with a data attribute
 (`data-h`, `data-drawer-h`).
+
+**`synthlab.seek(el, key, keyframes, x, part, composite)`** (motion.js) is
+the one way an island moves a value a frame: a paused animation of a
+composited property (opacity, scale, translate), `currentTime` set from
+the clock — no style write, so no restyle and no re-layerize a frame. The
+transport's bar and pulse, the deck's beat and the light use it; grid.js's
+playheads are the same pattern. A painted value (a conic ring) cannot: it
+is written in hundredths and at most ~12 times a second (the launcher's
+`--ring`).
 
 **What moves every frame moves on the compositor, never by a style
 write.** Any repaint, and any style change to a layer's transform — even a
@@ -1788,7 +1814,7 @@ playhead's, the LED's, `#audio-led::after`) — never a `box-shadow`, a
 over 5 s, and a trace with invalidation tracking). Two storms to avoid: a
 selector such as `.roll[style*="--mx"] .cell.sel` (the piano roll's drag)
 makes **every** inline-style write on any element — a playhead's `--phase`,
-motion.js's `--live` — restyle every step cell under it (an ancestor's
+a meter's `--level` — restyle every step cell under it (an ancestor's
 `[style]` in a selector puts an invalidation set on every element's style
 attribute): ~1800 cells restyled a second on Perform. The drag is
 `.carrying` (roll.js), and `test_no_selector_reads_an_ancestors_inline_style`
@@ -1873,8 +1899,8 @@ its own corner). Its palette is the theme's glow and the signal (one
 palette: top right the glow, bottom left the signal's teal, a deeper glow
 at the foot) — not the AI's violet, which would wash plain controls
 (Kit's voice strips, Mix's master, the Map's legend).
-A view's stage light (`#view::after`, motion.js lights `#view`) breathes
-with `--live` and pumps on `--kick` (`--ah-stage`; its corner is the glow,
+A view's stage light (`#stage-light`, its own element) breathes with the
+level and pumps on the kick (`--ah-stage` scales both; its corner is the glow,
 not the AI's violet). By day each is the plain surface or 0, and the
 nebula is not drawn (`--ah-nebula-on`). A new tile takes `--ah-tile`,
 never `--bg-raised`, and never a `fixed` background of its own.
@@ -1956,7 +1982,7 @@ in that hue while off — never absent — and lit with a bloom while on**
 (`aria-pressed="true"` or `data-state="on"`). ▶'s lamp is the theme's go
 hue (green in Studio Teal, orange in Warm Tube), ⏸'s the pause hue, ⏺'s red
 — it pulses while it records —, ■'s lights only under the press. A playing
-▶'s bloom pumps on the kick (`--kick-eff`, 0 under calm motion; the
+▶'s bloom pumps on the kick (its `--lit-kick`, still under calm motion; the
 pulse stops too). The glyph is the role's `-text` colour; a latched key
 stays sunk. Same shape everywhere: the views' ▶, the top dock's ▶ / ⏸ / ■,
 ▶ beat, the Song's and the Mixer's transport, the pattern editor's ▶, every
@@ -2012,8 +2038,8 @@ clip, a sound). The API is `claim(id, spec)` / `hold` / `release` /
   (resume) when the player has them, and **THE stop for everything**
   (`#global-stop`, `data-cmd="Stop everything"`, Shift+Space; disabled
   while nothing sounds). Colour by state: green playing (the LED glows
-  on the beat: `--np-pulse`, written by the frame, 0 under calm
-  motion), orange paused, amber waiting — a count-in, a launch for the
+  on the beat: a paused animation transport.js moves from the clock,
+  still under calm motion), orange paused, amber waiting — a count-in, a launch for the
   bar, a song still loading — with a ring that fills (`--q`). Stopped,
   it says what Space would play on this page, or who just took over.
 - **The cue beside each page's ▶**: a `#view [data-player]` button

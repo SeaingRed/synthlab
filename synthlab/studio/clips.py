@@ -121,7 +121,7 @@ def read_meta(data_dir: Path, name: str) -> dict | None:
         return None
     try:
         raw = json.loads(_meta_path(data_dir, name).read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return None
     return clean_meta(raw) if isinstance(raw, dict) else None
 
@@ -207,7 +207,7 @@ def rename_clip(data_dir: Path, old: str, new: str) -> bool:
     if meta_src.exists():
         try:
             payload = json.loads(meta_src.read_text(encoding="utf-8"))
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             payload = {}
         rename_file(meta_src, meta_dst)
         write_meta(data_dir, new, payload if isinstance(payload, dict) else {})
@@ -282,7 +282,7 @@ def _list_clips(data_dir: Path) -> list[dict]:
         meta: dict = {}
         try:
             meta = clean_meta(json.loads(meta_path.read_text(encoding="utf-8")))
-        except (OSError, ValueError, RecursionError):
+        except OSError, ValueError, RecursionError:
             pass
         # the file is the clip: its name and length are never the meta's word
         out.append({**meta, "name": p.stem, "seconds": _seconds(p)})
@@ -300,5 +300,5 @@ def _seconds(path: Path) -> float:
     try:
         with wave.open(str(path)) as w:
             return round(w.getnframes() / w.getframerate(), 2)
-    except (OSError, wave.Error):
+    except OSError, wave.Error:
         return 0.0

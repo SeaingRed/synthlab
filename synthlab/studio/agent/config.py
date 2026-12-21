@@ -135,7 +135,7 @@ def parse_dotenv(text: str) -> dict[str, str]:
 def read_env_file(path: Path) -> dict[str, str]:
     try:
         return parse_dotenv(path.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return {}
 
 

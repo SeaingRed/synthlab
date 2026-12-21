@@ -1233,7 +1233,7 @@ def follow_octave(lay) -> int | None:
         return None
     try:
         octave = int(f.get("octave", 0))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
     return min(FOLLOW_OCTAVES[-1], max(FOLLOW_OCTAVES[0], octave))
 

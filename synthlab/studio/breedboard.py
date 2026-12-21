@@ -362,7 +362,7 @@ def changes(parent: Patch, child: Patch, limit: int = _MAX_CHANGES) -> list[dict
         if PARAMS[name].numeric:
             try:
                 a, b = (min(1.0, max(0.0, norm(name, float(x)))) for x in (was, now))
-            except (TypeError, ValueError, ZeroDivisionError):
+            except TypeError, ValueError, ZeroDivisionError:
                 continue
             if abs(b - a) < _MIN_MOVE:
                 continue

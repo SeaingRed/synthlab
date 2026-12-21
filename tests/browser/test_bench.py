@@ -143,12 +143,13 @@ def test_the_patch_bay_draws_the_routes_and_a_drag_patches_one(studio, server):
     _wait(page, on_the_jack, "the lead starts on the source's jack")
     assert page.get_attribute('#patchbay [data-dst="resonance"]', "data-on") == "mod1"
     # a drag from a source jack to a target jack takes the first unused slot
+    page.locator('#patchbay [data-src="velocity"] .jack').hover(trial=True)
     tx, ty = _jack(page, '[data-dst="drive"]')
     ax, ay = _jack(page, '[data-src="velocity"]')
     page.mouse.move(ax, ay)
     page.mouse.down()
     page.mouse.move((ax + tx) / 2, (ay + ty) / 2, steps=4)
-    assert page.locator("#patchbay .cable.drag").count() == 1
+    page.locator("#patchbay .cable.drag").wait_for(state="attached")
     page.mouse.move(tx, ty, steps=4)
     page.mouse.up()
     _wait(

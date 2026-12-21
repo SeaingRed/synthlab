@@ -50,7 +50,10 @@
 // 265 -> 270: a meter's level moves its cover on the compositor (`level`: a
 // paused animation seeked to the level), never through a style write;
 // `meterLevel` reads it back (271 -> 305: tactile GSAP switch/knob/popover/theme springs).
-// Budget: <= 305 code lines.
+// 305 -> 320: `synthlab.seek` (a value a frame as a paused animation, for
+// every island) and the light as paused animations, rebuilt when a part
+// appears — no style written a frame (frontend.md, "The energy").
+// Budget: <= 320 code lines.
 
 (() => {
   "use strict";
@@ -180,41 +183,50 @@
   let wave = null, freq = null, edges = null, live = new Float32Array(BARS);
   const still = new Float32Array(BARS), flat = new Uint8Array(2048).fill(128);
   const F = { now: 0, dt: 0, isLive: false, dirty: true, live: 0, kick: 0, rms: 0, peak: 0, wave: flat, freq: null, bands: still, peaks: null, rate: 44100 };
-  let liveUntil = 0, smooth = 0, written = -1, writtenAt = 0, meterPeak = 0, wasLive = false, last = 0;
-  let kick = 0, lowAvg = 0, kickWritten = -1; // the low end's onsets: the beat's pump (--kick)
+  let liveUntil = 0, smooth = 0, meterPeak = 0, wasLive = false, last = 0;
+  let kick = 0, lowAvg = 0; // the low end's onsets: the beat's pump
   (window.synthlab ??= {}).kick = () => kick; // deckart.js's keys and strip pump on the same kick
-  window.synthlab.energy = () => smooth; // the level, 0..1: the same number as --live
-  // --live is registered non-inherited (style.css @property) and written only
-  // on its few consumers, ~20x a second: on :root, 60x a second, every write
-  // restyled the whole document. THE ENERGY is `synthlab.energy()` /
-  // `synthlab.kick()` for a script, a test or a deck — never a write on
-  // <body> or #view: a style change there repainted the full-screen grain
-  // (body::after) and restyled the page's container, ~14 points of the main
-  // thread each while a loop played (measured on a 240 Hz display). The
-  // view's wash is its own element (#stage-light), and so is a module's lit
-  // edge (.module-glow: on the note grid's container ~12 points). At rest both settle to
-  // exactly 0 and nothing more is written; under calm motion nothing is
-  const LIT = "#audio-led, .panel, .viz, #scope, #spectrum, #xyghost, .play, .cable.live, .btn-play, .song-playhead, #stage-light, .module-glow";
+  window.synthlab.energy = () => smooth; // the level, 0..1
+  // THE LIGHT (style.css, "THE LIGHT"): what glows with the level and the
+  // kick, each an element and its glowing part. Its own CSS says how much
+  // (`--lit-base`, `--lit`, `--lit-kick`); here two PAUSED opacity
+  // animations on each are moved from the clock every paced frame — the
+  // level's, and the kick's added on top. Never a style written a frame:
+  // `--live` / `--kick` written on these ~20 times a second cost the page a
+  // restyle and a re-layerize each time, ~half of what the Loops page drew
+  // a second while it played (frontend.md, "The energy"). A script, a test
+  // or a deck reads `synthlab.energy()` / `synthlab.kick()`. At rest both
+  // settle to exactly 0; under calm motion both stay 0 (the base alone).
+  const LIT = [["#audio-led", "::after"], [".panel", "::before"], ["#xyghost", ""], [".btn:is(.btn-play, .btn-pause, .btn-stop, .btn-rec):is([aria-pressed='true'], [data-state='on'])", "::after"],
+    [".cable.live", ""], [".song-playhead", "::after"], ["#stage-light", ""], [".module-glow", ""]];
+  const BASE = [{ opacity: "var(--lit-base, 0)" }, { opacity: "calc(var(--lit-base, 0) + var(--lit, 0))" }];
+  const PUMP = [{ opacity: 0 }, { opacity: "var(--lit-kick, 0)" }];
   const root = document.documentElement;
-  let lit = null;
-  function light(now, isLive) {
-    if (!isLive && smooth < 0.02) smooth = 0; // settle to rest: the last write is a true 0
-    if (!isLive && kick < 0.04) kick = 0;
-    const moved = Math.abs(smooth - written) > 0.02 || Math.abs(kick - kickWritten) > 0.04 || (!smooth && written) || (!kick && kickWritten);
-    if (now - writtenAt < 50 || !moved || calm()) return;
-    written = smooth; kickWritten = kick; writtenAt = now;
-    const l = smooth.toFixed(2), k = kick.toFixed(2);
-    for (const el of (lit ??= [...document.querySelectorAll(LIT)])) {
-      el.style.setProperty("--live", l);
-      el.style.setProperty("--kick", k);
-    }
+  // An animation made while its ::before / ::after is absent (a part shown
+  // later, a module folded or hidden) never lights it: the set is made
+  // afresh — its animations too — on a settle, when the sound starts or
+  // stops, and every 2 s while it plays (~20 small animations)
+  let lit = null, litAt = 0, master = null;
+  function relight() {
+    for (const [el, part] of lit || []) for (const key of [`lit${part}`, `kick${part}`]) S().unseek(el, key);
+    lit = null;
   }
-  // the Motion setting moved (colours.js): calm takes the light down at once
-  // (what was written stays put otherwise), full picks it up on the next frame
-  document.addEventListener("synthlab-motion", () => {
-    wasLive = null; written = kickWritten = -1; // data-alive and the light, again
-    if (calm()) for (const el of document.querySelectorAll(LIT)) for (const p of ["--live", "--kick"]) el.style.removeProperty(p);
-  });
+  document.addEventListener("transport-change", relight); // a key that turned on (or off) lights at once
+  function light(now, isLive) {
+    if (!isLive && smooth < 0.02) smooth = 0; // settle to rest: a true 0
+    if (!isLive && kick < 0.04) kick = 0;
+    const l = calm() ? 0 : smooth, k = calm() ? 0 : kick;
+    if (lit && (isLive !== wasLive || (isLive && now - litAt > 2000))) relight();
+    if (!lit) { litAt = now; master = document.querySelector(".master-meter"); } // (the Mix page's master strip: the level)
+    lit ??= LIT.flatMap(([q, part]) => [...document.querySelectorAll(q)].map((el) => [el, part]));
+    for (const [el, part] of lit) {
+      S().seek(el, `lit${part}`, BASE, l, part);
+      S().seek(el, `kick${part}`, PUMP, k, part, "add");
+    }
+    if (master) level(master, l);
+  }
+  // the Motion setting moved (colours.js): calm takes the light down at the next frame
+  document.addEventListener("synthlab-motion", () => { wasLive = null; }); // data-alive, again
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || !S().paced?.("motion", now)) return; // ~60 a second on any display (colours.js)
@@ -273,6 +285,20 @@
   // a level in whole percent, written only when it moves: each write restyles
   const put = (el, k, v) => { if (k === "--level" && level(el, v)) return; const t = `${Math.round(Math.min(1, v) * 100)}%`; if (el.style.getPropertyValue(k) !== t) el.style.setProperty(k, t); };
   (window.synthlab ??= {}).meterPut = put; // mixer.js's L / R meters too
+  // THE SEEK: a value a frame (0..1) as a PAUSED animation's place, for the
+  // islands' read-outs (transport.js's bar and pulse, loopdeck.js's beat):
+  // no style write, so no restyle and no re-layerize of the page a frame —
+  // each such write cost a pass's fixed ~1 ms (frontend.md, "The energy")
+  const SEEKS = new WeakMap();
+  window.synthlab.seek = (el, key, frames, x, pseudo, composite) => {
+    if (!el?.animate) return;
+    let m = SEEKS.get(el), a = m?.get(key);
+    if (!m) SEEKS.set(el, (m = new Map()));
+    if (!a) { a = el.animate(frames, { duration: 1000, fill: "both", composite: composite || "replace", ...(pseudo && { pseudoElement: pseudo }) }); a.pause(); m.set(key, a); }
+    const ms = Math.round(Math.min(1, Math.max(0, x)) * 1000);
+    if (a.currentTime !== ms) a.currentTime = ms;
+  };
+  window.synthlab.unseek = (el, key) => { const a = el && SEEKS.get(el)?.get(key); if (a) { a.cancel(); SEEKS.get(el).delete(key); } };
   // a meter's level 0..1, however it is drawn (a test or a deck reads it)
   window.synthlab.meterLevel = (el) => (LV.has(el) ? LV.get(el).currentTime / 1000 : parseFloat(el?.style.getPropertyValue("--level")) / 100 || 0);
   function meter(pk) {
@@ -301,7 +327,7 @@
   const counting = new WeakMap(); // readout <b> -> {o, to}: a tween and the value it lands on
   function settle() {
     const g = G();
-    lit = null; written = -1;
+    relight();
     const stages = [...document.querySelectorAll(".signal-chain .stage span")];
     const texts = stages.map((s) => s.textContent);
     if (g && lastStages.length === texts.length) stages.forEach((s, i) => {
@@ -402,7 +428,8 @@
   document.addEventListener("toggle", (e) => {
     const g = G(), p = e.target;
     if (!g || e.newState !== "open" || !(p instanceof HTMLElement) || !p.matches(".pop[popover]:not(#tip)")) return;
-    g.fromTo(p, { scale: 0.96, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.18, ease: "power2.out", overwrite: "auto", clearProps: "scale,opacity,visibility" });
+    // autoAlpha sets visibility:hidden at zero, blurring the newly focused control.
+    if (!p.classList.contains("by-gsap")) g.fromTo(p, { scale: 0.96, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: "power2.out", overwrite: "auto", clearProps: "scale,opacity" });
   }, true);
   // a value that moved leaves an afterglow on what changed — a knob, a fader,
   // a slider, a step (style.css 39): --after 1 -> 0 on the control itself, the

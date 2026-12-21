@@ -136,7 +136,7 @@ def usage_split(usage) -> dict:
     def n(name: str) -> int:
         try:
             return max(0, int(getattr(usage, name, 0) or 0))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return 0
 
     audio = 0
@@ -145,7 +145,7 @@ def usage_split(usage) -> dict:
         if modality.endswith("AUDIO"):  # "AUDIO" or "MediaModality.AUDIO"
             try:
                 audio += max(0, int(getattr(detail, "token_count", 0) or 0))
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 pass
     tokens_in = n("prompt_token_count") + n("tool_use_prompt_token_count")
     return {

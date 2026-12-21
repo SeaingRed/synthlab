@@ -1141,20 +1141,22 @@ def test_no_selector_reads_an_ancestors_inline_style():
 
 
 def test_the_energy_is_published_once_and_drawn_by_its_consumers():
-    """motion.js writes the level and the kick on its consumers only — never
-    a style on <body> or #view (a write there repainted the full-screen
-    grain / restyled the page's container: ~14 points of the main thread
-    each while a loop played); the same numbers are `synthlab.energy()` /
-    `synthlab.kick()`; `data-alive` while it sounds, nothing under calm
-    motion; grid.js marks a running grid once (no per-frame attribute)."""
+    """motion.js lights its consumers only — never <body> or #view (a write
+    there repainted the full-screen grain / restyled the page's container:
+    ~14 points of the main thread each while a loop played) — and writes
+    no style a frame: paused opacity animations, the level's and the kick's
+    added on top (style.css, "THE LIGHT"); the same numbers are
+    `synthlab.energy()` / `synthlab.kick()`; `data-alive` while it sounds,
+    nothing under calm motion; grid.js marks a running grid once (no
+    per-frame attribute)."""
     js = (STATIC / "motion.js").read_text(encoding="utf-8")
     assert '"data-alive"' in js and "synthlab.energy" in js
     assert "synthlab ??= {}).kick" in js
-    assert "calm()) return" in js
-    lit = re.search(r'const LIT = "([^"]+)"', js).group(1)
+    assert "calm() ? 0 : smooth, k = calm() ? 0 : kick" in js
+    lit = js[js.index("const LIT = [") : js.index("const BASE =")]
     assert "#stage-light" in lit and "#view" not in lit and "body" not in lit
-    light = js[js.index("function light(") : js.index("let lastStages")]
-    assert "document.body" not in light
+    light = js[js.index("function light(") : js.index("function frame(")]
+    assert "document.body" not in light and "setProperty" not in light
     assert "#stage-light {" in CSS and not re.search(r"#view::after\s*\{", CSS)
     grid = (STATIC / "grid.js").read_text(encoding="utf-8")
     assert "if (!x.running) x.running" in grid and '"data-running", false' in grid
@@ -1168,12 +1170,13 @@ def test_the_energy_is_published_once_and_drawn_by_its_consumers():
     assert (
         "opacity:" in lit and "box-shadow" not in lit and "will-change: opacity" in lit
     )
-    # every consumer stands down under calm motion
-    reduced = CSS[
-        CSS.index("/* ---------- 10. Motion") : CSS.index("/* ---------- 11.")
-    ]
-    for consumer in (".module-glow", "#stage-light", ".btn-play"):
-        assert consumer in reduced or f'calm"] {consumer}' in CSS, consumer
+    # every consumer declares its own numbers on itself (an animation on its
+    # ::before / ::after reads the element's values); under calm motion
+    # motion.js holds both animations at 0, so each sits at its base
+    for consumer in ("#audio-led {", ".panel {", "#stage-light {", ".module-glow {"):
+        rule = CSS[CSS.index(consumer) :]
+        rule = rule[: rule.index("}")]
+        assert "--lit" in rule, consumer
     # the module's edge is its own element, never the module's ::after (a
     # level write on the module restyled the note grid's container)
     assert not re.search(r"\.transport\.module[^{,]*::after", CSS)

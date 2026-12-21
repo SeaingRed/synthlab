@@ -532,7 +532,7 @@ def ask(
 def _int(raw) -> int | None:
     try:
         v = int(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return v
 
@@ -540,7 +540,7 @@ def _int(raw) -> int | None:
 def _pitch(raw) -> int | None:
     try:
         m = midi(str(raw))
-    except (KeyError, ValueError, IndexError, TypeError):
+    except KeyError, ValueError, IndexError, TypeError:
         return None
     return m if 0 <= m <= 127 else None
 
@@ -576,7 +576,7 @@ def _ok_pitch(f: lc.Facts, m: int, step: int) -> bool:
 def _num(raw) -> float | None:
     try:
         v = None if raw is None else float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return v if v is not None and math.isfinite(v) else None
 

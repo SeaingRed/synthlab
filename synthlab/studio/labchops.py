@@ -491,7 +491,7 @@ def own_clip(data_dir, sid: str, chop: dict) -> str:
         meta = json.loads((d / f"{name}.meta.json").read_text(encoding="utf-8"))
         origin = meta["lab"]
         mine = origin["source"] == sid and origin["chop"] == chop["id"]
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+    except OSError, ValueError, KeyError, TypeError, RecursionError:
         return ""
     return name if mine else ""
 
@@ -508,7 +508,7 @@ def clip_renamed(data_dir, old: str, new: str) -> None:
     try:
         origin = json.loads((d / f"{new}.meta.json").read_text(encoding="utf-8"))["lab"]
         sid, cid = origin["source"], origin["chop"]
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+    except OSError, ValueError, KeyError, TypeError, RecursionError:
         return
     if not isinstance(sid, str) or not isinstance(cid, str):
         return

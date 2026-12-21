@@ -58,7 +58,7 @@ def _events(raw, kind: str = "notes") -> list[dict]:
     for e in data:
         try:
             what, t, v = e[key], float(e["t"]), float(e.get("vel", 1.0))
-        except (TypeError, KeyError, ValueError, AttributeError):
+        except TypeError, KeyError, ValueError, AttributeError:
             raise _bad() from None
         if kind == "drums":
             if not isinstance(what, str) or what not in DRUM_VOICES:
@@ -427,7 +427,7 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
         return svc.toast("That take is too large." if upload.too_large else "No take.")
     try:
         audio, sr = read_pcm16(upload.data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return svc.toast("Couldn't read that take as a 16-bit WAV.")
     if not limits.MIN_SR <= sr <= limits.MAX_SR or not len(audio):
         return svc.toast(f"Unsupported take ({sr} Hz).")
@@ -436,11 +436,22 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
     except ValueError:
         at_bar = 0
     base = f"take-{time.strftime('%Y%m%d-%H%M%S')}"
+    if form.get("pass_number"):
+        try:
+            number = int(str(form["pass_number"]))
+        except ValueError:
+            return svc.toast("Choose a valid recording pass.")
+        if not 1 <= number <= 32:
+            return svc.toast("Choose a pass from 1 to 32.")
+        base += f"-pass-{number:02d}"
     name, n = base, 1
     while (clip_dir(s.data_dir) / f"{clip_safe(name)}.wav").exists():
         n += 1
         name = f"{base}-{n}"
     kept = len(audio) / sr
+    if form.get("library_only") == "1":
+        save_clip(s.data_dir, name, audio, sr=sr, meta={"source": "take"})
+        return JSONResponse({"clip": clip_safe(name)})
     if len(s.song["sections"][si]["audio"]) >= limits.MAX_LANE_CLIPS:
         # refused before anything is written: no orphan clip in the store
         return svc.toast(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
@@ -612,7 +623,7 @@ def _transition_clip(data_dir, spec: dict) -> tuple[str, bool]:
     while (d / f"{name}.wav").exists():
         try:
             meta = json.loads((d / f"{name}.meta.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             meta = {}
         if meta.get("transition") == spec:
             return name, False

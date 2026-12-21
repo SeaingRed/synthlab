@@ -192,7 +192,7 @@ def read_notes(data_dir: Path, name: str, meta: dict | None = None) -> dict:
     try:
         if path.stat().st_size <= limits.MAX_TAKE_NOTES_BYTES:
             return clean_doc(json.loads(path.read_text(encoding="utf-8")))
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         pass
     if meta is None:
         meta = clips.read_meta(data_dir, name) or {}
@@ -230,7 +230,7 @@ def _take_meta(path: Path, stat: tuple) -> dict | None:
     if hit is None:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError, RecursionError):
+        except OSError, ValueError, RecursionError:
             raw = None
         meta = clips.clean_meta(raw) if isinstance(raw, dict) else {}
         hit = (meta if is_take(meta) else None,)
@@ -415,7 +415,7 @@ def sound_payload(data_dir: Path, sid) -> dict | None:
         return None
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return None
     return raw if isinstance(raw, dict) and raw.get("format") == 2 else None
 

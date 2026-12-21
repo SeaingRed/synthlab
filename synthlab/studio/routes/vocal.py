@@ -105,7 +105,7 @@ def _audio(data: bytes | None):
         return None
     try:
         audio, sr = read_pcm16(data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return None
     return (audio, sr) if limits.MIN_SR <= sr <= limits.MAX_SR and len(audio) else None
 

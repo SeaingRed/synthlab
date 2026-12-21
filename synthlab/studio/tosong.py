@@ -88,7 +88,7 @@ def onto_of(form) -> list[list[str]]:
         return []
     try:
         got = json.loads(raw)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         got = None
     ok = (
         isinstance(got, list)

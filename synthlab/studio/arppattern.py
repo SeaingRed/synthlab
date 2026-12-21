@@ -273,7 +273,7 @@ def from_keys(arp: dict) -> dict | None:
         return None
     try:
         swing = min(SWING_MAX, max(0.0, float(arp.get("swing", 0.0))))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         swing = 0.0
     swing = swing if math.isfinite(swing) else 0.0
     mode = arp.get("mode")
@@ -285,7 +285,7 @@ def from_keys(arp: dict) -> dict | None:
         if out.get("rate") == "grid":
             try:
                 out["rate"] = named_rate(float(arp.get("grid"))) or "grid"
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 pass
         return out | {"held": "pattern", "swing": swing}
     if mode not in MODES or arp.get("rate") not in RATES or arp["rate"] == "grid":
@@ -293,7 +293,7 @@ def from_keys(arp: dict) -> dict | None:
     try:
         gate = float(arp.get("gate", 0.5))
         octaves = int(arp.get("oct", 1))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if not math.isfinite(gate):
         return None

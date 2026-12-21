@@ -128,7 +128,7 @@ def panel_preset_load(request: Request, form: StrForm, svc: Svc) -> Response:
     s: StudioState = svc.state
     try:
         s.load_panel_preset(group, form.get("name", ""))
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return svc.toast("Preset not found.")
     s.save()
     return svc.full_page_with_preview(request)
@@ -174,3 +174,93 @@ def preset_audition(name: str, svc: Svc, mix: bool = False) -> Response:
     """A format-2 preset's ▶ renders the FILE's chain (`Sound.chain`)."""
     sound = sounds.find(svc, "preset", name)
     return svc.audition(sound, mix=mix) if sound else Response(status_code=404)
+
+
+@router.post("/fragment/dna")
+def sound_dna(request: Request, form: StrForm, svc: Svc) -> Response:
+    from dataclasses import replace
+    from random import Random
+
+    s = svc.state
+    try:
+        amount = int(form.get("madness", "0")) / 100
+        rng = Random(int(form.get("seed", "1")))
+    except ValueError:
+        return svc.toast("Enter a whole number for Madness and seed.")
+    if not 0 <= amount <= 1:
+        return svc.toast("Madness must be between 0 and 100.")
+    donor = s.patch
+    if form.get("donor"):
+        source, _, name = form["donor"].partition(":")
+        sound = sounds.find(svc, source, name) if source in sounds.SOURCES else None
+        if not sound:
+            return svc.toast("That donor is no longer available.")
+        donor = sound.patch
+    groups = {
+        "tone": ("cutoff", "drive", "resonance", "filter_env", "filter_decay"),
+        "shape": ("attack", "decay", "sustain", "release"),
+        "motion": ("mod_lfo_rate", "mod1_src", "mod1_dst", "mod1_amt"),
+        "body": ("sub_level", "noise_level"),
+        "pitch": ("osc1_octave", "osc1_detune", "osc2_octave", "osc2_detune", "glide"),
+    }
+    changes = {
+        k: getattr(donor, k)
+        for group, keys in groups.items()
+        if form.get(group) == "1"
+        for k in keys
+    }
+    if amount:
+        targets = {
+            "cutoff": 2 ** rng.uniform(6, 14),
+            "drive": rng.uniform(1, 3.5),
+            "resonance": rng.uniform(0.05, 0.88),
+            "filter_env": rng.uniform(0, 4500),
+            "filter_decay": rng.uniform(0.03, 0.7),
+            "attack": rng.uniform(0.002, 0.65),
+            "decay": rng.uniform(0.05, 1),
+            "sustain": rng.random(),
+            "release": rng.uniform(0.05, 2),
+            "mod_lfo_rate": 2 ** rng.uniform(-2, 4),
+            "mod1_amt": rng.uniform(-1, 1),
+            "sub_level": rng.uniform(0, 0.55),
+            "noise_level": rng.uniform(0, 0.22),
+            "osc1_detune": rng.uniform(-35, 35),
+            "osc2_detune": rng.uniform(-35, 35),
+            "glide": rng.uniform(0, 0.2),
+        }
+        for key in changes.keys() & targets.keys():
+            changes[key] += amount * (targets[key] - changes[key])
+        if "mod1_src" in changes and changes["mod1_src"] == "none":
+            changes.update(mod1_src="lfo", mod1_dst="cutoff")
+    after = replace(s.patch, **changes)
+    if after == s.patch:
+        return svc.toast("Choose a different donor, group or Madness value.")
+    s.push_history()
+    s.patch = after
+    s.ab_live = None
+    s.save()
+    return svc.full_page_with_preview(request)
+
+
+@router.get("/fragment/dock-index")
+def dock_index(request: Request, svc: Svc) -> Response:
+    """Compact discovery data only. The patch stays on the server until Use."""
+    from fastapi.responses import JSONResponse
+
+    from ..library import genre_bank
+    from ..recipes import GENRES
+
+    bank = genre_bank()
+    return JSONResponse(
+        {
+            "entries": [
+                [e["name"], e["family"], e["tags"][1], list(dict.fromkeys(e["tags"]))]
+                for e in bank.values()
+            ],
+            "genres": sorted(
+                (set(GENRES) - {"core"}) | {e["tags"][1] for e in bank.values()}
+            ),
+            "stars": sorted(sounds.favourites(svc.state.data_dir)),
+        },
+        headers={"Cache-Control": "no-store"},
+    )

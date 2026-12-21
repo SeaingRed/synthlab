@@ -49,7 +49,7 @@ def section_bars(bpm: float, bar_beats: float) -> int:
 def _level(x) -> float:
     try:
         v = float(x)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         raise sm.SongError("A level in the set is not a number.") from None
     if not np.isfinite(v):
         raise sm.SongError("A level in the set is not a number.")
@@ -77,7 +77,7 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
     try:
         raw, held = json.loads(log), json.loads(slots)
         total = int(total_bars)
-    except (TypeError, ValueError, RecursionError):
+    except TypeError, ValueError, RecursionError:
         raise sm.SongError("The set could not be read.") from None
     if not (isinstance(raw, list) and isinstance(held, dict)):
         raise sm.SongError("The set could not be read.")
@@ -113,7 +113,7 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
             raise sm.SongError(f"Slot {letter} plays a loop the set does not hold.")
         try:
             bar = round(float(e.get("bar")) * GRID) / GRID
-        except (TypeError, ValueError, OverflowError):
+        except TypeError, ValueError, OverflowError:
             raise sm.SongError("A change in the set has no bar.") from None
         if not 0 <= bar <= total:
             raise sm.SongError("A change in the set falls outside it.")

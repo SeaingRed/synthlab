@@ -73,7 +73,7 @@ def _posted_plan(raw) -> dict | None:
         return None
     try:
         got = json.loads(raw)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         return None
     return got if isinstance(got, dict) else None
 

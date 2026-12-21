@@ -241,7 +241,7 @@ def _number(v, lo: float, hi: float, default: float) -> float:
         return default
     try:
         f = float(v)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         return default
     return min(hi, max(lo, f)) if np.isfinite(f) else default
 

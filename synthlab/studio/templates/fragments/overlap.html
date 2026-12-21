@@ -1,0 +1,7 @@
+{% if rows %}
+<p>Similar levels in the same band can mask detail. Solo each pair, then try a small EQ cut on the supporting part. Keep it only if the mix sounds clearer.</p>
+<ul>{% for row in rows %}<li>{{ row }}</li>{% endfor %}</ul>
+{% else %}
+<p>No sustained overlap found in the sampled windows.</p>
+{% endif %}
+<small>Pre-master stems · up to 200 windows · within 6 dB for at least 15% of windows. Overlap can be intentional.</small>

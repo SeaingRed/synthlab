@@ -1,5 +1,5 @@
 <section id="drum-bank" class="drum-bank module" data-module="drums.bank" aria-label="The beat"
-         >
+         ><i class="module-glow" aria-hidden="true"></i>
   <div class="pattern-tools" role="toolbar" aria-label="Drum pattern tools">
     <div class="pt-group" role="group" aria-label="move the beat">
       <button type="button" class="btn btn-s btn-icon pt" hx-post="/fragment/pattern/drums/shift_left" hx-target="#drum-bank" hx-swap="outerMorph"
@@ -3125,11 +3125,16 @@
       <label>seed <input class="field field-s" type="number" name="seed" min="0" max="999999" value="1"></label>
       <button type="submit" class="btn btn-s" data-cmd="Randomise the beat">Randomise</button>
       <button data-cmd="Mutate the beat" type="button" class="btn btn-s" hx-post="/fragment/drums/mutate" hx-target="#drum-bank" hx-swap="outerHTML">Mutate</button>
+      <button data-cmd="Breed beat variations" type="button" class="btn btn-s" hx-post="/fragment/drums/breed" hx-target="#beat-breed-list" hx-swap="innerHTML" popovertarget="beat-breed-pop" title="generate 6 variations of this beat to pick from">Breed…</button>
       <button data-cmd="Clear the beat" type="button" class="btn btn-s btn-danger bank-clear" hx-post="/fragment/drums/clear" hx-target="#drum-bank" hx-swap="outerHTML">Clear</button>
+      <div popover id="beat-breed-pop" class="pop menu" aria-label="Bred beat variations"><div id="beat-breed-list"></div></div>
     </form>
     
     <form class="bank-kit" aria-label="Kit" hx-post="/fragment/drums/kit" hx-target="body" hx-swap="innerMorph">
-      <label>genre kit <select class="field field-s" name="kit">
+      <label>genre kit <select class="field field-s" name="kit"
+              hx-post="/fragment/drums/kit" hx-trigger="change" hx-vals='{"keep": "pattern"}'
+              hx-target="body" hx-swap="innerMorph" hx-sync="this:queue last"
+              data-cmd="Pick a genre kit (under the beat)" title="the kit under the beat at once: every drum's settings and level; the beat stays (Load kit brings its beat too)">
         <option value="Melodic Techno" >Melodic Techno</option><option value="Garage Rim" >Garage Rim</option><option value="Filter House" >Filter House</option><option value="Two-Step" >Two-Step</option><option value="Trance" >Trance</option><option value="Just Ice" >Just Ice</option><option value="Nine Inch Wails" >Nine Inch Wails</option><option value="Psych Haze" >Psych Haze</option><option value="Sixties Studio" >Sixties Studio</option><option value="Hip-Hop 808" >Hip-Hop 808</option><option value="Drum and Bass" >Drum and Bass</option><option value="Dubstep" >Dubstep</option><option value="Synthwave" >Synthwave</option><option value="Future Bass" >Future Bass</option><option value="Lo-Fi" >Lo-Fi</option><option value="Cinematic" >Cinematic</option><option value="Chiptune" >Chiptune</option><option value="Hardstyle" >Hardstyle</option><option value="Phonk" >Phonk</option>
       </select></label>
       <button type="submit" class="btn btn-s" data-cmd="Load the genre kit" title="load the kit's pattern, swing, velocities and voice shaping">Load kit</button>

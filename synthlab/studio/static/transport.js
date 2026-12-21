@@ -143,12 +143,16 @@
       put(box, ".np-next", e && w ? `next: ${val(w.label)} · ${left(w, t)}` : "");
       const also = [...on.values()].filter((x) => x !== e).map((x) => `${x.kind} · ${val(x.label)}`).join(", ");
       put(box, ".np-also", also && `+ ${also}`);
-      // each on the element that reads it, rounded, written when it moves:
-      // all three on .np each frame restyled its dozen children 60x a second
-      prop(box.querySelector(".np-bar > i"), "--np-at", Math.min(1, Math.max(0, p?.frac || 0)).toFixed(2)); // a scale: a width laid the page out every frame
+      // the bar and the beat's pulse are paused animations moved from the
+      // clock (motion.js `synthlab.seek`): a style written a frame cost the
+      // page a restyle and a re-layerize each time (frontend.md, "The energy")
+      S.seek?.(box.querySelector(".np-bar > i"), "at", [{ scale: "0 1" }, { scale: "1 1" }], p?.frac || 0);
       const ring = state === "count-in" ? 1 - ahead / Math.max(ahead, e.lead || ahead) : w ? q(w, t) : 0;
-      prop(box.querySelector(".np-led"), "--q", ring.toFixed(2));
-      prop(box, "--np-pulse", p?.beat != null && !calm() ? (Math.round(Math.max(0, 1 - p.beat * 3) * 20) / 20).toFixed(2) : "0"); // the LED and .np::after
+      prop(box.querySelector(".np-led"), "--q", ring.toFixed(2)); // (a count-in or a queue only: a few seconds)
+      const pulse = p?.beat != null && !calm() ? Math.max(0, 1 - p.beat * 3) : 0;
+      S.seek?.(box.querySelector(".np-led"), "pulse", [{ opacity: 0 }, { opacity: 1 }], pulse, "::after");
+      if (state === "playing") S.seek?.(box, "pulse", [{ opacity: 0.3 }, { opacity: "calc(0.3 + 0.7 * var(--a-halo))" }], pulse, "::after");
+      else S.unseek?.(box, "pulse"); // (the halo's own CSS again: its fade out)
       // written only when they move: an attribute set to the same value each
       // frame still restyles its element
       const set = (id, k, v) => { const el = $(id); if (el && el[k] !== v) el[k] = v; };

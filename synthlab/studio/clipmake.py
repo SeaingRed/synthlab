@@ -150,7 +150,7 @@ def _number(v, lo: float, hi: float, default):
         return default
     try:
         x = float(v)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     if not math.isfinite(x):
         return default
@@ -165,7 +165,7 @@ def _slices(v, notes: list[str]) -> int:
     if not isinstance(v, bool):
         try:
             x = float(v)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             x = math.nan
         if math.isfinite(x) and int(x) == x and int(x) in CHOP_SLICES:
             return int(x)
@@ -863,7 +863,7 @@ def seed_of(ref: str, seed) -> int:
     first preview is repeatable)."""
     try:
         return int(seed) % limits.SEED_MODULO
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return zlib.crc32(ref.encode("utf-8")) % limits.SEED_MODULO
 
 

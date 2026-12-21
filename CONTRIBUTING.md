@@ -33,7 +33,8 @@ judge sound and feel.
 ```bash
 uv sync --all-extras              # install (studio + playback extras, dev group;
                                    # also the `stems` extra: onnxruntime, for the
-                                   # Sample Lab's Separate — its 316 MB model (258 MB for the 6-stem one) is NOT
+                                   # Sample Lab's Separate — none for Python 3.15
+                                   # yet, so nothing for now (see below); its 316 MB model (258 MB for the 6-stem one) is NOT
                                    # installed here: it downloads on the first Separate
                                    # into %LOCALAPPDATA%\synthlab\models, or
                                    # SYNTHLAB_MODEL_DIR; never into the repo)
@@ -132,8 +133,8 @@ portable between ARM and x86: check before trusting it.
 python -c "import platform; print(platform.machine())"   # ARM64 or AMD64
 grep home .venv/pyvenv.cfg                               # interpreter path; ARM's is ...-arm64
 uv python list --only-installed                          # which arch each interpreter is
-uv venv --python cpython-3.13-windows-aarch64-none && uv sync --all-extras   # recreate on ARM
-uv venv --python cpython-3.14-windows-x86_64-none && uv sync --all-extras    # recreate on x86
+uv venv --python cpython-3.15-windows-aarch64-none && uv sync --all-extras   # recreate on ARM
+uv venv --python cpython-3.15-windows-x86_64-none && uv sync --all-extras    # recreate on x86
 ```
 
 Always pin the arch in `--python`: a bare version picks whatever uv finds
@@ -142,8 +143,14 @@ environment variable beats both `.venv` and `requires-python`: one left
 at another project's version (3.12) makes every `uv run` / `uv sync` here
 fail with "incompatible with the project's Python requirement". Unset
 it; `studio.ps1` ignores it for its launch. `requires-python =
-">=3.13,<3.15"` is capped because a bare `uv sync` picks the newest Python
-found, and onnxruntime and SciPy have no 3.15 wheels yet.
+">=3.15,<3.16"`: one Python everywhere (both arches have native 3.15
+builds; an older uv knows only a 3.15 release candidate for ARM — `uv self
+update` first), capped because a bare `uv sync` picks the newest Python
+found and a 3.16 has no wheels yet. **ONNX Runtime has no 3.15 wheel yet**
+(1.32: cp311-cp314), so the `stems` extra carries a `python_version <
+"3.15"` marker and installs nothing: the Sample Lab's Separate says
+ONNX Runtime is missing until a cp315 wheel ships (then drop the marker
+and re-lock).
 
 numpy must be the native wheel on both (SIMD: `X86_V3`/AVX2 on Intel,
 ASIMD/NEON on ARM); `np.__config__.show()` reports which was built in.

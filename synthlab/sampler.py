@@ -298,7 +298,7 @@ def from_wav_bytes(data: bytes) -> np.ndarray | None:
             if n > int(MAX_SAMPLE_SECONDS * SR):
                 return None
             raw = w.readframes(n)
-    except (OSError, wave.Error, EOFError, ValueError):
+    except OSError, wave.Error, EOFError, ValueError:
         return None
     if len(raw) != n * 4:
         return None
@@ -448,7 +448,7 @@ def parse_zones(text) -> list[Zone]:
                 min(1.0, max(0.0, _zone_num(raw))) if raw else None
                 for raw in bits[9:13]
             ]
-        except (ValueError, OverflowError):
+        except ValueError, OverflowError:
             continue
         for a in (0, 2):  # a span / a loop: both ends, forwards, or neither
             if fr[a] is None or fr[a + 1] is None or fr[a + 1] - fr[a] < 1e-4:
@@ -497,7 +497,7 @@ def velocity_step(velocity) -> int:
     rounded half up, as the live voice's Math.round rounds it."""
     try:
         v = float(np.asarray(velocity, dtype=np.float64).ravel()[0])
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         v = 1.0
     v = v if math.isfinite(v) else 1.0
     return min(127, max(0, math.floor(v * 127 + 0.5)))
@@ -911,7 +911,7 @@ def _first(v, default: float) -> float:
     """A per-note value: the first sample of an automation array."""
     try:
         f = float(np.asarray(v, dtype=np.float64).ravel()[0])
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         return default
     return f if math.isfinite(f) else default
 

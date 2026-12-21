@@ -143,7 +143,7 @@ class AgentService:
             return
         try:
             raw = json.loads(self.log_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return
         data = schema.conform(raw, schema.nodes().AGENT_LOG)
         self.tokens_used = data["tokens_used"]

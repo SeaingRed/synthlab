@@ -232,7 +232,8 @@ VARIATIONS: tuple[Variation, ...] = (
             "orbitals",
             "Orbitals",
             "both",
-            "Concentric harmonic rings with orbiting nodes driven by bass, mids and highs.",
+            "Concentric harmonic rings with orbiting nodes driven by bass, mids "
+            "and highs.",
         ),
     ),
 )

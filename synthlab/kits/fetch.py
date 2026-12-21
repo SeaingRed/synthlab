@@ -234,7 +234,7 @@ def _retry_after(err: urllib.error.HTTPError) -> float | None:
         return float(raw)
     try:
         when = email.utils.parsedate_to_datetime(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return max(0.0, when.timestamp() - time.time())
 

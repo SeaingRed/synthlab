@@ -99,7 +99,7 @@ def take_free(
         return svc.toast("That take is too large." if upload.too_large else "No take.")
     try:
         audio, sr = read_pcm16(upload.data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return svc.toast("Couldn't read that take as a 16-bit WAV.")
     if not limits.MIN_SR <= sr <= limits.MAX_SR or not len(audio):
         return svc.toast(f"Unsupported take ({sr} Hz).")

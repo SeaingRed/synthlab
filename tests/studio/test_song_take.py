@@ -361,3 +361,24 @@ def test_the_take_menu_has_a_bar_field_and_remove(client):
     # the chip drags (songdrag.js) and says how
     chip = html[html.index('class="take-chip"') :].split(">")[0]
     assert 'draggable="true"' in chip and 'data-clip="loop"' in chip
+
+
+def test_separate_passes(client):
+    from synthlab.studio.clips import load_clip
+
+    data = {
+        "section_id": "s2",
+        "track_id": "ta",
+        "pass_number": "1",
+        "library_only": "1",
+    }
+    result = _take(client, data, _wav([0.1] * 4410))
+    assert result.status_code == 200
+    name = result.json()["clip"]
+    assert "pass-01" in name
+    assert not _takes(client, "s2")
+    assert len(load_clip(client.app.state.studio.data_dir, name)[0]) == 4410
+    data.pop("library_only")
+    data["pass_number"] = "2"
+    assert _take(client, data, _wav([0.3] * 4410)).status_code == 200
+    assert "pass-02" in _takes(client, "s2")[0]["clip"]

@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: 24
       # pin the arch: a bare version can pick an emulated x86 interpreter
-      - run: uv venv --python cpython-3.13-windows-aarch64-none
+      - run: uv venv --python cpython-3.15-windows-aarch64-none
       - run: uv sync --all-extras
       - run: uv run python -c "import platform, synthlab_dsp; print(platform.machine(), synthlab_dsp.build_info())"
       - name: native kernels vs their NumPy twins

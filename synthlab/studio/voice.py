@@ -188,7 +188,7 @@ def _number(v, lo: float, hi: float, default: float) -> float:
         return default
     try:
         f = float(v)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         return default
     return min(hi, max(lo, f)) if math.isfinite(f) else default
 
@@ -249,7 +249,7 @@ def read_lab(data_dir: Path) -> dict:
     voice_lab.json, cleaned; a missing or unreadable file is the defaults."""
     try:
         raw = json.loads(lab_path(data_dir).read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         raw = {}
     raw = raw if isinstance(raw, dict) else {}
     last, booth_last = raw.get("last"), raw.get("booth_last")
@@ -295,7 +295,7 @@ def pitch_classes(root: str, scale_name: str) -> list[int]:
     """The session key's pitch classes (0 = C), for a snapped follow."""
     try:
         base = midi(root)
-    except (ValueError, KeyError, TypeError):
+    except ValueError, KeyError, TypeError:
         base = 0
     return sorted({(base + i) % 12 for i in SCALES.get(scale_name, range(12))})
 

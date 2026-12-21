@@ -112,7 +112,7 @@ Two themes: a dark "night" theme and a brushed-aluminium "day" theme.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.13 or 3.14.
+You need [uv](https://docs.astral.sh/uv/) (0.14 or newer) and Python 3.15.
 
 ```bash
 git clone https://github.com/SeaingRed/synthlab.git
@@ -201,7 +201,7 @@ out = ladder(tone, sweep, resonance=0.6)            # the filter follows that
 | `audio` | WAV read / write, playback, mix analysis |
 | `analysis` | Audio features, tempo and key detection, bass checks |
 | `explore` | Evolutionary patch breeding and a 2D map of the sound space |
-| `stems` | Stem separation (ONNX Runtime) |
+| `stems` | Stem separation (ONNX Runtime: none for Python 3.15 yet, so it installs nothing for now) |
 
 `examples/` has four short scripts (a first note, designing a sound, a
 live keyboard jam, breeding a bass), and `uv run python demo_track.py`

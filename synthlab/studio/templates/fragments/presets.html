@@ -18,7 +18,7 @@
     {% set route = KIND_ROUTE[p.kind] if p.kind else route %}
     {% set pop_id = "sc-pop-" ~ (title | lower | replace(" ", "-") | replace("·", "")) ~ "-" ~ loop.index %}
     <li>
-      <article class="sound-card factory" data-ctx="{{ p.name }}" data-ctx-pop="{{ pop_id }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
+      <article class="sound-card factory" data-source="{{ source }}" data-ctx="{{ p.name }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
                 data-tags="{{ ((p.tags | list) + ([family] if family and family not in p.tags else [])) | join(' ') }}"
                 data-audition-url="/{{ route }}/{{ p.name | urlencode }}/audition.wav">
         <button type="button" class="load" data-menu="Load into the layer you are editing" title="load “{{ p.name }}” into the layer you are editing" hx-post="/fragment/{{ route }}/load"
@@ -63,7 +63,7 @@
     {% for p in presets %}
     {% set pop_id = "sc-pop-yours-" ~ loop.index %}
     <li>
-      <article class="sound-card {{ 'starred' if p.starred }}{{ ' just-saved' if just_saved and p.name == just_saved }}" data-ctx="{{ p.name }}" data-ctx-pop="{{ pop_id }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
+      <article data-source="preset" class="sound-card {{ 'starred' if p.starred }}{{ ' just-saved' if just_saved and p.name == just_saved }}" data-ctx="{{ p.name }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
                 data-tags="{{ p.tags | join(' ') }}"
                 data-audition-url="/preset/{{ p.name | urlencode }}/audition.wav">
         <button type="button" class="load" data-menu="Load into the layer you are editing" title="load “{{ p.name }}” into the layer you are editing" hx-post="/fragment/preset/load"
@@ -123,5 +123,7 @@
   {% for family, members in library | default([]) %}
   {{ shelf(family, members, "library", "library", family) }}
   {% endfor %}
+  <div id="dock-expansion-status" role="status"></div>
+  <button type="button" class="btn btn-s" id="dock-next" hidden>More sounds</button>
   <a class="dock-more" {{ view_link("/view/library") }}>The Library page: compare and filter →</a>
 </div>

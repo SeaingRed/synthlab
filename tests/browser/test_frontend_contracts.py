@@ -111,7 +111,7 @@ def test_a_confirm_asks_in_the_page_and_the_song_plays_on(studio, server):
         pop["y"] >= btn["y"] + btn["height"] - 2
         or pop["y"] + pop["height"] <= btn["y"] + 2
     ), (pop, btn)
-    assert page.evaluate(
+    page.wait_for_function(
         "() => document.activeElement?.closest('#confirm-pop .btn-primary') !== null"
     )
     # past song.js's 1.5 s of scheduled audio, the page's scripts still run it
@@ -156,6 +156,7 @@ def test_a_confirm_asks_in_the_page_and_the_song_plays_on(studio, server):
     assert page.evaluate(
         f"() => document.getElementById('secmenu-{last}').matches(':popover-open')"
     )
+    page.locator("#confirm-pop .btn-primary").hover(trial=True)
     with page.expect_response(f"**/song/section/{last}/delete"):
         page.keyboard.press("Enter")
     studio.settle()

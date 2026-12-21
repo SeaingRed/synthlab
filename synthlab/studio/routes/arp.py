@@ -164,7 +164,7 @@ def arp_step(request: Request, form: StrForm, svc: Svc) -> Response:
         try:
             key = ap.key_of(a.root, a.scale_name)
             by = ap.degree(midi(form["to"]), key) - ap.degree(midi(form["from"]), key)
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             return Response(status_code=422)
         field, value = "tr", int(pat["steps"][i]["tr"]) + by
     else:

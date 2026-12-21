@@ -63,7 +63,7 @@ def value(v) -> list | None:
         return None
     try:
         s, e, share = (float(x) for x in v)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if not all(math.isfinite(x) for x in (s, e, share)) or share <= 0:
         return None

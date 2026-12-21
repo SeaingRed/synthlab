@@ -75,7 +75,7 @@ def parse(text: str) -> dict:
         )
     try:
         raw = json.loads(text)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         return empty
     if not isinstance(raw, dict):
         return empty
@@ -241,7 +241,7 @@ def _macro_targets(name: str, pts: list[list], macros) -> list[tuple[str, list]]
     ("FX <unit> <param>", []): no loop curve can carry it."""
     try:
         m = macros[int(name.split(":", 1)[1])]
-    except (ValueError, IndexError, TypeError):
+    except ValueError, IndexError, TypeError:
         return []
     out = []
     for t in m.get("targets") or []:

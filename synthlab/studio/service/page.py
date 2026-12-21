@@ -361,6 +361,28 @@ class Page:
             ctx["sound_menu"] = sounds.menu(s, ctx.get("presets"))
         if "library" in need:
             ctx["library"] = library_by_family()
+            if view == "library":
+                from ..library import genre_bank
+
+                bank = genre_bank().values()
+                ctx["packs"] = sorted({e["tags"][1] for e in bank})
+                pack = request.query_params.get("pack", "")
+                if pack in ctx["packs"]:
+                    ctx["pack"] = pack
+                    ctx["library"] = [
+                        (
+                            fam,
+                            sorted(
+                                (
+                                    e
+                                    for e in bank
+                                    if e["family"] == fam and e["tags"][1] == pack
+                                ),
+                                key=lambda e: e["centroid"],
+                            ),
+                        )
+                        for fam, _ in ctx["library"]
+                    ]
             # the genre recipes' shelf; the core recipes are on the Core
             # shelf (`core_cards`: by category, with what it lists besides)
             ctx["recipes"] = [c for c in recipe_cards() if "core" not in c["tags"]]

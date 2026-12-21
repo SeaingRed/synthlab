@@ -20,7 +20,7 @@ VOWELS = "aeiou"
 def _f(value, default: float = 0.0) -> float:
     try:
         return float(value)
-    except (TypeError, ValueError):  # automation arrays never reach here, but
+    except TypeError, ValueError:  # automation arrays never reach here, but
         return default  # a summary must not be what breaks the page
 
 

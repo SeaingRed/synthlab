@@ -68,7 +68,7 @@ def test_pick_a_sound_per_lane_switch_layers_the_keys_play_it_and_undo(studio, s
     # --- by mouse: lane 1's ▾, a search, a layered sound -> it asks ---------
     page.click("#lh1-sound")
     page.wait_for_selector("#sound-pick:popover-open")
-    assert page.evaluate("() => document.activeElement.id") == "spk-q"
+    page.wait_for_function("() => document.activeElement.id === 'spk-q'")
     page.fill("#spk-q", "acid")
     shown = page.locator("#spk-list .spk-item:not([hidden])").all_inner_texts()
     assert "Acid bass" in shown and "Starlight stack" not in shown
@@ -89,6 +89,7 @@ def test_pick_a_sound_per_lane_switch_layers_the_keys_play_it_and_undo(studio, s
     page.locator(".view-head h1").click()
     page.keyboard.press("Alt+KeyS")
     page.wait_for_selector("#sound-pick:popover-open")
+    page.wait_for_function("() => document.activeElement.id === 'spk-q'")
     page.keyboard.type("starlight")
     page.keyboard.press("Enter")
     page.wait_for_selector("#spk-choice:not([hidden])")

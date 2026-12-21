@@ -438,7 +438,7 @@ def _number(raw, what: str) -> float:
         raise ToolError(f"{what}: expected a number, got {raw!r}"[:120])
     try:
         v = float(raw)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         raise ToolError(f"{what}: expected a number, got {raw!r}"[:120]) from None
     if not math.isfinite(v):
         raise ToolError(f"{what}: {raw!r} is not a finite number")

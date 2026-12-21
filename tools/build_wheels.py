@@ -8,8 +8,9 @@ Rust needs a toolchain.
 Every machine installs the committed wheel for its arch (`[tool.uv.sources]`
 in pyproject.toml): win_amd64 on x86-64, win_arm64 on Windows on ARM.
 The ARM64 one is cross-compiled here (rustup target
-aarch64-pc-windows-msvc + the VS "MSVC ARM64 build tools"); abi3-py313, so
-one wheel serves 3.13 and 3.14.
+aarch64-pc-windows-msvc + the VS "MSVC ARM64 build tools"); abi3-py313 (the
+stable ABI from 3.13 on), so one wheel serves every Python since, 3.15
+included.
 
 Each build is stamped with a hash of the Rust sources (`source_hash`,
 line endings normalised so a CRLF checkout hashes the same), recorded in

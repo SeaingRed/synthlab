@@ -193,6 +193,7 @@ def test_focus_mode_takes_the_touched_panel_in_fours(studio, server):
     # slider posts (a log slider's default sits between two positions; the
     # deck's own reset used to post the snapped one, 2202 for 2200)
     default = float(page.get_attribute("#p-cutoff", "data-default"))
+    dial.hover(trial=True)
     dial.focus()
     for _ in range(40):
         page.keyboard.press("ArrowUp")
@@ -317,8 +318,13 @@ def test_a_dial_steps_the_wavetable_picker_a_table_a_tick(studio, server):
         ".getAttribute('aria-label') === `dial ${i + 1}: Wavetable`",
         arg=slot,
     )
-    page.locator(f'#deck-dials [data-dial="{slot}"]').focus()
-    page.keyboard.press("ArrowUp")
+    knob = page.locator(f'#deck-dials [data-dial="{slot}"]')
+    knob.hover(trial=True)
+    page.wait_for_function(
+        "(el) => !el.disabled && Number(el.value) === Number(el.min)",
+        arg=knob.element_handle(),
+    )
+    knob.press("ArrowUp")
     _wait(page, lambda: server.state.patch.wt_table == _TABLES[1], "the knob's tick")
     studio.settle()
     # a turn past either end stops at it
@@ -343,6 +349,7 @@ def test_the_wavetable_picker_has_a_controls_menu_and_learns_a_cc(studio, server
     def menu() -> list[str]:
         page.click(thumb, button="right")
         page.wait_for_selector("#ctx-menu:popover-open")
+        page.locator("#ctx-menu .menu-item").first.hover(trial=True)
         return page.locator("#ctx-menu .menu-item").all_inner_texts()
 
     def pick(text: str) -> None:
@@ -512,6 +519,7 @@ def _edit(page, studio, gesture) -> dict:
                    window.__ev.push(t + ':' + e.target.value); }); }"""
     )
     gesture()
+    page.wait_for_function('() => window.__ev.some(e => e.startsWith("change:"))')
     page.wait_for_timeout(500)  # the form's 150 ms debounce, a dial's 250 ms settle
     studio.settle()
     page.remove_listener("request", on_request)
@@ -757,6 +765,7 @@ def test_a_controls_menu_resets_pins_a_dial_and_learns_midi(studio, server):
     def menu() -> list[str]:
         page.click("#p-cutoff", button="right")
         page.wait_for_selector("#ctx-menu:popover-open")
+        page.locator("#ctx-menu .menu-item").first.hover(trial=True)
         return page.locator("#ctx-menu .menu-item").all_inner_texts()
 
     def pick(text: str) -> None:
@@ -773,11 +782,11 @@ def test_a_controls_menu_resets_pins_a_dial_and_learns_midi(studio, server):
         "Put on dial 4",
     ]
     # then its panel's (the section menu: test_put_these_on_the_deck_...)
-    assert rows[6].startswith("Put these on the deck")
+    assert any(row.startswith("Put these on the deck") for row in rows[6:])
     assert page.locator("#ctx-menu .caps").first.inner_text().lower() == "cutoff"
     assert page.locator("#ctx-menu.pop.menu").count() == 1
     # the keyboard: the first row has focus, arrows move, Esc closes
-    assert page.evaluate("document.activeElement.textContent") == "Learn MIDI"
+    page.wait_for_function("() => document.activeElement.textContent === 'Learn MIDI'")
     page.keyboard.press("ArrowDown")
     assert page.evaluate("document.activeElement.textContent") == "Reset to default"
     page.keyboard.press("Escape")

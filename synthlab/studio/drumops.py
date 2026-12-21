@@ -169,7 +169,7 @@ def loop_fields(lane: dict) -> dict:
 def _number(raw) -> float | None:
     try:
         x = float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return x if x == x and abs(x) != float("inf") else None
 
@@ -188,7 +188,7 @@ def hits_from_form(form: Mapping[str, str], drums, prev: Mapping | None = None) 
     if isinstance(raw, str) and len(raw) <= MAX_HITS_JSON:
         try:
             parsed = json.loads(raw)
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             parsed = None
         if isinstance(parsed, dict):
             table = {
@@ -231,7 +231,7 @@ def row_swing_from_form(
     if isinstance(raw, str) and len(raw) <= 4096:
         try:
             parsed = json.loads(raw)
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             parsed = None
         if isinstance(parsed, dict):
             out = parsed
@@ -262,7 +262,7 @@ def levels_from_form(form: Mapping[str, str]) -> dict[str, float]:
     if isinstance(raw, str) and len(raw) <= 4096:
         try:
             parsed = json.loads(raw)
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             parsed = None
         if isinstance(parsed, dict):
             out = parsed

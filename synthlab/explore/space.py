@@ -201,7 +201,7 @@ class SpaceStore:
         if extra is not None:
             try:
                 place = np.array(Features(**extra["features"]).vector())
-            except (TypeError, KeyError):
+            except TypeError, KeyError:
                 place = None
         if len(rows) < 2:
             coords = np.zeros((len(rows), 2))

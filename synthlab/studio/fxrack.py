@@ -2593,7 +2593,7 @@ def clean_chain(units) -> list[dict]:
         for name, (lo, hi, default) in spec["params"].items():
             try:
                 v = float(raw.get(name, default))
-            except (TypeError, ValueError, OverflowError):  # a 400-digit JSON int
+            except TypeError, ValueError, OverflowError:  # a 400-digit JSON int
                 v = default
             params[name] = min(hi, max(lo, v))
             if name in spec.get("choices", ()) or name in spec.get(
@@ -2689,7 +2689,7 @@ def _rack_index(chain: list, raw) -> int:
 def _rack_number(raw, what: str) -> float:
     try:
         v = float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         v = math.nan
     if not math.isfinite(v):
         raise RackError(f"{what.capitalize()} must be a number.")
@@ -3168,7 +3168,7 @@ def tune_key(p: dict, arr: Arrangement) -> tuple[int, list[int]]:
     k = int(p["key"])
     try:
         key = (midi(arr.root) if k == 0 else k - 1) % 12
-    except (ValueError, KeyError, TypeError):
+    except ValueError, KeyError, TypeError:
         key = 0
     name = TUNE_SCALES[int(p["scale"])]
     if name == "song scale":

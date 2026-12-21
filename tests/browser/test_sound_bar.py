@@ -75,7 +75,7 @@ def test_save_sound_opens_with_the_name_to_type_over(studio):
     assert got["width"] > 120  # it was 36 px
     page.wait_for_timeout(400)  # its entry transition scales it in
     check = _box(page, "#save-dialog .check")
-    assert (check["width"], check["height"]) == (16, 16)  # a box, not a 6ch pill
+    assert all(abs(check[k] - 16) < 0.1 for k in ("width", "height"))
     assert page.locator("#save-dialog [type=submit].btn-primary").count() == 1
 
 

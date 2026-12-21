@@ -1609,9 +1609,9 @@ under the top dock and nothing on it scrolls the page:
   the bus (`.master-leads`: a row is 18 units, a muted track's lead is an
   unplugged one, and a track whose FX hold a `pump` / `sidechain` gets a
   red lead from the drums' input), and one `.meter-v`. **The meter is the
-  output's, not a track's**: it reads `--live`, which motion.js already
-  writes ~15 times a second on every `.panel` (the strip is one), handed
-  down as `--out` (an unregistered property inherits; `--live` does not).
+  output's, not a track's**: motion.js moves it with the light — the level
+  it already measures, through the meters' paused animation
+  (`.master-meter`).
   No script, no new analysis. **There is no live level per track to
   meter**: the player schedules whole mixed passes (`/song/plan.json`),
   so a per-track meter would need a render per track; the strip shows

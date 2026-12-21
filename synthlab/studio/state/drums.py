@@ -286,7 +286,7 @@ class DrumBank:
         path = self.drum_lib_dir() / f"{safe_name(name)}.json"
         try:
             loaded = _read_json(path)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
         if not isinstance(loaded, dict):
             return None

@@ -237,6 +237,7 @@ def test_drum_steps_by_mouse_every_field_a_drag_paints_and_the_wheel(studio, ser
     page.mouse.wheel(0, 120)
     page.wait_for_timeout(400)
     assert "hat.10" not in beat.hits
+    page.locator(beat.cell("hat", 10)).hover()
     page.focus(beat.cell("hat", 10))
     for mod in ("Control", "Shift"):
         page.keyboard.down(mod)
@@ -244,13 +245,14 @@ def test_drum_steps_by_mouse_every_field_a_drag_paints_and_the_wheel(studio, ser
         page.keyboard.up(mod)
     page.wait_for_timeout(400)
     assert "hat.10" not in beat.hits
+    scroll = page.evaluate("() => [scrollX,scrollY]")
     # focused: a notch a click, the lane's field
     page.mouse.wheel(0, 120)
     page.mouse.wheel(0, 120)
     _wait(page, lambda: beat.hits.get("hat.10") == {"p": 0.9}, "the wheel")
     page.mouse.wheel(0, -120)
     _wait(page, lambda: beat.hits.get("hat.10") == {"p": 0.95}, "the wheel back")
-    assert _no_scroll(page) and _inside(page, g)
+    assert page.evaluate("() => [scrollX,scrollY]") == scroll and _inside(page, g)
     # the row's own swing: a knob in its head at this width (tweak.js's drag)
     knob = f"{g} .drumrow[data-voice='hat'] [data-row='swing']"
     assert page.locator(knob).is_visible()
@@ -407,6 +409,7 @@ def test_drum_steps_by_keyboard_only_a_bar_its_hits_a_variation_a_fill_undo(
     _keys(page, *["ArrowRight"] * 4)
     page.keyboard.press("ContextMenu")
     page.wait_for_selector("#hitmenu-drum-grid:popover-open")
+    page.locator("#hitmenu-drum-grid [data-hit-set='r=2']").hover(trial=True)
     assert ("hat", 14) in cells()  # the Menu key did not erase it
     assert (
         page.inner_text("#hitmenu-drum-grid .hit-menu-title").lower() == "hat · step 15"
@@ -436,6 +439,7 @@ def test_drum_steps_by_keyboard_only_a_bar_its_hits_a_variation_a_fill_undo(
     page.keyboard.press("Control+z")
     _wait(page, lambda: sorted(cells()) == before, "the undo")
     assert st.beat_var == "B"
+    studio.settle()
     page.keyboard.press("Alt+1")
     _wait(page, lambda: st.beat_var == "A", "variation A")
     studio.settle()

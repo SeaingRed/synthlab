@@ -3,7 +3,7 @@ name = "synthlab"
 version = "0.1.0a1"
 description = "A hackable synthesizer and music studio: a NumPy + Rust synthesis engine with a browser-based workstation"
 readme = "README.md"
-requires-python = ">=3.13,<3.15"
+requires-python = ">=3.15,<3.16"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
@@ -47,12 +47,14 @@ agent = [
 ]
 # Stem separation in the Sample Lab (synthlab/stems.py): HT-Demucs as an ONNX
 # graph on ONNX Runtime's CPU provider. Not PyTorch: its Windows-on-ARM wheels
-# stop at cp312 and this project needs >= 3.13. onnxruntime 1.30 ships
-# cp313/cp314 wheels for win_amd64 and win_arm64. Imported lazily: without
-# it (or without the model, downloaded on the first Separate) the Lab still
-# imports, analyses and cuts, and the Separate button says what is missing.
+# stop at cp312. ONNX Runtime has no cp315 wheel yet (1.32, 2026-12: cp311 to
+# cp314), and the project is on 3.15, so the marker keeps it out of every
+# install until one ships: then drop the marker and re-lock. Imported lazily:
+# without it (or without the model, downloaded on the first Separate) the Lab
+# still imports, analyses and cuts, and the Separate button says what is
+# missing.
 stems = [
-    "onnxruntime>=1.30",
+    "onnxruntime>=1.32; python_version < '3.15'",
 ]
 
 [project.scripts]
@@ -98,7 +100,7 @@ wheel-exclude = ["synthlab/studio/wasm"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py313"
+target-version = "py315"
 extend-exclude = ["synthlab/studio/static/htmx.min.js"]
 
 [tool.ruff.lint]

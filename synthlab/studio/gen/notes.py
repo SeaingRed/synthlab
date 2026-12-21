@@ -668,7 +668,7 @@ def chop_stutter(
     try:
         n = max(1, min(MAX_CHOP_SLICES, int(slices)))
         chance = float(repeat)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         n, chance = 16, 0.0
     chance = min(1.0, max(0.0, chance)) if chance == chance else 0.0  # NaN: none
     seq = list(range(n))
