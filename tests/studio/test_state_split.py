@@ -179,7 +179,7 @@ def test_the_saved_bytes_load_and_save_back_unchanged(tmp_path, name):
 def _sig(obj) -> str | None:
     try:
         return str(inspect.signature(obj))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

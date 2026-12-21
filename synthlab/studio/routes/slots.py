@@ -611,7 +611,7 @@ def _captured(raw: str) -> list[dict]:
         raise sm.SongError(jam_routes.TOO_MANY)
     try:
         got = json.loads(raw) if raw.strip() else []
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         got = None
     if not isinstance(got, list) or len(got) > limits.MAX_JAM_EVENTS:
         raise sm.SongError(jam_routes.UNREADABLE)

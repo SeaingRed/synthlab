@@ -67,7 +67,7 @@ def wavetable_sources(request: Request, svc: Svc) -> HTMLResponse:
 def _int(raw, lo: int, hi: int, default: int) -> int:
     try:
         return min(hi, max(lo, int(float(raw))))
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         return default
 
 

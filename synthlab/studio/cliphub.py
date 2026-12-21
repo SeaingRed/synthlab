@@ -310,7 +310,7 @@ TUNE_RANGES = {
 def _num(raw, default: float) -> float:
     try:
         v = float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return v if math.isfinite(v) and abs(v) < 1e9 else default
 

@@ -121,7 +121,7 @@ def take_keys(
         return svc.toast("That take is too large." if upload.too_large else "No take.")
     try:
         audio, sr = read_pcm16(upload.data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return svc.toast("Couldn't read that take as a 16-bit WAV.")
     if not limits.MIN_SR <= sr <= limits.MAX_SR or not len(audio):
         return svc.toast(f"Unsupported take ({sr} Hz).")
@@ -472,7 +472,7 @@ def _keys_arp(raw: str) -> dict | None:
         return None
     try:
         got = json.loads(raw)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         return None
     pat = arppattern.from_keys(got)
     if pat is None:
@@ -1629,12 +1629,25 @@ def take_sample(request: Request, form: StrForm, svc: Svc) -> Response:
 def board_list(request: Request, svc: Svc) -> Response:
     from fastapi.responses import JSONResponse
 
-    fields = ("name", "title", "kind", "star", "tags", "sound", "bars", "bpm", "root", "scale")
-    return JSONResponse([
-        {k: row[k] for k in fields}
-        for row in loops.listing(svc.state.data_dir)
-        if row["kind"] in ("notes", "beat") and row["notes"]
-    ])
+    fields = (
+        "name",
+        "title",
+        "kind",
+        "star",
+        "tags",
+        "sound",
+        "bars",
+        "bpm",
+        "root",
+        "scale",
+    )
+    return JSONResponse(
+        [
+            {k: row[k] for k in fields}
+            for row in loops.listing(svc.state.data_dir)
+            if row["kind"] in ("notes", "beat") and row["notes"]
+        ]
+    )
 
 
 @router.post("/loop/board-render")
@@ -1657,7 +1670,9 @@ def board_render(request: Request, form: StrForm, svc: Svc) -> Response:
     if isinstance(clip, Response):
         return clip
     bars = (loop["beat"] or loop["lane"])["bars"]
-    return HTMLResponse("", headers={"X-Clip-Name": quote(clip), "X-Board-Bars": str(bars)})
+    return HTMLResponse(
+        "", headers={"X-Clip-Name": quote(clip), "X-Board-Bars": str(bars)}
+    )
 
 
 @router.post("/loop/board-effect")
@@ -1680,6 +1695,14 @@ def board_effect(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast("This clip is outside the loop editor limits.")
     edited = transform(audio, sr, int(bars), mode)
     kept = free_clip_name(directory, f"{mode} {name}")
-    save_clip(directory, kept, edited, sr=sr, cap=limits.MAX_KEY_TAKE_SECONDS,
-              meta={"source": f"{mode} of {name}", "bpm": bpm, "bars": int(bars)})
-    return HTMLResponse("", headers={"X-Clip-Name": quote(kept), "X-Board-Bars": str(int(bars))})
+    save_clip(
+        directory,
+        kept,
+        edited,
+        sr=sr,
+        cap=limits.MAX_KEY_TAKE_SECONDS,
+        meta={"source": f"{mode} of {name}", "bpm": bpm, "bars": int(bars)},
+    )
+    return HTMLResponse(
+        "", headers={"X-Clip-Name": quote(kept), "X-Board-Bars": str(int(bars))}
+    )

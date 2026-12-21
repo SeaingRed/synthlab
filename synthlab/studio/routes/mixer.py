@@ -243,7 +243,7 @@ def version_list(svc: Svc) -> Response:
 
     try:
         return _versions(svc)
-    except (SongError, OSError):
+    except SongError, OSError:
         return svc.toast("Could not read song versions.")
 
 
@@ -400,7 +400,7 @@ def saved_patterns(form: StrForm, svc: Svc) -> Response:
     name = form.get("name", "")
     try:
         saved = versions.library(svc.state.data_dir).get(name, {})
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return svc.toast("Cannot read the version library.")
     return HTMLResponse(
         svc.templates.get_template("fragments/recover_patterns.html").render(

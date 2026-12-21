@@ -308,7 +308,7 @@ def sampler_record(
         return svc.toast("That recording is too large." if too else "No recording.")
     try:
         audio, sr = read_pcm16(upload.data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return svc.toast("Couldn't read that recording as a 16-bit WAV.")
     if not limits.MIN_SR <= sr <= limits.MAX_SR or not len(audio):
         return svc.toast(f"Unsupported recording ({sr} Hz).")
@@ -444,7 +444,7 @@ def sampler_slice(request: Request, form: StrForm, svc: Svc) -> Response:
     try:
         index = int(form.get("index", ""))
         at = float(form["at"]) if action == "move" else None
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return Response(status_code=422)
     if action not in sv.SLICE_ACTIONS or not sv.sampling(s.patch):
         return Response(status_code=422)
@@ -669,8 +669,8 @@ def sampler_root(request: Request, svc: Svc) -> Response:
 
 @router.post("/fragment/model")
 def make_model(request: Request, form: StrForm, svc: Svc) -> Response:
-    from ..modelsynth import render
     from ...core import SR
+    from ..modelsynth import render
 
     model = form.get("model", "")
     engine = form.get("engine", "sampler")
@@ -680,8 +680,17 @@ def make_model(request: Request, form: StrForm, svc: Svc) -> Response:
         seed = int(form.get("seed", "1"))
         if not 0 <= seed <= 999999:
             raise ValueError
-        audio = render(model, seed, int(form["colour"]) / 100, int(form["motion"]) / 100)
-    except (KeyError, ValueError):
+        audio = render(
+            model, seed, int(form["colour"]) / 100, int(form["motion"]) / 100
+        )
+    except KeyError, ValueError:
         return svc.toast("Check the model, seed and controls.")
-    return adopt_audio(request, svc, audio[:, None], SR, f"{model.title()} {seed}",
-                       root=60, fields={"osc1": engine})
+    return adopt_audio(
+        request,
+        svc,
+        audio[:, None],
+        SR,
+        f"{model.title()} {seed}",
+        root=60,
+        fields={"osc1": engine},
+    )

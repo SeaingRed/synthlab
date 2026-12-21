@@ -101,7 +101,7 @@ def octave_label(octave) -> str:
     """-1 -> "−1 oct", 1 -> "+1 oct", 0 -> "" (a layer chip, a follower)."""
     try:
         o = int(octave)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return ""
     if o == 0:
         return ""

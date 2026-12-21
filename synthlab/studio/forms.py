@@ -25,7 +25,7 @@ def slider_bounds(spec: ParamSpec, value) -> tuple[float, float]:
     back on the next edit of *any* control and silently rewrite the sound."""
     try:
         v = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return spec.min, spec.max
     if not math.isfinite(v):
         return spec.min, spec.max
@@ -52,7 +52,7 @@ def _unmoved(spec: ParamSpec, posted: float, current) -> bool:
     and step-snap values a factory sound holds on purpose."""
     try:
         cur = float(current)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
     if not math.isfinite(cur):
         return False

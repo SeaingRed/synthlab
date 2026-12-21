@@ -782,9 +782,16 @@ def test_board_revoice(client):
     rows = client.post("/loop/board-list", headers=_hx("editor")).json()
     name = rows[0]["name"]
     before = loops.load(_st(client).data_dir, name)
-    response = client.post("/loop/board-render", headers=_hx("editor"), data={
-        "name": name, "meter": "4/4", "bpm": "130", "current": "1",
-    })
+    response = client.post(
+        "/loop/board-render",
+        headers=_hx("editor"),
+        data={
+            "name": name,
+            "meter": "4/4",
+            "bpm": "130",
+            "current": "1",
+        },
+    )
     assert response.headers.get("X-Board-Bars") == "2", response.text[:300]
     assert response.headers["X-Clip-Name"] != "keys-1"
     assert loops.load(_st(client).data_dir, name) == before
@@ -793,8 +800,13 @@ def test_board_revoice(client):
 def test_dna_locks_and_seed(client):
     s = _st(client)
     original = s.patch
-    data = dict(madness="80", seed="12", tone="1", motion="1", donor="factory:Laser Zap")
-    assert client.post("/fragment/dna", data=data, headers=_hx("editor")).status_code == 200
+    data = dict(
+        madness="80", seed="12", tone="1", motion="1", donor="factory:Laser Zap"
+    )
+    assert (
+        client.post("/fragment/dna", data=data, headers=_hx("editor")).status_code
+        == 200
+    )
     changed = s.patch
     assert changed.cutoff != original.cutoff
     assert changed.attack == original.attack
@@ -805,9 +817,10 @@ def test_dna_locks_and_seed(client):
 
 def test_board_effects(client):
     import numpy as np
+
     from synthlab.studio.board_fx import MODES, transform
 
-    audio = np.random.default_rng(1).uniform(-.7, .7, (16001, 2))
+    audio = np.random.default_rng(1).uniform(-0.7, 0.7, (16001, 2))
     original = audio.copy()
     for mode in MODES:
         result = transform(audio, 44100, 2, mode)
@@ -815,32 +828,54 @@ def test_board_effects(client):
         assert not np.array_equal(result, original)
         assert np.array_equal(audio, original)
     _take(client)
-    response = client.post("/loop/board-effect", headers=_hx("editor"), data={
-        "clip": "keys-1", "effect": "reverse", "bars": "2", "bpm": "120",
-    })
+    response = client.post(
+        "/loop/board-effect",
+        headers=_hx("editor"),
+        data={
+            "clip": "keys-1",
+            "effect": "reverse",
+            "bars": "2",
+            "bpm": "120",
+        },
+    )
     assert response.headers["X-Clip-Name"] != "keys-1"
 
 
 def test_models(client):
     import numpy as np
-    from synthlab.studio.modelsynth import render, MODELS
+
+    from synthlab.studio.modelsynth import MODELS, render
 
     for model in MODELS:
-        samples = render(model, 23, .7, .6)
-        assert np.isfinite(samples).all() and .5 < np.max(abs(samples)) < .8
-        assert np.array_equal(samples, render(model, 23, .7, .6))
+        samples = render(model, 23, 0.7, 0.6)
+        assert np.isfinite(samples).all() and 0.5 < np.max(abs(samples)) < 0.8
+        assert np.array_equal(samples, render(model, 23, 0.7, 0.6))
     for engine in ("sampler", "granular", "spectral"):
-        response = client.post("/fragment/model", headers=_hx("editor"), data={
-            "model": "modal", "colour": "50", "motion": "60", "engine": engine,
-        })
+        response = client.post(
+            "/fragment/model",
+            headers=_hx("editor"),
+            data={
+                "model": "modal",
+                "colour": "50",
+                "motion": "60",
+                "engine": engine,
+            },
+        )
         assert response.status_code == 200
         assert _st(client).patch.osc1 == engine
 
 
 def test_board_freeze_take(client):
     _take(client)
-    response = client.post("/loop/board-render", headers=_hx("editor"), data={
-        "take": "keys-1", "meter": "4/4", "bpm": "120", "current": "1",
-    })
+    response = client.post(
+        "/loop/board-render",
+        headers=_hx("editor"),
+        data={
+            "take": "keys-1",
+            "meter": "4/4",
+            "bpm": "120",
+            "current": "1",
+        },
+    )
     assert response.headers["X-Board-Bars"] == "2"
     assert response.headers["X-Clip-Name"] != "keys-1"

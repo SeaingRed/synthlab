@@ -846,9 +846,7 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
 
     # 2. 2x scope + Brushed Metal: --top-h tracks .topdock live so #sound-dock
     #    never tucks under it, and .knob-s keeps its smaller tier size
-    page.evaluate(
-        "() => { document.documentElement.dataset.look = 'brushed-metal'; }"
-    )
+    page.evaluate("() => { document.documentElement.dataset.look = 'brushed-metal'; }")
     page.click("#viz-size")
     page.wait_for_function(
         "() => document.documentElement.dataset.vizSize === '2' && "
@@ -930,8 +928,5 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
         }"""
     )
     assert (
-        narrow["overX"] <= 0
-        and narrow["minCol"] >= 180
-        and not narrow["bassClip"]
+        narrow["overX"] <= 0 and narrow["minCol"] >= 180 and not narrow["bassClip"]
     ), narrow
-

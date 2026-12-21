@@ -48,7 +48,7 @@ def _default(v) -> str:
 def _sig(obj) -> str | None:
     try:
         sig = inspect.signature(obj)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     params = [
         p.replace(default=_Text(_default(p.default))) if p.default is not p.empty else p

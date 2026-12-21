@@ -47,7 +47,7 @@ def _events(form: dict) -> list[dict]:
         raise sm.SongError(TOO_MANY)
     try:
         events = json.loads(raw) if raw.strip() else []
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise sm.SongError(UNREADABLE) from None
     if not isinstance(events, list) or not all(isinstance(e, dict) for e in events):
         raise sm.SongError(UNREADABLE)

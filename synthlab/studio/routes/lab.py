@@ -59,7 +59,7 @@ def _number(raw, default: float | None = None) -> float | None:
     """A form or query value as a finite float, else `default`."""
     try:
         v = float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return v if math.isfinite(v) and abs(v) < 1e15 else default
 
@@ -131,7 +131,7 @@ def _lab_clip(data_dir, sid: str, name: str) -> bool:
     path = clip_dir(data_dir) / f"{clip_safe(name)}.meta.json"
     try:
         return json.loads(path.read_text("utf-8"))["lab"]["source"] == sid
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+    except OSError, ValueError, KeyError, TypeError, RecursionError:
         return False
 
 

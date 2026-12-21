@@ -339,7 +339,7 @@ def _percussion_clip(data_dir, kind: str) -> str:
     while (d / f"{name}.wav").exists():
         try:
             meta = json.loads((d / f"{name}.meta.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             meta = {}
         if meta.get("source") == "percussion" and meta.get("percussion") == kind:
             return name

@@ -230,7 +230,7 @@ class Archive:
         try:
             with self._z.open(info) as f:
                 raw = f.read(info.file_size + 1)
-        except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError):
+        except zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError:
             raise SfzError(f"Could not unpack {_show(name)!r} from the zip.") from None
         if len(raw) != info.file_size:
             raise SfzError(f"{_show(name)!r} is not the size the zip declares.")

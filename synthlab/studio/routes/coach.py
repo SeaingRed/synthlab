@@ -184,7 +184,7 @@ def coach_talk(
         )
     try:
         audio, sr = read_pcm16(upload.data)
-    except (wave.Error, EOFError, ValueError):
+    except wave.Error, EOFError, ValueError:
         return svc.toast("Couldn't read that recording as a 16-bit WAV.")
     if not limits.MIN_SR <= sr <= limits.MAX_SR or not len(audio):
         return svc.toast("Nothing was recorded.")

@@ -155,7 +155,7 @@ def key_rank(root: str, scale: str) -> int:
     note = root.rstrip("-0123456789")
     try:
         pc = NOTE_NAMES.index(note[0].upper())
-    except (IndexError, ValueError):
+    except IndexError, ValueError:
         return -1
     pc = (pc + note.count("#") - note[1:].count("b")) % 12
     order = list(SCALES)
@@ -599,7 +599,7 @@ def _raw(data_dir: Path, name: str) -> dict | None:
             return None
         raw = json.loads(path.read_text(encoding="utf-8"))
         return schema.conform(raw, schema.nodes().LOOP)
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return None
 
 
@@ -843,7 +843,7 @@ def rename(data_dir: Path, old: str, new: str) -> str | None:
         return None
     try:
         raw = json.loads(src.read_text(encoding="utf-8"))
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raw = None  # not a loop `load` reads: it moves as it is
     rename_file(src, dst)
     if isinstance(raw, dict):

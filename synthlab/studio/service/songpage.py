@@ -126,7 +126,7 @@ def _thumb(p: dict) -> dict:
     for pitch, step in p["cells"]:
         try:
             notes.append((int(step), midi(str(pitch))))
-        except (ValueError, KeyError, IndexError):
+        except ValueError, KeyError, IndexError:
             continue
     notes = [(x, m) for x, m in notes if 0 <= x < w]
     if not notes:
@@ -522,7 +522,7 @@ class SongPage:
         try:
             path = self.state.data_dir / "calibration.json"
             raw = json.loads(path.read_text("utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             raw = {}
         return schema.conform(raw, schema.nodes().CALIBRATION)
 

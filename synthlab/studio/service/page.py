@@ -370,10 +370,17 @@ class Page:
                 if pack in ctx["packs"]:
                     ctx["pack"] = pack
                     ctx["library"] = [
-                        (fam, sorted(
-                            (e for e in bank if e["family"] == fam and e["tags"][1] == pack),
-                            key=lambda e: e["centroid"],
-                        ))
+                        (
+                            fam,
+                            sorted(
+                                (
+                                    e
+                                    for e in bank
+                                    if e["family"] == fam and e["tags"][1] == pack
+                                ),
+                                key=lambda e: e["centroid"],
+                            ),
+                        )
                         for fam, _ in ctx["library"]
                     ]
             # the genre recipes' shelf; the core recipes are on the Core

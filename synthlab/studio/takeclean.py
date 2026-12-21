@@ -354,7 +354,7 @@ def apply_edits(
         try:
             step = int(e.get("step"))
             vel = float(e.get("velocity", 0.8))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         if not 0 <= step < total or not math.isfinite(vel):
             continue
@@ -389,7 +389,7 @@ def apply_edits(
             continue
         try:
             m = midi(str(e.get("pitch")))
-        except (KeyError, ValueError, IndexError, TypeError):
+        except KeyError, ValueError, IndexError, TypeError:
             continue
         if m % 12 not in keys:
             continue

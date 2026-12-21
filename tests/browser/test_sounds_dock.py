@@ -109,16 +109,16 @@ def test_genre_discovery(studio, server):
     page = studio.open("editor")
     studio.settle()
     page.set_default_timeout(5000)
-    page.wait_for_selector("#dock-genre option[value=ambient]",state="attached")
+    page.wait_for_selector("#dock-genre option[value=ambient]", state="attached")
     assert page.locator("li[data-expansion]").count() == 30
     page.click("#dock-next")
     assert page.locator("li[data-expansion]").count() == 60
-    page.select_option("#dock-genre","ambient")
+    page.select_option("#dock-genre", "ambient")
     page.click("[data-dock-type=pad]")
     card = page.locator("li[data-expansion] .sound-card").first
     name = card.get_attribute("data-name")
     assert name.startswith("Ambient") and name.endswith("Pad")
-    page.fill("#dock-filter",name)
+    page.fill("#dock-filter", name)
     assert page.locator("li[data-expansion]").count() == 1
     with page.expect_response("**/audition.wav*") as preview:
         card.locator(".dock-hear").click()
@@ -126,12 +126,12 @@ def test_genre_discovery(studio, server):
     page.click("#dock-random")
     with page.expect_response("**/fragment/sound/star"):
         card.locator(".dock-star").click()
-    page.wait_for_selector('li[data-expansion] .dock-star[aria-pressed=true]')
+    page.wait_for_selector("li[data-expansion] .dock-star[aria-pressed=true]")
     page.reload()
     studio.settle()
     page.click("[data-dock-type=starred]")
     page.click("#dock-recent")
-    page.wait_for_selector('li[data-expansion] .dock-star[aria-pressed=true]')
+    page.wait_for_selector("li[data-expansion] .dock-star[aria-pressed=true]")
     assert card.get_attribute("data-name") == name
     with page.expect_response("**/fragment/library/load"):
         card.locator(".load").click()

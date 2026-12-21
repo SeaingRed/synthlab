@@ -128,7 +128,7 @@ def panel_preset_load(request: Request, form: StrForm, svc: Svc) -> Response:
     s: StudioState = svc.state
     try:
         s.load_panel_preset(group, form.get("name", ""))
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return svc.toast("Preset not found.")
     s.save()
     return svc.full_page_with_preview(request)
@@ -203,18 +203,30 @@ def sound_dna(request: Request, form: StrForm, svc: Svc) -> Response:
         "body": ("sub_level", "noise_level"),
         "pitch": ("osc1_octave", "osc1_detune", "osc2_octave", "osc2_detune", "glide"),
     }
-    changes = {k: getattr(donor, k) for group, keys in groups.items()
-               if form.get(group) == "1" for k in keys}
+    changes = {
+        k: getattr(donor, k)
+        for group, keys in groups.items()
+        if form.get(group) == "1"
+        for k in keys
+    }
     if amount:
         targets = {
-            "cutoff": 2 ** rng.uniform(6, 14), "drive": rng.uniform(1, 3.5),
-            "resonance": rng.uniform(.05, .88), "filter_env": rng.uniform(0, 4500),
-            "filter_decay": rng.uniform(.03, .7), "attack": rng.uniform(.002, .65),
-            "decay": rng.uniform(.05, 1), "sustain": rng.random(), "release": rng.uniform(.05, 2),
-            "mod_lfo_rate": 2 ** rng.uniform(-2, 4), "mod1_amt": rng.uniform(-1, 1),
-            "sub_level": rng.uniform(0, .55), "noise_level": rng.uniform(0, .22),
-            "osc1_detune": rng.uniform(-35, 35), "osc2_detune": rng.uniform(-35, 35),
-            "glide": rng.uniform(0, .2),
+            "cutoff": 2 ** rng.uniform(6, 14),
+            "drive": rng.uniform(1, 3.5),
+            "resonance": rng.uniform(0.05, 0.88),
+            "filter_env": rng.uniform(0, 4500),
+            "filter_decay": rng.uniform(0.03, 0.7),
+            "attack": rng.uniform(0.002, 0.65),
+            "decay": rng.uniform(0.05, 1),
+            "sustain": rng.random(),
+            "release": rng.uniform(0.05, 2),
+            "mod_lfo_rate": 2 ** rng.uniform(-2, 4),
+            "mod1_amt": rng.uniform(-1, 1),
+            "sub_level": rng.uniform(0, 0.55),
+            "noise_level": rng.uniform(0, 0.22),
+            "osc1_detune": rng.uniform(-35, 35),
+            "osc2_detune": rng.uniform(-35, 35),
+            "glide": rng.uniform(0, 0.2),
         }
         for key in changes.keys() & targets.keys():
             changes[key] += amount * (targets[key] - changes[key])
@@ -234,13 +246,21 @@ def sound_dna(request: Request, form: StrForm, svc: Svc) -> Response:
 def dock_index(request: Request, svc: Svc) -> Response:
     """Compact discovery data only. The patch stays on the server until Use."""
     from fastapi.responses import JSONResponse
+
     from ..library import genre_bank
     from ..recipes import GENRES
 
     bank = genre_bank()
-    return JSONResponse({
-        "entries": [[e["name"], e["family"], e["tags"][1], list(dict.fromkeys(e["tags"]))]
-                    for e in bank.values()],
-        "genres": sorted((set(GENRES) - {"core"}) | {e["tags"][1] for e in bank.values()}),
-        "stars": sorted(sounds.favourites(svc.state.data_dir)),
-    }, headers={"Cache-Control": "no-store"})
+    return JSONResponse(
+        {
+            "entries": [
+                [e["name"], e["family"], e["tags"][1], list(dict.fromkeys(e["tags"]))]
+                for e in bank.values()
+            ],
+            "genres": sorted(
+                (set(GENRES) - {"core"}) | {e["tags"][1] for e in bank.values()}
+            ),
+            "stars": sorted(sounds.favourites(svc.state.data_dir)),
+        },
+        headers={"Cache-Control": "no-store"},
+    )

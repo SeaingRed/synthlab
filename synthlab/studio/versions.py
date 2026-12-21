@@ -118,7 +118,7 @@ def checkpoint(state, old, force=False):
         name = datetime.now().strftime("Auto · %Y-%m-%d %H:%M:%S.%f")
         history[name] = old
         _write(state.data_dir / "song_recovery.json", dict(list(history.items())[-10:]))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         logging.getLogger(__name__).warning(
             "Could not save a recovery version", exc_info=True
         )

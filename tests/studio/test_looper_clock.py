@@ -43,7 +43,9 @@ def test_it_records_the_whole_mix_but_never_its_own_loops():
 
 
 def test_looper_shows_beats_progress_and_fixed_length():
-    frag = Path("synthlab/studio/templates/fragments/looper.html").read_text(encoding="utf-8")
+    frag = Path("synthlab/studio/templates/fragments/looper.html").read_text(
+        encoding="utf-8"
+    )
     assert 'id="looper-beats"' in frag
     assert 'data-looper="len"' in frag
     assert 'data-looper="count"' in frag
@@ -54,4 +56,3 @@ def test_looper_shows_beats_progress_and_fixed_length():
     assert "queued-play" in LOOPER and "queued-stop" in LOOPER
     assert "paintBeats" in LOOPER
     assert "mixBuf" in LOOPER and "drawWave" in LOOPER and "countIn" in LOOPER
-

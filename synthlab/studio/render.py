@@ -329,7 +329,7 @@ def _layer_gain(lay) -> float:
     """A layer dict's gain as `build_song` reads it (1.0 when absent)."""
     try:
         return float(lay.get("gain", 1.0)) if isinstance(lay, dict) else 1.0
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 1.0
 
 
@@ -527,7 +527,7 @@ def _physical_ram(*, available=False) -> int:
         return os.sysconf(
             "SC_AVPHYS_PAGES" if available else "SC_PHYS_PAGES"
         ) * os.sysconf("SC_PAGE_SIZE")
-    except (OSError, ValueError, AttributeError):
+    except OSError, ValueError, AttributeError:
         return 0
 
 

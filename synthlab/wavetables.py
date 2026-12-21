@@ -158,7 +158,7 @@ def _read(path: Path) -> np.ndarray | None:
     """A stored table's spectra, or None for anything that is not one."""
     try:
         spec = np.load(path, allow_pickle=False)
-    except (OSError, ValueError, EOFError):
+    except OSError, ValueError, EOFError:
         return None
     ok = (
         spec.dtype == np.complex64
@@ -203,7 +203,7 @@ def info(tid) -> dict | None:
         return None
     try:
         meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         meta = {}
     if not isinstance(meta, dict):
         meta = {}

@@ -79,7 +79,7 @@ def relatives(a: str, b: str) -> bool:
         (ta, ma), (tb, mb) = (
             (NOTE_NAMES.index(k.split()[0]), k.split()[1]) for k in (a, b)
         )
-    except (ValueError, IndexError):
+    except ValueError, IndexError:
         return False
     major, minor = (ta, tb) if ma == "major" else (tb, ta)
     return ma != mb and (major - minor) % 12 == 3

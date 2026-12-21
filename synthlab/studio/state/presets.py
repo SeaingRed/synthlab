@@ -138,7 +138,7 @@ class Presets:
             meta = _read_json(meta_path)
             if not _meta_ok(meta):
                 meta = None
-        except (OSError, ValueError):
+        except OSError, ValueError:
             meta = None
         if meta is None:
             try:
@@ -623,7 +623,7 @@ class Presets:
             if isinstance(body, dict):
                 body["name"] = new
                 dst.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        except (OSError, ValueError, AttributeError):
+        except OSError, ValueError, AttributeError:
             pass
         if self.patch.name == old:
             # rename the live sound; the baseline keeps its snapshot (unsaved

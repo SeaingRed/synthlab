@@ -288,7 +288,7 @@ def fragment_xy_axes(request: Request, form: StrForm, svc: Svc) -> Response:
 def fragment_xy_gesture(request: Request, form: StrForm, svc: Svc) -> Response:
     try:
         points = json.loads(form.get("points", ""))
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return Response(status_code=422)
     if not isinstance(points, list) or len(points) > 300:
         return Response(status_code=422)
@@ -298,7 +298,7 @@ def fragment_xy_gesture(request: Request, form: StrForm, svc: Svc) -> Response:
             return Response(status_code=422)
         try:
             phase, x, y = float(p[0]), float(p[1]), float(p[2])
-        except (TypeError, ValueError, OverflowError):  # a 400-digit JSON int
+        except TypeError, ValueError, OverflowError:  # a 400-digit JSON int
             return Response(status_code=422)
         if not (math.isfinite(phase) and math.isfinite(x) and math.isfinite(y)):
             return Response(status_code=422)

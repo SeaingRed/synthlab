@@ -95,7 +95,7 @@ def _normalise(x: np.ndarray, to: float = _PEAK) -> np.ndarray:
 def _clamp01(v) -> float:
     try:
         f = float(v)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0.0
     return min(1.0, max(0.0, f)) if np.isfinite(f) else 0.0
 

@@ -1,7 +1,10 @@
 """Run python -m tools.build_genres to regenerate the expansion."""
+
 import json
 from dataclasses import replace
+
 import numpy as np
+
 from synthlab.studio import library as lib
 
 # pack, palette, drive, movement Hz, emphasis
@@ -41,30 +44,52 @@ def build():
             name = f"{genre} {WORDS[i // 6 if i < 24 else i - 20]} {family.title()}"
             for _ in range(320):
                 p = lib.draw_patch(family, rng)
-                p = replace(p, name=name, osc1=str(rng.choice(palette.split(","))),
-                            drive=float(rng.uniform(1, float(drive))), mod1_src="lfo", mod1_dst="cutoff",
-                            mod1_amt=float(rng.uniform(.12, .72)),
-                            mod_lfo_rate=float(rate) * float(rng.choice([.5, 1, 1.5])),
-                            resonance=.82 if genre == "Acid" else p.resonance)
+                p = replace(
+                    p,
+                    name=name,
+                    osc1=str(rng.choice(palette.split(","))),
+                    drive=float(rng.uniform(1, float(drive))),
+                    mod1_src="lfo",
+                    mod1_dst="cutoff",
+                    mod1_amt=float(rng.uniform(0.12, 0.72)),
+                    mod_lfo_rate=float(rate) * float(rng.choice([0.5, 1, 1.5])),
+                    resonance=0.82 if genre == "Acid" else p.resonance,
+                )
                 check = lib.Synth(p).note(lib.FAMILIES[family]["pitch"], 1.1)
-                rms = np.sqrt(np.mean(check ** 2))
-                if not .035 < rms < .46 or abs(check).max() >= .98:
+                rms = np.sqrt(np.mean(check**2))
+                if not 0.035 < rms < 0.46 or abs(check).max() >= 0.98:
                     continue
                 rendered = lib._render(p, lib.FAMILIES[family]["pitch"])
                 if rendered is None:
                     continue
                 audio, features = rendered
                 v = features.vector()
-                if vectors and np.min(np.linalg.norm(np.array(vectors) - v, axis=1)) < lib._SEP:
+                if (
+                    vectors
+                    and np.min(np.linalg.norm(np.array(vectors) - v, axis=1)) < lib._SEP
+                ):
                     continue
                 vectors.append(v)
-                result.append(dict(name=name, family=family, tags=[family, genre.lower(), *lib.derive_tags(features)],
-                                   centroid=round(features.centroid), spectrum=lib.band_magnitudes(audio),
-                                   patch={k: val for k, val in p.to_json().items() if defaults.get(k) != val}))
+                result.append(
+                    dict(
+                        name=name,
+                        family=family,
+                        tags=[family, genre.lower(), *lib.derive_tags(features)],
+                        centroid=round(features.centroid),
+                        spectrum=lib.band_magnitudes(audio),
+                        patch={
+                            k: val
+                            for k, val in p.to_json().items()
+                            if defaults.get(k) != val
+                        },
+                    )
+                )
                 break
             else:
                 raise ValueError(name)
-    lib.LIBRARY_PATH.with_name("genres.json").write_text(json.dumps(result, separators=(",", ":")), encoding="utf8")
+    lib.LIBRARY_PATH.with_name("genres.json").write_text(
+        json.dumps(result, separators=(",", ":")), encoding="utf8"
+    )
 
 
 if __name__ == "__main__":

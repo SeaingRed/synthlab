@@ -111,7 +111,7 @@ def measure_shelf() -> list[dict]:
 def _shelf_file() -> tuple:
     try:
         return tuple(json.loads(SHELF_PATH.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ()
 
 

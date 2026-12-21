@@ -835,7 +835,7 @@ def claim_fx_target(track: dict, target) -> str:
         index = int(bits[1][len(FX_SLOT) :])
         kind, param = bits[2], bits[3]
         ok = len(bits) == 4 and 0 <= index < len(chain)
-    except (ValueError, IndexError):
+    except ValueError, IndexError:
         ok = False
     if not ok or chain[index]["kind"] != kind or param not in FX_LANES.get(kind, ()):
         raise SongError(f"{track['name']} has no such effect now.")

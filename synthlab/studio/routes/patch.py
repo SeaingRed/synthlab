@@ -588,7 +588,7 @@ def ab_load(request: Request, form: StrForm, svc: Svc) -> Response:
     source, ident = pick.split(":", 1)
     try:
         found = sounds.find(svc, source, ident)
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return Response(status_code=404)
     s: StudioState = svc.state
     if slot == "a":

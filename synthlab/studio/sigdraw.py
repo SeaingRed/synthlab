@@ -36,7 +36,7 @@ def _n(v: float, prec: int = 1) -> str:
 def _clamp(v) -> float:
     try:
         x = float(v)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0.0
     return 0.0 if x != x else min(1.0, max(0.0, x))  # NaN -> 0
 

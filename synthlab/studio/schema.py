@@ -136,7 +136,7 @@ def _lock_set(x) -> dict:
             continue
         try:
             f = float(v)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         if f == f:  # not NaN
             lo, hi = RANGES[k]
@@ -190,7 +190,7 @@ def _ramp(x) -> list:
         raise Invalid("not a ramp")
     try:
         to, over, at = (float(v) for v in x)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise Invalid("not a ramp") from None
     if not all(math.isfinite(v) for v in (to, over, at)) or over <= 0:
         raise Invalid("not a ramp")
@@ -1101,7 +1101,7 @@ def nodes() -> SimpleNamespace:
             out["held"] = x["held"]
             try:
                 sw = float(x.get("swing", 0.0))
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 sw = 0.0
             if math.isfinite(sw) and sw > 0:
                 out["swing"] = round(min(ap.SWING_MAX, sw), 4)

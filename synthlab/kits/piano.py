@@ -164,7 +164,7 @@ def velocity_gain(velocity) -> float:
     so with the synth's own x v the net is √v."""
     try:
         v = float(np.asarray(velocity, dtype=np.float64).ravel()[0])
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         v = 1.0
     return 1.0 / np.sqrt(min(1.0, max(v, 1.0 / 127.0)))
 

@@ -176,7 +176,7 @@ def set_return(song: dict, rid, values: dict) -> str:
 def _num(raw, what: str) -> float:
     try:
         v = float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         v = math.nan
     if not math.isfinite(v):
         raise sm.SongError(f"{what.capitalize()} must be a number.")
