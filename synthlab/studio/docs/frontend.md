@@ -1822,6 +1822,33 @@ refuses the pattern. And a progress line as a `width` is a layout of the
 page every frame: the now-playing's is a `scale`; transport.js writes
 the read-out's `hidden` / `disabled` / `data-state` only when they change.
 
+### At rest, nothing draws
+
+**A loop that asks for a frame and returns still costs a frame.** Chrome
+builds one every refresh for whoever asked — on a 240 Hz screen, 241 a
+second — even when nothing on it changed. Four loops asked on every page
+at rest (motion.js's, the song player's, the Mix meters', the master
+read-out's): the Loops page at rest built ~185 frames a second; now 3
+(transport.js's half-second tick), its commit work 7.7 -> 0.5 ms a second.
+
+- **motion.js stops** once the output is silent and everything has
+  settled (the level, the kick and the meter at 0, no rest picture
+  waiting, 1.5 s after the last wake). While it rests, a **timer** — never
+  a frame — listens to the output 8 times a second (any sample more than
+  one step off the middle) and asks whether a transport or the song plays.
+- **`synthlab.wake()`** starts it again, and every loop that registered
+  with **`synthlab.onWake(fn)`** (mixer.js's meters, pagefill.js's master
+  read-out: each stops itself when it has nothing to draw). It is called on
+  sound, `transport-change`, a settle, a press (`pointerdown`, `keydown`:
+  the live keys), a resize, a colour or a Motion change, a tab coming back,
+  and by visuals.js whenever its picture is dirty (a theme, a new
+  visualiser, a rest picture).
+- **song.js asks for a frame only while the song plays** (`play()` starts
+  it); grid.js, loopdeck.js and transport.js already stopped with the
+  transport.
+- **A new loop** asks for its next frame only while it has something to
+  draw, and registers with `synthlab.onWake` to be started again.
+
 ### Components: the one form of each
 
 A new control uses these classes. It does not get a family of its own.

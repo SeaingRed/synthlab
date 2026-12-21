@@ -136,11 +136,16 @@
     m.connect(sp); an.forEach((a, i) => sp.connect(a, i));
     return (lr = { c, an, buf: new Float32Array(512), pk: [0, 0], held: [0, 0], at: [0, 0], clip: [-1e9, -1e9] });
   }
+  // a frame only while the Mix view's meters have something to show: at
+  // rest (silent, settled, no song) it stops and motion.js wakes it on
+  // sound (frontend.md, "At rest, nothing draws")
+  let mixRaf = 0;
+  const rest = () => { cancelAnimationFrame(mixRaf); mixRaf = 0; };
   function frame(now) {
-    requestAnimationFrame(frame);
+    mixRaf = requestAnimationFrame(frame);
     if (!S.paced?.("mixer", now)) return; // ~60 a second on any display (colours.js)
     const outs = [$("mix-out-l"), $("mix-out-r")], ac = S.getCtx?.(), m = S.getMaster?.();
-    if (!outs[0] || !ac || !m) return;
+    if (!outs[0] || !ac || !m) return rest();
     const s = sides(ac, m);
     s.an.forEach((a, i) => {
       a.getFloatTimeDomainData(s.buf);
@@ -155,6 +160,7 @@
       outs[i].classList.toggle("clipped", now - s.clip[i] < 2000); // a clip lamp lit for 2 s
     });
     const c = S.songClock?.();
+    if (!c?.playing && !s.pk[0] && !s.pk[1] && !s.held[0] && !s.held[1] && now - Math.max(...s.clip) > 2000) return rest();
     if (!c?.playing || !c.plan) return;
     if (c.plan !== plan && !c.plan.head) { plan = c.plan; gen++; clearTimeout(timer); stale(false); light(); } // the player's newest plan
     const t = S.getCtx().currentTime, e = c.live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
@@ -166,5 +172,5 @@
     queued = true; queueMicrotask(() => { queued = false; sync(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("htmx:after:settle", () => { if (here()) sync(); });
-  document.addEventListener("DOMContentLoaded", () => { sync(); requestAnimationFrame(frame); });
+  document.addEventListener("DOMContentLoaded", () => { sync(); S.onWake?.(() => { mixRaf ||= requestAnimationFrame(frame); }); mixRaf ||= requestAnimationFrame(frame); });
 })();
