@@ -665,22 +665,42 @@
   function drawWave(pad, s, state, prog) {
     const cv = pad.querySelector(".looper-wave");
     if (!cv) return;
-    const pk = peaksOf(s), q = state === "playing" || state === "rec" ? Math.round(prog / 3) : -1;
-    const sig = pk ? `${s.id}:${state}:${q}` : "empty";
+    const pk = peaksOf(s), live = state === "playing" || state === "rec", q = live ? Math.round(prog * 2) : -1;
+    const rectW = Math.round((cv.clientWidth || 160) * Math.min(2, window.devicePixelRatio || 1));
+    const rectH = Math.round((cv.clientHeight || 34) * Math.min(2, window.devicePixelRatio || 1));
+    const sig = pk ? `${s.id}:${state}:${q}:${rectW}x${rectH}` : `empty:${rectW}x${rectH}`;
     if (cv.dataset.sig === sig) return;
     cv.dataset.sig = sig;
+    if (rectW > 0 && rectH > 0 && (cv.width !== rectW || cv.height !== rectH)) { cv.width = rectW; cv.height = rectH; }
     const g = cv.getContext("2d"), w = cv.width, h = cv.height;
     g.clearRect(0, 0, w, h);
-    if (!pk) return;
+    // faint beat-grid divider ticks across the waveform well
     const st = getComputedStyle(pad), dim = st.getPropertyValue("--text-dim").trim() || "#888";
+    const lineC = st.getPropertyValue("--line").trim() || "#333";
     const hot = st.getPropertyValue(state === "rec" ? "--danger" : "--signal").trim() || "#4cd4b0";
-    const bw = w / pk.length;
-    pk.forEach((v, k) => {
-      const bh = Math.max(2, v * (h - 2)), x = k * bw + 0.5, y = (h - bh) / 2;
-      g.fillStyle = (q >= 0 && ((k + 0.5) / pk.length) * 100 <= prog) ? hot : dim;
-      g.globalAlpha = (q >= 0 && ((k + 0.5) / pk.length) * 100 <= prog) ? 0.95 : 0.4;
-      g.fillRect(x, y, Math.max(1.5, bw - 1.5), bh);
-    });
+    const ticks = Math.max(1, s.bars || 4);
+    g.fillStyle = lineC;
+    g.globalAlpha = 0.45;
+    for (let t = 1; t < ticks && t <= 16; t++) g.fillRect(Math.round((t / ticks) * w), 0, 1, h);
+    // center zero line
+    g.globalAlpha = 0.25;
+    g.fillRect(0, Math.floor(h / 2), w, 1);
+    if (!pk) { g.globalAlpha = 1; return; }
+    const bw = w / pk.length, gap = Math.max(1, bw * 0.28), capW = Math.max(1.5, bw - gap), headX = (prog / 100) * w;
+    for (let k = 0; k < pk.length; k++) {
+      const v = pk[k], bh = Math.max(2, v * (h - 6)), x = k * bw + gap * 0.5, y = (h - bh) / 2;
+      const lit = live && ((k + 0.5) / pk.length) * 100 <= prog;
+      g.fillStyle = lit ? hot : dim;
+      g.globalAlpha = lit ? 0.96 : 0.36;
+      g.beginPath();
+      g.roundRect ? g.roundRect(x, y, capW, bh, capW * 0.5) : g.rect(x, y, capW, bh);
+      g.fill();
+    }
+    if (live && prog > 0 && prog < 100) {
+      g.fillStyle = hot;
+      g.globalAlpha = 0.95;
+      g.fillRect(Math.max(0, Math.min(w - 2, Math.round(headX))), 0, 2, h);
+    }
     g.globalAlpha = 1;
   }
   function paint() {
@@ -770,6 +790,9 @@
       ? (clk && beatIdx >= 0 ? `bar ${Math.floor(at) + 1} · ${beatIdx + 1}/${clk.bb} · ${beatsLeftBar}b left · ${clockOf(at * set.bar)}` : `bar ${Math.floor(at) + 1} · ${clockOf(at * set.bar)}`)
       : (clk && beatIdx >= 0 ? `${meterLabel()} · ${beatIdx + 1}/${clk.bb} · ${beatsLeftBar}b left` : `${meterLabel()} · ready`);
     if (out && out.textContent !== say) out.textContent = say;
+    const lr = !rec ? "" : now >= rec.at + rec.lag ? "rec" : "armed";
+    if (lr) document.documentElement.dataset.looperRec = lr;
+    else delete document.documentElement.dataset.looperRec;
     if ((runs() || rec) && !raf) raf = requestAnimationFrame(() => { raf = 0; paint(); });
   }
 
