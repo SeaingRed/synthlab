@@ -51,7 +51,10 @@
     <input type="search" class="field field-s" id="dock-filter" placeholder="Filter sounds…"
            autocomplete="off" aria-label="filter sounds by name or tag">
     <div class="dock-discover">
-      <select class="field field-s" id="dock-genre" aria-label="Sound genre"><option value="">All genres</option></select>
+      {#- data-client: the page's own control (audio.js fills it, no server
+          state behind it), so a response's value sync never resets the genre
+          you are browsing when you pick a sound -#}
+      <select class="field field-s" id="dock-genre" aria-label="Sound genre" data-client><option value="">All genres</option></select>
       <button type="button" class="btn btn-s" id="dock-recent" aria-pressed="false" title="Last 24 sounds heard or selected in this browser">Recent</button>
       <button type="button" class="btn btn-s" id="dock-random" title="Hear a random matching sound without loading it">Shuffle ▶</button>
     </div>
