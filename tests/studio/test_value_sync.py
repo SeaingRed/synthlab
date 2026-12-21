@@ -32,8 +32,9 @@ globalThis.document = {
   querySelectorAll() { return []; },
   getElementById() { return null; },
 };
-globalThis.window = { synthlab: {} };
+globalThis.window = { synthlab: {}, addEventListener() {} };
 globalThis.CSS = { escape: (s) => s };
+globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
 // eval, deliberately (as test_song_schedule.py does): audio.js is our own
 // classic-script IIFE, not a module, and the point is to run the file the
 // browser runs. With stub listeners it only wires handlers and publishes.
