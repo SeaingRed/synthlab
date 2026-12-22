@@ -1715,6 +1715,33 @@ strikes: `noteOn` 0.8 ms with it and without it, about 0.8 ms more main
 thread a strike, no animation left once the light has faded. Under calm motion none
 of it is drawn: the key's and the pad's own lit face stays.
 
+### Hear edits
+
+An edit made while nothing plays sounds once, so the ear follows the hand
+(`static/hearedits.js`; the switch `#hear-edits` in the keyboard dock's
+head, on by default, `synthlab.hearedits` in the browser).
+
+- **The sound changed** (a knob let go, a waveform, a macro, an undo, a
+  sound loaded, a layer chosen): one short note on the key last played.
+  The hook is piano.js's `patch-loaded`, sent when the keys hold a patch
+  that differs from the last, so **a new sound control needs nothing here**. A panel's
+  slider answers from the live voice, about 30 ms after it is let go; anything else
+  waits for its post, then asks for the patch at once rather than when the
+  loop's preview lands.
+- **A step placed**: a drum its hit, a note its pitch, a painted stroke each
+  step it crosses (`step-painted`, audio.js), a roll tool the first notes it
+  left (`roll-sel`), a stamp its whole step. A step taken away is silent.
+- **The kit changed**: the drum whose strip the hand is on, at a new address
+  so it is never the hit cached before the edit.
+
+**Quiet** while anything plays or records (the transport, the song, the
+looper, a take, a lit `.btn-rec`), while a key is held, and for a change no
+hand made here: another page's edit, a page turned. The note is
+`loopVoice`'s (piano.js), so no take, Capture, pedal or arp hears it; it
+says itself as a `key-note` with `edit: true` and lights like any other. A
+sound the live voice cannot play takes its `/note` render, fresh
+(`playKey`'s `fresh`), never one standing in.
+
 ### The energy
 
 **One signal, measured once, published once.** motion.js measures

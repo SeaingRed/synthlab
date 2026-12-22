@@ -384,6 +384,7 @@
     if (!live) pushParams();
     syncBend();
     if (wheel) setWheel(wheel); // a new range, or voice nodes that never heard it
+    if (was !== undefined) document.dispatchEvent(new CustomEvent("patch-loaded")); // the sound moved, and the keys hold it (hearedits.js)
   }
   // Every visible key's WAV, QWERTY octave first (keys.js keeps the old
   // renders playing until these land); none when the worklet plays it —
@@ -841,6 +842,7 @@
   const fakeKey = (m) => keyEl(m % 12, Math.floor(m / 12) - 1 - octave) || ghostKey(m % 12, Math.floor(m / 12) - 1 - octave);
   // Replay without key capture, sustain or the keyboard arpeggiator.
   window.synthlab.loopVoice = {
+    live: () => voiceReady && workletCanPlay(patch),
     async ready() {
       window.synthlab.ensureCtx();
       await window.synthlab.getCtx().resume();

@@ -226,14 +226,15 @@
 
   // hold = {curve}: loop the rendered note's sustain at the server's X-Loop
   // points until releaseKey() lets it go. Without it: a one-shot.
-  // o = {lane, out, count}: a pre-rendered lane's key (livefx.js), into
+  // o = {lane, out, count, fresh}: fresh: this sound's own render, never one
+  // standing in (hearedits.js); a pre-rendered lane's key (livefx.js), into
   // `out` (its master chain), not counted by the polyphony gain (the key's
   // worklet note already is).
   async function playKey(pitch, velocity = 1, hold = null, o = {}) {
     S.ensureCtx();
     if (ctx().state !== "running") await ctx().resume();
     const midi = midiOf(pitch), lane = o.lane || "";
-    const pick = pickKey(store, midi, !!hold, pkOf(lane), lane) || { entry: await ensure(midi, !!hold, lane), rate: 1, exact: true };
+    const pick = (!o.fresh && pickKey(store, midi, !!hold, pkOf(lane), lane)) || { entry: await ensure(midi, !!hold, lane), rate: 1, exact: true };
     const { src, x } = source(pick.entry.buffer, pick.rate, !!hold);
     const g = ctx().createGain();
     g.gain.value = velocity;

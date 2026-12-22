@@ -42,6 +42,8 @@
                value="{{ arrangement.bpm | round | int if arrangement is defined else 120 }}" aria-label="tempo in bpm">
       </label>
     </div>
+    <button type="button" id="hear-edits" class="btn btn-s" aria-pressed="true" data-cmd="Hear edits: an edit sounds when nothing plays, on / off"
+            title="Hear edits: while nothing plays, a step you place, a knob you let go or a sound you load plays once; unlit, edits are silent"><i class="led" aria-hidden="true"></i>hear edits</button>
     {#- what the keys play, while folded (keysbar.js): the toolbar says it when open -#}
     <output class="kbd-sum" id="kbd-sum" title="What the keys play: the chord or note sounding (else Play's choice) · the typing layout · the octave"></output>
   </div>

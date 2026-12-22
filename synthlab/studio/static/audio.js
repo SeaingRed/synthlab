@@ -828,6 +828,7 @@
     cell.checked = paintVal;
     cell.dataset.painted = "1";
     painted = true;
+    cell.dispatchEvent(new CustomEvent("step-painted", { bubbles: true })); // hearedits.js
   }
   // The piano roll's stroke fills every step between two pointer samples (a
   // fast drag used to paint every second or third cell: 6 samples across

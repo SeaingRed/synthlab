@@ -10,6 +10,9 @@
 - **Light that follows the note**: a played key sends light up into the
   panels above it, as bright as you struck it, rising and fading with the
   sound's own envelope; a drum pad flashes in its voice's own shape.
+- **Hear edits**: while nothing plays, a step you place, a note you draw, a
+  knob you let go and a sound you load each play once. The "hear edits"
+  switch beside the keyboard's tempo turns it off.
 - **Python 3.15**: the project now runs on Python 3.15 on both x86-64 and
   ARM64, with every dependency at its newest release (numpy 2.5, SciPy
   1.18, uvicorn 0.58, FastAPI and the rest). Recreate your environment:
