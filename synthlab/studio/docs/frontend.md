@@ -1103,6 +1103,25 @@ session state; **the server's markup is always the default order**, and
   holds the master rack) and Voice (its two racks in `#fx-rack`) have
   that shape, but no dock at all yet.
 
+## What is not used folds
+
+The Synths panels show what the sound uses (bench.js section 4,
+`paramui.idle`, the `data-p-*` rules in `editor.html`): a section whose
+every control is idle (`paramui._IDLE_HAND`: envelopes 3 / 4 and LFOs 2-6
+with no route, release noise tone with no noise) or a dial at 0 is its
+heading alone; the mod matrix rests while no route has a source;
+oscillator 2's rows, a warp's amount and hard sync hide while the switch
+that turns them on is off. The control that brings a thing back always
+stays on show, and nothing opened or touched folds under the hand. `rest()`
+compares what it would decide from (`told`) with last time before it
+unfolds anything to measure: unfolding lays the page out twice.
+
+**Measure after the layout, write in the next frame.** keysbar.js read the
+dock's size in a frame after writing to it: a forced layout of the whole
+page (335-492 ms at 4x CPU throttling, touch view), now a ResizeObserver's
+reading. To see such stalls, `Log.startViolationsReport` over CDP reports
+the same violations Chrome's console does.
+
 ## Page weight
 
 **Static files: a hash each** (`app.py`

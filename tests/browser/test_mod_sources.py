@@ -189,6 +189,9 @@ def test_a_drawn_lfo_moves_its_route(studio, server):
 
 def test_routes_five_to_twelve_open_one_by_one(studio, server):
     page = _open(studio, server)
+    page.locator(
+        "#panel-mod-matrix > legend .panel-name"
+    ).click()  # nothing routed: folded
     extra = page.locator("#mod-matrix .route[data-extra]")
     assert extra.count() == 8
     assert all(not extra.nth(i).is_visible() for i in range(8))
@@ -300,6 +303,9 @@ def test_lfos_4_to_6_rest_folded_until_opened_and_route_like_any(studio, server)
     _wait(page, lambda: server.state.patch.lfo5_shape == "rossler", "the shape posted")
     # a source jack of its own; a route from it plays on the worklet
     assert page.locator('#patchbay .pb-jack[data-src="lfo5"]').count() == 1
+    page.locator(
+        "#panel-mod-matrix > legend .panel-name"
+    ).click()  # nothing routed: folded
     page.select_option("#p-mod1_src", "lfo5")
     _wait(page, lambda: server.state.patch.mod1_src == "lfo5", "the route posted")
     _patch_follows(page, "mod1_src", "lfo5")

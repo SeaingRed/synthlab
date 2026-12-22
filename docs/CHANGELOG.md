@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The looper, made easier**: it sits right under the sound, one line until
+  you record. **Keep what I just played** (Alt+K) turns the phrase you just
+  played into a loop without having pressed Record. A loop can run up to
+  four minutes, or stop itself after 1 to 32 bars. Each loop is a row with
+  its waveform, level, play, overdub and mute. **Change** halves, doubles,
+  copies, adds effects or edits notes, with an undo; **Set** holds scenes and
+  saved boards. A cleared loop can be brought back.
+- **The Synths page shows what plays**: envelopes 3 and 4, LFOs 2 and 3, the
+  mod matrix, oscillator 2's controls and the warp amounts stay folded until
+  the sound uses them; click a heading, or turn the part on, to open it.
+- **Smoother**: the keyboard dock no longer holds the page up while it
+  measures itself.
 - **The finish**: by day, the chain bar, the layer strip, the read-outs and
   every small display are readable again; the Mix page's master fader and
   meters sit inside their well, beside the read-outs; the labels in the

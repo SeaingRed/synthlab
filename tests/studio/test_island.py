@@ -258,6 +258,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # worklet's scope: fx-worklet.js and fx2-worklet.js are full — 93;
     # loop-midi.js is the looper's MIDI file (one track a recorded slot):
     # looper.js keeps the playing, this the writing — 94;
+    # looptake.js is the looper's audio in hand (a take grown as it arrives,
+    # the ring behind "Keep what I just played", half / double, the WAV):
+    # pure arrays, run under node by test_looper_take.py — 98;
     # sounddock.js is the Sounds dock (its filter, the genre packs, Recent,
     # Shuffle, the list's cursor, ☰), out of audio.js, which outgrew its
     # budget with it — 95;
@@ -266,7 +269,7 @@ def test_every_island_states_a_budget_and_keeps_it():
     # hearedits.js plays an edit made while nothing plays (a step placed, a
     # knob let go, a sound loaded): it listens across every page, and
     # belongs to none of the islands it hears — 97
-    assert len(islands) == 97, [p.name for p in islands]
+    assert len(islands) == 98, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -408,6 +411,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/loopdeck.js",
         "/static/looper.js",
         "/static/loopspanel.js",
+        "/static/looptake.js",
         "/static/menu.js",
         "/static/midi.js",
         "/static/midilearn.js",

@@ -47,7 +47,7 @@ def test_looper_shows_beats_progress_and_fixed_length():
         encoding="utf-8"
     )
     assert 'id="looper-beats"' in frag
-    assert 'data-looper="len"' in frag
+    assert 'id="looper-len"' in frag
     assert 'data-looper="count"' in frag
     assert 'data-looper="dub"' in frag
     assert 'class="looper-left"' in frag

@@ -94,7 +94,7 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
         clip, bars = slot.get("clip"), slot.get("bars")
         if not isinstance(clip, str) or not clip or len(clip) > 120:
             raise sm.SongError(f"Slot {letter} holds no loop.")
-        if not isinstance(bars, int) or not 1 <= bars <= limits.MAX_SECTION_BARS:
+        if not isinstance(bars, int) or not 1 <= bars <= limits.MAX_TAKE_BARS:
             raise sm.SongError(f"Slot {letter}'s length is not a number of bars.")
         got[letter] = {"clip": clip, "bars": bars}
     events = []

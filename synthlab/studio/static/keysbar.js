@@ -144,32 +144,40 @@
   }
   document.addEventListener("change", (e) => { if (e.target.closest?.("#kbd-rows")) strip(); });
   for (const t of ["rows-by", "key-order", "layout-changed"]) document.addEventListener(t, strip);
-  const all = () => { degrees(); strip(); show(); frame(); };
-  // every settle of a response (one per OOB region) once, in the next frame:
-  // the measure in frame() after strip()'s redraw forced a layout each time
+  const all = () => { degrees(); strip(); show(); };
+  // every settle of a response (one per OOB region) once, in the next frame.
+  // The measure is not made there: after a swap it forced the whole page's
+  // layout inside the frame's script (166 ms on a slow window). Watched
+  // afresh, the observer answers once the browser has laid the page out
+  // itself, when reading it is free
   let queued = 0;
-  const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; all(); }); };
-  document.addEventListener("DOMContentLoaded", all);
+  const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; all(); watch(true); }); };
+  document.addEventListener("DOMContentLoaded", () => { all(); measure().forEach((x) => put(...x)); watch(); });
   document.addEventListener("htmx:after:settle", soon); // a view swap, a key change (the chord bar's region)
 
   // ---- the page frame's dock: its height, and on Synths its place -------------
   // (measured, never guessed: the dock wraps, folds, grows a Loops strip; the
   // slot follows the sounds rack's splitter and the pinned clip drawer. A
   // resize is answered on the next frame, so a measure never loops)
-  const root = document.documentElement, sized = new ResizeObserver(() => requestAnimationFrame(frame));
+  const root = document.documentElement;
+  // read as the observer answers (nothing is dirty then), written in the next frame
+  const sized = new ResizeObserver(() => { const w = measure(); requestAnimationFrame(() => { w.forEach((x) => put(...x)); watch(); }); });
   let watched = [];
+  function watch(again) {
+    const now = [$("keys-dock"), $("keys-slot"), document.querySelector(".topdock"), document.body].filter(Boolean);
+    if (!again && now.length === watched.length && now.every((el, i) => el === watched[i])) return;
+    sized.disconnect(); now.forEach((el) => sized.observe(el)); watched = now;
+  }
   const put = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); }; // only what moved
-  function frame() {
-    const dock = $("keys-dock"), slot = $("keys-slot"), top = document.querySelector(".topdock"), head = dock?.querySelector(":scope > .kbd-head");
-    if (top && !root.hasAttribute("data-embed") && top.offsetHeight) put(root, "--top-h", `${top.offsetHeight}px`);
-    if (!dock) return;
-    if (head && !dock.classList.contains("folded")) put(dock, "--kbd-head-w", `${head.offsetWidth + 10}px`);
-    put(root, "--keys-h", `${dock.offsetHeight}px`);
+  function measure() { // [element, property, value], every read before any write
+    const dock = $("keys-dock"), slot = $("keys-slot"), top = document.querySelector(".topdock"), head = dock?.querySelector(":scope > .kbd-head"), out = [];
+    if (top && !root.hasAttribute("data-embed") && top.offsetHeight) out.push([root, "--top-h", `${top.offsetHeight}px`]);
+    if (!dock) return out;
+    if (head && !dock.classList.contains("folded")) out.push([dock, "--kbd-head-w", `${head.offsetWidth + 10}px`]);
+    out.push([root, "--keys-h", `${dock.offsetHeight}px`]);
     const b = slot?.offsetParent ? slot.getBoundingClientRect() : null, cs = getComputedStyle(document.body);
     const body = document.body.getBoundingClientRect(), l = body.left + parseFloat(cs.paddingLeft), r = body.right - parseFloat(cs.paddingRight);
-    put(dock, "--keys-l", b ? `${Math.max(0, Math.round(b.left - l))}px` : "0px");
-    put(dock, "--keys-r", b ? `${Math.max(0, Math.round(r - b.right))}px` : "0px");
-    const now = [dock, slot, top, document.body].filter(Boolean);
-    if (now.some((el, i) => el !== watched[i]) || now.length !== watched.length) { sized.disconnect(); now.forEach((el) => sized.observe(el)); watched = now; }
+    out.push([dock, "--keys-l", b ? `${Math.max(0, Math.round(b.left - l))}px` : "0px"], [dock, "--keys-r", b ? `${Math.max(0, Math.round(r - b.right))}px` : "0px"]);
+    return out;
   }
 })();

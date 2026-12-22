@@ -504,8 +504,8 @@ does not offer one, an assignment and the agent's `set_macro` drop it,
 ## The looper
 
 **The looper** (`fragments/looper.html`, `static/looper.js`, its recorder
-`static/looprec-worklet.js`; the module `synths.looper`, in the Perform
-rack beside the macros and the XY pad): twelve slots, A-L, each a loop of
+`static/looprec-worklet.js`, its audio in hand `static/looptake.js`; the
+module `synths.looper`, its own grid area under the sound strip): twelve slots, A-L, each a loop of
 everything heard (or the keys alone), recorded on the loop's bar lines and played round
 until stopped, at its own level — a whole song played live, layer on
 layer. No route of its own but the set's (`POST /looper/song`, song.md,
@@ -526,7 +526,8 @@ tempo, bar 1 where its first take or play starts, which the metronome
   bar line (nothing playing: the looper's own clock); again, it stops on the
   bar line ahead — or on the one just gone, as heard, when the press is
   within an eighth of a bar past it (whole bars, never past
-  `limits.MAX_KEY_TAKE_SECONDS`) — and the selection moves to the next
+  `limits.MAX_LOOPER_SECONDS`, 240, or what fits
+  `MAX_KEY_TAKE_UPLOAD_BYTES` at the device's rate) — and the selection moves to the next
   empty slot — Space, Space, Space builds layers. On a filled slot Space
   plays or stops it at the next bar line. A click selects a slot; the
   arrows move along the pads. Never from a field, a dialog, a grid or the
@@ -534,9 +535,9 @@ tempo, bar 1 where its first take or play starts, which the metronome
   Shift+Space (or the rail's stop) stops every loop and the looper's
   clock, then goes on to the transport's stop-everything. looper.js loads
   before transport.js so its window listener runs first.
-- **What it hears**: "Records: everything" (the default;
+- **What it hears**: "All sound" (the default;
   `synthlab.looperSource`) is the master — the keys, the drums, the pads,
-  a loop the player started — and "Records: keys" the key bus (keys.js
+  a loop the player started — and "Keys only" the key bus (keys.js
   `keyTap`, or the talkbox's voice while it speaks for the keys), as ⏺ Rec
   does. Never the loops themselves: they play in after the master
   (`S.getOut()`, audio.js: master -> the volume -> the limiter), so no
@@ -578,14 +579,34 @@ tempo, bar 1 where its first take or play starts, which the metronome
   posts it; "New set" clears the slots and the log (each take stays in
   the Loops list).
 
-Not built: overdub onto a slot (clear it and record again), tempo
+- **The strip and the rows**: Record (never over a loop: the selected slot,
+  or the first empty one), "Keep what I just played", play / stop all,
+  Length (until stopped, or 1-32 bars), Count-in, what it hears. A slot
+  with a loop is a row — its wave (drawn as it records), level, play, +
+  (overdub), mute, clear — and an empty one its letter, after the rows.
+  "Change" and "Set" open one panel at a time under them. Change acts on
+  `tgt()`: the selected loop, else the last one touched, since a take done
+  has already moved Space's selection to the next empty slot.
+- **Keep what I just played** (Alt+K): from the first note a second
+  recorder writes the last two minutes round a ring (`loopTake.Ring`).
+  `loopTake.phrase` picks the bars: back from the last note to two bars of
+  silence, from its bar line while a clock runs, else from its first note;
+  1, 2 or 4 bars, then whole fours; or the last Length bars. Notes already
+  kept are not kept again with the next phrase.
+- **Changing a loop**: Half and Double keep a new take of the result, and
+  an overdub mixes into it; each keeps what was before for "Undo change".
+  "Undo clear" brings the last cleared loop back. Mute leaves it going
+  round. A scene names itself. Tests: `tests/studio/test_looper_take.py`
+  (the arrays, under node), `tests/browser/test_looper.py` (played).
+
+Not built: tempo
 changes inside a set, the beat in a loop, the looper on another page,
 MIDI control of the pads.
 
 ## Perform FX
 
 **The Perform FX strip** (`fragments/pfx.html`, `static/pfx.js`, module
-`synths.pfx`, after the looper in the Perform fold;
+`synths.pfx`, in the Perform fold;
 `tests/studio/test_perform_fx_strip.py`): six hold pads on **the whole
 output, after the volume**. audio.js's `insertFx(a, b)` puts the strip
 between `out` and the limiter, so the looper's loops (which come in at

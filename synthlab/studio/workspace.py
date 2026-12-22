@@ -69,6 +69,7 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
                         col(
                             "synths.sound",
                             "synths.layers",
+                            "synths.looper",
                             "synths.chain",
                             "synths.panels",
                             row("fx.layer", "fx.master"),
@@ -90,6 +91,7 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
                     "synths": row(
                         col(
                             "synths.sound",
+                            "synths.looper",
                             "synths.layers",
                             "synths.macros",
                             "synths.xy",
@@ -120,6 +122,7 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
                         col(
                             "synths.sound",
                             "synths.layers",
+                            "synths.looper",
                             "synths.chain",
                             "synths.panels",
                             group(

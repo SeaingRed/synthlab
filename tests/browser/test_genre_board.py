@@ -7,11 +7,12 @@ def test_pack_and_board(studio):
     page.on("dialog", lambda dialog: dialog.accept("Orbit"))
     page.evaluate(
         "() => Object.assign(synthlab.looper.slots()[0],"
-        " {clip:'Fixture', bars:2, id:'A', n:1})"
+        " {clip:'Fixture', bars:2, id:'A', n:1}) && synthlab.looper.paint()"
     )
     for cmd in ("rename", "copy", "saveBoard"):
         page.locator(f'[data-looper="{cmd}"]').evaluate("(el) => el.click()")
     page.reload()
+    assert page.locator("#board-name").input_value() == "Orbit"
     page.locator('[data-looper="loadBoard"]').evaluate("(el) => el.click()")
     assert page.evaluate(
         "() => synthlab.looper.slots().slice(0,2).map(s=>s.label)"
@@ -32,6 +33,7 @@ def test_live_note_loop(studio):
     page.evaluate("""() => {
         const s = window.synthlab;
         Object.assign(s.looper.slots()[0], {clip:"Test", bars:1, notes:[[0,.5,60,.8]]});
+        window.synthlab.looper.paint();
         window.calls = [];
         s.loopVoice = {
           ready: async () => { s.ensureCtx(); await s.getCtx().resume(); return true; },
@@ -53,6 +55,7 @@ def test_live_notes_reach_master(studio):
         Object.assign(window.synthlab.looper.slots()[0], {
           clip:"Recorded", bars:1, notes:[[0,1,60,.8],[2,1,67,.7]]
         });
+        window.synthlab.looper.paint();
         document.querySelector('[data-looper=liveNotes]').click();
     }""")
     studio.wait_sound()
@@ -69,6 +72,7 @@ def test_multitrack_notes(studio):
         for (const i of [0,1]) Object.assign(s.looper.slots()[i], {
           clip:"Test"+i, bars:1, notes:[[0,.5,60+i,.8]]
         });
+        window.synthlab.looper.paint();
         window.calls = [];
         s.loopVoice = {
           ready: async () => { s.ensureCtx(); await s.getCtx().resume(); return true; },
@@ -123,6 +127,7 @@ def test_note_variations(studio):
     result = page.evaluate("""() => {
       const s = window.synthlab.looper.slots()[0];
       Object.assign(s, {clip:"Original",bars:1,notes:[[0,1,60,.75]]});
+      window.synthlab.looper.paint();
       document.getElementById("board-shift").value = 12;
       document.getElementById("board-hits").value = 5;
       document.getElementById("board-repeat").value = 2;

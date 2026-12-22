@@ -75,7 +75,7 @@ from ..clips import (
 )
 from ..render import RenderError, loop_refusal
 from ..routing import (
-    ClipUpload,
+    KeysUpload,
     OutsideLock,
     StrForm,
     Svc,
@@ -105,7 +105,7 @@ def _number(raw: str, lo: float, hi: float) -> float | None:
 
 @router.post("/take/keys")
 def take_keys(
-    request: Request, form: StrForm, upload: ClipUpload, svc: Svc
+    request: Request, form: StrForm, upload: KeysUpload, svc: Svc
 ) -> Response:
     """A keys take into the clip store, kept: its audio as recorded (the
     browser has cut it to its bars), with `keytakes`' meta and its notes'
@@ -163,10 +163,10 @@ def take_keys(
     if form.get("beat") == "1":
         meta["beat"] = True
     kt.write_notes(s.data_dir, name, {"notes": notes})  # there before the clip is
-    # (a take of up to 60 s, a free take's length: `limits.MAX_KEY_TAKE_SECONDS`)
-    save_clip(
-        s.data_dir, name, audio, sr=sr, meta=meta, cap=limits.MAX_KEY_TAKE_SECONDS
-    )
+    # (⏺ Rec's take is a free take's length at most; a looper slot's, longer)
+    looper = form.get("looper") == "1"
+    cap = limits.MAX_LOOPER_SECONDS if looper else limits.MAX_KEY_TAKE_SECONDS
+    save_clip(s.data_dir, name, audio, sr=sr, meta=meta, cap=cap)
     resp = kept_as(HTMLResponse(""), asked, name)
     try:
         made = _loop_from_take(s, name, meta, notes, payload, steps, arp=arp)
@@ -1691,7 +1691,7 @@ def board_effect(request: Request, form: StrForm, svc: Svc) -> Response:
     if not loaded:
         return svc.toast("The recording is missing.")
     audio, sr = loaded
-    if not 64 <= len(audio) <= limits.MAX_KEY_TAKE_SECONDS * sr or sr < 8000:
+    if not 64 <= len(audio) <= limits.MAX_LOOPER_SECONDS * sr or sr < 8000:
         return svc.toast("This clip is outside the loop editor limits.")
     edited = transform(audio, sr, int(bars), mode)
     kept = free_clip_name(directory, f"{mode} {name}")
@@ -1700,7 +1700,7 @@ def board_effect(request: Request, form: StrForm, svc: Svc) -> Response:
         kept,
         edited,
         sr=sr,
-        cap=limits.MAX_KEY_TAKE_SECONDS,
+        cap=limits.MAX_LOOPER_SECONDS,
         meta={"source": f"{mode} of {name}", "bpm": bpm, "bars": int(bars)},
     )
     return HTMLResponse(
