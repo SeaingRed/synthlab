@@ -91,8 +91,8 @@ def test_stacked_typing_rows_tile_through_the_surface():
     # a running key-count start index, not a flat rank * 12 lift
     assert "const startOf = (r) =>" in js
     assert "const semiOffset = (r) => Math.max(0, rank(r)) * 12;" not in js
-    # (a row's keys in its order — straight or snake: keyorder.js)
-    assert "n + codesOf(x).codes.length" in js
+    # (`wide`: a whole row's keys, or a half's grid of five: keyorder.js)
+    assert "n + codesOf(x).wide" in js
     # wrap past the last pad lifts rather than going dead, by the pad list's
     # own span — the note pads run A3..A5, so a flat +12 fell an octave
     assert "pads[((abs % len) + len) % len]" in js

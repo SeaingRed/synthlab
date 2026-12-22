@@ -239,8 +239,8 @@ def test_every_island_states_a_budget_and_keeps_it():
     # flightrec.js is the flight recorder (the last two minutes of errors,
     # slow frames, requests and load, saved to /debug/incident): it must load
     # before every other island to hear their errors — 87;
-    # keyorder.js is the rows layout's order (straight / snake) and split (the
-    # right half the drums): chords.js was at its budget — 88;
+    # keyorder.js is the rows layout's order (straight / snake) and halves
+    # (each hand its own choice): chords.js was at its budget — 88;
     # pedalres.js is the pedal resonance (the strings an open damper lets
     # ring: an impulse built once, a send held by Shift or CC 64): livefx.js
     # was at its budget and owns no pedal — 89;
@@ -836,7 +836,7 @@ def test_chords_island_within_budget(tmp_path):
     # row's letter on its root key, a chord's first note in the press
     # 370 -> 390: "chords in key" follow the loop's chords (the
     # chord under the playhead, its pad lit), the bridge passes the arp's `at`
-    assert len(_code_lines(p)) <= 400
+    assert len(_code_lines(p)) <= 416
     js = p.read_text(encoding="utf-8")
     assert "stopImmediatePropagation" in js and "chordAt" in js
     assert "midiOf" in PIANO.read_text(encoding="utf-8")

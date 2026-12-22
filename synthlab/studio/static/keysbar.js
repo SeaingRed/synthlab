@@ -31,7 +31,7 @@
 //     column to the cockpit's edge, --keys-l / --keys-r); folded, #kbd-sum
 //     says what the keys play (the sounding chord or note, else Play's
 //     choice · the layout · the octave).
-// Budget: <= 120 code lines (90 -> 110: a note's name, the
+// Budget: <= 122 code lines (-> 122: the halves' own choices in the strip; 90 -> 110: a note's name, the
 // folded dock's summary, the frame's measure; -> 116: a
 // response's settles answered once a frame, the strip and the measure
 // written only when they changed; -> 120: live --top-h measure of .topdock
@@ -124,13 +124,15 @@
     // layer) share one chip — "1 Q A Z chords", not "chords" four times: the
     // toolbar stays one row at 1920 px
     const chips = [];
+    const halves = S.keyOrder?.halves(); // the keyboard in halves (keyorder.js): what each plays, "◧ notes ◨ drums"
     for (const [r, cap] of Object.entries(ROWS)) {
+      if (halves && r !== "num" && !halves.includes("rows")) continue; // (no half plays the letter rows' choices)
       const what = row(r, "row") || "off", lane = by && what !== "off" ? row(r, "lane") : "", last = chips.at(-1);
       if (last?.what === what && last.lane === lane) { last.caps.push(cap); continue; }
       chips.push({ what, lane, caps: [cap] });
     }
-    // the order and the split (keyorder.js), when on: "⇄" and "½ drums" after the rows
-    const order = [S.keyOrder?.snake() && "⇄", S.keyOrder?.split() && "½ drums"].filter(Boolean);
+    // the order and the halves (keyorder.js), when on, after the rows (a half that plays the rows says nothing)
+    const order = [S.keyOrder?.snake() && "⇄", ...(halves || []).map((h, i) => h !== "rows" && `${"◧◨"[i]} ${h === "off" ? "—" : SHORT[h] || h}`)].filter(Boolean);
     const sig = JSON.stringify([chips, order]);
     if (box.dataset.sig === sig) return; // the same rows: nothing to redraw
     box.dataset.sig = sig;
