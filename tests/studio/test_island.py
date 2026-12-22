@@ -260,8 +260,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # looper.js keeps the playing, this the writing — 94;
     # sounddock.js is the Sounds dock (its filter, the genre packs, Recent,
     # Shuffle, the list's cursor, ☰), out of audio.js, which outgrew its
-    # budget with it — 95
-    assert len(islands) == 95, [p.name for p in islands]
+    # budget with it — 95;
+    # strike.js is the light a played key or pad gives off: piano.js and
+    # keys.js sound the note, and neither has room to draw it — 96
+    assert len(islands) == 96, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -435,6 +437,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/soundmenu.js",
         "/static/space.js",
         "/static/steps.js",
+        "/static/strike.js",
         "/static/talkbox.js",
         "/static/transport.js",
         "/static/tweak.js",

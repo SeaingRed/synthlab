@@ -23,6 +23,8 @@
    #view, where workspace.js lays modules out; its own fold is the one that
    stays. #}
 <section class="keys-dock module" id="keys-dock" aria-label="Keyboard">
+  {#- the light the played keys send up over the panels (strike.js fills it) -#}
+  <div id="played-light" aria-hidden="true"></div>
   <div class="kbd-head">
     <button type="button" class="fold keys-fold" data-fold="keys-dock" data-fold-page aria-expanded="true"
             data-fold-auto="(max-height: 899px), (pointer: coarse)"

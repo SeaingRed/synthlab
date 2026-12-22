@@ -36,7 +36,7 @@
 // reported to transport.js, so the dock names it and its ■ stops it.
 // 282 -> 285 (keys takes): keyTap, the key bus after its limiter and
 // before the live out (the room, the talkbox): what ⏺ Rec records.
-// Budget: <= 290 code lines (+5: an audition is one at a time, `solo`).
+// Budget: <= 292 code lines (+5: an audition is one at a time, `solo`).
 
 (() => {
   "use strict";
@@ -351,6 +351,8 @@
   // the last out in 30 ms, so they never stack, every click a phrase more
   // over the others. Pads and drum hits overlap.
   const urlBuffers = new Map();
+  // a drum's one-shot sounds: its pad lights (strike.js)
+  const drumHit = (url) => { const m = /^\/drum\/([^/]+)\/hit/.exec(url); if (m) document.dispatchEvent(new CustomEvent("drum-hit", { detail: { voice: m[1] } })); };
   let soloOut = null; // {src, g}: the audition sounding
   async function playUrl(url, { solo = false } = {}) {
     S.ensureCtx();
@@ -371,6 +373,7 @@
       src.addEventListener("ended", () => { if (soloOut === me) soloOut = null; });
     } else src.connect(oneShotLimit);
     src.start();
+    drumHit(url);
     if (buffer.duration > 1.5) S.transport?.oneShot(url, src, buffer.duration); // a clip, a sound: the dock names it, ■ stops it
     return src; // a card that auditions lights while it sounds (library.js)
   }

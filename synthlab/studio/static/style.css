@@ -1336,6 +1336,15 @@ html[data-sounds-compact] .sound-card {
 .pkey.black .qhint { color: var(--key-white); }
 .octave .b1 { left: 9.5%; } .octave .b3 { left: 24%; }
 .octave .b6 { left: 52.5%; } .octave .b8 { left: 67%; } .octave .b10 { left: 81.5%; }
+/* the light a played key sends up, over the panels above the dock: its place
+   the note, its strength the velocity, its fade the sound's release
+   (strike.js, which moves opacity and transform alone) */
+#played-light { position: absolute; inset: auto 0 100% 0; height: min(46vh, 460px); overflow: clip; pointer-events: none; }
+#played-light > i { position: absolute; left: -120px; bottom: 0; width: 240px; height: 100%; transform-origin: 50% 100%; }
+#played-light b { position: absolute; inset: 0; opacity: 0; transform-origin: 50% 100%;
+  background:
+    radial-gradient(7% 62% at 50% 100%, oklch(from var(--hot) l c h / 0.75), transparent),
+    radial-gradient(50% 100% at 50% 100%, oklch(from var(--glow) l c h / calc(0.62 * var(--a-halo))), oklch(from var(--glow) l c h / calc(0.2 * var(--a-halo))) 42%, transparent); }
 /* a key lights like a filament: on at once, velocity-scaled core brightness
    (`--vel`, written on noteOn in piano.js), GPU key-travel depression, and a
    crisp glowing lip LED. No box-shadow transition (avoids neighbour repaints). */
@@ -1664,7 +1673,7 @@ html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey.down::afte
 .kr-lane { font-size: var(--fs-xs); color: var(--text-dim); }
 .kr-row.row-lifted .kr-name::after { content: " ↑"; color: var(--accent-text); }
 @media (max-width: 900px) {
-  .keys-dock { position: static; }
+  .keys-dock { position: relative; }
   /* phones: play is a floating button, so it is reachable anywhere (the
      toolbar keeps its corner clear: Play tools sat under it) */
   .kbd-bar { padding-right: 76px; }
@@ -2011,6 +2020,18 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent), transparent 55%),
               0 1px 3px oklch(from var(--black) l c h / 0.4), inset 0 0 0 3px var(--bg-raised); }
 .hit-pad:active { scale: 0.94; }
+/* struck: a flash across its whole face, each voice in its own shape. The
+   shape is drawn here, once; strike.js moves its opacity and transform */
+.hit-pad, #played-light { --hot: color-mix(in oklab, var(--glow), var(--white) var(--night, 50%) var(--day, 0%)); }
+.hit-pad { position: relative; overflow: clip; }
+.hit-pad::after { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, var(--hot), oklch(from var(--glow) l c h / 0.5) 45%, transparent); }
+.hit-pad:is([data-voice^="snare"], [data-voice^="rim"], [data-voice^="side"], [data-voice^="cross"])::after {
+  background: linear-gradient(180deg, transparent 12%, oklch(from var(--glow) l c h / 0.55) 40%, var(--hot) 50%, oklch(from var(--glow) l c h / 0.55) 60%, transparent 88%); }
+.hit-pad[data-voice^="clap"]::after { background: linear-gradient(180deg, oklch(from var(--glow) l c h / 0.75), oklch(from var(--glow) l c h / 0.25)); }
+.hit-pad:is([data-voice*="hat"], [data-voice^="open"], [data-voice^="half"], [data-voice^="crash"], [data-voice^="ride"], [data-voice^="splash"], [data-voice^="china"], [data-voice^="cym"])::after {
+  background: linear-gradient(105deg, transparent 22%, oklch(from var(--glow) l c h / 0.45) 42%, var(--hot) 50%, oklch(from var(--glow) l c h / 0.45) 58%, transparent 78%); }
+.hit-pad[data-voice^="tom"]::after { background: radial-gradient(closest-side, transparent 52%, oklch(from var(--glow) l c h / 0.6) 68%, var(--hot) 78%, transparent 96%); }
 @media (pointer: coarse) { html:not([data-pen]) {
   .hit-pad { width: 96px; height: 96px; }
 } }

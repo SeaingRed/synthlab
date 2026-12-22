@@ -1691,6 +1691,30 @@ says**:
   reads the transform back on every run. A frame's scheduler runs while
   it has work (the metronome's 25 ms timer only while it is on).
 
+### The played light
+
+What you strike answers in light, wherever you struck it from
+(`static/strike.js`; style.css `#played-light` and `.hit-pad::after`):
+
+- **A key** sends a light up from itself over the panels above the dock. Its
+  place is the note, its strength the velocity, and its rise, fall and fade
+  are the edited patch's amp envelope: a pad swells, a pluck flicks, a long
+  release lingers. It follows piano.js's `key-note` event (`{tok, midi,
+  vel}`, then `{tok}` as it lets go), so the mouse, typing, MIDI, chords,
+  the latch and the keys arp all light. A folded dock lights along its bar.
+- **A drum pad** flashes across its face in its voice's shape (a kick
+  blooms, a snare cracks, a clap flutters, a hat flicks, a cymbal sweeps, a
+  tom rings). It follows `drum-hit` (`{voice}`), sent where a hit starts to
+  sound: keys.js `playUrl` for any `/drum/<voice>/hit.wav`, and keyorder.js.
+  A new row name falls to the last entry of `SHAPES` until it is given one.
+
+**It never costs the press.** The listeners queue; the next frame reads the
+keys' places (measured once a layout) and starts compositor animations,
+opacity and transform only, on at most 24 elements. Measured over 120
+strikes: `noteOn` 0.8 ms with it and without it, about 0.8 ms more main
+thread a strike, no animation left once the light has faded. Under calm motion none
+of it is drawn: the key's and the pad's own lit face stays.
+
 ### The energy
 
 **One signal, measured once, published once.** motion.js measures

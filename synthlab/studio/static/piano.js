@@ -237,7 +237,7 @@
   }
   function sound(tok, el, midi, velocity, at, own) {
     startVoice(tok, el, velocity, at);
-    document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi } })); // keysbar.js names what sounds
+    document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi, vel: velocity } })); // keysbar.js names what sounds, strike.js lights it
     window.synthlab.onNoteOn?.(midi, velocity); // songrec.js captures takes
     window.synthlab.keyNote?.(tok, midi, velocity, at, own); // keyrec.js: a take's notes, ⟲ Capture's buffer (own: the keys arp's)
   }
