@@ -332,9 +332,9 @@ compact side bar, the comfy top bar and a touch context
 
 Eighty-eight budgeted JS files (`tests/studio/test_island.py` pins the
 count; `flightrec.js`, <= 175, is the flight recorder — "The flight
-recorder" below — the first deferred script; `keyorder.js`, <= 75, is the
-typing rows' order (straight / snake) and split (the right half the
-drums) — `keys-and-midi.md`, "Order and split" — loaded before chords.js; `arppat.js`, <= 80, is the arp pattern's walk for the keys arp —
+recorder" below — the first deferred script; `keyorder.js`, <= 106, is the
+typing rows' order (straight / snake) and halves (each hand its own
+choice) — `keys-and-midi.md`, "Order and halves" — loaded before chords.js; `arppat.js`, <= 80, is the arp pattern's walk for the keys arp —
 arppattern.py's, line for line, loaded after arp.js whose `pick` it uses:
 `loop-and-perform.md`, "The arp pattern"; `pagemotion.js`, <= 120, is the page transition — "The page
 transition" above — loaded after motion.js; `pagefill.js`, <= 200, is the filled pages' live parts — the Song editor's rows fitted to its pane and its ghost
@@ -745,13 +745,28 @@ Classic spectrum are the defaults.
 The editor's `.cockpit` is a strict CSS grid with named `grid-template-areas`
 (`strip chain panels fx perform bass keys` beside the dock; section 17
 re-arranges the same areas at 1200 and 2200 px: `perform` beside `bass`,
-then `fx` / `perform` / `bass` beside `panels`; `keys` holds `#keys-slot`,
+then `perform` a column from the looper down, `fx` a strip under
+`panels` with `bass` beside it; `keys` holds `#keys-slot`,
 the empty place the page frame's keyboard dock stands under: "The page
 frame" below)
 (defined twice in `static/style.css`: desktop and `max-width: 900px`). Any new
 top-level editor section needs its own named area in **both** definitions, or
 it lands in broken implicit rows below the layout. Verify template/CSS changes
 in a real browser (Playwright) — the test suite does not catch layout breakage.
+
+### One screen
+
+On a large desktop window the Synths page is one screen: with a five-unit
+chain loaded nothing stands under the keyboard and the page does not
+scroll, as the studio draws it and with the racks and the looper moved into
+columns (`tests/browser/test_one_screen.py`, 2560 x 1288). What holds it:
+the sound list is never taller than the room above the keys
+(`--view-head`, `--keys-h`) and scrolls inside itself; from 2200 px the XY
+pad and the sub spectrum take a share of the window's height, not a square
+of their column; an FX rack under 460 px wide (`@container fxscope`: a
+place, never the window) stacks its units one a row with the leads in its
+gutters, taking no line of their own. A laid-out page's read-outs
+(`#analysis`, outside the tree) stand in the head's row, not at its foot.
 
 ### The sticky topdock
 
@@ -1102,6 +1117,25 @@ session state; **the server's markup is always the default order**, and
   module is the rack; Clips' three are all members. Mix (its master strip
   holds the master rack) and Voice (its two racks in `#fx-rack`) have
   that shape, but no dock at all yet.
+
+## What is not used folds
+
+The Synths panels show what the sound uses (bench.js section 4,
+`paramui.idle`, the `data-p-*` rules in `editor.html`): a section whose
+every control is idle (`paramui._IDLE_HAND`: envelopes 3 / 4 and LFOs 2-6
+with no route, release noise tone with no noise) or a dial at 0 is its
+heading alone; the mod matrix rests while no route has a source;
+oscillator 2's rows, a warp's amount and hard sync hide while the switch
+that turns them on is off. The control that brings a thing back always
+stays on show, and nothing opened or touched folds under the hand. `rest()`
+compares what it would decide from (`told`) with last time before it
+unfolds anything to measure: unfolding lays the page out twice.
+
+**Measure after the layout, write in the next frame.** keysbar.js read the
+dock's size in a frame after writing to it: a forced layout of the whole
+page (335-492 ms at 4x CPU throttling, touch view), now a ResizeObserver's
+reading. To see such stalls, `Log.startViolationsReport` over CDP reports
+the same violations Chrome's console does.
 
 ## Page weight
 

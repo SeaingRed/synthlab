@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from synthlab.core import adsr
+from synthlab.core import ENV_EASE, SR, adsr
 
 KEYS = Path("synthlab/studio/static/keys.js")
 PIANO = Path("synthlab/studio/static/piano.js")
@@ -40,7 +40,8 @@ const fs = require("fs");
 // loads, run here against the stub window above rather than reimplemented.
 eval(fs.readFileSync(process.argv[2], "utf8"));
 const spec = JSON.parse(process.argv[3]);
-const out = spec.map((c) => Array.from(window.synthlab.releaseCurve(c.n, c.curve)));
+const curve = (c) => window.synthlab.releaseCurve(c.n, c.curve, c.ease);
+const out = spec.map((c) => Array.from(curve(c)));
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -61,8 +62,10 @@ def release_curves(cases, tmp_path):
 
 @pytest.mark.parametrize("curve", [1.0, 2.0, 3.5])
 def test_release_fade_matches_the_engine_release(curve, tmp_path):
-    n = 200
-    (got,) = release_curves([{"n": n, "curve": curve}], tmp_path)
+    n = 900
+    (got,) = release_curves(
+        [{"n": n, "curve": curve, "ease": min(1, ENV_EASE * SR / (n - 1))}], tmp_path
+    )
     # core.adsr with sustain 1 and a 2-sample gate (every segment is at
     # least one sample): its tail is the pure release from 1.0 to 0.0, n
     # samples of it (the release's own length; `release=0` here relied on

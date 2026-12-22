@@ -478,7 +478,7 @@ def test_the_sound_list_moves_under_the_fx_racks_folds_there_and_resets(studio):
     )
     assert abs(dock["x"] - fx["x"]) < 2 and abs(dock["width"] - fx["width"]) < 2
     assert dock["y"] >= fx["y"] + fx["height"] - 1
-    assert [["fx.layer"], ["fx.master"], ["synths.sounds"]] in _cols(page)
+    assert [["fx.master"], ["synths.sounds"]] in _cols(page)
     # its head and filter stay put while the list scrolls inside it
     page.evaluate("() => { document.getElementById('sound-dock').scrollTop = 400; }")
     head = page.locator("#sound-dock .sounds-head").bounding_box()
@@ -495,12 +495,13 @@ def test_the_sound_list_moves_under_the_fx_racks_folds_there_and_resets(studio):
     page.wait_for_timeout(
         800
     )  # (the view's entrance moves it with the page: motion.js)
-    # (still under the racks; the whole page sits 6 px higher after a reload)
+    # (still under the racks; the panels' opened sections are folded again,
+    # so the racks under them stand higher)
     again, fx = (
         _mod(page, "synths.sounds").bounding_box(),
         _mod(page, "fx.master").bounding_box(),
     )
-    assert abs(again["x"] - dock["x"]) < 2 and abs(again["y"] - dock["y"]) < 12
+    assert abs(again["x"] - dock["x"]) < 2
     assert again["y"] >= fx["y"] + fx["height"] - 1
     # back at the left: beside the panels, a list's width (not half the page)
     patch = _mod(page, "synths.panels").bounding_box()
@@ -544,30 +545,33 @@ def test_a_module_drops_into_the_room_under_a_column(studio):
     )
     assert abs(strip["x"] - fx["x"]) < 2 and strip["y"] >= fx["y"] + fx["height"] - 1
     # laid out, a column's last module keeps its own height too (no
-    # stretched last module): the room under the sub
-    # spectrum, to the foot of its column, is that column's foot
-    sub = _mod(page, "synths.sub").bounding_box()
+    # stretched last module): the room under Perform FX, to the foot of
+    # its column (the panels beside it are taller), is that column's foot
+    page.evaluate("() => scrollTo(0, 0)")
+    sub = _mod(page, "synths.pfx").bounding_box()
     bottom = sub["y"] + sub["height"]
     col = page.evaluate(
-        "() => document.querySelector('[data-module=\"synths.sub\"]')"
+        "() => document.querySelector('[data-module=\"synths.pfx\"]')"
         ".closest('ws-split[data-d=col]').getBoundingClientRect().bottom"
     )
-    assert page.evaluate(_FILLED, '[data-module="synths.sub"]') <= bottom + 1
+    assert page.evaluate(_FILLED, '[data-module="synths.pfx"]') <= bottom + 1
     assert col - bottom > 100
     under = (sub["x"] + sub["width"] / 2, bottom + 50)
-    _drag(page, page.locator("#ls-title").bounding_box(), under, at=(4, 4))
+    # (the chain, in view: the strip now stands at the page's foot)
+    loop = _mod(page, "synths.looper").bounding_box()
+    _drag(page, loop, under, at=(12, 18))
     assert _shade(page)["on"]
     page.mouse.up()
     page.wait_for_timeout(150)
     strip, sub = (
-        _mod(page, "synths.layers").bounding_box(),
-        _mod(page, "synths.sub").bounding_box(),
+        _mod(page, "synths.looper").bounding_box(),
+        _mod(page, "synths.pfx").bounding_box(),
     )
     assert abs(strip["x"] - sub["x"]) < 2
     assert strip["y"] >= sub["y"] + sub["height"] - 1
-    assert ["synths.bass"] in next(c for c in _cols(page) if ["synths.sub"] in c)
+    assert ["synths.xy"] in next(c for c in _cols(page) if ["synths.pfx"] in c)
     assert _cols(page) and any(
-        c[-2:] == [["synths.sub"], ["synths.layers"]] for c in _cols(page)
+        c[-2:] == [["synths.pfx"], ["synths.looper"]] for c in _cols(page)
     )
     # a panel at the foot of a shorter column of panels (Vowel's, under
     # Filter): Vowel keeps its own height, the room under it (to the foot
@@ -736,7 +740,9 @@ def test_every_right_hand_block_moves_by_its_frame_and_resets(studio):
     page.click("#view .ws-open")
     page.click('#ws-menu [data-cmd="Reset the layout"]')
     back = {m: _mod(page, m).bounding_box() for m in mods}
-    assert all(abs(back[m]["x"] - home[m]["x"]) < 3 for m in mods), (back, home)
+    # (Master FX holds a unit now, so its rack takes a rack's width)
+    still = [m for m in mods if m != "fx.master"]
+    assert all(abs(back[m]["x"] - home[m]["x"]) < 3 for m in still), (back, home)
     assert page.evaluate(_STATE) is None
 
 
@@ -871,6 +877,9 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
     page.click('#ws-menu [data-cmd="Reset the layout"]')
     page.set_viewport_size({"width": 2250, "height": 1000})
     studio.settle()
+    page.evaluate("() => document.getElementById('fx-rack').scrollIntoView()")
+    page.mouse.wheel(0, -200)
+    page.wait_for_timeout(200)
     fx_leg = page.locator("#fx-scope-master > legend").bounding_box()
     lfx = _mod(page, "fx.layer").bounding_box()
     _drop(page, fx_leg, (lfx["x"] + lfx["width"] / 2, lfx["y"] + 8), at=(8, 6))

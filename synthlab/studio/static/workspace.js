@@ -39,7 +39,7 @@
 // posts); a module's own actions are in its context menu (menu.js asks
 // `synthlab.workspace.rows`). Keys: F6 / Shift+F6 the next / previous
 // module, Alt+Shift+arrows move the focused one.
-// Budget: <= 675 code lines (the tree and its
+// Budget: <= 676 code lines (675 + a column's foot is no row, in carve; the tree and its
 // carving ~90, drawing it ~70, folds / floats / focus / added modules ~110,
 // the drag and its zones ~80, the sashes ~60, the keyboard ~35, the Layout
 // menu and the tabs ~40, the context menu's rows ~20; 530 -> 536 for a
@@ -260,9 +260,12 @@
     return t;
   }
   // the tree of a dock as the page draws it now: cut the members' rects
-  // across, else down, wherever no rect straddles the cut
+  // across, else down, wherever no rect straddles the cut. A strip across that is not as wide as the
+  // whole is a column's foot (the page's columns end at their own heights), not a row: down first, then
   function carve(items) {
     if (items.length === 1) return leaf(items[0].id);
+    const wide = (p) => Math.max(...p.map((x) => x.r.right)) - Math.min(...p.map((x) => x.r.left));
+    let foot = null;
     for (const [d, lo, hi] of [["col", "top", "bottom"], ["row", "left", "right"]]) {
       const parts = [];
       let cur = [], edge = -Infinity;
@@ -271,9 +274,11 @@
         cur.push(it); edge = Math.max(edge, it.r[hi]);
       }
       parts.push(cur);
-      const wide = (p) => Math.max(...p.map((x) => x.r.right)) - Math.min(...p.map((x) => x.r.left));
-      if (parts.length > 1) return { d, k: parts.map(carve), s: parts.map((p) => (d === "row" ? wide(p) : null)) };
+      if (parts.length < 2) continue;
+      if (d === "col" && parts.some((p) => wide(p) < wide(items) - 8)) foot = parts;
+      else return { d, k: parts.map(carve), s: parts.map((p) => (d === "row" ? wide(p) : null)) };
     }
+    if (foot) return { d: "col", k: foot.map(carve), s: foot.map(() => null) };
     return { d: "col", k: items.map((it) => leaf(it.id)), s: items.map(() => null) };
   }
   function carveDock(dock) {

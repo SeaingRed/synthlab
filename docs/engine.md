@@ -453,7 +453,14 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   always lands on silence: with `gate >= duration` there is no room for a
   release and it used to stop dead at the sustain level. **A gated release
   lasts the release time**, with the envelope's curve, and the envelope is
-  exactly zero after it: the ramp used to span whatever was left of the
+  exactly zero after it. **A decay and a release leave their level
+  smoothly** (`core.ENV_EASE`, 4 ms; `_eased`): `t ** (1 / curve)` is
+  vertical at 0, so a key let go fell 1-3 % of its level in one sample at
+  curve 2 and up to 18 % at 4 — a tick at the end of every clean note, in
+  the loop and under the keys. The first 4 ms are a cubic from no slope
+  that meets the curve in value and slope (`adsr_numpy`, `env.rs`,
+  voice-worklet.js and voice.ts `bent`, keys.js `releaseCurve`: change all
+  five together). The ramp used to span whatever was left of the
   buffer, so `note_span` — not the patch — set how long a note rang (a
   0.02 s release on a 2 s note was still at 68 / 45 / 23 % of its gate level
   50 / 150 / 300 ms after key-up; a 1-bar note at 124 bpm rang 190-410 ms
@@ -516,6 +523,14 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   key literals it moves): `/preview/{key}.wav` is served immutable, so a
   key whose inputs now render differently must become a new key (studio
   `docs/render-and-caches.md`, "The loop key").
+- **`tools/sound_audit.py` measures every shipped sound for faults** (915 of
+  them, about a minute): one note held and tapped at three octaves, each
+  lane with its own FX — clicks, a tail that stops or never dies, an offset,
+  a level out of line with its shelf. Run it after an envelope, filter or FX
+  change and after adding sounds. It says where a render is broken, never
+  whether a sound is good. Known and left: saw edges on basses played under
+  their range read as clicks, vinyl's bed "rings" by design, a driven
+  asymmetric bass holds a small offset.
 - **Genre layer** (details in
   `synthlab/studio/docs/sounds-and-breeding.md`, "Genre recipes, kits and
   chains"): 12 melodic-techno / UK-garage recipe Sounds

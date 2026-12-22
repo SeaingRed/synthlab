@@ -439,9 +439,14 @@ fn adsr<'py>(
     curve: f64,
     k: usize,
     rel_n: usize,
+    ease: f64,
 ) -> Bound<'py, PyArray1<f64>> {
     let mut env = vec![0.0f64; n];
-    py.detach(|| dsp::env::adsr(&mut env, gate_n, a_full, d_full, sustain, curve, k, rel_n));
+    py.detach(|| {
+        dsp::env::adsr(
+            &mut env, gate_n, a_full, d_full, sustain, curve, k, rel_n, ease,
+        )
+    });
     PyArray1::from_vec(py, env)
 }
 

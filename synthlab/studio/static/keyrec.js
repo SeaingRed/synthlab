@@ -81,7 +81,7 @@
 //   notes are, at most a point each 1/50 beat, and posted beside them
 //   (`moves`: the live patch's values at the downbeat, then the moves).
 //   The loop keeps them as curves; the session's sound stays as left.
-// Budget: <= 322 code lines (110 -> 180: the key bus, takes
+// Budget: <= 323 code lines (110 -> 180: the key bus, takes
 // on the loop's bars, their notes, ▶ in time — kept in this island;
 // 190 -> 250: Rec into the selected slot, ⟲ Capture, the arp's
 // print; 250 -> 260: free record — a take is this island's; 260 -> 280:
@@ -89,7 +89,7 @@
 // 280 -> 300: the cut's marker — where the recording starts, measured;
 // 300 -> 320: "the keys I held" — [data-key-arp], S.keyHeld, the take's arp —
 // and the take's bar grid the keys arp counts from, S.keyRecGrid;
-// 320 -> 322: the looper's notes, S.keyCapture.notesIn, off ⟲ Capture's pool).
+// 320 -> 323: the looper's notes, S.keyCapture.notesIn / .recent, off ⟲ Capture's pool).
 // - "Arp: its notes | the keys I held" ([data-key-arp], synthlab.keyRecArp,
 //   "notes" first): held, a take made while the keys arp plays keeps the
 //   keys pressed (piano.js S.keyHeld: press, release, velocity) and posts
@@ -309,12 +309,13 @@
     if (midi === undefined) { const n = sounding.get(id); if (n) { n.end = t; sounding.delete(id); } return; }
     const n = { t, midi, vel: typeof vel === "number" ? Math.min(1, Math.max(0, vel)) : 1, arp: !!own };
     heard.push(n); sounding.set(id, n);
-    while (heard.length > 1000 || t - heard[0].t > 120) { const gone = heard.shift(); for (const [k, x] of sounding) if (x === gone) sounding.delete(k); }
+    while (heard.length > 3200 || t - heard[0].t > 250) { const gone = heard.shift(); for (const [k, x] of sounding) if (x === gone) sounding.delete(k); }
   }
   // the looper's (looper.js): the notes heard from t0 to t1 (heard time: the
   // looper's bar lines), each [start, length, midi, velocity] in beats from t0
-  S.keyCapture.notesIn = (t0, t1, beat) => heard.filter((n) => !n.arp && n.t >= t0 - 0.02 && n.t < t1 - 0.02).slice(-800)
+  S.keyCapture.notesIn = (t0, t1, beat) => heard.filter((n) => !n.arp && n.t >= t0 - 0.02 && n.t < t1 - 0.02).slice(-2400)
     .map((n) => [r3(Math.max(0, n.t - t0) / beat), r3(Math.max(0.01, Math.min(n.end ?? t1, t1) - Math.max(n.t, t0)) / beat), n.midi, r3(n.vel)]);
+  S.keyCapture.recent = (now) => heard.map((n) => [n.t, n.end ?? now]); // its "Keep what I just played"
   async function capture(arp) {
     const now = S.heardTime(), beat = 60 / bpm(), bar = (S.barBeats?.() || 4) * beat;
     const pool = heard.filter((n) => !arp || n.arp);

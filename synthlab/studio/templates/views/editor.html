@@ -12,7 +12,7 @@
     (bench.js keeps them as the controls move): a :has() on #view made
     every DOM change on the page restyle ~1,500 of its controls
     (frontend.md, "Page weight") -#}
-{% set switches = ["osc1", "osc2", "osc3", "filter2_route", "osc2_sync", "osc3_warp", "osc1_warp2", "osc2_warp2", "osc3_warp2", "lfo_shape", "lfo2_shape", "lfo3_shape", "lfo4_shape", "lfo5_shape", "lfo6_shape"] %}
+{% set switches = ["osc1", "osc2", "osc3", "filter2_route", "osc2_sync", "osc1_warp", "osc2_warp", "osc3_warp", "osc1_warp2", "osc2_warp2", "osc3_warp2", "lfo_shape", "lfo2_shape", "lfo3_shape", "lfo4_shape", "lfo5_shape", "lfo6_shape"] %}
 <main class="cockpit" id="view" hx-history-elt data-view="editor" data-ws-dock="synths"
       data-switches="{{ switches | join(' ') }}"{% for n in switches %} data-p-{{ n }}="{{ patch[n] }}"{% endfor %}>
 
@@ -186,6 +186,8 @@
      the sound bar's "Agent" button #}
   {% include "fragments/agent_drawer.html" %}
 
+  {% include "fragments/looper.html" %}
+
   {% include "fragments/chain.html" %}
 
   {# Shape-specific rows (FM, pluck, wavetable) are hidden unless an
@@ -206,6 +208,14 @@
     {#- filter 2's rows while it plays; a drawn LFO's drawing while
         its shape is "drawn"; a target jack while its module can be heard
         (or a lead is plugged into it) -#}
+    {#- oscillator 2's rows while it is off, a warp's amount while its mode
+        is, the second warp while neither is on: the pick that brings each
+        back stays on show -#}
+    #view[data-p-osc2=""] :is(#row-osc2_level, #row-osc2_octave, #row-osc2_detune, .sync-block, .warp-block:has(> #row-osc2_warp)),
+    {% for k in (1, 2, 3) %}#view[data-p-osc{{ k }}_warp="off"] #row-osc{{ k }}_warp_amt,
+    #view[data-p-osc{{ k }}_warp2="off"] #row-osc{{ k }}_warp2_amt,
+    #view[data-p-osc{{ k }}_warp="off"][data-p-osc{{ k }}_warp2="off"] #row-osc{{ k }}_warp2{{ "," if not loop.last }}
+    {% endfor %}{ display: none; }
     #view[data-p-filter2_route="off"] .f2-block > .param:not(#row-filter2_route) { display: none; }
     {% for k in ("lfo", "lfo2", "lfo3", "lfo4", "lfo5", "lfo6") %}
     #view:not([data-p-{{ k }}_shape="drawn"]) #draw-{{ k }} { display: none; }
@@ -250,7 +260,7 @@
     {% set notes = {"Source": "FM, FM4, pluck, wavetable, sampler, granular and spectral settings appear here when an oscillator uses that shape.",
                     "Vowel": "Shapes the sound like a sung vowel. Raise Vowel amount to hear it; automate the vowel for talking sounds.",
                     "Motion": "The modulators: LFO 1, the filter LFO, vibrato, tremolo, pulse width, the pitch envelope and bend, the wheels. The mod matrix routes them.",
-                    "Modulators": "Envelopes 3 and 4 and LFOs 2 to 6: they move nothing until a route in the mod matrix reads them (LFOs 4-6 fold away until one does)."} %}
+                    "Modulators": "Envelopes 3 and 4 and LFOs 2 to 6: they move nothing, and stay folded, until a route in the mod matrix reads them."} %}
     {% for col in layout %}
     <div class="pcol">
     {% set rest = (groups | map(attribute=0) | reject("in", named) | list) if loop.last else [] %}
@@ -510,11 +520,10 @@
      their place in the server's grid (`data-ws-pass`), its summary the
      narrow screen's fold. #}
   <details class="perform-tools rack" id="perform-tools" data-ws-pass>
-    <summary><span class="caps">Perform</span> <span class="summary-sub">macros · XY pad · looper · FX</span></summary>
+    <summary><span class="caps">Perform</span> <span class="summary-sub">macros · XY pad · FX</span></summary>
     <div class="perform-tools-body">
       {% include "fragments/macros.html" %}
       {% include "fragments/xypad.html" %}
-      {% include "fragments/looper.html" %}
       {% include "fragments/pfx.html" %}
     </div>
   </details>

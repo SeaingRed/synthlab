@@ -42,13 +42,15 @@
 //    routes. It is drawn as its heading alone; a click (Enter, Space) opens
 //    it, and one opened or touched stays open for the page's life, so
 //    nothing folds under the hand. No state: the patch says what rests.
+//    The mod matrix rests while no route has a source.
 // 146 -> 188: the sections at rest.
 // 188 -> 190: a route's switch — a bypassed route's lead is drawn faint,
 // and a lead dropped into a bypassed free slot switches it on.
 // 5. The patch's switches on #view (`data-p-osc1` …): what Synths' shape
 //    rows and jacks read, instead of a :has() on #view (frontend.md, "Page
 //    weight"). 190 -> 200.
-// Budget: <= 200 code lines.
+// 200 -> 210: the mod matrix at rest; nothing measured while nothing moved.
+// Budget: <= 210 code lines.
 
 (() => {
   "use strict";
@@ -199,24 +201,33 @@
     document.querySelector('[popovertarget="agent-drawer"]:not(.ad-close)')?.focus();
   });
   // ---- 4. a section at rest folds to its heading -----------------------------
-  const HEADS = ":is(#patch, .patch-panel) h4.subhead, fieldset.patch-panel:not(#panel-mod-matrix) > legend";
+  const HEADS = ":is(#patch, .patch-panel) h4.subhead, fieldset.patch-panel > legend";
   const opened = new Set();
   const keyOf = (h) => h.id || h.parentElement.id;
   const runOf = (h) => {
     const run = [];
-    for (let n = h.nextElementSibling; n && !n.matches("h4.subhead"); n = n.nextElementSibling) run.push(n);
+    const bayed = h.parentElement.id === "panel-mod-matrix"; // (one run: the bay, its rows, "+ route")
+    for (let n = h.nextElementSibling; n && (bayed || !n.matches("h4.subhead")); n = n.nextElementSibling) run.push(n);
     return run;
   };
   const still = (c) => c.type === "range" && +c.value === 0;
   // every control on show in the run, in a row or not (an FM4 operator's dial, a wavetable's frame)
-  const atRest = (run) => {
+  const atRest = (run, h) => {
+    if (h.parentElement.id === "panel-mod-matrix") return routes().every((r) => r.src === "none"); // nothing plugged in
     const ctls = run.flatMap((n) => [...n.querySelectorAll("input, select")]).filter((c) => c.offsetParent && !c.closest("[popover]"));
     return ctls.length > 0 && ctls.every((c) => c.closest(".param[data-idle]") || still(c));
   };
+  // what a rest is decided from, read without unfolding anything: the same as last time, nothing to do
+  // (unfolding to measure lays the whole page out twice)
+  let known = "";
+  const told = (heads) => heads.map(([h, run]) => [!!h.offsetParent, h.hasAttribute("data-seen"), h.dataset.rest, opened.has(keyOf(h)),
+    run.every((n) => n.hasAttribute("data-rested")), ...run.flatMap((n) => [...n.querySelectorAll("input, select")]).map((c) => (c.closest(".param[data-idle]") || still(c) ? 1 : 0))].join()).join(";")
+    + Object.values(document.querySelector("#view[data-switches]")?.dataset ?? {}).join() + routes().map((r) => r.src).join();
   function rest() {
     const heads = [...document.querySelectorAll(HEADS)].map((h) => [h, runOf(h)]);
+    if (told(heads) === known) return;
     for (const [, run] of heads) run.forEach((n) => n.removeAttribute("data-rested")); // measured as laid out unfolded
-    const rests = heads.map(([h, run]) => !!h.offsetParent && atRest(run)); // every read before any write
+    const rests = heads.map(([h, run]) => !!h.offsetParent && atRest(run, h)); // every read before any write
     // a section folds as its page arrives (a head not yet `data-seen`: a load, a morph), and stays as it
     // was after: an edit's own swaps find the idle marks a beat behind, and never fold what is on show
     heads.forEach(([h, run], i) => {
@@ -230,6 +241,7 @@
       if (h.matches("h4")) h.title = "at rest: nothing here is heard now. Click to " + (fold ? "open it" : "fold it");
       if (fold) run.forEach((n) => n.setAttribute("data-rested", ""));
     });
+    known = told(heads);
   }
   const headAt = (e) => (e.target.closest?.("button, select, input, [popover]") ? null : e.target.closest?.("[data-rest]"));
   function flip(e) {

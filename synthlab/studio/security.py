@@ -46,6 +46,8 @@ FRAME_OPTIONS = "SAMEORIGIN"
 # test's monkeypatch of the attribute still takes effect).
 _PATH_UPLOAD_LIMITS = {
     "/voice/take": "MAX_TAKE_UPLOAD_BYTES",
+    # a looper take runs to four minutes (limits.MAX_LOOPER_SECONDS)
+    "/take/keys": "MAX_KEY_TAKE_UPLOAD_BYTES",
     # the larger of its two forms: a bundle; a bare project.json is held to
     # MAX_PROJECT_UPLOAD_BYTES by the route itself (routes/export.py)
     "/project/import": "MAX_PROJECT_ZIP_BYTES",

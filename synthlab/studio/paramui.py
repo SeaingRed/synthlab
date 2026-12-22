@@ -1095,6 +1095,13 @@ def _lfo_routed(k: int) -> Callable[[Any], bool]:
     return lambda p: _lfo_reads(p, k)
 
 
+def _env_routed(k: int) -> Callable[[Any], bool]:
+    """Does a route that plays read general envelope k?"""
+    return lambda p: any(
+        slot_active(p, s) and getattr(p, f"{s}_src") == f"env{k}" for s in MOD_SLOTS
+    )
+
+
 # hand-made fields (no genes, so `params.live` never asks about them) that
 # are idle under a rule of their own: the rule says when they are heard
 _IDLE_HAND: tuple[tuple[tuple[str, ...], Callable[[Any], bool], str], ...] = (
@@ -1112,16 +1119,37 @@ _IDLE_HAND: tuple[tuple[tuple[str, ...], Callable[[Any], bool], str], ...] = (
         osc3_on,
         "oscillator 3's level is 0",
     ),
-    # LFOs 4-6: heard only through a route (their section folds while none
-    # reads them: bench.js)
+    # envelopes 3 and 4 and LFOs 2-6: heard only through a route (their
+    # section folds while none reads them: bench.js)
+    *(
+        (
+            tuple(
+                f"env{k}_{t}"
+                for t in (
+                    "attack",
+                    "decay",
+                    "sustain",
+                    "release",
+                    "curve",
+                    "attack_sync",
+                    "decay_sync",
+                    "release_sync",
+                )
+            ),
+            _env_routed(k),
+            f"no route uses envelope {k}",
+        )
+        for k in (3, 4)
+    ),
     *(
         (
             tuple(f"lfo{k}_{t}" for t in ("rate", "phase", "shape", "sync", "mode")),
             _lfo_routed(k),
             f"no route uses LFO {k}",
         )
-        for k in (4, 5, 6)
+        for k in (2, 3, 4, 5, 6)
     ),
+    (("rel_noise_tone",), lambda p: p.rel_noise > 0, "release noise is 0"),
 )
 IDLE_WHY.update({n: why for names, _rule, why in _IDLE_HAND for n in names})
 GLIDE_WHY = "heard on slides — the riff phrase has them (the keys glide note to note)"

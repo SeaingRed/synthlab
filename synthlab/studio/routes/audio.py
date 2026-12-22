@@ -139,6 +139,10 @@ LANE_SETTLE = 1.0
 # Where a lane render's tail is cut: under -100 dBFS nothing is heard, and
 # `Song.render`'s padding (4 beats + 1 s) would otherwise ride every key.
 LANE_FLOOR = 1e-5
+# A lane whose chain makes sound of its own (vinyl's crackle and hiss) never
+# falls to the floor: it would stop dead where the padding ends. What is
+# still over -60 dB there fades over this many seconds.
+LANE_FADE, LANE_STOP = 0.5, 1e-3
 
 
 def render_lane(voice, units, arr, pitch: str, hold: bool, pk: str) -> RenderResult:
@@ -154,6 +158,12 @@ def render_lane(voice, units, arr, pitch: str, hold: bool, pk: str) -> RenderRes
     n_note = round(dur * SR)
     loud = np.flatnonzero(np.max(np.abs(audio), axis=1) > LANE_FLOOR)
     audio = audio[: max(n_note, loud[-1] + 1 if len(loud) else 0)]
+    fade = min(
+        len(audio) - n_note, round(LANE_FADE * SR)
+    )  # (the tail's, never the note's)
+    if fade > 1 and np.abs(audio[-1024:]).max() > LANE_STOP:
+        ramp = 0.5 * (1 + np.cos(np.pi * np.linspace(0, 1, fade)))
+        audio = np.concatenate([audio[:-fade], audio[-fade:] * ramp[:, None]])
     analysis = {}
     if hold:
         settle = LANE_SETTLE if units else 0.0

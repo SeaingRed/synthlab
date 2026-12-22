@@ -36,7 +36,7 @@
 // reported to transport.js, so the dock names it and its ■ stops it.
 // 282 -> 285 (keys takes): keyTap, the key bus after its limiter and
 // before the live out (the room, the talkbox): what ⏺ Rec records.
-// Budget: <= 292 code lines (+5: an audition is one at a time, `solo`).
+// Budget: <= 295 code lines (292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
 
 (() => {
   "use strict";
@@ -253,9 +253,13 @@
   // core.adsr's release, 1 -> 0 over n points: 1 - u^(1/curve). The loop
   // render releases along this curve, so a held key must too (a straight
   // line was a different tail from the same note in the loop).
-  function releaseCurve(n, curve = 2) {
-    const out = new Float32Array(n);
-    for (let i = 0; i < n; i++) out[i] = 1 - Math.pow(i / (n - 1), 1 / (curve || 1));
+  // Its first 4 ms (`ease` of it) leave the held level with no step: core._eased.
+  function releaseCurve(n, curve = 2, ease = 0) {
+    const out = new Float32Array(n), c = 1 / (curve || 1), g = Math.pow(ease, c);
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1), x = u / ease;
+      out[i] = 1 - (u < ease ? g * x * x * (3 - c - (2 - c) * x) : Math.pow(u, c));
+    }
     return out;
   }
   // Fades the still-looping sustain rather than jumping into the render's own
@@ -268,7 +272,7 @@
     if (!h?.src.loop || h.released) return;
     h.released = true;
     const t = ctx().currentTime, r = Math.max(0.02, release);
-    const level = h.g.gain.value, curve = releaseCurve(256, h.g.curve);
+    const level = h.g.gain.value, curve = releaseCurve(256, h.g.curve, Math.min(1, 0.004 / r));
     for (let i = 0; i < curve.length; i++) curve[i] *= level;
     h.g.gain.cancelScheduledValues(t);
     h.g.gain.setValueCurveAtTime(curve, t, r);

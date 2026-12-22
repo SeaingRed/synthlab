@@ -45,6 +45,7 @@
      playing", the cue under each ▶, Space and Shift+Space #}
   {#- the looper before the transport: its Space, while lit, comes first -#}
   <script src="{{ asset('/static/loop-midi.js') }}" defer></script>
+  <script src="{{ asset('/static/looptake.js') }}" defer></script>
   <script src="{{ asset('/static/looper.js') }}" defer></script>
   <script src="{{ asset('/static/pfx.js') }}" defer></script>
   <script src="{{ asset('/static/transport.js') }}" defer></script>
@@ -72,9 +73,9 @@
   <script src="{{ asset('/static/letters.js') }}" defer></script>
   {# ... and its columns layout: after letters.js (it reads the switch), before chords.js for the same reason #}
   <script src="{{ asset('/static/columns.js') }}" defer></script>
-  {# the rows layout's order (straight / snake) and split (the right half
-     the drums): before chords.js, whose rows it hands their keys and which
-     must never hear a right-half key the drums play #}
+  {# the rows layout's order (straight / snake) and halves (each hand
+     its own choice): before chords.js, whose rows it hands their keys and
+     which must never hear a key the drums play #}
   <script src="{{ asset('/static/keyorder.js') }}" defer></script>
   <script src="{{ asset('/static/space.js') }}" defer></script>
   <script src="{{ asset('/static/perform.js') }}" defer></script>

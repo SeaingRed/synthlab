@@ -322,7 +322,9 @@ class RenderInputs:
 #   3  the pitch unit splices each grain in phase with the last
 #   4  stems are held as float32 (`StemCache`): every stem a mix sums is
 #      rounded to float32 first, cached or not
-RENDER_REV = 4
+#   5  a decay and a release leave their level smoothly (`core.ENV_EASE`),
+#      and a drum hit lands on silence (`drums._norm`)
+RENDER_REV = 5
 
 
 def _layer_gain(lay) -> float:

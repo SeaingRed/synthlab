@@ -127,10 +127,19 @@ MAX_FREE_TAKE_SECONDS = 60.0
 # (`MAX_STORED_CLIP_SECONDS`); a reader with a cap of its own takes the
 # start (the sampler's 30 s, `sampler.MAX_SAMPLE_SECONDS`).
 MAX_KEY_TAKE_SECONDS = MAX_FREE_TAKE_SECONDS
+# One loop of the live looper (looper.js, POST /take/keys with `looper`):
+# "until I stop" is a whole improvisation, not a bar count. Four minutes at
+# 48 kHz is a 46 MB upload (measured: read and written in 0.3 s) and ~90 MB
+# of the page's memory a slot
+MAX_LOOPER_SECONDS = 240.0
+MAX_KEY_TAKE_UPLOAD_BYTES = 48_000_000  # POST /take/keys: that take's WAV
 # the longest clip the store keeps (`clips.save_clip`) and reads back (the
-# hub, a project bundle): a free take's
+# hub, a project bundle): a looper's
 MAX_STORED_CLIP_SECONDS = max(
-    MAX_TREATED_SECONDS, MAX_FREE_TAKE_SECONDS, MAX_KEY_TAKE_SECONDS
+    MAX_TREATED_SECONDS,
+    MAX_FREE_TAKE_SECONDS,
+    MAX_KEY_TAKE_SECONDS,
+    MAX_LOOPER_SECONDS,
 )
 # A whole song. A club or trance arrangement is five to seven minutes. 480
 # was measured, not assumed (tools/song_measure.py): the
@@ -318,18 +327,17 @@ VOICE_SMOOTH_MS_RANGE = (10.0, 250.0)  # the band followers' release
 VOICE_OCTAVE_RANGE = (-2, 2)  # a followed carrier against the sung pitch
 
 # --- a keys take (the keyboard dock's ⏺ Rec, POST /take/keys: keytakes.py) ---
-# the notes played during one take: 13 a second for a free take's 60 s (it
-# was 400 for 30 s)
-MAX_TAKE_NOTES = 800
+# the notes played during one take: 10 a second for a looper take's 240 s
+MAX_TAKE_NOTES = 2400
 # a take's `arp` field ("the keys I held", keyrec.js): the keys arp's
 # settings and its ▦ pattern (16 steps of six numbers) — a few hundred
 # characters; past this it is not read
 MAX_ARP_FIELD_CHARS = 4000
 MAX_TAKE_NOTES_CHARS = 100_000  # the notes' JSON as posted
 # one take's notes sidecar (studio_data/takenotes/<clip>.json), read or in a
-# bundle: the notes and the notes as played, compact, are ~50 kB at most
-MAX_TAKE_NOTES_BYTES = 128_000
-MAX_TAKE_BARS = 64  # a free take's 60 s (MAX_FREE_TAKE_SECONDS) at 200 bpm is 50 bars
+# bundle: the notes and the notes as played, compact, are ~150 kB at most
+MAX_TAKE_NOTES_BYTES = 256_000
+MAX_TAKE_BARS = 256  # a looper take's 240 s at 200 bpm is 200 bars (3/4: 267, cut)
 # the controls moved during one take, kept as its loop's curves (takemoves.py):
 # how many controls, how many points each and in all as posted (past either,
 # the rest is not read, and the take's toast says so), the JSON's size, and

@@ -279,12 +279,12 @@
           </span>
         </div>
         {#- the rows layout's order and split (keyorder.js, per browser:
-            synthlab.rowOrder / synthlab.rowSplit; dimmed in letters and
+            synthlab.rowOrder / synthlab.halves; dimmed in letters and
             columns): rows that carry on from each other run left to right,
             or snake — every other row turns back, so each starts above where
-            the last ended; and the right half of the letter rows plays the
-            synth, or the drums (the left half the rows, Q–T A–G Z–B) -#}
-        {% set DRUM_MAP = "N M , . / kick snare hat open-hat clap · H J K L ; ' kick snare rim tom tom2 tom3 · Y U I O P [ ] tom4 tom5 ride crash crash2 splash china — the beat's own kit" %}
+            the last ended. And its halves (synthlab.halves): the left hand's
+            letters and the right hand's each play a choice of their own, on
+            the same grid of places, so either can change alone -#}
         <div class="kr-all kr-order" role="group" aria-label="the order the rows run in">
           <span class="caps">order</span>
           <span class="seg" id="kbd-order">
@@ -294,14 +294,22 @@
                     title="Snake: every other row turns back, so the run carries on above where it ended — Z → /, then ' → A, then Q → ]. Set the rows to the same choice (all rows: notes or piano) to hear it">⇄ snake</button>
           </span>
         </div>
-        <div class="kr-all kr-split" role="group" aria-label="what the right half of the keyboard plays">
-          <span class="caps">right half</span>
-          <span class="seg" id="kbd-split">
-            <button type="button" data-rowsplit="synth" aria-pressed="true" data-cmd="Typing rows: the right half plays the synth"
-                    title="Synth: each letter row is the row's whole width">synth</button>
-            <button type="button" data-rowsplit="drums" aria-pressed="false" data-cmd="Typing rows: the right half plays the drums"
-                    title="Drums: the left half (Q–T, A–G, Z–B) plays the rows, in the order above; the right half plays the drums — {{ DRUM_MAP }}">drums</button>
-          </span>
+        {% set HALF_SAYS = "bottom row up: kick snare hat open-hat clap · kick snare rim tom tom2 · tom4 tom5 ride crash crash2 — the beat's own kit" %}
+        <div class="kr-all kr-halves" id="kbd-halves" role="group" aria-label="what each half of the keyboard plays">
+          {% for h, keys in [("left", "Q–T, A–G, Z–B"), ("right", "Y–], H–', N–/")] %}
+          {% if h == "right" %}<button type="button" class="btn btn-icon btn-s" id="kbd-swap" data-cmd="Typing rows: swap the left and right halves" aria-label="swap the left and right halves"
+                  title="Swap the two halves: each side takes the other's choice and octave">⇄</button>{% endif %}
+          <span class="caps">{{ h }} half</span>
+          <select class="field field-s" data-half="{{ h }}" data-set="plays" aria-label="{{ h }} half plays" data-cmd="Typing rows: the {{ h }} half plays"
+                  title="What the {{ h }} hand's letters ({{ keys }}) play. The same choice sits on the same places on either side, so one half changes without moving the other. The rows below: what this panel's rows say. Drums, {{ HALF_SAYS }}">
+            <option value="rows">the rows below</option><option value="drums">drums</option>
+            {% for m, say in SURFACES %}<option value="{{ m }}">{{ say }}</option>{% endfor %}
+          </select>
+          <select class="field field-s" data-half="{{ h }}" data-set="oct" aria-label="{{ h }} half octave"
+                  title="The {{ h }} half's own octave, over the keyboard's (the drums have none)">
+            {% for o in [2, 1, 0, -1, -2] %}<option value="{{ o }}"{% if o == 0 %} selected{% endif %}>{{ "%+d"|format(o) if o else "±0" }} oct</option>{% endfor %}
+          </select>
+          {% endfor %}
         </div>
         <div class="kr-all kr-colnum" role="group" aria-label="the number row, in the columns layout">
           <span class="caps" title="the columns layout's number row: 1 is the A column (C), 2 the S column (D) …">1 – 0</span>

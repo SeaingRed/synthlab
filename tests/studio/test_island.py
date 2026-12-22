@@ -239,8 +239,8 @@ def test_every_island_states_a_budget_and_keeps_it():
     # flightrec.js is the flight recorder (the last two minutes of errors,
     # slow frames, requests and load, saved to /debug/incident): it must load
     # before every other island to hear their errors — 87;
-    # keyorder.js is the rows layout's order (straight / snake) and split (the
-    # right half the drums): chords.js was at its budget — 88;
+    # keyorder.js is the rows layout's order (straight / snake) and halves
+    # (each hand its own choice): chords.js was at its budget — 88;
     # pedalres.js is the pedal resonance (the strings an open damper lets
     # ring: an impulse built once, a send held by Shift or CC 64): livefx.js
     # was at its budget and owns no pedal — 89;
@@ -258,6 +258,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # worklet's scope: fx-worklet.js and fx2-worklet.js are full — 93;
     # loop-midi.js is the looper's MIDI file (one track a recorded slot):
     # looper.js keeps the playing, this the writing — 94;
+    # looptake.js is the looper's audio in hand (a take grown as it arrives,
+    # the ring behind "Keep what I just played", half / double, the WAV):
+    # pure arrays, run under node by test_looper_take.py — 98;
     # sounddock.js is the Sounds dock (its filter, the genre packs, Recent,
     # Shuffle, the list's cursor, ☰), out of audio.js, which outgrew its
     # budget with it — 95;
@@ -266,7 +269,7 @@ def test_every_island_states_a_budget_and_keeps_it():
     # hearedits.js plays an edit made while nothing plays (a step placed, a
     # knob let go, a sound loaded): it listens across every page, and
     # belongs to none of the islands it hears — 97
-    assert len(islands) == 97, [p.name for p in islands]
+    assert len(islands) == 98, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -408,6 +411,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/loopdeck.js",
         "/static/looper.js",
         "/static/loopspanel.js",
+        "/static/looptake.js",
         "/static/menu.js",
         "/static/midi.js",
         "/static/midilearn.js",
@@ -600,7 +604,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1359 -> 1363: the bursts kept in place, nothing allocated a quantum
     # 1363 -> 1367: the piano's extras (their message, the key-up, the mix)
     # 1367 -> 1390: chord_min, chord_maj, chord_7th, filter_table live filters
-    assert len(_code_lines(WORKLET)) <= 1390
+    # 1390 -> 1393: bent(), a decay and release that leave their level smoothly
+    assert len(_code_lines(WORKLET)) <= 1393
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)
@@ -831,7 +836,7 @@ def test_chords_island_within_budget(tmp_path):
     # row's letter on its root key, a chord's first note in the press
     # 370 -> 390: "chords in key" follow the loop's chords (the
     # chord under the playhead, its pad lit), the bridge passes the arp's `at`
-    assert len(_code_lines(p)) <= 400
+    assert len(_code_lines(p)) <= 416
     js = p.read_text(encoding="utf-8")
     assert "stopImmediatePropagation" in js and "chordAt" in js
     assert "midiOf" in PIANO.read_text(encoding="utf-8")

@@ -22,7 +22,9 @@ fn ramp(i: usize, num: usize) -> f64 {
 /// length (the gate cuts them), `k` the landing ponytail's length when the
 /// gate runs to the end of the buffer, `rel_n` the release: it runs that
 /// long from the gate's end (fitted into the buffer when that ends first)
-/// and the envelope is zero after it.
+/// and the envelope is zero after it. `ease` is `core.ENV_EASE` in
+/// samples: a decay's and a release's first moments, a cubic that leaves
+/// its level with no slope and meets the curve in value and slope.
 #[allow(clippy::too_many_arguments)]
 pub fn adsr(
     env: &mut [f64],
@@ -33,6 +35,7 @@ pub fn adsr(
     curve: f64,
     k: usize,
     rel_n: usize,
+    ease: f64,
 ) {
     let n = env.len();
     env.fill(0.0);
@@ -52,6 +55,16 @@ pub fn adsr(
             x.powf(inv)
         }
     };
+    // `core._eased` over a segment of `num` samples
+    let eased = |j: usize, num: usize| -> f64 {
+        let (t, e) = (ramp(j, num), (ease / (num.max(2) - 1) as f64).min(1.0));
+        if t < e {
+            let x = t / e;
+            shape(e) * x * x * (3.0 - inv - (2.0 - inv) * x)
+        } else {
+            shape(t)
+        }
+    };
     let mut i = 0;
     for (j, e) in env.iter_mut().enumerate().take(a_n) {
         *e = ramp(j, a_full);
@@ -59,7 +72,7 @@ pub fn adsr(
     i += a_n;
     for j in 0..d_n {
         if i + j < n {
-            env[i + j] = 1.0 + (sustain - 1.0) * shape(ramp(j, d_full));
+            env[i + j] = 1.0 + (sustain - 1.0) * eased(j, d_full);
         }
     }
     i += d_n;
@@ -69,7 +82,7 @@ pub fn adsr(
         let start = if i > 0 { env[i - 1] } else { sustain };
         let tail = rel_n.min(n - i);
         for j in 0..tail {
-            env[i + j] = start * (1.0 - shape(ramp(j, tail)));
+            env[i + j] = start * (1.0 - eased(j, tail));
         }
     } else if k > 1 {
         let k = k.min(n);
@@ -89,7 +102,7 @@ mod tests {
     #[test]
     fn segments_land_where_they_should() {
         let mut e = vec![9.0; 100];
-        adsr(&mut e, 60, 10, 10, 0.5, 1.0, 2, 40);
+        adsr(&mut e, 60, 10, 10, 0.5, 1.0, 2, 40, 0.0);
         assert_eq!(e[0], 0.0);
         assert_eq!(e[9], 1.0); // attack peak
         assert!((e[19] - 0.5).abs() < 1e-12); // decay lands on sustain
@@ -100,15 +113,24 @@ mod tests {
     #[test]
     fn the_release_lasts_its_own_length_then_silence() {
         let mut e = vec![9.0; 100];
-        adsr(&mut e, 60, 10, 10, 0.5, 1.0, 2, 11);
+        adsr(&mut e, 60, 10, 10, 0.5, 1.0, 2, 11, 0.0);
         assert_eq!(e[60], 0.5); // linspace(0, 1, 11)[0]
         assert!((e[65] - 0.25).abs() < 1e-12); // halfway down, linear
         assert_eq!(e[70], 0.0); // its last point
         assert!(e[71..].iter().all(|&x| x == 0.0));
         // a buffer that ends first: the release is fitted into what is left
         let (mut short, mut whole) = (vec![9.0; 100], vec![9.0; 100]);
-        adsr(&mut short, 60, 10, 10, 0.5, 1.0, 2, 400);
-        adsr(&mut whole, 60, 10, 10, 0.5, 1.0, 2, 40);
+        adsr(&mut short, 60, 10, 10, 0.5, 1.0, 2, 400, 0.0);
+        adsr(&mut whole, 60, 10, 10, 0.5, 1.0, 2, 40, 0.0);
         assert_eq!(short, whole);
+    }
+
+    #[test]
+    fn a_release_leaves_the_held_level_without_a_step() {
+        let mut e = vec![9.0; 2000];
+        adsr(&mut e, 1000, 10, 10, 0.5, 4.0, 2, 900, 176.4);
+        let step = |r: std::ops::Range<usize>| r.map(|i| e[i - 1] - e[i]).fold(0.0, f64::max);
+        assert!(step(1000..1900) < 0.01 * 0.5);
+        assert!((e[1300] - 0.5 * (1.0 - (300.0f64 / 899.0).powf(0.25))).abs() < 1e-12);
     }
 }

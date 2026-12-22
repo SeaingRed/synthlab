@@ -72,6 +72,24 @@ def refresh_library() -> int:
     return len(out)
 
 
+def refresh_genres() -> int:
+    """Remeasure the 600 genre sounds (`presets/genres.json`, made by
+    `tools/build_genres.py`): names, order and patches stay."""
+    from synthlab.studio.library import FAMILIES
+
+    path = LIBRARY_PATH.with_name("genres.json")
+    entries = json.loads(path.read_text(encoding="utf-8"))
+    for e in entries:
+        patch = Patch(**e["patch"])
+        audio = Synth(patch).note(FAMILIES[e["family"]]["pitch"], note_duration(patch))
+        feats = extract(audio)
+        e["tags"] = [*e["tags"][:2], *derive_tags(feats)]
+        e["centroid"] = round(feats.centroid)
+        e["spectrum"] = band_magnitudes(audio)
+    path.write_text(json.dumps(entries, separators=(",", ":")), encoding="utf-8")
+    return len(entries)
+
+
 def refresh_factory() -> int:
     from synthlab.studio.factory import FACTORY
 
@@ -118,6 +136,7 @@ def refresh_map_points() -> int:
 
 if __name__ == "__main__":
     print(f"library: refreshed {refresh_library()} sounds")
+    print(f"genres: refreshed {refresh_genres()} sounds")
     print(f"factory: refreshed {refresh_factory()} sounds")
     print(f"recipes: refreshed {refresh_recipes()} sounds")
     print(f"map: measured {refresh_map_points()} sounds")

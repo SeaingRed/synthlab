@@ -104,6 +104,9 @@ def test_the_patch_bay_draws_the_routes_and_a_drag_patches_one(studio, server):
     studio.open("editor")
     studio.settle()
     assert _leads(page) == []  # the default sound routes nothing
+    page.locator(
+        "#panel-mod-matrix > legend .panel-name"
+    ).click()  # nothing routed: folded
     # the form's own controls: the bay is a view of them
     page.select_option('[name="mod1_dst"]', "resonance")
     page.select_option('[name="mod1_src"]', "lfo")

@@ -1,113 +1,156 @@
 {# synthlab/studio/templates/fragments/looper.html #}
-{# The live looper (static/looper.js; docs synths.md, "The looper"): twelve
-   slots, A-L, each a loop of everything heard (or the keys alone:
-   "Records:"), on the bar lines, playing round until stopped, at its own
-   level. Space — always the looper's on this page, never the phrase —
-   records on the selected empty slot and stops it on the bar line ahead;
-   on a filled slot it plays / stops it at the next bar. The set (what
-   each slot did, bar by bar) goes to the Song page as sections, a lane a
-   slot ("Keep set → Song": POST /looper/song). No region and no server
-   state: a page load starts clean, each loop kept as a keys take (POST
-   /take/keys). A module
-   of the Synths page (`synths.looper`). #}
-<section id="looper" class="looper panel module" data-module="synths.looper" aria-label="Looper"
+{# The live looper (static/looper.js, looptake.js; docs synths.md, "The
+   looper"): twelve slots, A-L, each a loop of everything heard (or the keys
+   alone), playing round until stopped, at its own level. The strip: Record
+   (Space), "Keep what I just played" (the page is always listening), play /
+   stop all, how long. Under it a row for each loop and a letter for each
+   empty slot; what changes a loop is one panel ("Change"), what is about
+   all of them another ("Set"), both shut until asked for. No region and no
+   server state: a page load starts clean, each loop kept as a keys take
+   (POST /take/keys). A module of the Synths page (`synths.looper`), its own
+   grid area under the sound bar. #}
+<section id="looper" class="looper panel module" data-module="synths.looper" aria-label="Looper" data-empty
          data-meter="{{ arrangement.meter if arrangement is defined and arrangement.meter else '4/4' }}"
-         data-max-seconds="{{ limits.MAX_KEY_TAKE_SECONDS }}">
-  <h3 class="caps module-head" title="Record loops of what you play, on the bar lines; each plays round until stopped, at its own level — a whole live song, kept to the Song page">Looper
-    <span class="looper-beats" id="looper-beats" aria-hidden="true"></span>
-    <span class="summary-sub looper-clock" id="looper-clock" aria-live="off">no set</span>
-    <span class="module-tools">
-      <button type="button" class="btn btn-s" id="looper-len" data-looper="len" data-len="0"
-              data-cmd="Looper: cycle recording bar length (free / 1 / 2 / 4 / 8)" data-cmd-group="Looper"
-              title="Loop recording length: free (Space stops on the bar line) or fixed 1, 2, 4, or 8 bars (stops automatically on the bar line)">Len: free</button>
-      <button type="button" class="btn btn-s" id="looper-count" data-looper="count" data-count="0"
+         data-max-seconds="{{ limits.MAX_LOOPER_SECONDS | int }}" data-max-bytes="{{ limits.MAX_KEY_TAKE_UPLOAD_BYTES }}">
+  <h3 class="caps module-head looper-strip"><span class="looper-title" title="Record loops of what you play and stack them; each plays round until stopped. Keep set → Song turns the whole performance into a song.">Looper</span>
+    <span class="looper-group">
+      <button type="button" class="btn looper-rec" id="looper-rec" data-looper="rec" data-state=""
+              data-cmd="Looper: record / stop" data-cmd-group="Looper"
+              title="Record a new loop from the next bar line; press again to stop on the bar (Space). Up to {{ (limits.MAX_LOOPER_SECONDS / 60) | int }} minutes"><span class="looper-rec-word">● Record</span><span class="looper-rec-now">into A</span></button>
+      <button type="button" class="btn" data-looper="keepPlayed" data-keys="Alt+K"
+              data-cmd="Looper: keep what I just played" data-cmd-group="Looper"
+              title="Forgot to record? The last phrase you played becomes a loop (Alt+K). It listens all the time and holds the last two minutes; Length picks how many bars, or the whole phrase">↶ Keep what I just played</button>
+    </span>
+    <span class="looper-group">
+      <button type="button" class="btn btn-s" data-looper="playAll" disabled data-cmd="Looper: play every loop" data-cmd-group="Looper" title="Every loop, from the next bar line">▶ All</button>
+      <button type="button" class="btn btn-s" data-looper="stopAll" disabled data-cmd="Looper: stop every loop" data-cmd-group="Looper" title="Every loop stops on the next bar line (Shift+Space: everything, now)">■ All</button>
+    </span>
+    <span class="looper-group looper-opts">
+      <label title="How long a loop is: until you press stop, or a set number of bars (it stops itself)">Length
+        <select class="field field-s" id="looper-len" data-looper-len>
+          <option value="0">until I stop</option>
+          {% for n in (1, 2, 4, 8, 16, 32) %}<option value="{{ n }}">{{ n }} bar{{ '' if n == 1 else 's' }}</option>{% endfor %}
+        </select></label>
+      <button type="button" class="btn btn-s" id="looper-count" data-looper="count" aria-pressed="false"
               data-cmd="Looper: toggle 1-bar count-in before first record" data-cmd-group="Looper"
-              title="Count-in before the first loop records: off (starts on the next bar line) or 1 bar (4 beats to get your hands on the keys)">Count-in: off</button>
-      <button type="button" class="btn btn-s" id="looper-source" data-looper="source" data-src="everything"
-              data-cmd="Looper: record everything heard / the keys only" data-cmd-group="Looper"
-              title="What a loop records: everything heard (the keys, the drums, the pads, a loop you play — never the looper's own loops) or the keys alone. Space on this page is always the looper's: it records on the selected empty slot, or plays / stops a filled one; Shift+Space stops everything.">Records: everything</button>
+              title="A bar to get your hands on the keys before the first loop records">Count-in</button>
+      <span class="seg" id="looper-source" role="group" aria-label="What a loop records">
+        <button type="button" data-looper="source" data-src="everything" aria-pressed="true" data-cmd="Looper: record everything heard" data-cmd-group="Looper"
+                title="Record everything heard: keys, drums, pads, a loop you play. Never the looper's own loops">All sound</button>
+        <button type="button" data-looper="source" data-src="keys" aria-pressed="false" data-cmd="Looper: record the keys only" data-cmd-group="Looper"
+                title="Record the keys alone">Keys only</button>
+      </span>
+    </span>
+    <span class="looper-group looper-time">
+      <span class="looper-beats" id="looper-beats" aria-hidden="true"></span>
+      <span class="summary-sub looper-clock" id="looper-clock" aria-live="off">ready</span>
+    </span>
+    <span class="looper-group looper-more">
+      <button type="button" class="btn btn-s" data-looper="unclear" hidden title="Bring back the loop you cleared last">↶ Undo clear</button>
       <button type="button" class="btn btn-s" data-looper="keep" disabled
               data-cmd="Looper: keep the set as song sections" data-cmd-group="Looper"
-              title="The set as sections at the end of the song: each slot its own audio lane over the bars it played, its level moves as the lane's level (one undo step on the Song page)">Keep set → Song</button>
-      <button type="button" class="btn btn-s" data-looper="sample" disabled
-              data-cmd="Looper: use selected slot as sampler" data-cmd-group="Looper"
-              title="Load the selected slot's loop into the Sampler so you can play and chop it on the keys">⤷ Sample</button>
-      <button type="button" class="btn btn-s btn-ghost" data-looper="new"
-              data-cmd="Looper: start a new set (clears the slots)" data-cmd-group="Looper"
-              title="Clear the slots and the set (each loop stays a take in the Loops list)">New set</button>
+              title="Everything you did, bar by bar, as sections at the end of the song: a lane for each loop, its level moves kept (one undo step on the Song page)">Keep set → Song</button>
+      <button type="button" class="btn btn-s" data-looper="panel" data-panel="change" aria-expanded="false" data-cmd="Looper: change a loop" data-cmd-group="Looper"
+              title="Change the selected loop: its length, effects, sound and notes">Change ▾</button>
+      <button type="button" class="btn btn-s" data-looper="panel" data-panel="set" aria-expanded="false" data-cmd="Looper: scenes and saved sets" data-cmd-group="Looper"
+              title="Scenes, saved boards, patterns from the Loops list, MIDI, a new set">Set ▾</button>
+      <button type="button" class="btn btn-s btn-ghost btn-icon" data-looper="wide" aria-label="The looper alone, full page" title="The looper alone, full page (Esc returns)">⤢</button>
     </span>
   </h3>
-  <div class="module-tools">
-    {% for cmd, label in [('rename','Rename'),('copy','Duplicate'),('undoDub','Undo dub'),('saveBoard','Save board'),('loadBoard','Load board'),('storeScene','Save scene'),('launchScene','Launch scene'),('wide','Expand')] %}
-    <button type="button" class="btn btn-s" data-looper="{{ cmd }}">{{ label }}</button>
-    {% endfor %}
-  </div>
-  <div class="module-tools">
-    <button type="button" class="btn btn-s" data-looper="liveNotes" aria-pressed="false" title="Stop a recorded keys slot and loop its notes through the current synth. Song export uses the recorded audio.">Live notes</button>
-    <button type="button" class="btn btn-s" data-looper="freezeNotes" title="Render the saved pattern with the current sound into a new audio slot">Freeze notes</button>
-    <label title="After sustained high voice CPU, render one live pattern into a free slot. Uses the saved note grid and current sound."><input id="board-auto" type="checkbox"> Auto freeze</label>
-    <button type="button" class="btn btn-s" data-looper="stopNotes">Stop all notes</button>
-    <button type="button" class="btn btn-s" data-looper="noteSong" title="Append the selected take as an editable pattern with its saved sound">Notes → Song</button>
-    <button type="button" class="btn btn-s" data-looper="midi" title="Export one pass of each captured note slot as a MIDI track">Export MIDI</button>
-    <select class="field field-s" id="board-effect" aria-label="Loop effect">
-      {% for mode, label in [('reverse','Reverse'),('flip','Reverse alternating slices'),('stutter','Stutter ending'),('tape','Tape stop'),('double','Double speed'),('freeze','Spectral freeze'),('blur','Spectral blur'),('drive','Multiband drive')] %}
-      <option value="{{ mode }}">{{ label }}</option>
-      {% endfor %}
-    </select>
-    <button type="button" class="btn btn-s" data-looper="effect">Apply to new slot</button>
-  </div>
-  <div class="looper-sub">
-    <details>
-      <summary>Live audio FX · selected slot</summary>
-      <div class="module-tools">
-        {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
-        <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}" style="--fill: {{ ((default - low) / (high - low) * 100) | round(1) }}%"></label>
-        {% endfor %}
-        <button type="button" class="btn btn-s" data-looper="muteFx">Mute</button>
-        <button type="button" class="btn btn-s" data-looper="soloFx">Solo</button>
-        <button type="button" class="btn btn-s" data-looper="resetFx">Reset FX</button>
-      </div>
-      <small>Applies to recorded audio. Boards save motion settings. Song and MIDI exports omit these monitor effects.</small>
-    </details>
-    <details>
-      <summary>Note variations · selected slot</summary>
-      <div class="module-tools">
-        <label>Transpose <input class="field field-s" type="number" id="board-shift" min="-24" max="24" value="0"></label>
-        <label>Chance % <input class="field field-s" type="number" id="board-chance" min="0" max="100" value="100"></label>
-        <label>Ratchet <input class="field field-s" type="number" id="board-repeat" min="1" max="8" value="1"></label>
-        <label>Euclidean hits / 16 <input class="field field-s" type="number" id="board-hits" min="0" max="16" value="0"></label>
-        <label>Rate <select class="field field-s" id="board-speed"><option value="1">Normal</option><option value="2">Double</option><option value="0.5">Half</option></select></label>
-        <button type="button" class="btn btn-s" data-looper="vary">Apply to notes</button>
-        <button type="button" class="btn btn-s" data-looper="undoVary">Restore notes</button>
-      </div>
-      <small>Live notes and MIDI export use the variation. Chance rolls once per Apply. Zero hits keeps original timing. Audio, freeze and Notes → Song use the saved take.</small>
-    </details>
-    <details class="board-browser">
-      <summary>Browse saved patterns</summary>
-      <button type="button" class="btn btn-s" data-looper="browse">Refresh list</button>
-      <input type="search" class="field field-s" placeholder="Name, key, sound or tag" aria-label="Filter saved patterns" id="board-search">
-      <select class="field field-s" id="board-list" aria-label="Saved patterns" style="max-width:100%"></select>
-      <button type="button" class="btn btn-s" data-looper="original">Add to empty slot</button>
-      <button type="button" class="btn btn-s" data-looper="revoice">Add with current synth</button>
-      <small>Creates a new audio clip at session tempo. Beats use the session kit.</small>
-    </details>
-  </div>
   <div class="looper-pads" role="listbox" aria-label="Looper slots">
     {% for letter in "ABCDEFGHIJKL" %}
     <div class="looper-pad" role="option" tabindex="{{ 0 if loop.first else -1 }}" aria-selected="{{ 'true' if loop.first else 'false' }}"
-         data-slot="{{ letter }}" data-state="empty" title="Slot {{ letter }}: click to select; Space records">
+         data-slot="{{ letter }}" data-state="empty" title="Slot {{ letter }}: click to select, then Space records, or plays / stops its loop">
       <span class="looper-letter">{{ letter }}</span>
-      <span class="led" aria-hidden="true"></span>
+      <span class="looper-name"></span>
       <span class="looper-bars">empty</span>
       <span class="looper-left" aria-hidden="true"></span>
-      <canvas class="looper-wave" width="480" height="88" aria-hidden="true"></canvas>
-      <span class="looper-prog" aria-hidden="true"><i></i></span>
+      <span class="looper-well"><canvas class="looper-wave" width="480" height="60" aria-hidden="true"></canvas><span class="looper-prog" aria-hidden="true"><i></i></span></span>
       <input type="range" class="knob knob-s" min="0" max="1.5" step="0.01" value="1" data-default="1"
-             style="--fill: 66.7%" aria-label="Slot {{ letter }} level" title="Slot {{ letter }}'s level (the middle-ish mark is as recorded; double-click returns there)">
-      <button type="button" class="btn btn-s btn-ghost" data-looper="play" aria-label="Play or stop slot {{ letter }} at the next bar" title="▶ / ■ at the next bar" disabled>▶</button>
-      <button type="button" class="btn btn-s btn-ghost" data-looper="dub" aria-label="Overdub onto slot {{ letter }} at the next bar" title="Overdub a new layer onto slot {{ letter }} at the next bar" disabled>+</button>
-      <button type="button" class="btn btn-s btn-ghost" data-looper="clear" aria-label="Clear slot {{ letter }}" title="Clear the slot (its take stays in the Loops list)" disabled>✕</button>
+             style="--fill: 66.7%" aria-label="Slot {{ letter }} level" title="Slot {{ letter }}'s level (double-click: as recorded)">
+      <span class="looper-keys">
+        <button type="button" class="btn btn-s" data-looper="play" aria-label="Play or stop slot {{ letter }} at the next bar" title="Play / stop at the next bar" disabled>▶</button>
+        <button type="button" class="btn btn-s" data-looper="dub" aria-label="Overdub onto slot {{ letter }} at the next bar" title="Overdub: record another layer onto this loop" disabled>+</button>
+        <button type="button" class="btn btn-s" data-looper="mute" aria-pressed="false" aria-label="Mute slot {{ letter }}" title="Mute: it goes on round, silent" disabled>M</button>
+        <button type="button" class="btn btn-s btn-ghost" data-looper="clear" aria-label="Clear slot {{ letter }}" title="Clear the slot (Undo clear brings it back; its take stays in the Loops list)" disabled>✕</button>
+      </span>
     </div>
     {% endfor %}
+    <span class="looper-hint">Play something, then keep it or record it. Stack loops, then turn the set into a song.</span>
+  </div>
+  <div class="looper-panel" data-looper-panel="change" hidden>
+    <div class="looper-panel-head">
+      <strong id="looper-subject">No loop yet</strong>
+      <span class="seg" role="group" aria-label="What to change">
+        {% for id, label in [('shape','Shape'),('sound','Sound'),('notes','Notes')] %}
+        <button type="button" data-looper="tab" data-tab="{{ id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </span>
+      <button type="button" class="btn btn-s" data-looper="undoDub" title="Take back the last overdub, half or double">↶ Undo change</button>
+    </div>
+    <div class="looper-tools" data-looper-tab="shape">
+      <button type="button" class="btn btn-s" data-looper="half" title="Keep its first half">½ Half</button>
+      <button type="button" class="btn btn-s" data-looper="twice" title="Twice as long: room to overdub a longer part">×2 Double</button>
+      <button type="button" class="btn btn-s" data-looper="copy">Duplicate</button>
+      <button type="button" class="btn btn-s" data-looper="rename">Rename</button>
+      <span class="looper-group"><select class="field field-s" id="board-effect" aria-label="Loop effect">
+        {% for mode, label in [('reverse','Reverse'),('flip','Reverse alternating slices'),('stutter','Stutter ending'),('tape','Tape stop'),('double','Double speed'),('freeze','Spectral freeze'),('blur','Spectral blur'),('drive','Multiband drive')] %}
+        <option value="{{ mode }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" class="btn btn-s" data-looper="effect" title="Make a copy with this effect in an empty slot">Make a version</button></span>
+      <button type="button" class="btn btn-s" data-looper="sample"
+              data-cmd="Looper: use selected slot as sampler" data-cmd-group="Looper"
+              title="Play and chop this loop on the keys">⤷ Sampler</button>
+    </div>
+    <div class="looper-tools" data-looper-tab="sound" hidden title="Heard on the loops here; not in the song or MIDI">
+      {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
+      <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}" style="--fill: {{ ((default - low) / (high - low) * 100) | round(1) }}%"></label>
+      {% endfor %}
+      <button type="button" class="btn btn-s" data-looper="muteFx" aria-pressed="false">Mute</button>
+      <button type="button" class="btn btn-s" data-looper="soloFx" aria-pressed="false">Solo</button>
+      <button type="button" class="btn btn-s" data-looper="resetFx">Reset</button>
+    </div>
+    <div class="looper-tools" data-looper-tab="notes" hidden>
+      <button type="button" class="btn btn-s" data-looper="liveNotes" aria-pressed="false" title="Play this stopped loop's notes through the sound you are editing now">Live notes</button>
+      <button type="button" class="btn btn-s" data-looper="stopNotes">Stop all notes</button>
+      <button type="button" class="btn btn-s" data-looper="freezeNotes" title="Turn the live notes into audio with the current sound, in an empty slot">Freeze to audio</button>
+      <label title="When the voices strain the processor, one live pattern is turned into audio in an empty slot"><input id="board-auto" type="checkbox"> Auto freeze</label>
+      <button type="button" class="btn btn-s" data-looper="noteSong" title="Add this loop to the song as notes you can edit, with its sound">Notes → Song</button>
+      <span class="looper-break"></span>
+      <label>Transpose <input class="field field-s" type="number" id="board-shift" min="-24" max="24" value="0"></label>
+      <label title="How likely each note is to stay (rolled once, on Apply)">Chance % <input class="field field-s" type="number" id="board-chance" min="0" max="100" value="100"></label>
+      <label title="Repeats of each note inside its length">Ratchet <input class="field field-s" type="number" id="board-repeat" min="1" max="8" value="1"></label>
+      <label title="Its notes spread over this many hits in 16 steps; 0 keeps your timing">Euclid / 16 <input class="field field-s" type="number" id="board-hits" min="0" max="16" value="0"></label>
+      <label>Rate <select class="field field-s" id="board-speed"><option value="1">Normal</option><option value="2">Double</option><option value="0.5">Half</option></select></label>
+      <button type="button" class="btn btn-s" data-looper="vary" title="Heard in Live notes and in the MIDI file; the recorded audio stays as played">Apply to notes</button>
+      <button type="button" class="btn btn-s" data-looper="undoVary">Restore notes</button>
+    </div>
+  </div>
+  <div class="looper-panel" data-looper-panel="set" hidden>
+    <div class="looper-tools">
+      <strong>Scenes</strong>
+      <span class="looper-group" id="looper-scenes"></span>
+      <button type="button" class="btn btn-s" data-looper="storeScene" title="Remember which loops play now, to jump back to it in one press">+ Save this mix</button>
+      <span class="looper-break"></span>
+      <strong>Board</strong>
+      <button type="button" class="btn btn-s" data-looper="saveBoard" title="All twelve slots and the scenes, kept in this browser">Save…</button>
+      <select class="field field-s" id="board-name" aria-label="Saved boards" disabled></select>
+      <button type="button" class="btn btn-s" data-looper="loadBoard">Load</button>
+      <button type="button" class="btn btn-s" data-looper="midi" title="One pass of each loop's notes, a MIDI track each">Export MIDI</button>
+      <button type="button" class="btn btn-s btn-ghost" data-looper="new"
+              data-cmd="Looper: start a new set (clears the slots)" data-cmd-group="Looper"
+              title="Clear the slots and the set (each loop stays a take in the Loops list)">New set</button>
+    </div>
+    <details class="board-browser">
+      <summary>Add a saved pattern</summary>
+      <div class="looper-tools">
+        <input type="search" class="field field-s" placeholder="Name, key, sound or tag" aria-label="Filter saved patterns" id="board-search">
+        <select class="field field-s" id="board-list" aria-label="Saved patterns"></select>
+        <button type="button" class="btn btn-s" data-looper="original">Add</button>
+        <button type="button" class="btn btn-s" data-looper="revoice">Add with the current sound</button>
+        <button type="button" class="btn btn-s btn-ghost" data-looper="browse">Refresh</button>
+      </div>
+    </details>
   </div>
 </section>
