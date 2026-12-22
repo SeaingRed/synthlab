@@ -70,6 +70,7 @@
     src.buffer = b; g.gain.value = 0.85;
     src.connect(g).connect(S.getMaster());
     src.start();
+    document.dispatchEvent(new CustomEvent("drum-hit", { detail: { voice } })); // its pad lights (strike.js)
     S.flight?.mark?.(`drum ${voice}`);
   }
   window.addEventListener("keydown", (e) => {

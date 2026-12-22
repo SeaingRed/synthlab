@@ -237,7 +237,7 @@
   }
   function sound(tok, el, midi, velocity, at, own) {
     startVoice(tok, el, velocity, at);
-    document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi } })); // keysbar.js names what sounds
+    document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi, vel: velocity } })); // keysbar.js names what sounds, strike.js lights it
     window.synthlab.onNoteOn?.(midi, velocity); // songrec.js captures takes
     window.synthlab.keyNote?.(tok, midi, velocity, at, own); // keyrec.js: a take's notes, ⟲ Capture's buffer (own: the keys arp's)
   }
@@ -384,6 +384,7 @@
     if (!live) pushParams();
     syncBend();
     if (wheel) setWheel(wheel); // a new range, or voice nodes that never heard it
+    if (was !== undefined) document.dispatchEvent(new CustomEvent("patch-loaded")); // the sound moved, and the keys hold it (hearedits.js)
   }
   // Every visible key's WAV, QWERTY octave first (keys.js keeps the old
   // renders playing until these land); none when the worklet plays it —
@@ -841,6 +842,7 @@
   const fakeKey = (m) => keyEl(m % 12, Math.floor(m / 12) - 1 - octave) || ghostKey(m % 12, Math.floor(m / 12) - 1 - octave);
   // Replay without key capture, sustain or the keyboard arpeggiator.
   window.synthlab.loopVoice = {
+    live: () => voiceReady && workletCanPlay(patch),
     async ready() {
       window.synthlab.ensureCtx();
       await window.synthlab.getCtx().resume();

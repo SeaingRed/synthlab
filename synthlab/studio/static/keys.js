@@ -36,7 +36,7 @@
 // reported to transport.js, so the dock names it and its ■ stops it.
 // 282 -> 285 (keys takes): keyTap, the key bus after its limiter and
 // before the live out (the room, the talkbox): what ⏺ Rec records.
-// Budget: <= 290 code lines (+5: an audition is one at a time, `solo`).
+// Budget: <= 292 code lines (+5: an audition is one at a time, `solo`).
 
 (() => {
   "use strict";
@@ -226,14 +226,15 @@
 
   // hold = {curve}: loop the rendered note's sustain at the server's X-Loop
   // points until releaseKey() lets it go. Without it: a one-shot.
-  // o = {lane, out, count}: a pre-rendered lane's key (livefx.js), into
+  // o = {lane, out, count, fresh}: fresh: this sound's own render, never one
+  // standing in (hearedits.js); a pre-rendered lane's key (livefx.js), into
   // `out` (its master chain), not counted by the polyphony gain (the key's
   // worklet note already is).
   async function playKey(pitch, velocity = 1, hold = null, o = {}) {
     S.ensureCtx();
     if (ctx().state !== "running") await ctx().resume();
     const midi = midiOf(pitch), lane = o.lane || "";
-    const pick = pickKey(store, midi, !!hold, pkOf(lane), lane) || { entry: await ensure(midi, !!hold, lane), rate: 1, exact: true };
+    const pick = (!o.fresh && pickKey(store, midi, !!hold, pkOf(lane), lane)) || { entry: await ensure(midi, !!hold, lane), rate: 1, exact: true };
     const { src, x } = source(pick.entry.buffer, pick.rate, !!hold);
     const g = ctx().createGain();
     g.gain.value = velocity;
@@ -351,6 +352,8 @@
   // the last out in 30 ms, so they never stack, every click a phrase more
   // over the others. Pads and drum hits overlap.
   const urlBuffers = new Map();
+  // a drum's one-shot sounds: its pad lights (strike.js)
+  const drumHit = (url) => { const m = /^\/drum\/([^/]+)\/hit/.exec(url); if (m) document.dispatchEvent(new CustomEvent("drum-hit", { detail: { voice: m[1] } })); };
   let soloOut = null; // {src, g}: the audition sounding
   async function playUrl(url, { solo = false } = {}) {
     S.ensureCtx();
@@ -371,6 +374,7 @@
       src.addEventListener("ended", () => { if (soloOut === me) soloOut = null; });
     } else src.connect(oneShotLimit);
     src.start();
+    drumHit(url);
     if (buffer.duration > 1.5) S.transport?.oneShot(url, src, buffer.duration); // a clip, a sound: the dock names it, ■ stops it
     return src; // a card that auditions lights while it sounds (library.js)
   }

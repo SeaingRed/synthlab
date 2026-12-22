@@ -255,6 +255,10 @@
   --e-lift: 0 3px 6px -3px oklch(from var(--shade) l c h / var(--a-ambient));
   --spec: radial-gradient(ellipse 46% 30% at 50% 22%, oklch(from var(--white) l c h / var(--a-spec)), transparent 72%);
   --glass: linear-gradient(168deg, oklch(from var(--white) l c h / var(--a-glass)), transparent 42%);
+  /* what a glass display's back is mixed toward: black by night; by day the
+     well's own tone, so the ink and the -text tones on it keep their
+     contrast (mixed toward black they read 1.2:1 there) */
+  --well-floor: var(--night, var(--black)) var(--day, var(--bg-inset));
   --brushed: var(--night, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23b)'/%3E%3C/svg%3E")) var(--day, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23b)'/%3E%3C/svg%3E"));
   /* a knob's specular spot, where the light is: above the centre of its cap */
   --knob-spec: radial-gradient(ellipse 13% 8% at 50% 35%, oklch(from var(--white) l c h / var(--a-spec)), transparent);
@@ -533,7 +537,7 @@ input[type="number"] { field-sizing: content; min-width: 6ch; }
 .vizbar { display: flex; gap: 8px; align-items: stretch;
   padding: 0 12px 5px; background: transparent; }
 .vizbar canvas { display: block; width: 100%; min-width: 0;
-  background-color: color-mix(in oklab, var(--bg-inset) 65%, var(--black) 35%);
+  background-color: color-mix(in oklab, var(--bg-inset) 65%, var(--well-floor) 35%);
   background-image:
     /* fine oscilloscope micro-graticule over black brushed metal */
     repeating-linear-gradient(90deg, transparent 0 31px, oklch(from var(--white) l c h / var(--night, 0.03) var(--day, 0.06)) 31px 32px),
@@ -722,7 +726,7 @@ html[data-motion="calm"] #audio-led.busy { animation: none; opacity: 0.7; }
   font-size: var(--fs-s); font-weight: var(--fw-b); }
 .curve-box h3 .btn:first-of-type { margin-left: auto; }
 .param output {
-  background-color: color-mix(in oklab, var(--bg-inset) 70%, var(--black) 30%);
+  background-color: color-mix(in oklab, var(--bg-inset) 70%, var(--well-floor) 30%);
   background-image: linear-gradient(165deg, oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.45)) 0%, transparent 45%);
   border: 1px solid oklch(from var(--black) l c h / var(--night, 0.78) var(--day, 0.2));
   box-shadow:
@@ -1083,7 +1087,7 @@ html[data-sounds-compact] .sound-card {
 /* the morph's slot, held until there is a sound to morph toward: drawn
    unlit, its name over an empty groove, so it reads as the control to come */
 .ab-slots .morph { box-sizing: border-box; min-width: 112px; }
-.ab-slots .morph-slot { opacity: 0.5; }
+.ab-slots .morph-slot { color: var(--text-faint); }
 .ab-slots .morph-slot::after { content: ""; width: 48px; height: 4px; border-radius: var(--r-pill);
   background: var(--bg-inset); box-shadow: var(--well); }
 /* the rail: a cell a cluster, its label one width so the controls of the
@@ -1106,7 +1110,7 @@ html[data-sounds-compact] .sound-card {
     linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.45)) 0%, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.12)) 38%, transparent 38.4%),
     radial-gradient(ellipse 75% 32% at 50% 106%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.03)), transparent 75%),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.08)) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--bg-inset) 62%, var(--black) 38%);
+    color-mix(in oklab, var(--bg-inset) 62%, var(--well-floor) 38%);
   box-shadow:
     inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.45)),
     inset 0 5px 12px -2px oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.18)),
@@ -1118,7 +1122,7 @@ html[data-sounds-compact] .sound-card {
     linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.48)) 0%, oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.14)) 38%, transparent 38.4%),
     radial-gradient(ellipse 72% 28% at 50% 106%, oklch(from var(--accent) l c h / calc(0.18 * var(--a-halo) + 0.02)), transparent 75%),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.08)) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--bg-inset) 60%, var(--black) 40%);
+    color-mix(in oklab, var(--bg-inset) 60%, var(--well-floor) 40%);
   border: 1px solid oklch(from var(--black) l c h / var(--night, 0.9) var(--day, 0.22));
   border-radius: var(--r-s);
   box-shadow:
@@ -1143,7 +1147,7 @@ html[data-sounds-compact] .sound-card {
    shared grid, the mix bus (an SVG of leads stretched over the rows) at
    the right; phone: the controls wrap under the name, no bus. */
 .layer-strip { display: grid; gap: var(--s1) 0; min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+  grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; padding-inline: var(--s2); }
 .ls-head { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s1) var(--s2); flex-wrap: wrap; }
 .ls-title { margin: 0; }
 .ls-hears { font-size: var(--fs-xs); color: var(--text-dim); margin-left: var(--s2); }
@@ -1165,7 +1169,7 @@ html[data-sounds-compact] .sound-card {
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto auto auto auto auto auto; }
 .lrow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center;
   gap: var(--s15); padding: 0 0 0 var(--s1); min-height: var(--h-m);
-  background: color-mix(in oklab, var(--bg-inset) 78%, var(--black) 22%);
+  background: color-mix(in oklab, var(--bg-inset) 78%, var(--well-floor) 22%);
   border: 1px solid oklch(from var(--black) l c h / var(--night, 0.72) var(--day, 0.16));
   border-radius: var(--r-s); }
 .lrow.editing {
@@ -1174,7 +1178,7 @@ html[data-sounds-compact] .sound-card {
     linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.48)) 0%, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.14)) 36%, transparent 36.4%),
     radial-gradient(ellipse 55% 36% at 22% 108%, oklch(from var(--accent) l c h / calc(0.24 * var(--a-halo) + 0.03)), transparent 75%),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.09)) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--bg-inset) 58%, var(--black) 42%);
+    color-mix(in oklab, var(--bg-inset) 58%, var(--well-floor) 42%);
   box-shadow:
     inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.055) var(--day, 0.5)),
     inset 0 6px 14px -2px oklch(from var(--black) l c h / var(--night, 0.95) var(--day, 0.18)),
@@ -1332,6 +1336,15 @@ html[data-sounds-compact] .sound-card {
 .pkey.black .qhint { color: var(--key-white); }
 .octave .b1 { left: 9.5%; } .octave .b3 { left: 24%; }
 .octave .b6 { left: 52.5%; } .octave .b8 { left: 67%; } .octave .b10 { left: 81.5%; }
+/* the light a played key sends up, over the panels above the dock: its place
+   the note, its strength the velocity, its fade the sound's release
+   (strike.js, which moves opacity and transform alone) */
+#played-light { position: absolute; inset: auto 0 100% 0; height: min(46vh, 460px); overflow: clip; pointer-events: none; }
+#played-light > i { position: absolute; left: -120px; bottom: 0; width: 240px; height: 100%; transform-origin: 50% 100%; }
+#played-light b { position: absolute; inset: 0; opacity: 0; transform-origin: 50% 100%;
+  background:
+    radial-gradient(7% 62% at 50% 100%, oklch(from var(--hot) l c h / 0.75), transparent),
+    radial-gradient(50% 100% at 50% 100%, oklch(from var(--glow) l c h / calc(0.62 * var(--a-halo))), oklch(from var(--glow) l c h / calc(0.2 * var(--a-halo))) 42%, transparent); }
 /* a key lights like a filament: on at once, velocity-scaled core brightness
    (`--vel`, written on noteOn in piano.js), GPU key-travel depression, and a
    crisp glowing lip LED. No box-shadow transition (avoids neighbour repaints). */
@@ -1660,7 +1673,7 @@ html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey.down::afte
 .kr-lane { font-size: var(--fs-xs); color: var(--text-dim); }
 .kr-row.row-lifted .kr-name::after { content: " ↑"; color: var(--accent-text); }
 @media (max-width: 900px) {
-  .keys-dock { position: static; }
+  .keys-dock { position: relative; }
   /* phones: play is a floating button, so it is reachable anywhere (the
      toolbar keeps its corner clear: Play tools sat under it) */
   .kbd-bar { padding-right: 76px; }
@@ -1762,7 +1775,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
       oklch(from var(--white) l c h / var(--night, 0.018) var(--day, 0.09)) 0 1px,
       transparent 1px 2px,
       oklch(from var(--black) l c h / var(--night, 0.18) var(--day, 0.03)) 2px 3px),
-    color-mix(in oklab, var(--bg-inset) 56%, var(--black) 44%);
+    color-mix(in oklab, var(--bg-inset) 56%, var(--well-floor) 44%);
   box-shadow:
     /* glass top-lip micro catch + deep 4-wall CNC overhang shadow + outer chassis cutout catch-light */
     inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.5)),
@@ -1789,7 +1802,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   background:
     linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.035) var(--day, 0.35)) 0%, transparent 38%),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.01) var(--day, 0.06)) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--bg-inset) 50%, var(--black) 50%);
+    color-mix(in oklab, var(--bg-inset) 50%, var(--well-floor) 50%);
   box-shadow:
     inset 0 7px 15px -3px oklch(from var(--black) l c h / var(--night, 0.96) var(--day, 0.2)),
     inset 0 -4px 10px -3px oklch(from var(--black) l c h / var(--night, 0.82) var(--day, 0.1)),
@@ -1806,7 +1819,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   background:
     linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.38)) 0%, transparent 38%),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.012) var(--day, 0.07)) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--bg-inset) 54%, var(--black) 46%);
+    color-mix(in oklab, var(--bg-inset) 54%, var(--well-floor) 46%);
   box-shadow:
     inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.45)),
     inset 0 6px 14px -3px oklch(from var(--black) l c h / var(--night, 0.95) var(--day, 0.18)),
@@ -1816,7 +1829,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
     linear-gradient(168deg, oklch(from var(--white) l c h / var(--night, 0.065) var(--day, 0.48)) 0%, oklch(from var(--white) l c h / var(--night, 0.015) var(--day, 0.14)) 38%, transparent 38.4%),
     radial-gradient(ellipse 40% 45% at 8% 108%, oklch(from var(--accent) l c h / calc(0.22 * var(--a-halo) + 0.03)), transparent 75%),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.09)) 0 1px, transparent 1px 3px),
-    color-mix(in oklab, var(--bg-inset) 54%, var(--black) 46%); }
+    color-mix(in oklab, var(--bg-inset) 54%, var(--well-floor) 46%); }
 .chain-motion > .caps { margin-right: 4px; color: var(--text-dim); text-decoration: none; font-weight: 700; letter-spacing: 0.14em; }
 .chain-motion:has(.motion-chip) > .caps {
   color: color-mix(in oklab, var(--text) 75%, var(--accent-text) 25%); }
@@ -1826,7 +1839,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   background:
     linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.5)), transparent 50%),
     radial-gradient(ellipse 80% 50% at 50% 110%, oklch(from var(--accent) l c h / calc(0.22 * var(--a-halo) + 0.03)), transparent 75%),
-    color-mix(in oklab, var(--bg-raised) 70%, var(--black) 30%);
+    color-mix(in oklab, var(--bg-raised) 70%, var(--well-floor) 30%);
   color: color-mix(in oklab, var(--text) 78%, var(--accent-text) 22%);
   box-shadow:
     inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.08) var(--day, 0.6)),
@@ -2007,6 +2020,18 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent), transparent 55%),
               0 1px 3px oklch(from var(--black) l c h / 0.4), inset 0 0 0 3px var(--bg-raised); }
 .hit-pad:active { scale: 0.94; }
+/* struck: a flash across its whole face, each voice in its own shape. The
+   shape is drawn here, once; strike.js moves its opacity and transform */
+.hit-pad, #played-light { --hot: color-mix(in oklab, var(--glow), var(--white) var(--night, 50%) var(--day, 0%)); }
+.hit-pad { position: relative; overflow: clip; }
+.hit-pad::after { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, var(--hot), oklch(from var(--glow) l c h / 0.5) 45%, transparent); }
+.hit-pad:is([data-voice^="snare"], [data-voice^="rim"], [data-voice^="side"], [data-voice^="cross"])::after {
+  background: linear-gradient(180deg, transparent 12%, oklch(from var(--glow) l c h / 0.55) 40%, var(--hot) 50%, oklch(from var(--glow) l c h / 0.55) 60%, transparent 88%); }
+.hit-pad[data-voice^="clap"]::after { background: linear-gradient(180deg, oklch(from var(--glow) l c h / 0.75), oklch(from var(--glow) l c h / 0.25)); }
+.hit-pad:is([data-voice*="hat"], [data-voice^="open"], [data-voice^="half"], [data-voice^="crash"], [data-voice^="ride"], [data-voice^="splash"], [data-voice^="china"], [data-voice^="cym"])::after {
+  background: linear-gradient(105deg, transparent 22%, oklch(from var(--glow) l c h / 0.45) 42%, var(--hot) 50%, oklch(from var(--glow) l c h / 0.45) 58%, transparent 78%); }
+.hit-pad[data-voice^="tom"]::after { background: radial-gradient(closest-side, transparent 52%, oklch(from var(--glow) l c h / 0.6) 68%, var(--hot) 78%, transparent 96%); }
 @media (pointer: coarse) { html:not([data-pen]) {
   .hit-pad { width: 96px; height: 96px; }
 } }
@@ -2914,7 +2939,7 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .arr-cell.filled .cell-btn { border: 1px solid color-mix(in oklab, var(--pattern-color) 45%, var(--line));
   border-left: 3px solid var(--pattern-color); font-weight: var(--fw-b);
   background: color-mix(in oklab, var(--pattern-color) 24%, var(--bg-inset));
-  color: color-mix(in oklab, var(--pattern-color) 55%, var(--text)); }
+  color: color-mix(in oklab, var(--pattern-color) var(--night, 55%) var(--day, 25%), var(--text)); }
 .arr-cell.filled .cell-btn:hover { background: color-mix(in oklab, var(--pattern-color) 32%, var(--bg-inset)); }
 .arr-cell.filled .cell-btn:active { background: color-mix(in oklab, var(--pattern-color) 40%, var(--bg-inset)); }
 .cell-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -3079,7 +3104,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
 .cell-btn:hover .cell-add, .arranger-grid:focus-visible .cursor .cell-add { color: var(--accent-text); }
 /* a shared pattern: in how many sections it plays */
 .cell-shared { flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-b); padding: 0 5px; border-radius: var(--r-pill);
-  border: 1px solid currentColor; opacity: 0.8; font-variant-numeric: tabular-nums; }
+  border: 1px solid color-mix(in oklab, currentColor, transparent 45%); font-variant-numeric: tabular-nums; }
 .cell-thumb { flex: 1 1 0; min-height: 10px; width: 100%; display: block; border-radius: var(--r-xs);
   background: color-mix(in oklab, var(--bg-raised), transparent 45%);
   fill: color-mix(in oklab, var(--pattern-color) 70%, var(--text)); }
@@ -3441,7 +3466,7 @@ html[data-alive] :is(#scope, #spectrum) { filter: drop-shadow(0 0 3px color-mix(
     transparent 38.5%);
   box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.05) var(--day, 0.45)); }
 .panel-viz svg { width: 100%; height: 34px; display: block;
-  background-color: color-mix(in oklab, var(--bg-inset) 62%, var(--black) 38%);
+  background-color: color-mix(in oklab, var(--bg-inset) 62%, var(--well-floor) 38%);
   background-image:
     repeating-linear-gradient(90deg, transparent 0 23px, oklch(from var(--white) l c h / var(--night, 0.025) var(--day, 0.06)) 23px 24px),
     repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.014) var(--day, 0.07)) 0 1px, transparent 1px 3px);
@@ -6345,9 +6370,11 @@ input[type="range"].energy::-moz-range-thumb { width: 2px; height: 100%; border:
 input[type="range"].energy:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* not drawn yet: hatched, so an empty bar and a bar at 0 are told apart */
 .energy-cell.unset { background-image: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 6px); }
-.energy-val { position: absolute; top: 0; left: 3px; font-size: var(--fs-2xs); line-height: 14px; color: var(--text-dim);
+/* (its own plate: the bar it names rises behind it) */
+.energy-val { position: absolute; top: 1px; left: 2px; padding: 0 3px; font-size: var(--fs-2xs); line-height: 12px; color: var(--text);
+  background: color-mix(in oklab, var(--bg-inset), transparent 18%); border-radius: var(--r-xs);
   font-variant-numeric: tabular-nums; cursor: text; }
-.energy-cell.unset .energy-val { opacity: 0.5; }
+.energy-cell.unset .energy-val { color: var(--text-faint); }
 /* the chord track on the time axis: a tile a chord, at its bars */
 .ctile { position: absolute; top: 1px; bottom: 1px; left: calc(var(--at) * var(--bar-w)); box-sizing: border-box;
   width: calc(var(--len) * var(--bar-w) - 1px); display: flex; align-items: baseline; gap: var(--s1); padding: 0 var(--s1);
@@ -6373,7 +6400,7 @@ input[type="range"].energy:focus-visible { outline: 2px solid var(--focus); outl
 .ctile-echo, .ctile-line { display: block; overflow: hidden; padding: 0 var(--s1); font-style: normal; font-size: var(--fs-2xs);
   line-height: 22px; white-space: nowrap; color: var(--text-dim); }
 .ctile-echo { position: absolute; top: 0; bottom: 0; left: calc(var(--pass) * var(--bars) * var(--bar-w));
-  width: calc(var(--bars) * var(--bar-w)); border: 0; opacity: 0.6; }
+  width: calc(var(--bars) * var(--bar-w)); border: 0; opacity: 1; color: var(--text-faint); }
 .chord-degs .btn { min-width: 28px; padding-inline: var(--s1); }
 /* the + on a section's boundary (its head's left end), and a section that shares every block */
 .sec-plus { flex: none; align-self: stretch; width: 16px; padding: 0; border: 0; font: inherit; font-weight: var(--fw-b);
@@ -7653,7 +7680,7 @@ ws-float > :is(#perform-pads, #drumxy-panel, #perf-fx, #perform-launch) { displa
 .ed-head .ed-state { display: inline-flex; align-items: center; gap: var(--s0); font-size: var(--fs-2xs);
   text-transform: uppercase; letter-spacing: var(--track-caps); }
 .ed-head .ed-state .led { --led: var(--go); }
-.ed-head:not(.is-saved) .ed-state { color: var(--text-faint); }
+.ed-head:not(.is-saved) .ed-state { color: var(--text-dim); }
 .ed-head .lp-q, .ed-head .lp-done, .ed-head .ed-save { flex: none; }
 .ed-drums { margin: 0; gap: var(--s1); }
 
@@ -7821,7 +7848,7 @@ html[data-motion="calm"] .pm-sweep { display: none; }
   font-variation-settings: "wdth" var(--panel-wdth); font-variant-numeric: tabular-nums;
   font-size: var(--fs-2xs); color: var(--text-dim); }
 .lp-facts .fc { flex: none; box-sizing: content-box; overflow: hidden; text-overflow: ellipsis; padding-inline-end: var(--s15); }
-.lp-facts .fc i { font-style: normal; margin-inline-start: 1px; color: var(--text-faint); }
+.lp-facts .fc i { font-style: normal; margin-inline-start: 1px; color: var(--text-dim); }
 .lp-facts .c-len { width: 7.5ch; }
 .lp-facts .c-grid { width: 4.5ch; }
 .lp-facts .c-bpm { width: 7ch; text-align: right; padding-inline-end: var(--s2); }
@@ -7841,10 +7868,12 @@ html[data-motion="calm"] .pm-sweep { display: none; }
 /* the clip hub's list as a table: the kind a dim column, the source, the cells */
 .hub-meta { display: grid; grid-template-columns: 14ch minmax(0, 1fr) auto; align-items: baseline;
   gap: var(--s1); }
-.hub-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-faint);
+.hub-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim);
   font-family: var(--font-panel); font-stretch: calc(var(--panel-wdth) * 1%); font-size: var(--fs-2xs);
   letter-spacing: var(--track-caps); text-transform: uppercase; }
 .hub-src { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a narrow list: the kind has the room, not a source cut to its first letter */
+@container (width < 760px) { .hub-meta { grid-template-columns: minmax(0, 1fr) auto; } .hub-src { display: none; } }
 .hub-cells .c-key { width: 9ch; }
 .hub-cells :is(.c-sec, .c-bpm) { width: 8ch; text-overflow: clip; }
 @media (min-width: 901px) {
@@ -7964,7 +7993,7 @@ html[data-motion="calm"] .pm-sweep { display: none; }
   gap: 2px var(--s2); font-size: var(--fs-xs); color: var(--text-dim);
   font-family: var(--font-panel); font-stretch: calc(var(--panel-wdth) * 1%);
   font-variation-settings: "wdth" var(--panel-wdth); font-variant-numeric: tabular-nums; }
-.t-diff-head { grid-column: 1 / -1; color: var(--text-faint); padding-top: var(--s1);
+.t-diff-head { grid-column: 1 / -1; color: var(--text-dim); padding-top: var(--s1);
   border-top: 1px solid var(--line); }
 .t-d { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-width: 0; }
 .t-d-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
@@ -7985,13 +8014,19 @@ html[data-motion="calm"] .pm-sweep { display: none; }
 /* the column is as tall as the strips, never taller: its read-outs and
    wells scroll inside it (they had stretched every strip, its knobs below
    the window on a touch screen) */
-@media (min-width: 901px) { .mixer-view > .mix-master { contain: size; } }
+@media (min-width: 901px) { .mixer-view > .mix-master { contain: size; }
+  /* comfy: the output beside its read-outs, as the dense column has it */
+  html[data-density="comfy"] .mix-master { grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(200px, auto); } /* (its fader, its value and its L R out: an auto row was squeezed under them) */
+  html[data-density="comfy"] .mix-master > :is(h2, .mm-scope, .mix-loud, #fx-rack) { grid-column: 1 / -1; }
+  html[data-density="comfy"] .mix-master > .mix-master-level { grid-column: 1; }
+  html[data-density="comfy"] .mix-master > .mm-read { grid-column: 2; grid-auto-rows: minmax(0, 1fr); } }
 .mm-read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; min-width: 0;
   background: var(--line); border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
 .mm-cell { all: unset; box-sizing: border-box; position: relative; display: grid; align-content: start;
   grid-template-columns: auto 1fr; column-gap: var(--s1); padding: var(--s1) var(--s15) var(--s15);
   min-width: 0; background: var(--bg-inset); color: var(--text-dim); }
-.mm-cell > .caps { grid-column: 1 / -1; font-size: var(--fs-2xs); color: var(--text-faint); white-space: nowrap;
+.mm-cell > .caps { grid-column: 1 / -1; font-size: var(--fs-2xs); color: var(--text-dim); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
 .mm-cell > output { font-size: var(--fs-l); font-weight: var(--fw-b); color: var(--text); line-height: 1.1;
   white-space: nowrap; }
@@ -8015,7 +8050,7 @@ button.mm-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .mm-corr[data-neg] .mm-corr-bar > i { background: var(--danger); }
 .mm-scope { position: relative; margin: 0; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr);
   background: var(--bg-inset); border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
-.mm-scope > figcaption { padding: 2px var(--s15); font-size: var(--fs-2xs); color: var(--text-faint); }
+.mm-scope > figcaption { padding: 2px var(--s15); font-size: var(--fs-2xs); color: var(--text-dim); }
 .mm-scope > canvas { display: block; width: 100%; height: 100%; min-height: 72px; }
 /* the history's scale: a line every 6 LU (the spectrum's wells and the
    stereo field's diamond at rest are pagefill.js's, where the variation
@@ -8036,8 +8071,12 @@ button.mm-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 
    (drum_mics.html: the Mix view's `.knob.fader`, section 28) and its
    credit, and the articulation of a hit: a glyph on its step and in the
    sixth hit lane (`.artrow`, drumgrid.html). (Its dense half is dense.css D49.) */
-.kit-source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.kit-source { align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .kit-source progress { width: 120px; }
+/* a control's name in a row is one size, whichever form it sits in */
+:is(.bank-source, .tcluster) > label, .meter-pick { font-size: var(--fs-xs); color: var(--text-dim); }
+.tcluster > label { display: inline-flex; align-items: center; gap: var(--s1); }
+.tcluster > output { font-size: var(--fs-xs); }
 .kit-missing { color: var(--text); font-size: var(--fs-xs); }
 .kit-note, .kit-job { color: var(--text-dim); font-size: var(--fs-xs); }
 .kit-error { color: var(--danger-text); font-size: var(--fs-xs); }
@@ -8283,7 +8322,7 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 .ab-load-acts { display: flex; gap: var(--s1); justify-content: flex-end; }
 
 /* Sounds dock type chips, Source/Type grouping, collapsible shelves & type colour coding */
-.dock-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1); margin-top: var(--s1); }
+.dock-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1); margin-block: var(--s1) var(--s2); }
 .dock-chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .dock-chips .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 22px; padding: 0 7px;
   font: inherit; font-size: var(--fs-2xs); font-weight: var(--fw-m); line-height: 1; white-space: nowrap;

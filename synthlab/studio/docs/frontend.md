@@ -1563,7 +1563,10 @@ style.css section 1 so every theme, night and day, has its own version:
   pressed in: shaded at its near lip, its far lip catching the light (the
   second line of `--well`); a display well (`.module-well`, the top dock's
   scope and spectrum) holds a faint reflection (`--glass`); the status
-  strip's read-out is such a window.
+  strip's read-out is such a window. **What a glass display's back is mixed
+  toward is `--well-floor`, never `--black`**: black by night, the well's own
+  tone by day (mixed toward black there, the ink on the chain bar, the layer
+  strip and the read-outs came out at 1.2-3:1).
 - **A cap** catches the light where it is: a knob's specular spot above its
   centre (`--knob-spec`, the fifth gradient of `.knob`), the transport keys'
   `--cap`; **a lens is a jewel** — an `.led` off is dark glass in its own
@@ -1687,6 +1690,57 @@ says**:
   Web Animation (`el.animate`), not a GSAP tween with `clearProps`, which
   reads the transform back on every run. A frame's scheduler runs while
   it has work (the metronome's 25 ms timer only while it is on).
+
+### The played light
+
+What you strike answers in light, wherever you struck it from
+(`static/strike.js`; style.css `#played-light` and `.hit-pad::after`):
+
+- **A key** sends a light up from itself over the panels above the dock. Its
+  place is the note, its strength the velocity, and its rise, fall and fade
+  are the edited patch's amp envelope: a pad swells, a pluck flicks, a long
+  release lingers. It follows piano.js's `key-note` event (`{tok, midi,
+  vel}`, then `{tok}` as it lets go), so the mouse, typing, MIDI, chords,
+  the latch and the keys arp all light. A folded dock lights along its bar.
+- **A drum pad** flashes across its face in its voice's shape (a kick
+  blooms, a snare cracks, a clap flutters, a hat flicks, a cymbal sweeps, a
+  tom rings). It follows `drum-hit` (`{voice}`), sent where a hit starts to
+  sound: keys.js `playUrl` for any `/drum/<voice>/hit.wav`, and keyorder.js.
+  A new row name falls to the last entry of `SHAPES` until it is given one.
+
+**It never costs the press.** The listeners queue; the next frame reads the
+keys' places (measured once a layout) and starts compositor animations,
+opacity and transform only, on at most 24 elements. Measured over 120
+strikes: `noteOn` 0.8 ms with it and without it, about 0.8 ms more main
+thread a strike, no animation left once the light has faded. Under calm motion none
+of it is drawn: the key's and the pad's own lit face stays.
+
+### Hear edits
+
+An edit made while nothing plays sounds once, so the ear follows the hand
+(`static/hearedits.js`; the switch `#hear-edits` in the keyboard dock's
+head, on by default, `synthlab.hearedits` in the browser).
+
+- **The sound changed** (a knob let go, a waveform, a macro, an undo, a
+  sound loaded, a layer chosen): one short note on the key last played.
+  The hook is piano.js's `patch-loaded`, sent when the keys hold a patch
+  that differs from the last, so **a new sound control needs nothing here**. A panel's
+  slider answers from the live voice, about 30 ms after it is let go; anything else
+  waits for its post, then asks for the patch at once rather than when the
+  loop's preview lands.
+- **A step placed**: a drum its hit, a note its pitch, a painted stroke each
+  step it crosses (`step-painted`, audio.js), a roll tool the first notes it
+  left (`roll-sel`), a stamp its whole step. A step taken away is silent.
+- **The kit changed**: the drum whose strip the hand is on, at a new address
+  so it is never the hit cached before the edit.
+
+**Quiet** while anything plays or records (the transport, the song, the
+looper, a take, a lit `.btn-rec`), while a key is held, and for a change no
+hand made here: another page's edit, a page turned. The note is
+`loopVoice`'s (piano.js), so no take, Capture, pedal or arp hears it; it
+says itself as a `key-note` with `edit: true` and lights like any other. A
+sound the live voice cannot play takes its `/note` render, fresh
+(`playKey`'s `fresh`), never one standing in.
 
 ### The energy
 
