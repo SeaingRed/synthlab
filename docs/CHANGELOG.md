@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The finish**: by day, the chain bar, the layer strip, the read-outs and
+  every small display are readable again; the Mix page's master fader and
+  meters sit inside their well, beside the read-outs; the labels in the
+  Loops and Kit rows are one size on one line; the Song page's energy
+  numbers, chord repeats and block names stand clear of what is behind them.
 - **Python 3.15**: the project now runs on Python 3.15 on both x86-64 and
   ARM64, with every dependency at its newest release (numpy 2.5, SciPy
   1.18, uvicorn 0.58, FastAPI and the rest). Recreate your environment:

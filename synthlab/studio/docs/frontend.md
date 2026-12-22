@@ -1563,7 +1563,10 @@ style.css section 1 so every theme, night and day, has its own version:
   pressed in: shaded at its near lip, its far lip catching the light (the
   second line of `--well`); a display well (`.module-well`, the top dock's
   scope and spectrum) holds a faint reflection (`--glass`); the status
-  strip's read-out is such a window.
+  strip's read-out is such a window. **What a glass display's back is mixed
+  toward is `--well-floor`, never `--black`**: black by night, the well's own
+  tone by day (mixed toward black there, the ink on the chain bar, the layer
+  strip and the read-outs came out at 1.2-3:1).
 - **A cap** catches the light where it is: a knob's specular spot above its
   centre (`--knob-spec`, the fifth gradient of `.knob`), the transport keys'
   `--cap`; **a lens is a jewel** — an `.led` off is dark glass in its own

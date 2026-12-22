@@ -63,7 +63,7 @@ body { line-height: 1.35; }
       linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.09) var(--day, 0.5)) 0%, oklch(from var(--white) l c h / var(--night, 0.02) var(--day, 0.15)) 38%, transparent 38.5%),
       radial-gradient(ellipse 75% 36% at 50% 108%, oklch(from var(--accent) l c h / calc(0.28 * var(--a-halo) + 0.04)), transparent 75%),
       repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.08)) 0 1px, transparent 1px 3px),
-      color-mix(in oklab, var(--bg-inset) 56%, var(--black) 44%);
+      color-mix(in oklab, var(--bg-inset) 56%, var(--well-floor) 44%);
     box-shadow:
       inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.06) var(--day, 0.5)),
       inset 0 5px 11px -2px oklch(from var(--black) l c h / var(--night, 0.94) var(--day, 0.18)),
@@ -85,7 +85,7 @@ body { line-height: 1.35; }
       linear-gradient(166deg, oklch(from var(--white) l c h / var(--night, 0.085) var(--day, 0.5)) 0%, oklch(from var(--white) l c h / var(--night, 0.018) var(--day, 0.15)) 38%, transparent 38.5%),
       radial-gradient(ellipse 80% 34% at 50% 108%, oklch(from var(--accent) l c h / calc(0.28 * var(--a-halo) + 0.04)), transparent 76%),
       repeating-linear-gradient(180deg, oklch(from var(--white) l c h / var(--night, 0.016) var(--day, 0.08)) 0 1px, transparent 1px 3px),
-      color-mix(in oklab, var(--bg-inset) 54%, var(--black) 46%);
+      color-mix(in oklab, var(--bg-inset) 54%, var(--well-floor) 46%);
     border-color: oklch(from var(--black) l c h / var(--night, 0.94) var(--day, 0.24));
     box-shadow:
       inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.055) var(--day, 0.5)),
@@ -216,7 +216,7 @@ body { line-height: 1.35; }
     background:
       linear-gradient(162deg, oklch(from var(--white) l c h / var(--night, 0.08) var(--day, 0.45)) 0%, transparent 45%),
       radial-gradient(ellipse 85% 90% at 50% 60%, oklch(from var(--accent) l c h / calc(0.36 * var(--a-halo) + 0.05)), transparent 80%),
-      color-mix(in oklab, var(--bg-inset) 82%, var(--black) 18%);
+      color-mix(in oklab, var(--bg-inset) 82%, var(--well-floor) 18%);
     color: color-mix(in oklab, var(--accent-text) 82%, var(--white) 18%);
     box-shadow:
       inset 0 4px 10px -2px oklch(from var(--black) l c h / var(--night, 0.9) var(--day, 0.18)),
