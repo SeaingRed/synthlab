@@ -138,8 +138,9 @@
       return s;
     }
     const tm = Math.max(1, Math.floor(Math.round(u.track_window * sr) / 2)), thi = Math.ceil(sr / u.track_lo);
-    Object.assign(s, { tm, thi, tlo: Math.max(2, Math.floor(sr / u.track_hi)), span: 2 * tm - 1 + thi,
-      pcs: new Set(u.scale), held: old.held ?? null, c: old.c ?? 0,
+    // (`u` now: semis reads it below. A note held in another key's scale is let go)
+    Object.assign(s, { u, tm, thi, tlo: Math.max(2, Math.floor(sr / u.track_hi)), span: 2 * tm - 1 + thi,
+      pcs: new Set(u.scale), held: u.scale.includes(mod((old.held ?? NaN) - u.key, 12)) ? old.held : null, c: old.c ?? 0,
       k: u.speed <= 0 ? 1 : 1 - Math.exp(-hop / (u.speed * u.glide * sr)) });
     if (u.kind === "autotune") s.v = old.v || voice(1, hop);
     else { // the harmonizer's voices (a second "off", or at no level, is none), each its interval's

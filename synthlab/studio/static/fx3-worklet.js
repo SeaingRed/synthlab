@@ -60,7 +60,7 @@
       const m = bank ? Math.min(1, Math.max(0, u.morph)) : 0, tl = bank ? 0 : Math.min(1, Math.max(-1, u.tilt)), oe = bank ? 0 : Math.min(1, Math.max(-1, u.odd_even));
       const ws = freqs.map((_, k) => bank ? 0.45 * ((1 - m) * (1 - 0.12 * k) + m * (0.4 + 0.15 * k))
         : 0.35 * Math.max(0.1, 1 + tl * ((k - 2.5) / 2.5)) * Math.max(0.1, 1 + oe * ((k + 1) % 2 === 0 ? 1 : -1)));
-      const st = o.bands?.length === freqs.length ? o.bands : freqs.map(() => [0, 0, 0, 0]);
+      const st = freqs.map((_, k) => o.bands?.[k]?.s || [0, 0, 0, 0]); // the filters ring on through a drag
       s.bands = freqs.map((fc, k) => ({ c: bp(fc, q, sr), w: ws[k], s: st[k] }));
       s.tail = Math.ceil(q * sr * 0.05);
     }
