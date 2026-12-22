@@ -1409,6 +1409,22 @@ def osc(shape: str, freq, n: int, sr: int = SR, **kw) -> np.ndarray:
 # ----------------------------------------------------------------------------
 
 
+# A decay or release bent by its curve is t ** (1 / curve), which leaves the
+# level it starts from straight down: 1-3 % of it in one sample at curve 2, up
+# to a fifth at 4 — a tick at the end of every clean note (and one where a
+# slow attack turns). Its first moments start level instead, and meet the
+# curve in value and slope this many seconds in.
+ENV_EASE = 0.004
+
+
+def _eased(t: np.ndarray, curve: float, ease: float) -> np.ndarray:
+    """`t ** (1 / curve)` over a segment (t 0..1), its first `ease` (of the
+    segment's own length) a cubic from 0 with no slope."""
+    c, e = 1 / curve, min(1.0, ease)
+    x = t / e
+    return np.where(t < e, e**c * x * x * (3 - c - (2 - c) * x), t**c)
+
+
 def adsr(
     n: int,
     attack=0.01,
@@ -1430,7 +1446,8 @@ def adsr(
     happened to be (`sequencer.note_span`), not by the patch: a 0.02 s
     release on a 2 s note was still at 45 % of its level 150 ms after
     key-up. A buffer that ends before the release does still lands on
-    silence: the release is fitted into what is left of it.
+    silence: the release is fitted into what is left of it. It and the
+    decay leave their level smoothly, over `ENV_EASE` seconds.
     """
     native = kernel("adsr")
     times = (attack, decay, sustain, release, curve)
@@ -1448,6 +1465,7 @@ def adsr(
         float(curve),
         min(n, n_samples(0.005, sr)),
         max(0, rel_n),
+        ENV_EASE * sr,
     )
 
 
@@ -1480,7 +1498,8 @@ def adsr_numpy(
         env[i : i + a_n] = np.linspace(0, 1, a_full)[:a_n]
         i += a_n
     if d_n:
-        shape = np.linspace(0, 1, d_full)[:d_n] ** (1 / curve)
+        ease = ENV_EASE * sr / max(1, d_full - 1)
+        shape = _eased(np.linspace(0, 1, d_full)[:d_n], curve, ease)
         env[i : i + d_n] = 1 + (sustain - 1) * shape
         i += d_n
     if s_n:
@@ -1492,7 +1511,8 @@ def adsr_numpy(
         # as); a buffer too short for it has it fitted, so the last sample
         # is still zero. Without a gate, `n - i` is the release itself.
         tail = min(max(0, rel_n), n - i)
-        env[i : i + tail] = start * (1 - np.linspace(0, 1, tail) ** (1 / curve))
+        ease = ENV_EASE * sr / max(1, tail - 1)
+        env[i : i + tail] = start * (1 - _eased(np.linspace(0, 1, tail), curve, ease))
     else:
         # The gate ran to the end of the buffer, so there is no room for a
         # release and the envelope used to stop dead at the sustain level —

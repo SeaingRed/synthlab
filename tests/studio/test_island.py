@@ -604,7 +604,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1359 -> 1363: the bursts kept in place, nothing allocated a quantum
     # 1363 -> 1367: the piano's extras (their message, the key-up, the mix)
     # 1367 -> 1390: chord_min, chord_maj, chord_7th, filter_table live filters
-    assert len(_code_lines(WORKLET)) <= 1390
+    # 1390 -> 1393: bent(), a decay and release that leave their level smoothly
+    assert len(_code_lines(WORKLET)) <= 1393
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)

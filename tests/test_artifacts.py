@@ -10,9 +10,12 @@ a regression moves the number, not just the verdict.
 
 from __future__ import annotations
 
+import inspect
+
 import numpy as np
 import pytest
 
+from synthlab import drums
 from synthlab import effects as fx
 from synthlab.core import SR, adsr, formant, lfo, osc
 from synthlab.synth import PRESETS, Synth
@@ -238,3 +241,29 @@ def test_a_sidechain_duck_never_steps(stereo):
     # last samples meet its first, which a trigger at 0 starts ducked
     assert g[-1] < 0.21
     assert fx.sidechain([0.0], depth=0.8, release=0.3)(np.ones(SR))[0] < 0.21
+
+
+@pytest.mark.parametrize("curve", [1.0, 2.0, 4.0, 6.0])
+def test_a_decay_and_a_release_leave_their_level_without_a_step(curve):
+    # t ** (1 / curve) is vertical at 0: a key let go fell 3 % of its level in
+    # one sample at curve 2 and 18 % at 4 — a tick at the end of every note
+    env = adsr(SR, 0.01, 0.3, 0.8, 0.02, 0.5, curve=curve)
+    drop = -np.diff(env)
+    assert drop[round(0.01 * SR) - 2 :].max() < 0.008
+    # past the first moments it is the curve itself
+    t = np.linspace(0, 1, round(0.02 * SR))
+    tail = env[round(0.5 * SR) :][: len(t)]
+    late = t > 0.25
+    assert np.allclose(tail[late], (0.8 * (1 - t ** (1 / curve)))[late], atol=1e-9)
+
+
+def test_every_kits_hits_land_on_silence():
+    # the modal kicks and toms stopped at -33 dB: a click after each drum
+    from synthlab.studio.drumfactory import DRUM_KITS
+
+    for name, kit in DRUM_KITS.items():
+        for voice, make in drums.KIT.items():
+            known = inspect.signature(make).parameters
+            settings = (kit["params"].get(voice) or {}).items()
+            x = drums.hit(voice, **{k: v for k, v in settings if k in known})
+            assert np.abs(x[-1]).max() <= 1e-3 * np.abs(x).max(), (name, voice)

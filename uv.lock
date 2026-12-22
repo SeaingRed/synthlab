@@ -926,7 +926,7 @@ dependencies = [
     { name = "numpy" },
 ]
 wheels = [
-    { filename = "synthlab_dsp-0.1.0-cp313-abi3-win_amd64.whl", hash = "sha256:55d58e0322ab7c0aa9e794c8c514ceeeb097773f0bfbafb274a3dbb1ce817f69" },
+    { filename = "synthlab_dsp-0.1.0-cp313-abi3-win_amd64.whl", hash = "sha256:a209e18b214ecb7f00fb0d8d2842a8ce76a9a39f406ddc661e5f328b94fc9e06" },
 ]
 
 [package.metadata]
@@ -944,7 +944,7 @@ dependencies = [
     { name = "numpy" },
 ]
 wheels = [
-    { filename = "synthlab_dsp-0.1.0-cp313-abi3-win_arm64.whl", hash = "sha256:c9267fb5c7b62cb26de5cfca518fcf8c4d6e954cd487c24e993e47eda4353457" },
+    { filename = "synthlab_dsp-0.1.0-cp313-abi3-win_arm64.whl", hash = "sha256:a131daacc1076c99aa919f029b23aca54bcc03e7a1a4533d6c6573a0038988c0" },
 ]
 
 [package.metadata]

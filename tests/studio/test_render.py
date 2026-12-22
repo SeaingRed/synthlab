@@ -20,9 +20,9 @@ from synthlab.synth import Patch, preset
 # the pitch unit's splice). Every
 # existing cache identity must survive the RenderInputs refactor, so these
 # are pinned literals, not recomputed values.
-LEGACY_KEY = "83725fa7522a"  # default Patch/Arrangement, parts=("synth","drums")
-LEGACY_PERFORM_KEY = "60f2172c2e47"  # layers + main/master/drums fx + clip_root
-LEGACY_DRUMS_KEY = "bd8dc56c6ff3"  # drums-only
+LEGACY_KEY = "77f41c43432b"  # default Patch/Arrangement, parts=("synth","drums")
+LEGACY_PERFORM_KEY = "1c62a24ab82d"  # layers + main/master/drums fx + clip_root
+LEGACY_DRUMS_KEY = "2a71fbc0e88d"  # drums-only
 
 
 def test_render_returns_valid_wav_of_loop_length():

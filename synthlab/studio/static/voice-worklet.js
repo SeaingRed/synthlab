@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1390 code lines (1367 -> 1390: chord_min/maj/7th and filter_table filters).
+// Budget: <= 1393 code lines (1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -189,6 +189,7 @@ const RING = 2048, COMB_MAX = 2000, COMB_FB = 0.97, DIODE_B = 0.25, TB = Math.ta
 // core.lfo_ext: the logistic map, the per-note keys (synth._RANDOM_KEY,
 // _LFO_FREE_KEY), an empty drawing's triangle
 const CHAOS_R = 3.99, RANDOM_KEY = 0x30000, FREE_KEY = 0x40000, DRAW_DEFAULT = [[0, -1], [0.5, 1]];
+const ENV_EASE = 0.004; // core.ENV_EASE, seconds
 const ROUTE_K = 15; // synth.ROUTE_CURVE_K: a route curve's bend at +-1
 // core.ATTRACTORS: the two chaotic flows an LFO may read — h, RK4 steps a
 // point, centre, scale — ATTRACTOR_POINTS a cycle, ATTRACTOR_WARM, LORENZ_B
@@ -686,14 +687,19 @@ class SynthlabVoice extends AudioWorkletProcessor {
 
   env(t, a, d, s, curve, from = 0) {
     if (t < a) return a > 0 ? from + (1 - from) * (t / a) : 1;
-    if (t < a + d) return 1 - (1 - s) * Math.pow((t - a) / (d || 1e-4), 1 / (curve || 1));
+    if (t < a + d) return 1 - (1 - s) * this.bent(t - a, d || 1e-4, curve);
     return s;
+  }
+
+  // core._eased: u ^ (1 / curve), its first ENV_EASE s leaving their level with no step
+  bent(elapsed, span, curve) {
+    const u = Math.min(1, elapsed / span), c = 1 / (curve || 1), e = Math.min(1, ENV_EASE / span), x = u / e;
+    return u < e ? Math.pow(e, c) * x * x * (3 - c - (2 - c) * x) : Math.pow(u, c);
   }
 
   fall(elapsed, span, curve) {
     if (!(span > 0)) return 0;
-    const u = Math.min(1, elapsed / span);
-    return 1 - Math.pow(u, 1 / (curve || 1));
+    return 1 - this.bent(elapsed, span, curve);
   }
 
   // polyBLEP: the band-limited residual of a unit step (core._polyblep)

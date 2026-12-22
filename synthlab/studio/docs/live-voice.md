@@ -849,7 +849,8 @@ flight, and "it plays live now" is no error — 404 for a lane the keys
 don't pre-render): that lane's note at its octave
 and gain **with its own FX baked in** — `render.lane_note`, which is the
 loop's layer stem for a lone note (`stem_fx` is the one FX path for
-both; pinned `array_equal`) — silent tail cut, hold renders looping at
+both; pinned `array_equal`) — silent tail cut (one
+still over -60 dB there, a vinyl bed, fades over `LANE_FADE`), hold renders looping at
 `loop_points(settle=LANE_SETTLE)` (1 s later with FX, so the room has
 filled). Its key is `fxlive.lane_key` (slot, patch, octave, gain,
 resolved chain), handed out as the lane's `note_key`: an edit of the

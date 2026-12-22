@@ -150,14 +150,19 @@ export function warpAt(): usize { return wtaps; }
 
 // core.adsr (voice-worklet.js env/fall): linear attack from `from`, decay
 // and release bent by `curve`
+// (core._eased: the first 4 ms, core.ENV_EASE, leave their level with no step)
+function bent(elapsed: f64, span: f64, curve: f64): f64 {
+  const u = Math.min(1, elapsed / span), k = 1 / curve, e = Math.min(1, 0.004 / span), x = u / e;
+  return u < e ? Math.pow(e, k) * x * x * (3 - k - (2 - k) * x) : Math.pow(u, k);
+}
 function env(t: f64, a: f64, d: f64, s: f64, curve: f64, from: f64): f64 {
   if (t < a) return a > 0 ? from + (1 - from) * (t / a) : 1;
-  if (t < a + d) return 1 - (1 - s) * Math.pow((t - a) / (d != 0 ? d : 1e-4), 1 / curve);
+  if (t < a + d) return 1 - (1 - s) * bent(t - a, d != 0 ? d : 1e-4, curve);
   return s;
 }
 function fall(elapsed: f64, span: f64, curve: f64): f64 {
   if (!(span > 0)) return 0;
-  return 1 - Math.pow(Math.min(1, elapsed / span), 1 / curve);
+  return 1 - bent(elapsed, span, curve);
 }
 
 // The control pass of a voice with no mod route (voice-worklet.js block()'s

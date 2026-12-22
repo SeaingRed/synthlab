@@ -190,7 +190,7 @@ def _share(stacks, pred) -> float:
 
 def test_deep_steers_of_the_two_new_styles_bias_roles_and_fx(tmp_path):
     house, trance, plain = [], [], []
-    for i, parent in enumerate(PARENTS):
+    for i, parent in enumerate(PARENTS * 3):
         house += _board(tmp_path, parent, "deep", "filter_house", i)
         trance += _board(tmp_path, parent, "deep", "trance", i)
         plain += _board(tmp_path, parent, "deep", None, i)
@@ -213,7 +213,7 @@ def test_deep_steers_of_the_two_new_styles_bias_roles_and_fx(tmp_path):
     around = lambda s: "pluck" in s.roles() or "pad" in s.roles()  # noqa: E731
     assert _share(trance, around) >= _share(plain, around)
     # worn units: no more often than unsteered, give or take one card of
-    # the 24 (a steer forbids no move; with the fm4 / sync genes in the
+    # the 72 (a steer forbids no move; with the fm4 / sync genes in the
     # seeded draws one bitcrushed trance card comes up)
     worn = main_fx("bitcrush", "fold")
     assert _share(trance, worn) <= _share(plain, worn) + 1 / len(trance)
@@ -222,7 +222,7 @@ def test_deep_steers_of_the_two_new_styles_bias_roles_and_fx(tmp_path):
 
 def test_deep_genre_steers_bias_roles_and_fx(tmp_path):
     techno, garage, plain = [], [], []
-    for i, parent in enumerate(PARENTS):
+    for i, parent in enumerate(PARENTS * 3):
         techno += _board(tmp_path, parent, "deep", "melodic_techno", i)
         garage += _board(tmp_path, parent, "deep", "garage", i)
         plain += _board(tmp_path, parent, "deep", None, i)

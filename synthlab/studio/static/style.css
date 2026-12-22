@@ -478,7 +478,7 @@ input[type="number"] { field-sizing: content; min-width: 6ch; }
   grid-template-areas: "head head" "dock strip" "dock looper" "dock chain" "dock panels"
     "dock fx" "dock perform" "dock bass" "dock keys";
   grid-template-rows: auto auto auto auto 1fr auto auto auto auto;
-  min-height: calc(100dvh - 54px - var(--keys-h));
+  min-height: calc(100dvh - var(--top-h) - var(--keys-h));
 }
 .dock { grid-area: dock; min-width: 0; }
 .panels { grid-area: panels; min-width: 0; } .transport { grid-area: transport; min-width: 0; }
@@ -4752,7 +4752,7 @@ select.field { padding-right: 20px; }
    window it is a full-height column beside the page, not a sheet over it.
    Still the same popover — only drawn while closed, and in place when
    open — so every swap, drag and test of the drawer is unchanged. */
-:root { --keys-h: 0px; } /* the keyboard dock's height: keysbar.js measures it (section 7b) */
+:root { --keys-h: 0px; --view-head: 32px; } /* the keyboard dock's height: keysbar.js measures it (section 7b) */
 :root { --clips-w: 340px; --top-h: 95px; --rack-w: 240px; --side-w: clamp(240px, 14vw, 320px); } /* --top-h: the sticky top dock's height (a window-high view hangs from it);
    --rack-w: a view's left rack (Synths' sounds, the Song's pool, Breed's
    controls, the Lab's songs); --side-w: its right dock (the Library's
@@ -5314,7 +5314,8 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view[data-view="editor"] > :is(.sound-strip, .looper, .signal-chain, #patch, #fx-rack, .rack) {
     border-bottom: 1px solid var(--line); }
   #view[data-view="editor"] > .dock { border: 0; border-right: 1px solid var(--line); border-radius: 0;
-    padding: var(--s1) var(--s15) var(--s2) var(--s2); top: var(--top-h); max-height: calc(100dvh - var(--top-h)); }
+    padding: var(--s1) var(--s15) var(--s2) var(--s2); top: var(--top-h);
+    max-height: calc(100dvh - var(--top-h) - var(--view-head) - var(--keys-h)); } /* (it scrolls inside itself: the page never does for it) */
   #view[data-view="editor"] > .signal-chain { padding: var(--s15) var(--s2); }
   /* the racks' wrappers — #fx-rack, Perform tools, Bass check
      (`data-ws-pass`) — are only places: each block in them is a tile of its
@@ -5428,50 +5429,52 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
      the column's foot, is a drop zone) */
 }
 @media (min-width: 2200px) {
-  /* six: the FX pedalboard and the Perform / Bass modules stand beside the
-     panels, so the whole instrument is one screen */
-  #view[data-view="editor"] { grid-template-columns: min(var(--dock-w, clamp(196px, 15vw, var(--rack-w))), 34vw) minmax(0, 4fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
-    grid-template-areas: "head head head head" "dock strip strip strip" "dock looper looper looper" "dock chain chain chain"
-      "dock panels fx perform" "dock panels fx bass" "dock keys keys keys";
+  /* the whole instrument on one screen: the panels at full width, the FX
+     pedalboard a strip in the room under them, and the hands' side —
+     Perform over the Bass check — a column from the looper down */
+  #view[data-view="editor"] { grid-template-columns: min(var(--dock-w, clamp(196px, 15vw, var(--rack-w))), 34vw) minmax(0, 5fr) minmax(0, 1.1fr);
+    grid-template-areas: "head head head" "dock strip strip" "dock looper perform" "dock chain perform"
+      "dock panels perform" "dock fx bass" "dock keys keys";
     grid-template-rows: auto auto auto auto auto 1fr auto; }
-  #view[data-view="editor"] > :is(#fx-rack, .rack) { border-left: 1px solid var(--line); }
-  #view[data-view="editor"] > #fx-rack { display: flex; flex-direction: column; border-bottom: 0; }
-  #view[data-view="editor"] > #patch { border-bottom: 0; }
-  #view[data-view="editor"] .fx-scope + .fx-scope { border-left: 0; }
-  #view[data-view="editor"] .fx-scope:has(+ .fx-scope) { border-bottom: 1px solid var(--line); }
+  #view[data-view="editor"] > .rack { border-left: 1px solid var(--line); }
+  #view[data-view="editor"] > .bass-check { border-top: 1px solid var(--line); }
+  #view[data-view="editor"] > #fx-rack { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+  /* (an empty Master FX is its one line: the room is the layer's chain) */
+  #view[data-view="editor"] > #fx-rack:has(> .fx-scope + .fx-scope .fx-none) { grid-template-columns: minmax(0, 1fr) 270px; }
   #view[data-view="editor"] .perform-tools-body { grid-template-columns: minmax(0, 1fr); }
   #view[data-view="editor"] #xypad-panel { border-left: 0; }
   #view[data-view="editor"] .macro-rack { border-bottom: 1px solid var(--line); }
-  /* the pedalboard in a column: one full-width hardware unit per row,
-     with left/right gutters for the in/out jacks and patch leads */
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] {
-    padding-inline: 34px; row-gap: 18px; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .cable {
-    width: 0; height: 0; margin: 0; overflow: hidden; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-io:not(:last-child) {
-    width: 14px; margin-inline: -30px 16px; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-io:last-child {
-    width: 24px; margin-inline: 8px -32px; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit {
-    flex: 0 0 calc(100% - 1px); max-width: calc(100% - 1px); min-width: 0;
+  /* the pad as wide as its column and no taller than the window can spare:
+     square, it pushed the three modules under it below the keyboard */
+  #view[data-view="editor"] #xypad { width: 100%; aspect-ratio: auto; height: clamp(150px, 16vh, 320px); }
+  #view[data-view="editor"] .sub-plot { aspect-ratio: auto; height: clamp(90px, 9vh, 160px); }
+}
+/* the pedalboard in a column (the FX module moved beside the panels): one
+   full-width hardware unit a row, with left/right gutters for the in/out
+   jacks and the leads, which take no line of their own */
+#view[data-view="editor"] :is(#fx-rack, ws-group) > .fx-scope { container: fxscope / inline-size; }
+@container fxscope (width < 460px) {
+  .fx-units[data-wired] { padding-inline: 34px; row-gap: 14px; }
+  .fx-units[data-wired] > .cable { width: 0; height: 0; margin: 0; overflow: hidden; }
+  .fx-units[data-wired] > .cable:is(.fx-io + *, :has(+ .fx-io:last-child)) { width: 0; }
+  .fx-units[data-wired] > .fx-io:not(:last-child) { width: 14px; margin-inline: -30px 16px; }
+  .fx-units[data-wired] > .fx-io:last-child { width: 24px; margin-inline: 8px -32px; }
+  .fx-units[data-wired] > .fx-io:last-child > b { display: none; } /* (the gutter holds the jack, not its name: the module under it says MASTER) */
+  .fx-units[data-wired] > .fx-unit { flex: 0 0 calc(100% - 1px); max-width: calc(100% - 1px); min-width: 0;
     padding: var(--s1) var(--s15);
     background: linear-gradient(180deg, color-mix(in oklab, var(--bg-raised), var(--text) 3%), var(--bg-inset));
     box-shadow: var(--bevel), var(--e1); }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit[data-off] {
-    background: none; box-shadow: none; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] .fx-knobs {
-    gap: var(--s1) var(--s15); justify-content: flex-start; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] .fx-param:not(.fx-pattern, .fx-choice) {
-    flex: 1 1 52px; max-width: 72px; min-width: 44px; }
+  .fx-units[data-wired] > .fx-unit[data-off] { background: none; box-shadow: none; }
+  .fx-units[data-wired] .fx-knobs { gap: var(--s1); justify-content: flex-start; }
+  .fx-units[data-wired] .fx-param:not(.fx-pattern, .fx-choice) { flex: 1 1 42px; max-width: 72px; }
+  /* (a menu is one line, its name beside it: under the knobs, not a row of knobs more) */
+  .fx-units[data-wired] .fx-choice { grid-auto-flow: column; grid-template-columns: auto; align-items: center; gap: var(--s15); }
   /* an empty rack there is its head and the one-press suggestion: one line */
-  #view[data-view="editor"] > #fx-rack .fx-units:has(> .fx-none) > .fx-io { display: none; }
-  #view[data-view="editor"] > #fx-rack .fx-units > .fx-none { font-size: 0; }
-  #view[data-view="editor"] > #fx-rack fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 0 1 auto; }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit > header {
-    gap: var(--s15); padding-bottom: var(--s0); margin-bottom: var(--s1);
+  .fx-units:has(> .fx-none) > .fx-io { display: none; }
+  .fx-units > .fx-none { font-size: 0; }
+  .fx-units[data-wired] > .fx-unit > header { gap: var(--s15); padding-bottom: var(--s0); margin-bottom: var(--s1);
     border-bottom: 1px solid color-mix(in oklab, var(--line), transparent 35%); }
-  #view[data-view="editor"] > #fx-rack .fx-units[data-wired] > .fx-unit > header > strong {
-    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fx-units[data-wired] > .fx-unit > header > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* (a knob under a finger is section 9f's.) Spelt with "hover: none" first
@@ -7235,6 +7238,12 @@ html[data-ws-wait] #view { visibility: hidden; animation: ws-show 0s .8s forward
 @keyframes ws-show { to { visibility: visible; } }
 #view[data-ws-on], #view #patch.panels[data-ws-on] { display: flex; flex-direction: column; align-items: stretch; }
 [data-ws-on] > :not(ws-dock) { flex: none; }
+/* (the read-outs' strip has given its modules to the tree: what is left of
+   it stands over the page, not at its foot) */
+[data-ws-on]:has(> .sound-strip) { position: relative; }
+[data-ws-on] > .sound-strip { position: absolute; inset: var(--s1) 16rem auto auto; container-type: normal;
+  padding: 0; border: 0; background: none; box-shadow: none; }
+[data-ws-on] > .sound-strip .ss-sound { padding: 0; }
 [data-ws-on] > .pcol:not(:has(*)), [data-ws-on] .splitter[data-var] { display: none; }
 /* (a column of panels every panel has left — out of the page) */
 #view #patch > .pcol:not(:has(*)) { display: none; }
@@ -7325,11 +7334,12 @@ html.ws-dragging, html.ws-dragging * { cursor: grabbing !important; user-select:
 @media (min-width: 901px) {
   #view:is([data-view="editor"], .hub-view)[data-ws-on] { --ws-gap: 1px; }
   #view:is([data-view="editor"], .hub-view) :is(ws-dock, ws-split) { background: var(--line); }
-  #view[data-view="editor"] ws-group { background: var(--bg-raised); gap: 0; }
+  /* (a column's ground is its modules': the room under the last one is not a slab of hairline) */
+  #view[data-view="editor"] :is(ws-group, ws-split[data-d="col"]) { background: var(--bg-raised); gap: 0; }
   #view.hub-view ws-group { background: var(--bg-raised); gap: 1px; }
   #view:is([data-view="editor"], .hub-view) .ws-sash { background: var(--line); }
-  ws-group > .dock[popover] { align-self: stretch; flex: 1 1 auto; min-height: 0; max-height: calc(100dvh - var(--top-h) - var(--keys-h)); }
-  .cockpit.dock-collapsed ws-group > .dock { display: block; max-height: calc(var(--h-s) + var(--s4)); overflow: clip; }
+  #view ws-group > .dock[popover] { align-self: stretch; flex: 1 1 auto; min-height: 0; max-height: calc(100dvh - var(--top-h) - var(--view-head) - var(--keys-h)); }
+  #view.dock-collapsed ws-group > .dock[popover] { display: block; max-height: calc(var(--h-s) + var(--s4)); overflow: clip; }
   .cockpit.dock-collapsed ws-group > .dock .dock-title .dock-toggle { rotate: 180deg; }
   .cockpit.dock-collapsed ws-split[data-d="row"] > :is(ws-group[data-ws-ids="synths.sounds"], .ws-sash:has(+ ws-group[data-ws-ids="synths.sounds"])),
   .cockpit.dock-collapsed ws-split[data-d="row"] > ws-group[data-ws-ids="synths.sounds"]:first-child + .ws-sash { display: none; }

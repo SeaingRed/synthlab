@@ -26,8 +26,17 @@ from .core import (
 DRUM_MODES = ("analog", "fm", "modal")
 
 
-def _norm(x: np.ndarray, target: float) -> np.ndarray:
-    """Scale a hit to a predictable peak so the kit is balanced out of the box."""
+def _norm(x: np.ndarray, target: float, sr: int = SR) -> np.ndarray:
+    """`x` at `target` peak (the kit balanced out of the box), landed on
+    silence: a hit still over -60 dB where
+    its buffer ends (the modal and FM bodies, a short rim's room) stopped
+    dead, a click after the drum. Its last 20 ms fall away instead; a hit
+    that already lands is untouched."""
+    peak = float(np.max(np.abs(x))) if len(x) else 0.0
+    if peak > 0 and np.max(np.abs(x[-32:])) > 1e-3 * peak:
+        k = min(len(x), n_samples(0.02, sr))
+        ramp = 0.5 * (1 + np.cos(np.pi * np.linspace(0, 1, k)))
+        x = np.concatenate([x[:-k], x[-k:] * ramp.reshape(-1, *[1] * (x.ndim - 1))])
     peak = float(np.max(np.abs(x))) or 1.0
     return x / peak * target
 

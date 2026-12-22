@@ -745,13 +745,28 @@ Classic spectrum are the defaults.
 The editor's `.cockpit` is a strict CSS grid with named `grid-template-areas`
 (`strip chain panels fx perform bass keys` beside the dock; section 17
 re-arranges the same areas at 1200 and 2200 px: `perform` beside `bass`,
-then `fx` / `perform` / `bass` beside `panels`; `keys` holds `#keys-slot`,
+then `perform` a column from the looper down, `fx` a strip under
+`panels` with `bass` beside it; `keys` holds `#keys-slot`,
 the empty place the page frame's keyboard dock stands under: "The page
 frame" below)
 (defined twice in `static/style.css`: desktop and `max-width: 900px`). Any new
 top-level editor section needs its own named area in **both** definitions, or
 it lands in broken implicit rows below the layout. Verify template/CSS changes
 in a real browser (Playwright) — the test suite does not catch layout breakage.
+
+### One screen
+
+On a large desktop window the Synths page is one screen: with a five-unit
+chain loaded nothing stands under the keyboard and the page does not
+scroll, as the studio draws it and with the racks and the looper moved into
+columns (`tests/browser/test_one_screen.py`, 2560 x 1288). What holds it:
+the sound list is never taller than the room above the keys
+(`--view-head`, `--keys-h`) and scrolls inside itself; from 2200 px the XY
+pad and the sub spectrum take a share of the window's height, not a square
+of their column; an FX rack under 460 px wide (`@container fxscope`: a
+place, never the window) stacks its units one a row with the leads in its
+gutters, taking no line of their own. A laid-out page's read-outs
+(`#analysis`, outside the tree) stand in the head's row, not at its foot.
 
 ### The sticky topdock
 

@@ -108,7 +108,7 @@ body { line-height: 1.35; }
   .views .view { padding: 4px 8px; }
 }
 /* sections: tight gaps, hairline boxes, small heads */
-.cockpit { gap: 6px; padding: 6px 8px; min-height: calc(100dvh - 40px - var(--keys-h)); }
+.cockpit { gap: 6px; padding: 6px 8px; min-height: calc(100dvh - var(--top-h) - var(--keys-h)); }
 /* the page head is ONE line: the title, what the page is for, the tools.
    The how-to is behind the head's (i) (fragments/head_help.html). */
 .view-head { display: flex; flex-wrap: wrap; align-items: baseline;
@@ -284,7 +284,7 @@ body { line-height: 1.35; }
 .sb-save { padding: 0 var(--s2); }
 @media (min-width: 901px) {
   #view[data-view="editor"] > .dock[popover] { top: var(--top-h);
-    max-height: calc(100dvh - var(--top-h)); }
+    max-height: calc(100dvh - var(--top-h) - var(--view-head) - var(--keys-h)); }
 }
 
 /* ---------- D18. The loop pages: Perform, Drums, Song ----------
@@ -676,7 +676,7 @@ body { line-height: 1.35; }
 }
 @media (min-width: 1200px) {
   &[data-deck="side"] #deck-panel { left: auto; }
-  &[data-deck="side"] .cockpit { min-height: calc(100dvh - 40px - var(--keys-h)); }
+  &[data-deck="side"] .cockpit { min-height: calc(100dvh - var(--top-h) - var(--keys-h)); }
 }
 
 /* ---------- D24. Song creation: starters, the chord strip, the checklist ----------
