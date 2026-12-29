@@ -120,6 +120,13 @@ MAX_TREATED_SECONDS = 35.5
 # from its first note to ■, so a whole idea fits — 60 s (deliberately past
 # the clip cap, 30). Its audio is a clip that long.
 MAX_FREE_TAKE_SECONDS = 60.0
+# A live recording (⏺ 30s, `routes/livetake.py`): the whole mix as heard,
+# at most this long; a cut of it into a loop may run this far past its end
+# (silence: ■ pressed a moment early still makes whole bars), its seam
+# crossfaded over at most this much
+MAX_LIVE_TAKE_SECONDS = 30.0
+MAX_CUT_PAD_SECONDS = 4.0
+MAX_CUT_SEAM_SECONDS = 0.25
 # Every take of the keys' ⏺ Rec — whole bars, to ■, free (POST /take/keys,
 # keyrec.js): as long as a free take, so a take of 16 bars (the note grid's
 # longest, `LOOP_BAR_CHOICES`) fits from 64 bpm up. Its audio is a clip that

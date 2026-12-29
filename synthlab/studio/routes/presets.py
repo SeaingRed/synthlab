@@ -41,7 +41,15 @@ def preset_list_fragment(svc: StudioService, just_saved: str = "") -> HTMLRespon
 @router.post("/fragment/preset/save")
 def preset_save(request: Request, form: RawForm, svc: Svc) -> Response:
     name = str(form.get("name", "untitled"))
-    svc.state.save_preset(name, include_layers=form.get("include_layers") == "on")
+    try:  # the page's keys settings (soundkeys.js); unreadable is none
+        keys = json.loads(str(form.get("keys") or "null"))
+    except ValueError, RecursionError:
+        keys = None
+    svc.state.save_preset(
+        name,
+        include_layers=form.get("include_layers") == "on",
+        keys=keys if isinstance(keys, dict) else None,
+    )
     svc.state.save()
     # where it went, said and shown: the row is lit and scrolled to (audio.js)
     kept = svc.state.patch.name

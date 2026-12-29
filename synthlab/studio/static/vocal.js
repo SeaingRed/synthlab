@@ -99,7 +99,7 @@
     const chainIn = c.createGain(), out = c.createGain(), mon = c.createGain(), an = c.createAnalyser();
     src.connect(gain).connect(hp).connect(chainIn);
     hp.connect(an);
-    out.connect(mon).connect(S.getMaster());
+    out.connect(mon).connect(S.getPlayed()); // (a take hears it)
     on = { stream, src, gain, hp, chainIn, out, mon, an, chain: null, buf: new Float32Array(an.fftSize) };
     set();
     const inLat = stream.getAudioTracks()[0]?.getSettings?.().latency || 0;

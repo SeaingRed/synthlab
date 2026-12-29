@@ -70,8 +70,8 @@
   "use strict";
   const XFADE = 0.06; // seconds
 
-  let ctx = null, analyser = null, master = null, out = null, limiter = null;
-  let liveOutNode = null;
+  let ctx = null, analyser = null, master = null, mix = null, out = null, limiter = null;
+  let liveOutNode = null, played = null;
   let current = null;            // {src, gain}
   // the loop's playback gain: preview-ready's `gain` (dB) — a saved loop of
   // notes open on Perform plays at the keys' level (keylevel.py) — else 1
@@ -96,10 +96,16 @@
     // keys sum past 1.0 and hard-clip at the output as drum "static".
     limiter = new DynamicsCompressorNode(ctx, { threshold: -1, knee: 0, ratio: 20, attack: 0.001, release: 0.05 });
     // master: the page's mix at unity (what a take with the beat and the
-    // looper record); out: the volume after it, where the looper's own loops
-    // come in — so a loop never records itself
+    // looper record); mix: the looper's own loops come in here, after it — so
+    // a loop never records itself — and a live recording hears it all
+    // (liverec.js); out: the volume
+    mix = ctx.createGain();
     out = ctx.createGain();
-    master.connect(out).connect(limiter).connect(analyser).connect(ctx.destination);
+    // played: all that is played by hand — the keys through the Room, pads and
+    // drums on the keys, the live vocal — what a take without the beat records
+    played = ctx.createGain();
+    played.connect(master);
+    master.connect(mix).connect(out).connect(limiter).connect(analyser).connect(ctx.destination);
     const vol = document.getElementById("volume");
     out.gain.value = vol ? Number(vol.value) : 0.8;
     setLed(true);
@@ -1039,13 +1045,14 @@
     ensureCtx,
     getCtx: () => ctx,
     getMaster: () => master,
-    getOut: () => out, // after the mix: the volume, the limiter (looper.js plays its loops here)
+    getPlayed: () => played,
+    getMix: () => mix, // the master and the looper's loops (it plays them here), before the volume
     // pfx.js, the Perform FX strip: between the volume and the limiter, after the looper records
     insertFx: (a, b) => { out.disconnect(limiter); out.connect(a); b.connect(limiter); },
     getAnalyser: () => analyser, // motion.js draws the scope/spectrum from it
     lastBuffer: () => restBuffer,
     lastBufferUrl: () => restBufUrl, // motion.js reuses the decoded loop instead of refetching it
-    liveOut: () => liveOutNode || master,
+    liveOut: () => liveOutNode || played,
     setLiveOut: (n) => { liveOutNode = n; },
     fetchBuffer, // keys.js fetches key buffers through the same decode
     queueTo, isPlaying: () => playing,

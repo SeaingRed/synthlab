@@ -621,6 +621,8 @@ class Patch:
     piano_resonance: float = 0.0
     # its pedal's own noise, down and up: live only (pedalres.js), as pedal_res
     piano_pedal: float = 0.0
+    # softer is more muted, a palm on the strings (feel.muted)
+    vel_mute: float = 0.0
 
     def tweak(self, **kw) -> Patch:
         """Return a copy with parameters changed: pad.tweak(cutoff=800)."""
@@ -956,6 +958,7 @@ class Synth:
         from_pitch=None,
         path=(),
         rr: int = 0,
+        mute: float = 0.0,
     ) -> np.ndarray:
         """
         Render a single note to stereo audio.
@@ -970,6 +973,8 @@ class Synth:
         rr         which strike of its key this note is in its phrase
                    (sampler.Strikes): a zone map's round-robin take, and
                    the strike variation's draw (feel.at_note)
+        mute       how far a hand rests on the strings, 0..1 (feel.muted):
+                   a strummed "chk", a palm mute
         """
         sr = self.sr
         n = n_samples(duration, sr)
@@ -977,8 +982,10 @@ class Synth:
         # the playing feel's note-on touches (feel.py): the patch itself, 1, 1
         # unless a feel field is on and the note is soft or a repeat
         base, ratio, strike_gain = self.patch, 1.0, 1.0
-        if feel.shapes(base):
-            base, ratio, strike_gain = feel.at_note(base, velocity, rr, feel.key_of(f0))
+        if feel.shapes(base) or mute > 0:
+            base, ratio, strike_gain = feel.at_note(
+                base, velocity, rr, feel.key_of(f0), mute
+            )
         p, routed_st = _mod_routes(
             _fit_arrays(base, n), n, sr, velocity, gate, duration, f0
         )

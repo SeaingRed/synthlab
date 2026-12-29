@@ -31,7 +31,8 @@ the pattern undo ring, the song's undo / redo ring), `song.py` (`SongBridge`: `l
 `presets.py` (`Presets`: preset and panel-preset files, `load_sound`,
 "before last load" `stash_prev` / `swap_prev`), `scopes.py` (`Scopes`:
 baselines, `revert`, `reset_defaults`, `is_dirty`), `slots.py` (`Slots`:
-Perform's launcher — its grid, launching a slot or a scene).
+Perform's launcher — its grid, launching a slot or a scene), `hands.py`
+(`Hands`: the second hand's sound, below).
 
 ### Mixins, not composed objects, on purpose
 
@@ -107,6 +108,18 @@ rack; the clip hub sets the lane's FX; ＋ zone) wraps itself in one
 `sound_step` and the loads inside it join it; a press that moved nothing,
 or raised, pushes nothing. "add" (a new layer in another slot) is no
 sound step. Callers never take a `patch_snapshot` around a load.
+
+### The second hand
+
+`state/hands.py` (`Hands`) keeps the stack that is not being edited in
+`_hand_aside` — layers, master chain, macros, variants, undo — and
+`edit_hand` trades it with the live one (`hand_live`, `hand_on`). The file
+always holds the loop's stack where it has always been and the second one
+under `hand` (absent until there has been one: `schema.PAYLOAD_OPTIONAL`):
+`_live_payload` trades home for the write. `other_hand()` and
+`loop_stack()` lend the other stack for one block; the kept stack holds its
+own `perform_slots`. `edit_track` and a kit edit call
+`hand_home()` first.
 
 ### A track edit owns the track's whole sound
 
@@ -298,6 +311,25 @@ answers with `full_view_page` — never `full_page`, which would bounce you
 onto the editor. The menu is a region on every page, re-sent **OOB**
 whenever an edit moves a dot or a label, so the "changed"
 dots stay honest even though edits post with `hx-swap="none"`.
+
+### Reset everything
+
+⊞ Layout → **↺ Reset everything…** (`POST /session/reset`,
+`persist.reset_everything`, fresh.js; `tests/studio/test_reset_everything.py`,
+`tests/browser/test_reset_everything.py`): the whole studio as a new one
+opens. The session goes back to `Patch()` / `Arrangement()` and the schema's
+defaults — both hands, layers, racks, macros, A/B, the launcher, the beat —
+and the browser drops every `synthlab…` key and the page's cookies
+(layouts, theme, density, keys, typing rows, arp, Room, recording, decks,
+MIDI map). **Work is kept**: the song with its undo, the beat bank, every
+file (sounds, loops, clips, samples) and the looper's saved boards. The
+session it replaces is written to `before-reset.json` and the browser's keys
+to `synthlab.before`; "↶ Undo reset everything" puts both back, once, beside
+the song as it is by then. fresh.js moves the keys at the start of the next
+load, before any island runs: one that writes as the page goes would write
+the old value back. **A new browser setting is reset only if its key starts
+`synthlab`** (a cookie: add it to `COOKIES`); a new persisted session field
+needs nothing.
 
 ## Project export/import
 

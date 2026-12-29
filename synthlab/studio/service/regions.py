@@ -123,8 +123,6 @@ def _w_sound_bar(svc: StudioService, view: str) -> str:
     s, arr = svc.state, svc.state.arrangement
     return _sig(
         arr.bpm,
-        arr.root,
-        arr.scale_name,
         s.audition,
         s.vs_beat,
         # Beat ▾, its kit, ▶ beat's cue and the phrase's length over the beat
@@ -134,6 +132,7 @@ def _w_sound_bar(svc: StudioService, view: str) -> str:
         s.slot_a.name if s.slot_a is not None else None,
         s.slot_b.name if s.slot_b is not None else None,
         s.ab_live,
+        s.ab_x if s.ab_live == "mix" else None,
         # a song track's edit: ▶'s "in the mix / alone" and the song's key
         svc.track_hear(),
     )
@@ -158,6 +157,20 @@ def _w_chord_bar(svc: StudioService, view: str) -> str:
     held = (a.chords, a.bars, a.steps_per_bar) if a.chords else ()
     # data-bar-beats: the loop's bar (S.barBeats: the keys arp, the follow)
     return _sig(a.root, a.scale_name, *held, *((a.meter,) if a.meter != "4/4" else ()))
+
+
+def _w_hands(svc: StudioService, view: str) -> str:
+    return _sig(*svc.hands_context().values())
+
+
+def _ctx_hands(svc: StudioService, request: Request, view: str) -> dict:
+    return svc.hands_context()
+
+
+def _w_kbd_key(svc: StudioService, view: str) -> str:
+    # the keyboard dock's key and tuning (kbd_key.html)
+    a = svc.state.arrangement
+    return _sig(a.root, a.scale_name, getattr(a, "tuning", "12-TET"))
 
 
 def _w_arp_pattern(svc: StudioService, view: str) -> str:
@@ -468,6 +481,7 @@ def _w_transport(svc: StudioService, view: str) -> str:
         if a.arp_mode == "pattern" and not (a.arp_pattern or {}).get("held")
         else None,
         a.strum,
+        a.guitar,
         a.cells,
         a.cuts,
         a.slides,
@@ -548,6 +562,8 @@ def _w_song_arranger(svc: StudioService, view: str) -> str:
         song["bpm"],
         *more,
         listed,
+        # a take is labelled with its loop's name: a rename redraws it
+        *((svc.take_names(takes),) if takes else ()),
         *_songcraft(svc, song, sheet=not song["sections"]),
     )
 
@@ -618,6 +634,18 @@ def _w_song_pool(svc: StudioService, view: str) -> str:
             for pid, p in song["patterns"].items()
         ]
     )
+
+
+def _w_song_shelf(svc: StudioService, view: str) -> str:
+    """The loop shelf (songshelf.py): the Loops list's own watch, and each
+    row's picture and facts — a loop open on a grid is drawn here too."""
+    ctx = svc.loops_context(view)
+    drawn = [(r["name"], r["roll"], r["facts"], r["bars"]) for r in ctx["rows"]]
+    return _sig(looplib.watch(ctx), drawn)
+
+
+def _ctx_song_shelf(svc: StudioService, request: Request, view: str) -> dict:
+    return {"song_shelf": svc.shelf_rows()}
 
 
 def _w_song_topbar(svc: StudioService, view: str) -> str:
@@ -799,6 +827,15 @@ REGIONS: dict[str, Region] = {
         _ctx_sound,
         inside="sound-bar",
     ),
+    # two hands: which hand's sound is edited, and both by name
+    "hands": Region(
+        "fragments/hands.html",
+        frozenset(),
+        frozenset({"editor", "perform"}),
+        _w_hands,
+        _ctx_hands,
+        inside="sound-bar",
+    ),
     # the dock's variant chips: the loaded sound's named knob positions
     "sound-variants": Region(
         "fragments/sound_variants.html",
@@ -861,6 +898,7 @@ REGIONS: dict[str, Region] = {
         _w_chord_bar,
         _ctx_chords,
     ),
+    "kbd-key": Region("fragments/kbd_key.html", frozenset(), ALL_VIEWS, _w_kbd_key),
     # the arp pattern's editor: a popover in base.html, outside #view, on
     # every page (the grid arp's controls on Perform and the keys arp's ⚙
     # open it); morphed, so it stays open while it is edited
@@ -967,6 +1005,14 @@ REGIONS: dict[str, Region] = {
     ),
     "song-pool": Region(
         "fragments/song_pool.html", SONG_NEEDS, frozenset({"song"}), _w_song_pool
+    ),
+    # the loop shelf beside it: every saved loop, to drop on the timeline
+    "song-shelf": Region(
+        "fragments/song_shelf.html",
+        SONG_NEEDS,
+        frozenset({"song"}),
+        _w_song_shelf,
+        _ctx_song_shelf,
     ),
     "song-topbar": Region(
         "fragments/song_topbar.html", SONG_NEEDS, frozenset({"song"}), _w_song_topbar

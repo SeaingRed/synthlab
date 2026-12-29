@@ -257,7 +257,7 @@ def test_a_take_is_echoed_in_each_later_pass(client):
     _with_take(client, 2.0, at_bar=1, sid="s2")
     cell = _cell(_arranger(client), "s2", "ta")
     assert cell.count("take-echo") == 1
-    assert 'style="--at: 1; --len: 1.0; --pass: 1"' in cell
+    assert 'style="--at: 1; --len: 1.0; --turn: 1.0; --pass: 1;' in cell
 
 
 def test_a_take_with_no_clip_on_disk_still_draws(client):

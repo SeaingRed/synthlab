@@ -774,6 +774,7 @@ def test_a_pool_pattern_dropped_on_a_cell_fills_its_section(studio, server):
         seen["len"] = round(m["width"] / _bar_w(page))
         seen["ok"] = page.locator("#cell-s4-t2.drop-ok").count()
 
+    page.click('[data-shelf-tab="patterns"]')
     pool = _center(page, "#pool-p2 .pool-open-pattern")
     _drag(page, pool, _bar_x(page, "#cell-s4-t2", 5), during=during)
     _wait(
@@ -960,7 +961,7 @@ def test_a_clip_dropped_with_no_audio_track_makes_one(studio, server):
     page = studio.open("song")
     studio.settle()
     _open_library(page)
-    assert not page.locator(".arr-new-audio").is_visible()  # only while dragging
+    # always there, a thin strip; lit once a clip is in hand
     seen = {}
 
     def during():
@@ -971,7 +972,7 @@ def test_a_clip_dropped_with_no_audio_track_makes_one(studio, server):
     page.mouse.move(*src)
     page.mouse.down()
     page.mouse.move(src[0] - 40, src[1] + 10, steps=4)  # the drag has begun
-    page.wait_for_selector(".arr-new-audio", state="visible")
+    page.wait_for_selector(".dragging-audio .arr-new-audio", state="visible")
     box = strip.bounding_box()
     page.mouse.move(
         box["x"] + 1.5 * _bar_w(page), box["y"] + box["height"] / 2, steps=6
@@ -984,7 +985,58 @@ def test_a_clip_dropped_with_no_audio_track_makes_one(studio, server):
     assert track["kind"] == "audio"
     assert _takes(server, "s2") == [("hit", 1, track["id"])]
     page.wait_for_selector(".take-chip")
-    assert page.locator(".arr-new-audio").count() == 0  # there is a lane now
+    # there is a lane now: the strip is for loops
+    assert page.locator(".arr-new-audio[data-has-audio]").count() == 1
+    studio.settle()
+
+
+def _hum(server) -> None:
+    """A saved loop with no notes: two bars of audio at 100 bpm."""
+    from dataclasses import replace
+
+    from synthlab.studio import loops
+
+    s = server.state
+    _clip(server, "hum take", 4.8)
+    arr = replace(s.arrangement, bars=2, steps_per_bar=16, cells=[], bpm=100.0)
+    pay = {"format": 2, "patch": Patch(name="Hum").to_json(), "layers": []}
+    kept = loops.save(s.data_dir, "hum", arr, pay | {"main_fx": [], "curves": {}})
+    loops.update(s.data_dir, kept, take="hum take")
+
+
+def test_a_loop_off_the_shelf_gets_a_lane_and_its_edge_sets_the_turns(studio, server):
+    _hum(server)
+    song = playlist_song()
+    song["sections"][0]["bars"] = 8
+    use(server, song)
+    page = studio.open("song")
+    row = '.shelf-row[data-name="hum take"]'
+    assert page.locator(f"{row} .wave").count() == 1
+    _drag(
+        page,
+        _center(page, f"{row} .shelf-pic"),
+        _bar_x(page, '.arr-new-audio td[data-section-id="s1"]', 0),
+    )
+    _wait(page, lambda: _section(server, "s1")["audio"], "nothing landed")
+    (take,) = _section(server, "s1")["audio"]
+    assert (take["turn"], take["turns"], take["fit"]) == (2, 4, 100.0)
+    page.wait_for_selector(".take-chip.is-loop")
+    page.hover(".take-chip")
+    _drag_edge(page, ".take-chip .take-edge", -4)
+    _wait(page, lambda: _section(server, "s1")["audio"][0]["turns"] == 2, "no turns")
+    # the jam: its pad is there, and one more loop dropped in plays
+    page.click("#jam-toggle")
+    page.click('.jam-scene[data-section-id="s1"]')
+    _wait(page, lambda: page.evaluate("() => synthlab.jam.sounding().length"), "quiet")
+    _drag(
+        page,
+        _center(page, f"{row} .shelf-pic"),
+        _center(page, '.jam-new-lane .jam-cell[data-section-id="s2"]'),
+    )
+    _wait(page, lambda: _section(server, "s2")["audio"], "no pad")
+    tid = _section(server, "s2")["audio"][0]["track_id"]
+    page.wait_for_selector(f'#jam-pad-s2-{tid}[aria-pressed="true"]', timeout=15000)
+    page.click("#jam-stop")
     studio.settle()
 
 

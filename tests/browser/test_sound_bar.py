@@ -6,7 +6,7 @@ What these journeys prove, in Chromium: ⏺ Bounce asks in the anchored
 name popover (prefilled with the sound's name, selected), Enter bounces
 and the toast says where it went, Esc asks nothing; Save sound…'s name
 field is wide, prefilled and selected, its checkbox a 16 px box; the
-identity row keeps ✦ Agent and Save sound… where they were when the
+identity row keeps Send ▾ and Save sound… where they were when the
 second A/B slot fills and → Song answers (in a popover under its
 button); the sounds filter's no-match says so. Nobody has listened.
 """
@@ -34,11 +34,17 @@ def _box(page, sel: str) -> dict:
 
 
 def _ends(page) -> tuple:
-    return (_box(page, ".sb-save")["y"], _box(page, ".sb-agent")["y"])
+    # a pressed button is still easing back: its last frames are not a move
+    page.wait_for_function(
+        """() => [...document.querySelectorAll(".sb-save, .sb-send")]
+          .every((b) => b.getAnimations().every((a) => a.playState !== "running"))"""
+    )
+    return (_box(page, ".sb-save")["y"], _box(page, ".sb-send")["y"])
 
 
 def test_bounce_asks_in_the_name_popover_and_says_where_it_went(studio, server):
     page = _bench(studio)
+    page.click(".sb-send")
     page.click(BOUNCE)
     page.wait_for_selector("#name-pop:popover-open")
     got = page.evaluate(FIELD, "#name-pop input")
@@ -54,7 +60,7 @@ def test_bounce_asks_in_the_name_popover_and_says_where_it_went(studio, server):
     page.wait_for_selector("#name-pop:not(:popover-open)", state="attached")
     assert not list((server.data_dir / "clips").glob("*.wav"))
     # typed (a letter is not a note) and Enter: the bounce, and its toast
-    page.click(BOUNCE)
+    page.click(BOUNCE)  # the menu is still open behind it
     page.wait_for_selector("#name-pop:popover-open")
     page.keyboard.type("my bounce")
     with page.expect_response("**/clip/bounce") as answer:
@@ -85,10 +91,11 @@ def test_the_identity_row_keeps_its_end_in_place(studio):
     page.click("#ab-slots button:has-text('A')")
     page.wait_for_selector("#ab-slots .ab-dot")
     page.click("#ab-slots button:has-text('B')")
-    page.wait_for_selector("#ab-slots .morph:not(.morph-slot)")
+    page.wait_for_selector("#ab-fade:not(:disabled)")
     studio.settle()
     assert _ends(page) == before
     with page.expect_response("**/song/from-loop"):
+        page.click(".sb-send")
         page.click("#sound-bar .to-song")
     note = page.wait_for_selector("#sound-bar .to-song-note:popover-open")
     assert "Open Song" in note.inner_text()
@@ -111,3 +118,27 @@ def test_a_filter_that_matches_nothing_says_so(studio):
     page.fill("#dock-filter", "")
     first = page.locator("#preset-list .lib-section small").first
     assert " of " not in first.text_content()
+
+
+def test_a_held_note_follows_the_crossfader(studio, server):
+    """The drag reaches the live voice as it moves (piano.js `mod`), and the
+    server lands on the same sound when it is let go."""
+    s = server.state
+    s.slot_a = s.patch.tweak(name="Dark", cutoff=400.0)
+    s.slot_b = s.patch.tweak(name="Bright", cutoff=6400.0)
+    s.patch, s.ab_live = s.slot_a, "a"
+    page = _bench(studio)
+    studio.start_voice()
+    box = _box(page, "#ab-fade")
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + 6, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.35, y, steps=6)
+    held = page.evaluate("() => synthlab.piano.patch().cutoff")
+    assert 450 < held < 3000 and s.patch.cutoff == 400.0  # nothing posted yet
+    with page.expect_response("**/fragment/ab/fade"):
+        page.mouse.up()
+    studio.settle()
+    assert s.ab_live == "mix" and abs(s.patch.cutoff / held - 1) < 0.02
+    assert abs(float(page.input_value("#ab-fade")) - s.ab_x) < 1e-6
+    studio.settle()

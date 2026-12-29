@@ -132,6 +132,21 @@ def test_kits_are_valid_and_in_range():
         "Chiptune",
         "Hardstyle",
         "Phonk",
+        # techno's sub-styles, the band and club packs
+        "Acid Warehouse",
+        "Dub Techno",
+        "Detroit",
+        "Minimal",
+        "Hard Techno",
+        "Rock",
+        "Disco",
+        "Deep House",
+        "Amapiano",
+        "Reggae",
+        "R and B",
+        "Reggaeton",
+        "Drill",
+        "Afrobeats",
     ]
     # a kit is found by its style in the bank's select: one kit a style
     assert len({kit["style"] for kit in DRUM_KITS.values()}) == len(DRUM_KITS)

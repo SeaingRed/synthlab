@@ -187,7 +187,7 @@ where the sound sits dark -> bright within its family #}
      brings it all (the "recipes" source, a format-2 load). #}
   {% if recipes %}
   <section class="shelf shelf-recipes module" aria-labelledby="shelf-recipes" data-module="library.recipes"{% if "recipes" in on %} data-active{% endif %}>
-    {{ head("recipes", "recipes", recipes | length, "filter house, garage, melodic techno, trance and more, with their FX · dark → bright") }}
+    {{ head("recipes", "recipes", recipes | length, "techno in six styles, house, garage, trance, drill, reggae and more, with their FX · dark → bright") }}
     <div class="lib-grid">
       {% for e in recipes %}{% set ns.n = ns.n + 1 %}{{ card(e, ns.n, "recipes", "recipes", patch.name == e.name, genres) }}{% endfor %}
     </div>

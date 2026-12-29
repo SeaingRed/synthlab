@@ -63,6 +63,11 @@ DIRTY = (
     "Cinematic",
     "Chiptune",
     "Hardstyle",
+    # driven on purpose too: a clipped kick's tail and a noise-topped clap
+    # (snare 0.76 / 0.91, 0.89 / 0.73, 0.87 / 0.87)
+    "Acid Warehouse",
+    "Hard Techno",
+    "Drill",
 )
 CLEAN = {k: v for k, v in KITS.items() if k not in DIRTY}
 TEMPI = (93, 124, 140)

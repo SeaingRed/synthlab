@@ -22,6 +22,11 @@ grid takes every lane with it (a whole multiple: one meter's steps are).
 A lane with nothing launched keeps its notes; past a shorter grid they
 are hidden, never deleted.
 
+With two hands (hands.py) each hand has a launcher of its own over one
+grid, one beat and one undo ring. A slot launches on the hand being
+edited; **a scene launches both hands' rows** (`scene_hands`, `launch`'s
+`other`): one grid fits both, one undo step holds both (`"hand_whole"`).
+
 A mixin: it reads and replaces the loop's live fields as `SongBridge`
 does.
 """
@@ -78,6 +83,8 @@ class Slots:
     active_slot: int | None
     curves: dict
     fx_drums: list
+    hand_live: int
+    hand_on: bool
 
     # the launcher's lanes: the layer slots, then the drums (the last)
     SLOT_LANES = SLOT_LANES
@@ -135,17 +142,47 @@ class Slots:
         rows[row]["name"] = name
         self._set_rows(rows)
 
+    def scene_hands(self, row: int) -> tuple[list, list]:
+        """Scene `row` as it launches: the loop names of the edited hand's
+        slots, and of the other hand's. The drums are one lane: the edited
+        hand's beat, or the other's when it has none there."""
+        both = []
+        for rows in (self.slot_rows(), self.other_rows()):
+            got = rows[row]["slots"] if 0 <= row < len(rows) else None
+            both.append(list(got or [None] * SLOT_LANES))
+        if both[0][DRUM_LANE]:
+            both[1][DRUM_LANE] = None
+        return both[0], both[1]
+
+    def scene_slots(self, row: int) -> list:
+        """Scene `row` as one list of names, the loop's own hand first and
+        the second hand's after it (left off when it has none): what an
+        idea, the song and the launcher's log keep of a scene."""
+        mine, theirs = self.scene_hands(row)
+        own, second = (theirs, mine) if self.hand_live else (mine, theirs)
+        return own + second if any(second) else own
+
     def free_scene_row(self) -> int | None:
-        """The first row that holds nothing, or None when all of them do."""
-        rows = self.perform_slots or []
-        for i, r in enumerate(rows):
-            if not r["name"] and not any(r["slots"]):
-                return i
-        return len(rows) if len(rows) < limits.MAX_SLOT_ROWS else None
+        """The first row that holds nothing (in either hand's launcher), or
+        None when all of them do."""
+        used = {
+            i
+            for rows in (self.perform_slots or [], self.other_rows())
+            for i, r in enumerate(rows)
+            if r["name"] or any(r["slots"])
+        }
+        free = (i for i in range(limits.MAX_SLOT_ROWS) if i not in used)
+        return next(free, None)
 
     def slots_renamed(self, old: str, new: str | None) -> bool:
         """A loop renamed (`new`) or deleted (None) in the store: every
-        slot holding it follows. Not an undo step (the store moved)."""
+        slot holding it follows, in both hands' launchers. Not an undo step
+        (the store moved)."""
+        hit = self._rows_renamed(old, new)
+        with self.other_hand() as there:
+            return (there and self._rows_renamed(old, new)) or hit
+
+    def _rows_renamed(self, old: str, new: str | None) -> bool:
         rows = self.slot_rows()
         hit = False
         for r in rows:
@@ -167,7 +204,9 @@ class Slots:
     def slot_playing(self, lane: int) -> int | None:
         """The launcher's row whose slot is open (it plays) on `lane`."""
         e = self.loop_edit_of(lane)
-        return e.get("row") if e is not None else None
+        # (the beat is shared, the launcher it was launched from is a hand's)
+        mine = e is not None and e.get("hand", 0) == self.hand_live
+        return e.get("row") if mine else None
 
     def open_slot_loop(self, name: str, lane: int, row: int) -> None:
         """`lane` plays the loop `name` from slot (`lane`, `row`) as it is
@@ -247,13 +286,13 @@ class Slots:
         return bool(self.layers[lane].get("muted"))
 
     # -- launching ------------------------------------------------------------------
-    def launch_refusal(self, picks: dict[int, dict | None]) -> str:
+    def launch_refusal(self, picks: dict[int, dict | None], other=None) -> str:
         """Why `picks` (lane -> a loaded loop, `loops.load`; None stops the
-        lane) cannot launch, or "": a beat on a note lane or notes on the
-        drums, another meter, a grid past its cap or a loop past the
-        length cap."""
+        lane) and `other` (the other hand's) cannot launch, or "": a beat on
+        a note lane or notes on the drums, another meter, a grid past its
+        cap or a loop past the length cap."""
         a = self.arrangement
-        for lane, lp in picks.items():
+        for lane, lp in (*picks.items(), *(other or {}).items()):
             if lp is None:
                 continue
             # (named as the Loops lists name it: routes/slots.py sets `title`)
@@ -263,7 +302,7 @@ class Slots:
                 return f"“{said}” is {kind}: it goes in a lane of its kind."
             if lp["meter"] != a.meter:
                 return f"“{said}” is in {lp['meter']}: the loop is in {a.meter}."
-        bars, spb = self._grid_for(picks)
+        bars, spb = self._grid_for(picks, other)
         if bars * spb > limits.MAX_GRID_STEPS:
             cap = limits.MAX_GRID_STEPS
             return f"{bars} bars of {spb} steps is past the grid's {cap}."
@@ -271,18 +310,40 @@ class Slots:
 
         return loop_refusal(a, replace(a, bars=bars, steps_per_bar=spb))
 
-    def _grid_for(self, picks: dict[int, dict | None]) -> tuple[int, int]:
+    def _grid_for(self, picks: dict[int, dict | None], other=None) -> tuple[int, int]:
         """The note grid a launch of `picks` leaves: the steps every grid
         of what plays fits (`meter.common_steps`: the finest, or their
         least common multiple — a triplet loop beside an eighths one is 24
         a bar), and the longest bars — a launched loop's own, a lane that
-        keeps playing its slot's, any other heard lane's the grid's."""
+        keeps playing its slot's, any other heard lane's the grid's. One
+        grid for both hands: `other` launches on the other one."""
         a = self.arrangement
-        notes = [lp["lane"] for ln, lp in picks.items() if lp and ln != DRUM_LANE]
+        both = (*picks.items(), *(other or {}).items())
+        notes = [lp["lane"] for ln, lp in both if lp and ln != DRUM_LANE]
         if not notes:  # a beat alone, or stops: the note grid stays as it is
             return a.bars, a.steps_per_bar
         steps = [x["steps_per_bar"] for x in notes]
-        bars = [x["bars"] for x in notes]
+        kept, going = self._lanes_kept(picks)
+        with self.other_hand() as there:
+            if there:
+                more, going2 = self._lanes_kept(other or {})
+                kept = kept or more
+                going += going2 if self.hand_on else []
+        bars = [x["bars"] for x in notes] + going
+        # the grid's own steps too (a straight grid's counts in one meter
+        # divide each other: the finest, as it always was) — unless no
+        # other lane holds notes and they would move the loops' lines (a
+        # triplet loop launched over an empty 16-step grid keeps its 12)
+        spb = _meter.common_steps(a.meter, [a.steps_per_bar, *steps])
+        if not kept and any(spb % x for x in steps):
+            spb = _meter.common_steps(a.meter, steps)
+        return max([1, *bars]), spb
+
+    def _lanes_kept(self, picks: dict[int, dict | None]) -> tuple[bool, list[int]]:
+        """What a launch of `picks` leaves on this hand's note lanes: whether
+        any of them holds notes, and the bars of each that keeps playing."""
+        a = self.arrangement
+        bars = []
         for lane in range(DRUM_LANE):
             if (
                 lane in picks
@@ -293,17 +354,10 @@ class Slots:
             e = self.loop_edit_of(lane)
             own = e.get("bars") if e is not None and e.get("row") is not None else None
             bars.append(own or a.bars)
-        # the grid's own steps too (a straight grid's counts in one meter
-        # divide each other: the finest, as it always was) — unless no
-        # other lane holds notes and they would move the loops' lines (a
-        # triplet loop launched over an empty 16-step grid keeps its 12)
-        spb = _meter.common_steps(a.meter, [a.steps_per_bar, *steps])
         kept = any(
             ln not in picks and self._lane_has_notes(ln) for ln in range(DRUM_LANE)
         )
-        if not kept and any(spb % x for x in steps):
-            spb = _meter.common_steps(a.meter, steps)
-        return max([1, *bars]), spb
+        return kept, bars
 
     def _lane_has_notes(self, lane: int) -> bool:
         if lane == self.active_layer:
@@ -347,7 +401,8 @@ class Slots:
         self.layers[lane] = lay
 
     def _fit_lanes(self, picks: dict[int, dict | None], bars: int, spb: int) -> None:
-        """Every note lane onto the launch's grid: a finer one regrids them
+        """This hand's note lanes onto the launch's grid (`launch` sets it
+        once both hands' are): a finer one regrids them
         all (`regrid_lane`: a whole multiple, nothing lost; a triplet lane
         onto a straight grid, its starts on the nearest lines there), a
         longer one repeats each
@@ -374,7 +429,6 @@ class Slots:
                     "note_locks": po.repeat_lane(f.get("note_locks") or {}, was, total),
                 }
             self._put_lane(lane, f)
-        self.arrangement = replace(self.arrangement, bars=bars, steps_per_bar=spb)
 
     def _put_sound(self, lane: int, sound, label: str) -> None:
         """A loop's sound — its patch, the main lane's FX and curves (its
@@ -414,27 +468,77 @@ class Slots:
         picks: dict[int, dict | None],
         rows: dict[int, int | None],
         *,
+        other: dict[int, dict | None] | None = None,
+        other_rows: dict[int, int | None] | None = None,
         setup=None,
     ) -> str:
         """Launch `picks` (lane -> a loaded loop, or None to stop the lane)
         from the launcher's `rows` (lane -> the row it plays from; None: a
         loop put there from elsewhere) — `setup()` first, inside the same
-        step (an idea's tempo and key, its row). One pattern undo step
+        step (an idea's tempo and key, its row). `other` / `other_rows`: the
+        same for the hand not being edited (a scene). One pattern undo step
         holding the whole loop; each launched lane is unmuted, its own (not
         following), and the loop open on it from now on. Why it could not
         (`launch_refusal`: nothing changed), or ""."""
-        step = self.pattern_snapshot() | {"whole": self._whole_loop()}
-        top = self.top_undo_step()
+        step, other = self.whole_loop_step(), other or {}
+        with self.other_hand() as there:
+            if there:  # (its lanes share the grid: they move with it)
+                step["hand_whole"] = {
+                    "layer": self.active_layer,
+                    "whole": self._whole_loop(),
+                }
         if setup is not None:
             setup()
-        refused = self.launch_refusal(picks)
+        refused = self.launch_refusal(picks, other)
         if refused:
             if setup is not None:
+                self.put_hand_whole(step.get("hand_whole"))
                 self.restore_whole_loop(step["whole"])
             return refused
-        bars, spb = self._grid_for(picks)
+        bars, spb = self._grid_for(picks, other)
+        with self.other_hand() as there:
+            if there:
+                self._fit_lanes(other, bars, spb)
         self._fit_lanes(picks, bars, spb)
-        opened = []
+        self.arrangement = replace(self.arrangement, bars=bars, steps_per_bar=spb)
+        theirs = []
+        with self.other_hand() as there:
+            if there:
+                theirs = self._launch_lanes(other, step["hand_whole"]["whole"])
+        opened = self._launch_lanes(picks, step["whole"])
+        self.push_pattern_undo(step)
+        with self.other_hand() as there:
+            if there:
+                self._open_launched(theirs, other_rows or {})
+        self._open_launched(opened, rows)
+        if picks.get(self.active_layer) is not None:
+            self.show_notes()  # the roll's window on the notes launched
+        return ""
+
+    def put_hand_whole(self, kept: dict | None) -> None:
+        """The hand not being edited as a launch's step kept it (`launch`)."""
+        if kept is None:
+            return
+        with self.other_hand() as there:
+            if not there:
+                return
+            if self.active_layer != kept["layer"]:
+                self.select_layer(kept["layer"])
+            self.restore_whole_loop(kept["whole"])
+
+    def _open_launched(self, opened: list[tuple], rows: dict[int, int | None]) -> None:
+        """The loops launched on this hand open on their lanes; the lanes
+        the launch only fitted to the grid are no edit of theirs."""
+        self.loop_edit_synced()
+        for lane, lp, own in opened:
+            self.open_loop_edit(lp["name"], lane, row=rows.get(lane), bars=own)
+
+    def _launch_lanes(self, picks: dict[int, dict | None], whole: dict) -> list[tuple]:
+        """`picks` onto this hand's lanes, on the grid as it is now: the
+        (lane, loop, its own bars) each launched. `whole` (the undo step's)
+        learns the sound step the edited lane's load pushed."""
+        a, opened = self.arrangement, []
+        top = self.top_undo_step()
         for lane, lp in sorted(picks.items()):
             if lp is None:
                 self.end_loop_edit(lane)
@@ -453,17 +557,11 @@ class Slots:
                 opened.append((lane, lp, lp["beat"]["bars"]))
                 continue
             self._put_sound(lane, lp["sound"], lp["name"])
-            fields = loop_window(regrid_lane(lp["lane"], spb), bars)
+            fields = loop_window(regrid_lane(lp["lane"], a.steps_per_bar), a.bars)
             self._put_lane(lane, fields)
             lay = {k: v for k, v in self.layers[lane].items() if k != "follow"}
             self.layers[lane] = lay | {"muted": False, "silent": False}
             opened.append((lane, lp, lp["lane"]["bars"]))
         if self.top_undo_step() is not top:
-            step["whole"]["sound_step"] = self.top_undo_step()
-        self.push_pattern_undo(step)
-        self.loop_edit_synced()  # the lanes it only fitted: no edit of theirs
-        for lane, lp, own in opened:
-            self.open_loop_edit(lp["name"], lane, row=rows.get(lane), bars=own)
-        if picks.get(self.active_layer) is not None:
-            self.show_notes()  # the roll's window on the notes launched
-        return ""
+            whole["sound_step"] = self.top_undo_step()
+        return opened

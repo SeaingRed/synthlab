@@ -305,13 +305,14 @@
   // stops a card, 60 cards before the sound bar: 501 Tabs to ▶). Only the
   // cursor's card's load button takes Tab; ↑ / ↓ / Home / End move the
   // cursor, Enter loads, Space hears, the Menu key (Shift+F10) is the
-  // card's menu for the rest (menu.js: ＋ layer, ★, rename, delete).
+  // card's menu for the rest (menu.js: ＋ layer, ★, rename, delete). What
+  // is in the ⋯ popover is left alone: out of the Tab order while shut.
   let roving = null; // the cursor's card: its element, else its name after a swap
   const dockCards = () => [...document.querySelectorAll("#preset-list .sound-card")].filter((c) => !c.closest("[hidden]"));
   function rove(to, focus) {
     const shown = dockCards();
     const at = to || (roving?.isConnected && !roving.closest("[hidden]") ? roving : shown.find((c) => c.dataset.name === roving?.dataset?.name)) || shown[0];
-    for (const b of document.querySelectorAll("#preset-list .sound-card :is(button, summary)")) b.tabIndex = b.closest(".sound-card") === at && b.classList.contains("load") ? 0 : -1;
+    for (const b of document.querySelectorAll("#preset-list .sound-card :is(button, summary):not(.sc-pop *)")) b.tabIndex = b.closest(".sound-card") === at && b.classList.contains("load") ? 0 : -1;
     if (at) roving = at;
     if (at && focus) at.querySelector(".load").focus();
   }

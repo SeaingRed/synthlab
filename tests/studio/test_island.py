@@ -268,14 +268,33 @@ def test_every_island_states_a_budget_and_keeps_it():
     # keys.js sound the note, and neither has room to draw it — 96;
     # hearedits.js plays an edit made while nothing plays (a step placed, a
     # knob let go, a sound loaded): it listens across every page, and
-    # belongs to none of the islands it hears — 97
-    assert len(islands) == 98, [p.name for p in islands]
+    # belongs to none of the islands it hears — 97;
+    # crossfade.js is the A/B crossfader's drag (the held notes follow it):
+    # piano.js, whose live voice it moves, is full — 99;
+    # soundwave.js is the outline beside the sound's name on Synths — 100;
+    # hands.js is which key is whose while two sounds share the keyboard:
+    # piano.js, which asks it, is at its budget — 101;
+    # evolvepad.js is the Evolve pad's drag, as crossfade.js is the A/B's — 102;
+    # fresh.js is Reset everything's browser half: it runs before colours.js
+    # reads a setting, so in neither it nor an island that loads later — 103;
+    # liverec.js records everything heard (⏺ 30s): keyrec.js, the keys' take
+    # on bar lines, is full and hears less — 104;
+    # livecut.js trims that recording into a loop: a waveform and its ends,
+    # where shaper.js's roll is notes — 105
+    # songshelf.js is the Song page's loop shelf (its tabs, search, filters and
+    # ＋): song.js and songdrag.js are full, and neither is a list — 106
+    # soundkeys.js is the keys settings saved with a sound and put back when
+    # it loads: piano.js, chords.js and space.js each own one of the
+    # controls, and none owns them all — 107
+    # guitar.js (the guitar hand: a chord's grip and its strokes, asked by
+    # chords.js and the arp) — 108
+    assert len(islands) == 108, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
         "steps.js": 325,  # 270 + Kit's stacked hit lanes + the articulation lane
         "songsel.js": 120,
-        "jam.js": 250,  # 240 + the transport's hooks
+        "jam.js": 260,  # 240 + the transport's hooks + a loop dropped in plays
     }
     for path in islands:
         if path.name in stubs:
@@ -380,16 +399,21 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/coach.js",
         "/static/colours.js",
         "/static/columns.js",
+        "/static/crossfade.js",
         "/static/deck.js",
         "/static/deckart.js",
         "/static/deckhid.js",
         "/static/decksets.js",
         "/static/deckui.js",
         "/static/events.js",
+        "/static/evolvepad.js",
         "/static/flightrec.js",
+        "/static/fresh.js",
         "/static/fxcables.js",
         "/static/grid.js",
         "/static/gsap.min.js",
+        "/static/guitar.js",
+        "/static/hands.js",
         "/static/hearedits.js",
         "/static/htmx.min.js",
         "/static/hx-prompt.min.js",
@@ -405,7 +429,9 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/layout.js",
         "/static/letters.js",
         "/static/library.js",
+        "/static/livecut.js",
         "/static/livefx.js",
+        "/static/liverec.js",
         "/static/locks.js",
         "/static/loop-midi.js",
         "/static/loopdeck.js",
@@ -440,9 +466,12 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songline.js",
         "/static/songrec.js",
         "/static/songsel.js",
+        "/static/songshelf.js",
         "/static/songtake.js",
         "/static/sounddock.js",
+        "/static/soundkeys.js",
         "/static/soundmenu.js",
+        "/static/soundwave.js",
         "/static/space.js",
         "/static/steps.js",
         "/static/strike.js",
@@ -461,14 +490,15 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/zoom.js",
     ]
     assert "<script>" not in html  # no inline scripts
-    # every island waits for the document but colours.js, which must run
+    # every island waits for the document but fresh.js (the settings a reset
+    # of everything clears, before one is read) and colours.js, which must run
     # before the first paint (a chosen hue on <html>; #view held hidden
     # while a saved layout waits for workspace.js): in <head>, after the
     # stylesheets, not deferred. workspace.js (45 KB) is not blocking:
     # its prelude, the wait, is in colours.js
     head = html[: html.index("<body")]
     blocking = re.findall(r'<script src="([^"?]+)[^"]*"></script>', html)
-    assert blocking == ["/static/colours.js"]
+    assert blocking == ["/static/fresh.js", "/static/colours.js"]
     for js in blocking:
         assert head.index(js) > head.index("/static/dense.css")
     assert re.search(r'<script src="/static/workspace\.js\?v=\w+" defer>', head)
@@ -522,7 +552,8 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # 745 -> 749: microtonal tuning_hz lookup in midiToFreq
     # 749 -> 760: keysMatch (the keys as a Library card's preview plays it)
     # 760 -> 775: the key order and the split, the keys' recording state
-    assert len(_code_lines(PIANO)) <= 775  # +Ctrl+Z undo, slider live-mod bridge
+    # 775 -> 795: two hands (whose sound a note is)
+    assert len(_code_lines(PIANO)) <= 795  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):
@@ -605,7 +636,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1363 -> 1367: the piano's extras (their message, the key-up, the mix)
     # 1367 -> 1390: chord_min, chord_maj, chord_7th, filter_table live filters
     # 1390 -> 1393: bent(), a decay and release that leave their level smoothly
-    assert len(_code_lines(WORKLET)) <= 1393
+    # 1393 -> 1400: a hand on the strings (feel.muted: rls, dcs, pluckInit's mute)
+    assert len(_code_lines(WORKLET)) <= 1400
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)
@@ -720,7 +752,7 @@ def test_space_chain_has_safety_limiter(tmp_path):
     assert "dry.connect(comp)" in js or "connect(dry).connect(comp)" in js
     assert "wetDelay.connect(comp)" in js
     assert "wetRev).connect(comp)" in js
-    assert "comp.connect(master)" in js
+    assert "comp.connect(window.synthlab.getPlayed())" in js
 
 
 def test_factory_audition_buffers_survive_flush(tmp_path):
@@ -780,7 +812,9 @@ def test_nav_sync_in_island(tmp_path):
 def test_master_bus_is_limited():
     js = ISLAND.read_text(encoding="utf-8")
     assert "DynamicsCompressorNode" in js
-    assert "master.connect(out).connect(limiter)" in js  # the volume between
+    assert (
+        "master.connect(mix).connect(out).connect(limiter)" in js
+    )  # the volume between
 
 
 def test_sliders_do_not_swallow_live_keys():
@@ -1265,8 +1299,8 @@ def test_songline_island_is_served_budgeted_and_loads_after_song_js(tmp_path):
     # has no room for them
     # 300 -> 306: the follow tells a scroll from a click, and looks again
     # 306 -> 312: stopped, the ledger reads the marker; fit fills the lanes
-    assert len(_code_lines(SONGLINE)) <= 328  # 328: a stored zoom set with nothing read
-    assert "Budget: <= 328 code lines" in js
+    assert len(_code_lines(SONGLINE)) <= 344  # 344: a placed loop's right edge
+    assert "Budget: <= 344 code lines" in js
     html = client.get("/").text
     # after song.js: it reads the player's clock (songClock) and the
     # playhead song.js draws
@@ -1381,6 +1415,8 @@ def test_one_send_for_the_posts_islands_build_by_hand():
     for name in (
         "coach",
         "keyrec",
+        "livecut",
+        "liverec",
         "loopspanel",
         "shaper",
         "songrec",

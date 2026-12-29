@@ -27,6 +27,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "legacy_states"
 TEMPLATES = Path(__file__).parents[2] / "synthlab" / "studio" / "templates"
 SONG_REGIONS = (
     "song-topbar",
+    "song-shelf",
     "song-pool",
     "song-arranger",
     "song-drawer",
@@ -35,6 +36,7 @@ SONG_REGIONS = (
 NEW_TEMPLATES = (
     "views/song.html",
     "fragments/song_topbar.html",
+    "fragments/song_shelf.html",
     "fragments/song_pool.html",
     "fragments/song_arranger.html",
     "fragments/song_drawer.html",

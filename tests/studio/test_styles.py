@@ -72,6 +72,10 @@ def test_the_signature_lists_have_each_styles_length(style):
             "chiptune": 10,
             "hardstyle": 10,
             "phonk": 10,
+            "hard_techno": 7,
+            "acid_techno": 7,
+            "dub_techno": 7,
+            "rock": 7,
         }[style]
     )
     assert all(c["ok"] for c in sig)
@@ -577,4 +581,45 @@ def test_the_lofi_to_phonk_checks_fail_when_their_piece_is_gone():
     assert not _sig(s)[
         "a cowbell in the kit (the rim tuned to 500 Hz or more, playing)"
     ]
+    assert all(_sig(good).values())
+
+
+def test_the_techno_and_rock_checks_fail_when_their_piece_is_gone():
+    """Hard techno, acid, dub techno, rock: take each style's grammar away
+    and its check says so."""
+    good = build.start("hard_techno", 2).song
+    s = copy.deepcopy(good)
+    _track(s, "Drums")["fx"] = []
+    assert not _sig(s)["a driven kick (the kit's drive 3 or more) clipped on the bus"]
+    s = copy.deepcopy(good)
+    _track(s, "Rumble")["mute"] = True
+    assert not _sig(s)["a rumble in every drop: a bass through a room, ducked hard"]
+    assert all(_sig(good).values())
+
+    good = build.start("acid_techno", 2).song
+    s = copy.deepcopy(good)
+    for sec in s["sections"]:
+        sec["auto"] = {}
+    assert not _sig(s)["its filter moves in five sections or more"]
+    s = copy.deepcopy(good)
+    _track(s, "Acid Line")["patch"]["resonance"] = 0.1
+    assert not _sig(s)["one resonant, driven saw or square line for a bass"]
+    assert all(_sig(good).values())
+
+    good = build.start("dub_techno", 2).song
+    s = copy.deepcopy(good)
+    _track(s, "Chord")["fx"] = []
+    assert not _sig(s)["a chord down a tape echo that feeds back (0.5 or more)"]
+    s = copy.deepcopy(good)
+    _track(s, "Drums")["drum_params"]["kick"]["click"] = 0.6
+    assert not _sig(s)["a soft kick (the kit's click 0.1 or under)"]
+    assert all(_sig(good).values())
+
+    good = build.start("rock", 2).song
+    s = copy.deepcopy(good)
+    _track(s, "Power Chords")["mute"] = True
+    assert not _sig(s)["driven guitars in every chorus"]
+    s = copy.deepcopy(good)
+    _track(s, "Bass Guitar")["patch"]["osc1"] = "saw"
+    assert not _sig(s)["a bass guitar: a plucked string"]
     assert all(_sig(good).values())

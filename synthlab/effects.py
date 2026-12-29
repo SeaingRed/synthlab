@@ -17,12 +17,14 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy import fft as sp_fft
 from scipy.ndimage import minimum_filter1d
-from scipy.signal import lfilter, lfilter_zi
+from scipy.signal import lfilter, lfilter_zi, upfirdn
 from scipy.signal._sigtools import _linear_filter  # lfilter minus the dispatch
 
 from ._native import kernel
 from .core import (
     SR,
+    WARP_OS,
+    WARP_TAPS,
     _lfilter,
     _polyblep,
     as_array,
@@ -4059,4 +4061,138 @@ def harm_bands(fundamental=110.0, tilt=0.0, odd_even=0.0, q=0.6, mix=0.75):
         odd_even=odd_even,
         q=q,
         mix=mix,
+    )
+
+
+# ----------------------------------------------------------------------------
+# the guitar amp — one unit from pickup to microphone: the lows kept out of
+# the gain, two clipping stages at four times the rate (a lot of gain folds
+# back as fizz at the plain one), the tone stack, the speaker, and a second
+# take on the other side. Its live twin is in static/fx2-worklet.js.
+# ----------------------------------------------------------------------------
+
+AMP_CABS = ("none", "open 1x12", "closed 4x12", "modern 4x12")  # `cab` 0..3
+AMP_SPLIT = 0.6  # the first stage's share of the gain, in dB
+AMP_BIAS = 0.2  # the first stage's offset: the even harmonics
+AMP_COUPLE = 90.0  # Hz: the high-pass between the stages
+AMP_LEVEL = 0.25  # a stage at full tilt, brought back beside the other units
+AMP_DOUBLE = 0.017  # s the second take is late
+AMP_DOUBLE_WANDER = 0.0025  # ... and how far that wanders
+_AMP_TONE = (120.0, 700.0, 0.7, 2600.0)  # bass corner, middle, its Q, treble
+# a speaker as filters: (kind, Hz, dB, Q); the "low" shelf is the box's body
+_AMP_SPEAKERS = {
+    "none": (("highpass", 30.0, 0.0, 0.7),),
+    "open 1x12": (
+        ("highpass", 85.0, 0.0, 0.7),
+        ("low", 280.0, 4.0, 0.7),
+        ("peak", 2700.0, 2.5, 1.2),
+        ("lowpass", 4800.0, 0.0, 0.8),
+    ),
+    "closed 4x12": (
+        ("highpass", 65.0, 0.0, 0.9),
+        ("low", 300.0, 8.0, 0.7),
+        ("peak", 120.0, 3.0, 1.2),
+        ("peak", 2300.0, 2.5, 1.2),
+        ("lowpass", 4000.0, 0.0, 0.8),
+        ("lowpass", 5000.0, 0.0, 0.7),
+    ),
+    "modern 4x12": (
+        ("highpass", 65.0, 0.0, 0.9),
+        ("low", 220.0, 9.0, 0.8),
+        ("peak", 105.0, 4.0, 1.3),
+        ("peak", 650.0, -4.0, 0.8),
+        ("peak", 3000.0, 2.5, 1.3),
+        ("lowpass", 4600.0, 0.0, 0.85),
+        ("lowpass", 5600.0, 0.0, 0.7),
+    ),
+}
+
+
+def amp_filters(tight, bass, mid, treble, cab, sr=SR) -> list[tuple]:
+    """The amp's fixed filters as (b, a), in order: the high-pass before the
+    gain, then the tone stack's three and the speaker's, after it."""
+    lo, m, q, hi = _AMP_TONE
+    out = [
+        biquad_coeffs("highpass", float(tight), 0.7, sr),
+        shelf_coeffs("low", lo, float(bass), 0.7, sr),
+        peaking_coeffs(m, float(mid), q, sr),
+        shelf_coeffs("high", hi, float(treble), 0.7, sr),
+    ]
+    for kind, fc, db, fq in _AMP_SPEAKERS[cab]:
+        if kind == "peak":
+            out.append(peaking_coeffs(fc, db, fq, sr))
+        elif kind == "low":
+            out.append(shelf_coeffs("low", fc, db, fq, sr))
+        else:
+            out.append(biquad_coeffs(kind, fc, fq, sr))
+    return out
+
+
+def _amp(
+    x,
+    gain=36.0,
+    tight=110.0,
+    bass=0.0,
+    mid=0.0,
+    treble=0.0,
+    cab="closed 4x12",
+    double="off",
+    level=0.0,
+    sr=SR,
+):
+    """A guitar amp, on the input summed to one channel (a chord distorts as
+    one signal). `gain` dB is split over two tanh stages, the first biased,
+    a high-pass between them, run at WARP_OS x the rate both ways through
+    `core.WARP_TAPS`. `double` "on": the take on the left, on the right the
+    same take AMP_DOUBLE s late, that delay wandering: two players, hard
+    apart. Causal, silence to silence. `gain` may be a per-sample array."""
+    st = to_stereo(x)
+    n = len(st)
+    if n == 0:
+        return x
+    first, *rest = amp_filters(tight, bass, mid, treble, cab, sr)
+    v = _lfilter(*first, st.mean(axis=1))
+    os_, taps = WARP_OS, WARP_TAPS
+    g = np.asarray(gain, dtype=np.float64)
+    if g.ndim:
+        g = np.repeat(g, os_)
+    v = upfirdn(taps * os_, v, up=os_)[: n * os_]
+    if len(v) < n * os_:
+        v = np.concatenate([v, np.zeros(n * os_ - len(v))])
+    v = np.tanh(v * 10.0 ** (g * AMP_SPLIT / 20.0) + AMP_BIAS) - np.tanh(AMP_BIAS)
+    c = float(np.exp(-2.0 * np.pi * AMP_COUPLE / (sr * os_)))
+    v = _lfilter([(1 + c) / 2, -(1 + c) / 2], [1.0, -c], v)
+    v = np.tanh(v * 10.0 ** (g * (1.0 - AMP_SPLIT) / 20.0))
+    y = upfirdn(taps, np.concatenate(([0.0], v)), down=os_)[1 : n + 1]
+    for b, a in rest:
+        y = _lfilter(b, a, y)
+    y = y * (AMP_LEVEL * 10.0 ** (float(level) / 20.0))
+    if double == "on":
+        late = (AMP_DOUBLE + AMP_DOUBLE_WANDER * wander(n, sr)) * sr
+        res = np.stack([y, _read_back(y, late)], axis=1)
+    else:
+        res = np.stack([y, y], axis=1)
+    return res if is_stereo(x) else res.mean(axis=1)
+
+
+def amp(
+    gain=36.0,
+    tight=110.0,
+    bass=0.0,
+    mid=0.0,
+    treble=0.0,
+    cab="closed 4x12",
+    double="off",
+    level=0.0,
+):
+    return partial(
+        _amp,
+        gain=gain,
+        tight=tight,
+        bass=bass,
+        mid=mid,
+        treble=treble,
+        cab=cab,
+        double=double,
+        level=level,
     )

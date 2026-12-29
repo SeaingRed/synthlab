@@ -132,7 +132,7 @@
       chips.push({ what, lane, caps: [cap] });
     }
     // the order and the halves (keyorder.js), when on, after the rows (a half that plays the rows says nothing)
-    const order = [S.keyOrder?.snake() && "⇄", ...(halves || []).map((h, i) => h !== "rows" && `${"◧◨"[i]} ${h === "off" ? "—" : SHORT[h] || h}`)].filter(Boolean);
+    const order = [S.keyOrder?.snake() && "⇄", S.keyOrder?.level() && "=", ...(halves || []).map((h, i) => h !== "rows" && `${"◧◨"[i]} ${h === "off" ? "—" : SHORT[h] || h}`)].filter(Boolean);
     const sig = JSON.stringify([chips, order]);
     if (box.dataset.sig === sig) return; // the same rows: nothing to redraw
     box.dataset.sig = sig;
@@ -179,6 +179,9 @@
     out.push([root, "--keys-h", `${dock.offsetHeight}px`]);
     const b = slot?.offsetParent ? slot.getBoundingClientRect() : null, cs = getComputedStyle(document.body);
     const body = document.body.getBoundingClientRect(), l = body.left + parseFloat(cs.paddingLeft), r = body.right - parseFloat(cs.paddingRight);
+    // the sounds list beside the dock, not over it, runs to the window's foot
+    const side = $("sound-dock")?.getBoundingClientRect(), beside = !!b && !!side && side.width > 0 && side.right <= b.left + 1;
+    out.push([root, "--side-keys-h", beside ? "0px" : `${dock.offsetHeight}px`], [root, "--side-foot", beside ? `${-dock.offsetHeight}px` : "0px"]);
     out.push([dock, "--keys-l", b ? `${Math.max(0, Math.round(b.left - l))}px` : "0px"], [dock, "--keys-r", b ? `${Math.max(0, Math.round(r - b.right))}px` : "0px"]);
     return out;
   }

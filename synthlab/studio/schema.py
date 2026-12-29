@@ -45,7 +45,7 @@ from .. import stems as _stems
 from ..params import clamp
 from ..sequencer import midi
 from ..synth import Patch
-from . import limits
+from . import guitar, limits
 from . import meter as _meter
 from .clips import clip_safe
 from .curves import CURVABLE, GAIN, LANE_TARGETS, parse_fx
@@ -67,6 +67,7 @@ ARR_OPTIONAL = (
     "drum_mics",
     "drum_chokes",
     "strum",
+    "guitar",  # the guitar hand (guitar.py): absent while off
     "meter",
     "tuning",
     "ramp",
@@ -817,11 +818,30 @@ def _clip_name(x) -> str:
     return clip_safe(str(x)[: limits.MAX_NAME_CHARS])
 
 
+# a placed take that is a loop's audio (`song_model.take_turns`): the tempo
+# it was played at, the bars of one turn and how many turns — ABSENT on any
+# other take, so no song or key from before them moved
+take_turns = {
+    "fit": Opt(Num(*limits.BPM_RANGE)),
+    "turn": Opt(Num(1, limits.MAX_SECTION_BARS, integer=True)),
+    "turns": Opt(Num(1, limits.MAX_SECTION_BARS, integer=True)),
+}
+
+
+def take_post(out: dict, raw: dict) -> dict:
+    if not out.get("turn"):
+        out["turns"] = None
+    for k in take_turns:
+        if not out.get(k):
+            out.pop(k, None)
+    return out
+
+
 # Perform's launcher (`perform_slots`): a lane a layer slot, then the drums
 SLOT_LANES = limits.LAYER_SLOTS + 1
 # the session's keys ABSENT WHEN UNSET (`_payload_post`), as `ARR_OPTIONAL`
 # are an arrangement's: none of them is in a file that never used it
-PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots", "sound_variants")
+PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots", "sound_variants", "hand")
 
 
 def _slot_row_empty(row: dict) -> bool:
@@ -842,6 +862,8 @@ def _payload_post(out: dict, raw: dict) -> dict:
         out.pop("arp_slots", None)
     if not out.get("sound_variants"):
         out.pop("sound_variants", None)
+    if out.get("hand") is None:
+        out.pop("hand", None)
     return out
 
 
@@ -1216,7 +1238,9 @@ def nodes() -> SimpleNamespace:
                     "clip": Leaf(_clip_name, "clip", example="take"),
                     "at_bar": Num(0, 100_000, 0, integer=True),
                     "gain": Num(0.0, 1.5, 1.0),
-                }
+                    **take_turns,
+                },
+                post=take_post,
             ),
             max_len=limits.MAX_LANE_CLIPS,
         ),
@@ -1225,6 +1249,7 @@ def nodes() -> SimpleNamespace:
         "drum_kit": drum_kit,
         "drum_mics": drum_mics,
         "strum": Num(*limits.STRUM_MS_RANGE, 0.0, example=20.0),
+        "guitar": Leaf(guitar.clean, dict, example=guitar.EXAMPLE),
         # the bar (meter.py): absent at 4/4; a ramp only a section's render
         # sets (`song_model.section_arrangement`), never a saved loop
         "meter": meter_name,
@@ -1305,6 +1330,7 @@ def nodes() -> SimpleNamespace:
     def seq_post(out: dict) -> dict:
         for k in (
             "strum",
+            "guitar",
             "note_nudge",
             "note_chance",
             "arp_pattern",
@@ -1341,6 +1367,7 @@ def nodes() -> SimpleNamespace:
                         **{k: arr_fields[k] for k in LAYER_SEQ_KEYS},
                         # absent while unset: no stashed slot gains a key
                         "strum": Opt(arr_fields["strum"]),
+                        "guitar": Opt(arr_fields["guitar"]),
                         "note_nudge": Opt(arr_fields["note_nudge"]),
                         "note_chance": Opt(arr_fields["note_chance"]),
                         "arp_pattern": Opt(arr_fields["arp_pattern"]),
@@ -1653,10 +1680,14 @@ def nodes() -> SimpleNamespace:
         idea = out.get("idea")
         if idea is not None and not any(idea):
             out["idea"] = idea = None  # a scene of nothing is no idea
+        if not idea or not any(out.get("idea2") or ()):
+            out["idea2"] = None
         out["kind"] = "idea" if idea else "beat" if out.get("beat") else None
         if idea:
             out["beat"] = None
-        return _unset(out, "kind", "star", "tags", "beat", "idea", "free")
+        return _unset(
+            out, "kind", "star", "tags", "beat", "idea", "idea2", "free", "pair"
+        )
 
     def track_post(out: dict, raw: dict) -> dict:
         if out.get("sends"):
@@ -1730,7 +1761,8 @@ def nodes() -> SimpleNamespace:
             out["note_locks"] = clean_locks(out["note_locks"], out["cells"])
         return _unset(
             out,
-            *("gen", "fam", "var", "strum", "hits", "swing", "kit", "mics"),
+            *("gen", "fam", "var", "strum", "guitar", "hits", "swing", "kit"),
+            "mics",
             *("note_nudge", "note_chance", "arp_pattern", "note_feel", "note_locks"),
         )
 
@@ -1780,6 +1812,7 @@ def nodes() -> SimpleNamespace:
             "arp_mode": arr_fields["arp_mode"],
             "arp_octaves": arr_fields["arp_octaves"],
             "strum": strum,
+            "guitar": arr_fields["guitar"],
             # a loop's timing inside a step and its chance lane, carried
             # into the song: absent when unset, so no pattern
             # from before them gains a key or moves its content hash
@@ -1801,8 +1834,10 @@ def nodes() -> SimpleNamespace:
             "clip": Leaf(_clip_name, "clip", example="take"),
             "at_bar": Num(0, limits.MAX_SECTION_BARS - 1, 0, integer=True),
             "gain": Num(0.0, 1.5, 1.0),
+            **take_turns,
         },
         key=("track_id",),
+        post=take_post,
     )
 
     def lane_post(out: dict, raw: dict) -> dict:
@@ -2182,6 +2217,28 @@ def nodes() -> SimpleNamespace:
         "stack_prev": Opt(
             Record({"layers": layers_fixed, "main_fx": fx, "curves": curves})
         ),
+        # the second hand's whole sound (state/hands.py), beside the loop's
+        # own above. ABSENT WHEN UNSET (`_payload_post`): only a session that
+        # has played two hands holds one
+        "hand": Opt(
+            Record(
+                {
+                    "on": Bool(),
+                    "layers": layers_fixed,
+                    "active_layer": Num(0, limits.LAYER_SLOTS - 1, 0, integer=True),
+                    "main_layer": Opt(
+                        Num(0, limits.LAYER_SLOTS - 1, integer=True, clamp=False)
+                    ),
+                    "layer_focus": Bool(),
+                    "fx_master": fx,
+                    "macros": macros,
+                    "sound_variants": sound_variants,
+                    "perform_slots": Opt(
+                        ListOf(slot_row, max_len=limits.MAX_SLOT_ROWS)
+                    ),
+                }
+            )
+        ),
         "active_layer": Num(0, limits.LAYER_SLOTS - 1, 0, integer=True),
         # the main lane: the slot following layers follow (None: the active
         # one, as before there was a choice — `StudioState.main_index`)
@@ -2345,6 +2402,22 @@ def nodes() -> SimpleNamespace:
                 )
             }
         ),
+        # a saved sound's keys settings (its .meta.json `keys`, static/
+        # soundkeys.js): how it was played when it was saved — the Room, the
+        # strum (ms), the typing velocity and its human amount, hold, what
+        # each key plays, the guitar shape its chords take. Browser
+        # settings: no render reads them
+        SOUND_KEYS=Record(
+            {
+                "room": Num(0.0, 1.0, default=0.0),
+                "strum": Num(0, 60, integer=True, default=0),
+                "human": Num(0.0, 0.25, default=0.0),
+                "vel": Num(0.05, 1.0, default=1.0),
+                "hold": Bool(),
+                "plays": Str("note", max_len=24, nonempty=True),
+                "guitar": Choice(("", *guitar.SHAPES), ""),
+            }
+        ),
         AGENT_LOG=_agent_log(),
         # studio_data/loops/<name>.json (loops.py): a saved loop — its note
         # lane, tempo and key (an Arrangement's fields; the rest default)
@@ -2378,6 +2451,9 @@ def nodes() -> SimpleNamespace:
                 ),
                 "quantise": Num(0, 100, 100, integer=True),
                 "edited": Bool(),
+                # the loop of the other hand, recorded in the same take
+                # (state/hands.py; each names the other). Absent on any other
+                "pair": Opt(Str(max_len=limits.MAX_NAME_CHARS, nonempty=True)),
                 "kind": Opt(Choice(("beat", "idea"))),
                 "star": Bool(),
                 "tags": ListOf(
@@ -2390,6 +2466,8 @@ def nodes() -> SimpleNamespace:
                 # kept as a loop — the loop in each lane's slot (the four
                 # layer slots, then the drums), `arr` its tempo, key and meter
                 "idea": Opt(slot_lanes),
+                # ... and the second hand's loops in it (state/hands.py)
+                "idea2": Opt(slot_lanes),
                 # a free loop (free record's shaper): `played`
                 # is the take as shaped, placed KEEPING ITS TIMING
                 # (`loops.place_free`: a step's `note_nudge`), `swing` the

@@ -61,6 +61,8 @@ CLIP_UNITS = frozenset({"convolve"})
 # the keys' second round (fx3-worklet.js): not offered to the sound agent
 # either (its schema's budget)
 KEYS_FX_UNITS = frozenset({"reverse", "freeze", "hall", "rezsynth", "harm_bands"})
+# the guitar amp (fx2-worklet.js): not offered to the sound agent either
+AMP_UNITS = frozenset({"amp"})
 # an LFO unit's `sync` (the auto-filter's, the tremolo's): 0 its own `rate`
 # in Hz, else one cycle a note length (beats: `LFO_BEATS`, resolve_unit)
 LFO_SYNC = (
@@ -741,6 +743,24 @@ FX_UNITS: dict[str, dict] = {
             "mix": (0.0, 1.0, 0.75),
         },
     },
+    # a guitar amp, pickup to microphone (`effects.amp`, a twin in
+    # fx2-worklet.js): `gain` dB into two clipping stages, `tight` Hz the
+    # lows kept out of them, the tone stack in dB, the speaker, and `double`
+    # a second take on the other side. The input is summed to one channel
+    "amp": {
+        "label": "Guitar amp",
+        "params": {
+            "gain": (0.0, 60.0, 36.0),
+            "tight": (30.0, 400.0, 110.0),
+            "bass": (-12.0, 12.0, 0.0),
+            "mid": (-12.0, 12.0, 0.0),
+            "treble": (-12.0, 12.0, 0.0),
+            "cab": (0.0, 3.0, 2.0),
+            "double": (0.0, 1.0, 0.0),
+            "level": (-24.0, 12.0, 0.0),
+        },
+        "choices": {"cab": fx.AMP_CABS, "double": ("off", "on")},
+    },
 }
 
 
@@ -1107,6 +1127,20 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
         "Low growl": {"low": 6.0, "mid": 1.5, "mode": 3.0},
         "Mid bite": {"mid": 5.0, "mode": 1.0, "mix": 0.8},
         "Air fizz": {"high": 8.0, "mode": 2.0, "mix": 0.6},
+    },
+    "amp": {
+        "Clean": {"gain": 8.0, "tight": 60.0, "cab": 1.0, "level": 9.0},
+        "Crunch": {"gain": 22.0, "tight": 80.0, "mid": 2.0, "cab": 1.0},
+        "Metal rhythm": {
+            "gain": 44.0,
+            "tight": 125.0,
+            "bass": 2.0,
+            "mid": -3.0,
+            "cab": 3.0,
+            "double": 1.0,
+        },
+        "Solo": {"gain": 42.0, "tight": 180.0, "mid": 4.0},
+        "Straight in, no speaker": {"gain": 30.0, "cab": 0.0},
     },
     "utility": {
         "Bass mono": {"bass_mono": 120.0},
@@ -2343,6 +2377,164 @@ CHAIN_PRESETS: dict[str, dict] = {
             },
         ],
     },
+    # --- guitar amps, techno, reggae -----------------------------------------
+    "amp_clean": {
+        "label": "Clean Amp",
+        "units": [
+            {"kind": "highpass", "params": {"cutoff": 90.0, "q": 0.7}},
+            {"kind": "drive", "params": {"amount": 1.5, "mix": 1.0, "mode": 3.0}},
+            {
+                "kind": "eq",
+                "params": {
+                    "low": 1.0,
+                    "mid_freq": 700.0,
+                    "mid_gain": -2.0,
+                    "mid_q": 1.0,
+                    "high": 1.0,
+                },
+            },
+            {"kind": "lowpass", "params": {"cutoff": 5000.0, "q": 0.7}},
+            {
+                "kind": "spring",
+                "params": {"decay": 1.6, "tone": 0.5, "drip": 0.5, "mix": 0.18},
+            },
+        ],
+    },
+    "amp_crunch": {
+        "label": "Crunch Amp",
+        "units": [
+            {"kind": "highpass", "params": {"cutoff": 110.0, "q": 0.7}},
+            {"kind": "drive", "params": {"amount": 5.0, "mix": 1.0, "mode": 3.0}},
+            {
+                "kind": "limiter",
+                "params": {
+                    "gain": 0.0,
+                    "ceiling": -6.0,
+                    "release": 0.08,
+                    "lookahead": 0.002,
+                },
+            },
+            {
+                "kind": "eq",
+                "params": {
+                    "low": 0.0,
+                    "mid_freq": 900.0,
+                    "mid_gain": 3.0,
+                    "mid_q": 1.0,
+                    "high": -3.0,
+                },
+            },
+            {"kind": "lowpass", "params": {"cutoff": 4600.0, "q": 0.8}},
+        ],
+    },
+    "amp_lead": {
+        "label": "High-gain Amp",
+        "units": [
+            {
+                "kind": "vgate",
+                "params": {
+                    "threshold": -46.0,
+                    "ratio": 6.0,
+                    "depth": 60.0,
+                    "release": 0.05,
+                },
+            },
+            {
+                "kind": "amp",
+                "params": {
+                    "gain": 44.0,
+                    "tight": 125.0,
+                    "bass": 2.0,
+                    "mid": -2.0,
+                    "treble": 0.0,
+                    "cab": 3.0,
+                    "double": 1.0,
+                    "level": -2.0,
+                },
+            },
+        ],
+    },
+    "acid_box": {
+        "label": "Acid Box",
+        "units": [
+            {"kind": "drive", "params": {"amount": 6.0, "mix": 1.0, "mode": 0.0}},
+            {
+                "kind": "clip",
+                "params": {"drive": 2.0, "ceiling": -4.0, "soft": 0.4, "mix": 1.0},
+            },
+            {"kind": "highpass", "params": {"cutoff": 35.0, "q": 0.7}},
+            {
+                "kind": "delay",
+                "params": {
+                    "time": 0.375,
+                    "feedback": 0.35,
+                    "mix": 0.18,
+                    "ping_pong": 1.0,
+                    "sync": 3.0,
+                },
+            },
+        ],
+    },
+    "dub_echo": {
+        "label": "Dub Echo",
+        "units": [
+            {"kind": "highpass", "params": {"cutoff": 180.0, "q": 0.7}},
+            {
+                "kind": "tape_echo",
+                "params": {
+                    "time": 0.3,
+                    "feedback": 0.72,
+                    "wow": 0.35,
+                    "tone": 0.35,
+                    "drive": 0.5,
+                    "mix": 0.45,
+                    "sync": 3.0,
+                },
+            },
+            {
+                "kind": "spring",
+                "params": {"decay": 2.8, "tone": 0.4, "drip": 0.6, "mix": 0.25},
+            },
+        ],
+    },
+    "warehouse_room": {
+        "label": "Warehouse Room",
+        "units": [
+            {"kind": "highpass", "params": {"cutoff": 140.0, "q": 0.7}},
+            {"kind": "reverb", "params": {"decay": 3.2, "mix": 0.32, "size": 1.0}},
+            {"kind": "lowpass", "params": {"cutoff": 7000.0, "q": 0.7}},
+        ],
+    },
+    "kick_rumble": {
+        "label": "Kick Rumble",
+        "units": [
+            {"kind": "reverb", "params": {"decay": 1.4, "mix": 0.5, "size": 0.7}},
+            {"kind": "lowpass", "params": {"cutoff": 160.0, "q": 0.9}},
+            {"kind": "drive", "params": {"amount": 4.0, "mix": 1.0, "mode": 0.0}},
+            {"kind": "highpass", "params": {"cutoff": 32.0, "q": 0.7}},
+            {"kind": "pump", "params": {"depth": 0.95, "release": 0.22, "beats": 1.0}},
+        ],
+    },
+    "skank_plate": {
+        "label": "Skank Plate",
+        "units": [
+            {"kind": "highpass", "params": {"cutoff": 280.0, "q": 0.7}},
+            {
+                "kind": "delay",
+                "params": {
+                    "time": 0.375,
+                    "feedback": 0.4,
+                    "mix": 0.22,
+                    "ping_pong": 1.0,
+                    "sync": 3.0,
+                },
+            },
+            {
+                "kind": "plate",
+                "params": {"decay": 1.4, "tone": 0.65, "predelay": 0.012, "mix": 0.2},
+            },
+        ],
+    },
 }
 
 # the units a keys chain goes in front of: the rooms and the echoes (a
@@ -2406,6 +2598,9 @@ CHAIN_PACKS: dict[str, str] = {
     "hardstyle": "Hardstyle",
     "phonk": "Phonk",
     "keys": "Keys shelf",
+    "guitar": "Guitar amps",
+    "techno": "Techno",
+    "reggae": "Reggae & dub",
 }
 # The chains above: (group, pack, blurb), merged onto each preset below. A
 # chain added later may carry its three keys in its own dict instead.
@@ -2529,6 +2724,22 @@ _CHAIN_INFO: dict[str, tuple[str, str, str]] = {
         "Slow wide chorus into a dark ping-pong echo for ambient keys."),
     "vintage_tine": ("keys", "keys",
         "A tine through a slow flanger and warm tape: a seventies record."),
+    "amp_clean": ("drive", "guitar",
+        "A clean valve combo: a little warmth, the speaker's top, spring reverb."),
+    "amp_crunch": ("drive", "guitar",
+        "A valve amp pushed into crunch, through a guitar speaker."),
+    "amp_lead": ("drive", "guitar",
+        "The metal stack: a gate, a tight high-gain amp, a take on each side."),
+    "acid_box": ("drive", "techno",
+        "A squelching line through a distortion pedal, a dotted echo behind."),
+    "dub_echo": ("space", "techno",
+        "A chord thrown down a tape echo that nearly runs away, into a spring."),
+    "warehouse_room": ("space", "techno",
+        "A big concrete room, its lows kept out and its top soaked up."),
+    "kick_rumble": ("dynamics", "techno",
+        "Techno's rumble: a low note in a room, driven, ducked under each kick."),
+    "skank_plate": ("space", "reggae",
+        "The offbeat chop: no lows, a dotted echo and a short plate."),
 }
 # fmt: on
 for _key, (_group, _pack, _blurb) in _CHAIN_INFO.items():
@@ -3086,6 +3297,12 @@ def resolve_unit(u: dict, arr: Arrangement) -> tuple[str, dict]:
     if kind == "drive":
         mode = fx.DRIVE_MODES[int(p["mode"])]
         return "drive", {"amount": p["amount"], "mix": p["mix"], "mode": mode}
+    if kind == "amp":  # the speaker and the second take, by name
+        return "amp", {
+            **p,
+            "cab": fx.AMP_CABS[int(p["cab"])],
+            "double": "on" if p["double"] >= 0.5 else "off",
+        }
     if kind == "mbdrive":  # the drive's mode, by name
         rest = {k: v for k, v in p.items() if k != "mode"}
         return "mbdrive", {**rest, "mode": fx.DRIVE_MODES[int(p["mode"])]}

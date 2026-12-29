@@ -11,12 +11,16 @@
 //   a placed take                   an audio lane   /song/take/edit op=move; Ctrl/Alt: the clip route
 //   a whole stem's strip            an audio lane   /song/long op=set (its bar, its track)
 //   a stem of the library           an audio lane   /song/long op=add
-//   a loop row of the drawer        a lane of its   /loop/song (section_id, track_id, at_bar:
-//     (notes or a beat)             kind            a pattern from that bar, the track's sound)
-//                                   a section head  /loop/song at_section (a new section there)
-//                                   an audio lane   its audio, as a clip row (when it has some)
+//   a loop row (the shelf, the      a lane of its   /loop/song (section_id, track_id, at_bar:
+//     drawer: notes, a beat         kind            a pattern from that bar, the track's sound)
+//     or audio)                     a section head  /loop/song at_section (a new section there)
+//                                   an audio lane   /loop/song layer=1: its audio, in the song's
+//                                                   tempo, going round to the section's end
+//                                   under the lanes /loop/song layer=1: a lane of its own
+//                                   the jam's pads, the same three (a pad's lane, "+ lane",
+//                                     + lane,+ scene  "+ scene")
 //
-// A loop from the drawer always copies (the loop stays in the store). And
+// A loop from the shelf always copies (the loop stays in the store). And
 // `song-ask` (tosong.py: the track cap's choice, "already in the song") is
 // drawn here, for every page: a popover by the pointer, its choices posts.
 //
@@ -43,7 +47,8 @@
 // Nothing here holds song state: every drop is a route.
 // 60 -> 140: every drop on a lane, where there was one (cell onto cell).
 // 140 -> 175: a loop dropped on a lane or the timeline, and the song's questions.
-// Budget: <= 175 code lines.
+// 175 -> 190: a loop's audio on a lane and under the lanes, and the jam's pads.
+// Budget: <= 190 code lines.
 
 (() => {
   "use strict";
@@ -59,7 +64,7 @@
     [".take-chip", (el) => ({ kind: "take", ...takeOf(el), bars: +el.dataset.bars })],
     [".long-part", (el) => ({ kind: "long", id: el.dataset.long, bars: +el.dataset.bars, skip: +el.dataset.skip })],
     [".arr-cell.filled", (el) => ({ kind: "cell", id: el.id, sid: el.dataset.sectionId, tid: el.dataset.trackId, pid: el.dataset.patternId, pkind: el.dataset.kind })],
-    [".lp-row[data-drag-loop]", (el) => ({ kind: "loop", ref: JSON.parse(el.dataset.dragLoop), what: el.dataset.what, clip: el.dataset.name || "", bars: +el.dataset.bars || 1 })],
+    [".lp-row[data-drag-loop]", (el) => ({ kind: "loop", ref: JSON.parse(el.dataset.dragLoop), what: el.dataset.what, audio: el.dataset.is === "audio", clip: el.dataset.name || "", bars: +el.dataset.bars || 1 })],
     [".cd-clip", (el) => ({ kind: "clip", clip: el.dataset.name, bars: +el.dataset.bars })],
     [".cd-stem", (el) => ({ kind: "stem", ...el.dataset })],
   ];
@@ -69,12 +74,12 @@
   // the lane cell, whether it takes this, the preview (bars from the cell's
   // left edge), and the post. null: not a target.
   function plan(e, f = from) {
-    if (f.kind === "loop") { // a section's head: a new section before or after it; an audio lane: its audio
-      const head = e.target.closest?.(".arr-section, .arr-add-col");
+    if (f.kind === "loop") { // a section's head: a new section before or after it; a pad of the jam
+      const head = e.target.closest?.(".arr-section, .arr-add-col, .jam-new-scene"), pad = e.target.closest?.(".jam-cell");
       if (head) return timeline(e, f, head);
-      if (e.target.closest?.(".arr-takes")) return f.clip ? plan(e, { ...f, kind: "clip" }) : null;
+      if (pad) return loopOn(pad, f, 0);
     }
-    const td = e.target.closest?.(AUDIO.includes(f.kind) ? ".arr-takes" : ".arr-cell[data-kind]");
+    const td = e.target.closest?.(f.kind === "loop" ? ".arr-cell" : AUDIO.includes(f.kind) ? ".arr-new-audio:not([data-has-audio]) .arr-takes, tbody .arr-takes" : ".arr-cell[data-kind]");
     const th = td && $(`sec-${td.dataset.sectionId}`);
     if (!th || td.id === f.id) return null;
     const sid = td.dataset.sectionId, here = { section_id: sid, track_id: td.dataset.trackId || "" };
@@ -91,9 +96,8 @@
         send: (copy) => (copy ? ["/song/cell", { ...here, pattern_id: f.pid }] : ["/song/cell/move", { ...here, from_section: f.sid, from_track: f.tid }]) };
     }
     if (f.kind === "loop") {
-      const ok = (td.dataset.kind === "drums") === (f.what === "beat");
-      return { td, ok, no: f.what === "beat" ? "A beat goes on the drums lane" : "Notes go on a synth lane", copy: true, at: pass + bar, len: bars - bar,
-        send: () => ["/loop/song", { ...f.ref, ...here, at_bar: bar }] };
+      const turns = Math.max(1, Math.floor((bars - bar) / f.bars)), heard = f.audio || td.dataset.trackId; // its audio goes round; a pattern fills
+      return { ...loopOn(td, f, bar), at: pass + bar, len: td.matches(".arr-takes") && heard ? turns * f.bars : bars - bar };
     }
     if (f.kind === "clip") return { td, ok: true, copy: true, ...fits, send: () => place };
     if (f.kind === "take") {
@@ -104,15 +108,22 @@
     const add = { op: "add", source: f.source, model: f.model, stems: f.stem, bar: abs + 1, track_id: here.track_id, tempo: $("long-tempo")?.checked ? "on" : "", ...lib };
     return { td, ok: true, copy: true, at: raw, len: span - raw, send: () => ["/song/long", add] };
   }
+  // a loop on a lane's cell or a jam pad: over a lane of its kind, an audio lane (its audio), or a lane of its own
+  function loopOn(td, f, bar) {
+    const kind = td.dataset.kind || "audio", tid = td.dataset.trackId, own = !tid || kind === "audio";
+    const ok = own || (!f.audio && (kind === "drums") === (f.what === "beat"));
+    const no = f.audio ? "This loop is audio: drop it on an audio lane, or under the lanes for one of its own" : f.what === "beat" ? "A beat goes on the drums lane" : "Notes go on a synth lane";
+    return { td, ok, no, copy: true, send: () => ["/loop/song", { ...f.ref, as: "auto", section_id: td.dataset.sectionId, track_id: tid, at_bar: bar, ...(own ? { layer: 1 } : {}) }] };
+  }
   // a loop over a section's head (or the + column): a new section at that place in the running order
   function timeline(e, f, head) {
-    const end = head.matches(".arr-add-col"), r = head.getBoundingClientRect(), after = !end && e.clientX > r.left + r.width / 2;
+    const end = head.matches(".arr-add-col, .jam-new-scene"), r = head.getBoundingClientRect(), after = !end && e.clientX > r.left + r.width / 2;
     const at = end ? document.querySelectorAll(".arr-section").length : +head.dataset.index + (after ? 1 : 0);
     return { td: head, ok: true, copy: true, edge: after ? "drop-after" : "drop-before", send: () => ["/loop/song", { ...f.ref, at_section: at }] };
   }
   // the marks of a drop that would land (p), or none
   function show(p) {
-    const key = p ? `${p.td.id}|${p.td.dataset.sectionId}|${p.ok}|${p.copy}|${p.at}|${p.len}|${p.edge}` : "";
+    const key = p ? `${p.td.id}|${p.td.dataset.sectionId}|${p.td.dataset.trackId}|${p.ok}|${p.copy}|${p.at}|${p.len}|${p.edge}` : "";
     if (key === shown) return;
     shown = key;
     document.querySelectorAll(".drop-ok, .drop-copy, .drop-no, .drop-before, .drop-after").forEach((c) => c.classList.remove("drop-ok", "drop-copy", "drop-no", "drop-before", "drop-after"));
@@ -121,7 +132,7 @@
     if (!p) return;
     p.td.classList.add(p.ok ? "drop-ok" : "drop-no");
     p.td.classList.toggle("drop-copy", p.ok && !!p.copy);
-    if (!p.ok) return;
+    if (!p.ok || p.at == null) return; // (a pad is one target: no bar to show)
     const m = Object.assign(p.td.appendChild(document.createElement("i")), { className: "drop-at" });
     m.style.setProperty("--at", p.at);
     m.style.setProperty("--len", p.len);
@@ -174,6 +185,7 @@
     e.dataTransfer.effectAllowed = "all"; // Alt asks the OS for a link: allow it, the drop decides
     el.classList.add("dragging");
     document.querySelector(".song-view")?.classList.toggle("dragging-audio", AUDIO.includes(from.kind));
+    document.querySelector(".song-view")?.classList.toggle("dragging-loop", from.kind === "loop");
     // after the drag image is taken: the drawer lets the lanes under it take the drop
     if (el.closest("#clip-library")) requestAnimationFrame(() => { if (from) $("clip-library").classList.add("dragging-out"); });
   });
@@ -196,7 +208,7 @@
   document.addEventListener("dragend", () => {
     from = null;
     show(null);
-    document.querySelectorAll(".dragging, .dragging-out, .dragging-audio").forEach((x) => x.classList.remove("dragging", "dragging-out", "dragging-audio"));
+    document.querySelectorAll(".dragging, .dragging-out, .dragging-audio, .dragging-loop").forEach((x) => x.classList.remove("dragging", "dragging-out", "dragging-audio", "dragging-loop"));
   });
   // the keyboard's way to remove a take (its menu has Remove and the bar field)
   document.addEventListener("keydown", (e) => {

@@ -40,7 +40,7 @@
 // (#kbd-quality, "q:<suffix>": `quality`).
 // 400 -> 416: the keyboard in halves (keyorder.js): what a key plays is asked
 // of its strip — a row, or a row's left or right part — not of its row.
-// Budget: <= 416 code lines.
+// Budget: <= 418 code lines (416 -> 418: a guitar's chord, guitar.js).
 
 (() => {
   "use strict";
@@ -115,16 +115,20 @@
   function strumMs() { return Number(document.getElementById("kbd-strum")?.value || 0); }
   document.addEventListener("input", (e) => { if (e.target.id === "kbd-strum") localStorage.setItem("synthlab.strum", e.target.value); });
   // (name: what keysbar.js calls it — a letters-layout chord names itself, "Dm7")
+  // a guitar's chord (guitar.js: a shape picked) is its grip, stroke by stroke,
+  // and one neck holds one chord: the one before it stops
+  let onNeck = null;
   function chordOn(id, notes, vel, name) {
     chordOff(id);
     const timers = [];
-    const ms = strumMs();
-    const ids = notes.map((n, i) => {
+    const ms = strumMs(), neck = window.synthlab.guitar?.one(notes);
+    if (neck && !window.synthlab.arp?.get().on) { if (onNeck) chordOff(onNeck); onNeck = id; }
+    const ids = (neck || notes.map((n, i) => [n, i * ms, 1])).map(([n, wait, share], i) => {
       const vid = `${id}:${i}`;
       // a note due now sounds now: a 0 ms timer waited out the press's frame
       // (~20 ms), late on every chord and squeezing a strum's first gap
-      if (i * ms === 0) piano().noteOn(vid, n, vel);
-      else timers.push(setTimeout(() => piano().noteOn(vid, n, vel), i * ms));
+      if (wait === 0) piano().noteOn(vid, n, vel * share);
+      else timers.push(setTimeout(() => piano().noteOn(vid, n, vel * share), wait));
       return vid;
     });
     held.set(id, { ids, timers });
@@ -203,7 +207,7 @@
   });
   let rows = { num: "chords", top: "piano", home: "piano", low: "off" };
   try { rows = { ...rows, ...JSON.parse(localStorage.getItem("synthlab.rows") || "{}") }; } catch {}
-  // (rows by sound, rowsounds.js: every row is a layer's own keyboard — none is piano.js's, none tiles onto another)
+  // (rows by sound, rowsounds.js: a row is its layer's alone, so none is piano.js's; they carry on from each other as ever)
   // (the snake or the halves, keyorder.js: the piano rows are one chromatic run too)
   const classic = () => rows.top === "piano" && rows.home === "piano" && !window.synthlab.rowsBy?.() && !window.synthlab.keyOrder?.on();
   // A strip is a run of keys side by side: a row whole ("home"), or while the
@@ -227,7 +231,8 @@
   const ROW_ORDER = ["low", "home", "top", "num"];
   // (in halves each half is an instrument of its own: `side`)
   const side = (s) => order()?.side(s) ?? "";
-  const peers = (r) => window.synthlab.rowsBy?.() ? [r] : strips().filter((x) => what(x) === what(r) && side(x) === side(r) && !ownedByPiano(x));
+  // (order "level", keyorder.js: every row its own run, from the same note)
+  const peers = (r) => order()?.level() ? [r] : strips().filter((x) => what(x) === what(r) && side(x) === side(r) && !ownedByPiano(x));
   const rank = (r) => peers(r).indexOf(r);
   const startOf = (r) => peers(r).slice(0, Math.max(0, rank(r))).reduce((n, x) => n + codesOf(x).wide, 0);
   // key `i` of row `r` -> its place in the run: the snake (keyorder.js) turns every other row back
@@ -250,10 +255,19 @@
   };
   // classic rows are piano.js's; a lone "piano" row is a chromatic run from C
   const ownedByPiano = (r) => rows[r] === "piano" && (r === "top" || r === "home") && classic();
+  // Four rows of notes in key are one run of 43 keys, six octaves: from A3 its
+  // top went past the last MIDI note, a row of squeaks. A run whose top is over
+  // TOP (C8, at the default octave) starts whole octaves lower instead.
+  const TOP = 108;
+  const dropOf = (s, pads) => {
+    const last = peers(s).at(-1) ?? s, top = padAt(pads, startOf(last) + codesOf(last).codes.length - 1);
+    const midi = top && Number(top.pad.dataset.midi ?? JSON.parse(top.pad.dataset.notes || "[]")[0]) + top.lift;
+    return midi > TOP ? 12 * Math.ceil((midi - TOP) / 12) : 0;
+  };
   // key `i` of strip `s` on a pad surface: its pad, and how far above its printed pitch
   const padOf = (s, i) => {
-    const hit = padAt(padsFor(what(s)), at(s, i));
-    return hit && { pad: hit.pad, lift: hit.lift + lifted(s) };
+    const pads = padsFor(what(s)), hit = padAt(pads, at(s, i));
+    return hit && { pad: hit.pad, lift: hit.lift + lifted(s) - dropOf(s, pads) };
   };
   function padsFor(rm) {
     const sel = SURFACES[rm];
@@ -308,7 +322,7 @@
         if (h && !h.textContent) h.textContent = caps[i];
         // a chord pad's letter sits on its root's key: with every row on chords the keys would be blank
         const m = rowMidi(r, i) ?? (hit?.pad.classList.contains("chord-pad") ? padNotes(hit.pad, hit.lift)[0] : null);
-        typed.get(byMidi.get(m))?.push(caps[i]); // a key may be several rows' (rows by sound: each runs from C)
+        typed.get(byMidi.get(m))?.push(caps[i]); // a key may be several rows' (order "level": each runs from the same note)
       }
     }
     for (const [k, cs] of typed) {

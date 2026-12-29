@@ -12,9 +12,10 @@
 //   slot Space plays or stops it at the next bar. Shift+Space (and the
 //   rail's stop) stops every loop, then the transport's stop-everything. A click selects a slot.
 // - What it hears: everything (the master: keys, drums, pads, a loop the
-//   player started) or, "Records: keys" (synthlab.looperSource), the key
-//   bus (keys.js keyTap, or the talkbox's voice) — never its own loops: they
-//   play in after the master (S.getOut: the volume, the limiter). Its own recorder (looprec-worklet.js) holds raw samples between
+//   player started) or, "Records: keys" (synthlab.looperSource), what is
+//   played by hand (audio.js getPlayed), either through the Perform FX as
+//   heard (pfx.js recTap) — never its own loops: they
+//   play in after the master (S.getMix, before the volume). Its own recorder (looprec-worklet.js) holds raw samples between
 //   two context frames, cut as heard (the output latency later); a take is
 //   whole bars, never past limits.MAX_LOOPER_SECONDS (data-max-seconds);
 //   the samples come over in chunks and the take is kept here. A stop just
@@ -44,7 +45,7 @@
 //   "Keep set → Song" posts it (POST /looper/song: sections, a lane a slot).
 //   Nothing is kept per page load: it starts clean, no slot and no set (each
 //   loop stays a take in the Loops list).
-// Budget: <= 950 code lines (250 -> 286: loop key per take + loop-to-sample;
+// Budget: <= 958 code lines (250 -> 286: loop key per take + loop-to-sample;
 // 286 -> 370: live beat pips, pad reset progress, beats/time left, queued states, fixed bar length;
 // 370 -> 440: 1-bar count-in, slot overdub, mini waveform preview;
 // 440 -> 820: the genre board — saved boards and scenes, browsing saved
@@ -53,7 +54,8 @@
 // board is threaded through the slots and the set: its own island needs an
 // interface between the two first).
 // 820 -> 950: takes of minutes, the ring and what was just played, half /
-// double / undo, mute, bring back, the panels; the arrays are looptake.js's.
+// double / undo, mute, bring back, the panels; the arrays are looptake.js's;
+// 950 -> 958: `put`, a loop cut from a live recording into the next slot.
 
 (() => {
   "use strict";
@@ -135,7 +137,7 @@
       s.gain.connect(filter).connect(pan).connect(gate);
       s.fxGraph = {filter, pan, gate, rate, panDepth, pulseDepth};
     }
-    s.fxGraph.gate.connect(S.getOut());
+    s.fxGraph.gate.connect(S.getMix());
     applyFx(s);
     return s.gain;
   }
@@ -402,7 +404,7 @@
   const RING = 120;
   let keptTo = -1; // the last note kept so far, on the context's clock
   let ring = null, ringNode = null, ringFrom = null, ringCtx = null;
-  const hears = () => (keysOnly() ? S.talkbox?.out?.() || S.keyTap() : S.getMaster());
+  const hears = () => S.recTap(keysOnly() ? S.getPlayed() : S.getMaster());
   async function listen() {
     const c = ctx();
     if (!c || !root()) return;
@@ -533,7 +535,7 @@
     if (!r || m.done == null) return;
     rec = null;
     const s = slots[r.i], len = Math.round(r.bars * r.bar * r.sr);
-    if (r.dub && s.clip) (s.history ??= []).push({clip:s.clip, notes:s.notes || [], bars:s.bars});
+    if (r.dub && s.clip) (s.history ??= []).push({clip:s.clip, notes:s.notes || [], notes2:s.notes2 || [], bars:s.bars});
     s.n += 1; s.id = s.n === 1 ? s.letter : `${s.letter}${s.n}`; s.peaks = null;
     if (r.dub && s.buf) {
       const d = s.buf.duration, off = Math.round((((r.at - (s.at || r.at)) % d + d) % d) * r.sr);
@@ -554,18 +556,22 @@
     paint(); keepTake(s, r, s.id);
   }
   async function keepTake(s, r, id) {
-    const beat = 60 / (S.tempo?.() || 120), notes = S.keyCapture?.notesIn?.(r.at, r.end, beat) || [];
-    if (r.dub) {
-      for (const n of notes) n[0] = (n[0] + (r.offsetSeconds || 0) / beat) % (s.bars * bb());
-      notes.push(...(s.notes || []));
+    const beat = 60 / (S.tempo?.() || 120);
+    // (two hands: the other's notes apart, a loop of its own — hands.js)
+    for (const [key, other] of [["notes", false], ["notes2", true]]) {
+      const notes = S.keyCapture?.notesIn?.(r.at, r.end, beat, other) || [];
+      if (r.dub) {
+        for (const n of notes) n[0] = (n[0] + (r.offsetSeconds || 0) / beat) % (s.bars * bb());
+        notes.push(...(s[key] || []));
+      }
+      s[key] = notes.sort((a,b) => a[0]-b[0]).slice(0,2400);
     }
-    s.notes = notes.sort((a,b) => a[0]-b[0]).slice(0,2400);
     await store(s, id, `Loop ${s.letter}: ${plural(r.bars, "bar")}, kept in the Loops list too.`);
   }
   // a slot's audio and notes as a take: what the Song, the boards and the Loops list read
   async function store(s, id, say) {
     const buf = s.buf, beat = 60 / (S.tempo?.() || 120), form = new FormData();
-    const fields = { name: `looper ${s.letter}`, bpm: String(r3(60 / beat)), bars: String(s.bars), notes: JSON.stringify(s.notes || []), beat: "", looper: "1" };
+    const fields = { name: `looper ${s.letter}`, bpm: String(r3(60 / beat)), bars: String(s.bars), notes: JSON.stringify(s.notes || []), notes2: JSON.stringify(s.notes2 || []), beat: "", looper: "1" };
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
     form.append("file", await S.loopTake.wav([buf.getChannelData(0), buf.getChannelData(1)], buf.sampleRate), "take.wav");
     const got = await S.send("/take/keys", form, { refused: `Slot ${s.letter} plays, but its take was refused: it cannot go to the Song.`, done: () => say });
@@ -593,13 +599,12 @@
     const bars = how === "half" ? s.bars / 2 : s.bars * 2, was = s.bars * bb();
     if (bars < 1 || bars % 1) return S.toast?.(`${plural(s.bars, "bar")} has no whole half.`);
     if (s.buf.duration * bars / s.bars > maxSec()) return S.toast?.(`A loop is at most ${clockOf(maxSec())}.`);
-    (s.history ??= []).push({ clip: s.clip, notes: s.notes || [], bars: s.bars });
+    (s.history ??= []).push({ clip: s.clip, notes: s.notes || [], notes2: s.notes2 || [], bars: s.bars });
     const [L, R] = S.loopTake[how]([s.buf.getChannelData(0), s.buf.getChannelData(s.buf.numberOfChannels - 1)]);
-    const notes = s.notes || [], keep = bars * bb();
+    const keep = bars * bb(), cut = (notes = []) => (how === "half" ? notes.filter((n) => n[0] < keep).map(([t, d, m, v]) => [t, Math.min(d, keep - t), m, v])
+      : [...notes, ...notes.map(([t, d, m, v]) => [t + was, d, m, v])].slice(0, 2400));
     s.n += 1; s.id = `${s.letter}${s.n}`;
-    Object.assign(s, { buf: bufOf(L, R, L.length, L.length, s.buf.sampleRate), bars, clip: "", peaks: null,
-      notes: how === "half" ? notes.filter((n) => n[0] < keep).map(([t, d, m, v]) => [t, Math.min(d, keep - t), m, v])
-        : [...notes, ...notes.map(([t, d, m, v]) => [t + was, d, m, v])].slice(0, 2400) });
+    Object.assign(s, { buf: bufOf(L, R, L.length, L.length, s.buf.sampleRate), bars, clip: "", peaks: null, notes: cut(s.notes), notes2: cut(s.notes2) });
     set.takes[s.id] = { clip: "", bars };
     again(s);
     await store(s, s.id, `Loop ${s.letter} is ${plural(bars, "bar")} now. ↶ Undo change takes it back.`);
@@ -628,7 +633,7 @@
   function clear(s) {
     if (filled(s) && s.clip) cleared = { i: slots.indexOf(s), clip: s.clip, bars: s.bars, label: s.label, level: s.level, fx: s.fx, notes: s.notes, originalNotes: s.originalNotes, history: s.history, peaks: s.peaks };
     resetSlotFx(s);
-    s.originalNotes = null; s.notes = []; s.history = []; s.label = "";
+    s.originalNotes = null; s.notes = s.notes2 = []; s.history = []; s.label = "";
     if (rec?.i === LET.indexOf(s.letter)) cancel();
     if (s.on && runs()) log("stop", s, ctx().currentTime);
     stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, id: "", at: 0, stopAt: 0 }); // (its loop stays in set.takes)
@@ -645,7 +650,7 @@
     soloSlot = null;
     for (const slot of slots) slot.fx = {...defaultFx};
     if (rec) cancel();
-    for (const s of slots) { s.originalNotes = null; s.notes = []; s.history = []; s.label = ""; stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, level: 1, id: "", n: 0, at: 0, stopAt: 0 }); s.gain && (s.gain.gain.value = 1); }
+    for (const s of slots) { s.originalNotes = null; s.notes = s.notes2 = []; s.history = []; s.label = ""; stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, level: 1, id: "", n: 0, at: 0, stopAt: 0 }); s.gain && (s.gain.gain.value = 1); }
     set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: barLen(), bpm: S.tempo?.() || 120 }; sel = 0; own = null;
     paint();
   }
@@ -722,7 +727,7 @@
     s.n++;
     s.id = s.n === 1 ? s.letter : s.letter + s.n;
     Object.assign(s, {clip:data.clip, bars:data.bars, label:data.label, level:data.level,
-      fx:{...defaultFx,...data.fx}, originalNotes:data.originalNotes || null, notes:data.notes || [], peaks:data.peaks, history:[...(data.history || [])], buf:null});
+      fx:{...defaultFx,...data.fx}, originalNotes:data.originalNotes || null, notes:data.notes || [], notes2:data.notes2 || [], peaks:data.peaks, history:[...(data.history || [])], buf:null});
     if (s.gain) s.gain.gain.value = s.level;
     set.takes[s.id] = {clip:s.clip, bars:s.bars};
   }
@@ -1055,6 +1060,15 @@
   });
   document.addEventListener("htmx:after:settle", paint);
   setInterval(poll, 100);
-  S.looper = { slots: () => slots, set: () => set, space, idle, paint }; // letters.js, transport.js; tests and the console
+  // a loop made elsewhere (livecut.js's → Looper): the next empty slot, playing from the next bar line
+  async function put(clip, bars) {
+    const i = slots.findIndex((x) => !filled(x));
+    if (!clip || i < 0) return S.toast?.("Every looper slot is full: the loop is in the Loops list.");
+    S.ensureCtx?.(); ctx().resume?.();
+    assignClip(slots[i], { clip, bars, level: 1 }); last = i; advance(i);
+    if (await load(slots[i])) await toggle(i);
+    S.toast?.(`In looper slot ${slots[i].letter}, playing.`);
+  }
+  S.looper = { put, slots: () => slots, set: () => set, space, idle, paint }; // letters.js, transport.js; tests and the console
   S.looperClock = () => own; // click.js: the metronome ticks the looper's own clock while it runs
 })();

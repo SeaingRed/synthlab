@@ -126,6 +126,8 @@ class History:
     song: dict
     song_edit_track: str | None
     loop_edit: dict[int, dict]
+    hand_on: bool
+    hand_live: int
     data_dir: Path
     grid_span: int
     grid_oct: int
@@ -216,6 +218,7 @@ class History:
         also_fx: tuple[str, list] | None = None,
         *,
         key: str | None = None,
+        joins: bool = False,
     ) -> None:
         """`before` (a `patch_snapshot`) as ONE undo step of its own — never
         coalesced into a drag a moment earlier — when the patch has moved
@@ -226,11 +229,13 @@ class History:
         step gives that rack back too (`_FX_ALSO`), kept when either the
         patch or the chain moved. `key` (a sound macro's drag, which moves
         a patch and its rack together): posts with the same key inside
-        `UNDO_COALESCE_S` of the last join its step."""
+        `UNDO_COALESCE_S` of the last join its step; `joins` (a later post
+        of the same drag) does however long the drag takes."""
         if key is not None:
             last = self._history[-1] if self._history else {}
             now = monotonic()
-            if last.get(_KEY) == key and now - self._history_at < self.UNDO_COALESCE_S:
+            recent = joins or now - self._history_at < self.UNDO_COALESCE_S
+            if last.get(_KEY) == key and recent:
                 self._history_at = now
                 return
         patch_still = _patch_to_json(self.patch) == {
@@ -294,7 +299,9 @@ class History:
         a = self.arrangement
         snap = {k: copy.deepcopy(getattr(a, k)) for k in self.PATTERN_FIELDS}
         # (and with the beat variation the drum grid held: `variation_undone`)
-        return {"layer": self.active_layer, "arr": snap, "var": self.beat_var}
+        out = {"layer": self.active_layer, "arr": snap, "var": self.beat_var}
+        # (and with the hand whose lanes these are: absent for the loop's own)
+        return out | ({"hand": self.hand_live} if self.hand_live else {})
 
     def push_pattern_undo(self, before: dict | None = None) -> None:
         """`before` (a `pattern_snapshot`, default: now) as one pattern undo
@@ -310,6 +317,11 @@ class History:
         could not (nothing to undo; the step belongs to another layer —
         its cells are that slot's, and the slot on screen is not it)."""
         while self._pattern_undo:
+            if self._pattern_undo[-1].get("hand", 0) != self.hand_live:
+                if self.hand_on:
+                    return "That edit was on the other hand: edit that hand to undo it."
+                self._pattern_undo.pop()  # (one sound again: nowhere to show it)
+                continue
             step = self._pattern_undo.pop()
             for lane, e in list(self.loop_edit.items()):
                 if step is e["mark"]:
@@ -322,11 +334,13 @@ class History:
                 # launcher as it was (what plays is not touched)
                 self.perform_slots = step["slots"]
                 return None
+            self.put_hand_notes(step.get("hand_notes"))  # (it replaced both hands')
             whole = step.get("whole")  # a section opened, a lane's sound
             kit = step.get("kit")  # a kit applied (`apply_kit`)
             same_kit = kit is None or kit == self.kit_snapshot()
             if (
                 whole is None
+                and "hand_notes" not in step
                 and same_kit
                 and step["arr"] == self.pattern_snapshot()["arr"]
             ):
@@ -337,6 +351,7 @@ class History:
                 # it holds (a lane head's new lane moved the edit away)
                 if step["layer"] != self.active_layer:
                     self.select_layer(step["layer"])
+                self.put_hand_whole(step.get("hand_whole"))  # (a launch: both hands')
                 self.restore_whole_loop(whole)
                 return None
             if step["layer"] != self.active_layer:
@@ -454,6 +469,7 @@ class History:
         launcher's row it plays from; `bars`: its own length."""
         lane = self.active_layer if lane is None else lane
         e = {"name": name, "layer": lane, "row": row, "bars": bars}
+        e["hand"] = self.hand_live  # whose launcher `row` is in
         e["mark"] = self._pattern_undo[-1] if self._pattern_undo else None
         e["base"] = self._edit_state(e)
         self.loop_edit[lane] = e
@@ -463,8 +479,9 @@ class History:
         return self.loop_edit.get(self.active_layer if lane is None else lane)
 
     def loop_open(self, name: str) -> bool:
-        """Is the saved loop `name` open on any lane?"""
-        return any(e["name"] == name for e in self.loop_edit.values())
+        """Is the saved loop `name` open on any lane (of either hand)?"""
+        edits = (*self.loop_edit.values(), *self.aside_edits().values())
+        return any(e["name"] == name for e in edits)
 
     def end_loop_edit(self, lane: int | None = None) -> str | None:
         """Stop editing the saved loop open on `lane` (default: the edited
@@ -475,12 +492,15 @@ class History:
     def end_loop_edits(self, name: str | None = None) -> list[str]:
         """Stop editing every open loop (`name`: that loop, wherever it is
         open); the names that were open."""
-        gone = [k for k, e in self.loop_edit.items() if name in (None, e["name"])]
-        return [self.loop_edit.pop(k)["name"] for k in gone]
+        out = []
+        for edits in (self.loop_edit, self.aside_edits()):
+            gone = [k for k, e in edits.items() if name in (None, e["name"])]
+            out += [edits.pop(k)["name"] for k in gone]
+        return out
 
     def rename_loop_edits(self, old: str, new: str) -> None:
         """A loop renamed in the store: wherever it is open, by its new name."""
-        for e in self.loop_edit.values():
+        for e in (*self.loop_edit.values(), *self.aside_edits().values()):
             if e["name"] == old:
                 e["name"] = new
 

@@ -379,7 +379,7 @@ def test_the_status_strip_follows_the_session_on_every_page(studio):
     bpm = studio.server.state.arrangement.bpm
     assert page.inner_text("#status-bar .st-tempo").replace("\n", " ") == f"{bpm:g} bpm"
     studio.nav("editor")
-    page.fill('#sound-bar input[name="bpm"]', "98")
+    page.fill("#kbd-bpm", "98")
     page.keyboard.press("Tab")
     page.wait_for_function(
         "() => document.querySelector('#status-bar .st-tempo b').textContent === '98'"
@@ -601,13 +601,15 @@ def test_the_dense_page_never_scrolls_sideways(studio, view):
         " - document.documentElement.clientWidth"
     )
     assert wide <= 0, f"{view} is {wide}px wider than the window"
-    # the visualisers share the width half and half; the status strip is a
-    # thin row under them, across the dock
+    # the visualisers share the free end of the keyboard's head half and
+    # half; the status strip is the top dock's one thin row
     scope = page.locator("#scope").bounding_box()
     spectrum = page.locator("#spectrum").bounding_box()
     strip = page.locator(".statusbar").bounding_box()
     assert abs(scope["width"] - spectrum["width"]) <= 1
-    assert strip["y"] >= scope["y"] + scope["height"] and strip["height"] <= 24
+    head = page.locator(".kbd-head").bounding_box()
+    assert head["y"] <= scope["y"] + 1 and strip["height"] <= 24
+    assert scope["x"] + scope["width"] <= spectrum["x"] + 1
     dock = page.locator(".topdock").bounding_box()
     top_h = page.evaluate(
         "() => parseFloat(getComputedStyle(document.documentElement)"

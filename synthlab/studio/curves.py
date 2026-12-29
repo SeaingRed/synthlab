@@ -104,6 +104,8 @@ FX_LANES: dict[str, tuple[str, ...]] = {
     "utility": ("gain", "width"),
     # the convolution's blend (the unit's own: no IR is its input at any mix)
     "convolve": ("mix",),
+    # the guitar amp's gain, in dB per sample
+    "amp": ("gain",),
 }
 # A lane stores 0..1 of its range, so a slider widened later would rescale
 # every lane drawn on it: such a lane keeps the range it was drawn in. The

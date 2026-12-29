@@ -141,6 +141,9 @@ reproducing the render pipeline by hand must call `RenderInputs.key()`).
 
 ### The loop key: `RENDER_REV`, and the drum lane only when it is read
 
+A second hand's layers (`synths.md`, "Two hands") enter the loop's inputs as
+more layers, only where they have notes: every other session keeps its keys.
+
 **`render.RENDER_REV` is the one engine salt.** `/preview/{key}.wav` is
 served `immutable` for a year, so a key must never come to mean different
 audio. `RenderInputs.key()` carries `RENDER_REV`; a section key holds its

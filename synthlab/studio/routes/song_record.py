@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 
 from ... import transitions
 from ...audio import read_pcm16
-from .. import limits, record, schema, takeclean, takecoach
+from .. import clips, limits, record, schema, takeclean, takecoach
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..clips import clip_dir, clip_safe, delete_clip, rename_clip, save_clip
@@ -33,6 +33,7 @@ from ..routing import (
     render_outside_lock,
     studio_router,
 )
+from ..words import plural
 from .song import _commit, _int, _pattern, _section, _track
 
 router = studio_router()
@@ -510,11 +511,16 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
       clamped into the section. The destination follows `place_take`'s
       rules (an audio track, MAX_LANE_CLIPS a section).
     - `op=remove`: the take leaves the song; its clip stays in the store.
+    - `op=turns`: it plays `turns` times over, end to end (its right edge
+      dragged). A take that was no loop goes round in its clip's bars.
+    - `op=fit`: `on=1` stretches it to the song's tempo from the one its
+      clip was made at (refused when the clip does not say); else it plays
+      at its own speed.
 
     One undo step each ("move take" / "remove take"). A take that is no
     longer there, or a refused destination, is a 422 toast."""
     op = form.get("op", "")
-    if op not in ("move", "remove"):
+    if op not in ("move", "remove", "turns", "fit"):
         return Response(status_code=422)
     sid, tid, clip = (form.get(k, "") for k in ("section_id", "track_id", "clip"))
     said: dict = {}
@@ -524,6 +530,11 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
         if op == "remove":
             sm.remove_take(song, sid, tid, clip, at)
             said["text"] = f"Removed {clip} from {_section(song, sid)['name']}."
+            return
+        if op in ("turns", "fit"):
+            sec = _section(song, sid)
+            take = sec["audio"][sm._take_at(sec, tid, clip, at)]
+            said["text"] = (_turned if op == "turns" else _fit)(svc, song, take, form)
             return
         to = _section(song, form.get("to_section") or sid)
         bar = at
@@ -538,6 +549,29 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
         return {"studio-toast": {"message": said["text"]}}
 
     return _commit(svc, change, label=f"{op} take", then=then)
+
+
+def _turned(svc, song: dict, take: dict, form: dict) -> str:
+    n = min(limits.MAX_SECTION_BARS, max(1, _int(form, "turns", "Repeats")))
+    if not take.get("turn"):
+        secs = clips.seconds(svc.state.data_dir, take["clip"])
+        own = sm.take_len(take, secs * song["bpm"] / 240.0, song["bpm"])
+        take["turn"] = min(limits.MAX_SECTION_BARS, max(1, math.ceil(own - 0.2)))
+    take["turns"] = n
+    return f"{take['clip']} plays {plural(n, 'time')}."
+
+
+def _fit(svc, song: dict, take: dict, form: dict) -> str:
+    if form.get("on") != "1":
+        take.pop("fit", None)
+        return f"{take['clip']} plays at its own speed."
+    meta = clips.read_meta(svc.state.data_dir, take["clip"]) or {}
+    lo, hi = limits.BPM_RANGE
+    bpm = meta.get("bpm")
+    if not clips.meta_number(bpm) or not lo <= bpm <= hi:
+        raise sm.SongError(f"{take['clip']} does not say what tempo it was made at.")
+    take["fit"] = float(bpm)
+    return f"{take['clip']} follows the song's tempo (it was made at {bpm:g} bpm)."
 
 
 @router.get("/song/calibration.json")

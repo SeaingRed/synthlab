@@ -34,7 +34,8 @@
                 "osc1_warp2_amt", "osc2_warp2_amt", "osc3_warp2_amt",
                 "filter2_cutoff", "filter2_resonance", "filter2_key_track", "filter2_env",
                 "mod_wheel", "aftertouch", "lfo2_rate", "lfo2_phase", "lfo3_rate", "lfo3_phase",
-                "lfo4_rate", "lfo4_phase", "lfo5_rate", "lfo5_phase", "lfo6_rate", "lfo6_phase"] %}
+                "lfo4_rate", "lfo4_phase", "lfo5_rate", "lfo5_phase", "lfo6_rate", "lfo6_phase",
+                "vel_tone", "vel_attack", "strike_var", "rel_noise", "rel_noise_tone", "pedal_res"] %}
 {#- route amounts 5-12, envelopes 3 and 4 — knobs too -#}
 {% set dial_runs = spec.name[:3] == "mod" and (spec.name.endswith("_amt") or spec.name.endswith("_curve")) and spec.name != "mod_wheel"
                    or spec.name[:5] in ("env3_", "env4_") %}
@@ -60,7 +61,8 @@
      {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
   {# pills render a radiogroup, not a single control: a for= here would
      dangle (invalid) and leave the group with no accessible name #}
-  <label {% if spec.kind == "pills" %}id="lbl-{{ spec.name }}"{% else %}for="p-{{ spec.name }}"{% endif %}{% if fm4_knob %} class="visually-hidden"{% endif %}>{{ spec.label }}</label>
+  {% if spec.kind == "pills" %}<span class="param-name{{ ' visually-hidden' if fm4_knob }}" id="lbl-{{ spec.name }}">{{ spec.label }}</span>{# (a group's name: a label would have no field) #}
+  {%- else %}<label for="p-{{ spec.name }}"{% if fm4_knob %} class="visually-hidden"{% endif %}>{{ spec.label }}</label>{% endif %}
   {% if spec.kind == "select" %}
   <select id="p-{{ spec.name }}" name="{{ spec.name }}">
     {% for value, label in spec.options %}

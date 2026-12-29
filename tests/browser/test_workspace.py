@@ -423,14 +423,16 @@ _FILLED = """(sel) => { const m = document.querySelector(sel);
 def _foot_of_fx(page):
     """A point in the empty room under the FX racks. Master FX, the
     column's last module, keeps its own height (no stretched last
-    module); its wrapper (#fx-rack) runs as tall as the
-    panels, and the room under the module is the column's foot."""
+    module); its wrapper (#fx-rack) runs down to the
+    keyboard beside the Bass check, and the room under the module is the
+    column's foot."""
     master = _mod(page, "fx.master").bounding_box()
     rack = page.locator("#fx-rack").bounding_box()
     bottom = master["y"] + master["height"]
     assert page.evaluate(_FILLED, '[data-module="fx.master"]') <= bottom + 1
-    assert rack["y"] + rack["height"] - bottom > 200
-    return master["x"] + master["width"] / 2, bottom + 120
+    room = rack["y"] + rack["height"] - bottom
+    assert room > 48  # (workspace.js ROOM: the least foot taken as a drop zone)
+    return master["x"] + master["width"] / 2, bottom + room / 2
 
 
 def _cols(page, dock: str = "synths") -> list[list[list[str]]]:
@@ -545,16 +547,16 @@ def test_a_module_drops_into_the_room_under_a_column(studio):
     )
     assert abs(strip["x"] - fx["x"]) < 2 and strip["y"] >= fx["y"] + fx["height"] - 1
     # laid out, a column's last module keeps its own height too (no
-    # stretched last module): the room under Perform FX, to the foot of
+    # stretched last module): the room under the sub spectrum, to the foot of
     # its column (the panels beside it are taller), is that column's foot
     page.evaluate("() => scrollTo(0, 0)")
-    sub = _mod(page, "synths.pfx").bounding_box()
+    sub = _mod(page, "synths.sub").bounding_box()
     bottom = sub["y"] + sub["height"]
     col = page.evaluate(
-        "() => document.querySelector('[data-module=\"synths.pfx\"]')"
+        "() => document.querySelector('[data-module=\"synths.sub\"]')"
         ".closest('ws-split[data-d=col]').getBoundingClientRect().bottom"
     )
-    assert page.evaluate(_FILLED, '[data-module="synths.pfx"]') <= bottom + 1
+    assert page.evaluate(_FILLED, '[data-module="synths.sub"]') <= bottom + 1
     assert col - bottom > 100
     under = (sub["x"] + sub["width"] / 2, bottom + 50)
     # (the chain, in view: the strip now stands at the page's foot)
@@ -565,13 +567,13 @@ def test_a_module_drops_into_the_room_under_a_column(studio):
     page.wait_for_timeout(150)
     strip, sub = (
         _mod(page, "synths.looper").bounding_box(),
-        _mod(page, "synths.pfx").bounding_box(),
+        _mod(page, "synths.sub").bounding_box(),
     )
     assert abs(strip["x"] - sub["x"]) < 2
     assert strip["y"] >= sub["y"] + sub["height"] - 1
-    assert ["synths.xy"] in next(c for c in _cols(page) if ["synths.pfx"] in c)
+    assert ["synths.xy"] in next(c for c in _cols(page) if ["synths.sub"] in c)
     assert _cols(page) and any(
-        c[-2:] == [["synths.pfx"], ["synths.looper"]] for c in _cols(page)
+        c[-2:] == [["synths.sub"], ["synths.looper"]] for c in _cols(page)
     )
     # a panel at the foot of a shorter column of panels (Vowel's, under
     # Filter): Vowel keeps its own height, the room under it (to the foot
@@ -878,7 +880,6 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
     page.set_viewport_size({"width": 2250, "height": 1000})
     studio.settle()
     page.evaluate("() => document.getElementById('fx-rack').scrollIntoView()")
-    page.mouse.wheel(0, -200)
     page.wait_for_timeout(200)
     fx_leg = page.locator("#fx-scope-master > legend").bounding_box()
     lfx = _mod(page, "fx.layer").bounding_box()

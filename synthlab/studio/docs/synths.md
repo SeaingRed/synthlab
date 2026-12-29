@@ -30,7 +30,8 @@ as one `.route` line each; the FM4 operator panel, wavetable
 picker and sync block are drawn rows of the same fields:
 `sounds-and-breeding.md`, "Oscillator panels"), FX, a folded "Perform controls" (macros + XY),
 Bass check, and last the sticky `.keys-dock` (piano, Monitor — `space`
-and `volume`, which are **not** part of the patch and say so — and the
+and `volume`, **not** part of the patch; Room is saved beside it with the
+other keys settings: `keys-and-midi.md`, "The keyboard dock" — and the
 chord bar with its Play tools drawer). `#sound-id`, `#signal-chain` and
 the three panel drawings are regions (`views-and-regions.md`): an edit that moves them
 brings them back OOB, rendered from lean contexts (`sound_context()`,
@@ -102,20 +103,15 @@ layer strip; style.css 7a2) is three parts, each wrapping **whole**:
 - **Identity**: ▶ · the name (`--fs-l`) over one line of facts — "Layer 1
   of 4 ▶ the phrase · hold · 1 bar" (`.sb-title`: `#sound-id` drawn as
   contents, so its `.sid-meta` and ▶'s `.play-cue` share the line) · the
-  actions in four `.sb-group`s — edit (Undo) · compare (A/B, ⇄, Morph) ·
-  take it further (Bounce, Resample loop, Resample ↻, → Song) · the outcome (✦ Agent,
-  Save sound…) — in two `.sb-half`s: one line, right-aligned, or, when the
-  line is short, the halves one over the other beside the name, never
-  three and one. The empty morph slot is drawn unlit ("Morph" over an
-  empty groove) — the place reads as the control to come, not a hole.
-- **The rail**: Phrase · Beat · Key, each a `.tcluster` cell (its label one
-  width, `4.5em`, so the controls of a line's first cell stand in line),
-  the read-outs a **meter window** at its end (`#analysis`: a well, each a
-  value over its unit — no markup change, `analysis.html` is Bass's too).
-  The form and `.sb-listen` are `display: contents`, so the cells and the
-  read-outs (outside the OOB-swapped form) are one flow: the read-outs
-  close the rail's last line (`margin-left: auto`). Beat's cue is cut at
-  18ch (the select names the beat; ▶ beat's title is the whole cue).
+  sound's waveform (soundwave.js) · A, the crossfader, B ("A/B compare") ·
+  Undo · ⚄ Evolve ▾ ("The Evolve pad"; ▾ holds Mutate) · Send ▾ (every way
+  out of the page: Bounce, Resample, → Song…) · Save sound….
+- **The rail**: the hands ("Two hands") · Phrase · Beat, the read-outs a
+  **meter window** at its end (`#analysis`: a well, each a value over its
+  unit). The key and tuning are not here: they are the keyboard dock's
+  (`fragments/kbd_key.html`, region `kbd-key`), beside the keys they
+  change. The form and `.sb-listen` are `display: contents`, so the cells
+  and the read-outs (outside the OOB-swapped form) are one flow.
 - **The layers**: under the sound, or **beside it from a 1500 px strip**
   (a container query on `.sound-strip`, `strip`: the sound list open or
   folded decides it as much as the window — a window media query at
@@ -345,7 +341,8 @@ wider margins:
   routes, the Mixer with nothing mixed in. It is drawn as its heading (▸;
   a button: click, Enter, Space) and its rows are `[data-rested]`. One
   opened, or one whose control was moved, stays open for the page's
-  life: nothing folds under the hand. No state — the patch says what
+  life: nothing folds under the hand. In a big window a column's spare
+  height opens them (`frontend.md`, "One screen"). No state — the patch says what
   rests; the controls stay in the DOM (the deck, MIDI learn and the form
   post them as before).
 - **No per-layer meter**: the loop is one mixed buffer and the live
@@ -409,7 +406,79 @@ Only that slot is lit (`aria-pressed`); holding a sound is the ● dot,
 never the lit look — lighting every filled slot made A and B both look
 on. A filled slot: the edits go into the live one, then it plays. An
 empty slot branches (stores the sound as it is; the live slot keeps its
-own). ⇄ and the morph go to the other slot; any load clears `ab_live`.
+own). ⇄ goes to the other slot; any load clears `ab_live`.
+
+**The crossfader** (`POST /fragment/ab/fade`, crossfade.js,
+`params.crossfade`): with both slots filled, the live sound is the one at
+`ab_x` between them (`ab_live` "mix"). At an end it is that slot, every
+field; between, numbers glide (log ones geometrically) and shapes, filter
+types and the sample are the nearer end's. Held notes follow the drag
+(`piano.mod`); the server is asked as it crosses the middle (`hold`) and
+when it is let go. An edit is never dropped: made in a slot it is saved
+into it first; made between, the fade runs on from it. A drag is one undo
+step however slow (`ab_held`, `push_undo_step(joins=)`).
+
+## The Evolve pad
+
+**⚄ Evolve** opens `#evolve-pad` (`fragments/evolve_pad.html`,
+evolvepad.js, `POST /fragment/evolve/{open,new,corner,move}`): the live
+sound in the centre, another in each corner — a mutation at the breed
+wildness, keeping locked panels, or slot A, slot B, the other hand's
+sound. The puck's place is the sound: `params.pad_weights` and
+`params.blend`, which evolvepad.js repeats line for line
+(`tests/studio/test_evolve_pad.py`) to move the held notes during a drag;
+shapes and filter types are the heaviest sound's. A drag is one undo step
+(`more` marks its later posts). An edit, a load or an undo makes the sound
+there the new centre and keeps the corners; a sound of another name draws
+new ones. `state.evolve` is runtime only.
+
+## Two hands
+
+**Two hands** (`state/hands.py`, hands.js, `fragments/hands.html`,
+`POST /fragment/hands`, `tests/studio/test_hands.py`,
+`tests/browser/test_hands.py`): two whole sounds under one keyboard, each
+with its own four layers, FX, master chain, macros and variants. Hand 0 is
+**the loop's sound**; hand 1 sounds beside it in the loop, in songs and in
+exports, on its own notes. The lit one is what Synths edits: the two trade places in the live
+stack (`edit_hand`), so every panel, load and drag works on either with
+nothing knowing about hands. The first press copies the sound, without its
+notes; ✕ goes back to one and keeps the second.
+
+- **Everywhere but Synths and Loops the loop's stack is home**:
+  `routing._hand_before` brings it back on another view, and lends it for one request to a path
+  that works on the loop itself (`_LOOPS_OWN`). A save writes it home too
+  (`state.md`, "The second hand").
+- **Which key is whose** (hands.js `other`, asked once a note): a typed key
+  by its half of the keyboard, an on-screen or MIDI key by the split point
+  (the typing rows' panel, C4 at first). ⇄ trades the halves, with what
+  each plays and its octave. A half on the drums, chords or any other
+  surface plays that (`keys-and-midi.md`, "Order and halves").
+- **Both hands are live** (`live-voice.md`, "The other hand's lanes"): a
+  sound with a live version plays it on either hand, and a note held
+  through a switch goes on. The pitch wheel, mod wheel and aftertouch
+  reach both; the pedal's resonance follows the edited hand alone.
+- **In the loop** (`service/loop.py` `_both_hands`): the other hand's
+  layers with notes of their own render beside the edited ones, each with
+  its layer's FX and its own master chain; a solo counts across both hands.
+  The loop's master chain works on the whole mix, the second hand and the
+  drums in it. **A session whose second hand has no notes renders under the
+  keys it always had.** The Loops page shows the two hands in its head:
+  the lit one is whose notes, lanes and launcher the page shows; the beat is
+  shared.
+- **In a song**, → Song puts both hands' lanes in the section, a track each
+  (`state/song.py` `_loop_lanes`), and "Open in Perform" gives each its own
+  back.
+- **A take with both hands is two loops** (keyrec.js `oneHand`: `notes` and
+  `notes2`; `loops.pair_up`), one a hand, over one recording: Edit opens
+  both, → Song puts both in one section. When one hand alone played it is
+  one loop, of that hand's sound.
+- **Undo is one ring** for both hands' notes, each step tagged with its
+  hand; the other hand's step is refused in words until you switch to it.
+- **A scene launches both** (`state/slots.py` `scene_hands`): the edited
+  hand's cells of the row, the other's and the beat, on one grid, one undo
+  step; the scene's button says what the other hand holds (◧ / ◨ and how
+  many loops). An idea keeps both (`loop-and-perform.md`, "Ideas").
+- Rows → sounds waits while two hands are on.
 
 ## vs beat
 
@@ -498,7 +567,8 @@ targets `paramui.MACRO_PARAMS`: the continuous params less the
 performance controls (`PERFORMANCE_PARAMS`, i.e. `pitch_bend` — the set
 the XY pad refuses to write, `routes/macros.PERFORMANCE_AXES`). The menu
 does not offer one, an assignment and the agent's `set_macro` drop it,
-`apply_macro` skips it and the schema drops a saved one on load.
+`apply_macro` skips it and the schema drops a saved one on load. The
+four stand in one row where they fit, each knob beside its name.
 `bend_range` is the sound's own setting and stays a target.
 
 ## The looper
@@ -537,10 +607,10 @@ tempo, bar 1 where its first take or play starts, which the metronome
   before transport.js so its window listener runs first.
 - **What it hears**: "All sound" (the default;
   `synthlab.looperSource`) is the master — the keys, the drums, the pads,
-  a loop the player started — and "Keys only" the key bus (keys.js
-  `keyTap`, or the talkbox's voice while it speaks for the keys), as ⏺ Rec
-  does. Never the loops themselves: they play in after the master
-  (`S.getOut()`, audio.js: master -> the volume -> the limiter), so no
+  a loop the player started — and "Keys only" what is played
+  (audio.js `getPlayed`), as ⏺ Rec does; both through the Perform FX held.
+  Never the loops themselves: they play in after the master
+  (`S.getMix()`, audio.js: master -> mix -> the volume -> the limiter), so no
   loop records itself; the metronome goes to the destination, never
   recorded. The master is at unity now — the volume is `out`, after it —
   so a take "with the beat" (keyrec.js) is no longer scaled by the
@@ -610,9 +680,11 @@ MIDI control of the pads.
 `tests/studio/test_perform_fx_strip.py`): six hold pads on **the whole
 output, after the volume**. audio.js's `insertFx(a, b)` puts the strip
 between `out` and the limiter, so the looper's loops (which come in at
-`out`) bend with everything else. **Nothing it does is recorded**: the
-looper and every take hear `master`, before it. It is not in an export
-either, because it is a performance, as Perform's loop FX are
+`out`) bend with everything else. **A take and a
+looper loop hold it, as heard**: `S.recTap(src)` gives a recorder its bus
+through a second set of the same effects, moved with the first (the strip
+itself is after the volume, and the volume is never recorded). It is not in
+an export, because it is a performance, as Perform's loop FX are
 (`loop-and-perform.md`, "Performance FX").
 
 - **LP / HP sweep**: a resonant filter (Q 6) swept over a bar (18 kHz →

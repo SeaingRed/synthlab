@@ -32,7 +32,7 @@ from ..effects import to_stereo
 from ..params import ENV_SYNC_TIMES, MOD_SLOTS
 from ..sequencer import Song, is_live, live, yield_to_live
 from ..synth import Patch, Synth
-from . import notefeel
+from . import guitar, notefeel
 from .arrange import (
     NoteMemo,
     bar_beats,
@@ -472,6 +472,8 @@ KEY_ADDED_FIELDS = {
     "piano_release": 0.0,
     "piano_resonance": 0.0,
     "piano_pedal": 0.0,
+    # no palm mute from the touch: every older key stands
+    "vel_mute": 0.0,
 }
 
 
@@ -845,6 +847,12 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 **_arp_keyed(arr.arp_mode, arr.arp_pattern, arr),
                 # absent at 0: every stem key from before the strum holds
                 **({"strum": arr.strum} if strum_beats(arr) else {}),
+                # the guitar hand, and the speed the strum gives its strokes
+                **(
+                    {"guitar": hand, "strum": arr.strum}
+                    if (hand := guitar.of(arr))
+                    else {}
+                ),
                 # timing inside a step: absent when unset (or under an arp)
                 **({"note_nudge": nudge} if (nudge := nudge_of(arr)) else {}),
                 # each note's own feel: absent when unset (or under an arp)

@@ -25,6 +25,7 @@ from ...wavetables import live_url as wt_live_url
 from .. import fxlive, voicetables, worklet
 from ..fxlive import live_stack
 from ..holdloop import bake_loop, loop_points
+from ..limits import LAYER_SLOTS
 from ..render import (
     RenderResult,
     _one_at_a_time,
@@ -208,7 +209,17 @@ def note(
         return Response(status_code=404)
     s: StudioState = svc.state
     lanes = fxlive.key_lanes(s, view or "editor")
-    if layer:
+    if layer > LAYER_SLOTS:  # the second hand's (`fxlive.hand_voices`)
+        found = next((v for v in fxlive.hand_voices(s) if v[0][0] == layer - 1), None)
+        if found is None:
+            return Response(status_code=404)
+        hand, chain = found
+        hand_arr = fxlive.lane_arr(s.arrangement)
+        pk = fxlive.lane_key(hand, chain, hand_arr)
+
+        def make() -> RenderResult:
+            return render_lane(hand, chain, hand_arr, pitch, bool(hold), pk)
+    elif layer:
         mine = [ln for ln in lanes if ln.slot == layer - 1]
         if mine and all(ln.edited for ln in mine):
             return Response(status_code=204)
@@ -360,6 +371,13 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
             "drums" in svc.view_parts(view),
             all_live=live == "all",  # the A/B dev flag: every lane in the worklet
         ),
+        # the slots holding a sound, muted or not: a typing row set to an
+        # empty one plays the edited layer (rowsounds.js)
+        "sounds": [
+            i + 1
+            for i, lay in enumerate(s.layers)
+            if i == s.active_layer or lay.get("patch")
+        ],
         "view": keys_view,
     }
     tuning = getattr(s.arrangement, "tuning", "12-TET")

@@ -401,6 +401,7 @@ def _fx_baselined(*kinds: str):
 
 def _slot_a(client) -> None:
     _st(client).slot_a = Patch(name="bright", cutoff=6000.0, attack=0.4)
+    _st(client).slot_b = Patch(name="dark", cutoff=600.0, attack=0.01)
 
 
 def _preset(client) -> None:
@@ -458,6 +459,15 @@ def _arp_slot_filled(client) -> None:
     client.post(
         "/fragment/arp/pattern", data={"action": "clear"}, headers=_hx("editor")
     )
+
+
+def _evolve_corners(c) -> None:
+    """The pad's corners by hand: mutations are drawn, and now and then move
+    the filter too little to redraw."""
+    c.post("/fragment/evolve/open")
+    s = c.app.state.studio
+    far = replace(s.patch, cutoff=6000.0, resonance=0.7, attack=0.4, filter_decay=1.0)
+    s.evolve["corners"] = [far] * 4
 
 
 def _edited(client) -> None:
@@ -756,6 +766,20 @@ def _free_take(client) -> None:
     client.post("/take/keys/free", data=data, files=files, headers=_hx("perform"))
 
 
+def _live_take(client) -> None:
+    """A live recording, live-t (no loop yet)."""
+    files = {"file": ("take.wav", _wav(), "audio/wav")}
+    client.post(
+        "/take/live",
+        data={"name": "live-t", "bpm": "124", "notes": "[[0, 0.5, 57, 0.8]]"},
+        files=files,
+        headers=_hx("perform"),
+    )
+
+
+_CUT = {"take": "live-t", "a": "0", "b": "1.5", "bars": "1", "seam": "0.01"}
+
+
 def _layer2(client) -> None:
     client.post("/fragment/layer/select", data={"index": "1"}, headers=_hx("editor"))
     client.post("/fragment/layer/select", data={"index": "0"}, headers=_hx("editor"))
@@ -905,7 +929,16 @@ CASES: list[Case] = [
         _arp_slot_filled,
     ),
     C("/fragment/chords/code", "editor", {"code": "Am F"}),
-    C("/fragment/morph", "editor", {"slot": "a", "t": "0.6"}, _slot_a),
+    C("/fragment/ab/fade", "editor", {"x": "0.6"}, _slot_a, suppressed={"sound-bar"}),
+    C(
+        "/fragment/evolve/{action}",
+        "editor",
+        {"x": "0.4", "y": "0.4"},
+        _evolve_corners,
+        url="/fragment/evolve/move",
+        suppressed={"sound-bar"},
+    ),
+    C("/fragment/hands", "editor", {"to": "1"}),
     C("/fragment/panel/reset", "editor", {"group": "Filter"}, _edited),
     C("/fragment/panel/dice", "editor", {"group": "Filter"}),
     C("/fragment/panel/lock", "editor", {"group": "Filter"}),
@@ -1030,6 +1063,7 @@ CASES: list[Case] = [
     C("/fragment/instrument/load", "library", {"name": "Grand Piano"}),
     C("/fragment/undo", "editor", setup=_edited),
     C("/fragment/reset", "editor", {"scope": "sound", "mode": "defaults"}, _edited),
+    C("/session/reset", "editor", {}, _edited),
     C("/fragment/preview", "editor", {"view": "editor"}),
     C("/clip/bounce", "editor", {"name": "b1"}),
     C("/fragment/clip/delete", "editor", {"name": "hit"}, _clip),
@@ -1557,6 +1591,17 @@ CASES: list[Case] = [
         _free_take,
     ),
     C("/take/keys/free/loop", "perform", {**_SHAPED, "bars": "9"}, _free_take),
+    # a live recording (routes/livetake.py) and the loop cut from it
+    C(
+        "/take/live",
+        "perform",
+        {"name": "live-t", "bpm": "124"},
+        files=lambda c: {"file": ("take.wav", _wav(), "audio/wav")},
+    ),
+    C("/take/live", "editor", {"bpm": "124"}),  # toast
+    C("/take/live/cut", "perform", _CUT, _live_take),
+    C("/take/live/cut", "editor", _CUT, _live_take),
+    C("/take/live/cut", "editor", {**_CUT, "bars": "16"}, _live_take),  # toast
     C("/take/keys/keep", "editor", {"name": "keys-t", "new": "riff"}, _keys_take),
     C("/take/keys/keep", "perform", {"name": "keys-t"}, _keys_take),
     C("/take/keys/discard", "editor", {"name": "keys-t"}, _keys_take),

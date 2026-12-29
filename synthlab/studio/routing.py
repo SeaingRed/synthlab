@@ -284,6 +284,29 @@ def _track_edit_before(state, view: str | None, req: Request | None = None) -> N
     state.end_track_edit()
 
 
+# what a request made there does with the SONG is the loop's own to do (the
+# loop into a section takes both hands; a section opened lands on both): its
+# stack stands in while the second hand is the one being edited
+_LOOPS_OWN = re.compile(r"/song(/|$)")
+_HAND_VIEWS = (None, "editor", "perform")
+
+
+def _hand_before(state, view: str | None, req: Request) -> bool:
+    """The second hand (state/hands.py) is edited on Synths and Loops: a request
+    from any other view finds the loop's own stack live, for good, as a
+    track-sound edit ends (`_track_edit_before`; another page looking on
+    does not end it either). True: it is only lent for this one request
+    (`_LOOPS_OWN`), and the wrapper gives the hand back after it."""
+    if not getattr(state, "hand_live", 0):
+        return False
+    if view in _HAND_VIEWS:
+        return bool(_LOOPS_OWN.match(req.url.path)) and req.method not in _READS
+    owner, origin = state.hand_page, req.headers.get(ORIGIN_HEADER)
+    if not (owner and origin and origin != owner and _looks_on(req)):
+        state.hand_home()
+    return False
+
+
 def _looks_on(req: Request) -> bool:
     """A request that reads: a GET, or the preview's render (a POST that
     changes nothing but the caches)."""
@@ -363,9 +386,13 @@ def _under_state_lock(endpoint):
         page = svc.view_of(req) if req.method not in _READS else None
         with svc.state.lock:
             _track_edit_before(svc.state, view, req)
+            lent = _hand_before(svc.state, view, req)
             before = svc.watch_page(page) if page else None
             mark = svc.state.edits
+            result = None
             try:
+                if lent:
+                    svc.state.hand_home()
                 result = endpoint(*args, **kwargs)
             except Exception:
                 # refused, but it may have changed (and saved) something first
@@ -374,6 +401,9 @@ def _under_state_lock(endpoint):
                 raise
             finally:
                 suppressed = svc.take_suppressed()
+                # (one that lands on another page leaves the loop's own there)
+                if lent and "HX-Push-Url" not in getattr(result, "headers", ()):
+                    svc.state.edit_hand(1)
             _track_edit_after(svc.state, view)
             if before is not None and not isinstance(result, OutsideLock):
                 result = _settle(svc, req, page, before, mark, result, suppressed)

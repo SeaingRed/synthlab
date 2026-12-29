@@ -2,6 +2,80 @@
 
 ## Unreleased
 
+- **A saved sound remembers how you play it**: Room, strum, human, velocity,
+  hold and what each key plays are saved with it and come back when you load
+  it. “with the sound”, by the Room slider, turns that off.
+- **The Synths page on one screen**: in a big window almost every sound now
+  fits without scrolling. The sound list runs to the foot of the page, the
+  macros are one row, the scope and spectrum are in the keyboard's head, and
+  a column with room to spare opens its folded sections.
+- **Rows → sounds plays the whole keyboard**: the typing rows run on from
+  each other, low to high, each on its own layer's sound (every row used to
+  start on the same note: the new order “level” still does). A row set to an
+  empty layer plays the sound you are editing instead of nothing, and four
+  rows of notes start low enough that the top one is not all squeaks.
+- **Guitars**: 24 of them in the sounds list and on the Library's new guitar
+  shelf — clean, jazz, surf, funk, wah, crunch, power chord, palm mute,
+  fuzz, lead, slide, acoustic, twelve-string and two bass guitars — with
+  three guitar amps to put on any sound.
+- **A guitar that strums**: pick a guitar pattern in the note grid and its
+  chords are played across six strings — campfire, folk, funk, reggae,
+  fingerpicked, metal chug and more — as open, barre or power chords, in the
+  loop, the song and the MIDI file. On the keys, a guitar shape turns any
+  chord into one strum, and the keys arp's ⫽ mode strums the chord you hold.
+- **A metal amp**: the Guitar amp effect takes a string from clean to high
+  gain, with its own tone controls, three speakers and a second take on the
+  other side. The power chord and palm mute guitars play through it, and
+  Metal Rhythm (play softly for a palm mute, hard to let it ring) and Metal
+  Lead are new.
+- **Techno in six styles**: acid, dub techno, Detroit, minimal and hard
+  techno join melodic, with 27 sounds, a kit each, seven beats and effect
+  chains (Acid Box, Dub Echo, Kick Rumble, Warehouse Room).
+- **Nine new genres**: rock, disco, deep house, amapiano, reggae, R&B,
+  reggaeton, drill and afrobeats, each with its sounds, kit and beat; and
+  nine solo instruments, saxophone and trumpet to violin and pan flute.
+- **Start a song** in hard techno, acid, dub techno or rock.
+- **Build a song from your loops**: the Song page has a shelf of every loop
+  you have kept, with its waveform or notes, a name you can tell apart, a
+  search and filters. Drag one onto the timeline, onto “+ lane” to stack it,
+  or onto a section's head for a new section; ＋ lays it over the selected
+  section. A recording with no notes goes in as audio, follows the song's
+  tempo with its pitch kept, and goes round: pull its right edge for more
+  or fewer turns.
+- **Jam, rebuilt on the same loops**: big pads that show what they play,
+  audio lanes included. Drop a loop on a pad, a new lane or a new scene
+  while it plays and it comes in on the next bar. “Write to timeline” adds
+  what you played after the song, or makes it the song.
+- The Song page's top bar is shorter (recording's settings are under ▾), and
+  the timeline uses the whole width until you open a block.
+- **Record everything, then cut a loop out of it**: ⏺ 30s, beside Rec on the
+  keyboard (Alt+E), records exactly what you hear for up to 30 seconds: the
+  loop, both hands, pads, your voice and every effect. Then pull either end
+  of the waveform back, hear it go round as you trim, and make it a loop.
+  Nothing is stretched or played again: the loop is the recording.
+- **A scene launches both hands**, and both hands play live: a note you hold
+  carries on when you switch from one to the other.
+- **Two hands, two sounds**: press Two hands on the Synths page and each half
+  of the keyboard has its own sound, with its own layers and effects. ⇄
+  trades sides, and either half can play drums, chords or any other choice
+  instead. On-screen and MIDI keys change hands at a point you set. Both hands
+  are in the loop, the song and the export: record them together and you get
+  a loop for each, which open, edit and go to the song together.
+- **Recordings hold everything you played, as you heard it**: ⏺ Rec now
+  includes the Room, drum pads, the live vocal and the Perform effects; the
+  looper includes the Perform effects too.
+- **Reset everything** (⊞ Layout): the sound, the keys, the loop, every
+  layout and every setting back to the start, with an undo. Your song and
+  everything you saved are kept.
+- The sounds list fills the space beside the keyboard, and the Stream Deck
+  icon is centred in the rail.
+- **Fade between A and B**: a wide fader moves the sound from one to the
+  other while you hold a note.
+- **The Evolve pad**: ⚄ Evolve opens a pad with your sound in the middle and
+  four others in the corners. Drag to hear anything between them. One undo
+  takes the drag back.
+- **A tidier sound strip**: the sound's waveform beside its name, every way
+  out under Send, and the key and tuning beside the keyboard they change.
 - **Each half of the typing keyboard plays what you pick**: in the typing
   rows' panel (⚙), the left and the right half each have their own choice
   (drums, piano, notes, chords, any other surface, or nothing) and their own

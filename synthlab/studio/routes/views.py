@@ -71,6 +71,21 @@ def fragment_reset(request: Request, form: StrForm, svc: Svc) -> Response:
     return svc.full_view_page(request, headers)
 
 
+@router.post("/session/reset")
+def session_reset(form: StrForm, svc: Svc) -> Response:
+    """Reset everything: the session as a new one opens, the song and
+    everything saved kept (`StudioState.reset_everything`) — or, `undo=1`,
+    the one it replaced back. `studio-fresh` tells the page to do the same
+    with this browser's settings and load again (fresh.js)."""
+    undo = form.get("undo") == "1"
+    if undo and not svc.state.undo_reset_everything():
+        return svc.toast("There is no reset to undo.")
+    if not undo:
+        svc.state.reset_everything()
+    said = json.dumps({"studio-fresh": "undo" if undo else "reset"})
+    return Response(status_code=204, headers={"HX-Trigger": said})
+
+
 def _active_row_id(svc: StudioService, rows: list[dict]) -> str | None:
     """Identify the logged row (if any) matching the studio's current
     patch, the same way it's identified everywhere else — its stripped
@@ -244,6 +259,11 @@ def fragment_undo(request: Request, svc: Svc) -> Response:
     s: StudioState = svc.state
     if not s.pop_history():
         return Response(status_code=204)
+    # the crossfader follows a fade undone: the slot the sound is again,
+    # else neither (a sound between the two that is not where it stands)
+    if s.ab_live == "mix" or (s.slot_a is not None and s.slot_b is not None):
+        back = next((k for k in "ab" if getattr(s, f"slot_{k}") == s.patch), None)
+        s.ab_live = back or (None if s.ab_live == "mix" else s.ab_live)
     s.save()
     try:
         headers = svc.preview_trigger(view=svc.view_of(request))

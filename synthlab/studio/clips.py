@@ -229,8 +229,9 @@ META_STRINGS = ("name", "source")
 # "lab": where a Sample Lab region came from (routes/lab.py lab_send);
 # "vocoder": what made a kept Voice-lab result (voice.result_meta);
 # "tune": how the clip hub tuned the clip it was kept from (cliphub.tuned_meta);
-# "booth": what the Voice page's booth treated and how (booth.result_meta)
-META_SETTINGS = ("transition", "lab", "vocoder", "tune", "booth")
+# "booth": what the Voice page's booth treated and how (booth.result_meta);
+# "cut": the live recording a loop's audio was cut from, and where (livetake.py)
+META_SETTINGS = ("transition", "lab", "vocoder", "tune", "booth", "cut")
 
 
 def meta_number(v) -> bool:

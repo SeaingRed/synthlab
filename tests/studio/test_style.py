@@ -185,6 +185,10 @@ def test_non_editor_analysis_stub_stays_hidden(tmp_path):
     assert "display: none" in css.split(".bass-view #analysis")[1][:120]
 
 
+def seq_page(client):
+    return client.get("/view/perform", headers={"Sec-Fetch-Mode": "navigate"}).text
+
+
 def test_beat_grouped_grid_and_clustered_transport(tmp_path):
     client = TestClient(create_app(data_dir=tmp_path))
     # the clusters split with the views: Synths keeps the bench controls,
@@ -197,7 +201,9 @@ def test_beat_grouped_grid_and_clustered_transport(tmp_path):
     for legend in ["length", "pattern", "feel"]:
         assert f'<fieldset class="tcluster"><legend>{legend}</legend>' in seq
     # play button is outside every cluster, first in the bench strip
-    assert "<legend>Key</legend>" in bench
+    # the key is the keyboard dock's, on every page, not the strip's
+    assert 'id="kbd-key"' in bench and 'id="kbd-key"' in seq_page(client)
+    assert 'name="root"' not in bench.split('id="sound-bar"')[1].split("</form>")[0]
     assert bench.index('id="play"') < bench.index('class="tcluster"')
     assert 'class="grid roll" aria-label="Note grid"' in seq  # the piano roll
     css = client.get("/static/style.css").text
@@ -423,7 +429,7 @@ def test_song_names_every_grid_area_at_both_breakpoints(tmp_path):
         assert expected <= set(re.findall(r"[a-z]+", block)), block
     for cls, area in (
         (".song-topbar", "top"),
-        (".song-pool", "pool"),
+        (".song-side", "pool"),
         (".song-arranger", "arr"),
         (".song-drawer", "drawer"),
         (".view-head", "head"),
@@ -434,7 +440,7 @@ def test_song_names_every_grid_area_at_both_breakpoints(tmp_path):
     html = client.get("/view/song").text
     for cls in (
         "song-topbar",
-        "song-pool",
+        "song-side",
         "song-arranger",
         "song-drawer",
         "view-head",
@@ -504,7 +510,7 @@ def test_every_range_input_draws_its_fill(tmp_path):
         for v in ("drums", "perform")
     ]
     ranges = [t for h in pages for t in re.findall(r'<input[^>]*type="range"[^>]*>', h)]
-    assert any('name="t"' in t for t in ranges)  # morph
+    assert any('id="ab-fade"' in t for t in ranges)  # the crossfader
     assert sum('hx-post="/fragment/fx/set"' in t for t in ranges) >= 2
     # #space / #volume are client-owned and filled by JS (volume carries one);
     # the Colours popover's hue sliders draw a hue wheel, not a fill

@@ -20,10 +20,11 @@ from .. import _native, core
 from .. import drums as dr
 from .. import sequencer as _seq
 from ..core import SR, n_samples
+from ..feel import muted
 from ..kits import fetch as _kit_fetch
 from ..kits import play as _kit_play
 from ..kits import sfz as _kit_sfz
-from ..sampler import Strikes
+from ..sampler import Strikes, time_stretch
 from ..sequencer import (
     Song,
     cut_line,
@@ -34,7 +35,7 @@ from ..sequencer import (
     render_each,
 )
 from ..synth import Patch, Synth, at_bpm
-from . import arppattern, limits, notefeel
+from . import arppattern, guitar, limits, notefeel
 from . import meter as _meter
 from .curves import CURVABLE, curve_array, lane_array
 from .drumlab import specs_of
@@ -292,12 +293,16 @@ def arrangement_from_form(
         strum = float(form.get("strum", 0.0))
     except ValueError:
         strum = 0.0
+    hand = guitar.clean(
+        {"pattern": form.get("guitar"), "shape": form.get("guitar_shape")}
+    )
     lo, hi = limits.STRUM_MS_RANGE
     strum = min(hi, max(lo, strum)) if math.isfinite(strum) else 0.0
 
     return Arrangement(
         meter=meter,
         strum=strum,
+        guitar=hand,
         slides=slides,
         arp_mode=arp_mode,
         arp_octaves=arp_octaves,
@@ -812,6 +817,7 @@ def _uses_timeline(
         arr.arp_mode != "off"
         or bool(arr.slides)
         or bool(arr.strum)
+        or bool(guitar.of(arr))
         or bool(nudge_of(arr))
         or bool(notefeel.of(arr))
         or bool(locks_of(arr))
@@ -836,8 +842,14 @@ def _lock_ev(ev: tuple, locks: dict, step: int) -> tuple:
 
 
 def _locked(patch: Patch, lk) -> Patch:
-    """`patch` with a note's locks set (`_lock_ev`'s 6th element)."""
-    return patch.tweak(**dict(lk[0])) if lk and lk[0] else patch
+    """`patch` with a note's locks set (`_lock_ev`'s 6th element). "_mute"
+    is no field but a strummed stroke's hand on the strings (guitar.py)."""
+    if not lk or not lk[0]:
+        return patch
+    held = dict(lk[0])
+    mute = held.pop("_mute", 0.0)
+    patch = patch.tweak(**held) if held else patch
+    return patch.tweak(**muted(patch, mute)) if mute else patch
 
 
 def nudge_of(arr) -> dict:
@@ -851,8 +863,9 @@ def nudge_of(arr) -> dict:
 
 def strum_beats(arr: Arrangement) -> float:
     """`arr.strum` (ms between a chord's notes, signed) in beats at its
-    tempo; 0 under an arp, which plays one note a step."""
-    if not arr.strum or arr.arp_mode != "off":
+    tempo; 0 under an arp, which plays one note a step, and under a guitar
+    hand, whose own strokes it times (guitar.py)."""
+    if not arr.strum or arr.arp_mode != "off" or guitar.of(arr):
         return 0.0
     return float(arr.strum) / 1000.0 * float(arr.bpm) / 60.0
 
@@ -931,6 +944,13 @@ def _lane_timeline(
             ev = (s_i * step_beats + shift, dur, pitch, vel, False)
             timeline.append(_lock_ev(ev, locks, s_i))
         return timeline
+    if guitar.of(arr):  # its chords as a guitar's strokes
+        starts = {
+            (pitch, start)
+            for pitch, steps in by_pitch.items()
+            for start, _n in _merge_runs(steps, _row_breaks(breaks, arr.cuts, pitch))
+        }
+        return guitar.events(by_pitch, starts, arr, step_beats, bar_beats(arr))
     by_pitch = _chanced(by_pitch, arr, breaks)
     slide_steps = set(arr.slides)
     nudge = nudge_of(arr)
@@ -1294,6 +1314,10 @@ def follow_layer(
         out["strum"] = arr.strum
     else:
         out.pop("strum", None)
+    if hand := guitar.of(arr):  # its strokes with it
+        out["guitar"] = dict(hand)
+    else:
+        out.pop("guitar", None)
     if nudge := nudge_of(arr):  # the main lane's timing, as its notes'
         out["note_nudge"] = dict(nudge)
     else:
@@ -1326,8 +1350,8 @@ def layer_arrangement(arr: Arrangement, lay: dict) -> Arrangement:
     layer's own sequencing. A layer dict carries `velocities` only when
     they differ from the main lane's (`song_bridge.lane_render`; without
     them it plays the main lane's), and `slides`/`arp_mode`/`arp_octaves`/
-    `arp_pattern`/`strum`/`note_chance`/`note_feel`/`note_locks` only when set — never
-    the main lane's."""
+    `arp_pattern`/`strum`/`guitar`/`note_chance`/`note_feel`/`note_locks`
+    only when set — never the main lane's."""
     vel = lay.get("velocities")
     return replace(
         arr,
@@ -1337,6 +1361,7 @@ def layer_arrangement(arr: Arrangement, lay: dict) -> Arrangement:
         arp_mode=str(lay.get("arp_mode", "off")),
         arp_octaves=int(lay.get("arp_octaves", 1)),
         strum=float(lay.get("strum") or 0.0),
+        guitar=dict(lay.get("guitar") or {}),
         note_nudge=dict(lay.get("note_nudge") or {}),
         note_chance=dict(lay.get("note_chance") or {}),
         arp_pattern=dict(lay.get("arp_pattern") or {}),
@@ -1637,9 +1662,52 @@ def build_clips_song(
                 )
             else:
                 audio = np.interp(idx, np.arange(len(audio)), audio)
-        beat = max(0, int(c.get("at_bar", 0))) * bar_beats(arr)
-        song.play("clips", audio, beat, float(c.get("gain", 1.0)))
+        at, gain = max(0, int(c.get("at_bar", 0))), float(c.get("gain", 1.0))
+        if c.get("fit"):
+            audio = _fitted(clip_root, str(c["clip"]), audio, c["fit"] / arr.bpm)
+        turn = int(c.get("turn") or 0)
+        if not turn:
+            song.play("clips", audio, at * bar_beats(arr), gain)
+            continue
+        # a loop's audio: one turn cut to its bars, so the next one starts
+        # clean; the turns past the loop being rendered are not placed
+        audio = _one_turn(audio, turn * bar_beats(arr) * 60.0 / arr.bpm)
+        for k in range(at, min(bars_cap, at + turn * int(c.get("turns") or 1)), turn):
+            song.play("clips", audio, k * bar_beats(arr), gain)
     return song
+
+
+# (clip hash, factor) -> a loop's stretched audio
+_FITTED: LRU[np.ndarray] = LRU(24, 192 * 1024 * 1024, lambda a: a.nbytes)
+
+
+def _fitted(clip_root, name: str, audio: np.ndarray, factor: float) -> np.ndarray:
+    """A loop's audio at `factor` times its length, its pitch kept (the
+    Sample Lab's stretch): played at 109 bpm, it sits on the bars of a 122
+    bpm section. Too far to stretch (`limits.LAB_STRETCH_RANGE`), or no
+    distance at all: the audio itself. The last few are kept."""
+    from .clips import clip_hash
+
+    lo, hi = limits.LAB_STRETCH_RANGE
+    if not lo <= factor <= hi or abs(factor - 1.0) <= 1e-3:
+        return audio
+    key = f"{clip_hash(clip_root, name)}|{factor:.6f}"
+    out = _FITTED.get(key)
+    if out is None:
+        out = time_stretch(audio, factor)
+        _FITTED.put(key, out)
+    return out
+
+
+def _one_turn(audio: np.ndarray, seconds: float) -> np.ndarray:
+    """`audio` no longer than `seconds`, a cut faded over 5 ms."""
+    n = int(round(seconds * SR))
+    if len(audio) <= n:
+        return audio
+    out = np.array(audio[:n], dtype=np.float64)
+    ramp = np.linspace(1.0, 0.0, min(n, int(0.005 * SR)))
+    out[n - len(ramp) :] *= ramp[:, None] if out.ndim == 2 else ramp
+    return out
 
 
 def _voice_sample(arr: Arrangement, voice: str, clip_root) -> np.ndarray | None:

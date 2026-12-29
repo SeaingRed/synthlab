@@ -60,13 +60,16 @@ class Sound:
       (`audition.register_of`: "bass" / "pad" / "lead"), for the sources
       that measure their sounds — the audition log's rows. None: the
       phrase's usual listening register. "In your mix" and Use never read
-      it: they play the session's own notes."""
+      it: they play the session's own notes.
+    - `keys`: a saved preset's keys settings (`state.preset_keys`), which
+      Use hands to the page; None for a sound that has none."""
 
     patch: Patch
     chain: dict | None = None
     label: str = ""
     home_view: str | None = None
     register: str | None = None
+    keys: dict | None = None
 
 
 def _library(svc: StudioService, name: str) -> Sound | None:
@@ -118,7 +121,7 @@ def _preset(svc: StudioService, name: str) -> Sound | None:
     if loaded is None:
         return None
     patch, chain = loaded
-    return Sound(patch, chain, name)
+    return Sound(patch, chain, name, keys=svc.state.preset_keys(name))
 
 
 def _row_chain(row: dict) -> dict | None:

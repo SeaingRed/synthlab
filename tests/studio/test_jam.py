@@ -191,10 +191,22 @@ def test_an_empty_cell_launched_is_a_stop_and_unknown_ids_refuse():
         {"bar": 0, "scene": "nope"},
         {"bar": 0, "track": "nope", "target": "s1"},
         {"bar": 0, "track": "t1", "target": "nope"},
-        {"bar": 0, "track": "ta", "target": "s1"},  # an audio track: no cells
     ):
         with pytest.raises(sm.SongError, match="no longer has"):
             jam.timeline(song, [bad], 4)
+
+
+def test_an_audio_lane_is_launched_and_captured_turn_by_turn():
+    song = wide()
+    take = {"track_id": "ta", "clip": "hum", "at_bar": 0, "gain": 1.0}
+    song["sections"][2]["audio"] = [take | {"turn": 2, "turns": 4, "fit": 100.0}]
+    song = clean(song)
+    ids = jam.commit(song, [{"bar": 0, "track": "ta", "target": "s3"}], 8)[0]
+    (sec,) = [s for s in song["sections"] if s["id"] in ids]
+    held = sum(a["turn"] * a.get("turns", 1) for a in sec["audio"])
+    assert held * sec["repeats"] == 8
+    assert {a["clip"] for a in sec["audio"]} == {"hum"}
+    assert all(a["fit"] == 100.0 for a in sec["audio"])
 
 
 def test_events_out_of_order_are_read_in_bar_order_and_the_cap_refuses():
@@ -363,11 +375,23 @@ def test_capture_is_one_undo_step_and_says_what_it_made(client):
     assert s.song == before
 
 
+def test_a_capture_can_be_the_song(client):
+    s = client.app.state.studio
+    was = [x["id"] for x in s.song["sections"]]
+    data = {"events": '[{"bar": 0, "scene": "s2"}]', "bars": "4", "replace": "1"}
+    r = client.post("/song/jam/commit", data=data, headers=HX)
+    assert "The jam is the song now" in r.headers["HX-Trigger"]
+    now = [x["id"] for x in s.song["sections"]]
+    assert now and not set(now) & set(was)
+    client.post("/song/undo", headers=HX)
+    assert [x["id"] for x in s.song["sections"]] == was
+
+
 def test_capture_says_when_a_lane_stayed_behind(client):
     r = post(client, [{"bar": 0, "scene": "s4"}], 3)
     said = json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
     assert said.startswith("1 section added from the jam.")
-    assert "lane or a trimmed block stayed behind" in said
+    assert "a take or a trimmed block stayed behind" in said
 
 
 @pytest.mark.parametrize(

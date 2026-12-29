@@ -639,6 +639,28 @@ notes nobody picked; `""` after a remove; absent when the tool ran on
 the window, or a move could not move). roll.js keeps its selection from that, so it survives the redraw
 and a second move selects exactly the notes the first one moved.
 
+**The guitar hand** (`studio/guitar.py`, `tests/studio/test_guitar.py`):
+`Arrangement.guitar` ({"pattern", "shape"}, in `schema.ARR_OPTIONAL`:
+absent when off) turns a lane's chords into strokes. At each stroke the
+notes the grid sounds there are put on six strings (`voice`: `SHAPES`
+open, barre, power, low, as played), and the pattern — a bar of
+sixteenths as text, `PATTERNS` — says what the picking hand does: down,
+up, short, muted ("chk"), palm-muted, bass, one string. "As drawn"
+strikes where the notes start.
+
+- `guitar.events` is called by `arrange._lane_timeline`, so the loop, a
+  section's chunks and the MIDI file play one hand. A string rings until
+  it is struck again, the chord changes, a muted stroke lands or the bar
+  ends — all inside the bar, so a chunk is the whole.
+- **Grid strum is then the pick's speed** across the strings (0:
+  `GAP_MS`, 5 ms a string). An arp wins over the guitar.
+- Nothing is random: a stroke's unevenness is a hash of its place in the
+  bar and its string.
+- A muted stroke reaches the voice as `Synth.note(mute=)`
+  (`feel.muted`). The stem key carries the hand only when it is set.
+- The live twin of `voice` and `stroke` is `static/guitar.js`
+  (`keys-and-midi.md`, "The guitar hand").
+
 **Strum** (`tests/studio/test_strum.py`) is not a
 gesture and compiles to nothing: it is one number beside the grid,
 labelled **grid strum** — the keyboard dock's own is "keys
@@ -1295,6 +1317,7 @@ clip (`studio/loops.py`, `studio_data/loops/<name>.json`,
 | `played` | the notes **exactly as played**, `[start, length, midi, velocity]` in beats from the take's first downbeat — never rewritten; the arp's notes as they sounded |
 | `quantise` | the strength the grid holds them at, 0-100 |
 | `edited` | the grid was changed by hand since it was placed |
+| `pair` | the other hand's loop of the same take (`synths.md`, "Two hands"; absent otherwise): Edit opens both, → Song puts both in, a rename follows |
 
 An older loop file without these keys reads as one with no audio and
 nothing played (they are all optional: absent, a file conforms to the defaults;
@@ -1596,7 +1619,8 @@ played. A loop render is normalised (`render._normalize`: the body of the
 mix to 0.89); the keys are not — keys.js's key bus plays a voice at the
 engine's level x `KEY_HEADROOM` 0.45 over the keys held ^ 0.25, into a
 -4 dB limiter whose makeup gain (the DynamicsCompressorNode's own: the
-full-range gain's inverse to the 0.6, 2.28 dB) lifts it all — so the
+full-range gain's inverse to the 0.6, 2.28 dB; the Room's after it, 0.81)
+lifts it all — so the
 owner's riff played 8.9 dB over its take. **No render moved** (every key,
 `RENDER_REV` too): the render reports the gain its normalisation applied
 (`RenderResult.norm_gain_db`), and the players apply `keylevel.playback_db`
@@ -1620,8 +1644,8 @@ playback gain:
 The gain for one loop is the bus's power-averaged over its notes
 (`keys_gain`: each instant weighted by the voices sounding, at the gain of
 the keys held then — a release tail, the keys up, at one voice's: a third
-of the patch's release at the note's level): a line of single notes 0.585,
-a held three-note chord 0.585 / 3 ^ 0.25, the rest between; a following
+of the patch's release at the note's level): a line of single notes 0.642,
+a held three-note chord 0.642 / 3 ^ 0.25, the rest between; a following
 layer is its main lane's presses (one key, one count). Measured in
 Chromium, through the master's analyser (the take's ▶ against the open
 loop on Perform's ▶): a riff of single notes 0.1-0.2 dB apart (it was
@@ -1882,6 +1906,10 @@ moves for an unchanged session.
 
 ### Slots and scenes (the launcher)
 
+(With two hands each hand has a launcher of its own, the lit one's shown;
+the drums lane is one: `synths.md`, "Two hands". A scene launches both
+hands' lanes, and → Song, an idea and a capture hold both.)
+
 Make many ideas, switch quickly: Ableton's Session view on this studio's
 one working loop.
 
@@ -2006,7 +2034,9 @@ one working loop.
   variations, steps.js). A scene launched from silence starts the loop.
 - **Ideas** (`loops.save_idea`): a scene kept is a loop of kind `idea`
   (schema `LOOP.idea`: the five slots' names; `arr` its tempo, key and
-  meter; absent when unset), listed in the Loops panel's "ideas" (not the
+  meter; absent when unset; `idea2` the second hand's four and an empty
+  beat, only with two — opened while one sound is on, that half stays out
+  and the toast says so), listed in the Loops panel's "ideas" (not the
   drawer's or the strip's). **Open** lays it out in the first empty row
   and launches it at its tempo, key and meter (another meter fits every
   lane first, `set_meter`) — one undo step.
@@ -2116,6 +2146,50 @@ Routes: `POST /fragment/perform/slot/select` (`routes/slots.py`), `POST
 /take/keys` (gains `lane`, `row`, `how`, `bar`), `POST /take/keys/capture`
 (`routes/takes.py`). `tests/studio/test_slots.py`, `test_key_takes.py`;
 `tests/browser/test_key_takes.py`, `test_slots.py`, `test_keys_arp.py`.
+
+### The live recording
+
+**⏺ 30s** (liverec.js, livecut.js, `routes/livetake.py`,
+`fragments/live_cutter.html`; `tests/studio/test_live_take.py`,
+`tests/browser/test_live_rec.py`): everything heard, like for like, for up
+to `limits.MAX_LIVE_TAKE_SECONDS`, then trimmed from either end into a
+loop. Beside ⏺ Rec in the keyboard dock, in the Loops deck's ▾, **Alt+E**.
+
+- **It records the output**: audio.js's mix (`S.getMix()`: the loop or the
+  song, both hands, pads, the live vocal, the looper's loops) through the
+  Perform FX and a limiter set as the output's, as raw samples
+  (looprec-worklet.js). Held to what goes to the speakers sample for
+  sample at full volume (within 0.2 % RMS). Not in it: the monitor volume,
+  the metronome. It is wired as the pointer nears the button, so the
+  limiter has settled by the press.
+- It starts at the press — no count-in — and goes on across a page change;
+  ■, the button, Alt+E or Shift+Space ends it.
+- `POST /take/live` keeps it as a keys take (meta `free`, `live`, `line`:
+  the seconds to its first bar line when something played; `sound2` the
+  other hand's sound) with both hands' notes in one sidecar (`other`: the
+  other hand's, by index). No notes is no refusal.
+- **The cutter** opens on it: two ends and a number of bars, and **the
+  tempo is what makes them whole — nothing is ever stretched**. A typed
+  tempo, or "= 124" (the page's), moves the END; "hold length" slides both.
+  It opens on whole bars from the first bar line when something played,
+  else on what is heard. ⇤⇥ trims the silence, `[` and `]` put an end at
+  the playhead, snap lands on the beats (or the notes played), the wheel
+  zooms, arrows nudge 10 ms (Shift 1 ms), Ctrl+Z.
+- **The seam**: the last ms fade into what was played just before the
+  start (`livetake.cut`; livecut.js's `cut` is the same function, held to
+  it under node), so the first hit keeps its edge. An end past the
+  recording is silence, at most `MAX_CUT_PAD_SECONDS`.
+- **▶ hear** loops the very samples Make loop keeps and follows every trim;
+  it stops the page's loop, which is in the recording. ▷ seam starts a
+  second before the end.
+- **Make loop** (`POST /take/live/cut`): the cut is a clip of its own (meta
+  `cut`: `{of, a, b, seam, bars}`), a loop's `take` — so ▶, → Song as
+  audio and the looper play the recording itself — and the notes inside it
+  are the loop's notes as played, the other hand's a loop beside it. On
+  the note grid and in the launcher a loop is its notes, played by the
+  sound. "→ Looper" also puts it in the next empty slot (`S.looper.put`).
+- The Loops list shows the recording until a loop is cut from it, then the
+  loop; its ✂ Cut opens the cutter where it was cut.
 
 ### Free record and the shaper
 

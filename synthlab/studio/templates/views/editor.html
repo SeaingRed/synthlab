@@ -179,6 +179,7 @@
       {#- the whole sound by default (a saved sound is a recipe): every layer, their FX and
           curves — a recipe's format; unticked, the edited layer's patch -#}
       <label class="save-scope" title="Ticked: the whole sound, as the Recipes are — every layer, its FX and curves. Unticked: just the layer you are editing (what the panels show)."><input class="check" type="checkbox" name="include_layers" checked> include layers, FX &amp; curves</label>
+      <input type="hidden" name="keys"> {#- how it is played now: soundkeys.js fills it as the form goes -#}
       <span class="dialog-acts"><button type="submit" class="btn btn-primary">Save</button></span>
     </form>
   </div>
@@ -254,7 +255,7 @@
        1200 to 1600 px the columns are three, Motion under Source; below
        1200 px the .pcol wrappers are `display: contents` and the panels
        flow down balanced columns instead. #}
-    {% set layout = [["Source"], ["Filter", "Vowel"], ["Amp envelope", "Character", "Mod matrix"], ["Motion", "Modulators"]] %}
+    {% set layout = [["Source"], ["Filter", "Vowel", "Character"], ["Amp envelope", "Mod matrix"], ["Motion", "Modulators"]] %}
     {% set named = layout | sum(start=[]) %}
     {% set by = dict(groups) %}
     {% set notes = {"Source": "FM, FM4, pluck, wavetable, sampler, granular and spectral settings appear here when an oscillator uses that shape.",

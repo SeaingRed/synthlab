@@ -291,10 +291,10 @@ def test_the_rack_is_open_and_one_action_is_primary(studio):
     assert not page.evaluate("document.getElementById('perform-tools').open")
     # the Bass check loads when it comes into view
     page.wait_for_selector(".bass-check .meter-card")
-    # (a dialog's submit is its own primary, seen only while it is open)
+    # (a dialog's or a popover's submit is its own primary, seen only while open)
     for view, n in (("editor", 1), ("voice", 1), ("bass", 0)):
         studio.open(view)
-        primary = page.locator("#view .btn-primary:not(.dialog .btn-primary)")
+        primary = page.locator("#view .btn-primary:not(.dialog *, [popover] *)")
         assert primary.count() == n, view
     studio.settle()
 
@@ -327,6 +327,7 @@ def test_the_agent_drawer_docks_beside_the_page(studio):
     page = studio.page
     page.set_viewport_size({"width": 1920, "height": 1080})
     studio.open("editor")
+    page.click('[popovertarget="evolve-menu"]')
     page.click(".sb-agent")
     page.wait_for_selector("#agent-drawer:popover-open")
     wide = page.evaluate(

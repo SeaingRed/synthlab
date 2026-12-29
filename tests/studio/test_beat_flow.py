@@ -241,15 +241,28 @@ def _phrase(client, phrase: str):
     return client.post("/fragment/arrangement", data=data, headers=_hx("editor"))
 
 
-def test_beat_only_is_offered_once_there_is_a_beat(client):
-    """The beat can play with no phrase: a pill beside the phrases,
-    disabled while there is no beat."""
-    pill = r'<input type="radio" name="phrase" value="none"[^>]*>'
-    assert " disabled" in re.search(pill, client.get("/view/editor").text).group(0)
+def test_the_beat_alone_is_offered_once_there_is_a_beat(client):
+    """One way to hear the beat alone: ▶ beat, under Beat ⋯, disabled while
+    there is no beat. The old "beat only" pill shows only in a session
+    already set to it."""
+    btn = r'<button type="button" id="play-beat"[^>]*>'
+    assert " disabled" in re.search(btn, client.get("/view/editor").text).group(0)
     _pick(client, beat_pick="bank:0")
     page = client.get("/view/editor").text
-    assert " disabled" not in re.search(pill, page).group(0)
-    assert ">beat only<" in page
+    assert " disabled" not in re.search(btn, page).group(0)
+    assert ">beat only<" not in page
+    assert _phrase(client, "none").status_code == 200
+    assert ">beat only<" in client.get("/view/editor").text
+
+
+def test_a_tempo_or_a_phrase_posted_alone_keeps_the_key(client):
+    s = _st(client)
+    client.post("/fragment/arrangement", data={"root": "C2", "scale_name": "minor"})
+    r = client.post("/fragment/arrangement", data={"bpm": "98"})
+    assert 'id="t-bpm" value="98"' in r.text  # the strip's clock follows the dock
+    _phrase(client, "riff")
+    a = s.arrangement
+    assert (a.root, a.scale_name, a.bpm) == ("C2", "minor", 98)
 
 
 def test_beat_only_plays_the_beat_render_and_a_sound_still_hears_the_phrase(client):

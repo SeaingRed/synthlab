@@ -28,6 +28,10 @@
 //   or Space launch (a button's own click), Shift+Enter the pad's scene,
 //   Backspace / Delete stop its track, Escape stops all; Alt+1..9 launch a
 //   scene, Alt+0 stops all, Alt+C captures — from anywhere on the page.
+// - A loop from the shelf put on a pad, a new lane or a new scene
+//   (`loop-placed`, POST /loop/song) is launched as it lands: dropping a
+//   loop in is playing it.
+// - Capture goes after what the song holds, or in its place (#jam-to).
 // Preferences (on / off, the quantise) are localStorage; no server state.
 //
 // It loads after songsel.js, the Song island's eighth file.
@@ -36,7 +40,7 @@
 //   sounding jam is a claim and a waiting launch a wait in the dock's
 //   read-out — the queued pads count down there and on themselves.
 //
-// Budget: <= 250 code lines (tests/studio/test_island.py).
+// Budget: <= 260 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
   window.synthlab ??= {};
@@ -179,9 +183,16 @@
   const forget = () => { stopAll(); log = []; held = 0; paint(); };
   function capture() {
     if (!events().length) return S.toast?.("Nothing to capture yet: press a pad first.", "error");
-    S.post("/song/jam/commit", { events: JSON.stringify(events()), bars: String(bars()) });
+    S.post("/song/jam/commit", { events: JSON.stringify(events()), bars: String(bars()), replace: $("jam-to")?.value || "" });
   }
   document.addEventListener("jam-captured", () => { forget(); setOn(false); });
+  document.addEventListener("loop-placed", (e) => {
+    const { section, tracks: ids } = e.detail || {};
+    if (on && section) setTimeout(() => { // once the answer has drawn its pads
+      if (!ids) return scene(section);
+      launch(ids.filter((tid) => $(`jam-pad-${section}-${tid}`)).map((tid) => [tid, section]));
+    }, 80);
+  });
   // what a test, the deck or another island may read (never write)
   S.jam = { on: () => on, events, bars, t0: () => t0, bar, sounding: () => [...tracks].map(([tid, t]) => ({ tid, sid: t.sid, at: t.at, dur: t.dur })) };
 
@@ -220,7 +231,7 @@
     const beat = t0 == null || now < t0 ? -1 : Math.floor((((now - t0) / bar()) % 1) * bb);
     root.querySelectorAll(".jam-clock .led").forEach((led, i) => { if (i === beat) led.dataset.on = next ? "armed" : ""; else delete led.dataset.on; });
     const name = next && (next.grp.scene ? $(`jam-scene-${next.grp.scene}`)?.querySelector(".jam-scene-name")?.textContent.replace("▶ ", "")
-      : next.sid ? $(`jam-pad-${next.sid}-${[...queue].find(([, x]) => x === next)[0]}`)?.textContent.trim() : "stop");
+      : next.sid ? $(`jam-pad-${next.sid}-${[...queue].find(([, x]) => x === next)[0]}`)?.querySelector(".jam-pad-name")?.textContent.trim() : "stop");
     const n = next && t0 != null ? beats(c.currentTime, next.grp.at, { bar: bar(), beats: bb }) : 0;
     S.transport?.queue("jam", next && { label: name || "stop", at: t0 == null ? null : next.grp.at, beat: 60 / bpm, sel: "#jam .queued", cancel: () => stopAll() });
     const says = next ? (t0 == null ? `loading ${name}…` : `next: ${name} in ${n} beat${n === 1 ? "" : "s"}`)

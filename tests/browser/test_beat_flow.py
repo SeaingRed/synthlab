@@ -22,6 +22,13 @@ def _state(page, player: str) -> str | None:
     return page.evaluate(f"() => {T}.state('{player}')")
 
 
+def _press_beat(page):
+    """▶ beat stands under Beat ⋯ (a popover)."""
+    if not page.locator("#play-beat").is_visible():
+        page.click('[popovertarget="beat-more"]')
+    page.click("#play-beat")
+
+
 def test_pick_a_style_on_synths_then_play_the_beat_alone(studio, server):
     page = studio.open("editor")
     studio.settle()
@@ -48,7 +55,7 @@ def test_pick_a_style_on_synths_then_play_the_beat_alone(studio, server):
     # ▶ beat: the beat alone, its own player on the transport
     page.click("#play")
     page.wait_for_function(f"() => {T}.state('loop') === 'playing'")
-    page.click("#play-beat")
+    _press_beat(page)
     page.wait_for_function(f"() => {T}.state('beat') === 'playing'")
     assert _state(page, "loop") is None  # one thing plays: the loop stopped
     assert page.get_attribute("#play-beat", "aria-pressed") == "true"
@@ -58,7 +65,7 @@ def test_pick_a_style_on_synths_then_play_the_beat_alone(studio, server):
     # the keys play over it (the live voice comes up beside the beat)
     studio.start_voice()
     assert _state(page, "beat") == "playing"
-    page.click("#play-beat")
+    _press_beat(page)
     page.wait_for_function(f"() => !{T}.state('beat')")
     assert page.get_attribute("#play-beat", "aria-pressed") == "false"
 
@@ -93,7 +100,7 @@ def test_play_beat_asks_again_only_when_the_beat_moved(studio, server):
     studio.settle()
     asked = []
     page.on("request", lambda r: asked.append(r.url) if "/beat.wav" in r.url else None)
-    page.click("#play-beat")
+    _press_beat(page)
     page.wait_for_function(f"() => {T}.state('beat') === 'playing'")
     assert len(asked) == 1
     key = page.get_attribute("#play-beat", "data-beat-key")
@@ -116,7 +123,7 @@ def test_play_beat_asks_again_only_when_the_beat_moved(studio, server):
     studio.settle()
     _wait_for(lambda: len(asked) == 2, page)
     assert _state(page, "beat") == "playing"
-    page.click("#play-beat")
+    _press_beat(page)
 
 
 def _wait_for(ok, page, ms: int = 4000) -> None:

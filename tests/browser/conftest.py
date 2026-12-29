@@ -62,7 +62,10 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.browser)
 
 
-def _free_port(start: int = 8430) -> int:
+def _free_port() -> int:
+    # each process starts its search at its own place, so parallel workers
+    # (-n) do not pick the same free port between the probe and the bind
+    start = 8430 + os.getpid() // 4 % 40 * 5
     for port in range(start, start + 200):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
@@ -70,7 +73,7 @@ def _free_port(start: int = 8430) -> int:
             except OSError:
                 continue
             return port
-    raise RuntimeError("no free port in 8430-8629")
+    raise RuntimeError("no free port from 8430 up")
 
 
 class Server:

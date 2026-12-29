@@ -653,6 +653,9 @@ _ENTRIES: list[tuple[str, Ui]] = [
              "play gentler. Full velocity is the sound as made.")),
     ("vel_attack", _ui(_A, "Velocity attack", EXACT,
         hint="Softer is slower: a gentle touch swells in, a hard one snaps.")),
+    ("vel_mute", _ui(_A, "Velocity mute", EXACT,
+        hint="Softer is more muted: a gentle touch is a palm on the strings, a "
+             "hard one rings. Made for plucked strings; it shortens any sound.")),
     ("strike_var", _ui(_A, "Strike variation", EXACT,
         hint="A repeated note is never quite the same: a few cents, a little "
              "level and brightness, the same every time it is played back.")),

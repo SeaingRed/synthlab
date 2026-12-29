@@ -37,6 +37,10 @@ def _rms(x) -> float:
     return float(np.sqrt(np.mean(np.square(x))))
 
 
+# techno's sub-styles: tagged with their own name and "techno"
+TECHNO = ("acid", "dub-techno", "detroit", "minimal", "hard-techno")
+
+
 def test_the_twelve_recipes_and_the_packs_seventeen():
     """The first twelve keep their places (melodic techno, then garage);
     the four style packs' sounds follow them (test_style_packs.py), then
@@ -46,7 +50,7 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
     synthwave, future bass) and twenty-three (lo-fi hip-hop, ambient /
     cinematic, chiptune, hardstyle, phonk), and the core library's
     forty-nine, and the bass-music twelve."""
-    assert len(NAMES) == 188
+    assert len(NAMES) == 285
     assert NAMES[:12] == [
         "Cinematic Gate Lead",
         "Rolling Sidechained Sub",
@@ -241,6 +245,104 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
         "Musette Accordion",
         "Wah Clav",
         "Poly Keys",
+        # the guitars, techno's sub-styles, the band and club packs
+        "Clean Electric Guitar",
+        "Jazz Box Guitar",
+        "Chorus Clean Guitar",
+        "Surf Guitar",
+        "Twang Guitar",
+        "Baritone Guitar",
+        "Funk Guitar",
+        "Wah Guitar",
+        "Dotted Echo Guitar",
+        "Swell Guitar",
+        "Crunch Guitar",
+        "Overdriven Guitar",
+        "Power Chord Guitar",
+        "Palm Mute Guitar",
+        "Fuzz Guitar",
+        "Lead Guitar",
+        "Slide Guitar",
+        "Feedback Guitar",
+        "Acoustic Guitar",
+        "Twelve-String Guitar",
+        "Fingered Bass Guitar",
+        "Picked Bass Guitar",
+        "Metal Rhythm Guitar",
+        "Metal Lead Guitar",
+        "Acid Saw Line",
+        "Acid Square Line",
+        "Acid Screamer",
+        "Acid Chirp",
+        "Warehouse Rave Stab",
+        "Dub Chord Stab",
+        "Deep Dub Sub",
+        "Vapour Pad",
+        "Echo Chamber Blip",
+        "Hiss and Static Bed",
+        "Detroit String Pad",
+        "Detroit Chord Stab",
+        "Detroit FM Bass",
+        "Hi-Tech Lead",
+        "Sequenced Bleep",
+        "Hypnotic Pulse Bass",
+        "Micro Click Bass",
+        "Wood Tick",
+        "Loop Ping",
+        "Drone Swarm",
+        "Rumble Bass",
+        "Hard Offbeat Bass",
+        "Hoover Lead",
+        "Industrial Screech",
+        "Schranz Stab",
+        "Dark Choir Drone",
+        "Warehouse Siren",
+        "Rock Organ",
+        "Arena Pad",
+        "Synth Rock Lead",
+        "Garage Rock Bass",
+        "Disco Octave Bass",
+        "Disco Strings",
+        "Disco Brass Hits",
+        "Space Drum Drop",
+        "Deep Organ Bass",
+        "Deep House Chord",
+        "Smoky Pad",
+        "Late Night Vibe Lead",
+        "Log Drum Bass",
+        "Amapiano Keys",
+        "Sunset Pad",
+        "Whistle Synth",
+        "Roots Bass",
+        "Skank Guitar",
+        "Bubble Organ",
+        "Melodica",
+        "Dub Siren",
+        "Neo Soul Keys",
+        "Velvet Mono Bass",
+        "Silk Pad",
+        "West Coast Whine",
+        "Dembow Bass",
+        "Perreo Pluck",
+        "Tropical Marimba",
+        "Night Drive Pad",
+        "Drill Sliding 808",
+        "Drill Bell",
+        "Drill Strings",
+        "Graveyard Choir",
+        "Highlife Guitar",
+        "Afro Bounce Bass",
+        "Kora Pluck",
+        "Lagos Pad",
+        "Tenor Saxophone",
+        "Solo Trumpet",
+        "Solo Clarinet",
+        "Solo Oboe",
+        "Concert Flute",
+        "Pan Flute",
+        "Solo Violin",
+        "Solo Cello",
+        "Hammered Dulcimer",
     ]
     assert recipes.GENRES == (
         "techno",
@@ -262,10 +364,30 @@ def test_the_twelve_recipes_and_the_packs_seventeen():
         "chiptune",
         "hardstyle",
         "phonk",
+        # techno's sub-styles (each also tagged "techno"), then the band and
+        # club packs
+        "acid",
+        "dub-techno",
+        "detroit",
+        "minimal",
+        "hard-techno",
+        "rock",
+        "disco",
+        "deep-house",
+        "amapiano",
+        "reggae",
+        "rnb",
+        "reggaeton",
+        "drill",
+        "afrobeats",
         "core",  # not a genre: the core library's tag, one a recipe all the same
     )
     for e in RECIPES:
-        assert len(set(recipes.GENRES) & set(e["tags"])) == 1, e["name"]
+        # one genre each; a techno sub-style names itself and its parent
+        genres = set(recipes.GENRES) & set(e["tags"])
+        assert len(genres - {"techno"} or genres) == 1, e["name"]
+        if len(genres) == 2:
+            assert genres - {"techno"} <= set(TECHNO), e["name"]
         assert set(e["tags"]) & {"lead", "bass", "pad", "keys", "fx"}, e["name"]
         assert e["how"]
 

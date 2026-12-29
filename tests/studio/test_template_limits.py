@@ -36,11 +36,6 @@ def _client(tmp_path: Path) -> TestClient:
 # the templates read limits.BAR_CHOICES / STEP_CHOICES / DRUM_STEP_CHOICES
 # / BPM_RANGE instead.
 
-SOUND_BAR_BPM = (
-    '<label>bpm <input type="number" id="t-bpm" name="bpm" min="40" max="200"\n'
-    '                        value="124">'
-)
-
 DRUM_BPM = (
     '<label>bpm <input class="field field-s" type="number" name="bpm" '
     'min="40" max="200" value="124">'
@@ -135,14 +130,8 @@ TRANSPORT_STEPS = (
 )
 
 
-def test_sound_bar_and_drum_transport_render_byte_identical_markup(tmp_path):
+def test_drum_transport_renders_byte_identical_markup(tmp_path):
     with _client(tmp_path) as c:
-        html = c.get("/").text
-        m = re.search(
-            r'<label>bpm <input type="number" id="t-bpm".*?value="124">', html, re.S
-        )
-        assert m and m.group(0) == SOUND_BAR_BPM
-
         html2 = c.get("/view/drums", headers={"HX-Request": "true"}).text
         m2 = re.search(
             r'<label>bpm <input class="field field-s" type="number" name="bpm".*?>',

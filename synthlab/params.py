@@ -930,6 +930,8 @@ _ALL: list[Param] = [
         )
         for name in ("piano_release", "piano_resonance", "piano_pedal")
     ],
+    # the feel's palm (synthlab/feel.py): softer is more muted; appended last
+    _p("vel_mute", "lin", cap=(0.0, 1.0), nogene=_FEEL_WHY),
 ]
 
 PARAMS: dict[str, Param] = {p.name: p for p in _ALL}
@@ -1068,3 +1070,71 @@ def lerp(a, b, t: float):
     if t >= 0.5:
         changes.update({name: getattr(b, name) for name in CAT_GENES})
     return replace(a, **changes)
+
+
+# every field a crossfade can glide: the genes and the hand-made numbers
+FADE_NUMERIC = tuple(n for n, p in PARAMS.items() if p.kind in ("lin", "log", "int"))
+
+
+def pad_weights(x: float, y: float) -> list[float]:
+    """The Evolve pad's place (-1..1 each way, up is +y) as how much of each
+    sound is in it: the centre's, then the corners' (top left, top right,
+    bottom left, bottom right). The centre's falls to nothing at the edge;
+    along the edge the two corners share it (evolvepad.js: the same sum)."""
+    r = max(abs(x), abs(y))
+    if r <= 0:
+        return [1.0, 0.0, 0.0, 0.0, 0.0]
+    u, v = (x / r + 1) / 2, (y / r + 1) / 2
+    return [
+        1 - r,
+        r * (1 - u) * v,
+        r * u * v,
+        r * (1 - u) * (1 - v),
+        r * u * (1 - v),
+    ]
+
+
+def blend(sounds, weights):
+    """Several sounds at once, `weights` of each (summing to 1), by
+    `crossfade`'s rules: the numbers glide, everything else is the
+    heaviest one's (the first of equals); a sound alone is that sound."""
+    top = max(range(len(sounds)), key=lambda i: weights[i])
+    if weights[top] >= 1:
+        return sounds[top]
+    changes: dict = {}
+    for name in FADE_NUMERIC:
+        vals = [getattr(p, name) for p in sounds]
+        if not all(isinstance(v, (int, float)) for v in vals):
+            continue
+        if all(v == vals[0] for v in vals):  # exp(log(320)) is not 320
+            continue
+        if PARAMS[name].kind == "log" and all(v > 0 for v in vals):
+            logs = (w * math.log(v) for w, v in zip(weights, vals, strict=True))
+            out = math.exp(sum(logs))
+        else:
+            out = float(sum(w * v for w, v in zip(weights, vals, strict=True)))
+        changes[name] = round(out) if PARAMS[name].kind == "int" else out
+    return replace(sounds[top], **changes)
+
+
+def crossfade(a, b, x: float):
+    """The sound at `x` between `a` (0) and `b` (1): at an end, that sound
+    itself, every field; between, the numbers glide (log ones
+    geometrically, whole ones rounded) and everything else — shapes, filter
+    types, the sample, the name — is the nearer end's. Unlike `lerp`, no
+    field is left out, so an end always is what the slot holds."""
+    if x <= 0:
+        return a
+    if x >= 1:
+        return b
+    changes: dict = {}
+    for name in FADE_NUMERIC:
+        va, vb = getattr(a, name), getattr(b, name)
+        if not isinstance(va, (int, float)) or not isinstance(vb, (int, float)):
+            continue  # drawn automation: the nearer end's
+        if PARAMS[name].kind == "log" and va > 0 and vb > 0:
+            out = float(va) * (float(vb) / float(va)) ** x
+        else:
+            out = float(va) + (float(vb) - float(va)) * x
+        changes[name] = round(out) if PARAMS[name].kind == "int" else out
+    return replace(b if x >= 0.5 else a, **changes)

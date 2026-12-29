@@ -49,6 +49,7 @@ _NOTE_FIELDS = (
 # exactly what its loop plays)
 _NOTE_OPTIONAL = (
     "strum",
+    "guitar",
     "note_nudge",
     "note_chance",
     "arp_pattern",
@@ -150,7 +151,20 @@ def _fits(track: dict, want: dict, role: str) -> bool:
     return same
 
 
-def _synth_name(song: dict) -> str:
+def free_track_name(song: dict, name: str) -> str:
+    """`name`, or "name 2"... while a track of the song has it."""
+    taken, n, out = {t["name"] for t in song["tracks"]}, 1, name
+    while out in taken:
+        n += 1
+        out = f"{name} {n}"
+    return out
+
+
+def _synth_name(song: dict, patch: dict | None = None) -> str:
+    """A new synth track's name: its sound's, when `patch` has one."""
+    own = str((patch or {}).get("name") or "")
+    if own and own != "init":
+        return free_track_name(song, own[:32])
     taken = {t["name"] for t in song["tracks"]}
     n = 1
     while f"Synth {n}" in taken:
@@ -198,6 +212,8 @@ def place_lanes(
     *,
     crowded: list | None = None,
     onto: list | None = None,
+    busy: frozenset[str] = frozenset(),
+    named: bool = False,
 ) -> list[str]:
     """A synth track id for each lane, in increasing song order (so the
     first lane is the section's main lane), reusing a track whose sound
@@ -214,7 +230,11 @@ def place_lanes(
     `onto` (the 8-track cap's choice): a list of
     [track id, "replace" | "keep"] taken in order by each lane that needs a
     track of its own when none can be added (`_onto`); once it runs out the
-    next such lane raises `TrackCap`, which carries what the choice needs."""
+    next such lane raises `TrackCap`, which carries what the choice needs.
+
+    `busy`: tracks no lane may take (a loop laid over a section that plays
+    already never replaces what is there). `named`: a new track is called
+    by its sound, not "Synth 3"."""
     out: list[str] = []
     prev = -1
     choices = list(onto or [])
@@ -223,7 +243,7 @@ def place_lanes(
         synth = [
             (i, t)
             for i, t in enumerate(song["tracks"])
-            if t["kind"] == "synth" and t["id"] not in out
+            if t["kind"] == "synth" and t["id"] not in out and t["id"] not in busy
         ]
         pick = next(
             (t for i, t in synth if i > prev and _fits(t, want, lane["role"])), None
@@ -234,7 +254,8 @@ def place_lanes(
                 twin = twin or next(
                     (t for _i, t in synth if _fits(t, want, "layer")), None
                 )
-                name = sm._primed(twin["name"]) if twin else _synth_name(song)
+                name = sm._primed(twin["name"]) if twin else ""
+                name = name or _synth_name(song, want["patch"] if named else None)
                 init = {k: want[k] for k in ("patch", "fx", "curves", "gain", "mute")}
                 tid = sm.add_track(song, "synth", name, **init)
                 pick = song["tracks"][sm.track_index(song, tid)]
@@ -403,7 +424,8 @@ def lane_render(seq: dict, cells, main_vel: dict | None, total: int) -> dict:
     - `cuts`: the ones on its own cells (two notes side by side).
     - `arp_mode`/`arp_octaves`: only when the arp is on; `arp_pattern`
       only when it plays one (arp_mode "pattern").
-    - `strum`: only when set, and never under an arp (one note a step).
+    - `strum`, `guitar`: only when set, and never under an arp (one note a
+      step).
     - `note_chance`: on the steps it reads, only when any.
     - `note_locks`: likewise.
     - `note_feel`: each of its notes' own feel (on a note's start among its
@@ -437,6 +459,8 @@ def lane_render(seq: dict, cells, main_vel: dict | None, total: int) -> dict:
             out["arp_pattern"] = copy.deepcopy(seq["arp_pattern"])
     elif seq.get("strum"):
         out["strum"] = float(seq["strum"])
+    if not arp_on and seq.get("guitar"):
+        out["guitar"] = dict(seq["guitar"])
     if not arp_on and (nudge := seq.get("note_nudge")):
         # timing inside a step: only on its note steps (no other is heard)
         mine = {str(x) for x in note_steps}
@@ -489,6 +513,7 @@ def pattern_seq(pat: dict, spb: int) -> dict:
         "arp_mode": pat["arp_mode"],
         "arp_octaves": pat["arp_octaves"],
         **({"strum": pat["strum"]} if pat.get("strum") else {}),
+        **({"guitar": pat["guitar"]} if pat.get("guitar") else {}),
         **({"arp_pattern": pat["arp_pattern"]} if pat.get("arp_pattern") else {}),
         # timing inside a step and a step's chance: absent
         # when the pattern has none, so no lane's key gains them
@@ -610,6 +635,7 @@ def add_loop_section(
                     "clip": c["clip"],
                     "at_bar": min(int(c["at_bar"]), limits.MAX_SECTION_BARS - 1),
                     "gain": c["gain"],
+                    **sm.take_turns(c),
                 }
                 for c in arr["clips"]
             ]
@@ -618,14 +644,33 @@ def add_loop_section(
 
 
 def _note_cells(
-    song, index, sid, name, arr, lanes, curves_default, metered, crowded, onto=None
-):
+    song,
+    index,
+    sid,
+    name,
+    arr,
+    lanes,
+    curves_default,
+    metered,
+    crowded,
+    onto=None,
+    busy=frozenset(),
+    named=False,
+) -> list[str]:
     """Each note lane on a synth track (`place_lanes`) as a pool pattern
     in section `sid`'s cell: the main lane's notes with the loop's
     sequencing, a layer's with its own (`layer_note_data`). A lane that
     carries its own arrangement (`arr`: a scene's slot, each loop on its own
-    grid) is written from it whole."""
-    placed = place_lanes(song, lanes, curves_default, crowded=crowded, onto=onto)
+    grid) is written from it whole. The tracks they landed on."""
+    placed = place_lanes(
+        song,
+        lanes,
+        curves_default,
+        crowded=crowded,
+        onto=onto,
+        busy=busy,
+        named=named,
+    )
     for lane, tid in zip(lanes, placed, strict=False):
         track = song["tracks"][sm.track_index(song, tid)]
         if lane.get("arr") is not None:
@@ -638,6 +683,50 @@ def _note_cells(
             song, index, "notes", f"{name} {track['name']}", metered(data)
         )
         sm.set_cell(song, sid, tid, pid)
+    return placed
+
+
+def layer_lanes(
+    song: dict,
+    index: dict,
+    sid: str,
+    name: str,
+    arr: dict,
+    lanes: list[dict],
+    curves: dict,
+    *,
+    at: int = 0,
+    onto: list | None = None,
+) -> list[str]:
+    """A loop's note lanes over what section `sid` plays already, from bar
+    `at`: each on a track with its sound that is empty there, else on a
+    new one named by its sound. The tracks. `TrackCap` as
+    `add_lanes_section`."""
+    sec = song["sections"][sm.section_index(song, sid)]
+    busy = frozenset(tid for tid, pid in sec["cells"].items() if pid)
+    m = arr.get("meter") or "4/4"
+
+    def metered(data: dict) -> dict:
+        return {**data, "meter": m} if m != "4/4" else data
+
+    placed = _note_cells(
+        song,
+        index,
+        sid,
+        name,
+        arr,
+        lanes,
+        curves,
+        metered,
+        None,
+        onto,
+        busy=busy,
+        named=True,
+    )
+    at = min(max(0, at), sec["bars"] - 1)
+    for tid in placed if at else ():
+        sm.set_span(song, sid, tid, at, sec["bars"] - at)
+    return placed
 
 
 def _new_section(
@@ -737,19 +826,25 @@ def add_scene_section(
 
 
 def add_audio_section(
-    song: dict, name: str, bars: int, meter: str, clip: str, track: str = ""
+    song: dict,
+    name: str,
+    bars: int,
+    meter: str,
+    clip: str,
+    track: str = "",
+    **turns,
 ) -> str:
     """Append a section of `bars` holding `clip` as a take from its first
     bar on an audio track (`track`, else the first, else a new one: a saved
-    loop's audio, "→ Song as audio"). Raises SongError when no audio track
-    can be added."""
+    loop's audio, "→ Song as audio"; `turns`: `sm.take_turns`). Raises
+    SongError when no audio track can be added."""
     tid = track if any(t["id"] == track for t in song["tracks"]) else ""
     tid = tid or ensure_audio_track(song)
     if tid is None:
         raise sm.SongError("The song has no room for an audio track.")
     sid = _new_section(song, name, bars, meter)
     sec = song["sections"][sm.section_index(song, sid)]
-    take = {"track_id": tid, "clip": clip, "at_bar": 0, "gain": 1.0}
+    take = {"track_id": tid, "clip": clip, "at_bar": 0, "gain": 1.0, **turns}
     sec["audio"] = schema.conform([take], _n().SECTION.fields["audio"])
     return sid
 
@@ -806,6 +901,7 @@ def section_loop(song: dict, section: dict) -> dict:
             "clip": a["clip"],
             "at_bar": a["at_bar"],
             "gain": min(1.5, a["gain"] * audio[a["track_id"]]["gain"]),
+            **sm.take_turns(a),
         }
         for a in section["audio"]
         if a["track_id"] in audio and a["track_id"] not in silent
@@ -875,6 +971,7 @@ def _lane_seq(pat: dict, spb: int, period: int, total: int, main_vel: dict) -> d
         "arp_mode": seq["arp_mode"],
         "arp_octaves": seq["arp_octaves"],
         **({"strum": seq["strum"]} if seq.get("strum") else {}),
+        **({"guitar": seq["guitar"]} if seq.get("guitar") else {}),
         **({"arp_pattern": seq["arp_pattern"]} if seq.get("arp_pattern") else {}),
         # a slot's own timing inside a step and chance lane (absent unset)
         **(

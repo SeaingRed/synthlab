@@ -193,11 +193,15 @@ def song_cell_wav(section_id: str, track_id: str, svc: Svc) -> Response | Outsid
     heard at the level it has in the mix. Nothing here is a second render
     path. Its cache key is the solo song's own `section_key` (other tracks'
     sounds are not in it), so it never stands in for the section's normal
-    render, and that one is untouched. 404 for an unknown or empty cell.
+    render, and that one is untouched. An audio track's cell is its takes
+    in the section (the jam's pads). 404 for an unknown or empty cell.
     Renders outside the studio lock, from a snapshot."""
     song, master = svc.song_snapshot()
     index = sm.section_index(song, section_id)
-    if index is None or song["sections"][index]["cells"].get(track_id) is None:
+    sec = song["sections"][index] if index is not None else None
+    if sec is None or not (
+        sec["cells"].get(track_id) is not None or sm.has_takes(sec, track_id)
+    ):
         return Response(status_code=404)
 
     def run() -> Response:
@@ -1325,7 +1329,12 @@ def _notes_grid(song: dict, p: dict, form: dict) -> None:
     merged = {"bars": str(bars), "steps": str(spb)}
     merged |= {"arp_mode": p["arp_mode"], "arp_octaves": str(p["arp_octaves"])}
     merged["strum"] = str(p.get("strum", 0.0))
-    lanes = ("vel.", "slide.", "arp_mode", "arp_octaves", "strum")
+    hand = p.get("guitar") or {}
+    merged |= {
+        "guitar": hand.get("pattern", ""),
+        "guitar_shape": hand.get("shape", ""),
+    }
+    lanes = ("vel.", "slide.", "arp_mode", "arp_octaves", "strum", "guitar")
     merged |= {k: v for k, v in form.items() if k.startswith(lanes)}
     arr = arrangement_from_form(merged, sm.bar_choices(spb), m)
     whole = "bars" in form or "steps" in form
@@ -1357,6 +1366,10 @@ def _notes_grid(song: dict, p: dict, form: dict) -> None:
         p["strum"] = arr.strum
     else:
         p.pop("strum", None)
+    if arr.guitar:
+        p["guitar"] = arr.guitar
+    else:
+        p.pop("guitar", None)
     for field, prefix in (
         ("velocities", "vel."),
         ("slides", "slide."),

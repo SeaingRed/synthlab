@@ -1668,6 +1668,145 @@ def _phonk(song: dict) -> list[dict]:
     ]
 
 
+def _plays(song: dict, secs: list[dict], tracks: list[dict]) -> bool:
+    """Each of `secs` (and there is one) has one of `tracks` sounding."""
+    return bool(secs) and all(any(_sounding(song, s, t) for t in tracks) for s in secs)
+
+
+def _hard_techno(song: dict) -> list[dict]:
+    """Hard techno."""
+    secs = song["sections"]
+    drops = [s for s in secs if is_drop(s)]
+    kick = _kit(song, "kick")
+    basses = _tracks(song, "bass")
+    rumble = [t for t in basses if _unit(t, "reverb") and _ducked(t, 0.6)]
+    between = any(
+        (ons := note_ons(song, d, t)) and not ons & kick_set(song, d)
+        for d in drops
+        for t in basses
+    )
+    return [
+        _tempo(song, 138, 155),
+        _c(
+            "four on the floor in every drop",
+            bool(drops) and all({0, 4, 8, 12} <= kick_set(song, d, 1) for d in drops),
+        ),
+        _c(
+            "a driven kick (the kit's drive 3 or more) clipped on the bus",
+            float(kick.get("drive", 0.0)) >= 3
+            and any(u["kind"] == "clip" for u in _bus(song)),
+        ),
+        _c(
+            "a rumble in every drop: a bass through a room, ducked hard",
+            _plays(song, drops, rumble),
+        ),
+        _c("a bass between the kicks, never on one", between),
+        _c("a breakdown of 16 bars or more without drums", _breakdown(song, 16)),
+        _c("a cut before a drop", _cut_into_drop(song)),
+    ]
+
+
+def _acid(song: dict) -> list[dict]:
+    """Acid techno."""
+    secs = song["sections"]
+    drops = [s for s in secs if is_drop(s)]
+    lines = [
+        t
+        for t in _tracks(song, "bass")
+        if t["patch"].get("osc1") in ("saw", "square")
+        and float(t["patch"].get("resonance", 0.0)) >= 0.5
+        and _unit(t, *_DIRT)
+    ]
+    moving = [
+        s
+        for s in secs
+        if any(ln["target"] == "cutoff" for t in lines for ln in _lanes(s, t["id"]))
+    ]
+    return [
+        _tempo(song, 125, 140),
+        _c("one resonant, driven saw or square line for a bass", bool(lines)),
+        _c("the line plays in every drop", _plays(song, drops, lines)),
+        _c("its filter moves in five sections or more", len(moving) >= 5),
+        _c(
+            "four on the floor in every drop",
+            bool(drops) and all({0, 4, 8, 12} <= kick_set(song, d, 1) for d in drops),
+        ),
+        _c(
+            "an open hat on every offbeat of a drop",
+            bool(drops)
+            and all({2, 6, 10, 14} <= _first_bar(song, d, ("ohat",)) for d in drops),
+        ),
+        _c("a cut before a drop", _cut_into_drop(song)),
+    ]
+
+
+def _dub(song: dict) -> list[dict]:
+    """Dub techno."""
+    chords = _tracks(song, "chords")
+    return [
+        _tempo(song, 116, 128),
+        _c(
+            "a chord down a tape echo that feeds back (0.5 or more)",
+            any(
+                (u := _unit(t, "tape_echo")) and u["params"]["feedback"] >= 0.5
+                for t in chords
+            ),
+        ),
+        _c(
+            "the chord's filter moves in three sections or more",
+            sum(
+                any(
+                    ln["target"] == "cutoff"
+                    for t in chords
+                    for ln in _lanes(s, t["id"])
+                )
+                for s in song["sections"]
+            )
+            >= 3,
+        ),
+        _c(
+            "a sine for a sub",
+            any(t["patch"].get("osc1") == "sine" for t in _tracks(song, "bass")),
+        ),
+        _c(
+            "a soft kick (the kit's click 0.1 or under)",
+            float(_kit(song, "kick").get("click", 1.0)) <= 0.1,
+        ),
+        _c("percussion that comes and goes (a chance on its hits)", _chancy(song) > 0),
+        _c("no drop: nothing rises to full", not any(map(is_drop, song["sections"]))),
+    ]
+
+
+def _rock(song: dict) -> list[dict]:
+    """Rock."""
+    secs = song["sections"]
+    full = [s for s in secs if is_drop(s)]
+    guitars = [
+        t
+        for t in song["tracks"]
+        if t["kind"] == "synth"
+        and t["patch"].get("osc1") == "pluck"
+        and t.get("role") != "bass"
+    ]
+    driven = [t for t in guitars if _unit(t, *_DIRT)]
+    backbeat = [s for s in secs if {4, 12} <= _first_bar(song, s, ("snare",))]
+    return [
+        _tempo(song, 110, 140),
+        _c("driven guitars in every chorus", _plays(song, full, driven)),
+        _c("a clean guitar too", any(t not in driven for t in guitars)),
+        _c("a snare on 2 and 4 in three sections or more", len(backbeat) >= 3),
+        _c(
+            "a half-time section: the snare on 3 alone",
+            any(_first_bar(song, s, ("snare",)) == {8} for s in secs),
+        ),
+        _c(
+            "a bass guitar: a plucked string",
+            any(t["patch"].get("osc1") == "pluck" for t in _tracks(song, "bass")),
+        ),
+        _c("no riser: the band does it", not any(_takes(s, "riser") for s in secs)),
+    ]
+
+
 SIGNATURES = {
     "trance": _trance,
     "melodic_techno": _techno,
@@ -1687,6 +1826,10 @@ SIGNATURES = {
     "chiptune": _chiptune,
     "hardstyle": _hardstyle,
     "phonk": _phonk,
+    "hard_techno": _hard_techno,
+    "acid_techno": _acid,
+    "dub_techno": _dub,
+    "rock": _rock,
 }
 
 

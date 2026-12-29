@@ -133,6 +133,22 @@ what is playing and how to record live are all clear at a glance): `bend` (the s
 of dock the keys take a row of their own above bend | now | monitor;
 phones (≤ 900px) have it static, not sticky.
 
+**The keys settings a sound is saved with** (`schema.SOUND_KEYS`: Room,
+strum, human, velocity, hold, "each key plays"): Save writes them as `keys` in the
+preset's meta sidecar (`sounds-and-breeding.md`, "Preset format 2"), and loading
+that sound sends them back as an `HX-Trigger`, `sound-keys`, that
+soundkeys.js puts on the dock. "with the sound" in the Monitor
+(`#keys-recall`, per browser: `synthlab.keysRecall`, on by default) turns
+the recall off; saving still writes them. Adding a sound as a layer never
+moves them, nor does a sound that carries none (every shipped one, and
+any saved before this). Volume is never saved, and Ctrl+Z after a load
+brings back the sound, not these. `tests/studio/test_sound_keys.py`,
+`tests/browser/test_sound_keys.py`.
+
+**The head holds the scope and the spectrum** (`.vizbar`; double size with
+`#viz-size`, where the canvases overlap the row under the head rather than
+making the dock taller).
+
 **Its height** (kept small, so more of the page is on screen): the
 "⌨ keyboard" head stands at the toolbar's left end (absolute, `--kbd-head-w` of
 padding: from 901 px; folded it is still the one row), `bend` puts its
@@ -226,6 +242,16 @@ chords.js), so a view swap does not put it back to 0, and the deck's
 of Right Shift — its light waits in the accent while armed and holds
 once a note is latched) are one click each.
 
+**The guitar hand** (`static/guitar.js`, per browser: `synthlab.guitar`;
+its pure half is `studio/guitar.py` line for line). **guitar shape**
+(`#kbd-guitar`, in the keys arp's ⚙): with one picked, every chord the
+keys or the pads play is that grip, strummed once at the keys strum's
+speed, and it stops the chord before it; two within a third of a second
+make the second an up stroke. **⫽ strum**, a mode of the keys arp, strums
+the chord you hold by a pattern (`#arp-strum`) of sixteenths on the
+tempo; the arp's rate, octaves and gate are not read. A stroke's mute
+rides the note-on (`S.piano.noteOn(…, mute)`).
+
 **Typing and the typing rows** (the QWERTY group): **typing**
 (`#keys-toggle`) is one click in the toolbar, lit while typing plays.
 **Typing → keys | pads** (`#kbd-typeto`): on a page with pads
@@ -312,11 +338,13 @@ together, and its settings are data attributes wherever they are drawn —
 `[data-key-capture]`, the length (`#key-bars` here, the deck's ▾
 `[data-key-len]`), one preference each.
 
-- **The keys alone.** It records the key bus — `keys.js`'s `keyTap`, a
-  gain after the bus limiter and before the live out, so every key,
-  chord, pad of the keyboard, MIDI note and live FX lane, but not the
-  room — or, while the talkbox speaks for the keys, its vocoder's output
-  (`S.talkbox.out()`). Never the master: the beat is not in a take.
+- **Everything played, as heard.** It records `S.getPlayed()`, audio.js's
+  bus of what is played by hand: every key, chord, MIDI note and live FX
+  lane of both hands, the talkbox, the Room, the drum pads and the typing
+  rows' drums, the live vocal, and the Perform FX held over them
+  (`S.recTap`). A new source that is played goes to `getPlayed`; an audition
+  (a sound's or a clip's ▶) goes to the master and is in no take. Never in
+  one: the metronome, the volume, the looper's own loops, and the beat —
   **+ beat** (`#key-beat`, per browser `synthlab.keyRecBeat`, off) takes
   the master bus instead (the meta says `beat`).
 - **On the loop's bars.** With the loop playing (`S.isPlaying`) a press
@@ -356,15 +384,14 @@ together, and its settings are data attributes wherever they are drawn —
   the recording's start was stamped at MediaRecorder's `onstart`, which
   Chromium fires 60-80 ms after the recorder has begun (its first sample
   is ~7 ms before `start()`), and the keys reach the tap through the key
-  bus's limiter, a DynamicsCompressorNode that delays by its 6 ms
-  look-ahead. keyrec.js `finish` now measures the start: past the take's
+  bus's limiter and the Room's compressor, DynamicsCompressorNodes that
+  each delay by a 6 ms look-ahead. keyrec.js `finish` now measures the start: past the take's
   end (≥ 0.25 s: never in the cut) a 12 ms 1 kHz burst goes into the
   recorder alone at a known context time, and the sharpest rise in energy
   within 40 ms of where `start()` puts it is where it landed (`sample0`;
   not found, `start()` is the guess); the cut starts the look-ahead later
-  (`LOOKAHEAD`). Every source a take hears has the keys behind that
-  limiter (the talkbox and the master are fed from the tap), so a
-  "+ beat" take's beat sits 6 ms early on its bar line. The ~300 ms the
+  (`LOOKAHEAD`, 12 ms: both). The pads and the live vocal pass neither, so
+  they and a "+ beat" take's beat sit up to 12 ms early against the keys. The ~300 ms the
   marker needs to reach the recording is added to the take's finish.
 - **The notes**: piano.js calls `S.keyNote(token, midi, velocity)` on every
   note and `S.keyNote(token)` where it ends (a pedal or latch hold included;
@@ -493,6 +520,10 @@ together, and its settings are data attributes wherever they are drawn —
   shaper"). keyrec.js and shaper.js post through `synthlab.send`
   (audio.js; frontend.md, "`synthlab.send`").
 
+**⏺ 30s** (`#live-rec`, **Alt+E**, liverec.js) is not a take of the keys: it
+records everything heard, from the press, then opens the cutter
+(`loop-and-perform.md`, "The live recording").
+
 **⟲ keys capture** (`#key-capture`, **Alt+T** — Alt+C is the jam's
 capture on Song, Alt+Shift switches Windows' input): keeps
 what was just played on the keys or MIDI, **without** ⏺ Rec, as a loop.
@@ -591,8 +622,8 @@ the whole first screen (`tests/browser/test_keyboard_dock.py`).
 `.pkey` of every octave has a `.qhint`, and `applyRows` writes into the
 key whose MIDI note is `rowMidi(row, i)` — the same function the keydown
 handler plays a piano row from, and `padOn`'s sum for a row of notes. A
-key several typed keys play shows ONE letter, the lowest row's (rows by
-sound: each row runs from C), and carries them all in `data-typed` and
+key several typed keys play shows ONE letter, the lowest row's (order
+"level": each row runs from the same note), and carries them all in `data-typed` and
 its `title` ("typed: Z, A") — a "VK" / "Q1" pile reads as noise;
 a chord row names no key (a chord has no one key); a typed key whose
 note is above the keys showing is named nowhere. Never work a layout out
@@ -605,11 +636,18 @@ key shows one).
 
 **Stacked typing rows lift by an octave** (`chords.js` `ROW_ORDER`/
 `startOf`): two rows set to the same surface would play identical
-notes, so rows rank bottom-to-top (Z, A, Q, 1) and each one above the
-first transposes +12 semitones — an octave rather than "the next N pads",
-because there are only ~11 note pads and 5-7 chord pads to slice into.
-The lift must reach all three trigger paths (`padOn`, `padNotes`, the
-chromatic piano row).
+notes, so rows rank bottom-to-top (Z, A, Q, 1) and each carries on from
+where the one below it ended, past the last pad an octave (the pads' own
+span) up. The lift must reach all three trigger paths (`padOn`,
+`padNotes`, the chromatic piano row). **Rows → sounds changes none of it**:
+which layer a row sounds on is rowsounds.js's, which notes it plays the
+rows' — four rows of notes are one run, low to high, over four sounds (each
+row used to start again on the same note). **A run too long for a keyboard
+starts lower** (`dropOf`): four rows of notes in key are 43 keys, six
+octaves, which from A3 ran past the last MIDI note; a run whose top is over
+C8 at the default octave drops by whole octaves. **A row set to an empty
+layer plays the edited one** (/patch.json's `sounds`; the layer menu says
+"empty"), a muted layer's row nothing (`tests/browser/test_rows_by_sound.py`).
 
 ### Order and halves: the snake, and each hand its own choice
 
@@ -617,7 +655,9 @@ Two choices in the rows' panel (`keyorder.js`, per browser:
 `synthlab.rowOrder`, `synthlab.halves`), for the **rows** layout only —
 letters and columns are their own, and both choices are dimmed there:
 
-- **order**: *straight* — every row left to right, as above — or
+- **order**: *straight* — every row left to right, as above —, *level* —
+  no row carries on, each starts on the same note (with rows → sounds, the
+  same notes under four sounds) — or
   ***snake***: of the rows that carry on from each other (the same choice,
   ranked bottom-up), every other one turns back, so the run goes Z → /,
   then ' → A, then Q → ], each row starting above where the one below it
@@ -625,8 +665,7 @@ letters and columns are their own, and both choices are dimmed there:
   `at(r, i)` (`startOf(r)` plus the key's index, reversed on an odd
   `rank`): the keydown, the labels (`rowMidi`) and a pad row's tiling all
   read it, so a label never disagrees with what plays. A row playing
-  alone (or rows → sounds: every row its own keyboard) has nothing to
-  carry on from and runs left to right.
+  alone has nothing to carry on from and runs left to right.
 - **the halves** (`#kbd-halves`): the left hand's letters (Q–T, A–G, Z–B)
   and the right hand's (the rest of each letter row) each play a choice of
   their own — *the rows below* (what the panel's rows say), ***drums***, any
@@ -647,6 +686,11 @@ letters and columns are their own, and both choices are dimmed there:
   rows. A letter row's own select is disabled while neither half reads it.
   Both on *the rows below* at ±0 is the whole keyboard. An older
   `synthlab.rowSplit` "drums" is read as the right half on the drums.
+
+**With two hands on** each half also has a sound (`sound`, `halfOf`), ⇄
+trades it with the rest, and the halves are in force whatever their
+choices; on-screen and MIDI keys change hands at `#hand-split`
+(`synthlab.handSplit`). `synths.md`, "Two hands".
 
 Either one on, **the classic two-row piano gives way**: Q and A both on
 piano are then one chromatic run with the Z row, like any surface (in a
@@ -1070,8 +1114,8 @@ held WAV note. The worklet voice joins the same key bus (`keyBus`,
 after the WAV-only live filter): one gain stage for both. Its limiter
 (threshold -4 dB, ratio 20) is a DynamicsCompressorNode, which adds two
 things of its own that the level and the timing of a take must count:
-a makeup gain on all it passes (2.28 dB here: `keylevel.KEY_MAKEUP`) and a
-6 ms look-ahead delay (keyrec.js `LOOKAHEAD`).
+a makeup gain on all it passes (2.28 dB here, 0.81 at the Room's:
+`keylevel.KEY_MAKEUP`) and a 6 ms look-ahead delay (keyrec.js `LOOKAHEAD`).
 
 ## Held keys loop a separate render
 

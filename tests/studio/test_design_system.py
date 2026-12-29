@@ -719,7 +719,7 @@ def test_a_promoted_component_is_defined_once_and_in_the_shared_section():
     assert [" ".join(s.split()) for s in said] == [".meter:not(button)"], said
     assert "#ctl-menu" not in CSS + DENSE
     # the top dock's height and the rack widths are the shell's tokens
-    assert CSS.count("--top-h: 95px") == 1 and DENSE.count("--top-h: 59px") == 1
+    assert CSS.count("--top-h: 62px") == 1 and DENSE.count("--top-h: 23px") == 1
     for local in ("--b3-top", "--dock-h"):
         assert local not in CSS + DENSE, local
     assert CSS.count("--rack-w: 240px") == 1 and "var(--rack-w)" in DENSE

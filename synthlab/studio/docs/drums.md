@@ -436,6 +436,23 @@ style of another meter takes the loop there first.
   Chiptune and Hardstyle read as **dirty kits** in
   `tests/test_drumhits.py` (low toms read as kicks, an all-noise snare's
   tail as an open hat, the long driven kick's tail as more hits).
+- **Techno's sub-styles, the band and club beats** (the packs are
+  `sounds-and-breeding.md`, "The guitars, techno's sub-styles, the band and
+  club packs"), inserted before `roll`, 18 styles in menu families of their
+  own. Techno: `acid-techno` (~132: an open hat on every offbeat),
+  `dub-techno` (~124: a rim by chance, one clap a bar), `detroit` (~128:
+  shuffled sixteenth hats, a tom answering), `minimal` (~127), `hard-techno`
+  (~145), `schranz` (a tom loop, no clap), `warehouse-break` (a broken
+  kick). Band and club: `rock`, `rock-half` (the snare on 3), `disco`,
+  `deep-house` (swung 0.14), `amapiano` (a shaker, the rim off the beat),
+  `one-drop` (nothing on 1, kick and rim together on 3), `steppers`, `rnb`
+  (swung 0.18), `dembow` (the snare on 3-3-2 across four kicks), `drill`
+  (hats in 3-3-2, the second snare late), `afrobeats` (the 3-2 clave on the
+  rim). Kits, one a style: *Acid Warehouse*, *Dub Techno*, *Detroit*,
+  *Minimal*, *Hard Techno*, *Rock*, *Disco*, *Deep House*, *Amapiano*,
+  *Reggae* (`one-drop`), *R and B*, *Reggaeton* (`dembow`), *Drill*,
+  *Afrobeats*. Acid Warehouse, Hard Techno and Drill are dirty kits in
+  `tests/test_drumhits.py`.
 
 ## Percussion one-shots
 

@@ -479,6 +479,10 @@ UNITS: dict[str, list[dict]] = {
     ],
     # fx2-worklet.js: the multiband drive, every mode, a band left at 1
     "mbdrive": [{"kind": "mbdrive", "params": {"low": 6.0, "mid": 2.0}}],
+    "amp": [{"kind": "amp", "params": {"gain": 44.0, "mid": -3.0, "cab": 3}}],
+    "amp_double": [
+        {"kind": "amp", "params": {"gain": 20.0, "treble": 4.0, "cab": 1, "double": 1}}
+    ],
     "mbdrive_hard": [
         {"kind": "mbdrive", "params": {"mid": 9.0, "high": 4.0, "mode": 1, "mix": 0.7}}
     ],
@@ -678,6 +682,7 @@ def test_livefx_sends_every_worklet_unit_to_the_worklet():
         "transient",
         "mbdrive",
         "resonator",
+        "amp",
     }
     fx3 = FXW.with_name("fx3-worklet.js").read_text(encoding="utf-8")
     own = fx3.split("const kinds = new Set([", 1)[1].split("]);", 1)[0]

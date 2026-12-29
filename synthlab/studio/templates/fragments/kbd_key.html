@@ -1,0 +1,19 @@
+{# synthlab/studio/templates/fragments/kbd_key.html #}
+{# The loop's key and tuning, in the keyboard dock's head on every page: it is
+   what the keys, the chord pads and the note grid work in. A region
+   (service.REGIONS "kbd-key"), morphed so the select in hand keeps focus.
+   Its post carries the key alone; the merge keeps the rest. #}
+<form class="kbd-key" id="kbd-key" role="group" aria-label="Key" title="The key the keys, the chord pads and the loop's notes work in"
+      hx-post="/fragment/arrangement" hx-trigger="input" hx-sync="this:queue last" hx-swap="none"
+      {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
+  <span class="caps">key</span>
+  <select class="field field-s" name="root" aria-label="root" data-cmd="Key: root" data-cmd-group="Keyboard">
+    {% for r in roots %}<option {% if arrangement.root == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <select class="field field-s" name="scale_name" aria-label="scale" data-cmd="Key: scale" data-cmd-group="Keyboard">
+    {% for sc in scales %}<option {% if arrangement.scale_name == sc %}selected{% endif %}>{{ sc }}</option>{% endfor %}
+  </select>
+  <select class="field field-s" name="tuning" aria-label="tuning" title="Microtonal tuning table" data-cmd="Key: tuning" data-cmd-group="Keyboard">
+    {% for tn in tunings or ["12-TET"] %}<option value="{{ tn }}" {% if arrangement.tuning == tn %}selected{% endif %}>{{ tn }}</option>{% endfor %}
+  </select>
+</form>

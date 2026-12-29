@@ -101,7 +101,13 @@
      neither is in the patch, the loop render, a bounce or an export, so they
      are grouped apart from the sound and say so. #}
   <fieldset class="monitor" aria-describedby="monitor-note">
-    <legend><span class="caps" title="How you hear it, not what it is: neither is saved with the sound, bounced or exported.">Monitor</span> <span id="monitor-note" class="not-saved badge">not saved with the sound</span></legend>
+    <legend><span class="caps" title="How you hear it, not what it is: neither is bounced or exported.">Monitor</span>
+      {#- a saved sound keeps how it was played (soundkeys.js): this browser's
+          choice whether loading one puts that back -#}
+      <button type="button" class="btn btn-s" id="keys-recall" aria-pressed="true"
+              data-cmd="Keys settings come with a saved sound: on / off" data-cmd-group="Keys"
+              title="Lit: loading one of your saved sounds puts the keys back as they were when you saved it — Room, strum, human, velocity, hold and what each key plays. Unlit: loading a sound leaves your keys alone. Saving always keeps them; Volume is never saved"><i class="led" aria-hidden="true"></i>with the sound</button>
+      <span id="monitor-note" class="visually-hidden">Room is saved with the sound; Volume is not. Neither is exported.</span></legend>
     <label class="space-ctl" title="a browser-only reverb on the live keys">Room
       <input type="range" id="space" aria-label="room" min="0" max="1" step="0.01" value="0" data-default="0">
     </label>
@@ -167,7 +173,7 @@
           popover, as the typing rows'). In Play beside hold and latch, a
           section of its own (its menu): a captioned group of its own did
           not fit — the toolbar had 4 px to spare at 1920 px on Synths -#}
-      {% set ARP_MODES = [("up", "↑", "up: low to high"), ("down", "↓", "down: high to low"), ("updown", "↕", "up and down"), ("random", "⚄", "random: a shuffle a cycle, the same each time it starts"), ("played", "♪", "as played: in the order the notes were struck"), ("chord", "≡", "chord: the held notes as repeated stabs"), ("pattern", "▦", "pattern: the arp pattern — its rate, direction, octaves and steps (▦ pattern… edits it; the grid arp plays the same one)")] %}
+      {% set ARP_MODES = [("up", "↑", "up: low to high"), ("down", "↓", "down: high to low"), ("updown", "↕", "up and down"), ("random", "⚄", "random: a shuffle a cycle, the same each time it starts"), ("played", "♪", "as played: in the order the notes were struck"), ("chord", "≡", "chord: the held notes as repeated stabs"), ("pattern", "▦", "pattern: the arp pattern — its rate, direction, octaves and steps (▦ pattern… edits it; the grid arp plays the same one)"), ("strum", "⫽", "strum: the chord you hold on a guitar's strings, strummed by the pattern below (sixteenths: the rate, octaves and gate are not read)")] %}
       <div class="kbd-arp" role="group" aria-label="keys arp" data-menu-section="Arp">
         <button type="button" id="arp-btn" class="btn btn-s arp-btn" aria-pressed="false" data-cmd="Keys arp: on / off" data-keys="Alt+A"
                 title="Keys arp (Alt+A): a chord you hold — typed, clicked, MIDI, the latch's — plays as an arpeggio on the tempo, on the loop's beat while it plays; it says its mode, rate and octaves. Not the loop's “grid arp” (the Loops page, under FEEL). With latch it keeps running: play over it; latch again (or ■) stops it"><i class="led" aria-hidden="true"></i>arp <span id="arp-face" class="arp-face">↑ 1/8</span></button>
@@ -188,6 +194,17 @@
             <input type="range" id="arp-gate" min="0.1" max="1" step="0.05" value="0.5" style="--fill: 50%" aria-label="arp gate, of a step"></label>
           <label title="the off-beat steps later, as the loop's swing">swing <output id="arp-swing-out">0%</output>
             <input type="range" id="arp-swing" min="0" max="0.6" step="0.05" value="0" style="--fill: 0%" aria-label="arp swing"></label>
+          {#- the guitar hand (guitar.js, per browser: synthlab.guitar): the grip
+              every chord takes, arp or not, and the ⫽ mode's strokes -#}
+          <label title="Guitar shape: every chord the keys and the pads play as a guitar holds it — strummed once (the strum knob is its speed), and a new chord stops the last. Off: the chord's own notes">guitar shape
+            <select class="field field-s" id="kbd-guitar" data-cmd="Keys guitar shape…">
+              <option value="">off</option>
+              {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}">{{ name }}</option>{% endfor %}
+            </select></label>
+          <label title="The strokes the ⫽ strum mode plays on the chord you hold, on the tempo. Picking one turns the arp to ⫽ strum">strum pattern
+            <select class="field field-s" id="arp-strum" data-cmd="Keys arp: strum pattern…">
+              {% for v, (name, text) in guitar.PATTERNS.items() if text %}<option value="{{ v }}" data-text="{{ text }}">{{ name }}</option>{% endfor %}
+            </select></label>
           {#- the arp pattern's editor (fragments/arp_pattern.html): the ▦ mode plays it -#}
           <button type="button" class="btn btn-s" popovertarget="arp-pat" data-cmd="Keys arp: edit the arp pattern"
                   title="The arp pattern the ▦ mode plays — its steps (on, velocity, transpose, gate, chance, repeats), rate, direction, octaves, retrigger and the 12 slots. The grid arp plays the same pattern">▦ pattern…</button>
@@ -258,7 +275,7 @@
           {# rowsounds.js: each typing row plays one layer of the stack (the
              layer column); the on-screen keys and MIDI play the layer being edited #}
           <button type="button" id="rows-toggle" class="btn btn-s" aria-pressed="false" data-cmd="Typing rows play one layer each: on / off"
-                  title="On: each typing row plays its own layer (the layer column: 1 – = layer 1, Q row 2, A row 3, Z row 4); the on-screen keys and MIDI play the layer you are editing. Off: every key plays the whole stack."><i class="led" aria-hidden="true"></i>rows → sounds</button>
+                  title="On: each typing row plays its own layer (the layer column: 1 – = layer 1, Q row 2, A row 3, Z row 4; an empty layer's row plays the one you are editing), the notes running on from row to row, low to high (order: level starts each on the same note); the on-screen keys and MIDI play the layer you are editing. Off: every key plays the whole stack."><i class="led" aria-hidden="true"></i>rows → sounds</button>
         </div>
         {#- the typing layout (letters.js, per browser: synthlab.layout; Alt+L
             from anywhere): rows — each row plays what this panel says, as it
@@ -292,6 +309,8 @@
                     title="Straight: rows that carry on from each other (the same choice) each run left to right — Z → /, then A → ', then Q → ]">→ straight</button>
             <button type="button" data-roworder="snake" aria-pressed="false" data-cmd="Typing rows order: snake (every other row runs back)"
                     title="Snake: every other row turns back, so the run carries on above where it ended — Z → /, then ' → A, then Q → ]. Set the rows to the same choice (all rows: notes or piano) to hear it">⇄ snake</button>
+            <button type="button" data-roworder="level" aria-pressed="false" data-cmd="Typing rows order: level (every row starts on the same note)"
+                    title="Level: no row carries on from another — each starts on the same note. With rows → sounds, the same notes on every row, a sound each">= level</button>
           </span>
         </div>
         {% set HALF_SAYS = "bottom row up: kick snare hat open-hat clap · kick snare rim tom tom2 · tom4 tom5 ride crash crash2 — the beat's own kit" %}
@@ -311,6 +330,10 @@
           </select>
           {% endfor %}
         </div>
+        <label class="kr-all kr-split" title="Two hands: where the on-screen and MIDI keys change hands. Typed keys go by their half of the keyboard"><span class="caps">hands split at</span>
+          <select class="field field-s" id="hand-split" aria-label="two hands: the split point of the on-screen and MIDI keys">
+            {% for o in [2, 3, 4, 5, 6] %}{% for n, i in [("C", 0), ("F", 5)] %}<option value="{{ 12 * (o + 1) + i }}"{% if o == 4 and i == 0 %} selected{% endif %}>{{ n }}{{ o }}</option>{% endfor %}{% endfor %}
+          </select></label>
         <div class="kr-all kr-colnum" role="group" aria-label="the number row, in the columns layout">
           <span class="caps" title="the columns layout's number row: 1 is the A column (C), 2 the S column (D) …">1 – 0</span>
           <span class="seg" id="kbd-colnum" data-keys="Alt+N" data-key-label="Columns layout: the number row plays the next choice (7, maj7, m7, sus4, ♯, octave)">
@@ -368,6 +391,10 @@
       <button type="button" id="key-rec" class="btn btn-s btn-rec key-rec" data-key-rec aria-pressed="false" data-max-take-seconds="{{ limits.MAX_KEY_TAKE_SECONDS | int }}" data-max-free-seconds="{{ limits.MAX_FREE_TAKE_SECONDS | int }}"
               data-cmd="Record a take of the keys" data-keys="Alt+R"
               title="Record what you play over the loop — the keys alone, not the beat — from its next bar line, with the notes: its audio and a loop, in the Loops panel. With a cell selected on the Loops page's launcher it lands there and plays from it — a new loop, or the cell overdubbed or replaced (the choice beside; the Loops page's deck has this same ⏺ Rec) (Alt+R; at most {{ limits.MAX_KEY_TAKE_SECONDS | int }} s — 16 bars from 64 bpm up)">⏺ Rec</button>
+      {#- liverec.js: everything heard, like for like; then the cutter -#}
+      <button type="button" id="live-rec" class="btn btn-s btn-rec key-rec live-rec" data-live-rec aria-pressed="false" data-max-seconds="{{ limits.MAX_LIVE_TAKE_SECONDS | int }}"
+              data-cmd="Record everything you hear, up to 30 seconds" data-keys="Alt+E"
+              title="Record everything you hear, exactly as you hear it — the loop, both hands, pads, the live vocal, the looper, every effect — from now to ■, at most {{ limits.MAX_LIVE_TAKE_SECONDS | int }} s. Then trim either end back and make it a loop (Alt+E)">⏺ {{ limits.MAX_LIVE_TAKE_SECONDS | int }}s</button>
       {#- keyrec.js: where the take lands in the launcher (slots.js's
           selected cell) — shown while one of a lane of notes is selected
           (the Loops page; its deck's Rec ▾ shows it always): a new loop

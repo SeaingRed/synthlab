@@ -485,7 +485,7 @@ def test_an_undo_answers_like_an_edit(client):
 def _topbar(client) -> str:
     html = client.get("/view/song", headers=sr.HX).text
     # the undo / redo group: after the transport, which is first in the bar
-    return html[html.index('class="song-undo"') : html.index('class="song-meta"')]
+    return html[html.index('class="song-undo"') : html.index('class="song-record"')]
 
 
 OFF = 'aria-disabled="true"'

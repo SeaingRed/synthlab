@@ -114,6 +114,7 @@ for (const job of jobs) {
       type: "noteOn", id: "k", freq: job.freq, vel: job.vel, p: job.p, seed };
     if (job.fromFreq) { on.fromFreq = job.fromFreq; on.glideTime = job.p.glide; }
     if (job.rr != null) on.rr = job.rr; // a zone map's strike
+    if (job.mute != null) on.mute = job.mute;
     v.port.onmessage({ data: on });
     const total = job.total, gate = job.gate;
     let i = 0, off = false, bent = job.wheelAt == null, moved = job.ccAt == null;
@@ -1839,6 +1840,15 @@ CASES.update(
             {"vel": 0.35},
         ),  # fmt: skip
         "feel_attack": (Patch(attack=0.05, vel_attack=0.9), {"vel": 0.3}),
+        "feel_mute": (
+            Patch(osc1="pluck", pluck_damping=0.1, release=0.4, vel_mute=0.8),
+            {"vel": 0.4},
+        ),
+        # a stroke's own mute (the guitar hand's), over a touch's
+        "stroke_mute": (
+            Patch(osc1="pluck", pluck_damping=0.1, release=0.3, vel_mute=0.5),
+            {"vel": 0.7, "mute": 0.6},
+        ),
         "feel_strike": (
             Patch(filter_type="lowpass", cutoff=1500.0, strike_var=1.0, drive=2.0),
             {"rr": 3, "vel": 0.8},
@@ -2043,6 +2053,7 @@ FIELD_CASES: dict[str, str] = {
     "vel_tone": "feel_tone_fm",
     "vel_attack": "feel_attack",
     "strike_var": "feel_strike",
+    "vel_mute": "feel_mute",
     "rel_noise": "feel_release",
     "rel_noise_tone": "feel_release",
 }
@@ -2160,6 +2171,7 @@ def _engine(
             gate=gate,
             from_pitch=frm,
             rr=opts.get("rr", 0),
+            mute=opts.get("mute", 0.0),
         )
     finally:
         core.noise = plain
@@ -2205,6 +2217,8 @@ def rendered(tmp_path_factory):
             spec["fromFreq"] = note_to_hz(pitch) * 2 ** (opts["from"] / 12)
         if "rr" in opts:  # the strike, as the noteOn may carry it
             spec["rr"] = opts["rr"]
+        if "mute" in opts:  # a stroke's hand on the strings
+            spec["mute"] = opts["mute"]
         url = spec["p"]["sampler_live"]
         if url:  # what GET <url> answers
             query = dict(parse_qsl(url.split("?", 1)[1]))

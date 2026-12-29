@@ -15,7 +15,17 @@ import json
 import math
 
 from ...sequencer import midi, name_of
-from .. import clips, limits, longaudio, rollview, schema, song_bridge, song_play
+from .. import (
+    clips,
+    limits,
+    longaudio,
+    looplib,
+    rollview,
+    schema,
+    song_bridge,
+    song_play,
+    songshelf,
+)
 from .. import song_model as sm
 from ..curves import GAIN, LANE_TARGETS, lane_range, parse_fx
 from ..fxrack import FX_UNITS, MAX_UNITS, rack_rows
@@ -464,6 +474,8 @@ class SongPage:
         - `song_ruler`: the playlist's bar ruler (`ruler`).
         - `song_blocks`: each filled cell's block on the playlist (`blocks`).
         - `take_bars`: {clip: bars} for the song's takes (`take_bars`).
+        - `take_art`: {clip: {name, tag, color, wave}}, what a take's chip
+          and its pad draw (`songshelf.take_art`).
 
         Only in contexts that name the "song" section (`SONG_NEEDS`)."""
         s = self.state
@@ -502,7 +514,8 @@ class SongPage:
             "song_long": longaudio.rows(self.state.data_dir, song),
             "song_ruler": ruler(song),
             "song_blocks": blocks(song),
-            "take_bars": take_bars(self.state.data_dir, song),
+            "take_bars": (held := take_bars(self.state.data_dir, song)),
+            "take_art": self._take_art(song, held),
             # song creation: the starter sheet, the chord strip, the
             # checklist, the song's own key choices (`songcraft_context`)
             **songcraft_context(song, self.state.arrangement, self.state.layers),
@@ -513,6 +526,24 @@ class SongPage:
                 for lanes in sec.get("auto", {}).values()
                 for ln in lanes
             },
+        }
+
+    def shelf_rows(self) -> list[dict]:
+        """The loop shelf's rows (`songshelf.rows`)."""
+        return songshelf.rows(self.state.data_dir, self.loops_context("song"))
+
+    def _take_art(self, song: dict, held: dict) -> dict:
+        if not held:
+            return {}
+        names = self.take_names(held)
+        return songshelf.take_art(self.state.data_dir, song, held, names)
+
+    def take_names(self, clips) -> dict[str, tuple[str, str]]:
+        """{clip: its loop's (name, tag)} of the `clips` a loop holds."""
+        return {
+            r["audio"]: looplib.shelf_name(r["name"], r["title"], r.get("sound", ""))
+            for r in looplib.rows(self.state.data_dir)
+            if r["audio"] in clips
         }
 
     def calibration(self) -> dict:

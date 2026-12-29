@@ -54,12 +54,13 @@ def _oob_tag(html: str, el_id: str) -> str | None:
 # --- 1. morph answers with the rows it moved and a reset slider -----------------
 
 
-def test_morph_sends_back_the_moved_rows_and_springs_the_slider(tmp_path):
+def test_a_fade_sends_back_the_moved_rows_and_the_strip(tmp_path):
     client = _client(tmp_path)
     s = _st(client)
     s.patch = replace(s.patch, cutoff=500.0, attack=0.01)
     s.slot_a = replace(s.patch, name="bright", cutoff=6000.0, attack=0.4)
-    r = client.post("/fragment/morph", data={"slot": "a", "t": "0.5"}, headers=_hx())
+    s.slot_b = s.patch
+    r = client.post("/fragment/ab/fade", data={"x": "0.5"}, headers=_hx())
     assert r.status_code == 200
     for name in ("cutoff", "attack"):
         tag = _oob_tag(r.text, f"row-{name}")
@@ -69,11 +70,11 @@ def test_morph_sends_back_the_moved_rows_and_springs_the_slider(tmp_path):
     assert f'value="{s.patch.attack}"' in row
     # rows the blend left alone stay put
     assert _oob_tag(r.text, "row-release") is None
-    # the A/B strip comes back on its own, its morph slider at 0 again
+    # the A/B strip comes back on its own, its fader where it was left
     ab = _oob_tag(r.text, "ab-slots")
-    assert ab is not None and 'hx-swap-oob="outerHTML"' in ab
+    assert ab is not None and 'hx-swap-oob="outerMorph"' in ab
     strip = r.text.split('id="ab-slots"', 1)[1]
-    assert re.search(r'name="t"', strip) and 'value="0" name="t"' in strip
+    assert 'value="0.5" name="x"' in strip
 
 
 # --- 2. hx-prompt values are decoded --------------------------------------------

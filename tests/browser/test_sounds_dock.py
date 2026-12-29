@@ -164,3 +164,27 @@ def test_genre_discovery(studio, server):
         card.locator(".load").click()
     studio.settle()
     assert server.state.patch.name == name
+
+
+def test_the_page_raises_no_label_or_summary_issue(studio, server):
+    """Chrome's Issues tab: every label has its field, and a card's shut menu
+    keeps its own Tab order (a tabindex on its summary is an issue)."""
+    server.state.save_preset("One")
+    for view in ("editor", "drums"):
+        page = studio.open(view)
+        assert (
+            page.evaluate(
+                "() => [...document.querySelectorAll('label')]"
+                ".filter((l) => !l.control).map((l) => l.outerHTML)"
+            )
+            == []
+        )
+        assert page.locator("summary[tabindex]").count() == 0
+    page = studio.open("editor")
+    # the list is still one Tab stop outside the shut menus
+    assert (
+        page.locator(
+            "#preset-list .sound-card :is(button, summary)[tabindex='0']"
+        ).count()
+        == 1
+    )

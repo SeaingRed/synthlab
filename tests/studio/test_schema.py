@@ -179,6 +179,9 @@ def test_schema_defaults_match_the_live_defaults(tmp_path):
     for name, node in N.PAYLOAD.fields.items():
         if name in ("baselines", "arrangement", "patch"):
             continue
+        if name == "hand":  # an object, not a field (state/hands.py): none yet
+            assert name not in fresh and not s.has_second_hand()
+            continue
         if name in schema.PAYLOAD_OPTIONAL:  # absent when unset: unset is its default
             assert name not in fresh and node.default() == getattr(s, name), name
             continue

@@ -45,9 +45,8 @@
           hx-vals='{"kind": "{{ kind }}"}' hx-swap="none">+ {{ add_label }}</button>
 </section>
 {% endmacro %}
-<aside id="song-pool" class="song-pool" aria-label="Pattern pool"
+<section id="song-pool" class="song-pool" role="tabpanel" aria-label="Pattern pool"
        {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
-  <div class="splitter" data-var="--pool-w" data-scope=".song-view" data-min="180" data-max="520" role="separator" aria-orientation="vertical" aria-label="resize the pattern pool" title="drag to resize · double-click resets" tabindex="0"></div>
   <button type="button" class="pool-open" popovertarget="pool-sheet">
     Patterns <small>{{ song.patterns | length }}</small>
   </button>
@@ -60,4 +59,4 @@
     {{ pattern_list("drums", "Beats", "drum pattern") }}
     {{ pattern_list("notes", "Note patterns", "note pattern") }}
   </div>
-</aside>
+</section>

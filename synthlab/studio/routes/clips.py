@@ -8,12 +8,13 @@ from __future__ import annotations
 import json
 import wave
 
+import numpy as np
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
 from ...audio import read_pcm16
 from ...core import SR
-from .. import limits
+from .. import cliphub, limits, songshelf
 from ..clips import (
     clip_dir,
     clip_safe,
@@ -22,7 +23,15 @@ from ..clips import (
     save_clip,
 )
 from ..render import RenderError
-from ..routing import ClipUpload, RawForm, StrForm, Svc, prompt_value, studio_router
+from ..routing import (
+    ClipUpload,
+    RawForm,
+    StrForm,
+    Svc,
+    lock_free,
+    prompt_value,
+    studio_router,
+)
 from ..state import StudioState
 from ..words import plural
 from .lab import chops_oob
@@ -119,6 +128,32 @@ def clip_wav(name: str, svc: Svc) -> Response:
         path.read_bytes(),
         media_type="audio/wav",
         headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/clip/{name}/wave.svg")
+@lock_free
+def clip_wave(name: str, request: Request) -> Response:
+    """A clip's waveform, `f` clip lengths of it (`songshelf.wave_url`), as
+    tall as its own loudest moment: a mask the Song page paints a loop's
+    colour through. Its URL names the file's version, so it is kept for
+    good. Lock-free: it reads the clip store and its own memo."""
+    data_dir = request.app.state.svc.data_dir
+    pk = cliphub.peaks(
+        data_dir, cliphub.Ref("clip", clip_safe(name)), songshelf.WAVE_COLUMNS
+    )
+    top = float(pk.max())
+    n = max(4, round(len(pk) * songshelf.clean_span(request.query_params.get("f"))))
+    # (a silent clip is a flat line)
+    pk = np.pad(np.maximum(pk[:n] / (top or 1.0), 0.02), (0, max(0, n - len(pk))))
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} 2" '
+        f'preserveAspectRatio="none"><path d="{cliphub.wave_path(pk)}"/></svg>'
+    )
+    return Response(
+        svg,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
 
 

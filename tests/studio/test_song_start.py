@@ -209,8 +209,8 @@ def test_the_empty_song_is_the_starter_sheet_and_the_default_follows_the_last_us
 ):
     html = client.get("/view/song", headers=HX).text
     sheet = html[html.index('class="start-sheet"') :]
-    # eighteen styles and the loop
-    assert sheet.count('class="btn start-btn"') == 19
+    # twenty-two styles and the loop
+    assert sheet.count('class="btn start-btn"') == 23
     assert 'data-default="melodic_techno"' in html
     assert "hx-confirm" not in sheet[: sheet.index("</section>")]
     # the labels: the genre, or a nod to the music it is after
@@ -233,6 +233,10 @@ def test_the_empty_song_is_the_starter_sheet_and_the_default_follows_the_last_us
         "Chiptune",
         "Hardstyle",
         "Phonk",
+        "Hard Techno",
+        "Acid",
+        "Dub Techno",
+        "Rock",
     ):
         assert f'data-cmd="Start a song: {label}"' in sheet
     assert 'data-cmd="Make this loop a song"' in sheet

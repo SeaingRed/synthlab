@@ -182,7 +182,14 @@ a cut and an Impact into each drop) and `phonk` (*Phonk*, 140: the
 cowbell on `chops` — short pitched hits, call and answer, a stutter at
 each phrase's end — over the Phonk 808 on `bass_2step` tucked, the drum
 bus on Phonk Crush, the memphis beat in the hooks, the hard lead in
-them). Melodic techno's label is
+them). Four more: `hard_techno` (*Hard Techno*, 145: the Rumble Bass on
+`bass_rolling`, an offbeat bass, the kit clipped on the bus, a sixteen-bar
+break, the schranz beat in the second drop), `acid_techno` (*Acid*, 132:
+one line on `bass_walk`, tucked, its cutoff on a lane in every section it
+plays), `dub_techno` (*Dub Techno*, 124: no drop — the chord's cutoff and
+its tape echo are the arrangement) and `rock` (*Rock*, 124: palm-muted
+`pump` power chords in the verses, `push` ones in the choruses, a
+half-time solo, a fill and never a riser). Melodic techno's label is
 *Anymore* and trance's *Arm In Arm* (nods, as the others'; ids, kits and
 blurbs' genres are the genre's — "Style packs: garage, techno, house,
 electro, trance"), and five styles play that pack's sounds: melodic techno a Reese, a dark arp, a sung
@@ -338,8 +345,10 @@ changes hands twice or more along the pass; read from the notes with
 `held_steps`, never a track's name), a gated room as a `reverb` followed by a `vgate` on
 the drum bus, a sequenced bass as eight note-ons a bar or more in every
 chorus bar, a pitch-bent pluck as a pitch envelope or a route to
-`pitch`; 10 each for lo-fi, ambient, chiptune, hardstyle and
-phonk — the hooks' rows held straight under swung hats (a pattern's
+`pitch`; 7 each for hard techno, acid, dub techno and rock (a
+room-fed bass ducked hard, a cutoff lane in five sections, a tape echo at
+0.5 feedback or more, driven plucked strings in every chorus); 10 each for
+lo-fi, ambient, chiptune, hardstyle and phonk — the hooks' rows held straight under swung hats (a pattern's
 `swing` 0 for kick and snare), a ghost kick at 0.5 or under, fm4 keys on
 tape (`tape` wow + flutter) and the drum bus on tape, a third of the song
 or more without drums (`quiet_runs`), a wavetable pad whose `wt_pos`
@@ -419,8 +428,7 @@ An empty FX rack (a layer's, the master, a Song track's) is exempt: its
 **"＋ Reverb"** adds a unit and leaves the transport alone. Adding an
 effect never starts the loop or the song (the owner's call, 2026-12-05:
 the old "＋ Reverb ▶" started the working loop unasked).
-- **"▶ Start a song"** — the Song drawer's idle line, Perform's Beats
-  launcher, and a sampler with no sample
+- **"▶ Start a song"** — Perform's Beats launcher, and a sampler with no sample
   (which can only be silent, so nothing nearer its page exists).
 - The Song page's "No tracks yet" has the empty pool's two generator
   buttons (`/song/gen add=` adds the track it writes on).

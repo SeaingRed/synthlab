@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1393 code lines (1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
+// Budget: <= 1400 code lines (1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -145,7 +145,7 @@ const D = { // Patch defaults for anything a message left out
   fm4_feedback: 0, drift: 0, osc1_warp: "off", osc1_warp_amt: 0, osc2_warp: "off", osc2_warp_amt: 0,
   osc3: "saw", osc3_level: 0, osc3_octave: 0, osc3_semi: 0, osc3_detune: 0, osc3_warp: "off",
   osc3_warp_amt: 0, osc1_warp2: "off", osc1_warp2_amt: 0, osc2_warp2: "off", osc2_warp2_amt: 0,
-  osc3_warp2: "off", osc3_warp2_amt: 0,
+  osc3_warp2: "off", osc3_warp2_amt: 0, vel_mute: 0,
   wt_custom: "", voice_mode: "poly", glide_mode: "always", glide: 0, filter2_route: "off",
   filter2_type: "lowpass", filter2_cutoff: 1200,
   filter2_resonance: 0.2, filter2_key_track: 0, filter2_env: 0, env3_attack: 0.01, env3_decay: 0.3,
@@ -291,7 +291,7 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 // the playing feel's note-on touches (synthlab/feel.py at_note): what this
 // voice multiplies its cutoffs (ck), FM brightness (bk), attack (ak), pitch
 // (r) and gain (g) by — null at full velocity and the first strike
-const feelAt = (T, vel, strike, key) => {
+const feelAt = (T, vel, strike, key, mute = 0) => {
   const soft = 1 - clamp01(vel), vt = +T.vel_tone || 0, va = +T.vel_attack || 0, sv = +T.strike_var || 0;
   let ck = 1, bk = 1, ak = 1, r = 1, g = 1;
   if (vt > 0 && soft > 0) { ck = Math.pow(2, -4 * vt * soft); bk = 1 - vt * soft; }
@@ -302,7 +302,8 @@ const feelAt = (T, vel, strike, key) => {
     g = Math.pow(10, sv * 1.5 * (2 * driftU(s, 3 * strike + 1) - 1) / 20);
     ck *= Math.pow(2, sv * 0.25 * (2 * driftU(s, 3 * strike + 2) - 1));
   }
-  return ck === 1 && bk === 1 && ak === 1 && r === 1 && g === 1 ? null : { ck, bk, ak, r, g };
+  const m = 1 - (1 - mute) * (1 - (+T.vel_mute || 0) * soft); // a hand on the strings (feel.muted)
+  return ck === 1 && bk === 1 && ak === 1 && r === 1 && g === 1 && !(m > 0) ? null : { ck, bk, ak, r, g, m };
 };
 // which of a feel's factors scales a route's base (feel.at_note runs before the matrix)
 const FEEL_K = { cutoff: "ck", filter2_cutoff: "ck", fm_index: "bk", fm4_level2: "bk", fm4_level3: "bk", fm4_level4: "bk" };
@@ -432,7 +433,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
       if (v && !v.rel) {
         const T = this.T, t = v.n / sampleRate;
         v.rel = true; v.relN = 0;
-        v.relLevel = this.env(t, this.atk(v, T.attack), T.decay, T.sustain, T.env_curve, v.a0);
+        v.relLevel = this.env(t, this.atk(v, T.attack), ...this.dcs(v), T.env_curve, v.a0);
         v.fRelLevel = this.env(t, T.filter_attack, T.filter_decay, T.filter_sustain, T.env_curve, v.f0);
         v.e3R = this.envK(3, t, v.e30); v.e4R = this.envK(4, t, v.e40);
         if (T.rel_noise > 0) this.relNoise(v);
@@ -467,9 +468,9 @@ class SynthlabVoice extends AudioWorkletProcessor {
     const old = this.voices.get(m.id), T = this.T, zoned = T.osc1 === "sampler" && !!this.smpNow()?.zones;
     if (!one && !zoned && old?.rel && !old.fadeN && Math.abs((old.mf ?? old.target) - m.freq) < 1e-6 * m.freq && m.vel > 0) {
       const u = old.relN / sampleRate;
-      const now = old.relLevel * this.fall(u, T.release, T.env_curve) * old.vel * (old.fk ? old.fk.g : 1);
+      const now = old.relLevel * this.fall(u, this.rls(old), T.env_curve) * old.vel * (old.fk ? old.fk.g : 1);
       // a new strike to the engine: its own feel (a repeat's cents, level, tone)
-      const fk = feelAt(T, m.vel, m.rr ?? this.strike(m.freq), midiOf(m.freq)), g = fk ? fk.g : 1;
+      const fk = feelAt(T, m.vel, m.rr ?? this.strike(m.freq), midiOf(m.freq), m.mute), g = fk ? fk.g : 1;
       old.fk = fk; old.freq = old.target = m.freq * (fk ? fk.r : 1); old.glideN = 0;
       const fNow = old.fRelLevel * this.fall(u, T.filter_release, T.env_curve);
       const e30 = old.e3R * this.fall(u, T.env3_release, T.env3_curve), e40 = old.e4R * this.fall(u, T.env4_release, T.env4_curve);
@@ -482,7 +483,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     let from = m.fromFreq && m.glideTime > 0 ? m.fromFreq : m.freq, gt = m.glideTime;
     if (one) { from = T.glide > 0 && last ? last : m.freq; gt = T.glide; }
     if (T.glide_mode === "legato" && !held) from = m.freq;
-    const rr = m.rr ?? this.strike(m.freq), fk = feelAt(T, m.vel, rr, midiOf(m.freq)), fr = fk ? fk.r : 1;
+    const rr = m.rr ?? this.strike(m.freq), fk = feelAt(T, m.vel, rr, midiOf(m.freq), m.mute), fr = fk ? fk.r : 1;
     const v = {
       freq: from * fr, target: m.freq * fr, mf: m.freq, fk, glideN: 0, glideR: 1, vel: m.vel, n: 0, a0: 0, f0: 0,
       rel: false, relN: 0, relLevel: 0, fRelLevel: 0, fe: 0, pd: false, fade: 0, fadeN: 0, lvl: 1, q: 0,
@@ -652,6 +653,14 @@ class SynthlabVoice extends AudioWorkletProcessor {
   // a voice's attack: the patch's, slower for a soft strike (feel.at_note, held to its cap)
   atk(v, a) {
     return v.fk && v.fk.ak !== 1 ? Math.min(20, Math.max(0.001, a * v.fk.ak)) : a;
+  }
+
+  // its release, cut short by a hand on the strings (feel.muted)
+  rls(v) { const r = this.T.release, m = v.fk?.m || 0; return r + (0.03 - r) * m; }
+
+  dcs(v) { // ... and its decay and sustain
+    const { decay: d, sustain: s } = this.T, m = v.fk?.m || 0;
+    return m ? [Math.pow(Math.max(d, 1e-3), 1 - m) * Math.pow(0.09, m), s * (1 - m)] : [d, s];
   }
 
   // the key-up noise (feel.release_noise): hash noise through one band-pass
@@ -1007,7 +1016,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
   pluck(v, s, u, f) {
     const j = s * MAXU + u;
     let k = v.ks[j];
-    if (!k) k = v.ks[j] = this.pluckInit(s, u, f);
+    if (!k) k = v.ks[j] = this.pluckInit(s, u, f, v.fk?.m || 0);
     const buf = k.buf, i = k.pos, frac = k.frac;
     if (i === 0 && !k.first) k.wrap = buf[0];
     const y = buf[i] * (1 - frac) + (i < buf.length - 1 ? buf[i + 1] : k.wrap) * frac;
@@ -1017,8 +1026,8 @@ class SynthlabVoice extends AudioWorkletProcessor {
     return y * k.scale;
   }
 
-  pluckInit(s, u, f) {
-    const T = this.T, sr = sampleRate, tb = this.tab;
+  pluckInit(s, u, f, mute) {
+    const T = this.T, sr = sampleRate, tb = this.tab, damp = T.pluck_damping + (1 - T.pluck_damping) * mute;
     const period = sr / Math.max(20, Math.min(f, sr / 4)), L = Math.floor(period), frac = period - L;
     const seed = tb ? tb.seeds.indexOf(100 * s + u) : -1; // osc2 + 100, osc3 + 200
     const b = new Float64Array(L + 1);
@@ -1032,7 +1041,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     for (let i = 0; i <= L; i++) b[i] -= mean;
     for (let i = 0; i < L; i++) peak = Math.max(peak, Math.abs(b[i] * (1 - frac) + b[i + 1] * frac));
     return { buf: b.slice(0, L), pos: 0, first: true, wrap: b[L], yprev: b[L - 1], frac,
-      d: 0.5 * T.pluck_damping, loss: 0.996 - 0.03 * T.pluck_damping, scale: 0.8 / (peak || 1) };
+      d: 0.5 * damp, loss: 0.996 - 0.03 * damp, scale: 0.8 / (peak || 1) };
   }
 
   // core.noise, n samples of stream j into out: white is statistical (a
@@ -1494,7 +1503,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
   // 64-sample block edge) into the scratch arrays (the module's set `set`);
   // returns how many ran: fewer than c when its release has finished.
   ctl(v, off, c, N, set) {
-    const T = this.T, sr = sampleRate, curve = T.env_curve || 1, relN = Math.round(T.release * sr);
+    const T = this.T, sr = sampleRate, curve = T.env_curve || 1, rls = this.rls(v), relN = Math.round(rls * sr);
     const rt = this.routed, nr = this.routes.length, S = this.S;
     const { fmt } = this.flags, needLfo = this.needLfo, needFe = this.needFe;
     const { F, W, G, L1, L2, LS, LN, M1, M2, DR, IX, FA, RG, WP, E1, E2, E3, E4, X1, X2, X3, Y1, Y2, Y3, L3, M3 } =
@@ -1534,7 +1543,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     // analog drift: cents at drift 1 x the amount, the knot length (synth.drift_knot)
     const dc = T.drift > 0 ? T.drift * DRIFT_CENTS : 0, kn = BLOCK * Math.max(1, Math.floor(0.5 * sr / BLOCK + 0.5));
     const fmIx = T.osc1 === "fm" || T.osc2 === "fm" || (o3 && T.osc3 === "fm"), ixd = T.fm_decay > 0 ? -1 / (T.fm_decay * sr) : 0;
-    const { decay, sustain, filter_attack: fa, filter_decay: fd, filter_sustain: fs } = T;
+    const [decay, sustain] = this.dcs(v), { filter_attack: fa, filter_decay: fd, filter_sustain: fs } = T;
     const attack = this.atk(v, T.attack), sg = v.fk ? v.fk.g : 1, fix = T.fm_index * bk;
     const pe = T.pitch_env, pk = -5 / (Math.max(T.pitch_env_decay, 1e-3) * sr), vdl = T.vibrato_delay;
     const dv = T.vibrato_rate / sr, dp = T.pwm_rate / sr, dtr = T.tremolo_rate / sr, dfl = T.filter_lfo_rate / sr;
@@ -1580,12 +1589,12 @@ class SynthlabVoice extends AudioWorkletProcessor {
       if (v.fadeN && v.fade <= 0) break; // stolen: faded out
       let amp, ru = -1;
       if (v.rel) {
-        if (!(T.release > 0) || v.relN >= relN) break;
+        if (!(rls > 0) || v.relN >= relN) break;
         // core.adsr: each envelope releases from the gate over its own
         // release time (the voice lives for the amp's), then sits at zero
         const u = v.relN / sr;
         ru = u;
-        amp = v.relLevel * this.fall(u, T.release, curve);
+        amp = v.relLevel * this.fall(u, rls, curve);
         fe = v.fRelLevel * this.fall(u, T.filter_release, curve);
         v.relN++;
       } else {

@@ -1,6 +1,6 @@
 // synthlab/studio/static/space.js
 // SPACE FX chain on the live note path: liveBus -> dry + ping-pong delay +
-// convolution reverb -> master. Builds lazily on first user gesture (needs
+// convolution reverb -> what is played (audio.js getPlayed). Builds lazily on first user gesture (needs
 // an AudioContext, which only exists after one). Budget: <= 150 code lines.
 
 (() => {
@@ -34,7 +34,6 @@
     if (built || !window.synthlab.getCtx()) return;
     built = true;
     const ctx = window.synthlab.getCtx();
-    const master = window.synthlab.getMaster();
 
     liveBus = ctx.createGain();
     dry = ctx.createGain();
@@ -44,7 +43,7 @@
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.knee.value = 24; comp.ratio.value = 4;
     comp.attack.value = 0.003; comp.release.value = 0.25;
-    comp.connect(master);
+    comp.connect(window.synthlab.getPlayed()); // (a take hears the Room)
     liveBus.connect(dry).connect(comp);
 
     // Ping-pong delay: cross-feeding delay pair, panned hard L/R.

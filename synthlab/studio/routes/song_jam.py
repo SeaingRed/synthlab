@@ -36,7 +36,7 @@ MAX_EVENTS_CHARS = 128 * limits.MAX_JAM_EVENTS  # an event is ~70 characters
 TOO_MANY = f"A jam holds at most {limits.MAX_JAM_EVENTS} launches: capture sooner."
 UNREADABLE = "The jam's log could not be read."
 LOOSE = (
-    " A lane or a trimmed block stayed behind where a part is not a whole"
+    " A lane, a take or a trimmed block stayed behind where a part is not a whole"
     " pass of its section."
 )
 
@@ -77,17 +77,24 @@ def song_jam_commit(request: Request, form: StrForm, svc: Svc) -> Response:
     """Capture the jam: `events` (the launcher's log, JSON: `jam.py` says
     what one is) up to bar `bars` become sections at the end of the song —
     one where the sounding cells changed, repeats where a loop went round.
+    `replace=1`: they become the song, in place of the sections it had (the
+    pads the jam was played from; the patterns stay in the pool).
     One undo step. The toast counts them, and says when a lane or a
     trimmed block could not come along."""
     made: dict = {}
+    replace = form.get("replace") == "1"
 
     def change(song):
         ids, loose = jam.commit(song, _events(form), _bars(form))
+        if replace:
+            song["sections"] = [x for x in song["sections"] if x["id"] in ids]
         made.update(ids=ids, loose=loose)
 
     def then():
         n = len(made["ids"])
         say = f"{n} section{'' if n == 1 else 's'} added from the jam."
+        if replace:
+            say = f"The jam is the song now: {n} section{'' if n == 1 else 's'}."
         return {
             "jam-captured": {"sections": made["ids"]},
             "studio-toast": {"message": say + (LOOSE if made["loose"] else "")},

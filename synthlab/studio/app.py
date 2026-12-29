@@ -28,6 +28,7 @@ from ..kits.fetch import KitError
 from ..params import taper
 from . import (
     beatgen,
+    guitar,
     irs,
     limits,
     meter,
@@ -171,6 +172,7 @@ def make_templates() -> Jinja2Templates:
     # the bar (meter.py): the pickers' meters, each grid's step choices
     # and its accents (`meter.step_choices`, `meter.accents`)
     templates.env.globals["meter"] = meter
+    templates.env.globals["guitar"] = guitar  # its shapes and patterns (menus)
     # a felt note's drawing on the roll (grids.html, notefeel.marks)
     templates.env.globals["feel_marks"] = notefeel.marks
     # row headings inside a panel (paramui.SUBHEADS): a global, because a

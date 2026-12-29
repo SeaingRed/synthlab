@@ -184,6 +184,9 @@ pattern to the longest that does.
 
 ### Bridges
 
+(With two hands a section takes both hands' lanes, and gives each its own
+back: `synths.md`, "Two hands".)
+
 **Bridges**: `loop_to_section` ("Add loop to song"), `section_to_loop`
 ("Open in Perform", Perform's section launcher) and the track-sound
 edit (`edit_track` / `mirror_patch_to_track`). The Song page's drawer
@@ -1355,10 +1358,12 @@ scene and its pads are `aria-disabled` and their titles say why
 `tests/studio/test_jam.py`, `test_jam_schedule.py`,
 `tests/browser/test_input_matrix_jam.py`): "◉ Jam" in the topbar (Alt+J)
 puts a **launcher** in the playlist's place — a column a section (a
-*scene*), a row a drums or synth track, a *pad* a cell that holds a
-pattern. It is a mode of the Song page, not a view: `jam-on` on `#view`
+*scene*), a row a track, a *pad* what it plays there: a cell's pattern or
+an audio lane's takes, drawn (the notes, or the waveform) under its name. It is a mode of the Song page, not a view: `jam-on` on `#view`
 (jam.js) and style.css section 29 swap the launcher for the arranger's
-other children. The launcher is included inside `#song-arranger`, so
+other children; the loop shelf stays beside it, and a loop dropped on a
+pad, the "+ lane" row or "+ scene" (or its ＋) is a pad that plays from the
+next quantise point (`loop-placed`). The launcher is included inside `#song-arranger`, so
 every song edit redraws it with the playlist and jam.js lays what sounds
 back over the new markup; it is rendered only when a pad would be, so an
 empty song keeps the arranger's own empty states. **No server state, no
@@ -1375,7 +1380,7 @@ analyser (the row's meter, a real one) into audio.js's master bus.
 Nothing here is a render path, a plan or a key. What follows from that,
 and is said on the page ("tracks before the master chain"): no master
 chain and no returns; a ducked bass ducks to its own section's kick;
-takes and whole stems do not play; mute and solo are ignored (the cell
+whole stems do not play; mute and solo are ignored (the cell
 render ignores them); a pad plays at the track's level and has no fader.
 A bar is the song's meter's (`#jam` `data-bar-beats`: 3 in 3/4, 3.5 in
 7/8) x 60 / bpm seconds — it was 240 / bpm, a 4/4 bar, so a 3/4 song's
@@ -1418,8 +1423,9 @@ past it the page says so once and logs no more). "✕ forget" stops and
 empties it.
 
 **Capture** (`POST /song/jam/commit`: `events` as JSON, `bars` — the
-log's length, the bar in progress counted whole) appends the jam to the
-song through one `_commit`: ONE undo step ("capture the jam"), the
+log's length, the bar in progress counted whole; `replace=1`, "as the
+song": the captured sections are then the whole song) appends the jam to
+the song through one `_commit`: ONE undo step ("capture the jam"), the
 regions by their watches, `jam-captured` in the `HX-Trigger` (the page
 drops its log and leaves Jam). A refusal is a 422 toast with no trigger,
 so **the log is kept**. `jam.timeline` reads the log as parts — a new
@@ -1440,6 +1446,9 @@ and `jam.commit` writes a section a part:
   ×4); past `MAX_SECTION_REPEATS` another section carries on;
 - 5-7 bars holding an 8-bar pattern are two sections (4 + the rest), a
   part longer than `MAX_SECTION_BARS` / `MAX_SECTION_SECONDS` several;
+- **an audio lane's takes** as the part holds them (`jam._takes`): a loop
+  by the turns the part heard; a plain take in the part its
+  first bar falls in (the toast says when one stayed behind);
 - **lanes and trimmed blocks only with a whole pass** (the same length
   as the source section, from its first bar): elsewhere the block plays
   untrimmed and without the lane, and the toast says one stayed behind.
@@ -1547,7 +1556,8 @@ the chord track, `gen` and (where the sheet is drawn) the working
 loop's size.
 
 **Song view** (`views/song.html`, layout A): transport (`song_topbar`),
-pool (`song_pool`), the playlist (`song_arranger`), drawer
+the left column (`.song-side`: the loop shelf, `song_shelf`, and the
+pool, `song_pool`, a tab each), the playlist (`song_arranger`), drawer
 (`song_drawer`). Grid areas `head / top / pool / arr / drawer` at both
 breakpoints (`test_song_names_every_grid_area_at_both_breakpoints`); at
 <= 900px the pool is a declarative-popover bottom sheet. The section /
@@ -1561,22 +1571,20 @@ names the `"song"` section (`service.SONG_NEEDS`).
 901 px). The view is exactly as tall as the window
 under the top dock and nothing on it scrolls the page:
 
-- **the pool** is a full-height column (its splitter still drags
-  `--pool-w`);
+- **the left column** is full height (its splitter drags `--pool-w`);
 - **the playlist's pane** (`.song-arranger`) holds the lanes
   (`.arr-scroll`, a size container that scrolls both ways), the **master
   strip** beside them, and under them the whole stems' rows and the foot.
   **A lane is its share of the pane's height**: `.arr-cell`'s height is
-  `clamp(40px, (100cqh - 66px) / --tracks - gap, 168px)` (`--tracks` is on
+  `clamp(40px, (100cqh - 96px) / --tracks - gap, 120px)` (`--tracks` is on
   `#song-arranger`), so four tracks are four tall lanes with readable
   thumbnails and sixteen are sixteen short ones, with no script. The
   table is `max(100%, its bars)` wide and its last column takes the rest:
   the time axis runs on to the pane's edge;
 - **the editor is docked** (`#song-drawer`): under the playlist. It is a
   pane of the grid, so opening a cell scrolls nothing (songcell.js's
-  `scrollIntoView` finds it in view). While no cell is open the pane is
-  `.drawer-idle`, one line that says what it is for, and the lanes take
-  the height (from 2200 px a narrow column beside the playlist);
+  `scrollIntoView` finds it in view). While no cell is open there is no pane: the lanes take
+  its height, and from 2200 px its width;
 - **the open editor fills its pane, never the page** (a 1-bar riff
   would otherwise take ~70 % of the height). Its row is `fit-content(55 %)`
   under the playlist's `minmax(min(396px, 45 %), 1fr)` — at most 55 %, so
@@ -1636,7 +1644,65 @@ keyboard already posts. Never on a field, and never on a step of a grid
 (a right click erases there).
 
 Comfy and touch keep the flowing layout (style.css 9b5): no master
-strip, no idle pane, the drawer under the arranger.
+strip, the drawer under the arranger.
+
+### The loop shelf
+
+**The loop shelf** (`studio/songshelf.py`, `fragments/song_shelf.html`,
+region `song-shelf`, `static/songshelf.js`; `tests/studio/test_song_loops.py`):
+every saved loop, beat and take on the page itself, so a song is built
+without opening a drawer. A row is `looplib`'s (one list, one watch) with
+what a shelf needs: a name that tells loops apart (`looplib.shelf_name`: a
+looper loop still called "looper A 27" goes by its sound, "Lush Strings",
+with "A27" as its tag), its picture (the notes' roll, or the audio's
+waveform), its bars **on the song** and a colour (`songshelf.tint`, from
+the clip's name) that is the same on its block and its pad. A recording
+that heard nothing says **silent**.
+
+- **In without a drag**: ＋, a double-click or Enter lays the loop over the
+  selected section, from the ruler's marker when it stands in that section
+  (`POST /loop/song` `layer=1`, `as=auto`); with no section yet it makes
+  the first, which sets the song's tempo and key. In the jam it goes to the
+  scene that plays. A row's right-click menu has the rest (`.shelf-acts`:
+  a new section, as audio, favourite, rename).
+- **The tabs, the search and the filters** (All / Notes / Beats / Audio /
+  ★) are in `views/song.html`, outside both regions: a redraw keeps them.
+  A filter is one style rule (`#shelf-filter`), so it holds over a swap.
+- **Desktop only**: at <= 900 px the shelf is not drawn (the clip drawer
+  lists the loops) and the pool is its sheet.
+- **`loop-placed`** (`HX-Trigger` of `/loop/song`: `{section, tracks}`, or
+  `{section, scene: true}` for a new section) says where a loop went: the
+  shelf lights those cells once, the jam launches them.
+- **A waveform** is `GET /clip/{name}/wave.svg?v=&f=` — the clip's peaks as
+  tall as its loudest moment, over `f` clip lengths; its URL names the
+  file's version, so it is immutable — used as a CSS **mask** over the
+  loop's colour (`.wave`): one picture for the row, the block and the pad.
+
+### A loop's audio
+
+**A loop with no notes goes in as its audio**, never as an empty pattern
+(`as=auto`), and as a *loop*: the placed take carries `fit` (the bpm it was
+played at), `turn` (the bars of one time round) and `turns` (how many),
+each absent when unset — so no saved song and no render key moved, and
+`RENDER_REV` did not. The render stretches it from `fit` to the song's
+tempo with its pitch kept, one turn at a time, on the bar lines
+(`arrange._fitted`, `_one_turn`).
+
+- **One turn** is the loop's bars, or as many as were played when its audio
+  ran on past its grid (`tosong.audio_turns`: a looper loop cut at 60 s is
+  25 bars at 100 bpm).
+- **Placed** (`tosong.place_audio`) it goes round to the section's end, on
+  the audio lane it was dropped on, else a lane of its own: the one that
+  plays this clip in another section, else a new one named for the loop
+  (past `MAX_AUDIO_TRACKS`, any that is empty there). A longer loop grows a
+  section that holds nothing else; one with parts in it keeps its length
+  and cuts the loop. In a section with another bar it plays once.
+- **On the block**: its waveform drawn once a turn (`--turn`) with a line
+  where each starts; its right edge (`.take-edge`, songline.js) sets the
+  turns, by whole ones (`POST /song/take/edit` `op=turns`); its menu has
+  "goes round" and "follows the tempo" (`op=fit`).
+- **A cut** at a bar gives each side the turns that start in it
+  (`sm.cut_take`), and is refused inside a turn.
 
 ### The playlist
 
@@ -2069,9 +2135,11 @@ acts only on a drag it saw start (its own `from`) — never on
 | a placed take | an audio lane | `POST /song/take/edit` `op=move`; Ctrl or Alt: the clip route |
 | a whole stem's strip | an audio lane | `POST /song/long` `op=set` (`bar`, `track_id`) |
 | a stem of the library | an audio lane | `POST /song/long` `op=add` (`bar`) |
-| a loop row of the drawer (notes or a beat) | a lane of its kind | `POST /loop/song` (`section_id`, `track_id`, `at_bar`) |
-| a loop row of the drawer | a section's head, the + column | `POST /loop/song` `at_section` |
-| a loop row with audio | an audio lane | its clip, as a clip row |
+| a loop row of the shelf or the drawer (notes or a beat) | a lane of its kind | `POST /loop/song` (`section_id`, `track_id`, `at_bar`) |
+| a loop row | a section's head, the + column, the jam's + scene | `POST /loop/song` `at_section` |
+| a loop row with audio | an audio lane | `POST /loop/song` `layer=1` (`track_id`, `at_bar`): "A loop's audio" |
+| a loop row | the "+ lane" strip under the lanes, the jam's "+ lane" row | `POST /loop/song` `layer=1`: a lane of its own |
+| a loop row | a pad of the jam | as its lane, from bar 1; it plays (`loop-placed`) |
 
 **A loop out of the drawer**: on the Song page the
 drawer's Loops rows of notes and beats are draggable (`data-drag-loop`,
@@ -2126,9 +2194,10 @@ slot's loop is the drawer's row, a whole scene goes by →§.
   needs a pointer press outside the popover, and a drag begins with the
   press inside it. Driven in Chromium, a lane under the drawer included
   (`test_a_clip_dragged_out_of_the_library_drawer_lands_at_the_bar_
-  under_the_pointer`). With no audio track, a `+ audio` strip shows under
-  the lanes while a clip or a stem is in hand; a drop on it makes the
-  track.
+  under_the_pointer`). Under the lanes a "+ lane" strip always
+  stands: a loop dropped on it gets a lane of its own; a clip or a stem
+  makes the first audio track there (with one, `data-has-audio`, they go
+  on it).
 - **Without a drag**: the library's "Place into" bar and Place button;
   a take's menu ("starts at bar", Remove) and **Delete** on a focused
   take; the whole-stem rows; Ctrl+C / Ctrl+V, N, Enter and the pick list

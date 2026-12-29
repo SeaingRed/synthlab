@@ -10,6 +10,7 @@ A mixin of `StudioService` (the package docstring says why mixins).
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from fastapi import Request, Response
@@ -108,7 +109,16 @@ class Browse:
             return self.toast("Every layer holds a sound — clear one first (✕).")
         s.save()
         if sound.home_view and self.view_of(request) == sound.home_view:
-            return self.full_page_with_preview(
+            resp = self.full_page_with_preview(
                 request, view="editor", push_url="/view/editor"
             )
-        return self.full_page_with_preview(request)
+        else:
+            resp = self.full_page_with_preview(request)
+        if sound.keys is not None and how != "add":
+            # the keys settings it was saved with: the page's to put back
+            # (static/soundkeys.js, whose switch may say no). Added as a
+            # layer, it joins the sound under your hands: they stay
+            trig = json.loads(resp.headers.get("HX-Trigger") or "{}")
+            trig["sound-keys"] = sound.keys
+            resp.headers["HX-Trigger"] = json.dumps(trig)
+        return resp

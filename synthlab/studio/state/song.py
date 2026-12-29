@@ -97,6 +97,8 @@ class SongBridge:
                 )
                 if i != self.active_layer and lay.get("patch") and lay.get("cells")
             ),
+            # the second hand's, each with its own master chain on it
+            *(song_bridge.layer_lane(lay) for lay in self.hand_lanes(every=True)),
         ]
 
     def loop_beats(self) -> list[tuple[str, dict]]:
@@ -287,7 +289,9 @@ class SongBridge:
         """Open a section in the working loop: its patterns and its tracks'
         sounds — the main lane into the active slot, the other lanes into
         the other slots in order (a lane past the third has no slot and is
-        left out). The master FX stay the session's. Ends any track edit.
+        left out) — but a lane that is one of the second hand's sounds goes
+        back to that hand (`take_section_lanes`). The master FX stay the
+        session's. Ends any track edit.
         ONE pattern undo step (Ctrl+Z on Perform) puts the loop back as it
         was (`_whole_loop`). False for
         an unknown section."""
@@ -307,7 +311,10 @@ class SongBridge:
         n = schema.nodes()
         self.end_track_edit()
         # (after the track edit ends: the step is the loop's own sound)
+        self.hand_home()
         step = self.pattern_snapshot() | {"whole": self._whole_loop()}
+        if (notes := self.hand_notes()) is not None:
+            step["hand_notes"] = notes
         self.loop_edit = {}  # the grid holds the section now, not a saved loop
         self.arrangement = Arrangement(**schema.conform(p["arr"], n.ARRANGEMENT))
         active = self.layers[self.active_layer]
@@ -322,7 +329,9 @@ class SongBridge:
             active["muted"] = bool(p["main"]["muted"])
             active["silent"] = bool(p["main"]["silent"])
             active["gain"] = p["main"]["gain"]
-        others = [schema.conform(lay, n.LAYER) for lay in p["layers"]]
+        others = self.take_section_lanes(
+            [schema.conform(lay, n.LAYER) for lay in p["layers"]]
+        )
         for j in range(len(self.layers)):
             if j != self.active_layer:
                 self.layers[j] = others.pop(0) if others else _empty_layer()
@@ -427,6 +436,7 @@ class SongBridge:
         if kind != "synth":
             return False
         self.end_track_edit()
+        self.hand_home()
         track = self.song["tracks"][i]
         active = self.layers[self.active_layer]
         self._edit_saved = {
@@ -465,6 +475,7 @@ class SongBridge:
 
     def _edit_kit(self, track_id, track: dict) -> bool:
         self.end_track_edit()
+        self.hand_home()
         kit = song_bridge.KIT
         self._edit_saved = {
             "kit": {k: getattr(self.arrangement, k) for k in kit},

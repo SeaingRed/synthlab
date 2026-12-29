@@ -17,6 +17,7 @@
   <link rel="stylesheet" id="dense-css" href="{{ asset('/static/dense.css') }}"
         media="{{ 'all' if pen else '(pointer: fine)' }}">
   {# the hues this browser chose (the Colours popover): blocking, so they are on <html> before the first paint #}
+  <script src="{{ asset('/static/fresh.js') }}"></script>
   <script src="{{ asset('/static/colours.js') }}"></script>
   {# the flight recorder (flightrec.js): the first deferred script, so it
      hears every other island's errors; saves to /debug/incident #}
@@ -46,6 +47,9 @@
   {#- the looper before the transport: its Space, while lit, comes first -#}
   <script src="{{ asset('/static/loop-midi.js') }}" defer></script>
   <script src="{{ asset('/static/looptake.js') }}" defer></script>
+  {# ⏺ 30s (everything heard, like for like) and its cutter, whose keys come before the looper's #}
+  <script src="{{ asset('/static/liverec.js') }}" defer></script>
+  <script src="{{ asset('/static/livecut.js') }}" defer></script>
   <script src="{{ asset('/static/looper.js') }}" defer></script>
   <script src="{{ asset('/static/pfx.js') }}" defer></script>
   <script src="{{ asset('/static/transport.js') }}" defer></script>
@@ -77,6 +81,7 @@
      its own choice): before chords.js, whose rows it hands their keys and
      which must never hear a key the drums play #}
   <script src="{{ asset('/static/keyorder.js') }}" defer></script>
+  <script src="{{ asset('/static/hands.js') }}" defer></script>
   <script src="{{ asset('/static/space.js') }}" defer></script>
   <script src="{{ asset('/static/perform.js') }}" defer></script>
   <script src="{{ asset('/static/grid.js') }}" defer></script>
@@ -93,14 +98,21 @@
   <script src="{{ asset('/static/strike.js') }}" defer></script>
   {# an edit made while nothing plays sounds once #}
   <script src="{{ asset('/static/hearedits.js') }}" defer></script>
+  {# a saved sound's keys settings: after piano.js and chords.js, whose controls it sets #}
+  <script src="{{ asset('/static/soundkeys.js') }}" defer></script>
   <script src="{{ asset('/static/layout.js') }}" defer></script>
   <script src="{{ asset('/static/midi.js') }}" defer></script>
   <script src="{{ asset('/static/chords.js') }}" defer></script>
   <script src="{{ asset('/static/rowsounds.js') }}" defer></script>
+  <script src="{{ asset('/static/crossfade.js') }}" defer></script>
+  <script src="{{ asset('/static/soundwave.js') }}" defer></script>
+  <script src="{{ asset('/static/evolvepad.js') }}" defer></script>
   {# the keyboard dock's toolbar as a face: after chords.js / rowsounds.js, whose state it shows #}
   <script src="{{ asset('/static/keysbar.js') }}" defer></script>
   {# the keys arp: piano.js hands it the notes it holds and it plays them, in time, through the bridge chords.js wraps #}
   <script src="{{ asset('/static/arp.js') }}" defer></script>
+  {# the guitar hand (the arp's ⫽ mode, a chord's grip): after chords.js and arp.js, which ask it #}
+  <script src="{{ asset('/static/guitar.js') }}" defer></script>
   {# the arp pattern's walk (the keys arp's ▦ mode): after arp.js, whose pick it uses #}
   <script src="{{ asset('/static/arppat.js') }}" defer></script>
   <script src="{{ asset('/static/talkbox.js') }}" defer></script>
@@ -150,6 +162,7 @@
      until their packages fill them) #}
   <script src="{{ asset('/static/songsel.js') }}" defer></script>
   <script src="{{ asset('/static/jam.js') }}" defer></script>
+  <script src="{{ asset('/static/songshelf.js') }}" defer></script>
   {# the Mix view: the strips' meters, the keyboard inside a strip #}
   <script src="{{ asset('/static/mixer.js') }}" defer></script>
   {# the filled pages' live parts: the Song editor's rows and ghost repeats,
@@ -299,21 +312,6 @@
             data-cmd="Full screen: on / off" data-cmd-group="View">{{ icon("fullscreen") }}</button>
     </div>
   </header>
-  {# the scope/spectrum strip rides in the sticky dock rather than down in the
-     editor: it is the one panel you want visible while you scroll a long
-     panel stack, and every view gets it for free #}
-  <div class="vizbar">
-    {# labelled, so the strip reads as instruments even while it is idle #}
-    {# each slot draws the variation chosen on the Visuals page (visuals.js);
-       .viz-name is its name, ticked in when it changes #}
-    <div class="viz-cell" data-label="scope" aria-hidden="true"><canvas id="scope" class="module-well"></canvas><span class="viz-name" data-viz-slot="scope"></span></div>
-    <div class="viz-cell" data-label="spectrum" aria-hidden="true"><canvas id="spectrum" class="module-well"></canvas><span class="viz-name" data-viz-slot="spectrum"></span></div>
-    {# 2×: the scope and spectrum at double height, per browser (colours.js
-       sets it before the first paint, as it does the hues) #}
-    <button type="button" id="viz-size" class="btn btn-ghost btn-s viz-size" aria-pressed="false"
-            title="the scope and spectrum at double height (this browser)"
-            data-cmd="Visualisers: double height on / off" data-cmd-group="View">2×</button>
-  </div>
   {# the status strip: what is loaded and what the engine is doing, on
      every page. The facts are a region (the server's); the output meter
      (motion.js), the live voice's CPU (livefx.js) and the running render
@@ -375,6 +373,9 @@
       a free take opens): a manual popover outside #view, so a page change
       keeps it and the launcher's slots stay clickable under it -#}
   <div popover="manual" id="free-shaper" class="pop shp-pop" aria-label="Shape a free take"></div>
+  {#- the cutter (livecut.js; fragments/live_cutter.html): a live recording
+      trimmed into a loop, in the shaper's frame -#}
+  <div popover="manual" id="live-cutter" class="pop shp-pop" aria-label="Cut a live recording into a loop"></div>
   {% include "fragments/palette.html" %}
   {% include "fragments/colours.html" %}
   {# the one tooltip (shell.js): a manual popover, so it is in the top layer

@@ -313,4 +313,4 @@ def test_the_dense_tier_tiles_the_three_views_to_the_window():
         ), view
     # the lanes and the steps share their pane's height; the editor docks
     assert "container: arr / size" in d18 and "container: steps / size" in d18
-    assert ".song-drawer:not([hidden]) + .drawer-idle { display: none; }" in d18
+    assert ".drawer-idle" not in dense  # no cell open: no pane, the lanes' room

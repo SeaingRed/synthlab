@@ -79,7 +79,9 @@ class Presets:
     def _meta_path(self, name: str) -> Path:
         return self.preset_dir() / f"{safe_name(name)}.meta.json"
 
-    def save_preset(self, name: str, include_layers: bool = False) -> Path:
+    def save_preset(
+        self, name: str, include_layers: bool = False, keys: dict | None = None
+    ) -> Path:
         # "save as My Bass" makes the sound My Bass: the identity line and a
         # reload both used to keep the old name
         old = self.patch.name
@@ -98,6 +100,8 @@ class Presets:
             payload = _patch_to_json(self.patch)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         meta = preset_meta(self.patch) | {"starred": False, "verified": True}
+        if keys is not None:  # how it was played (schema SOUND_KEYS), beside it
+            meta["keys"] = schema.conform(keys, schema.nodes().SOUND_KEYS)
         self._meta_path(name).write_text(json.dumps(meta, indent=2), encoding="utf-8")
         return path
 
@@ -152,6 +156,17 @@ class Presets:
                 log.warning("preset meta backfill failed for %s", stem, exc_info=True)
                 meta = {"tags": [], "spectrum": [0.0] * 24, "starred": False}
         return meta
+
+    def preset_keys(self, name: str) -> dict | None:
+        """The keys settings saved with a preset, None for one saved without
+        (every preset saved before they were)."""
+        try:
+            keys = _read_json(self._meta_path(name)).get("keys")
+        except OSError, ValueError, AttributeError:
+            return None
+        if not isinstance(keys, dict):
+            return None
+        return schema.conform(keys, schema.nodes().SOUND_KEYS)
 
     def list_presets_meta(self) -> list[dict]:
         metas: list[dict] = []

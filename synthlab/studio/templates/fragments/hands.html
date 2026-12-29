@@ -1,0 +1,30 @@
+{# synthlab/studio/templates/fragments/hands.html #}
+{# Two hands (state/hands.py; POST /fragment/hands): two whole sounds, one
+   under each half of the keyboard. The lit one is what the page edits. Hand
+   0 is the loop's own sound, wherever it is played. Which side a hand is on
+   is the browser's (keyorder.js; ⇄ here is the typing rows' own), so its
+   letter and its place come from html[data-hands] (hands.js, style.css).
+   On the Loops page too, while there are two: it says whose notes, layers
+   and launcher the page shows. -#}
+<span id="hands" class="hands" {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
+{% if hands_track %}
+{% elif hands_on %}
+  <span class="seg" role="group" aria-label="the hand being edited">
+  {% for n in (0, 1) %}
+    <button type="button" class="hand" id="hand-{{ n }}" data-hand="{{ n }}" aria-pressed="{{ 'true' if hand_live == n else 'false' }}"
+            hx-post="/fragment/hands" hx-vals='{"to": "{{ n }}"}' hx-target="body" hx-swap="innerMorph"
+            data-cmd="Edit the {{ 'first' if n == 0 else 'second' }} hand's sound" data-cmd-group="Sound"
+            title="{{ 'The first sound: its own layers, FX, notes and launcher' if n == 0 else 'The second sound: its own layers, FX, notes and launcher, in the loop and the song beside the first' }}. {{ 'You are editing it' if hand_live == n else 'Click to edit it' }}"><i class="hand-side" aria-hidden="true"></i><span class="hand-name">{{ hand_names[n] or "Untitled" }}</span></button>
+  {% endfor %}
+  </span>
+  <button type="button" class="btn btn-s btn-icon" data-hands-swap data-cmd="Swap the hands" data-cmd-group="Sound"
+          title="Swap sides: each half of the keyboard takes the other's sound, drums and octave" aria-label="swap the hands">⇄</button>
+  <button type="button" class="btn btn-s btn-icon btn-ghost" hx-post="/fragment/hands" hx-vals='{"to": "off"}' hx-target="body" hx-swap="innerMorph"
+          data-cmd="One sound on the whole keyboard" data-cmd-group="Sound"
+          title="One sound on the whole keyboard again (the second hand's sound and notes are kept, and rest)" aria-label="one sound on the whole keyboard">✕</button>
+{% elif view != "perform" %}
+  <button type="button" class="btn btn-s" hx-post="/fragment/hands" hx-vals='{"to": "1"}' hx-target="body" hx-swap="innerMorph"
+          data-cmd="Two hands: a second sound on half the keyboard" data-cmd-group="Sound"
+          title="Two sounds at once, one under each hand, each with its own layers and FX">◧◨ Two hands</button>
+{% endif %}
+</span>
