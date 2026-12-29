@@ -16,6 +16,15 @@
   {% endfor %}
   <button type="button" class="menu-item" data-ws="reset" data-cmd="Reset the layout" data-cmd-group="View"
           title="back to the page as the studio draws it: every module home, none folded, floating or added">↺ Reset layout</button>
+  {#- everything, not this page's layout alone (POST /session/reset, fresh.js) -#}
+  <button type="button" class="menu-item" hx-post="/session/reset" hx-swap="none"
+          hx-confirm="Reset everything to the default state? The sound, both hands, layers, effects, macros, the loop and its beat, A/B, and every setting: layouts, theme, keys, typing, arp, room, recording, decks, MIDI map. Your song, saved sounds, loops, clips and beats are kept. “Undo reset everything” in this menu takes it back."
+          data-cmd="Reset everything to the default state" data-cmd-group="Reset"
+          title="the whole studio as new: the sound, the keys, the loop, every layout and every setting (your song and everything saved are kept)">↺ Reset everything…</button>
+  <button type="button" class="menu-item ws-undo-reset" hx-post="/session/reset" hx-vals='{"undo": "1"}' hx-swap="none"
+          hx-confirm="Put back the sound, loop and settings from before “Reset everything”? They replace what is there now."
+          data-cmd="Undo “Reset everything”" data-cmd-group="Reset"
+          title="the sound, the loop and every setting as they were before Reset everything">↶ Undo reset everything</button>
   {% if ws.add %}
   <hr class="menu-sep">
   {% for a in ws.add %}

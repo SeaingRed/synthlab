@@ -387,6 +387,9 @@ patch in `slot_prev` (reset menu: "Before last load"), and patch edits
 push a 32-deep session-only undo ring (Ctrl+Z / the reset menu's ↩).
 A v2 file may also carry the sound's own knobs, `macros` and `variants`
 (next section): absent in a file saved without them, `[]` when read.
+A preset's meta sidecar, not the file, also holds `keys`, how it was played
+(`schema.SOUND_KEYS`, `state.preset_keys`): `keys-and-midi.md`, "The
+keyboard dock".
 
 ## Sound macros and variants
 
@@ -625,13 +628,14 @@ the end of this section; each subsection below says what they add to it.
 
 ### Recipes
 
-**Recipes** (`recipes.py`, `tests/studio/test_recipes.py`): 160 whole
+**Recipes** (`recipes.py`, `tests/studio/test_recipes.py`): 285 whole
 sounds (the first 12, then the house / garage / techno / trance packs'
 17, the electro and industrial packs' 12, the psych and sixties packs'
 12, the garage / techno / house / electro / trance top-up's 13, the hip-hop to future-bass packs' 22, the
-lo-fi to phonk packs' 23 and the core library's 49, in that order — the
-order is pinned; the core ones are on the Core shelf, the 111 genre ones
-on the Recipes shelf)
+lo-fi to phonk packs' 23 the core library's 49, the bass-music twelve, 16
+more keys, then the 97 guitars, techno and band / club sounds, in that
+order — the order is pinned; the 98 core ones are on the Core shelf, the
+187 genre ones on the Recipes shelf)
 whose FX/layers are half the recipe, so they are **format-2
 Sounds**, not factory patches (the factory holds a bare patch): the
 `recipes` source in `sounds.SOURCES` (home view `library`), the
@@ -667,7 +671,8 @@ lo-fi to phonk's Dusty Tape, Huge Hall, Shimmer Wash, 8-Bit Crush, Hard
 Kick Drive and Phonk Crush; the keys shelf's thirteen, group and pack
 "keys" — Suitcase, Stage EP, Wurli Bark, Dyno Shine, Clav Funk, Leslie
 Drive, Leslie Slow, Felt Piano, Lo-fi Keys, Pop Piano, Tine Echo, Ambient
-Keys, Vintage Tine): built from existing units only
+Keys, Vintage Tine; and Clean Amp, Crunch Amp, High-gain Amp, Acid Box,
+Dub Echo, Warehouse Room, Kick Rumble, Skank Plate): built from existing units only
 and stored already clean. "+ add chain…" in every rack opens **the
 chain browser** (`fragments/fx_rack.html`, a popover a rack):
 every chain listed by purpose (`group`: space, drive & colour, dynamics,
@@ -706,7 +711,8 @@ rack's section menu does not gain 37 rows.
 **Kits** (`drumfactory.DRUM_KITS`: Melodic Techno, Garage Rim, Filter
 House, Two-Step, Trance, Just Ice, Nine Inch Wails, Psych Haze, Sixties
 Studio, Hip-Hop 808, Drum and Bass, Dubstep, Synthwave, Future Bass,
-Lo-Fi, Cinematic, Chiptune, Hardstyle and Phonk — one kit a
+Lo-Fi, Cinematic, Chiptune, Hardstyle, Phonk, and the fourteen of "The
+guitars, techno's sub-styles, the band and club packs" — one kit a
 style, since the
 select marks a kit by its style; the
 bank's "genre kit" select, `POST /fragment/drums/kit`, a whole-view
@@ -1591,6 +1597,52 @@ packs are (the table's rules, the parity corpus, the hold-seam bar).
 - **What none of this says**: whether any of it sounds like its style.
   Nobody has listened.
 
+### The guitars, techno's sub-styles, the band and club packs
+
+97 recipes, 14 kits, 18 beat styles, eight chains and four starters, on
+existing units and Patch fields but for the guitars' (the `amp` unit,
+`vel_mute`). The recipes live in modules of their
+own, built with the helpers in `recipekit.py` and appended to
+`recipes.RECIPES` in this order; none moved an older one.
+
+- **The guitars** (`recipes_guitar.py`, 24, tags `guitar` + `core`: the
+  Core shelf's **guitar** category). Plucked strings (`pluck`, a saw for
+  the sustained leads) into an amp written as a rack: gain, a limiter that
+  sets the level, a high-pass, the tone stack, a low-pass for the speaker.
+  Clean: *Clean Electric*, *Jazz Box*, *Chorus Clean*, *Surf*, *Twang*,
+  *Baritone*, *Funk*, *Wah*, *Dotted Echo*, *Swell*. Driven: *Crunch*,
+  *Overdriven*, *Fuzz*,
+  *Lead*, *Slide*, *Feedback*. Metal, through the `amp` unit with the
+  gate in front of it (`_metal`): *Power Chord*, *Palm Mute*, *Metal
+  Rhythm* (a power chord a key; `vel_mute` 1, so a soft touch is a palm
+  mute and a hard one rings), *Metal Lead*. Besides: *Acoustic*, *Twelve-String*, and
+  the *Fingered* and *Picked Bass Guitar*. **The high-pass goes after the
+  drive and the limiter** (a limiter on a lopsided wave leaves an offset),
+  and the lows are cut in the patch (filter 2) before the gain, or a low
+  string flubs. Synthesised, not sampled: no pick noise, no fret squeak.
+- **Techno's sub-styles** (`recipes_techno.py`, 27; each tagged with its
+  own name and `techno`): `acid` (132), `dub-techno` (124), `detroit`
+  (128), `minimal` (127), `hard-techno` (145). The *Rumble Bass* is a sine
+  through a room, driven, low-passed and pumped: the kick's rumble as a
+  bass sound.
+- **The band and club packs** (`recipes_world.py`, 37 + 9): `rock` (124),
+  `disco` (118), `deep-house` (121), `amapiano` (112), `reggae` (75),
+  `rnb` (88), `reggaeton` (95), `drill` (142), `afrobeats` (104); and nine
+  solo instruments for the Core shelf — *Tenor Saxophone*, *Solo Trumpet*,
+  *Solo Clarinet*, *Solo Oboe*, *Concert Flute*, *Pan Flute*, *Solo
+  Violin*, *Solo Cello*, *Hammered Dulcimer*.
+- **A minor chord on one key** takes its fifth from an `fm4` stack at
+  ratio 1.5 on osc2 or from `osc3_semi`: `osc2_detune` reaches 30 cents.
+- **Kits and beats**: `drums.md`, "Techno's sub-styles, the band and club
+  beats". **Chains**: Clean Amp, Crunch Amp, High-gain Amp (pack
+  `guitar`), Acid Box, Dub Echo, Warehouse Room, Kick Rumble (`techno`),
+  Skank Plate (`reggae`). **Starters**: `songcraft.md`. No breed direction
+  for any of them.
+- **Held to** `tests/studio/test_style_packs.py`'s rules (peak, DC, under
+  20 Hz, the role's band, hold), the live parity corpus and the hold-seam
+  bar; every one plays live. Nobody has listened: the numbers say where a
+  sound sits, never that it sounds like a guitar.
+
 ### The core library
 
 **Sounds ready to go, named for what they are**, for every kind of sound:
@@ -1604,7 +1656,8 @@ whistle and the theremin). Synthesis only, generic names (a brand only as
 `how` says "-ish" and what it is not. Existing units and Patch fields
 only.
 
-- **65 recipes** (tag `core`, appended to `recipes.RECIPES`: 176 in all;
+- **65 recipes** (tag `core`, appended to `recipes.RECIPES`; the 31 guitars and
+  solo instruments above make it 96;
   `recipes.CORE_BPM` 120, the tempo their synced parts resolve against;
   `core` is in `recipes.GENRES` — a recipe's one pack tag — though it is
   not a style). Bass: *Ladder Lead Bass*, *Synth-Pop Bass*, *FM Slap
@@ -1650,8 +1703,8 @@ only.
   Funk Clav through the auto-filter's envelope) and *Poly Keys*. Synth
   pianos, not sampled ones; every one plays live with its FX.
 - **The Core shelf** (`recipes.CORE_SHELF`, `core_cards()`): a shelf a
-  category — bass, lead, keys, **mallets**, **orchestral**, pluck, pad, fx
-  — first on the Library, each dark -> bright. **99 cards: the 65, and
+  category — bass, lead, keys, **mallets**, **orchestral**, **guitar**, pluck, pad, fx
+  — first on the Library, each dark -> bright. **135 cards: the 96, and
   what already IS the thing, listed rather than copied** — 31 genre
   recipes (the *808 Long* for the 808 slide, the *Wobble Bass*, the
   *Slap Pluck Bass* for the pluck bass, the *Sine Sub*, the *Sync

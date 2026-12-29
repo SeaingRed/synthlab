@@ -23,7 +23,6 @@ an answer cost are shown with it.
 from __future__ import annotations
 
 import io
-import json
 import math
 import wave
 
@@ -31,7 +30,7 @@ import numpy as np
 
 from ..core import SR
 from . import clipmake, takecoach
-from .agent.client import AgentError, usage_split
+from .agent.client import AgentError, json_answer, usage_split
 from .agent.config import AgentConfig, scrub
 
 MORPH_SECONDS = 8.0  # the most of a clip that is sent
@@ -212,7 +211,7 @@ def ask(
                 seed=int(seed) % (1 << 31),
             ),
         )
-        data = json.loads(reply.text or "{}")
+        data = json_answer(reply)
     except AgentError:
         raise
     except Exception as err:  # the network, the SDK, the JSON: one message

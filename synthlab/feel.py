@@ -1,6 +1,6 @@
 """The keys' playing feel (docs/engine.md, "Playing feel").
 
-Four per-note touches a keys sound may carry, every one a function of how
+Five per-note touches a keys sound may carry, every one a function of how
 hard the key was struck, which strike of its key this is, and the key —
 all known at note-on, so the causal contract holds and the live voice
 (voice-worklet.js `feelAt` / `relNoise`) computes the same numbers:
@@ -9,6 +9,11 @@ all known at note-on, so the causal contract holds and the live voice
   the FM brightness (`fm_index`, the modulators `fm4_level2..4`) x
   (1 - vel_tone (1 - v)).
 - `vel_attack`: softer is slower — `attack` x (1 + 3 vel_attack (1 - v)).
+- `vel_mute`: softer is more muted, a palm coming down on the strings —
+  `muted` by vel_mute (1 - v): `pluck_damping` toward 1, `decay` toward
+  90 ms, `sustain` toward 0, `release` toward 30 ms. A strummed
+  stroke's own mute (`Synth.note(mute=)`, the guitar hand's "chk" and palm
+  mutes: studio/guitar.py) adds to it.
 - `strike_var`: a repeat is never quite the same — strike k > 0 of a key
   draws three `hash_u` values from crc32("strike:<key>"): up to 8 cents of
   pitch, 1.5 dB of level and a quarter octave of cutoff, x strike_var.
@@ -33,6 +38,8 @@ from .params import PARAMS
 
 TONE_OCTAVES = 4.0  # how far velocity 0 darkens at vel_tone 1
 ATTACK_SLOW = 3.0  # velocity 0 at vel_attack 1: the attack x (1 + 3)
+MUTED_DECAY = 0.09  # s: how fast a fully muted note dies
+MUTED_RELEASE = 0.03  # ... and how it ends
 STRIKE_CENTS = 8.0
 STRIKE_DB = 1.5
 STRIKE_OCT = 0.25
@@ -75,7 +82,7 @@ def noisy(p) -> bool:
     return float(getattr(p, "rel_noise", 0.0) or 0.0) > 0
 
 
-_SHAPING = ("vel_tone", "vel_attack", "strike_var")
+_SHAPING = ("vel_tone", "vel_attack", "strike_var", "vel_mute")
 
 
 def _held(name: str, x):
@@ -85,15 +92,31 @@ def _held(name: str, x):
     return float(min(hi, max(lo, x)))
 
 
-def at_note(p, velocity: float, strike: int, key: int):
+def muted(p, m: float) -> dict:
+    """What a hand resting on the strings by `m` (0..1) changes: the string
+    dies sooner, the note decays to nothing, and so does what is left of it
+    when it ends. Two hands add up: `muted` by a then by b is `muted` by
+    1 - (1 - a)(1 - b), which is how the live voice adds them."""
+    decay = max(float(p.decay), 1e-3)
+    return {
+        "decay": _held("decay", decay ** (1.0 - m) * MUTED_DECAY**m),
+        "sustain": _held("sustain", p.sustain * (1.0 - m)),
+        "pluck_damping": _held(
+            "pluck_damping", p.pluck_damping + (1.0 - p.pluck_damping) * m
+        ),
+        "release": _held("release", p.release + (MUTED_RELEASE - p.release) * m),
+    }
+
+
+def at_note(p, velocity: float, strike: int, key: int, mute: float = 0.0):
     """(the patch this note plays, its pitch ratio, its gain): `p` itself,
-    1, 1 at full velocity and the first strike."""
+    1, 1 at full velocity, the first strike and no `mute`."""
     soft = 1.0 - min(1.0, max(0.0, float(velocity)))
     cut = 1.0  # what the cutoffs are multiplied by
     bright = 1.0  # what the FM brightness is multiplied by
     attack = 1.0
     ratio = gain = 1.0
-    vt, va, sv = (float(getattr(p, f, 0.0) or 0.0) for f in _SHAPING)
+    vt, va, sv, vm = (float(getattr(p, f, 0.0) or 0.0) for f in _SHAPING)
     if vt > 0 and soft > 0:
         cut = 2.0 ** (-TONE_OCTAVES * vt * soft)
         bright = 1.0 - vt * soft
@@ -117,6 +140,8 @@ def at_note(p, velocity: float, strike: int, key: int):
             changes[f] = _held(f, np.asarray(getattr(p, f)) * bright)
     if attack != 1.0:
         changes["attack"] = _held("attack", p.attack * attack)
+    if (m := 1.0 - (1.0 - float(mute)) * (1.0 - vm * soft)) > 0:
+        changes |= muted(p, m)
     return (p.tweak(**changes) if changes else p), ratio, gain
 
 

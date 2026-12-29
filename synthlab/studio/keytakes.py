@@ -38,6 +38,7 @@ watch):
     raw, fixes    after ✦ Clean up (`clean`): the notes as played, and what
             the clean-up changed; ↶ puts `raw` back
     arp     a free take's: the indices of `notes` the keys arp played
+    other   a live recording's: the indices the other hand played (two hands)
 
 A take from before the sidecar kept these three in its meta: `read_notes`
 reads either (the sidecar wins), every write goes to the sidecar, and ★
@@ -80,7 +81,7 @@ SESSION_START = time.time()  # this studio's start: "this session's" takes
 MAX_BEATS = 4 * limits.MAX_TAKE_BARS
 SOUNDS = "takesounds"  # studio_data/takesounds/<id>.json: a format-2 preset
 NOTES = clips.TAKE_NOTES  # studio_data/takenotes/<clip>.json: the notes
-NOTE_KEYS = ("notes", "raw", "fixes", "arp")  # what the sidecar holds
+NOTE_KEYS = ("notes", "raw", "fixes", "arp", "other")  # what the sidecar holds
 MAX_FIXES = 12  # what the clean-up changed, as kept
 CLEAN_STEPS = 16  # ✦ Clean up's grid: sixteenths
 
@@ -160,11 +161,13 @@ def clean_doc(raw) -> dict:
         out["raw"] = notes_of({"notes": raw["raw"]})
     if isinstance(raw.get("fixes"), list):
         out["fixes"] = [f[:300] for f in raw["fixes"][:MAX_FIXES] if isinstance(f, str)]
-    if isinstance(raw.get("arp"), list):  # a free take's arp notes, by index
-        n = len(out["notes"])
-        arp = {i for i in raw["arp"][:n] if type(i) is int and 0 <= i < n}
-        if arp:
-            out["arp"] = sorted(arp)
+    # by index: a free take's arp notes, a live recording's other hand's
+    for k in ("arp", "other"):
+        if isinstance(raw.get(k), list):
+            n = len(out["notes"])
+            at = {i for i in raw[k][:n] if type(i) is int and 0 <= i < n}
+            if at:
+                out[k] = sorted(at)
     return out
 
 
@@ -268,6 +271,12 @@ def takes(data_dir: Path) -> list[dict]:
     return [dict(t) for t in _TAKES.by_sig(str(data_dir), listing, build)]
 
 
+def cut_of(meta: dict) -> str:
+    """The live recording a take was cut from (`livetake.py`), or ""."""
+    of = (meta.get("cut") or {}).get("of")
+    return of if isinstance(of, str) else ""
+
+
 def _row(data_dir: Path, name: str, meta: dict) -> dict:
     """A take as the strip and the bin list it."""
     bpm, at = meta.get("bpm"), meta.get("at")
@@ -283,6 +292,10 @@ def _row(data_dir: Path, name: str, meta: dict) -> dict:
         "beat": meta.get("beat") is True,
         # free record's take: from its first note, no bar lines (the shaper)
         "free": meta.get("free") is True,
+        # a live recording (⏺ 30s: all that was heard; the cutter), and
+        # the one a loop's audio was cut from
+        "live": meta.get("live") is True,
+        "cut_of": cut_of(meta),
         "sound": isinstance(meta.get("sound"), str),
         # ✦ cleaned up: what it changed (↶ puts the notes back)
         "cleaned": "raw" in doc,

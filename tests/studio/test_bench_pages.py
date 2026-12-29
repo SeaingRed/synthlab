@@ -296,8 +296,8 @@ def test_the_bench_layout_rules():
     for width in ("1200px", "1600px", "2200px"):
         assert f"@media (min-width: {width})" in sec
     assert (
-        '"dock panels fx perform" "dock panels fx bass"' in sec
-    )  # six across from 2200
+        '"dock panels perform" "dock panels bass" "dock fx bass"' in sec
+    )  # the hands' side a column from 2200
     assert '"source form result" "take form fx"' in sec  # Voice's three columns
     assert '"keys read mono phone" "chart chart chart chart"' in sec
     # nothing a user tweaks is behind a disclosure on a desktop window
@@ -309,7 +309,7 @@ def test_the_bench_layout_rules():
     # the top dock's height is the shell's token (D1), one name for every
     # window-high view: B1 called it --top-h, B2 --dock-h, B3 --b3-top
     d1 = _section(DENSE, "/* ---------- D1 + D2.", "/* ---------- D17.")
-    assert "--top-h: 59px" in d1  # 37 until the status row went under the visualisers
+    assert "--top-h: 23px" in d1  # the status row (the visualisers are the keyboard's)
     assert "--dock-h" not in DENSE and "--b3-top" not in DENSE
 
 

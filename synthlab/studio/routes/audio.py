@@ -25,6 +25,7 @@ from ...wavetables import live_url as wt_live_url
 from .. import fxlive, voicetables, worklet
 from ..fxlive import live_stack
 from ..holdloop import bake_loop, loop_points
+from ..limits import LAYER_SLOTS
 from ..render import (
     RenderResult,
     _one_at_a_time,
@@ -84,7 +85,9 @@ def stack_note_key(pk: str, pitch: str, hold: bool) -> str:
     return f"note:{pk}:{pitch}" + (":hold" if hold else "")
 
 
-def render_note(voices, pitch: str, hold: bool, pk: str | None = None) -> RenderResult:
+def render_note(
+    voices, pitch: str, hold: bool, pk: str | None = None, tuning: str = "12-TET"
+) -> RenderResult:
     """One key's WAV — pure in its inputs, so safe outside the lock.
     `voices` is `fxlive.key_voices`: every slot the key sounds on (the
     view's `audible_layers(..., for_keys=True)`, as the worklet plays
@@ -96,14 +99,16 @@ def render_note(voices, pitch: str, hold: bool, pk: str | None = None) -> Render
     one-shot stays as it was."""
     if isinstance(voices, Patch):
         voices = [(0, voices, 0, 1.0)]
-    pk = pk or fxlive.voices_key(voices, voices[0][0] if voices else -1)
+    pk = pk or fxlive.voices_key(voices, voices[0][0] if voices else -1, tuning)
     base = midi(pitch)
     if len(voices) == 1:
         # one voice renders exactly as a single patch always did
         _, patch, octave, gain = voices[0]
-        audio = Synth(patch).note(base + 12 * octave, live_note_duration(patch, hold))
+        audio = Synth(patch, tuning=tuning).note(
+            base + 12 * octave, live_note_duration(patch, hold)
+        )
         audio = audio * gain if gain != 1.0 else audio
-        hz = note_to_hz(base + 12 * octave)
+        hz = note_to_hz(base + 12 * octave, tuning)
     else:
         patch = voices[0][1] if voices else Patch()
         # one gate for the stack, so a held key's loop is one span of all
@@ -111,7 +116,8 @@ def render_note(voices, pitch: str, hold: bool, pk: str | None = None) -> Render
         rel = max((float(np.max(v[1].release)) for v in voices), default=0.0)
         audio = np.zeros((round(dur * SR), 2))
         for _, p, octave, gain in voices:
-            x = to_stereo(Synth(p).note(base + 12 * octave, dur, gate=dur - rel))
+            one = Synth(p, tuning=tuning)
+            x = to_stereo(one.note(base + 12 * octave, dur, gate=dur - rel))
             n = min(len(x), len(audio))
             audio[:n] += x[:n] * gain
         if voices:
@@ -121,7 +127,7 @@ def render_note(voices, pitch: str, hold: bool, pk: str | None = None) -> Render
                 decay=max(float(np.max(v[1].decay)) for v in voices),
                 release=rel,
             )
-        hz = note_to_hz(base + 12 * min((v[2] for v in voices), default=0))
+        hz = note_to_hz(base + 12 * min((v[2] for v in voices), default=0), tuning)
     analysis = {}
     if hold:
         loop = loop_points(patch, len(audio), hz)
@@ -167,7 +173,7 @@ def render_lane(voice, units, arr, pitch: str, hold: bool, pk: str) -> RenderRes
     analysis = {}
     if hold:
         settle = LANE_SETTLE if units else 0.0
-        loop = loop_points(p, n_note, note_to_hz(m), settle=settle)
+        loop = loop_points(p, n_note, note_to_hz(m, arr.tuning), settle=settle)
         audio = bake_loop(audio, loop)
         analysis = {"loop": loop.header()}
     return RenderResult(
@@ -208,7 +214,17 @@ def note(
         return Response(status_code=404)
     s: StudioState = svc.state
     lanes = fxlive.key_lanes(s, view or "editor")
-    if layer:
+    if layer > LAYER_SLOTS:  # the second hand's (`fxlive.hand_voices`)
+        found = next((v for v in fxlive.hand_voices(s) if v[0][0] == layer - 1), None)
+        if found is None:
+            return Response(status_code=404)
+        hand, chain = found
+        hand_arr = fxlive.lane_arr(fxlive.keys_arr(s))
+        pk = fxlive.lane_key(hand, chain, hand_arr)
+
+        def make() -> RenderResult:
+            return render_lane(hand, chain, hand_arr, pitch, bool(hold), pk)
+    elif layer:
         mine = [ln for ln in lanes if ln.slot == layer - 1]
         if mine and all(ln.edited for ln in mine):
             return Response(status_code=204)
@@ -217,7 +233,7 @@ def note(
         if lane is None or fxlive.lane_mode(units) != "buffer":
             return Response(status_code=404)
         voice = fxlive.key_voices(s, [lane])[0]
-        arr = fxlive.lane_arr(s.arrangement)
+        arr = fxlive.lane_arr(fxlive.keys_arr(s))
         pk = fxlive.lane_key(voice, units, arr)
         units = copy.deepcopy(units)  # rendered outside the lock
 
@@ -227,10 +243,11 @@ def note(
         # every slot the key sounds on (the view's ▶ set, `for_keys`), each a
         # copy with synced LFOs resolved: the WAV twin of /patch.json's stack
         voices = fxlive.key_voices(s, lanes)
-        pk = fxlive.voices_key(voices, s.active_layer)
+        tuning = fxlive.keys_arr(s).tuning
+        pk = fxlive.voices_key(voices, s.active_layer, tuning)
 
         def make() -> RenderResult:
-            return render_note(voices, pitch, bool(hold), pk)
+            return render_note(voices, pitch, bool(hold), pk, tuning)
 
     key = stack_note_key(pk, pitch, bool(hold))
     cached = svc.notes.get(key)
@@ -360,9 +377,16 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
             "drums" in svc.view_parts(view),
             all_live=live == "all",  # the A/B dev flag: every lane in the worklet
         ),
+        # the slots holding a sound, muted or not: a typing row set to an
+        # empty one plays the edited layer (rowsounds.js)
+        "sounds": [
+            i + 1
+            for i, lay in enumerate(s.layers)
+            if i == s.active_layer or lay.get("patch")
+        ],
         "view": keys_view,
     }
-    tuning = getattr(s.arrangement, "tuning", "12-TET")
+    tuning = fxlive.keys_arr(s).tuning
     if tuning != "12-TET":
         payload["tuning"] = tuning
         payload["tuning_hz"] = core.tuning_table(tuning)

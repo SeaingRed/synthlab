@@ -25,6 +25,7 @@ that has not moved.
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
@@ -223,6 +224,8 @@ def _loop_row(lp: dict, wavs: set, takes: dict) -> dict:
         "fixes": take["fixes"] if take is not None else [],
         # a free loop: ✂ Shape again from the free take it was shaped from
         "shape": lp["free_take"] if lp.get("free_take") in wavs else "",
+        # cut from a live recording: ✂ Cut again, from where it was cut
+        "cut": take["cut_of"] if take is not None and take["cut_of"] in wavs else "",
     }
 
 
@@ -230,9 +233,10 @@ def _take_row(t: dict) -> dict:
     key = t["key"] or ("", "")
     # a take named by the clock shows what it is, as a loop does: plainly,
     # its facts in their cells
-    what = f"{t['sound_name'] or 'Keys'} take"
+    live = t.get("live")
+    what = "Live recording" if live else f"{t['sound_name'] or 'Keys'} take"
     title = what if loops.is_auto(t["name"]) else t["name"]
-    more = [plural(t["notes"], "note"), "+ beat" if t["beat"] else ""]
+    more = [plural(t["notes"], "note"), "+ beat" if t["beat"] and not live else ""]
     f = facts(
         seconds=t["seconds"],
         bars=round(t["bars"], 1) if t["bars"] else None,
@@ -263,7 +267,8 @@ def _take_row(t: dict) -> dict:
         "detail": said(f, *key),
         "roll": t["roll"],
         # a free take (free record): ✂ Shape opens the shaper on it
-        "shape": t["name"] if t.get("free") else "",
+        "shape": t["name"] if t.get("free") and t["notes"] else "",
+        "cut": t["name"] if live else "",  # ✂ Cut: the cutter (livecut.js)
     }
 
 
@@ -319,6 +324,19 @@ def _bank_rows(bank, kept: set, lib=()) -> list[dict]:
     return out
 
 
+_LOOPER = re.compile(r"looper ([A-H])(?: (\d+))?")
+
+
+def shelf_name(name: str, title: str, sound: str) -> tuple[str, str]:
+    """(what the Song page's shelf calls a loop, a small tag beside it): a
+    loop the looper named by its slot ("looper A 27", forty of them alike)
+    is its sound, its slot and number the tag; any other its title."""
+    m = _LOOPER.fullmatch(name)
+    if m and title == name and sound and sound != "init":
+        return sound, f"{m[1]}{m[2] or 1}"
+    return title, ""
+
+
 def _unique_titles(out: list[dict]) -> None:
     """A title shown once: a name the clock gave shows what the loop is,
     and two such can be the same thing ("… 2", the older first)."""
@@ -349,6 +367,8 @@ def rows(data_dir: Path, bank=(), sections=None, lib=()) -> list[dict]:
     for lp in loops.listing(data_dir):
         named.add(lp["take"])
         named.add(lp.get("free_take"))  # a free take is its free loop's
+        if lp["take"] in takes:  # a live recording, the loop's cut from it
+            named.add(takes[lp["take"]]["cut_of"])
         kept.add(lp.pop("beat_key"))
         if lp["kind"] == "idea" and sections is None:
             continue

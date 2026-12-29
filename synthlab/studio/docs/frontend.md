@@ -361,7 +361,7 @@ the selection on any lane, its edges, its keys, a click to hear),
 the overview, the ruler and the lines) and `labchop.js`, <= 90 —
 `sample-lab.md`, "The Lab's islands"; `visuals.js`, <= 350, `visuals2.js`, <= 450 (more
 variations), and `vispage.js`, <= 205, are the Visuals page's — the
-registry of the top dock's scope / spectrum variations and the page that
+registry of the keyboard dock's scope / spectrum variations and the page that
 shows them: "The visualiser registry" below; `colours.js`, <= 101, is the palette's theme and hues — the Colours popover — and the workspace's first-paint wait, loaded without `defer`, in `<head>` (the one script that blocks): "Colour: hues and depths"; `fxcables.js`, <= 86, draws the FX racks' patch leads from where
 the modules are laid out — a sleeve, a core and a sheen, a plug each end,
 beside or down to the row below; `decksets.js`, <= 75, is the deck's dial sets — `keys-and-midi.md`,
@@ -369,7 +369,8 @@ beside or down to the row below; `decksets.js`, <= 75, is the deck's dial sets �
 a mic take timed to the session: `sampler-and-clips.md`, "Record a
 sample"; `keyrec.js`, <= 110, is the keyboard dock's ⏺ Rec — what you
 play, the master bus, into Clips live: `keys-and-midi.md`, "The keyboard
-dock"; `transport.js`, <= 190, is the transport's — the registry every
+dock"; `soundkeys.js`, <= 45, puts the keys settings a sound was saved
+with back on that dock (same section); `transport.js`, <= 190, is the transport's — the registry every
 player reports to, the top dock's "now playing", the cue beside each ▶,
 Space and Shift+Space: "The transport is the same on every page" under
 "Design system"; `mixer.js`, <= 145, is the Mix view's — the strips' meters lit
@@ -390,7 +391,7 @@ meters, the log and the grid's roving focus; its pure half
 `jamSchedule` runs under node; 238 used — `song.md`,
 "The jam"); song.js holds
 `song-autoplay` — what a starter or a generator made plays by itself,
-a new song on its head plan: `songcraft.md`; one is the bench views' (`bench.js`, <= 135 — the
+a new song on its head plan: `songcraft.md`; one is the bench views' (`bench.js`, <= 234 — the
 mod matrix's patch-bay leads and its jack-to-jack drag, the shared
 `.player`, the docked agent drawer: `synths.md`, "The bench tiles the
 window"); `menu.js`, <= 90, is THE context menu, the only one — "One context menu"
@@ -593,7 +594,9 @@ the JSON it would send. Pinned by `tests/studio/test_flightrec.py`.
 
 ### The visualiser registry (`visuals.js`) and the Visuals page
 
-The top dock's two canvases are **slots**: the scope slot (`#scope`) and
+The two canvases in the keyboard dock's head (`.vizbar`,
+`fragments/keys_dock.html`; the spectrum steps aside under 1100 px of
+dock) are **slots**: the scope slot (`#scope`) and
 the spectrum slot (`#spectrum`) each draw a **variation** chosen on the
 Visuals page (`/view/visuals`, the rail's last entry, no jump key;
 `views/visuals.html`, style.css 36), per browser (`localStorage`
@@ -767,10 +770,32 @@ of their column; an FX rack under 460 px wide (`@container fxscope`: a
 place, never the window) stacks its units one a row with the leads in its
 gutters, taking no line of their own. A laid-out page's read-outs
 (`#analysis`, outside the tree) stand in the head's row, not at its foot.
+**From 2200 px the height is shared out**: the sounds dock runs the full
+height (its list fills it, the project's buttons at its foot), the page's
+head stands over that column alone and the strip starts at the top; the
+panels are Source | Filter, Vowel, Character | Amp, Mod matrix | Motion,
+Modulators (`views/editor.html`), over the FX rack and the Bass check. A
+column with height to spare **opens its folded sections** (bench.js
+`fill`: `data-rest="room"`, top down while they fit; one folded by hand
+stays folded) and gives the rest to its drawings (`--room` on the
+`.pcol`). It is decided afresh when a watched size really changes
+(`sized`: a ResizeObserver also calls once for being attached, after every
+swap). Measured at 2548 x 1318: 26 of 27 shipped sounds do not scroll;
+one with nine effects and an open mod matrix does, by 79 px. Under 2200 px
+the page still scrolls.
+
+### A name is a `<label>` only when it has a field
+
+A group of buttons (`role="radiogroup"`) is named by a
+`<span class="param-name">` and `aria-labelledby`; a `<label>` with no
+control is an issue in Chrome's Issues tab, and so is a `tabindex` on
+what a `<summary>` holds or on the summary itself
+(`tests/browser/test_sounds_dock.py`).
 
 ### The sticky topdock
 
-The nav + scope/spectrum strip live in a sticky `.topdock` in `base.html`,
+The status strip is a sticky `.topdock` in `base.html`: one line
+(`--top-h`). The scope and the spectrum are in the keyboard dock's head,
 so the trace keeps running on every view however far you scroll. Any new
 top-level section in a `.cockpit`/`.perform-view` still needs its own
 named grid area in **both** breakpoints.
@@ -779,12 +804,12 @@ named grid area in **both** breakpoints.
 
 A view swap replaces `#view` (htmx, `hx-target="#view"`, the nav's links)
 and nothing else, so what must survive a page change lives in base.html
-around it: the top dock (nav, scopes, status strip), the clip library
+around it: the top dock (the status strip), the clip library
 drawer, `#vox-pop` (the live vocal chain), the sound menu
 (`#lane-sounds`, every sound there is, and `#sound-pick`, the popover
 that searches it), and **the
 keyboard dock** (`fragments/keys_dock.html`, after `#view`: held notes,
-the layout, Play, the octave, the Loops strip, the talkbox — every page;
+the scope and spectrum, the layout, Play, the octave, the Loops strip, the talkbox — every page;
 `keys-and-midi.md`, "The keyboard dock"). It is sent once per full page
 load, never per swap (measured below, "Page weight"). Its regions
 (`chord-bar`, `key-takes`) are every page's (`ALL_VIEWS`), and a region
@@ -865,7 +890,8 @@ style.css 38, `studio/workspace.py`, `fragments/ws_menu.html`,
 `synthlab.ws` (guarded), `{view: {docks, fold, float, add}}`. Nothing is
 session state; **the server's markup is always the default order**, and
 ⊞ Layout → ↺ Reset layout (the palette's "Reset the layout", a module's
-"Reset this page's layout") puts it back.
+"Reset this page's layout") puts it back; "↺ Reset everything…" beside it
+is the whole studio (`state.md`, "Reset everything").
 
 - **What moves.** Every module with an id (`data-module`, "The module"
   above) folds, floats and focuses, on any page (the Lab's included). A
@@ -939,6 +965,9 @@ session state; **the server's markup is always the default order**, and
   module is one drop zone for them.
 - **The keyboard dock** is the page frame's (outside `#view`), no module
   of a page; Song, Mix, Voice and the Lab have no dock yet (below).
+- **The sound list stands to the window's foot** while the dock is beside
+  it: keysbar.js `measure` sets `--side-keys-h` / `--side-foot` on `<html>`,
+  which its height is made from.
 - **The sound list is a member**: `#sound-dock` (`synths.sounds`), a
   `popover` that is an ordinary box on desktop, is taken by its title row
   (`.dock-title`, `data-ws-head`; never the filter or its buttons) and
@@ -1080,7 +1109,7 @@ session state; **the server's markup is always the default order**, and
   `synths.bass` over `synths.sub` — a column where the old module stood
   alone, its tabs where it was a tab (the tab shown follows); a fold
   folds the new ones, a float of an old one is dropped.
-- **Bring things in**: "+ Scope, big" / "+ Spectrum, big" (the top dock's
+- **Bring things in**: "+ Scope, big" / "+ Spectrum, big" (the keyboard dock's
   chosen variation drawn from the shared frame at the module's size:
   `visuals.each`), "+ FX rack" on Perform (`GET /fragment/module/fx-rack`:
   `fx_rack_fragment` for the asking page — the loop's layer and master
@@ -1351,7 +1380,7 @@ WCAG pairs above, both themes).
   ("Themes" below), then a hue slider a role and
   "all" (the shift), each track the role's own colour turned round the
   wheel. It sets the hues on `<html>` and keeps them per browser
-  (localStorage `synthlab.colours`); colours.js is the one island loaded
+  (localStorage `synthlab.colours`); colours.js is loaded, after fresh.js,
   without `defer`, in `<head>`, so a stored hue is in place before the
   first paint. A slider's default is the theme's own hue (double click,
   the eraser, the menu's Reset to default); Reset lifts them all (the
@@ -1982,14 +2011,13 @@ a view's section may place or size a component, never restate it.
 | cables in a row / over rows | `svg.cable` between flex items; `g.cable` paths in one stretched `<svg preserveAspectRatio="none">` | the layer strip's bus and the FX pedalboard; `.pb-cables` is the script-drawn kind (pixel coordinates, no viewBox). Every lead is 2 px with 1.5 px ring jacks, teal for audio, amber for control, dashed grey unplugged |
 
 Layout tokens the shell owns (style.css `:root`, dense D1): `--top-h`, the
-sticky top dock's height (95 px comfy, 59 px dense) — a window-high view
+sticky top dock's height (62 px comfy, 23 px dense) — a window-high view
 is `calc(100dvh - var(--top-h))`, and the sticky docks hang from it (the
 Synths sounds dock, the Song's pool, the panels' scroll margin). **The top
-dock is two rows**: the scope and the spectrum
-across the whole width, half and half (`.viz-cell { flex: 1 1 0 }`), and
-under them the status strip in small type — now-playing and the facts at
-the left, the meter and the CPU pushed right — a row of its own, so the
-voice count changing never resizes the visualisers. `tests/browser/test_shell.py` holds
+dock is one row**: the status strip in small type — now-playing and the
+facts at the left, the meter and the CPU pushed right. The scope and the
+spectrum share the keyboard dock's head, half and half
+(`.viz-cell { flex: 1 1 0 }`). `tests/browser/test_shell.py` holds
 the halves, the row and the dock's height to `--top-h`; `--rack-w` (240 px), a view's left rack
 (Synths' sounds, the Song's pool, Breed's controls, the Lab's songs: a
 splitter may override it per browser); `--side-w`
@@ -2063,7 +2091,7 @@ leads, a card that is playing), **red = clip, record, mute, delete**,
 **violet = an AI feature** (`--ai` / `--ai-text` / `--on-ai`,
 `.btn-ai` — a tint, or filled when it is also the page's `.btn-primary`
 — and `.is-ai` for a label or heading): the sound agent (✦ Agent, its
-drawer and Send), a take's ✦ Clean up and "✦ after" with its report, and
+drawer and Send), a take's ✦ Clean up and "✦ clean up each take" with its report, and
 the Lab's ✦ Separate, the clip hub's ✦ morph. Each also declares
 `data-cmd-group="AI"`, so the palette lists them under AI and "ai" finds
 them. **The AI button**: a `.btn` in shape and density, with an **iridescent edge**
@@ -2225,15 +2253,14 @@ is a `.btn-icon` with an `aria-label` and a `title`.
 - **Nothing is sized for a giant screen**. A wider or taller window gets
   more columns, more bars, more rows — never bigger cells, cards or
   gutters: a step cell tops out at 30 px (dense.css D18 / D25), a song
-  lane at 96, a Breed spectrum at 120, a Library card starts at 176 px,
+  lane at 120, a jam's pad at 150, a Breed spectrum at 120, a Library card starts at 176 px,
   the Visuals stage at 200, a mixer strip stops at 128 with the returns
   beside the last and the master taking the slack. A pane with little in
-  it does not take the window: the Song page's idle editor is a 220-320 px
-  column from 2200 px, Drums' grid is as tall as its rows with
+  it does not take the window: the Song page has no editor pane until a
+  cell is open, Drums' grid is as tall as its rows with
   its tools under it and the bus FX takes the column's foot, Breed's
   litter is one row of eight from 2200 px. **Comfy is tight too**
-  (style.css): the top dock 95 px (the nav's padding, 28 px
-  visualisers), every page but Synths has the one-line head, 8 px
+  (style.css): the top dock 62 px, every page but Synths has the one-line head, 8 px
   gutters and a floor of the window less `--top-h` (so none scrolls by
   the dock's height; `.cockpit:not([data-view="editor"])`),
   Breed and the Map put
@@ -2356,7 +2383,7 @@ are the Loops panel's); the view keys, module ids, templates and code keep
 ### The shell
 
 `base.html` draws, on every page: the rail (nav, the clip library's
-button, `.rail-tools`), the top dock (scope, spectrum, and the **status
+button, `.rail-tools`), the top dock (the **status
 strip**: the `status-bar` region — sound, edited, tempo, key — beside
 `#meter`, `#cpu-meter` and `#st-task`, which are the client's and must
 stay outside the region's root), `#toasts`, the shortcut sheet, the

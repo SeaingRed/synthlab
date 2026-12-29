@@ -176,7 +176,7 @@ def window(p: dict, phase: int, bars: int) -> dict:
         "velocities": keyed(p.get("velocities") or {}),
         "slides": sorted(x for s in p.get("slides") or [] if (x := to(s)) is not None),
     }
-    for k in ("arp_mode", "arp_octaves", "strum", "arp_pattern"):
+    for k in ("arp_mode", "arp_octaves", "strum", "guitar", "arp_pattern"):
         if k in p:
             out[k] = p[k]
     # timing inside a step and the chance lane follow their steps (absent
@@ -414,7 +414,10 @@ def _split_pass(
     notes: list[str] = []
     for k in cuts:
         for a in sec["audio"]:
-            own = float((take_bars or {}).get(a["clip"], 0.0))
+            clip_bars = float((take_bars or {}).get(a["clip"], 0.0))
+            own = sm.take_len(a, clip_bars, song["bpm"])
+            if a.get("turn") and (k - a["at_bar"]) % a["turn"] == 0:
+                continue  # between two turns of a loop: each part keeps its own
             if a["at_bar"] < k < a["at_bar"] + own - EPS:
                 raise SongError(
                     f"The take {a['clip']} plays across bar {k + 1} of "
@@ -500,9 +503,7 @@ def _split_pass(
                 auto[tid] = lanes
         part["cells"] = cells
         part["audio"] = [
-            {**t, "at_bar": t["at_bar"] - a}
-            for t in sec["audio"]
-            if a <= t["at_bar"] < a + length
+            got for t in sec["audio"] if (got := sm.cut_take(t, a, length)) is not None
         ]
         # an audio track's lanes sit on its row: cut with it, kept where a
         # take of it lands (the schema drops them on a part without one)
@@ -1083,7 +1084,15 @@ def paste_cells(
         sec = sm._section(song, dst)
         if got["kind"] == "audio":
             for a in got["takes"]:
-                sm.place_take(song, dst, to_tid, a["clip"], a["at_bar"], a["gain"])
+                sm.place_take(
+                    song,
+                    dst,
+                    to_tid,
+                    a["clip"],
+                    a["at_bar"],
+                    a["gain"],
+                    **sm.take_turns(a),
+                )
             continue
         if got["pid"] is None:
             continue

@@ -13,7 +13,9 @@
 // the middle), the limiter (a sliding minimum, a release, a ramp, its
 // lookahead a delay) and the transient shaper (peak followers): 150 -> 205.
 // 205 -> 218: the multiband drive (the OTT's crossover, now shared, and
-// fx-worklet.js's drive shapes, one a band).
+// fx-worklet.js's drive shapes, one a band). 240 -> 255: the guitar amp
+// (two clipping stages at four times the rate, the engine's own FIR and
+// filters sent with the unit).
 // Loaded into the AudioWorklet scope beside fx-worklet.js (livefx.js adds
 // it; fx-worklet.js and vox-worklet.js are full): its SynthlabFx calls
 // `synthlabFx2.init` / `.run` / `.quiet` for a unit of one of `kinds`, and
@@ -24,13 +26,13 @@
 // modulation on the processor's own sample count, as the engine's on a
 // buffer's. tests/studio/test_live_fx.py runs this under node against
 // effects.py.
-// Budget: <= 240 code lines.
+// Budget: <= 255 code lines.
 
 (() => {
   const TAU = 2 * Math.PI;
   const kinds = new Set(["autofilter", "tremolo", "tape", "pingpong", "formant_shift", "freqshift", "exciter", "vocoder_fx",
     "ott", "limiter", "transient", // the dynamics
-    "mbdrive", "resonator"]); // the multiband drive & modal resonator
+    "mbdrive", "resonator", "amp"]); // the multiband drive, the modal resonator, the guitar amp
   const F = () => globalThis.synthlabFx; // fx-worklet.js's Hist, rbj, biq, wander
   const pole = (t, sr) => Math.exp(-1 / (t * sr));
   // effects._envelope_follower, one sample: the larger of a fast and a slow one-pole on |x|
@@ -110,6 +112,11 @@
         return { g, l: bp(fc, q, sr, o.b?.[j]?.l), r: bp(fc, q, sr, o.b?.[j]?.r) };
       }).filter(Boolean);
       s.tail = Math.ceil(q * 2048);
+    } else if (k === "amp") { // the filters (the speaker's kept only for the same speaker), the couple's state, the two rings
+      const c = Math.exp(-TAU * u.couple / (4 * sr)), g = (share) => 10 ** (u.gain * share / 20);
+      Object.assign(s, { c, g: [g(u.split), g(1 - u.split)], out: u.out * 10 ** (u.level / 20), off: Math.tanh(u.bias),
+        f: u.filters.map(([p, q], j) => coef(p, q, j < 4 || o.u?.cab === u.cab ? o.f?.[j] : null)),
+        z: o.z || new Float64Array(2), y: o.y || [new Float64Array(16), new Float64Array(64)], h: o.h || new (F().Hist)(), tail: 16384 });
     } else if (k === "formant_shift") { // the bank (fixed: its followers and the bells' states kept), the bells' gains anew
       Object.assign(s, { b: o.b || u.centres.map((f) => ({ e: [bp(f, u.q, sr), bp(f, u.q, sr)], f: follower(...u.follow, sr) })),
         z: o.z || new Float64Array(4 * u.centres.length), E: o.E || new Float64Array(u.centres.length), c: null, tail: 16384 });
@@ -220,6 +227,21 @@
         a = 0; b = 0;
         for (let j = 0; j < 3; j++) { const f = s.sh[j]; dl += bl[j]; dr += br[j]; a += f ? f(bl[j]) : bl[j]; b += f ? f(br[j]) : br[j]; }
         L[i] = dl * (1 - u.mix) + a * u.mix; R[i] = dr * (1 - u.mix) + b * u.mix; continue;
+      } else if (k === "amp") { // effects._amp: up x4, a biased tanh, the couple's high-pass, a tanh, down again; the tone, the speaker
+        const [X, W] = s.y, T = u.taps, z = s.z, m = (1 + s.c) / 2;
+        X[n & 15] = biq(s.f[0], (x + y) * 0.5);
+        for (let p = 0; p < 4; p++) {
+          let v = 0;
+          for (let j = 0; 4 * j + p < T.length; j++) v += T[4 * j + p] * X[(n - j) & 15];
+          v = Math.tanh(4 * v * s.g[0] + u.bias) - s.off;
+          z[1] = m * (v - z[0]) + s.c * z[1]; z[0] = v;
+          W[(4 * n + p) & 63] = Math.tanh(z[1] * s.g[1]);
+        }
+        a = 0;
+        for (let j = 0; j < T.length; j++) a += T[j] * W[(4 * n + 3 - j) & 63];
+        for (let j = 1; j < s.f.length; j++) a = biq(s.f[j], a);
+        a *= s.out; s.h.push(a); // the second take: late, wandering, on the right
+        L[i] = a; R[i] = u.double === "on" ? s.h.at((u.late[0] + u.late[1] * F().wander(u, n / sr)) * sr) : a; continue;
       } else if (k === "limiter") { // effects._limiter / limiter_gain: the gain each peak needs, held, let go, ramped; the signal delayed
         const g = 10 ** (u.gain / 20), yl = x * g, yr = y * g, w = s.w, q = s.q, cap = w + 1;
         const want = Math.min(1, s.c / Math.max(Math.max(Math.abs(yl), Math.abs(yr)), 1e-9));

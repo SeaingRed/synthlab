@@ -84,7 +84,7 @@ def _trigger(resp) -> dict:
 
 def test_the_key_bus_gain_for_single_notes_chords_and_their_tails():
     one = keylevel.KEY_HEADROOM * keylevel.KEY_MAKEUP
-    assert keylevel.KEY_MAKEUP == pytest.approx(10 ** (2.28 / 20))
+    assert keylevel.KEY_MAKEUP == pytest.approx(10 ** ((2.28 + 0.81) / 20))
     # a line of single notes: one voice's gain, whatever the gaps
     line = [(0, 1, 1.2), (2, 3, 3.2), (4, 4.5, 4.7)]
     assert keylevel.keys_gain(line) == pytest.approx(one)

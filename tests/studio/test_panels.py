@@ -130,7 +130,8 @@ def test_ab_load_any_sound_into_slot_b_and_morph(tmp_path):
         # Live patch is kept intact until morphed or switched
         assert s.patch.cutoff == before_cutoff
 
-        r = client.post("/fragment/morph", data={"slot": "b", "t": "1.0"})
+        client.post("/fragment/ab/slot_a")
+        r = client.post("/fragment/ab/fade", data={"x": "1.0"})
         assert r.status_code == 200
         assert s.patch.cutoff == s.slot_b.cutoff
 

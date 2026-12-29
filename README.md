@@ -24,7 +24,7 @@ round.
 This is what keeps my head clear and my ADHD brain busy. I deliberately
 went against clean, modern and simple, and chose over-the-top, technical
 fun instead. It's wired into my Stream Deck so the dials and the touch
-strip drive it, it has nearly 300 sounds, and there are heaps of pages and
+strip drive it, it has about 400 sounds, and there are heaps of pages and
 corners to muck around in. I tried getting back into Fruity Loops and found
 it lacking with a mouse, a keyboard and the Surface pen (on my ARM64
 Surface), so I made my own.
@@ -35,7 +35,7 @@ little JavaScript and htmx 4.
 It's a fair bit of hot garbage at the moment, but it's my hot garbage. It
 sounds great, and there are some genuinely interesting sounds in there.
 
-> **Alpha (0.1.0a1).** It works and it is tested (about 10,000 tests), but it
+> **Alpha (0.1.0a1).** It works and it is tested (over 16,000 tests), but it
 > is young: expect rough edges, changing layouts and saved-state migrations
 > between versions. It is developed and run in CI on **Windows (x64 and
 > ARM64)**; other platforms are untested (see [Install](#install)).
@@ -52,10 +52,10 @@ SIMD. What you hear while you play is exactly what an export writes.
 
 | Page | What you do there |
 |---|---|
-| **Synths** | Design a sound. Oscillators (saw, square, triangle, sine, supersaw, noise, FM, 4-operator FM, Karplus-Strong pluck, morphable wavetables — your own too — and a sampler with zones), a ladder / state-variable filter, a vowel filter, envelopes, LFOs, a mod matrix, macros (and a sound's own Tone / Room / Drive / Width knobs with named variants), per-note curves on any knob, A/B compare, four stacked layers, and an FX chain from 47 units. |
-| **Kit** | The drum machine: synthesized kits (no samples), a step sequencer where each hit has its own velocity, chance, ratchet, nudge and tune, per-row swing, variations A–D, fills, Euclidean rhythms, a mini-notation (`bd*4 [~ sn] hh*8`) and 54 beat styles. |
+| **Synths** | Design a sound. Oscillators (saw, square, triangle, sine, supersaw, noise, FM, 4-operator FM, Karplus-Strong pluck, morphable wavetables — your own too — and a sampler with zones), a ladder / state-variable filter, a vowel filter, envelopes, LFOs, a mod matrix, macros (and a sound's own Tone / Room / Drive / Width knobs with named variants), per-note curves on any knob, A/B compare, four stacked layers, and an FX chain from 57 units. |
+| **Kit** | The drum machine: synthesized kits (no samples), a step sequencer where each hit has its own velocity, chance, ratchet, nudge and tune, per-row swing, variations A–D, fills, Euclidean rhythms, a mini-notation (`bd*4 [~ sn] hh*8`) and 72 beat styles. |
 | **Loops** | Perform and record. Note and drum grids, a piano roll, a chord lane, ⏺ Rec that keeps what you played as audio *and* as an editable loop, quantise, a launcher of loops and scenes, and → Song. |
-| **Song** | Arrange: a playlist of patterns on a bar ruler, drag and copy, cut / unroll / insert bars, automation lanes (levels, sound parameters, FX parameters), meter and tempo changes (3/4, 6/8, 7/8, ramps), a clip launcher whose quantised jams become sections, recorded takes with count-in, risers and impacts. **Start a song** writes a whole arrangement in one click, in 18 styles, from a chord track. |
+| **Song** | Arrange: a playlist of patterns on a bar ruler, drag and copy, cut / unroll / insert bars, automation lanes (levels, sound parameters, FX parameters), meter and tempo changes (3/4, 6/8, 7/8, ramps), a clip launcher whose quantised jams become sections, recorded takes with count-in, risers and impacts. **Start a song** writes a whole arrangement in one click, in 22 styles, from a chord track. |
 | **Mix** | A strip per track (level, pan, sends, duck, EQ), returns, a master strip with live integrated / short-term LUFS, true peak, correlation, loudness range, a spectrum and a goniometer — reading the same as the export's measurement. |
 | **Library · Breed · Map** | 96 library sounds plus the factory bank; breed new sounds from parents (each child shows what changed); a map of the whole sound space to wander. |
 | **Voice** | A vocoder and a vocal booth: record or load a take, treat it (pitch correction, harmony, de-esser, doubler, compression…), vocode it against four carriers. |

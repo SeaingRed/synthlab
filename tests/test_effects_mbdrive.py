@@ -196,9 +196,11 @@ def test_the_unit_is_registered_with_its_mode_a_choice_and_three_presets():
         "hall",
         "rezsynth",
         "harm_bands",
+        "amp",
     ]
     presets = list(FX_PRESETS)
     assert presets[presets.index("mbdrive") + 1 :] == [
+        "amp",
         "utility",
         "resonator",
         "reverse",

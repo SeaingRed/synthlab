@@ -4,6 +4,7 @@ the stems zip, the loop as MIDI, and the project file. (A MIDI file comes
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
 import json
 import logging
@@ -54,17 +55,25 @@ def project_export(svc: Svc) -> Response:
 
 
 @router.get("/project.zip")
-def project_bundle(svc: Svc) -> Response:
+@render_outside_lock
+def project_bundle(svc: Svc) -> OutsideLock:
     """The project with its audio (`projectzip`): project.json as
     /project.json serves it, plus every sample and clip it references, so
-    it plays on another machine. Import takes it back."""
+    it plays on another machine. Import takes it back. The session is
+    copied under the lock and the audio read with it released: a set of
+    long stems is hundreds of MB, and every edit waited for them."""
     s: StudioState = svc.state
     s.flush()
-    return Response(
-        projectzip.build(s.project_payload(), s.data_dir),
-        media_type="application/zip",
-        headers=_attachment("zip"),
-    )
+    payload, data_dir = copy.deepcopy(s.project_payload()), s.data_dir
+
+    def run() -> Response:
+        return Response(
+            projectzip.build(payload, data_dir),
+            media_type="application/zip",
+            headers=_attachment("zip"),
+        )
+
+    return OutsideLock(run)
 
 
 @router.post("/project/import")

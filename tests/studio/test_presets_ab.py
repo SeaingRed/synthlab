@@ -173,25 +173,70 @@ def test_store_returns_lit_slot_fragment(tmp_path):
         assert 'id="ab-slots"' in r.text and "filled" in r.text
 
 
-def test_morph_halfway_lerps_lin_and_log_fields(tmp_path):
-    """Patch is a flat typed genome (LIN/LOG/INT/CAT) built for exactly
-    this: interpolating the live sound toward a slot."""
+def _ab(client):
+    """A: saw, 400 Hz; B: square, 1600 Hz; A live."""
+    s = client.app.state.studio
+    s.slot_a = s.patch.tweak(name="A", osc1="saw", cutoff=400.0, resonance=0.2)
+    s.slot_b = s.patch.tweak(name="B", osc1="square", cutoff=1600.0, resonance=0.6)
+    s.patch, s.ab_live = s.slot_a, "a"
+    return s
+
+
+def _fade(client, x, **more):
+    return client.post("/fragment/ab/fade", data={"x": str(x), **more})
+
+
+def test_the_fader_blends_and_stays_where_it_is_left(tmp_path):
+    with make_client(tmp_path) as client:
+        s = _ab(client)
+        r = _fade(client, 0.5)
+        assert r.status_code == 200 and s.ab_live == "mix"
+        assert abs(s.patch.cutoff - 800.0) < 1.0  # log
+        assert abs(s.patch.resonance - 0.4) < 1e-6  # lin
+        assert s.patch.osc1 == "square"  # shapes change over at the middle
+        strip = r.text.split('id="ab-slots"')[1]
+        assert 'value="0.5"' in strip
+        _fade(client, 0.25)
+        assert s.patch.osc1 == "saw"  # back over it: no trace of the way there
+        _fade(client, 1)
+        assert s.patch == s.slot_b and s.ab_live == "b"
+        _fade(client, 0)
+        assert s.patch == s.slot_a and s.ab_live == "a"
+
+
+def test_a_fade_never_drops_an_edit(tmp_path):
+    with make_client(tmp_path) as client:
+        s = _ab(client)
+        client.post("/fragment/patch", data={"resonance": "0.5"})
+        _fade(client, 0.5)  # an edit made in A is A's
+        assert abs(s.slot_a.resonance - 0.5) < 1e-6
+        s.patch = s.patch.tweak(attack=0.9)  # ... made between the two
+        b = s.slot_b.attack
+        _fade(client, 0.6)  # runs on from there
+        assert s.patch.attack > (0.9 + b) / 2
+        _fade(client, 0.7)
+        assert s.patch.attack > b * 1.5
+
+
+def test_undo_takes_a_fade_back_and_the_fader_with_it(tmp_path):
+    with make_client(tmp_path) as client:
+        s = _ab(client)
+        client.app.state.studio.UNDO_COALESCE_S = 0  # a drag however slow
+        _fade(client, 0.55, hold="1")  # crossing the middle, still held
+        _fade(client, 0.8)
+        client.post("/fragment/undo")  # the drag is one step
+        assert s.patch == s.slot_a and s.ab_live == "a"
+
+
+def test_a_fade_needs_both_slots_and_a_number(tmp_path):
     with make_client(tmp_path) as client:
         s = client.app.state.studio
-        client.post("/fragment/patch", data={"cutoff": "400", "resonance": "0.2"})
-        client.post("/fragment/ab/slot_a")  # store, live patch unchanged...
-        s.slot_a = s.patch.tweak(cutoff=400.0, resonance=0.2)
-        client.post("/fragment/patch", data={"cutoff": "1600", "resonance": "0.6"})
-        r = client.post("/fragment/morph", data={"t": "0.5", "slot": "a"})
-        assert r.status_code == 200
-        assert abs(float(s.patch.cutoff) - 800.0) < 1.0  # log lerp
-        assert abs(float(s.patch.resonance) - 0.4) < 1e-6  # lin lerp
-
-
-def test_morph_with_empty_slot_is_a_toast(tmp_path):
-    with make_client(tmp_path) as client:
-        r = client.post("/fragment/morph", data={"t": "0.5", "slot": "b"})
-        assert r.status_code == 422
+        assert _fade(client, 0.5).status_code == 422  # a toast: nothing stored
+        _ab(client)
+        before = s.patch
+        for bad in ("", "x", "nan"):
+            assert _fade(client, bad).status_code == 422
+        assert s.patch == before
 
 
 def test_rename_preset_moves_both_files(tmp_path):

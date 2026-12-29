@@ -240,7 +240,7 @@ def voice_render(request: Request, form: StrForm, svc: Svc) -> Response | Outsid
     except TakeError as err:
         return svc.toast(str(err).capitalize() + ".")
     master = clean_chain(s.fx_master)
-    chain = build_chain(master, arr)
+    chain = build_chain(master, arr, span=len(take) / SR)
     classes = lab.pitch_classes(arr.root, arr.scale_name)
     # everything the WAV depends on: a re-recorded take of the same length,
     # a master FX edit, a tempo or key change must not replay the old render

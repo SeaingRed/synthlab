@@ -17,6 +17,7 @@
     <div id="head-how" class="pop head-how" popover><p class="view-how">The deck at the top is the page's one transport: ▶ (Space) plays its source — Loop (the selected cell's loop alone), Scene (its row) or Song — and ⏺ Rec records, its ▾ saying how long and where the take lands. Drag loops from the Loops panel (Alt+O) onto the launcher's cells; double-click one (or Enter) to edit it, right-click it for the rest. A click on a cell selects it: its loop opens in the editor on its lane (Notes or Drums as the cell is) and plays there from the next bar, and every edit saves to it — an empty cell's lane is a sketch until "Save as loop" (Alt+1…8 launch a scene, Alt+0 stops every lane). The lane inspector at the right holds the selected lane's sound, layers, level and FX, and ✦ Coach (Alt+K). Pads in the keyboard dock's Tools opens Play: the pads (Q W E R / A S D F with the keyboard dock's typing → pads; Alt+P), the drum XY, the performance FX and the beats. The editors' Tools ▾ hold the pattern tools a click away.</p></div>
     {# (the typing switch, and typing → keys | pads, are the keyboard
        dock's: its QWERTY group, on this page too — fragments/piano.html) #}
+    {% include "fragments/hands.html" %}
     <div class="head-tools">{% include "fragments/head_help.html" %}{% with ws_view = "perform" %}{% include "fragments/ws_menu.html" %}{% endwith %}
       {# The loop's notes out and in as a MIDI file (routes/export.py,
          routes/pattern.py). Out here rather than among the pattern tools:
@@ -116,6 +117,9 @@
         <button type="button" class="menu-item" data-key-capture popovertarget="deck-rec-menu" popovertargetaction="hide"
                 data-cmd="Keep what I just played" data-cmd-group="Transport"
                 title="⟲ what you just played on the keys or MIDI — without ⏺ Rec — as a loop: the last bars the length says, or (until ■) the latest phrase. Into the selected cell when it is empty, else the lane's next empty one: it never overwrites a loop">⟲ Keep what I just played <kbd>Alt+T</kbd></button>
+        <button type="button" class="btn btn-s btn-rec live-rec" data-live-rec aria-pressed="false" data-max-seconds="{{ limits.MAX_LIVE_TAKE_SECONDS | int }}"
+                aria-label="record everything you hear, then trim it into a loop"
+                title="record everything you hear, exactly as you hear it, up to {{ limits.MAX_LIVE_TAKE_SECONDS | int }} s — then trim either end back and make it a loop (Alt+E)">⏺ {{ limits.MAX_LIVE_TAKE_SECONDS | int }}s</button>
         <button type="button" id="jam-rec" class="btn btn-s btn-rec" aria-pressed="false"
                 data-cmd="Resample: record what you hear to a clip" data-cmd-group="Transport"
                 data-max-clip-seconds="{{ limits.MAX_CLIP_SECONDS|int }}"

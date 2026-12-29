@@ -13,7 +13,8 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   `_biquad_blocks`). Accepts mono `(n,)` or stereo `(n, 2)` input.
 - `synth.py` — `Patch` is a flat dataclass that is simultaneously the sound,
   the JSON serialization, and the **genome** for breeding. `Synth.note()`
-  renders one note. A 12-slot mod matrix (`_apply_mod_matrix`) resolves
+  renders one note, in the `tuning` (`core.TUNINGS`) the `Synth` was made
+  with: a pitch is a name or a MIDI number, never Hz. A 12-slot mod matrix (`_apply_mod_matrix`) resolves
   source×target×amount into per-sample arrays before rendering.
 - `params.py` — **the parameter registry**: one `Param` per Patch field
   (`kind` lin/log/int/cat/meta, `gene` range or choices — also the slider's
@@ -188,6 +189,23 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   crossover, now shared, and fx-worklet.js's drive shapes: <= 3.8e-8 of
   peak); lanes on the three amounts and the mix. No existing unit moved:
   no `RENDER_REV`.
+- **Guitar amp** (`effects.amp` / `amp_filters`, FX unit `amp`): pickup to
+  microphone in one unit, on the input summed to one channel (a chord
+  distorts as one signal). A high-pass at `tight`, then `gain` dB split
+  60 / 40 (`AMP_SPLIT`) over two tanh stages — the first biased
+  (`AMP_BIAS`, its offset taken back out), a one-pole high-pass at
+  `AMP_COUPLE` 90 Hz between them — at `WARP_OS` (4) x the rate, up and
+  down through `core.WARP_TAPS`; then the tone stack (`bass`, `mid`,
+  `treble`: 120 Hz shelf, 700 Hz bell, 2.6 kHz shelf) and the speaker
+  (`cab`, `AMP_CABS`, a list of biquads in `_AMP_SPEAKERS`; "none" is a
+  30 Hz high-pass alone). `double` "on": the take left, the same take 17
+  ms late right, the delay wandering 2.5 ms (`wander`) — one performance
+  twice, not two. No `mix`: a clean signal beside it is another lane.
+  Causal, silent in silence, a lane on `gain`. Live twin in
+  `fx2-worklet.js`, which gets the taps and the filters' (b, a) from
+  `fxlive._amp` (made for 44.1 kHz, as the tape's are). Put the gate
+  **before** it, where it hears the clean string. Not offered to the
+  sound agent. No existing unit moved: no `RENDER_REV`.
 - **A unit's band** (`effects.band_apply` / `banded`, `"band"` on a rack
   unit; `tests/test_effects_band.py`, `tests/studio/test_fx_band.py`):
   any unit on part of the signal — `low`, `mid` or `high` (`ott_bands`,
@@ -555,13 +573,17 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   chiptune, hardstyle, phonk: 23 recipes, five kits, ten beat styles, six
   chains, five starters; the Growl Bass is a 4-op stack, the Screech Lead
   hard-synced and the Neuro Reese drifts. No unit or Patch field exists
-  for a style alone. **The core library** is no style: 65 recipes named
-  for what they are (tag `core`, 176 recipes in all) on a Core shelf of
-  99 by category that lists the genre recipes and factory sounds already
+  for a style alone. **The core library** is no style: 98 recipes named
+  for what they are (tag `core`, 285 recipes in all) on a Core shelf of
+  135 by category that lists the genre recipes and factory sounds already
   being the thing rather than copying them (`recipes.CORE_SHELF`; "The
   core library"), and the 96 generated sounds are named for what they
   measure as (`library.describe`; a sound's earlier name is kept as
   `was`, which still finds it).
+  **The guitars, techno's sub-styles and the band and club packs** (the
+  same doc) are 97 more recipes in `recipes_guitar.py`,
+  `recipes_techno.py` and `recipes_world.py`, 14 kits, 18 beat styles,
+  eight chains and four starters.
   **Four style packs** (the same doc, "Style packs") are more
   entries in the same tables and nothing else — filter house (~122 BPM,
   recipe tag `house`), emotive garage (the garage pack topped up),
@@ -646,12 +668,16 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   `tests/test_osc_sync_fm4_drift.py` fails a render of any patch that leaves them
   off yet reaches their code).
 - **Playing feel** (`synthlab/feel.py`, Patch `vel_tone`, `vel_attack`,
-  `strike_var`, `rel_noise`, `rel_noise_tone`; `tests/test_feel.py`): a
+  `vel_mute`, `strike_var`, `rel_noise`, `rel_noise_tone`; `tests/test_feel.py`): a
   keys sound's response to how it is played, every touch known at note-on
   (the causal contract holds). `vel_tone`: softer is darker — `cutoff` and
   `filter2_cutoff` x 2^(-4 vel_tone (1 - v)), `fm_index` and
   `fm4_level2..4` x (1 - vel_tone (1 - v)). `vel_attack`: softer is slower
-  — `attack` x (1 + 3 vel_attack (1 - v)). `strike_var`: strike k > 0 of
+  — `attack` x (1 + 3 vel_attack (1 - v)). `vel_mute`: softer is more
+  muted, a palm on the strings — `feel.muted` by m = vel_mute (1 - v)
+  moves `pluck_damping` toward 1, `decay` toward 90 ms, `sustain` toward 0
+  and `release` toward 30 ms; a stroke's own mute (`Synth.note(mute=)`,
+  the guitar hand's) adds as 1 - (1 - a)(1 - b). `strike_var`: strike k > 0 of
   a key draws three `hash_u` values from crc32("strike:<key>") — up to 8
   cents, 1.5 dB and a quarter octave of cutoff, x strike_var; the level
   rides the amp gain, before the drive. The strike is the round robin's
@@ -663,7 +689,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   are the sound as made** (`at_note` hands the patch back), so typing at
   velocity 1, the `/note` keys and a loop's full steps render exactly as
   before; the release noise is the one touch that plays at velocity 1. All
-  five are `nogene`, appended, `KEY_ADDED_FIELDS` at their defaults: no
+  six are `nogene`, appended, `KEY_ADDED_FIELDS` at their defaults: no
   `RENDER_REV` bump. **Live**: `EXACT` on both engines (a voice with a
   feel of its own runs the JS control pass; the key-up noise is JS
   bursts in the node, outliving the voice); the corpus's `feel_*` cases,

@@ -1215,7 +1215,8 @@ it) until a clip is picked again. A project bundle carries the sample
 
 **The audio travels in the bundle, not in project.json**: `GET
 /project.zip` (`projectzip.py`, "Export project + audio" in the Synths
-dock) is project.json exactly as `/project.json` serves it, plus
+dock; read and zipped with the studio lock released, from a copy of the
+session) is project.json exactly as `/project.json` serves it, plus
 `samples/<id>.wav` for every `sampler_sample` anywhere in the payload
 and every zone's sample under a `sampler_zones` (`sample_refs`)
 (preset files are not part of a project) and `clips/<name>.wav` +

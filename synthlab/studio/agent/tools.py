@@ -43,6 +43,7 @@ from ..arrange import FOLLOW_OCTAVES, LAYER_ROLES
 from ..audition import PHRASES
 from ..curves import CURVABLE
 from ..fxrack import (
+    AMP_UNITS,
     CLIP_UNITS,
     DYNAMICS_UNITS,
     FX2_UNITS,
@@ -103,6 +104,7 @@ _NOT_OFFERED = (
     | UTILITY_UNITS
     | CLIP_UNITS
     | KEYS_FX_UNITS
+    | AMP_UNITS
 )
 AGENT_FX = {k: v for k, v in FX_UNITS.items() if k not in _NOT_OFFERED}
 

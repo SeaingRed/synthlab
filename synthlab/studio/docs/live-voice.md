@@ -263,6 +263,25 @@ caps**: a layer node holds 16 voices; past that it steals the oldest
 released, else the quietest held (never the one just struck), over a
 3 ms fade — and a stolen voice is never revived by a re-hit.
 
+### The other hand's lanes
+
+With two hands (`synths.md`, "Two hands") `live_stack` adds the other
+hand's lanes (`hand: true`, slots 5-8) and `hand`, which hand is edited
+(`fxlive.hand_layers`). **They are live as the edited hand's are**: a lane
+whose voice and chain can be live is `mode: "live"` with its own FX, and
+all of them go through their hand's master chain (`hand_master`), summed as
+the edited hand's are. A hand holding a sound with no live version keeps
+rendered lanes (`/note/<pitch>.wav?layer=5..8`), its master chain, less the
+transport-bound units, in each one's own.
+livefx.js keeps a master sum a hand (`sums`) and tags a lane by which hand
+it is, not by which is edited: an `edit_hand` matches every node to the one
+it was, so **a held note outlives the switch**. It picks a note's lanes at
+its start (`route`) and keeps them to its end. Wheels and aftertouch go to
+every node, the bend at the edited patch's range; the pedal's resonance
+rings the edited hand's strings only. **The
+patch's `hand` (0 / 1) is not a lane's `hand`**: `setStack` drops it from
+the edited lane, or the edited hand is taken for the other and is silent.
+
 ### The live vocal chain's units
 
 **The live vocal chain's units** (`effects.py`'s last
@@ -456,6 +475,16 @@ lookahead), transient shaper 0.006 (its peak followers are a running
 maximum in the log domain: no Python loop). Live: the OTT is 18 biquads
 and three followers a sample, the limiter a deque push and a few
 multiplies; not measured in a browser.
+
+### The guitar amp
+
+**The guitar amp** (`amp`, `fxrack.AMP_UNITS`; `docs/engine.md`, "Guitar
+amp") is "js" in `FX_LIVE`, its twin in `fx2-worklet.js`: per sample, four
+sub-samples through the engine's own 48 taps (a ring of 16 inputs, one of
+64 shaped sub-samples), the biquads `fxlive._amp` sends, and the second
+take off a history ring. A drag carries every state on; another speaker
+starts its own filters at rest. Cases `amp` and `amp_double` in
+`test_live_fx.py`.
 
 ### The multiband drive
 

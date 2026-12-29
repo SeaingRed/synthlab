@@ -177,15 +177,63 @@ def _pattern(song: dict, pattern_id) -> dict:
     return p
 
 
+# a loop's audio on the song (`schema`'s `take_turns`; absent on a plain take)
+TAKE_TURNS = ("fit", "turn", "turns")
+
+
+def take_turns(take: dict) -> dict:
+    """What makes a placed take a loop, of the fields it has: `fit` (the
+    tempo it was played at: the render stretches it to the section's),
+    `turn` (the bars of one time round) and `turns` (how many times)."""
+    return {k: take[k] for k in TAKE_TURNS if take.get(k)}
+
+
+def take_len(take: dict, clip_bars: float, bpm: float) -> float:
+    """The bars a placed take plays for, its section's end aside.
+    `clip_bars`: its clip's length in bars of the song's tempo `bpm`."""
+    if take.get("turn"):
+        return float(take["turn"] * (take.get("turns") or 1))
+    return clip_bars * take["fit"] / bpm if take.get("fit") else clip_bars
+
+
+def cut_take(take: dict, lo: int, length: int) -> dict | None:
+    """A take in the bars [lo, lo + length) of its section, as that part
+    holds it, or None. A plain take belongs to the part its first bar is
+    in; a loop gives each part the turns that start in it."""
+    at, hi = take["at_bar"], lo + length
+    if lo <= at < hi:
+        first = at
+    elif take.get("turn") and at < lo:
+        first = at + -(-(lo - at) // take["turn"]) * take["turn"]
+    else:
+        return None
+    out = {**take, "at_bar": first - lo}
+    if not take.get("turn"):
+        return out
+    end = min(at + take["turn"] * (take.get("turns") or 1), hi)
+    if first >= end:
+        return None
+    out["turns"] = -(-(end - first) // take["turn"])
+    return out
+
+
 def place_take(
-    song: dict, section_id, track_id, clip: str, at_bar: int, gain: float = 1.0
+    song: dict,
+    section_id,
+    track_id,
+    clip: str,
+    at_bar: int,
+    gain: float = 1.0,
+    **turns,
 ) -> int:
     """Put a clip from the clip store into a section as a take on an audio
     track, at `at_bar` (0-based, clamped into the section). The bar it
     landed on. Refused past MAX_LANE_CLIPS, on a track that is not audio,
     and for a section or track that is gone — the one rule a mic take, a
     generated riser and a clip placed by hand all follow. A take plays at
-    its own speed from its bar line; the section's end cuts it."""
+    its own speed from its bar line; the section's end cuts it. A loop's
+    audio carries `turns` (`take_turns`: its tempo, its bars, how many
+    times it goes round)."""
     sec, track = _section(song, section_id), _track(song, track_id)
     if track["kind"] != "audio":
         raise SongError("Takes go on an audio track.")
@@ -193,7 +241,13 @@ def place_take(
         raise SongError(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
     bar = min(max(0, int(at_bar)), sec["bars"] - 1)
     sec["audio"].append(
-        {"track_id": track["id"], "clip": clip, "at_bar": bar, "gain": gain}
+        {
+            "track_id": track["id"],
+            "clip": clip,
+            "at_bar": bar,
+            "gain": gain,
+            **take_turns(turns),
+        }
     )
     return bar
 
@@ -1650,6 +1704,9 @@ class SectionParts:
             whole,
             f.cycle_bars * s,
         )
+        hand = dict(a.guitar) if a.arp_mode == "off" else {}
+        if hand and not whole:
+            cells, hand = _window_hand(a.cells, a.cuts, hand, f.breaks, lo, hi)
         nxt = hi % (f.cycle_bars * s)
         if (
             not whole
@@ -1664,6 +1721,7 @@ class SectionParts:
             bars=b1 - b0,
             drum_bars=b1 - b0,
             cells=cells,
+            guitar=hand,
             cuts=[[c[0], int(c[1]) - lo] for c in a.cuts if lo <= int(c[1]) < hi],
             velocities=vels,
             slides=[x - b0 * s for x in a.slides if b0 * s <= x < b1 * s],
@@ -2267,6 +2325,10 @@ def _crop_layer(
         )
         if vel is not None:
             out["velocities"] = moved_vel
+    if lay.get("guitar") and not whole:
+        out["cells"], out["guitar"] = _window_hand(
+            lay["cells"], lay.get("cuts") or (), lay["guitar"], brk, lo, hi
+        )
     if lay.get("auto"):
         out["auto"] = _auto_from(lay["auto"], at)
     if "cuts" in lay:
@@ -2545,6 +2607,25 @@ def _window_notes(
         if str(nxt) in vel:
             vels[str(hi - lo)] = vel[str(nxt)]
     return out, vels, felt
+
+
+def _window_hand(cells, cuts, hand: dict, breaks, lo: int, hi: int):
+    """Steps [lo, hi) of a lane under a guitar hand (guitar.py), and the
+    hand: every cell that SOUNDS there, since a stroke plays the chord under
+    it whenever that chord was drawn. `tied`: the pitches held in from the
+    window before, which "as drawn" must not strike again."""
+    on = {(c[0], int(c[1])) for c in cells}
+    cut = {(c[0], int(c[1])) for c in cuts or ()}
+    tied = sorted(
+        p
+        for p, st in on
+        if st == lo
+        and lo not in set(breaks)
+        and (p, lo - 1) in on
+        and (p, lo) not in cut
+    )
+    hand = {k: v for k, v in hand.items() if k != "tied"}
+    return _crop(cells, lo, hi), hand | ({"tied": tied} if tied else {})
 
 
 def _crop(cells, lo: int, hi: int) -> list[list]:

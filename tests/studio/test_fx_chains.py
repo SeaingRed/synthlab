@@ -109,6 +109,15 @@ def test_the_chains_exist_and_are_clean():
         "Tine Echo",
         "Ambient Keys",
         "Vintage Tine",
+        # guitar amps, techno, reggae
+        "Clean Amp",
+        "Crunch Amp",
+        "High-gain Amp",
+        "Acid Box",
+        "Dub Echo",
+        "Warehouse Room",
+        "Kick Rumble",
+        "Skank Plate",
     ]
     for name, preset in CHAIN_PRESETS.items():
         units = preset["units"]

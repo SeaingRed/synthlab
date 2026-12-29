@@ -1069,3 +1069,72 @@ def test_env_prices_override_the_table(tmp_path):
     assert svc.agent.turns[-1].cost_usd == pytest.approx(0.02)
     one = load_config(env={"SYNTHLAB_AGENT_PRICE_IN": "1"}, env_file=tmp_path / "x")
     assert one.price_override is None  # both or neither
+
+
+# --- what a turn did is always bookable, and only to its own sound ------------------
+
+
+@pytest.mark.parametrize(
+    "args,said",
+    [
+        ({"mute": True}, "mute on"),
+        ({"level_db": -6}, "level"),
+        ({"solo": True}, "solo"),
+    ],
+)
+def test_a_change_to_the_edited_layers_strip_is_a_change(svc, args, said):
+    s = svc.state
+    before = actx.snapshot(s)
+    res = atools.apply_call(s, svc, "set_layer", {"layer": s.active_layer + 1, **args})
+    assert res["ok"], res
+    assert any(said in line for line in actx.diff(before, actx.snapshot(s)))
+
+
+def test_a_turn_stops_when_another_layer_is_opened(tmp_path):
+    """The lock is free while the model thinks: a layer picked then used to
+    take the rest of the turn's edits, and its undo."""
+    holder = {}
+
+    def on_call():
+        holder["n"] = holder.get("n", 0) + 1
+        if holder["n"] == 2:
+            s = holder["svc"].state
+            s.select_layer(1)
+            s.patch = Patch(name="mine", cutoff=5000.0)
+
+    client, svc, _ = agent_client(
+        tmp_path,
+        [
+            calls(("set_params", {"params": {"cutoff": 700}})),
+            calls(("set_params", {"params": {"cutoff": 300}})),
+        ],
+        on_call=on_call,
+    )
+    holder["svc"] = svc
+    s = svc.state
+    assert s.active_layer == 0
+    r = turn(client)
+    trig = json.loads(r.headers["HX-Trigger"])
+    assert "moved to another sound" in trig["studio-toast"]["message"]
+    assert s.patch.cutoff == 5000.0 and s.patch.name == "mine"
+    assert s.layers[0]["patch"]["cutoff"] == 700
+    assert not s._history  # the player's layer got no undo step of the turn's
+    t = svc.agent.turns[-1]
+    assert len(t.changes) == 1 and t.undoable and not svc.agent.busy
+    assert "Select layer 1" in svc.agent.undo(svc)
+    s.select_layer(0)
+    assert svc.agent.undo(svc) is None
+    assert s.patch.cutoff != 700
+
+
+@pytest.mark.parametrize("text", ["", "  ", None])
+def test_an_empty_structured_answer_is_an_error_not_no_changes(text):
+    from types import SimpleNamespace
+
+    from synthlab.studio.agent.client import json_answer
+
+    with pytest.raises(AgentError, match="empty"):
+        json_answer(SimpleNamespace(text=text))
+    with pytest.raises(AgentError, match="cut short"):
+        json_answer(SimpleNamespace(text='{"edits": [{"a"'))
+    assert json_answer(SimpleNamespace(text='{"edits": []}')) == {"edits": []}

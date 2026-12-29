@@ -24,13 +24,12 @@ sound) with the same text; the reply says what it heard."""
 
 from __future__ import annotations
 
-import json
 import math
 
 from ..sequencer import midi, name_of
 from . import loopcoach as lc
 from . import takecoach
-from .agent.client import AgentError, Reply, reply_cost, usage_split
+from .agent.client import AgentError, Reply, json_answer, reply_cost, usage_split
 from .agent.config import scrub
 from .state.model import ALL_DRUM_ROWS
 
@@ -491,7 +490,7 @@ def ask(
                 temperature=0.4,
             ),
         )
-        data = json.loads(reply.text or "{}")
+        data = json_answer(reply)
     except AgentError:
         raise
     except Exception as err:  # the network, the SDK, the JSON: one message

@@ -10,7 +10,7 @@ listened)."""
 
 from __future__ import annotations
 
-LIVE_OUT_IS_MASTER = "() => window.synthlab.liveOut() === window.synthlab.getMaster()"
+LIVE_OUT_IS_PLAYED = "() => window.synthlab.liveOut() === window.synthlab.getPlayed()"
 
 
 def test_the_talkbox_takes_the_keys_and_gives_them_back(studio):
@@ -18,19 +18,19 @@ def test_the_talkbox_takes_the_keys_and_gives_them_back(studio):
     studio.settle()
     page.locator(".view-head h1").click()  # a gesture: the audio context starts
     page.wait_for_function("() => !!window.synthlab.getCtx?.()")
-    before = page.evaluate(LIVE_OUT_IS_MASTER)
+    before = page.evaluate(LIVE_OUT_IS_PLAYED)
     talk = page.locator("#talk-btn")
     talk.click()
     page.wait_for_selector('#talk-btn[aria-pressed="true"]', timeout=15_000)
     assert page.evaluate("() => window.synthlab.talkbox.on()")
-    assert not page.evaluate(LIVE_OUT_IS_MASTER)  # the keys go to the vocoder
+    assert not page.evaluate(LIVE_OUT_IS_PLAYED)  # the keys go to the vocoder
     page.keyboard.down("KeyA")
     page.wait_for_timeout(600)
     page.keyboard.up("KeyA")
     talk.click()
     page.wait_for_selector('#talk-btn[aria-pressed="false"]')
     assert not page.evaluate("() => window.synthlab.talkbox.on()")
-    assert page.evaluate(LIVE_OUT_IS_MASTER) == before  # given back
+    assert page.evaluate(LIVE_OUT_IS_PLAYED) == before  # given back
 
 
 def test_the_panel_sets_a_character_and_records_a_take_to_clips(studio, server):

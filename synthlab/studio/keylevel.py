@@ -6,7 +6,7 @@ A loop render is normalised (`render._normalize`: the body of the mix to
 keys.js's key bus plays every voice at the engine's own level times
 `KEY_HEADROOM` over the voices held to the `POLY` (a held chord of three:
 0.45 / 3 ** 0.25), into a -4 dB limiter whose makeup gain lifts it all
-2.28 dB (`KEY_MAKEUP`). So a take's loop played ~9 dB
+2.28 dB, then the Room's, 0.81 dB (`KEY_MAKEUP`). So a take's loop played ~9 dB
 louder than its take. A render's notes are the engine's level times the
 normalisation's gain; undoing that and applying the key bus's gives the
 keys' level, and no render key moves (`RENDER_REV` did not).
@@ -16,7 +16,7 @@ press counts until its key is up, a release tail does not, so a chord's
 tail rings at one voice's gain); one gain for a whole loop is its power
 average — sqrt(sum(n * g(k)^2) / sum(n)), each instant weighted by the n
 voices sounding, at the gain g of the k keys held then — which is 0.45
-(with the makeup, 0.585) for a line of single notes, that over 3 ** 0.25
+(with the makeups, 0.642) for a line of single notes, that over 3 ** 0.25
 for a held three-note chord, and between them for the rest.
 A following layer doubles its main lane's presses (one key, one count),
 so only the main lane and the layers with notes of their own count. The
@@ -41,7 +41,10 @@ POLY = 0.25  # keys.js: the bus scales by voices ** -POLY
 # to the 0.6 — 0.6 x 4 x (1 - 1 / 20) = 2.28 dB (measured: a take of single
 # notes 2.4 dB over 0.45 x the engine)
 LIMIT_DB, LIMIT_RATIO, MAKEUP_EXP = -4.0, 20.0, 0.6
-KEY_MAKEUP = 10 ** (-MAKEUP_EXP * LIMIT_DB * (1 - 1 / LIMIT_RATIO) / 20)
+# and the Room after it (space.js: threshold -12, knee 24, ratio 4), heard and
+# in a take whatever its amount: the same rule on its curve gives 0.81 dB
+ROOM_DB = 0.81
+KEY_MAKEUP = 10 ** ((ROOM_DB - MAKEUP_EXP * LIMIT_DB * (1 - 1 / LIMIT_RATIO)) / 20)
 
 
 def held_spans(inp: RenderInputs) -> list[tuple[float, float, float]]:

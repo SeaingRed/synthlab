@@ -103,10 +103,6 @@ def test_with_no_chance_the_field_is_written_nowhere_and_no_key_moves():
     assert a == b.key()
 
 
-def test_render_rev_did_not_move():
-    assert render.RENDER_REV == 4  # 4: float32 stems, not this feature
-
-
 def test_with_no_chance_the_schedule_and_the_audio_are_the_old_ones():
     assert arrange._chanced({"A2": [0, 1]}, RIFF) == {"A2": [0, 1]}
     a = build_song(P, RIFF).render(normalize=0)

@@ -258,16 +258,14 @@ def test_the_song_editor_is_docked_under_the_playlist_not_under_the_fold(sized, 
     open_, _ = sized
     use(server, playlist_song())
     page = open_("song", 1920, 1080)
-    # idle: the pane is there and says what it is for
-    idle = page.locator(".drawer-idle")
-    assert idle.is_visible() and "Click a block" in idle.inner_text()
+    # idle: no pane, the lanes have its height
+    assert not page.locator("#song-drawer").is_visible()
     lane_idle = page.locator("#cell-s1-td").bounding_box()["height"]
     page.click("#cell-s1-td .cell-btn")
     page.wait_for_selector("#song-drawer:not([hidden]) .grid")
     page.wait_for_timeout(
         500
     )  # songcell.js's scroll-into-view, were it to move anything
-    assert not idle.is_visible()
     assert page.evaluate("() => scrollY") == 0
     arr = page.locator("#arr-scroll").bounding_box()
     for sel in (

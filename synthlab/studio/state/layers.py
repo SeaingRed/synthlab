@@ -492,6 +492,7 @@ class Layers:
         self.beat_vars = {
             k: meterops.fit_drum_lane(v, frm, to) for k, v in self.beat_vars.items()
         }
+        self.fit_hand(frm, to)
 
     def set_meter(self, to: str) -> int:
         """The working loop in meter `to` (`meter.METERS`): its note grid,

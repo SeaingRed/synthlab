@@ -53,6 +53,7 @@ from ..soundmeta import preset_meta
 from ..views import BENCH_VIEWS
 from ..views import RESET_VIEWS as _VIEW_RESETS
 from .drums import DrumBank
+from .hands import Hands
 from .history import History
 from .layers import Layers
 from .model import (
@@ -128,15 +129,17 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "_dirty_memo": ("scopes",),
     # the edited slot's patch undo ring: pushed and popped by history; swapped
     # whole by a layer switch and a track edit; emptied by a loaded session
-    "_history": ("history", "layers", "song", "persist"),
-    "_history_at": ("history", "layers", "song", "persist"),
+    # (hands: a whole stack, ring and all, changes hands)
+    "_history": ("history", "layers", "song", "persist", "hands"),
+    "_history_at": ("history", "layers", "song", "persist", "hands"),
     "_sound_step_open": ("presets",),
     # the inactive slots' rings, stashes and baselines, by slot index: kept by
     # a layer switch; a slot's entry dropped by whatever puts a new lane in it
-    "_layer_undo": ("layers", "presets", "song", "persist"),
+    "_layer_undo": ("layers", "presets", "song", "persist", "hands"),
     # the step grids' ring: session-wide; emptied when a session is loaded
     # (a section opened in the loop is one step on it: song pushes it
     # through history)
+    # (one ring for both hands: each step is tagged with its own)
     "_pattern_undo": ("history", "persist"),
     # the loop's own sound, set aside while a track's is on Synths; the
     # payload reads it so the file keeps the loop's
@@ -149,15 +152,17 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # Perform's launcher (slots) opens one on each lane it launches, through
     # history's methods; a sound load replacing a lane (presets) ends the
     # edit open there, so its saved loop is never written over by the new lane
-    "loop_edit": ("history", "song", "persist", "presets"),
+    # (set aside with the loop's stack while the second hand is live)
+    "loop_edit": ("history", "song", "persist", "presets", "hands"),
+    "_hand_aside": ("hands",),
     # the loop coach's proposal and thread (loopcoach.py, outside this
     # package): a loaded session drops them — an accepted change's ↶
     # Reverse must never write the old session's loop into the new one
     "coach": ("persist",),
     # "before last load": the edited slot's, like its ring
-    "slot_prev": ("presets", "layers", "song", "persist"),
-    "stack_prev": ("presets", "layers", "song"),
-    "sound_brought": ("presets",),
+    "slot_prev": ("presets", "layers", "song", "persist", "hands"),
+    "stack_prev": ("presets", "layers", "song", "hands"),
+    "sound_brought": ("presets", "hands"),
     # one entry per note take (the song routes push and pop it): emptied
     # whenever the song it points into is replaced
     "take_history": ("scopes", "persist"),
@@ -178,7 +183,15 @@ OWNERS: dict[str, tuple[str, ...]] = {
 
 
 class StudioState(
-    Persistence, Layers, History, SongBridge, DrumBank, Presets, Scopes, Slots
+    Persistence,
+    Layers,
+    Hands,
+    History,
+    SongBridge,
+    DrumBank,
+    Presets,
+    Scopes,
+    Slots,
 ):
     """The session: every caller's one object. The fields are declared here
     (and only here); the methods come from the mixins, one concern each."""
@@ -195,7 +208,17 @@ class StudioState(
         # live sound is in neither (fresh, or loaded since). Session-only,
         # like the undo ring — after a restart nothing is lit until a slot
         # is pressed.
+        # "mix": between the two, at `ab_x` (0 A .. 1 B) on the crossfader,
+        # which left the sound as `ab_mix` (another one now: edited there).
         self.ab_live: str | None = None
+        self.ab_x: float = 0.0
+        self.ab_mix: Patch | None = None
+        # the crossfader is still held: its next post is the same drag's
+        self.ab_held: bool = False
+        # the Evolve pad (routes/patch.py `_pad`): its centre, the four
+        # corners, where the puck stands and the sound it left. None until
+        # it is first opened
+        self.evolve: dict | None = None
         # locked Synths panel names (session-only): skipped by Chaos Dice
         self.panel_locks: set[str] = set()
         # automatic stash of whatever a load overwrote — the guaranteed way
@@ -247,6 +270,13 @@ class StudioState(
         # track (mirror_patch_to_track, run after every route).
         self.song_edit_track: str | None = None
         self._edit_saved: dict | None = None  # the loop's patch/undo/slot_prev
+        # two hands (state/hands.py): whether the keyboard plays two sounds,
+        # which of them is live in the fields above (0 the loop's own, 1 the
+        # second), and the other one, set aside whole
+        self.hand_on: bool = False
+        self.hand_live: int = 0
+        self._hand_aside: dict | None = None
+        self.hand_page: str | None = None  # the page that edits the second hand
         # runtime only: the saved loops (studio_data/loops/) the grids are
         # editing, ONE A LANE (Perform's launcher) — {lane: {name, layer,
         # mark, base, row, bars}}: every

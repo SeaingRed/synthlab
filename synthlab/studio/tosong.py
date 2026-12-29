@@ -19,6 +19,9 @@ edits in `song_bridge` (`add_lanes_section`, `add_scene_section`,
 - **A scene's lanes** (`scene_parts`): each slot's loop as a lane the
   song places on a track with its sound, on its own grid, and the beat.
 - **A pattern on a lane at a bar** (`place_on_lane`).
+- **A loop's audio** (`audio_turns`, `place_audio`): the clip with the
+  tempo it was played at and the bars it goes round in, so it follows the
+  song's tempo and repeats to the section's end.
 
 Nothing here holds state; each route runs its change inside one
 `routes.song._commit` (one song undo step) and turns an `Ask` raised from
@@ -28,11 +31,13 @@ the change into `ask_response`.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict
 
 from fastapi.responses import HTMLResponse
 
-from . import limits, schema, song_bridge
+from . import clips, limits, schema, song_bridge
+from . import meter as meter_of
 from . import song_model as sm
 from .state import Arrangement, StudioState
 
@@ -49,6 +54,7 @@ CARRIED = (
     "section_id",
     "at_bar",
     "at_section",
+    "layer",
     "again",
     "onto",
 )
@@ -212,11 +218,14 @@ def slot_lane(s: StudioState, loop: dict, main: bool) -> dict:
 
 
 def scene_parts(
-    s: StudioState, picks: list, meter: str
+    s: StudioState, picks: list, meter: str, *, second: bool = False, main: bool = True
 ) -> tuple[list[dict], dict | None, list[str]]:
     """A scene's slots (loaded loops in launcher order, None for an empty
     one) as (note lanes, the beat's PATTERN or None, the names left out —
-    a loop in another meter, or of the wrong kind for its lane)."""
+    a loop in another meter, or of the wrong kind for its lane). `second`:
+    the second hand's half, each lane through that hand's master chain as
+    the loop plays it; `main` False: the scene has its main lane already."""
+    chain = s.second_hand_chain() if second else []
     lanes: list[dict] = []
     beat, out = None, []
     for i, lp in enumerate(picks):
@@ -228,7 +237,8 @@ def scene_parts(
         elif drum:
             beat = lp["beat"]
         elif lp["lane"]["cells"]:
-            lanes.append(slot_lane(s, lp, main=not lanes))
+            lane = slot_lane(s, lp, main=main and not lanes)
+            lanes.append(lane | {"fx": [*(lane.get("fx") or []), *chain]})
     return lanes, beat, out
 
 
@@ -246,6 +256,59 @@ def place_on_lane(song: dict, sid: str, tid: str, at_bar: int, pid: str) -> int:
     return at
 
 
+def audio_turns(data_dir, loop: dict, clip: str) -> dict:
+    """What makes `clip`, a loop's audio, a loop on the song
+    (`sm.take_turns`): the tempo it was played at and the bars of one
+    turn — the loop's, or as many as were played when the audio ran on
+    past its grid (a ring of under a fifth of a bar is not another bar)."""
+    bpm = float(loop["key"]["bpm"])
+    bars = (loop["beat"] or loop["lane"])["bars"]
+    bar_s = meter_of.bar_beats(loop["meter"]) * 60.0 / bpm
+    played = math.ceil(clips.seconds(data_dir, clip) / bar_s - 0.2)
+    turn = min(limits.MAX_SECTION_BARS, max(int(bars), played, 1))
+    return {"fit": bpm, "turn": turn}
+
+
+def place_audio(
+    song: dict, sid: str, tid: str, at: int, clip: str, turns: dict, meter: str, name
+) -> dict:
+    """A loop's audio in section `sid` from bar `at`, going round to the
+    section's end (at least once: the end cuts it) — on audio track `tid`,
+    or with none on a lane of its own: the one that plays this clip in
+    another section, else a new one called `name` (with no room for another
+    track, any that is empty here). On bar 1 a longer loop grows a
+    section that holds nothing else; one with parts in it keeps its length,
+    and its end cuts the loop. In a section with another bar it
+    plays once. The take."""
+    sec = song["sections"][sm.section_index(song, sid)]
+    if not tid:
+        busy = {a["track_id"] for a in sec["audio"]}
+        busy |= {x["track_id"] for x in song.get("long") or ()}
+        lanes = [t["id"] for t in song["tracks"] if t["kind"] == "audio"]
+        free = [t for t in lanes if t not in busy]
+        takes = [a for x in song["sections"] for a in x["audio"]]
+        mine = {a["track_id"] for a in takes if a["clip"] == clip}
+        tid = next((t for t in free if t in mine), "")
+        try:
+            tid = tid or sm.add_track(
+                song, "audio", song_bridge.free_track_name(song, name[:32])
+            )
+        except sm.SongError:
+            if not free:
+                raise
+            tid = free[0]
+    if meter != sm.section_meter(song, sec):
+        turns = {"fit": turns["fit"]}
+    turn = turns.get("turn")
+    if turn and not at and not sec["audio"] and not any(sec["cells"].values()):
+        sec["bars"] = max(sec["bars"], turn)
+    at = min(max(0, at), sec["bars"] - 1)
+    if turn:
+        turns = {**turns, "turns": max(1, (sec["bars"] - at) // turn)}
+    sm.place_take(song, sid, tid, clip, at, **turns)
+    return sec["audio"][-1]
+
+
 def song_wide(arr: dict) -> dict:
     """What the first loop or scene into an empty song gives it."""
-    return {k: arr[k] for k in song_bridge.SONG_WIDE if k in arr}
+    return {k: arr[k] for k in (*song_bridge.SONG_WIDE, "tuning") if k in arr}

@@ -32,7 +32,7 @@ html:not([data-density="comfy"]) {
   --h-s: 22px; --h-m: 24px; --h-l: 30px;
   --e1: none;
   --nav-w: 50px;
-  --top-h: 59px; /* the visualisers (36) over the status row (22) */
+  --top-h: 23px; /* the status row */
 }
 body { line-height: 1.35; }
 /* THE dense dial: 24 px on every view (.knob-s 22 and .knob-l 40 stay) */
@@ -96,10 +96,6 @@ body { line-height: 1.35; }
     filter: drop-shadow(0 0 calc(var(--glow-r) * 0.95) oklch(from var(--accent) l c h / calc(0.8 * var(--a-halo)))); }
   .views .view.active .vl { color: var(--text); }
   .vi { width: 20px; height: 20px; }
-  .vizbar { padding: 4px 8px; }
-  .vizbar :is(#scope, #spectrum) { height: 28px; }
-  &[data-viz-size="2"] { --top-h: 87px; }
-  &[data-viz-size="2"] .vizbar :is(#scope, #spectrum) { height: 56px; } /* &: this file nests in html:not(comfy) */
   .dock[popover] { top: calc(var(--top-h) + 7px); max-height: calc(100dvh - var(--top-h) - 15px); }
   .song-view { --arr-head-w: 212px; } /* 176 + the lane's sound menu */
 }
@@ -284,7 +280,7 @@ body { line-height: 1.35; }
 .sb-save { padding: 0 var(--s2); }
 @media (min-width: 901px) {
   #view[data-view="editor"] > .dock[popover] { top: var(--top-h);
-    max-height: calc(100dvh - var(--top-h) - var(--view-head) - var(--keys-h)); }
+    max-height: calc(100dvh - var(--top-h) - var(--view-head) - var(--side-keys-h)); margin-bottom: var(--side-foot); }
 }
 
 /* ---------- D18. The loop pages: Perform, Drums, Song ----------
@@ -298,23 +294,21 @@ body { line-height: 1.35; }
   /* --- Song: pool | playlist + master strip, the editor docked under them
      (beside them from 2200 px). The lanes share the playlist's height. --- */
   .song-view { height: calc(100dvh - var(--top-h) - var(--keys-h)); min-height: 0;
-    grid-template-columns: min(var(--pool-w, clamp(188px, 15vw, var(--rack-w))), 32vw) minmax(0, 1fr);
+    grid-template-columns: min(var(--pool-w, clamp(236px, 15vw, 288px)), 32vw) minmax(0, 1fr);
     /* the playlist keeps room for its tool bar and four tracks under the ruler, the heads, the
        energy and the chords (a track's head is 52 px at its lowest): a tall
        editor scrolls in its own pane before it takes that. The editor
        is as tall as it holds, at most 55 %, so the playlist keeps 45 % at
        least (a 1-bar riff would otherwise take ~70 %) */
     grid-template-rows: auto auto minmax(min(396px, 45%), 1fr) fit-content(55%); }
-  /* no cell open: the editor's pane is one idle line and the lanes take the height */
-  .song-view :is(.song-pool, .song-arranger, .song-drawer) {
+  /* no cell open: no editor, and the lanes take the height */
+  .song-view :is(.song-side, .song-arranger, .song-drawer) {
     align-self: stretch; min-height: 0; }
-  .song-pool { position: relative; top: auto; }
-  .pool-sheet { box-sizing: border-box; height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .song-side { position: relative; top: auto; max-height: none; border: 0; border-radius: 0; }
+  .side-head { padding: var(--s1) var(--s15); gap: var(--s1); }
+  .pool-sheet { box-sizing: border-box; }
   .song-drawer { overflow: auto; scrollbar-width: thin; gap: var(--s15);
     padding: var(--s15) var(--s2); scroll-margin-top: 0; }
-  .drawer-idle { display: grid; grid-area: drawer; margin: 0;
-    padding: var(--s15) var(--s3); background: var(--bg-raised); align-content: center; }
-  .song-drawer:not([hidden]) + .drawer-idle { display: none; }
   /* the editor pane's handle (layout.js): on the seam above it while a cell
      is open, on the seam at its left from 2200 px */
   .drawer-splitter { display: block; grid-area: drawer; position: relative; inset: auto; }
@@ -334,10 +328,10 @@ body { line-height: 1.35; }
   .song-arranger > * { grid-column: 1; }
   .song-arranger:not(:has(> .song-master)) { grid-template-columns: minmax(0, 1fr); }
   .arr-scroll { container: arr / size; overflow: auto; }
-  /* a lane is its share of the pane (ruler 22 + heads 34 + the row gaps),
+  /* a lane is its share of the pane (ruler 22 + heads 34 + the new lane's strip 26 + the row gaps),
      between a working minimum and a thumbnail you can read from a chair */
   .arr-cell {
-    height: clamp(40px, calc((100cqh - 66px) / var(--tracks, 4) - var(--arr-gap)), 96px); }
+    height: clamp(40px, calc((100cqh - 96px) / var(--tracks, 4) - var(--arr-gap)), 120px); }
   /* the time axis runs on to the pane's edge: an empty timeline, not a void */
   .arranger-grid {
     width: max(100%, calc(var(--arr-head-w) + var(--song-bars, 0) * var(--bar-w) + 112px)); }
@@ -478,24 +472,26 @@ body { line-height: 1.35; }
 @media (min-width: 2200px) {
   /* room for both: the editor stands beside the playlist, full height, as
      wide as its handle was dragged (the playlist keeps 480 px) */
-  .song-view, .song-view:has(> .song-drawer[hidden]) {
+  .song-view {
     grid-template-columns: var(--pool-w, var(--rack-w)) minmax(0, 1fr) minmax(520px, 0.5fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas: "head head head" "top top top" "pool arr drawer"; }
-  /* idle, the pane is one line of text: a narrow column, and the
-     playlist the rest (not 880 px at 2560) */
-  .song-view:has(> .song-drawer[hidden]):not([data-drawer-w]) {
-    grid-template-columns: var(--pool-w, var(--rack-w)) minmax(0, 1fr) clamp(220px, 12vw, 320px); }
-  .song-view[data-drawer-w], .song-view[data-drawer-w]:has(> .song-drawer[hidden]) {
+  .song-view[data-drawer-w] {
     grid-template-columns: var(--pool-w, var(--rack-w)) minmax(0, 1fr)
       min(var(--drawer-w), calc(100% - var(--pool-w, var(--rack-w)) - 480px)); }
   .drawer-splitter-x { display: block; justify-self: start; align-self: stretch; width: 8px; margin-left: -4px; z-index: 5; }
   .song-view .drawer-splitter-y { display: none; }
+  /* the shelf is wide enough for a loop's whole name here */
+  .song-view { --rack-w: 320px; }
+  /* no cell open: no editor pane, the timeline runs to the window's edge */
+  .song-view:has(> .song-drawer[hidden]) {
+    grid-template-columns: var(--pool-w, var(--rack-w)) minmax(0, 1fr); grid-template-areas: "head head" "top top" "pool arr"; }
+  .song-view:has(> .song-drawer[hidden]) .drawer-splitter { display: none; }
   /* an OPEN editor sits under the playlist here too, as at 1920: beside
      it, its rows would end at a third of the height and leave the foot
      empty. The editor's ◨ puts it beside again (layout.js's tabs:
-     `data-tab="beside"` on #view, kept per browser); closed, the pane is
-     the narrow idle column above, as it was */
+     `data-tab="beside"` on #view, kept per browser); closed, there is
+     no pane */
   .song-view:not([data-tab="beside"]):has(> .song-drawer:not([hidden])) {
     grid-template-columns: var(--pool-w, var(--rack-w)) minmax(0, 1fr);
     grid-template-rows: auto auto minmax(min(396px, 45%), 1fr) fit-content(55%);
@@ -815,9 +811,10 @@ body { line-height: 1.35; }
 @media (min-width: 901px) {
   /* the tool bar is a line over the lanes, which keep the pane's height */
   .song-arranger:has(> .arr-tools) { grid-template-rows: auto minmax(0, 1fr); }
-  /* a lane's share of the pane, less the two rows the playlist gained (energy 22 + chords 22 + their gaps) */
+  /* a lane's share of the pane, less the two rows the playlist gained (energy 22 + chords 22 + their gaps) and the new lane's strip */
   .song-arranger:has(.arr-energy) .arr-cell {
-    height: clamp(40px, calc((100cqh - 114px) / var(--tracks, 4) - var(--arr-gap)), 96px); }
+    height: clamp(40px, calc((100cqh - 144px) / var(--tracks, 4) - var(--arr-gap)), 120px); }
+  .song-arranger .arr-new-audio .arr-cell { height: 24px; }
 }
 
 /* ---------- D28. Song creation: the mixer ----------
@@ -852,9 +849,10 @@ body { line-height: 1.35; }
 @media (min-width: 901px) {
   /* the launcher takes the playlist's whole pane and scrolls inside it */
   .song-view.jam-on .song-arranger.has-jam { grid-template-rows: minmax(0, 1fr); }
+  .song-view.jam-on .song-arranger > .jam { grid-column: 1 / -1; }
   /* few tracks: the pads grow into the pane (a pad is a target, not a line) */
   .jam-scroll { container: jam / size; }
-  .jam-grid { --pad-h: clamp(40px, calc((100cqh - 56px) / var(--rows, 4) - 3px), 72px); }
+  .jam-grid { --pad-h: clamp(48px, calc((100cqh - 96px) / var(--rows, 4) - 3px), 150px); }
 }
 
 /* ---------- D30. Song creation: reserved ----------
@@ -886,8 +884,7 @@ body { line-height: 1.35; }
 @media (min-width: 901px) {
   #view:is(.song-view, .perform-view, .drums-view, .hub-view) > .view-head,
   #view.mixer-view > .view-head,
-  .song-view > :is(.song-topbar, .song-arranger, .drawer-idle, .song-drawer),
-  .pool-sheet,
+  .song-view > :is(.song-topbar, .song-arranger, .song-side, .song-drawer),
   .perform-view > :is(.perform-transport, .perf-fx, .slots-module, .transport, .perform-drums, .perform-launch),
   .perform-view .perform-pads,
   .drums-view > :is(#drum-transport, #drum-bank, #drum-panels, #fx-rack),
@@ -941,7 +938,7 @@ body { line-height: 1.35; }
   .view-head h1 { font-size: var(--fs-xl); }
   /* the rail's deck button (deckui.js writes "deck"): an icon like its
      neighbours — a dial and keys — the word stays its name */
-  .rail-tools #deck-btn { font-size: 0; }
+  .rail-tools #deck-btn { font-size: 0; gap: 0; } /* (the hidden word is still a flex item: its gap put the icon off centre) */
   .rail-tools #deck-btn::before { content: ""; width: 17px; height: 17px; background: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Ccircle cx='8' cy='9.5' r='2.2'/%3E%3Ccircle cx='16' cy='9.5' r='2.2'/%3E%3Cpath d='M6 16h3M10.5 16h3M15 16h3'/%3E%3C/svg%3E") center / contain no-repeat; }
   /* Mix: the strips share the width the master leaves (at a fixed 92 px

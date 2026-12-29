@@ -190,6 +190,12 @@
               {%- if newest %} data-cmd="Shape the newest free take" data-cmd-group="Loops"{% endif %}
               title="✂ Shape: the free take as you played it, in time — trim, split, fit or crop it to bars, quantise as much as you like, and make it a loop{% if r.kind == 'loop' %} (another one: this loop stays as it is){% endif %}">✂ Shape</button>
       {% endif %}
+      {#- a live recording (⏺ 30s), or a loop cut from one: the cutter -#}
+      {% if r.get("cut") %}
+      <button type="button" class="btn btn-s lp-cut" data-live-take="{{ r.cut }}" data-live-cut="{{ r.audio if r.kind == 'loop' }}" data-menu="✂ Cut the live recording"
+              {%- if newest %} data-cmd="Cut the newest live recording" data-cmd-group="Loops"{% endif %}
+              title="✂ Cut: the recording as you heard it — trim its start and end into a loop{% if r.kind == 'loop' %} (another one: this loop stays as it is){% endif %}">✂ Cut</button>
+      {% endif %}
       <span class="lp-pick lp-tosong" data-menu-group="→ Song">
         <button type="button" class="btn btn-s" hx-post="/loop/song" hx-swap="none" data-menu="as a pattern"
                 hx-vals='{{ (r.ref | combine({"as": "pattern"})) | tojson }}'{% if newest %} data-cmd="Newest loop → Song as a pattern" data-cmd-group="Loops"{% endif %}

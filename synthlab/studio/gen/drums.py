@@ -78,6 +78,17 @@ STYLE_FILL = {
     "lofi-chill": "quiet",
     "cinematic-toms": "toms",
     "ambient-pulse": "toms",
+    # a rock drummer goes round the toms, reggae, dub and R&B stay quiet
+    "rock": "toms",
+    "rock-half": "toms",
+    "schranz": "toms",
+    "detroit": "toms",
+    "minimal": "quiet",
+    "dub-techno": "quiet",
+    "deep-house": "quiet",
+    "one-drop": "quiet",
+    "steppers": "quiet",
+    "rnb": "quiet",
 }
 VARIANTS = ("A", "B", "C", "D")  # a beat's variations, beside its fill
 

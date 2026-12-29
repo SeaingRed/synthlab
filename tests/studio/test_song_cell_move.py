@@ -291,9 +291,10 @@ def test_the_drag_island_is_every_drop_on_a_lane():
     # the drop preview, and the drawer that lets a drag through
     assert '"drop-at"' in js and '"dragging-out"' in js
     assert "requestAnimationFrame" in js  # after the drag image is taken
-    # 175: the drawer's loops and the song's questions take room;
+    # 190: the drawer's loops, the song's questions, a loop's audio on a lane
+    # of its own and the jam's pads take room;
     # test_island.py holds the island to it
-    assert "Budget: <= 175 code lines" in js
+    assert "Budget: <= 190 code lines" in js
     css = Path("synthlab/studio/static/style.css").read_text(encoding="utf-8")
     assert ".clip-library.dragging-out .clip-drawer { opacity: 0.25;" in css
     assert ".drop-at {" in css and ".dragging-audio .arr-new-audio" in css

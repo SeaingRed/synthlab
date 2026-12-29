@@ -30,16 +30,18 @@
 //   lane's): its rate, mode, octaves and each step's on / velocity /
 //   transpose / gate / chance / repeats; when a note is struck is `struck`,
 //   for its retrig.
+// - ⫽ strum: the chord on a guitar's strings, a pattern of strokes in
+//   sixteenths (guitar.js); the rate, octaves and gate are not read.
 // Per browser (localStorage synthlab.arp); the deck, the palette and Alt+A
 // reach the switch. arpSchedule is the pure half (cycle / pick / stepAt),
 // run under node by tests/studio/test_keys_arp.py.
-// Budget: <= 150 code lines.
+// Budget: <= 153 code lines (150 -> 153: the strum).
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
   const RATES = { "1/4": 1, "1/8": 1 / 2, "1/8T": 1 / 3, "1/16": 1 / 4, "1/16T": 1 / 6, "1/32": 1 / 8 }; // beats a step
-  const GLYPH = { up: "↑", down: "↓", updown: "↕", random: "⚄", played: "♪", chord: "≡", pattern: "▦" };
+  const GLYPH = { up: "↑", down: "↓", updown: "↕", random: "⚄", played: "♪", chord: "≡", pattern: "▦", strum: "⫽" };
   // one cycle of steps, each the notes it plays: the held notes low to high
   // (as played for "played") over `oct` octaves
   function cycle(held, mode, oct) {
@@ -81,7 +83,8 @@
   const held = () => S.piano?.arpHeld?.() || [];
   const ctx = () => S.getCtx();
   const pattern = () => set.mode === "pattern" && !!S.arpPattern?.hits;
-  const stepSec = () => (pattern() ? S.arpPattern.beats() : RATES[set.rate]) * 60 / (S.tempo?.() || 120);
+  const strumming = () => set.mode === "strum" && !!S.guitar?.strum; // a guitar's hand: a sixteenth a step
+  const stepSec = () => (strumming() ? RATES["1/16"] : pattern() ? S.arpPattern.beats() : RATES[set.rate]) * 60 / (S.tempo?.() || 120);
   const take = () => S.keyRecGrid?.(); // a take recording on its own bars, nothing playing
   const grid = () => (!!S.isPlaying?.() && S.loopStart?.() != null) || !!take();
   // the loop's last bar line at or before `t` (a bar is S.barBeats at S.tempo: the meter's; nextBar keeps it on the loop) — or the take's
@@ -103,6 +106,7 @@
     if (!run) return;
     clearInterval(run.timer);
     run = null;
+    S.guitar?.rest?.();
     S.transport?.release("arp", spec);
   }
   // every step due within LOOK: its notes on, and off `gate` of a step on
@@ -115,7 +119,8 @@
       const at = Math.max(run.t, ctx().currentTime);
       const vel = notes[notes.length - 1].vel ?? 1, gate = Math.max(0.1, Math.min(1, set.gate));
       // [offset, midi, velocity scale, gate]: a pattern's step may rest, repeat, transpose
-      const hits = pattern() ? S.arpPattern.hits(run, notes, grid()) : pick(notes, set.mode, set.oct, run.n).map((m) => [0, m, 1, gate]);
+      if (strumming()) S.guitar.strum(run.k, notes.map((h) => h.midi), vel, at);
+      const hits = strumming() ? [] : pattern() ? S.arpPattern.hits(run, notes, grid()) : pick(notes, set.mode, set.oct, run.n).map((m) => [0, m, 1, gate]);
       run.n++;
       for (const [off, m, scale, g] of hits) {
         const id = `arp:${++seq}`, t0 = at + off * step, end = t0 + g * step;
@@ -158,7 +163,7 @@
     $("arp-btn")?.setAttribute("aria-pressed", String(set.on));
     const face = $("arp-face");
     // (the octaves are the panel's: "×2" did not fit the toolbar's room at 1920 px)
-    if (face) { face.textContent = `${GLYPH[set.mode]} ${set.rate}`; face.title = `${set.mode} · ${set.rate} · ${set.oct} octave${set.oct > 1 ? "s" : ""}`; }
+    if (face) { face.textContent = `${GLYPH[set.mode]} ${strumming() ? "1/16" : set.rate}`; face.title = `${set.mode} · ${set.rate} · ${set.oct} octave${set.oct > 1 ? "s" : ""}`; }
     for (const [k, v] of Object.entries(set)) {
       document.querySelectorAll(`#arp-pop [data-arp-${k}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[`arp${k[0].toUpperCase()}${k.slice(1)}`] === String(v))));
       const el = $(`arp-${k}`);
@@ -179,6 +184,7 @@
     if (!b) return;
     const [k, v] = Object.entries(b.dataset).find(([key]) => key.startsWith("arp")), name = k.slice(3).toLowerCase();
     set[name] = name === "oct" ? Number(v) : v;
+    if (name === "mode") S.guitar?.rest?.(); // a strum's strings let go
     save(); paint();
   });
   document.addEventListener("input", (e) => {

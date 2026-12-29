@@ -1,0 +1,60 @@
+{# synthlab/studio/templates/fragments/live_cutter.html #}
+{# The cutter (GET /fragment/live/cutter, routes/livetake.py): a live
+   recording — everything heard, up to 30 s — trimmed from either end into a
+   loop. livecut.js draws the waveform and does every edit in the page
+   (`data-cutter`); Make loop posts where it was cut. Drawn into base.html's
+   #live-cutter, a manual popover, in the shaper's frame (.shp). NO named
+   field anywhere (htmx.ajax sweeps every named input on the page): the
+   controls are read by `data-cut`. #}
+<div class="shp cut" data-cutter='{{ data | tojson }}' data-menu-section="Cutter">
+  <header class="shp-head">
+    <h2 class="caps">✂ Cut</h2>
+    <span class="shp-what">Live recording · {{ key }}{% if meter != "4/4" %} · {{ meter }}{% endif %} · <output data-cut-out="len"></output></span>
+    <button type="button" class="btn btn-ghost btn-icon btn-s" data-cut-close aria-label="close the cutter"
+            title="close (Esc): the recording stays in the Loops list — its ✂ Cut opens it again">✕</button>
+  </header>
+  <div class="shp-tools" role="toolbar" aria-label="cut the recording into a loop">
+    <div class="shp-grp" role="group" aria-label="cut">
+      <span class="caps">cut</span>
+      <button type="button" class="btn btn-s" data-cut-do="trim" data-cmd="Cutter: trim to what is heard" title="trim the silence off both ends (T)">⇤⇥ trim silence</button>
+      <button type="button" class="btn btn-s" data-cut-do="start" data-cmd="Cutter: start the loop here" title="while it plays: the loop starts where the playhead is ([)">[ start here</button>
+      <button type="button" class="btn btn-s" data-cut-do="end" data-cmd="Cutter: end the loop here" title="while it plays: the loop ends where the playhead is (])">end here ]</button>
+      <button type="button" class="btn btn-s" data-cut-do="snap" aria-pressed="false" title="the ends land on the beats of what was playing — or, with nothing playing, on the notes you played (hold Alt while dragging: the other way)"><i class="led" aria-hidden="true"></i>snap</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-s" data-cut-do="undo" data-cmd="Cutter: undo" aria-label="undo" title="undo the last trim (Ctrl+Z)">↶</button>
+      <button type="button" class="btn btn-ghost btn-s" data-cut-do="reset" data-cmd="Cutter: back to the first cut" title="back to where it opened">reset</button>
+    </div>
+    <div class="shp-grp" role="group" aria-label="size">
+      <span class="caps">bars</span>
+      <span class="seg" role="group" aria-label="the loop's bars">
+        {% for n in data.bars %}<button type="button" data-cut-bars="{{ n }}" aria-pressed="false" title="what is between the ends is {{ n | plural('bar') }}">{{ n }}</button>{% endfor %}
+      </span>
+      <label class="shp-num" title="the loop's tempo: what makes the cut whole bars. Type one and the end moves to it — the sound is never stretched">
+        <input type="number" class="field field-s" data-cut="bpm" min="{{ data.bpm_range[0] }}" max="{{ data.bpm_range[1] }}" step="0.1" aria-label="the loop's tempo">bpm</label>
+      <button type="button" class="btn btn-ghost btn-s" data-cut-do="page" title="make it the page's tempo ({{ data.page_bpm | round(1) }}): the end moves to whole bars of it, so it plays in time with everything else">= {{ data.page_bpm | round(1) }}</button>
+      <button type="button" class="btn btn-s" data-cut-do="hold" data-cmd="Cutter: hold the length, on / off" aria-pressed="false" title="hold the length (lit): moving either end slides the whole loop, so its tempo stays"><i class="led" aria-hidden="true"></i>hold length</button>
+    </div>
+    <div class="shp-grp" role="group" aria-label="seam">
+      <label class="shp-range" title="the seam: how long the end fades into the start, so the loop comes round without a click">seam
+        <input type="range" data-cut="seam" min="0" max="{{ seam_max }}" step="1" value="10" aria-label="the seam's crossfade in milliseconds"><output data-cut-out="seam"></output></label>
+      <button type="button" class="btn btn-s" data-cut-do="seam" data-cmd="Cutter: hear the seam" title="hear the last second, then the start: how the loop comes round">▷ seam</button>
+    </div>
+    <div class="shp-grp" role="group" aria-label="zoom">
+      <button type="button" class="btn btn-ghost btn-s" data-cut-do="all" title="show the whole recording (the wheel zooms, Shift + wheel moves along)">all</button>
+      <button type="button" class="btn btn-ghost btn-s" data-cut-do="fit" title="show the loop">loop</button>
+    </div>
+  </div>
+  <div class="shp-roll cut-wave" data-cut-wave tabindex="0" role="application"
+       title="drag either end to cut it back · drag inside to slide the loop · click to hear from there · the wheel zooms"
+       aria-label="the recording: S or E picks the start or the end, the arrows move it 10 ms (Shift: 1 ms), Space plays"></div>
+  <footer class="shp-foot">
+    <button type="button" class="btn btn-s btn-play" data-cut-do="hear" data-cmd="Cutter: hear the loop" aria-pressed="false"
+            title="hear it go round exactly as it will be kept; every trim is heard at once (Space)">▶ hear</button>
+    <output class="shp-out" data-cut-out="size"></output>
+    {% if shape %}<button type="button" class="btn btn-ghost btn-s cut-notes" data-free-take="{{ shape }}" data-cut-close
+            title="make a loop of the notes you played instead, played again by the sound: the shaper">✎ use the notes instead</button>{% endif %}
+    <button type="button" class="btn btn-s cut-looper" data-cut-make="looper" data-cmd="Cutter: make the loop and play it in the looper"
+            title="make the loop, and put it in the looper's next empty slot, playing">→ Looper</button>
+    <button type="button" class="btn btn-primary btn-s" data-cut-make data-cmd="Cutter: make the loop"
+            title="keep it as a loop, exactly as recorded: in the Loops panel, for the song, the looper, or the note grid (its notes)">Make loop</button>
+  </footer>
+</div>

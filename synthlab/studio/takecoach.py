@@ -17,9 +17,7 @@ no test can reach Gemini; a test hands `coach` a stand-in instead."""
 
 from __future__ import annotations
 
-import json
-
-from .agent.client import AgentError, sdk_available, usage_split
+from .agent.client import AgentError, json_answer, sdk_available, usage_split
 from .agent.config import AgentConfig, load_config, scrub
 from .drumlab import DRUM_VOICES
 
@@ -148,7 +146,7 @@ def coach(info: dict, *, config: AgentConfig | None = None, client=None) -> dict
                 temperature=0.4,
             ),
         )
-        data = json.loads(reply.text or "{}")
+        data = json_answer(reply)
     except AgentError:
         raise
     except Exception as err:  # the network, the SDK, the JSON: one message

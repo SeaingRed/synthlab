@@ -108,7 +108,23 @@ STYLE_OF = {
     "chiptune": 140.0,
     "hardstyle": 150.0,
     "phonk": 140.0,
+    # techno's sub-styles, the band and club packs
+    "acid": 132.0,
+    "dub-techno": 124.0,
+    "detroit": 128.0,
+    "minimal": 127.0,
+    "hard-techno": 145.0,
+    "rock": 124.0,
+    "disco": 118.0,
+    "deep-house": 121.0,
+    "amapiano": 112.0,
+    "reggae": 75.0,
+    "rnb": 88.0,
+    "reggaeton": 95.0,
+    "drill": 142.0,
+    "afrobeats": 104.0,
 }
+TECHNO = ("acid", "dub-techno", "detroit", "minimal", "hard-techno")
 # what each pack must hold: role -> at least this many sounds
 PACKS = {
     "house": {"keys": 1, "bass": 1, "lead": 2, "pad": 1},
@@ -130,6 +146,20 @@ PACKS = {
     "chiptune": {"lead": 4, "bass": 1},
     "hardstyle": {"lead": 2, "bass": 1, "pad": 1},
     "phonk": {"lead": 2, "bass": 1, "pad": 1},
+    "acid": {"bass": 2, "lead": 2, "keys": 1},
+    "dub-techno": {"keys": 1, "bass": 1, "pad": 1, "lead": 1, "fx": 1},
+    "detroit": {"pad": 1, "keys": 1, "bass": 1, "lead": 2},
+    "minimal": {"bass": 2, "keys": 1, "lead": 1, "pad": 1},
+    "hard-techno": {"bass": 2, "lead": 2, "keys": 1, "pad": 1, "fx": 1},
+    "rock": {"keys": 1, "pad": 1, "lead": 1, "bass": 1},
+    "disco": {"bass": 1, "pad": 1, "keys": 1, "fx": 1},
+    "deep-house": {"bass": 1, "keys": 1, "pad": 1, "lead": 1},
+    "amapiano": {"bass": 1, "keys": 1, "pad": 1, "lead": 1},
+    "reggae": {"bass": 1, "keys": 2, "lead": 1, "fx": 1},
+    "rnb": {"keys": 1, "bass": 1, "pad": 1, "lead": 1},
+    "reggaeton": {"bass": 1, "lead": 1, "keys": 1, "pad": 1},
+    "drill": {"bass": 1, "keys": 1, "lead": 1, "pad": 1},
+    "afrobeats": {"lead": 1, "bass": 1, "keys": 1, "pad": 1},
 }
 # the sub drop is a sub (mono, under 120 Hz, held while the key is down);
 # the impact a boom with a crash over it; the long 808 (its soft drive
@@ -147,6 +177,10 @@ SUBS = (
     "Triangle Bass",
     # the dubstep top-up: a sine with a thump at its front
     "Fall Sub",
+    # dub techno's sub, reggae's bass, drill's sliding 808
+    "Deep Dub Sub",
+    "Roots Bass",
+    "Drill Sliding 808",
 )
 BOOMS = ("Impact", "Cinematic Braam")
 PLUCKS = (
@@ -259,11 +293,13 @@ def _hold_db(entry: dict) -> float:
 def test_each_pack_holds_its_roles_at_its_tempo():
     for genre, bpm in STYLE_OF.items():
         sounds = [e for e in RECIPES if genre in e["tags"]]
+        if genre == "techno":  # the melodic pack: a sub-style has its own tempo
+            sounds = [e for e in sounds if not set(TECHNO) & set(e["tags"])]
         assert {e["bpm"] for e in sounds} == {bpm}, genre
         for role, n in PACKS[genre].items():
             have = [e["name"] for e in sounds if role in e["tags"]]
             assert len(have) >= n, (genre, role, have)
-    assert len(NEW) == 176 and len(set(NEW)) == 176
+    assert len(NEW) == 271 and len(set(NEW)) == 271
 
 
 @pytest.mark.parametrize("name", NEW)
@@ -727,6 +763,25 @@ def test_the_new_styles_are_registered_after_the_old_ones():
         "rawstyle",
         "drift-phonk",
         "memphis",
+        # techno's sub-styles, the band and club packs
+        "acid-techno",
+        "dub-techno",
+        "detroit",
+        "minimal",
+        "hard-techno",
+        "schranz",
+        "warehouse-break",
+        "rock",
+        "rock-half",
+        "disco",
+        "deep-house",
+        "amapiano",
+        "one-drop",
+        "steppers",
+        "rnb",
+        "dembow",
+        "drill",
+        "afrobeats",
         "roll",  # the beat workflow's build / roll style: last, after them all
     )
     # later styles may be added among them: the old ones stay, in order
@@ -757,6 +812,20 @@ def test_the_new_styles_are_registered_after_the_old_ones():
         "Chiptune",
         "Hardstyle",
         "Phonk",
+        "Acid Warehouse",
+        "Dub Techno",
+        "Detroit",
+        "Minimal",
+        "Hard Techno",
+        "Rock",
+        "Disco",
+        "Deep House",
+        "Amapiano",
+        "Reggae",
+        "R and B",
+        "Reggaeton",
+        "Drill",
+        "Afrobeats",
     ):
         assert DRUM_KITS[kit]["style"] in beatgen.STYLE_SWING
         assert (

@@ -100,6 +100,16 @@
                           style="--fill: {{ fill(arrangement.strum, -60, 60) }}"
                           title="Grid strum: a chord's notes in the note grid start this many ms apart, low to high (negative: high to low) — in the loop and the song. 0 = together. An arp plays one note a step, so it has nothing to strum. The live keys have their own: “keys strum”, on the keyboard dock"></label>
       <output for="t-strum" data-unit="ms">{{ arrangement.strum | round | int }} ms</output>
+      {#- the guitar hand (guitar.py): the grid's chords on six strings, struck
+          by a pattern; the strum beside it is then the pick's speed -#}
+      {% set hand = arrangement.guitar or {} %}
+      <label>guitar <select class="field field-s" name="guitar" title="Guitar: the grid's chords strummed or picked in this pattern, in the loop and the song. Grid strum is then the pick's speed across the strings (0: 5 ms a string). An arp wins over it">
+        <option value="">off</option>
+        {% for v, (name, _text) in guitar.PATTERNS.items() %}<option value="{{ v }}" {% if hand.get("pattern") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
+      <label>shape <select class="field field-s" name="guitar_shape" title="The grip the guitar's hand takes for each chord">
+        {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}" {% if hand.get("shape") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
     </fieldset>
   </div>
   {#- The toolbar (loop-and-perform.md, "The piano roll", "Tools"): one

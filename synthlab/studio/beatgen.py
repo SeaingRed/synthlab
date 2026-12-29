@@ -460,6 +460,153 @@ _STYLES: dict[str, dict[str, tuple[tuple[int, ...], tuple[int, int] | None, floa
         "hat": ((0, 2, 4, 6, 8, 10, 12, 14), None, 0.15),
         "rim": ((), (3, 1), 0.0),
     },
+    # --- techno's sub-styles. Acid (~132): four on the floor, an open hat on
+    # every offbeat, a clap on 2 and 4, a machine's hats sprinkled between
+    "acid-techno": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "ohat": ((2, 6, 10, 14), None, 0.0),
+        "hat": ((), (7, 1), 0.15),
+        "clap": ((4, 12), None, 0.0),
+        "snare": ((), None, 0.06),
+    },
+    # dub techno (~124): a soft kick, an offbeat hat, a rim that comes and
+    # goes on a Euclidean 3 (the feel's chance), a clap on 4 alone
+    "dub-techno": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "hat": ((2, 6, 10, 14), None, 0.05),
+        "rim": ((), (3, 3), 0.0),
+        "clap": ((12,), None, 0.0),
+    },
+    # Detroit (~128): sixteenth hats that shuffle a little, claps on 2 and 4,
+    # a syncopated rim and a tom answering at the end of the bar
+    "detroit": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "hat": (tuple(range(16)), None, 0.0),
+        "ohat": ((2, 10), None, 0.0),
+        "clap": ((4, 12), None, 0.0),
+        "rim": ((3, 6, 11), None, 0.05),
+        "tom": ((14,), None, 0.04),
+    },
+    # minimal (~127): a kick and very little else — a Euclidean 5 of ticks, a
+    # rim now and then, one clap a bar
+    "minimal": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "hat": ((), (5, 2), 0.0),
+        "rim": ((7,), None, 0.08),
+        "clap": ((12,), None, 0.0),
+    },
+    # hard techno (~145): the kick, an open hat on every offbeat, a ride-like
+    # hat on every sixteenth, a rim driving on a Euclidean 5
+    "hard-techno": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "ohat": ((2, 6, 10, 14), None, 0.0),
+        "hat": (tuple(range(16)), None, 0.0),
+        "clap": ((4, 12), None, 0.0),
+        "rim": ((), (5, 1), 0.0),
+    },
+    # schranz: the same speed with a tom loop rolling under it and no clap
+    "schranz": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "hat": (tuple(range(16)), None, 0.0),
+        "tom": ((), (7, 2), 0.0),
+        "rim": ((6, 14), None, 0.05),
+    },
+    # breakbeat techno: the kick broken, the snare on 2 and 4 with a push
+    # before the bar line, an open hat on the offbeats
+    "warehouse-break": {
+        "kick": ((0, 6, 10), None, 0.05),
+        "snare": ((4, 12, 15), None, 0.0),
+        "hat": ((0, 2, 4, 6, 8, 10, 12, 14), None, 0.15),
+        "ohat": ((2, 10), None, 0.0),
+    },
+    # --- the band and club packs. Rock (~124): the backbeat, eighth hats, a
+    # kick on 1, 3 and the "and" after it
+    "rock": {
+        "kick": ((0, 8, 10), None, 0.04),
+        "snare": ((4, 12), None, 0.0),
+        "hat": ((0, 2, 4, 6, 8, 10, 12, 14), None, 0.0),
+    },
+    # half time, the chorus's big one: the snare on 3 alone, the hats open
+    "rock-half": {
+        "kick": ((0, 6, 10), None, 0.0),
+        "snare": ((8,), None, 0.0),
+        "ohat": ((0, 4, 8, 12), None, 0.0),
+        "tom": ((14, 15), None, 0.0),
+    },
+    # disco (~118): four on the floor, sixteenth hats that open on every
+    # offbeat, the snare and the clap together on 2 and 4
+    "disco": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "snare": ((4, 12), None, 0.0),
+        "clap": ((4, 12), None, 0.0),
+        "hat": (tuple(range(16)), None, 0.0),
+        "ohat": ((2, 6, 10, 14), None, 0.0),
+    },
+    # deep house (~121): four on the floor, offbeat hats, a clap on 2 and 4,
+    # a rim that skips round the third beat, swung
+    "deep-house": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "clap": ((4, 12), None, 0.0),
+        "ohat": ((2, 6, 10, 14), None, 0.0),
+        "hat": ((3, 7, 11, 15), None, 0.15),
+        "rim": ((3, 9), None, 0.05),
+    },
+    # amapiano (~112): a shaker on every sixteenth, a light kick on the beat,
+    # the rim off it, and a tom in the log drum's gaps
+    "amapiano": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "hat": (tuple(range(16)), None, 0.0),
+        "rim": ((3, 6, 11, 14), None, 0.0),
+        "tom": ((7, 10), None, 0.05),
+        "clap": ((), None, 0.04),
+    },
+    # reggae's one drop (~75): nothing on 1; the kick and the rim land
+    # together on 3, the hats on the eighths
+    "one-drop": {
+        "kick": ((8,), None, 0.0),
+        "rim": ((8,), None, 0.04),
+        "hat": ((0, 2, 4, 6, 8, 10, 12, 14), None, 0.0),
+        "ohat": ((14,), None, 0.0),
+    },
+    # steppers: dub's four on the floor under the same rim on 3
+    "steppers": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "rim": ((8,), None, 0.05),
+        "snare": ((), None, 0.05),
+        "hat": ((2, 6, 10, 14), None, 0.15),
+    },
+    # R&B (~88): a kick that leans on the "and" of 2 and 3, a deep snare on 2
+    # and 4, lazy hats
+    "rnb": {
+        "kick": ((0, 7, 10), None, 0.04),
+        "snare": ((4, 12), None, 0.0),
+        "hat": ((0, 2, 4, 6, 8, 10, 12, 14), None, 0.1),
+        "rim": ((15,), None, 0.04),
+    },
+    # reggaeton (~95), the dembow: four kicks and the snare on the 3-3-2 that
+    # crosses them
+    "dembow": {
+        "kick": ((0, 4, 8, 12), None, 0.0),
+        "snare": ((3, 6, 11, 14), None, 0.0),
+        "hat": ((0, 2, 4, 6, 8, 10, 12, 14), None, 0.05),
+    },
+    # drill (~142, felt at half): the hats in 3-3-2, the snare on 3 and again
+    # late in the bar, a kick that dodges both
+    "drill": {
+        "kick": ((0, 6, 11), None, 0.05),
+        "snare": ((8, 14), None, 0.0),
+        "hat": ((0, 3, 6, 8, 11, 14), None, 0.1),
+        "rim": ((), None, 0.05),
+    },
+    # afrobeats (~104): the 3-2 clave on the rim, a kick that answers it, a
+    # shaker on every sixteenth
+    "afrobeats": {
+        "kick": ((0, 6, 8), None, 0.03),
+        "rim": ((0, 3, 6, 10, 12), None, 0.0),
+        "hat": (tuple(range(16)), None, 0.0),
+        "snare": ((12,), None, 0.0),
+        "tom": ((15,), None, 0.05),
+    },
     # a build: the snare on every sixteenth over a kick on the beat and an
     # offbeat hat. On its own it is a flat roll; its FEEL (`STYLE_FEEL`,
     # `dress`) is what makes it a build — the roll's velocity and pitch
@@ -550,6 +697,22 @@ STYLE_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "hypnotic-perc",
         ),
     ),
+    (
+        "Techno",
+        (
+            "acid-techno",
+            "dub-techno",
+            "detroit",
+            "minimal",
+            "hard-techno",
+            "schranz",
+            "warehouse-break",
+        ),
+    ),
+    ("Rock & disco", ("rock", "rock-half", "disco")),
+    ("Deep house & amapiano", ("deep-house", "amapiano")),
+    ("Reggae & dub", ("one-drop", "steppers")),
+    ("R&B, drill & afro", ("rnb", "drill", "dembow", "afrobeats")),
     ("Breaks & garage", ("breaks", "two-step", "garage-rim", "garage-4x4")),
     ("Trance", ("trance", "trance-climax", "trance-break")),
     (
@@ -592,6 +755,12 @@ _STYLE_NAMES = {
     "trap-808": "Trap 808",
     "dnb": "Drum & bass",
     "dnb-roller": "Drum & bass roller",
+    "detroit": "Detroit techno",
+    "minimal": "Minimal techno",
+    "warehouse-break": "Techno breakbeat",
+    "rock-half": "Rock half-time",
+    "rnb": "R&B",
+    "dembow": "Dembow (reggaeton)",
     "lofi": "Lo-fi",
     "lofi-chill": "Lo-fi chill",
     "waltz": "Waltz (3/4)",
@@ -677,6 +846,26 @@ STYLE_SWING: dict[str, float] = {
     "rawstyle": 0.0,
     "drift-phonk": 0.0,
     "memphis": 0.0,
+    # techno's sub-styles straight but Detroit (a light shuffle) and
+    # minimal (a hair); the band and club packs swing where they do
+    "acid-techno": 0.0,
+    "dub-techno": 0.06,
+    "detroit": 0.08,
+    "minimal": 0.05,
+    "hard-techno": 0.0,
+    "schranz": 0.0,
+    "warehouse-break": 0.0,
+    "rock": 0.0,
+    "rock-half": 0.0,
+    "disco": 0.0,
+    "deep-house": 0.14,
+    "amapiano": 0.1,
+    "one-drop": 0.12,
+    "steppers": 0.06,
+    "rnb": 0.18,
+    "dembow": 0.0,
+    "drill": 0.0,
+    "afrobeats": 0.08,
     "roll": 0.0,
 }
 
@@ -826,6 +1015,38 @@ STYLE_FEEL: dict[str, dict] = {
         "soft": {"hat": 0.65},
         "rolls": (("hat", 6, 3), ("hat", 14, 3)),
     },
+    "acid-techno": {"soft": {"hat": 0.6}, "chance": {"snare": (0.5, 0.8)}},
+    "dub-techno": {"chance": {"rim": (0.45, 0.8), "hat": (0.7, 0.95)}},
+    "detroit": {
+        "swing": {"kick": 0.0, "clap": 0.0},
+        "soft": {"hat": 0.55, "rim": 0.7},
+        "chance": {"tom": (0.4, 0.7)},
+    },
+    "minimal": {"soft": {"hat": 0.6}, "chance": {"rim": (0.4, 0.7)}},
+    "hard-techno": {"soft": {"hat": 0.6}, "chance": {"rim": (0.6, 0.9)}},
+    "schranz": {"soft": {"hat": 0.65, "tom": 0.7}},
+    "warehouse-break": {"ghosts": (("snare", 7, 0.3), ("snare", 9, 0.35))},
+    # a drummer's: ghosts round the backbeat, the off-eighths lighter
+    "rock": {"ghosts": (("snare", 7, 0.25), ("snare", 9, 0.25))},
+    "disco": {"soft": {"hat": 0.55}},
+    "deep-house": {
+        "swing": {"kick": 0.0, "clap": 0.0},
+        "soft": {"hat": 0.55, "rim": 0.6},
+    },
+    "amapiano": {"swing": {"kick": 0.0}, "soft": {"hat": 0.5}},
+    "one-drop": {"ghosts": (("rim", 15, 0.3),)},
+    "steppers": {"swing": {"kick": 0.0}},
+    "rnb": {
+        "swing": {"kick": 0.0, "snare": 0.0},
+        "ghosts": (("snare", 9, 0.25),),
+        "rolls": (("hat", 14, 3),),
+    },
+    # drill's hats stutter in triplets, now and then
+    "drill": {
+        "rolls": (("hat", 14, 3),),
+        "ratchet": {"hat": (0.15, (2, 3))},
+    },
+    "afrobeats": {"swing": {"kick": 0.0}, "soft": {"hat": 0.5}},
     "roll": {"roll": True},
 }
 ROLL_VELOCITY = (0.4, 1.0)  # a build's snare, first hit to last

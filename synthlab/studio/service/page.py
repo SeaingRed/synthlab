@@ -27,6 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from ... import core
 from ...kits.fetch import KitError
+from ...params import FADE_NUMERIC, PARAMS
 from .. import (
     arppattern,
     beatgen,
@@ -44,6 +45,7 @@ from .. import (
 )
 from ..agent import AgentService
 from ..audition import PHRASES, has_slides
+from ..breedboard import WILDNESS
 from ..clips import list_clips
 from ..curves import CURVABLE
 from ..drumfactory import DRUM_KITS
@@ -172,6 +174,74 @@ class Page:
     templates: Jinja2Templates
     agent: AgentService
 
+    def ab_context(self) -> dict:
+        """The A/B strip (ab_slots.html): the slots, where the crossfader
+        stands and, with both held, the numbers it glides (`ab_ends`:
+        field -> [A's, B's, log?]), which crossfade.js moves the held notes
+        by while it is dragged."""
+        s = self.state
+        a, b = s.slot_a, s.slot_b
+        ends = {}
+        if a is not None and b is not None:
+            for name in FADE_NUMERIC:
+                va, vb = getattr(a, name), getattr(b, name)
+                if PARAMS[name].kind != "int" and all(
+                    isinstance(v, (int, float)) for v in (va, vb)
+                ):
+                    ends[name] = [va, vb, int(PARAMS[name].kind == "log")]
+        x = {"a": 0.0, "b": 1.0, "mix": s.ab_x}.get(s.ab_live, 0.5)
+        return {
+            "slot_a": a,
+            "slot_b": b,
+            "ab_live": s.ab_live,
+            "ab_x": x,
+            "ab_ends": ends,
+        }
+
+    def hands_context(self) -> dict:
+        """The sound strip's hands (hands.html): whether there are two, which
+        is edited, and each one's sound by name — the loop's, the second."""
+        s = self.state
+        other = s.other_hand_patch()  # None: one sound, no names drawn
+        names = [s.patch.name, other.name] if other else ["", ""]
+        return {
+            "hands_on": s.hand_on,
+            "hand_live": s.hand_live,
+            "hand_names": names[::-1] if s.hand_live else names,
+            "hands_track": s.song_edit_track is not None,
+        }
+
+    def evolve_context(self) -> dict:
+        """The Evolve pad (evolve_pad.html): the puck, the corners' names
+        and `ends`, the numbers evolvepad.js moves the held notes by (field
+        -> [log?, the centre's, the corners'])."""
+        s, pad = self.state, self.state.evolve
+        sounds = [pad["base"], *pad["corners"]]
+        ends = {}
+        for name in FADE_NUMERIC:
+            vals = [getattr(p, name) for p in sounds]
+            if PARAMS[name].kind == "int" or len({repr(v) for v in vals}) == 1:
+                continue
+            if all(isinstance(v, (int, float)) for v in vals):
+                log = PARAMS[name].kind == "log" and all(v > 0 for v in vals)
+                ends[name] = [int(log), *vals]
+        return {
+            "pad": pad,
+            "ends": ends,
+            "wildness": s.breed_wildness,
+            "wild_choices": list(WILDNESS),
+            "corner_kinds": [
+                ("mutant", "a mutation"),
+                *([("a", f"A: {s.slot_a.name}")] if s.slot_a else []),
+                *([("b", f"B: {s.slot_b.name}")] if s.slot_b else []),
+                *(
+                    [("hand", f"other hand: {p.name}")]
+                    if (p := s.other_hand_patch())
+                    else []
+                ),
+            ],
+        }
+
     # -- the page ----------------------------------------------------------
     def page_context(
         self,
@@ -276,7 +346,8 @@ class Page:
             "busy_lanes": s.lanes_with_notes(),
             "slot_a": s.slot_a,
             "slot_b": s.slot_b,
-            "ab_live": s.ab_live,
+            **self.ab_context(),
+            **self.hands_context(),
             "panel_locks": set(s.panel_locks),
             "layers": s.layers,
             "active_layer": s.active_layer,
@@ -411,6 +482,7 @@ class Page:
             ctx.update(self.dxy_context())
         if "song" in need:
             ctx.update(self.song_context())
+            ctx["song_shelf"] = self.shelf_rows() if view == "song" else []
             # the starter sheet's first card is the style last started in
             # this browser (a cookie)
             ctx["song_style_last"] = request.cookies.get("synthlab_style")
@@ -610,10 +682,50 @@ class Page:
         empty past the last that holds anything), each slot a loop's name,
         its title, its length, and whether it plays or is gone from the
         store. `on`: every lane of the scene plays it (a Stream Deck key's
-        light, as the jam's)."""
+        light, as the jam's).
+
+        With two hands the launcher drawn is the edited hand's, and a scene
+        launches both: a row says what the other hand has in it (`other`:
+        the loops' titles, whether they play), and is `filled` / `on` for
+        the two together. `slots`: the row as the launch log keeps it
+        (`StudioState.scene_slots`)."""
         s = self.state
         known = {r["name"]: r for r in loops.listing(s.data_dir)}
         titles = looplib.titles(s.data_dir)  # the Loops lists' names for them
+        theirs = None
+        if any(any(r["slots"]) for r in s.other_rows()):
+            with s.other_hand():
+                theirs = self._launcher(known, titles)["rows"]
+        out = self._launcher(known, titles, len(theirs or ()))
+        mine = any(row["filled"] for row in out["rows"])
+        for r, row in enumerate(out["rows"]):
+            row["slots"], row["other"] = s.scene_slots(r), None
+            there = theirs[r] if theirs and r < len(theirs) else None
+            if there is None:
+                continue
+            row["name"] = row["name"] or there["name"]
+            row["on"] = self._scene_on(row, there, mine)
+            row["filled"] = row["filled"] or there["filled"]
+            got = [c["title"] for c in there["cells"] if c["name"]]
+            if got:
+                row["other"] = {"loops": got, "hand": 1 - s.hand_live}
+        return out
+
+    def _scene_on(self, row: dict, there: dict, mine: bool) -> bool:
+        """Every lane of both hands plays this scene. The drums are one lane:
+        the edited hand's beat, or the other's when it has none; a hand with
+        an empty launcher has no say."""
+        drums = self.state.DRUM_LANE
+        beat = row["cells"][drums]
+        beat = beat if beat["name"] else there["cells"][drums]
+        lanes = (row["cells"] if mine else []) + there["cells"]
+        heard = [c for c in lanes if c["lane"] != drums] + [beat]
+        filled = any(c["name"] for c in heard)
+        return filled and all(c["playing"] if c["name"] else c["quiet"] for c in heard)
+
+    def _launcher(self, known: dict, titles: dict, at_least: int = 0) -> dict:
+        """The live hand's launcher: its lanes and its rows."""
+        s = self.state
         lanes = []
         for i in range(s.SLOT_LANES):
             drums = i == s.DRUM_LANE
@@ -637,7 +749,8 @@ class Page:
                 }
             )
         stored = s.slot_rows()
-        shown = min(limits.MAX_SLOT_ROWS, max(limits.SLOT_ROWS_SHOWN, len(stored) + 1))
+        shown = max(limits.SLOT_ROWS_SHOWN, len(stored) + 1, at_least)
+        shown = min(limits.MAX_SLOT_ROWS, shown)
         rows = []
         for r in range(shown):
             row = (
@@ -656,11 +769,12 @@ class Page:
                         "bars": info["bars"] if info else 0,
                         "gone": bool(name) and info is None,
                         "playing": bool(name) and ln["row"] == r and not ln["stopped"],
+                        "quiet": ln["quiet"],
                     }
                 )
             filled = any(c["name"] for c in cells)
             on = filled and all(
-                c["playing"] if c["name"] else lanes[c["lane"]]["quiet"] for c in cells
+                c["playing"] if c["name"] else c["quiet"] for c in cells
             )
             rows.append(
                 {

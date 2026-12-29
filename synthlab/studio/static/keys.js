@@ -36,7 +36,7 @@
 // reported to transport.js, so the dock names it and its ■ stops it.
 // 282 -> 285 (keys takes): keyTap, the key bus after its limiter and
 // before the live out (the room, the talkbox): what ⏺ Rec records.
-// Budget: <= 295 code lines (292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
+// Budget: <= 298 code lines (295 -> 298: a pad is played, an audition is not; 292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
 
 (() => {
   "use strict";
@@ -126,7 +126,7 @@
   }
 
   // ---- the key bus: WAV keys and the worklet voice (piano.js) ----------
-  let keyFilter = null, keyGain = null, keyLimit = null, keyTapNode = null, tapOut = null, oneShotLimit = null;
+  let keyFilter = null, keyGain = null, keyLimit = null, keyTapNode = null, tapOut = null, oneShotLimit = null, padLimit = null;
   // Every voice is full-scale on its own, so chords sum past 1.0; the master
   // limiter let 3 voices through at 1.124. Limiting per bus keeps 6 at 0.993.
   // -4 not -9: measured through the full chain (bus -> master 0.8 -> master
@@ -310,7 +310,7 @@
     // view's (rows by sound switched off: every /note of it was a 404), and
     // this patch may queue none of its own to supersede it
     warmToken++;
-    const lanes = patch.worklet_ok ? (patch.layers || []).filter((l) => l.mode === "buffer") : [];
+    const lanes = (patch.layers || []).filter((l) => l.mode === "buffer" && (patch.worklet_ok || l.hand)); // (the other hand's play either way)
     for (const slot of [...lanePk.keys()]) if (!lanes.some((l) => l.slot === slot)) lanePk.delete(slot);
     const moved = new Set();
     if (patch.note_key !== currentPk) {
@@ -369,14 +369,18 @@
     // one-shots (drum hits, auditions) stay dry — SPACE is the keys' effect —
     // but still need the limiter: hammering a pad overlaps hits and two
     // full-scale kicks sum past 1.0.
-    if (!oneShotLimit) { oneShotLimit = limiter(); oneShotLimit.connect(S.getMaster()); }
+    // A drum hit is played by hand (a take hears it); an audition is not.
+    if (!oneShotLimit) {
+      (oneShotLimit = limiter()).connect(S.getMaster());
+      (padLimit = limiter()).connect(S.getPlayed());
+    }
     if (solo) {
       const t = ctx().currentTime, g = ctx().createGain();
       if (soloOut) { soloOut.g.gain.setTargetAtTime(0, t, 0.01); soloOut.src.stop(t + 0.03); }
       src.connect(g).connect(oneShotLimit);
       const me = soloOut = { src, g };
       src.addEventListener("ended", () => { if (soloOut === me) soloOut = null; });
-    } else src.connect(oneShotLimit);
+    } else src.connect(url.startsWith("/drum/") ? padLimit : oneShotLimit);
     src.start();
     drumHit(url);
     if (buffer.duration > 1.5) S.transport?.oneShot(url, src, buffer.duration); // a clip, a sound: the dock names it, ■ stops it

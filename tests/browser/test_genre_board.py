@@ -21,6 +21,7 @@ def test_pack_and_board(studio):
 
 def test_sound_dna_ui(studio):
     page = studio.open()
+    page.click('[popovertarget="evolve-menu"]')
     page.locator('[popovertarget="dna-panel"]').first.click(timeout=4000)
     page.locator("#dna-panel [name=madness]").fill("72", timeout=4000)
     with page.expect_response("**/fragment/dna", timeout=6000) as response:

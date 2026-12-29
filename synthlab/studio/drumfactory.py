@@ -642,6 +642,690 @@ DRUM_KITS: dict[str, dict] = {
         },
         "vel": {},
     },
+    # --- techno's sub-styles, the band and club packs ------------------------
+    # Acid (~132): an early drum machine's — a punchy mid kick, a hissing open
+    # hat on the offbeats, a raw clap
+    "Acid Warehouse": {
+        "style": "acid-techno",
+        "seed": 303,
+        "pattern": _p(
+            "Acid Warehouse",
+            kick="x...x...x...x...",
+            ohat="..x...x...x...x.",
+            clap="....x.......x...",
+            hat=".x.x.x.x.x.x.x.x",
+        ),
+        "params": {
+            "kick": {
+                "tune": 52.0,
+                "decay": 0.42,
+                "punch": 0.9,
+                "click": 0.5,
+                "drive": 3.0,
+            },
+            "clap": {
+                "decay": 0.28,
+                "spread": 0.02,
+            },
+            "hat": {
+                "decay": 0.03,
+                "tone": 9000.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.28,
+                "tone": 8500.0,
+            },
+            "snare": {
+                "tune": 200.0,
+                "decay": 0.16,
+                "tone": 0.4,
+                "snap": 0.85,
+            },
+        },
+        "vel": {
+            "1": 0.6,
+            "3": 0.6,
+            "5": 0.6,
+            "7": 0.6,
+            "9": 0.6,
+            "11": 0.6,
+            "13": 0.6,
+            "15": 0.6,
+        },
+    },
+    # Dub techno (~124): a soft round kick with no click, dull hats, a rim deep
+    # in the room
+    "Dub Techno": {
+        "style": "dub-techno",
+        "seed": 124,
+        "pattern": _p(
+            "Dub Techno",
+            swing=0.06,
+            kick="x...x...x...x...",
+            hat="..x...x...x...x.",
+            rim="...x.....x....x.",
+            clap="............x...",
+        ),
+        "params": {
+            "kick": {
+                "tune": 46.0,
+                "decay": 0.45,
+                "punch": 0.5,
+                "click": 0.05,
+                "drive": 1.4,
+            },
+            "hat": {
+                "decay": 0.05,
+                "tone": 6000.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.3,
+                "tone": 6500.0,
+            },
+            "rim": {
+                "tune": 300.0,
+                "decay": 0.09,
+            },
+            "clap": {
+                "decay": 0.4,
+                "spread": 0.026,
+            },
+        },
+        "vel": {"3": 0.6, "9": 0.5},
+    },
+    # Detroit (~128): a tight driven kick, bright shuffled hats, a tuned tom
+    # answering at the end of the bar
+    "Detroit": {
+        "style": "detroit",
+        "seed": 313,
+        "pattern": _p(
+            "Detroit",
+            swing=0.08,
+            kick="x...x...x...x...",
+            hat="xxxxxxxxxxxxxxxx",
+            ohat="..x.......x.....",
+            clap="....x.......x...",
+            rim="...x..x....x....",
+            tom="..............x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 54.0,
+                "decay": 0.34,
+                "punch": 0.8,
+                "click": 0.4,
+                "drive": 2.0,
+            },
+            "hat": {
+                "decay": 0.03,
+                "tone": 10000.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.2,
+                "tone": 9500.0,
+            },
+            "clap": {
+                "decay": 0.2,
+                "spread": 0.014,
+            },
+            "rim": {
+                "tune": 480.0,
+                "decay": 0.04,
+            },
+            "tom": {
+                "tune": 160.0,
+                "decay": 0.35,
+            },
+        },
+        "vel": {
+            "1": 0.55,
+            "3": 0.55,
+            "5": 0.55,
+            "7": 0.55,
+            "9": 0.55,
+            "11": 0.55,
+            "13": 0.55,
+            "15": 0.55,
+        },
+    },
+    # Minimal (~127): a short dry kick, clicks where the hats would be, a wood
+    # tick
+    "Minimal": {
+        "style": "minimal",
+        "seed": 127,
+        "pattern": _p(
+            "Minimal",
+            swing=0.05,
+            kick="x...x...x...x...",
+            hat="..x..x..x..x..x.",
+            rim=".......x........",
+            clap="............x...",
+        ),
+        "params": {
+            "kick": {
+                "tune": 50.0,
+                "decay": 0.22,
+                "punch": 0.7,
+                "click": 0.25,
+                "drive": 1.5,
+            },
+            "hat": {
+                "decay": 0.02,
+                "tone": 11500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.1,
+                "tone": 10000.0,
+            },
+            "rim": {
+                "tune": 760.0,
+                "decay": 0.02,
+            },
+            "clap": {
+                "decay": 0.1,
+                "spread": 0.006,
+            },
+        },
+        "vel": {"5": 0.6, "11": 0.6},
+    },
+    # Hard techno (~145): a clipped kick with a long low tail, harsh hats
+    # driving every sixteenth
+    "Hard Techno": {
+        "style": "hard-techno",
+        "seed": 145,
+        "pattern": _p(
+            "Hard Techno",
+            kick="x...x...x...x...",
+            ohat="..x...x...x...x.",
+            hat="xxxxxxxxxxxxxxxx",
+            clap="....x.......x...",
+            rim=".x..x..x..x...x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 44.0,
+                "decay": 0.6,
+                "punch": 1.0,
+                "click": 0.8,
+                "drive": 4.0,
+            },
+            "hat": {
+                "decay": 0.035,
+                "tone": 11000.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.18,
+                "tone": 10500.0,
+            },
+            "clap": {
+                "decay": 0.18,
+                "spread": 0.01,
+            },
+            "rim": {
+                "tune": 620.0,
+                "decay": 0.05,
+            },
+        },
+        "vel": {
+            "1": 0.6,
+            "3": 0.6,
+            "5": 0.6,
+            "7": 0.6,
+            "9": 0.6,
+            "11": 0.6,
+            "13": 0.6,
+            "15": 0.6,
+        },
+    },
+    # Rock (~124): a beater's click on a tight kick, a deep cracking snare,
+    # loose hats, low toms
+    "Rock": {
+        "style": "rock",
+        "seed": 66,
+        "pattern": _p(
+            "Rock",
+            kick="x.......x.x.....",
+            snare="....x.......x...",
+            hat="x.x.x.x.x.x.x.x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 58.0,
+                "decay": 0.26,
+                "punch": 0.7,
+                "click": 0.7,
+                "drive": 1.6,
+            },
+            "snare": {
+                "tune": 185.0,
+                "decay": 0.24,
+                "tone": 0.6,
+                "snap": 0.8,
+            },
+            "hat": {
+                "decay": 0.06,
+                "tone": 7500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.4,
+                "tone": 7000.0,
+            },
+            "tom": {
+                "tune": 110.0,
+                "decay": 0.45,
+            },
+            "crash": {
+                "decay": 2.4,
+            },
+        },
+        "vel": {},
+    },
+    # Disco (~118): a dry thud of a kick, a fat snare under the clap, hats that
+    # open on every offbeat
+    "Disco": {
+        "style": "disco",
+        "seed": 1977,
+        "pattern": _p(
+            "Disco",
+            kick="x...x...x...x...",
+            snare="....x.......x...",
+            clap="....x.......x...",
+            hat="xx.xxx.xxx.xxx.x",
+            ohat="..x...x...x...x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 60.0,
+                "decay": 0.2,
+                "punch": 0.55,
+                "click": 0.35,
+                "drive": 1.2,
+            },
+            "snare": {
+                "tune": 170.0,
+                "decay": 0.2,
+                "tone": 0.55,
+                "snap": 0.6,
+            },
+            "clap": {
+                "decay": 0.2,
+                "spread": 0.018,
+            },
+            "hat": {
+                "decay": 0.035,
+                "tone": 8500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.16,
+                "tone": 8000.0,
+            },
+            "tom": {
+                "tune": 140.0,
+                "decay": 0.3,
+            },
+        },
+        "vel": {
+            "1": 0.55,
+            "3": 0.55,
+            "5": 0.55,
+            "7": 0.55,
+            "9": 0.55,
+            "11": 0.55,
+            "13": 0.55,
+            "15": 0.55,
+        },
+    },
+    # Deep house (~121): a warm low kick, a soft clap, a shuffled hat and a
+    # round rim
+    "Deep House": {
+        "style": "deep-house",
+        "seed": 121,
+        "pattern": _p(
+            "Deep House",
+            swing=0.14,
+            kick="x...x...x...x...",
+            clap="....x.......x...",
+            ohat="..x...x...x...x.",
+            hat="...x...x...x...x",
+            rim="...x.....x......",
+        ),
+        "params": {
+            "kick": {
+                "tune": 48.0,
+                "decay": 0.4,
+                "punch": 0.6,
+                "click": 0.15,
+                "drive": 1.6,
+            },
+            "clap": {
+                "decay": 0.26,
+                "spread": 0.016,
+            },
+            "hat": {
+                "decay": 0.03,
+                "tone": 7500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.14,
+                "tone": 7500.0,
+            },
+            "rim": {
+                "tune": 420.0,
+                "decay": 0.06,
+            },
+        },
+        "vel": {
+            "1": 0.6,
+            "3": 0.6,
+            "5": 0.6,
+            "7": 0.6,
+            "9": 0.6,
+            "11": 0.6,
+            "13": 0.6,
+            "15": 0.6,
+        },
+    },
+    # Amapiano (~112): a light kick (the log drum has the lows), a shaker, a
+    # bright rim, a low tuned tom
+    "Amapiano": {
+        "style": "amapiano",
+        "seed": 112,
+        "pattern": _p(
+            "Amapiano",
+            swing=0.1,
+            kick="x...x...x...x...",
+            hat="xxxxxxxxxxxxxxxx",
+            rim="...x..x....x..x.",
+            tom=".......x..x.....",
+        ),
+        "params": {
+            "kick": {
+                "tune": 62.0,
+                "decay": 0.18,
+                "punch": 0.5,
+                "click": 0.2,
+                "drive": 1.0,
+            },
+            "hat": {
+                "decay": 0.045,
+                "tone": 5500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.2,
+                "tone": 7000.0,
+            },
+            "rim": {
+                "tune": 560.0,
+                "decay": 0.05,
+            },
+            "tom": {
+                "tune": 90.0,
+                "decay": 0.4,
+            },
+            "clap": {
+                "decay": 0.14,
+                "spread": 0.01,
+            },
+        },
+        "vel": {
+            "1": 0.5,
+            "3": 0.5,
+            "5": 0.5,
+            "7": 0.5,
+            "9": 0.5,
+            "11": 0.5,
+            "13": 0.5,
+            "15": 0.5,
+        },
+    },
+    # Reggae (~75): a padded kick and a high rimshot landing together on 3,
+    # thin hats, a timbale of a tom
+    "Reggae": {
+        "style": "one-drop",
+        "seed": 75,
+        "pattern": _p(
+            "Reggae",
+            swing=0.12,
+            kick="........x.......",
+            rim="........x.......",
+            hat="x.x.x.x.x.x.x...",
+            ohat="..............x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 56.0,
+                "decay": 0.28,
+                "punch": 0.35,
+                "click": 0.1,
+                "drive": 1.0,
+            },
+            "rim": {
+                "tune": 680.0,
+                "decay": 0.07,
+            },
+            "snare": {
+                "tune": 255.0,
+                "decay": 0.18,
+                "tone": 0.75,
+                "snap": 0.55,
+            },
+            "hat": {
+                "decay": 0.03,
+                "tone": 8000.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.18,
+                "tone": 7000.0,
+            },
+            "tom": {
+                "tune": 210.0,
+                "decay": 0.3,
+            },
+        },
+        "vel": {},
+    },
+    # R&B (~88): a deep soft kick, a fat wet snare, dark lazy hats
+    "R and B": {
+        "style": "rnb",
+        "seed": 88,
+        "pattern": _p(
+            "R and B",
+            swing=0.18,
+            kick="x......x..x.....",
+            snare="....x.......x...",
+            hat="x.x.x.x.x.x.x.x.",
+            rim="...............x",
+        ),
+        "params": {
+            "kick": {
+                "tune": 42.0,
+                "decay": 0.55,
+                "punch": 0.55,
+                "click": 0.1,
+                "drive": 1.6,
+            },
+            "snare": {
+                "tune": 160.0,
+                "decay": 0.3,
+                "tone": 0.45,
+                "snap": 0.7,
+            },
+            "clap": {
+                "decay": 0.3,
+                "spread": 0.02,
+            },
+            "hat": {
+                "decay": 0.035,
+                "tone": 8000.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.26,
+                "tone": 7500.0,
+            },
+            "rim": {
+                "tune": 350.0,
+                "decay": 0.05,
+            },
+        },
+        "vel": {"15": 0.4},
+    },
+    # Reggaeton (~95): a blunt kick and the snare of the dembow, high and dry
+    "Reggaeton": {
+        "style": "dembow",
+        "seed": 95,
+        "pattern": _p(
+            "Reggaeton",
+            kick="x...x...x...x...",
+            snare="...x..x....x..x.",
+            hat="x.x.x.x.x.x.x.x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 56.0,
+                "decay": 0.32,
+                "punch": 0.85,
+                "click": 0.3,
+                "drive": 2.6,
+            },
+            "snare": {
+                "tune": 245.0,
+                "decay": 0.13,
+                "tone": 0.55,
+                "snap": 0.75,
+            },
+            "hat": {
+                "decay": 0.03,
+                "tone": 9500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.15,
+                "tone": 9000.0,
+            },
+            "rim": {
+                "tune": 600.0,
+                "decay": 0.05,
+            },
+            "tom": {
+                "tune": 180.0,
+                "decay": 0.25,
+            },
+        },
+        "vel": {},
+    },
+    # Drill (~142): a hard short kick over the sliding 808, a cracking snare
+    # late in the bar, hats in threes
+    "Drill": {
+        "style": "drill",
+        "seed": 142,
+        "pattern": _p(
+            "Drill",
+            kick="x.....x....x....",
+            snare="........x.....x.",
+            hat="x..x..x.x..x..x.",
+        ),
+        "params": {
+            "kick": {
+                "tune": 47.0,
+                "decay": 0.5,
+                "punch": 0.95,
+                "click": 0.6,
+                "drive": 3.4,
+            },
+            "snare": {
+                "tune": 225.0,
+                "decay": 0.17,
+                "tone": 0.35,
+                "snap": 1.0,
+            },
+            "clap": {
+                "decay": 0.16,
+                "spread": 0.008,
+            },
+            "hat": {
+                "decay": 0.022,
+                "tone": 10500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.22,
+                "tone": 9500.0,
+            },
+            "rim": {
+                "tune": 700.0,
+                "decay": 0.03,
+            },
+        },
+        "vel": {},
+    },
+    # Afrobeats (~104): a round knock of a kick, the clave on a woody rim, a
+    # shaker, a talking tom
+    "Afrobeats": {
+        "style": "afrobeats",
+        "seed": 104,
+        "pattern": _p(
+            "Afrobeats",
+            swing=0.08,
+            kick="x.....x.x.......",
+            rim="x..x..x...x.x...",
+            hat="xxxxxxxxxxxxxxxx",
+            snare="............x...",
+            tom="...............x",
+        ),
+        "params": {
+            "kick": {
+                "tune": 58.0,
+                "decay": 0.3,
+                "punch": 0.6,
+                "click": 0.25,
+                "drive": 1.4,
+            },
+            "rim": {
+                "tune": 440.0,
+                "decay": 0.05,
+            },
+            "snare": {
+                "tune": 210.0,
+                "decay": 0.12,
+                "tone": 0.7,
+                "snap": 0.5,
+            },
+            "hat": {
+                "decay": 0.04,
+                "tone": 6500.0,
+                "open_hat": False,
+            },
+            "ohat": {
+                "decay": 0.2,
+                "tone": 7000.0,
+            },
+            "tom": {
+                "tune": 170.0,
+                "decay": 0.35,
+            },
+        },
+        "vel": {
+            "1": 0.5,
+            "3": 0.5,
+            "5": 0.5,
+            "7": 0.5,
+            "9": 0.5,
+            "11": 0.5,
+            "13": 0.5,
+            "15": 0.5,
+        },
+    },
 }
 
 
@@ -814,6 +1498,101 @@ _CHARACTER: dict[str, dict] = {
             "kick": {"layer2": 0.15},
         },
         "levels": {"rim": 0.85},
+    },
+    "Acid Warehouse": {
+        "params": {
+            "clap": {"layer2": 0.4},
+            "ohat": {"layer2": 0.2},
+            "kick": {"layer2": 0.2},
+        },
+        "levels": {"ohat": 0.9},
+    },
+    "Dub Techno": {
+        "params": {"rim": {"mode": "modal"}, "tom": {"mode": "modal"}},
+        "levels": {"hat": 0.65, "rim": 0.7, "clap": 0.7},
+    },
+    "Detroit": {
+        "params": {
+            "tom": {"mode": "fm"},
+            "rim": {"mode": "modal"},
+            "clap": {"layer2": 0.25},
+        },
+        "levels": {"hat": 0.8},
+    },
+    "Minimal": {
+        "params": {
+            "rim": {"mode": "modal"},
+            "clap": {"layer2": 0.6},
+            "tom": {"mode": "modal", "tune": 240.0, "decay": 0.15},
+        },
+        "levels": {"hat": 0.7, "clap": 0.7},
+    },
+    "Hard Techno": {
+        "params": {
+            "kick": {"layer2": 0.4},
+            "hat": {"mode": "fm"},
+            "clap": {"layer2": 0.6},
+            "rim": {"mode": "fm"},
+            "tom": {"mode": "fm", "tune": 95.0},
+        },
+        "levels": {"hat": 0.8, "rim": 0.8},
+    },
+    "Rock": {
+        "params": {
+            "snare": {"layer2": 0.4},
+            "tom": {"mode": "modal"},
+            "kick": {"layer2": 0.15},
+        },
+        "levels": {"hat": 0.75},
+    },
+    "Disco": {
+        "params": {"clap": {"layer2": 0.2}, "tom": {"mode": "fm", "tune": 200.0}},
+        "levels": {"clap": 0.7, "hat": 0.75},
+    },
+    "Deep House": {
+        "params": {"rim": {"mode": "modal"}, "tom": {"mode": "modal"}},
+        "levels": {"ohat": 0.75, "hat": 0.7},
+    },
+    "Amapiano": {
+        "params": {"rim": {"mode": "modal", "layer2": 0.15}, "tom": {"mode": "fm"}},
+        "levels": {"kick": 0.8, "hat": 0.75},
+    },
+    "Reggae": {
+        "params": {
+            "rim": {"mode": "modal", "layer2": 0.4},
+            "snare": {"mode": "modal"},
+            "tom": {"mode": "modal"},
+            "kick": {"mode": "modal"},
+        },
+        "levels": {"hat": 0.7},
+    },
+    "R and B": {
+        "params": {
+            "snare": {"layer2": 0.2},
+            "clap": {"layer2": 0.2},
+            "rim": {"mode": "modal"},
+        },
+        "levels": {"hat": 0.7},
+    },
+    "Reggaeton": {
+        "params": {"snare": {"mode": "modal", "layer2": 0.35}, "rim": {"mode": "fm"}},
+        "levels": {"hat": 0.7},
+    },
+    "Drill": {
+        "params": {
+            "snare": {"layer2": 0.5},
+            "rim": {"mode": "fm"},
+            "kick": {"layer2": 0.25},
+        },
+        "levels": {"hat": 0.8},
+    },
+    "Afrobeats": {
+        "params": {
+            "rim": {"mode": "modal"},
+            "tom": {"mode": "modal"},
+            "snare": {"mode": "modal"},
+        },
+        "levels": {"hat": 0.7},
     },
 }
 for _name, _ch in _CHARACTER.items():

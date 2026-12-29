@@ -32,6 +32,7 @@ import random
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
+from ... import core
 from .. import limits, songops
 from .. import meter as _meter
 from .. import song_model as sm
@@ -342,12 +343,12 @@ def song_gen(request: Request, form: StrForm, svc: Svc) -> Response:
 def song_meta(request: Request, form: StrForm, svc: Svc) -> Response:
     """The song's own title, tempo, key and groove (the Song topbar's
     fields): any of `title`, `bpm`, `root`, `scale_name`, `swing`,
-    `drum_swing`, `meter` (the song's bar, `meter.METERS`: a section
-    without one of its own plays in it); only what is posted changes. A
-    key change moves nothing
-    by itself — the chord track is in degrees and follows — unless `move`
-    is on: then every note pattern is carried to the new key (each note to
-    the same step of the new scale, nearest octave)."""
+    `drum_swing`, `tuning` (`core.TUNINGS`), `meter` (the song's bar,
+    `meter.METERS`: a section without one of its own plays in it); only
+    what is posted changes. A key change moves nothing by itself — the
+    chord track is in degrees and follows — unless `move` is on: then
+    every note pattern is carried to the new key (each note to the same step
+    of the new scale, nearest octave)."""
     did: list[str] = []
 
     def change(song):
@@ -377,6 +378,10 @@ def song_meta(request: Request, form: StrForm, svc: Svc) -> Response:
             if v is not None:
                 song[name] = min(0.6, max(0.0, v))
                 did.append("swing")
+        tuning = _choice(form, "tuning", tuple(core.TUNINGS), "tuning")
+        if tuning:
+            song["tuning"] = tuning  # 12-TET is written down as none
+            did.append("tuning")
         if "meter" in form:
             if form["meter"] not in _meter.METERS:
                 raise sm.SongError("That is not a meter the studio has.")

@@ -72,36 +72,65 @@ def _launched(svc: StudioService, said: str) -> Response:
     return HTMLResponse("", headers={"HX-Trigger": json.dumps(trig)})
 
 
-def _launch(svc: StudioService, picks: dict, rows: dict, said: str, setup=None):
-    """`picks` (lane -> a loaded loop, None to stop it) launched from
-    `rows` — `setup` first, inside the same undo step (an idea's or a
-    section's tempo and key) — or the toast saying why not."""
+def _launch(
+    svc: StudioService, picks: dict, row: int | None, said: str, setup=None, other=None
+):
+    """`picks` (lane -> a loaded loop, None to stop it; `other`: the hand
+    not being edited's) launched from the launcher's `row` — `setup` first,
+    inside the same undo step (an idea's or a section's tempo and key) — or
+    the toast saying why not."""
     s: StudioState = svc.state
+    other = other or {}
     titles = looplib.titles(s.data_dir)  # a refusal names a loop as the lists do
-    for lp in picks.values():
+    for lp in (*picks.values(), *other.values()):
         if lp is not None:
             lp["title"] = titles.get(lp["name"], lp["name"])
-    refused = s.launch(picks, rows, setup=setup)
+    refused = s.launch(
+        picks,
+        dict.fromkeys(picks, row),
+        other=other,
+        other_rows=dict.fromkeys(other, row),
+        setup=setup,
+    )
     if refused:
         return svc.toast(refused)
     return _launched(svc, said)
 
 
+def _loaded(s: StudioState, name: str | None) -> dict | None:
+    return loops.load(s.data_dir, name) if name else None
+
+
 def _scene_picks(s: StudioState, row: int) -> tuple[dict, dict]:
-    """A row as a scene launch: each lane's slot's loop — an empty slot
+    """A row as a scene launch, of the edited hand and of the other one
+    (`StudioState.scene_hands`): each lane's slot's loop — an empty slot
     (or a loop gone from the store) stops its lane, as an empty slot of a
     scene does in every launcher. A lane with no loop in any scene is not
     the launcher's: it is left playing what it plays (the drums off the
     beat grid were taken out of the mix by every scene, and stayed out)."""
-    rows = s.slot_rows()
-    slots = (rows[row]["slots"] if row < len(rows) else None) or []
-    used = {i for r in rows for i, n in enumerate(r["slots"] or []) if n}
-    picks = {}
-    for lane in range(s.SLOT_LANES):
-        name = slots[lane] if lane < len(slots) else None
-        if name or lane in used:
-            picks[lane] = loops.load(s.data_dir, name) if name else None
-    return picks, {lane: row for lane in picks}
+    out = []
+    for rows, slots in zip(
+        (s.slot_rows(), s.other_rows()), s.scene_hands(row), strict=True
+    ):
+        used = {i for r in rows for i, n in enumerate(r["slots"]) if n}
+        out.append(
+            {
+                lane: _loaded(s, name)
+                for lane, name in enumerate(slots)
+                if name or lane in used
+            }
+        )
+    return _one_beat(s, *out)
+
+
+def _one_beat(s: StudioState, picks: dict, other: dict) -> tuple[dict, dict]:
+    """The drums are one lane under both hands: the beat of the hand that
+    has one there, else their one stop."""
+    if other.get(s.DRUM_LANE) is not None:
+        picks.pop(s.DRUM_LANE, None)
+    elif s.DRUM_LANE in other:
+        picks.setdefault(s.DRUM_LANE, other.pop(s.DRUM_LANE))
+    return picks, other
 
 
 # --- the grid ----------------------------------------------------------------------
@@ -311,27 +340,28 @@ def slot_launch(request: Request, form: StrForm, svc: Svc) -> Response:
             s.save()
             return HTMLResponse("")
     said = f"“{_shown(s, lp['name'])}” on {_lane_word(s, at[0])}. Ctrl+Z takes it back."
-    return _launch(svc, {at[0]: lp}, {at[0]: at[1]}, said)
+    return _launch(svc, {at[0]: lp}, at[1], said)
 
 
 @router.post("/fragment/perform/scene/launch")
 def scene_launch(request: Request, form: StrForm, svc: Svc) -> Response:
-    """Launch a scene: every lane's slot in the row at once — one render,
-    one undo step; a lane whose slot there is empty stops."""
+    """Launch a scene: every lane's slot in the row at once, of both hands
+    — one render, one undo step; a lane whose slot there is empty stops."""
     s: StudioState = svc.state
     row = _row_of(form)
     if row is None:
         return Response(status_code=422)
-    picks, rows = _scene_picks(s, row)
-    if not any(picks.values()):
+    picks, other = _scene_picks(s, row)
+    if not any((*picks.values(), *other.values())):
         return svc.toast(f"Scene {row + 1} is empty: drag loops onto its slots.")
-    said = f"Scene {row + 1}. Ctrl+Z takes it back."
-    return _launch(svc, picks, rows, said)
+    both = ", both hands" if any(other.values()) else ""
+    said = f"Scene {row + 1}{both}. Ctrl+Z takes it back."
+    return _launch(svc, picks, row, said, other=other)
 
 
 @router.post("/fragment/perform/slot/stop")
 def slot_stop(request: Request, form: StrForm, svc: Svc) -> Response:
-    """■ a lane (`lane`; "all": every lane): it stops at the next
+    """■ a lane (`lane`; "all": every lane, of both hands): it stops at the next
     quantise point — a layer slot muted, the drums out of what ▶ plays —
     and its notes stay. Launching a slot there plays it again."""
     s: StudioState = svc.state
@@ -346,10 +376,14 @@ def slot_stop(request: Request, form: StrForm, svc: Svc) -> Response:
         if not 0 <= lanes[0] < s.SLOT_LANES:
             return Response(status_code=422)
     picks = {lane: None for lane in lanes if not s.lane_stopped(lane)}
-    if not picks:
+    other = {}
+    with s.other_hand() as there:
+        if there and s.hand_on and raw == "all":
+            other = {i: None for i in range(s.DRUM_LANE) if not s.lane_stopped(i)}
+    if not (picks or other):
         return svc.toast("Nothing plays there.")
     who = "Every lane" if raw == "all" else _lane_word(s, lanes[0]).capitalize()
-    return _launch(svc, picks, {}, f"{who} stops. Ctrl+Z takes it back.")
+    return _launch(svc, picks, None, f"{who} stops. Ctrl+Z takes it back.", other=other)
 
 
 # --- ideas: a scene kept, and a song's section as a scene ----------------------------
@@ -358,23 +392,23 @@ def slot_stop(request: Request, form: StrForm, svc: Svc) -> Response:
 @router.post("/fragment/perform/scene/keep")
 def scene_keep(request: Request, form: StrForm, svc: Svc) -> Response:
     """A scene kept as an idea (a loop of kind "idea" in the Loops panel):
-    the loop in each of its slots, the tempo, key and meter — named by the
+    the loop in each of its slots (both hands'), the tempo, key and meter — named by the
     prompt (blank: the scene's name, else "Idea")."""
     s: StudioState = svc.state
     row = _row_of(form)
     if row is None:
         return Response(status_code=422)
     rows = s.slot_rows()
-    slots = rows[row]["slots"] if row < len(rows) else []
+    slots, was = s.scene_slots(row), _scene_name(s, row)
     if not any(slots):
         return svc.toast(f"Scene {row + 1} is empty: nothing to keep.")
     asked = (prompt_value(request) or form.get("new", "")).strip()
-    name = asked or rows[row]["name"] or "Idea"
+    name = asked or was or "Idea"
     try:
         kept = loops.save_idea(s.data_dir, name, slots, s.arrangement)
     except OSError as err:
         return svc.toast(str(err))
-    if rows[row]["name"] != kept:
+    if row >= len(rows) or rows[row]["name"] != kept:
         s.name_scene(row, kept)
     s.save()
     return with_toast(HTMLResponse(""), f"Kept scene {row + 1} as the idea “{kept}”.")
@@ -383,7 +417,9 @@ def scene_keep(request: Request, form: StrForm, svc: Svc) -> Response:
 @router.post("/fragment/perform/scene/idea")
 def scene_idea(request: Request, form: StrForm, svc: Svc) -> Response:
     """Open an idea: its slots as a new scene (the first empty row),
-    launched — at its tempo and key (and meter) — one undo step."""
+    launched — at its tempo and key (and meter) — one undo step. The second
+    hand's half goes under that hand; with one sound on the keys it stays
+    out, and the toast says so."""
     s: StudioState = svc.state
     idea = loops.load(s.data_dir, form.get("name", "").strip())
     if idea is None or idea["kind"] != "idea":
@@ -391,16 +427,34 @@ def scene_idea(request: Request, form: StrForm, svc: Svc) -> Response:
     row = s.free_scene_row()
     if row is None:
         return svc.toast(f"The launcher's {limits.MAX_SLOT_ROWS} scenes are full.")
-    slots = list(idea["idea"])
-    picks = {i: loops.load(s.data_dir, n) if n else None for i, n in enumerate(slots)}
+    slots, second, out = list(idea["idea"]), idea["idea2"], ""
+    if second and not s.hand_on:
+        n = plural(sum(map(bool, second)), "loop")
+        second, out = None, f" Its second hand’s {n} stayed out: turn on Two hands."
+    theirs = list(second or [None] * s.SLOT_LANES)
+    if second and s.hand_live:
+        slots, theirs = theirs, slots
     key = idea["key"] | {"meter": idea["meter"]}
 
     def setup() -> None:
         s.fill_scene(row, slots, idea["name"])
+        if second:
+            with s.other_hand():
+                s.fill_scene(row, theirs, idea["name"])
         s.adopt_tempo(key)
 
-    said = f"The idea “{idea['name']}” is scene {row + 1}. Ctrl+Z takes it back."
-    return _launch(svc, picks, dict.fromkeys(range(s.SLOT_LANES), row), said, setup)
+    picks = {i: _loaded(s, n) for i, n in enumerate(slots)}
+    other = _other_picks(s, theirs)
+    picks, other = _one_beat(s, picks, other)
+    said = f"The idea “{idea['name']}” is scene {row + 1}.{out} Ctrl+Z takes it back."
+    return _launch(svc, picks, row, said, setup, other)
+
+
+def _other_picks(s: StudioState, slots: list) -> dict:
+    """`slots` for the hand not being edited, as a scene of its launcher:
+    a lane it holds no loop for anywhere is left as it is."""
+    used = {i for r in s.other_rows() for i, n in enumerate(r["slots"]) if n}
+    return {i: _loaded(s, n) for i, n in enumerate(slots) if n or i in used}
 
 
 @router.post("/fragment/perform/scene/section")
@@ -422,19 +476,20 @@ def scene_section(request: Request, form: StrForm, svc: Svc) -> Response:
         slots, p = _section_loops(s, sec)
     except OSError as err:
         return svc.toast(str(err))
-    picks = {j: loops.load(s.data_dir, n) if n else None for j, n in enumerate(slots)}
+    picks = {j: _loaded(s, n) for j, n in enumerate(slots)}
+    # (the section's lanes are all here: the other hand's launcher rests)
+    picks, other = _one_beat(s, picks, _other_picks(s, [None] * s.SLOT_LANES))
     arr = p["arr"]
     key = {k: arr[k] for k in ("bpm", "root", "scale_name")}
     key["meter"] = sm.section_meter(s.song, sec)
+    key["tuning"] = arr.get("tuning") or "12-TET"
 
     def setup() -> None:
         s.fill_scene(row, slots, sec["name"])
-        s.adopt_tempo(
-            key, kit={k: arr[k] for k in song_bridge.KIT}, fx_drums=p["fx_drums"]
-        )
+        s.adopt_tempo(key, kit=song_bridge.kit_of(arr), fx_drums=p["fx_drums"])
 
     said = f"The section “{sec['name']}” is scene {row + 1}. Ctrl+Z takes it back."
-    return _launch(svc, picks, dict.fromkeys(range(s.SLOT_LANES), row), said, setup)
+    return _launch(svc, picks, row, said, setup, other)
 
 
 def _section_loops(s: StudioState, sec: dict) -> tuple[list, dict]:
@@ -510,30 +565,45 @@ def _reuse_or_save(s: StudioState, name: str, arr: Arrangement, sound: dict) -> 
 # --- to the Song: a scene as a section; the launches as played ----------------------
 
 
+def _scene_name(s: StudioState, row: int) -> str:
+    """The name scene `row` has in either hand's launcher ("" for none)."""
+    got = (r[row]["name"] for r in (s.slot_rows(), s.other_rows()) if row < len(r))
+    return next((n for n in got if n), "")
+
+
 def _scene_of(s: StudioState, form: StrForm) -> tuple[list, str, dict] | str:
     """The scene a post names — `row`, the launcher's, at the loop's tempo,
     key and meter; or `idea`, a kept one at its own — as (its slots'
-    names, its name, its key with `meter`), or why not."""
+    names, both hands' (`StudioState.scene_slots`), its name, its key with
+    `meter`), or why not."""
     a = s.arrangement
     if form.get("idea", "").strip():
         idea = loops.load(s.data_dir, form.get("idea", "").strip())
         if idea is None or idea["kind"] != "idea":
             return "That idea is gone."
-        return list(idea["idea"]), idea["name"], idea["key"] | {"meter": idea["meter"]}
+        slots = [*idea["idea"], *(idea["idea2"] or [])]
+        return slots, idea["name"], idea["key"] | {"meter": idea["meter"]}
     row = _row_of(form)
-    rows = s.slot_rows()
-    if row is None or row >= len(rows) or not any(rows[row]["slots"]):
+    if row is None or not any(s.scene_slots(row)):
         return "That scene is empty: drag loops onto its slots."
     key = {"bpm": a.bpm, "root": a.root, "scale_name": a.scale_name, "meter": a.meter}
-    return list(rows[row]["slots"]), rows[row]["name"] or f"Scene {row + 1}", key
+    return s.scene_slots(row), _scene_name(s, row) or f"Scene {row + 1}", key
 
 
 def _scene_section(s: StudioState, song: dict, index: dict, slots, name, key, **kw):
-    """Scene `slots` (names) as a section of `song` (`add_scene_section`):
-    its id and the loops left out (another meter, gone)."""
-    picks = [loops.load(s.data_dir, n) if n else None for n in slots]
+    """Scene `slots` (names; past the first five the second hand's, which
+    play through that hand's master chain) as a section of `song`
+    (`add_scene_section`): its id and the loops left out (another meter,
+    gone)."""
+    picks = [_loaded(s, n) for n in slots]
     gone = [n for n, lp in zip(slots, picks, strict=True) if n and lp is None]
-    lanes, beat, out = tosong.scene_parts(s, picks, key["meter"])
+    own, second = picks[: s.SLOT_LANES], picks[s.SLOT_LANES :]
+    lanes, beat, out = tosong.scene_parts(s, own, key["meter"])
+    if second:
+        more, beat2, out2 = tosong.scene_parts(
+            s, second, key["meter"], second=True, main=not lanes
+        )
+        lanes, beat, out = lanes + more, beat or beat2, out + out2
     if not lanes and beat is None:
         raise sm.SongError(f"“{name}” holds nothing the song can take.")
     sid = song_bridge.add_scene_section(
@@ -603,6 +673,10 @@ def scene_song(request: Request, form: StrForm, svc: Svc) -> Response:
     return with_toast(resp, said[0]) if resp.status_code == 200 and said else resp
 
 
+# a scene in the log: one hand's slots, or both hands' (`scene_slots`)
+_SCENE_SLOTS = (StudioState.SLOT_LANES, 2 * StudioState.SLOT_LANES)
+
+
 def _captured(raw: str) -> list[dict]:
     """The launcher's log of scene launches as played (slots.js): a JSON
     list of `{bar, slots, name}` (a scene sounded from `bar`) and `{bar}`
@@ -625,7 +699,7 @@ def _captured(raw: str) -> list[dict]:
             out.append({"bar": bar})
             continue
         slots, name = ev.get("slots"), ev.get("name") or ""
-        ok = isinstance(slots, list) and len(slots) == StudioState.SLOT_LANES
+        ok = isinstance(slots, list) and len(slots) in _SCENE_SLOTS
         ok = ok and isinstance(name, str)
         ok = ok and all(x is None or (isinstance(x, str) and x) for x in slots)
         if not ok or not any(slots):

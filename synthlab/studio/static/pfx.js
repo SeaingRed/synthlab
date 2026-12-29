@@ -2,8 +2,10 @@
 // The Perform FX strip on the Synths page (fragments/pfx.html; docs
 // synths.md, "Perform FX"): six hold pads on the whole output. It sits
 // between the volume and the limiter (audio.js insertFx), after the looper's
-// loops come in, so everything heard bends. Nothing it does is recorded: the
-// looper and every take hear the master, before it.
+// loops come in, so everything heard bends. A recording hears it too: the
+// looper and every take record through a second set of the same effects
+// (recTap), moved with the first, so a loop holds the sweep it was played
+// with and never the loops that played beside it.
 // - LP / HP: a resonant filter swept over a bar (the latest of LP, HP, stutter
 //   and tape holds: each replaces the dry signal, so a new one lets the
 //   last go). Echo: a dotted-1/8 send, and the tail rings on after release.
@@ -18,7 +20,7 @@
 //   plays, else none (the page's tempo, from now).
 // - Native nodes only, built on the first press. The room joins only while
 //   the wash sounds. pfxPlan is the pure half (tests run it under node).
-// Budget: <= 150 code lines.
+// Budget: <= 166 code lines (150 -> 166: a set of the effects for each thing recorded).
 
 (() => {
   const S = (window.synthlab ??= {});
@@ -44,7 +46,9 @@
 
   const X = 0.008, REPLACE = new Set(["lp", "hp", "stutter", "tape"]);
   const on = new Map(); // fx -> {latched}
-  let n = null, washOff = 0;
+  let n = null, washOff = 0; // n: the output's own set, once a pad was pressed
+  const taps = new Map(); // what is recorded -> its set
+  const sets = () => [...(n ? [n] : []), ...taps.values()];
   const root = () => document.getElementById("pfx");
   const now = () => S.getCtx().currentTime;
   function clock() {
@@ -72,7 +76,6 @@
     return buf;
   }
   function build() {
-    S.ensureCtx?.();
     const c = S.getCtx(), g = (v) => new GainNode(c, { gain: v }), del = (m) => new DelayNode(c, { maxDelayTime: m });
     const inN = g(1), out = g(1), dry = g(1);
     inN.connect(dry).connect(out);
@@ -95,14 +98,30 @@
     stD.connect(stOut).connect(out);
     const tapeD = del(1), tapeG = g(0);
     inN.connect(tapeD).connect(tapeG).connect(out);
-    S.insertFx(inN, out);
-    n = { dry, filt, echoSend, echoD, washSend, conv, washOn: false, stIn, stD, stFb, stOut, tapeD, tapeG };
+    return { inN, out, dry, filt, echoSend, echoD, washSend, conv, washOn: false, stIn, stD, stFb, stOut, tapeD, tapeG };
   }
+  // `src` as a recorder hears it: through the effects held now and until the next
+  S.recTap = (src) => {
+    let s = taps.get(src);
+    if (!s) {
+      taps.set(src, (s = build()));
+      src.connect(s.inN);
+      for (const fx of on.keys()) play(fx, s, now(), clock());
+    }
+    return s.out;
+  };
   function start(fx) {
-    if (!n) build();
-    const t = now(), c = clock(), b = beat(c);
+    S.ensureCtx?.();
+    if (!n) { n = build(); S.insertFx(n.inN, n.out); }
+    const t = now(), c = clock();
     if (REPLACE.has(fx)) for (const k of [...on.keys()]) if (k !== fx && REPLACE.has(k)) stop(k);
     on.set(fx, on.get(fx) || { latched: false });
+    if (fx === "wash") clearTimeout(washOff);
+    for (const s of sets()) play(fx, s, t, c);
+    paint();
+  }
+  function play(fx, n, t, c) {
+    const b = beat(c);
     if (fx === "lp" || fx === "hp") {
       const { f, w } = n.filt[fx], [a, z] = sweep(fx);
       f.frequency.cancelScheduledValues(t); f.frequency.setValueAtTime(a, t);
@@ -111,7 +130,6 @@
     } else if (fx === "echo") {
       n.echoD.delayTime.setValueAtTime(echoTime(b), t); to(n.echoSend.gain, 1, t);
     } else if (fx === "wash") {
-      clearTimeout(washOff);
       if (!n.washOn) { n.washSend.connect(n.conv); n.washOn = true; }
       to(n.washSend.gain, 1, t, 0.03);
     } else if (fx === "stutter") {
@@ -127,24 +145,26 @@
       to(n.tapeG.gain, 1, t, 0.002); to(n.dry.gain, 0, t, 0.002);
       n.tapeG.gain.setValueAtTime(1, t + T); n.tapeG.gain.linearRampToValueAtTime(0, t + T + 0.01);
     }
-    paint();
   }
   function stop(fx) {
     if (!on.delete(fx) || !n) return paint();
-    const t = now(), back = () => to(n.dry.gain, 1, t, 0.02);
+    const t = now();
+    for (const s of sets()) end(fx, s, t);
+    if (fx === "wash") washOff = setTimeout(() => { if (!on.has("wash")) for (const s of sets()) if (s.washOn) { s.washSend.disconnect(s.conv); s.washOn = false; } }, 4000);
+    paint();
+  }
+  function end(fx, n, t) {
+    const back = () => to(n.dry.gain, 1, t, 0.02);
     if (fx === "lp" || fx === "hp") { to(n.filt[fx].w.gain, 0, t, 0.02); back(); }
     else if (fx === "echo") to(n.echoSend.gain, 0, t, 0.02);
-    else if (fx === "wash") {
-      to(n.washSend.gain, 0, t, 0.05);
-      washOff = setTimeout(() => { if (!on.has("wash") && n.washOn) { n.washSend.disconnect(n.conv); n.washOn = false; } }, 4000);
-    } else if (fx === "stutter") {
+    else if (fx === "wash") to(n.washSend.gain, 0, t, 0.05);
+    else if (fx === "stutter") {
       for (const p of [n.stIn.gain, n.stFb.gain, n.stOut.gain]) to(p, 0, t);
       back();
     } else if (fx === "tape") {
       to(n.tapeG.gain, 0, t, 0.02); back();
       n.tapeD.delayTime.cancelScheduledValues(t); n.tapeD.delayTime.setValueAtTime(0, t + 0.03);
     }
-    paint();
   }
   const stopAll = () => { for (const k of [...on.keys()]) stop(k); };
   function paint() {

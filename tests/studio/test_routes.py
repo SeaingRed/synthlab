@@ -330,6 +330,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/breed/note/{tid}.wav"),
     (["GET"], "/breed/{tid}/audition.wav"),
     (["GET"], "/clip/{name}.wav"),
+    (["GET"], "/clip/{name}/wave.svg"),
     (["GET"], "/debug/stats"),
     (["GET"], "/drum/{voice}/hit.wav"),
     (["GET"], "/events"),  # server push: render progress, change notices (SSE)
@@ -357,6 +358,7 @@ EXPECTED_ROUTES = [
     # the Sample Lab (routes/lab.py): its body, the job's polled status line
     (["GET"], "/fragment/lab"),
     (["GET"], "/fragment/lab/job"),
+    (["GET"], "/fragment/live/cutter"),  # a live recording's cutter (livetake.py)
     (["GET"], "/fragment/map"),
     (["GET"], "/fragment/module/{key}"),  # a module a page adds (workspace.py MODULES)
     (["GET"], "/fragment/palette"),  # the command palette's search: sounds, clips
@@ -412,6 +414,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/clip/bounce"),
     (["POST"], "/clip/upload"),
     (["POST"], "/debug/incident"),  # the flight recorder (studio/flightrec.py)
+    (["POST"], "/fragment/ab/fade"),
     (["POST"], "/fragment/ab/load"),
     (["POST"], "/fragment/ab/{action}"),
     (["POST"], "/fragment/agent/ab"),  # the Sound agent drawer (studio/agent)
@@ -480,6 +483,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/drums/source"),  # the kit sound: electronic / acoustic
     (["POST"], "/fragment/drums/transport"),
     (["POST"], "/fragment/drums/var"),  # the beat's variations A-D
+    (["POST"], "/fragment/evolve/{action}"),
     (["POST"], "/fragment/factory/load"),
     (["POST"], "/fragment/fx/add"),
     (["POST"], "/fragment/fx/chain"),  # "+ add chain…" presets
@@ -489,6 +493,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/fx/set"),
     (["POST"], "/fragment/gen"),  # a generator on the loop's beat
     (["POST"], "/fragment/grid/span"),
+    (["POST"], "/fragment/hands"),
     (["POST"], "/fragment/instrument/load"),  # the grands: Use
     (["POST"], "/fragment/layer/add"),
     (["POST"], "/fragment/layer/clear"),
@@ -510,7 +515,6 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/meter"),  # the loop's meter (meter.py)
     (["POST"], "/fragment/mod/mix"),  # the mod matrix in one move (modmixes.py)
     (["POST"], "/fragment/model"),
-    (["POST"], "/fragment/morph"),
     (["POST"], "/fragment/panel/dice"),
     (["POST"], "/fragment/panel/lock"),
     (["POST"], "/fragment/panel/preset/load"),
@@ -636,6 +640,7 @@ EXPECTED_ROUTES = [
     # song creation: a style's
     # whole song / the loop arranged / one part by its generator / the
     # song's title, tempo and key / the chord track — each one commit
+    (["POST"], "/session/reset"),  # everything to a new session's, and back
     (["POST"], "/song/arrange"),
     # the playlist tools (routes/song_arr.py): an edit at a bar of the
     # timeline (cut / insert / delete), a transition on a boundary
@@ -720,6 +725,9 @@ EXPECTED_ROUTES = [
     (["POST"], "/take/keys/sample"),
     (["POST"], "/take/keys/unclean"),
     # the live vocal chain's ⏺: the processed take and the dry one; → Song
+    # a live recording (routes/livetake.py): kept, and a loop cut from it
+    (["POST"], "/take/live"),
+    (["POST"], "/take/live/cut"),
     (["POST"], "/take/vocal"),
     (["POST"], "/take/vocal/song"),
     (["POST"], "/theme"),
@@ -746,6 +754,7 @@ EXPECTED_ROUTES = [
 # (studio/docs/routing-and-boundary.md, "One concurrency model")
 LOCK_FREE = {
     "/health",
+    "/clip/{name}/wave.svg",  # reads the clip store and its own memo
     "/events",  # the push stream: an async generator, no thread, no lock
     "/preview/{key}.wav",
     "/debug/stats",
@@ -756,10 +765,8 @@ LOCK_FREE = {
     "/sampler/piano/{instrument}/extras.bin",  # the same, for its extras
     "/sampler/piano/{instrument}/pedal/{rev}/{name}.wav",  # and its pedal noises
     "/wavetable/live/{tid}.bin",  # the same of the self-locking table store
-    # the Sample Lab's audition and its job's status line: the source store
-    # (self-locking) and the job's own state, never the session
+    # the Sample Lab's audition: the source store (self-locking) alone
     "/lab/{sid}/region.wav",
-    "/fragment/lab/job",
     # the Kit page's download line: the job's own state (its last answer,
     # the one that finds the job ended, takes the lock to draw the panel)
     "/fragment/drums/kit/job",
@@ -776,6 +783,8 @@ LOCK_FREE = {
 }
 # the long renders: under the lock only to snapshot (`render_outside_lock`)
 RENDER_OUTSIDE_LOCK = {
+    # the project's audio read into a zip, from a copy of the session
+    "/project.zip",
     # the mix compare and overlap renders (routes/mixer.py): a song render each
     "/song/mix/compare",
     "/song/mix/overlap",

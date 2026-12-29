@@ -37,7 +37,8 @@
       {% for spec in specs %}
       <div class="param" data-kind="{{ 'pills' if spec.kind in ('bool', 'choice') else 'range' }}">
         {# bool/choice renders a radiogroup, not a single control — see editor.html #}
-        <label {% if spec.kind in ("bool", "choice") %}id="lbl-d-{{ voice }}-{{ spec.name }}"{% else %}for="d-{{ voice }}-{{ spec.name }}"{% endif %}>{{ spec.label }}</label>
+        {% if spec.kind in ("bool", "choice") %}<span class="param-name" id="lbl-d-{{ voice }}-{{ spec.name }}">{{ spec.label }}</span>
+        {%- else %}<label for="d-{{ voice }}-{{ spec.name }}">{{ spec.label }}</label>{% endif %}
         {% if spec.kind == "choice" %}
         <div class="pills seg" id="d-{{ voice }}-{{ spec.name }}" role="radiogroup" aria-labelledby="lbl-d-{{ voice }}-{{ spec.name }}">
           {% for value in spec.choices %}

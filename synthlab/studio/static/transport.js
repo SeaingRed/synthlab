@@ -273,7 +273,7 @@
       src.dispatchEvent(new Event("change", { bubbles: true }));
       if (src.form?.classList.contains("lab-grid")) src.form.requestSubmit?.();
     } else {
-      window.htmx?.ajax("POST", "/fragment/arrangement", { values: { bpm: String(v) }, swap: "none" });
+      S.post("/fragment/arrangement", { bpm: String(v) }); // the tempo alone: the merge keeps the rest
     }
   });
 

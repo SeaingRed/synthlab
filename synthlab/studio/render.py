@@ -32,7 +32,7 @@ from ..effects import to_stereo
 from ..params import ENV_SYNC_TIMES, MOD_SLOTS
 from ..sequencer import Song, is_live, live, yield_to_live
 from ..synth import Patch, Synth
-from . import notefeel
+from . import guitar, notefeel
 from .arrange import (
     NoteMemo,
     bar_beats,
@@ -324,7 +324,9 @@ class RenderInputs:
 #      rounded to float32 first, cached or not
 #   5  a decay and a release leave their level smoothly (`core.ENV_EASE`),
 #      and a drum hit lands on silence (`drums._norm`)
-RENDER_REV = 5
+#   6  a pump / sidechain on a stem or the master ducks to the loop's end;
+#      a tuning reaches every note; a choke group reaches a cached beat
+RENDER_REV = 6
 
 
 def _layer_gain(lay) -> float:
@@ -472,6 +474,8 @@ KEY_ADDED_FIELDS = {
     "piano_release": 0.0,
     "piano_resonance": 0.0,
     "piano_pedal": 0.0,
+    # no palm mute from the touch: every older key stands
+    "vel_mute": 0.0,
 }
 
 
@@ -710,6 +714,9 @@ def _timing(arr: Arrangement) -> dict:
         "bars": arr.bars,
         "steps_per_bar": arr.steps_per_bar,
         "swing": arr.swing,
+        # what the notes' names mean in Hz: absent in 12-TET, so no stem
+        # key from before moves
+        **({"tuning": arr.tuning} if arr.tuning != "12-TET" else {}),
         **_bar_clock(arr),
     }
 
@@ -845,6 +852,12 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 **_arp_keyed(arr.arp_mode, arr.arp_pattern, arr),
                 # absent at 0: every stem key from before the strum holds
                 **({"strum": arr.strum} if strum_beats(arr) else {}),
+                # the guitar hand, and the speed the strum gives its strokes
+                **(
+                    {"guitar": hand, "strum": arr.strum}
+                    if (hand := guitar.of(arr))
+                    else {}
+                ),
                 # timing inside a step: absent when unset (or under an arp)
                 **({"note_nudge": nudge} if (nudge := nudge_of(arr)) else {}),
                 # each note's own feel: absent when unset (or under an arp)
@@ -920,6 +933,8 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 # so every stem key from before them holds
                 **({"drum_hits": arr.drum_hits} if arr.drum_hits else {}),
                 **({"row_swing": arr.drum_row_swing} if arr.drum_row_swing else {}),
+                # which rows cut which (`arrange._schedule_drums`): likewise
+                **({"chokes": arr.drum_chokes} if arr.drum_chokes else {}),
                 # the beat's sound source, whether it is here, and its mics:
                 # absent on the electronic kits, so no stem key moves
                 **_kit_keyed(arr, inp.kit_ready),
@@ -968,9 +983,9 @@ def stem_fx(rendered: np.ndarray, fx_units, arr: Arrangement) -> np.ndarray:
     key (`lane_note`) alike."""
     if not fx_units:
         return rendered
-    return fx_chain(
-        to_stereo(np.asarray(rendered, dtype=np.float64)), build_chain(fx_units, arr)
-    )
+    # `span`: a duck's triggers must reach the end of what is ducked
+    chain = build_chain(fx_units, arr, span=len(rendered) / SR)
+    return fx_chain(to_stereo(np.asarray(rendered, dtype=np.float64)), chain)
 
 
 def lane_note(
@@ -992,7 +1007,8 @@ def lane_note(
     synced rates resolved (`at_bpm`); `arr` is the chain's arrangement."""
     song = Song(bpm=arr.bpm)
     song.track("lane")
-    song.play("lane", Synth(patch).note(pitch, span, velocity, gate=gate), 0.0, gain)
+    note = Synth(patch, tuning=arr.tuning).note(pitch, span, velocity, gate=gate)
+    song.play("lane", note, 0.0, gain)
     return stem_fx(song.render(normalize=0), fx_units, arr)
 
 
@@ -1924,7 +1940,11 @@ def _render(
         # hears. Processing one repeat and truncating chopped the tail dead
         # at the seam instead.
         doubled = fx_chain(
-            np.vstack([stereo, stereo]), build_chain(master, chain_arr(inp))
+            np.vstack([stereo, stereo]),
+            # `span`: the repeat that is kept is the second one, and a duck's
+            # triggers used to run out before it (a one-bar beat's sidechain
+            # after 8 bars)
+            build_chain(master, chain_arr(inp), span=2 * n / SR),
         )
         stereo = _pad_trim(np.asarray(doubled), 2 * n)[n : 2 * n]
         _check_finite(stereo, _MASTER_NAN)

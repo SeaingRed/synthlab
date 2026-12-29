@@ -128,6 +128,7 @@ RESET_SCOPES: dict[str, tuple[str, tuple[str, ...]]] = {
             "arr.arp_octaves",
             "arr.arp_pattern",
             "arr.strum",
+            "arr.guitar",
             "arr.note_nudge",
             "arr.note_feel",
             "arr.note_chance",
@@ -139,7 +140,15 @@ RESET_SCOPES: dict[str, tuple[str, tuple[str, ...]]] = {
         ),
     ),
     "fx": ("Effects", ("layer_fx", "state.fx_master")),
-    "kit": ("Kit", ("arr.drum_params", "arr.drum_mix", "arr.drum_samples")),
+    "kit": (
+        "Kit",
+        (
+            "arr.drum_params",
+            "arr.drum_mix",
+            "arr.drum_samples",
+            "arr.drum_chokes",  # absent while no row has a group
+        ),
+    ),
     "pattern": (
         "Pattern",
         (
@@ -230,6 +239,9 @@ class Arrangement:
     drum_samples: dict[str, str] = field(default_factory=dict, metadata=_lane("drum"))
     # voice -> {"level": 0..1.5, "mute": bool, "solo": bool, "prob": 0..1}
     drum_mix: dict[str, dict] = field(default_factory=dict, metadata=_lane("drum"))
+    # voice -> choke group "A".."D": a hit cuts what its group's other rows
+    # still ring. The kit's (`RESET_SCOPES`, `song_bridge.KIT`), set on the
+    # row beside its shaping, and ABSENT when unset wherever written down
     drum_chokes: dict[str, str] = field(default_factory=dict, metadata=_lane("drum"))
     # "clip": the clip lane: [{"clip": name, "at_bar": int,
     # "gain": f}] — bounced phrases / kept takes placed on the Perform
@@ -261,6 +273,11 @@ class Arrangement:
     # The note grid's own, per slot (`seq_of`), and ABSENT at 0 wherever an
     # arrangement is written down, as the two above
     strum: float = field(default=0.0, metadata=_lane("grid"))
+    # the guitar hand (guitar.py): {"pattern", "shape"} — the lane's chords
+    # on six strings, struck by a pattern; `strum` is then its speed across
+    # them. Per slot, and ABSENT when unset wherever an arrangement is
+    # written down, as the ones above
+    guitar: dict = field(default_factory=dict, metadata=_lane("grid"))
     # the bar: one of `meter.METERS` — what a bar holds (3/4: three beats,
     # a 12-step sixteenth grid); both grids' step counts are its own
     # (`meter.step_choices`). `ramp`: [to_bpm, over_beats, at_beats], a
@@ -624,6 +641,7 @@ LAYER_SEQ_KEYS: tuple[str, ...] = (
 # {} when not there
 LAYER_SEQ_OPTIONAL: tuple[str, ...] = (
     "strum",
+    "guitar",  # the guitar hand, {} when not there
     "note_chance",
     "note_nudge",
     "arp_pattern",  # the arp pattern, {} when not there
@@ -644,6 +662,7 @@ def seq_changes(seq: dict) -> dict:
     """A slot's `seq` as `replace(arrangement, **...)` takes it."""
     out = {k: copy.deepcopy(seq[k]) for k in LAYER_SEQ_KEYS if k in seq}
     out["strum"] = float(seq.get("strum") or 0.0)
+    out["guitar"] = dict(seq.get("guitar") or {})
     out["note_chance"] = dict(seq.get("note_chance") or {})
     out["note_nudge"] = dict(seq.get("note_nudge") or {})
     out["note_feel"] = copy.deepcopy(seq.get("note_feel") or {})
@@ -835,6 +854,7 @@ def materialise(lay: dict, arr: Arrangement) -> dict:
         "arp_mode": arr.arp_mode,
         "arp_octaves": arr.arp_octaves,
         **({"strum": arr.strum} if arr.strum else {}),
+        **({"guitar": dict(arr.guitar)} if arr.guitar else {}),
         **({"note_nudge": dict(arr.note_nudge)} if arr.note_nudge else {}),
         **({"note_chance": dict(arr.note_chance)} if arr.note_chance else {}),
         **({"note_locks": copy.deepcopy(arr.note_locks)} if arr.note_locks else {}),
@@ -873,8 +893,11 @@ def render_layer(lay: dict, arr: Arrangement) -> dict:
 
 # schema.PAYLOAD's top-level fields, minus the ones StudioState rebuilds
 # into objects (Patch / Arrangement) rather than keeping as plain JSON —
-# those five are handled by hand everywhere this set is used.
-_OBJECT_KEYS = frozenset({"patch", "arrangement", "slot_a", "slot_b", "slot_prev"})
+# those are handled by hand everywhere this set is used (`hand`, the second
+# hand's stack, by hands.py).
+_OBJECT_KEYS = frozenset(
+    {"patch", "arrangement", "slot_a", "slot_b", "slot_prev", "hand"}
+)
 
 
 # --- clip references ------------------------------------------------------------

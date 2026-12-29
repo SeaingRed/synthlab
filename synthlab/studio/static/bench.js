@@ -50,7 +50,8 @@
 //    rows and jacks read, instead of a :has() on #view (frontend.md, "Page
 //    weight"). 190 -> 200.
 // 200 -> 210: the mod matrix at rest; nothing measured while nothing moved.
-// Budget: <= 210 code lines.
+// 210 -> 229: a big window's spare height opens the sections at rest (`fill`).
+// Budget: <= 234 code lines.
 
 (() => {
   "use strict";
@@ -202,7 +203,7 @@
   });
   // ---- 4. a section at rest folds to its heading -----------------------------
   const HEADS = ":is(#patch, .patch-panel) h4.subhead, fieldset.patch-panel > legend";
-  const opened = new Set();
+  const opened = new Set(), shut = new Set(); // (what a hand opened, and what it folded)
   const keyOf = (h) => h.id || h.parentElement.id;
   const runOf = (h) => {
     const run = [];
@@ -227,11 +228,13 @@
     const heads = [...document.querySelectorAll(HEADS)].map((h) => [h, runOf(h)]);
     if (told(heads) === known) return;
     for (const [, run] of heads) run.forEach((n) => n.removeAttribute("data-rested")); // measured as laid out unfolded
+    document.querySelectorAll("#patch > .pcol").forEach((c) => c.style.removeProperty("--room"));
     const rests = heads.map(([h, run]) => !!h.offsetParent && atRest(run, h)); // every read before any write
+    const tall = heads.map(([h, run]) => { const b = run.map((n) => n.getBoundingClientRect()).filter((r) => r.height); return b.length ? Math.max(...b.map((r) => r.bottom)) - h.getBoundingClientRect().bottom + 6 : 0; });
     // a section folds as its page arrives (a head not yet `data-seen`: a load, a morph), and stays as it
     // was after: an edit's own swaps find the idle marks a beat behind, and never fold what is on show
     heads.forEach(([h, run], i) => {
-      const may = !h.hasAttribute("data-seen") || h.dataset.rest === "folded";
+      const may = !h.hasAttribute("data-seen") || h.dataset.rest === "folded" || h.dataset.rest === "room";
       h.setAttribute("data-seen", "");
       const own = h.matches("h4") ? ["title"] : []; // (a legend's title is its panel's note)
       if (!rests[i]) { for (const a of ["data-rest", "tabindex", "role", "aria-expanded", ...own]) h.removeAttribute(a); return; }
@@ -241,14 +244,31 @@
       if (h.matches("h4")) h.title = "at rest: nothing here is heard now. Click to " + (fold ? "open it" : "fold it");
       if (fold) run.forEach((n) => n.setAttribute("data-rested", ""));
     });
+    fill(heads, tall);
     known = told(heads);
+  }
+  // a big window (style.css 17.3, 2200 px): a column's spare height opens its folded sections, top
+  // down, while they fit — decided afresh each time, so a sound that needs the room gets it back
+  const big = matchMedia("(min-width: 2200px)");
+  function fill(heads, tall) {
+    const cols = big.matches ? [...document.querySelectorAll("#patch:not([data-ws-on]) > .pcol")] : [];
+    const left = cols.map((c) => c.clientHeight - [...c.children].reduce((sum, p) => sum + p.offsetHeight, 0) - 2);
+    cols.forEach((col, c) => {
+      heads.forEach(([h, run], i) => {
+        if (!col.contains(h) || h.dataset.rest !== "folded" || shut.has(keyOf(h)) || tall[i] > left[c]) return;
+        left[c] -= tall[i];
+        h.dataset.rest = "room"; h.setAttribute("aria-expanded", "true");
+        run.forEach((n) => n.removeAttribute("data-rested"));
+      });
+      col.style.setProperty("--room", `${Math.max(0, left[c])}px`);
+    });
   }
   const headAt = (e) => (e.target.closest?.("button, select, input, [popover]") ? null : e.target.closest?.("[data-rest]"));
   function flip(e) {
     const h = headAt(e);
     if (!h || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
     e.preventDefault();
-    if (h.dataset.rest === "folded") opened.add(keyOf(h)); else { opened.delete(keyOf(h)); h.removeAttribute("data-seen"); }
+    if (h.dataset.rest === "folded") { opened.add(keyOf(h)); shut.delete(keyOf(h)); } else { opened.delete(keyOf(h)); shut.add(keyOf(h)); h.removeAttribute("data-seen"); }
     rest();
   }
   document.addEventListener("click", flip);
@@ -266,6 +286,17 @@
   let restQ = 0;
   const restSoon = () => { restQ ||= requestAnimationFrame(() => { restQ = 0; rest(); }); };
   for (const t of ["htmx:after:settle", "DOMContentLoaded"]) document.addEventListener(t, restSoon);
+  // the room changed (the window, the keyboard folded, a layer or an FX unit in): shared out again
+  // (an observer calls once for being attached, after every swap: only a size that differs counts)
+  const roomy = () => [...document.querySelectorAll("body, .topdock, #keys-dock, #view > :is(.sound-strip, .looper, .signal-chain, #fx-rack)")];
+  let sized = "";
+  const room = new ResizeObserver(() => {
+    const now = roomy().map((el) => `${el.clientWidth}x${el.clientHeight}`).join();
+    if (now !== sized) { sized = now; known = ""; restSoon(); }
+  });
+  const watchRoom = () => { room.disconnect(); if (big.matches && document.querySelector("#patch")) roomy().forEach((el) => room.observe(el)); };
+  for (const t of ["htmx:after:settle", "DOMContentLoaded"]) document.addEventListener(t, watchRoom);
+  big.addEventListener("change", watchRoom);
 
   // ---- 5. the switches on #view --------------------------------------------
   // `data-p-<field>` for each field #view names in `data-switches` (the

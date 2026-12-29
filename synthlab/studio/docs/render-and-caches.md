@@ -141,6 +141,9 @@ reproducing the render pipeline by hand must call `RenderInputs.key()`).
 
 ### The loop key: `RENDER_REV`, and the drum lane only when it is read
 
+A second hand's layers (`synths.md`, "Two hands") enter the loop's inputs as
+more layers, only where they have notes: every other session keeps its keys.
+
 **`render.RENDER_REV` is the one engine salt.** `/preview/{key}.wav` is
 served `immutable` for a year, so a key must never come to mean different
 audio. `RenderInputs.key()` carries `RENDER_REV`; a section key holds its
@@ -152,7 +155,8 @@ what the same inputs render to**, and update the pinned literals
 a new salt per fix; the per-fix salts that exist (`layer_gain_v`,
 `_cycle_fixes`) stay. Rev 1 is the release rule: a gated
 note's release lasts the patch's release time; rev 4 is float32 stems
-(above). Stem keys, note keys and
+(above); rev 6 is a tuning that reaches every note, a choke group in the
+drum stem's key and a duck as long as its audio. Stem keys, note keys and
 the voice-take key do not carry it: they address in-memory caches and
 `no-store` responses (a voice take rides `/preview` under a key that
 holds the take's own content).
@@ -172,6 +176,21 @@ same two entries: gcd(bars, drum_bars),
 whether or not the drums play) and a sidechain's kick list (empty
 without drums) and grid. Absent from the key when no chain reads it
 (`tests/studio/test_render_cache_keys.py`).
+
+### Tuning, chokes and long ducks
+
+- **A tuning** (`Arrangement.tuning`) is applied where a name becomes Hz
+  and nowhere else: `Synth(patch, tuning=)`, handed on by `arrange._song`
+  to every scheduler. Never convert a pitch to Hz before `Synth.note`: a
+  number there is a MIDI note, so a converted one sounded near 30 MHz.
+  `_timing` puts it in a synth stem's key and `NoteMemo.synth` in a note's,
+  absent in 12-TET.
+- **Choke groups** (`drum_chokes`) are in the drum stem's payload when set.
+- **A sidechain or pump is built for its audio's length**
+  (`fxrack.build_chain(span=)`): without it the triggers stop after eight
+  drum loops.
+`tests/studio/test_tuning_chokes_ducks.py` holds all three, warm cache
+against cold.
 
 ## `arrange.py`
 

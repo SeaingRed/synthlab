@@ -1,9 +1,11 @@
 // synthlab/studio/static/keyrec.js
 // ⏺ Rec in the keyboard dock (Synths, Alt+R): record what you play over the
 // loop as a take — the keys alone, in time, with the notes.
-// - What it hears: the KEY BUS (keys.js's keyTap: every key, chord, pad
-//   of the keyboard, MIDI note and live FX lane — or the talkbox's voice
-//   while it speaks for the keys, S.talkbox.out), never the beat. "+ beat"
+// - What it hears: all that is PLAYED (audio.js getPlayed: every key, chord,
+//   pad, drum on the keys, MIDI note and live FX lane, through the Room —
+//   or the talkbox's voice while it speaks for the keys — and the live
+//   vocal), through the Perform FX as heard (pfx.js recTap), never the
+//   loop playing or the looper's loops. "+ beat"
 //   (#key-beat, per browser: synthlab.keyRecBeat, off) takes the master
 //   bus instead.
 // - When: the loop playing (S.isPlaying), a press arms it and the take
@@ -81,7 +83,8 @@
 //   notes are, at most a point each 1/50 beat, and posted beside them
 //   (`moves`: the live patch's values at the downbeat, then the moves).
 //   The loop keeps them as curves; the session's sound stays as left.
-// Budget: <= 323 code lines (110 -> 180: the key bus, takes
+// 323 -> 324: two hands, one hand's notes.
+// Budget: <= 324 code lines (110 -> 180: the key bus, takes
 // on the loop's bars, their notes, ▶ in time — kept in this island;
 // 190 -> 250: Rec into the selected slot, ⟲ Capture, the arp's
 // print; 250 -> 260: free record — a take is this island's; 260 -> 280:
@@ -212,7 +215,7 @@
     let at = loose ? null : line ?? S.heardTime() + 0.05, lead = 0;
     if (line == null && counts() && !loose) { lead = bar; at = c.currentTime + 0.1 + lead; }
     const most = Math.max(1, Math.floor((cap() - 0.05) / bar)), bars = wanted() && !loose ? Math.min(wanted(), most) : 0;
-    const src = withBeat() ? S.getMaster() : S.talkbox?.out?.() || S.keyTap();
+    const src = S.recTap(withBeat() ? S.getMaster() : S.getPlayed()); // as heard, the Perform FX too
     const tap = c.createMediaStreamDestination(), media = new MediaRecorder(tap.stream);
     src.connect(tap);
     const r = (rec = { at, beat, bar, lag, bars, most, len: bars * bar, grid: line != null || !!bars, beatToo: withBeat(),
@@ -273,7 +276,7 @@
     }
     if (t < -0.5 || (r.len && t >= r.len / r.beat)) return; // a hair early is on the downbeat
     if (r.cut != null && t >= r.cut) return; // played after the page changed: not the take's
-    const n = { start: Math.max(0, t), midi, vel: typeof vel === "number" ? Math.min(1, Math.max(0, vel)) : 1, arp: kind === "arp", key: kind === "key" };
+    const n = { start: Math.max(0, t), midi, vel: typeof vel === "number" ? Math.min(1, Math.max(0, vel)) : 1, arp: kind === "arp", key: kind === "key", other: S.piano?.isOther?.(id) };
     r.notes.push(n); r.held.set(id, n);
   }
   // a control turned (the input listener below; piano.js: the XY pad, the
@@ -303,18 +306,22 @@
     from: Object.fromEntries(Object.keys(r.moves).filter((k) => typeof r.from0[k] === "number").map((k) => [k, r.from0[k]])) });
 
   // ---- ⟲ Capture: every note the keys sounded lately, Rec or not --------------------
+  // two hands (hands.js): each hand's notes apart — the edited one's are the take's loop, the other's one of its own (notes2)
+  const oneHand = (ns, other) => ns.filter((n) => !!n.other === !!other);
   const heard = [], sounding = new Map(); // {t, end, midi, vel, arp}, in loop time; id -> its note
   function hear(id, midi, vel, at, own) {
     const t = (at || S.getCtx().currentTime) - (own ? 0 : S.outLatency()); // the arp's own are due on the grid
     if (midi === undefined) { const n = sounding.get(id); if (n) { n.end = t; sounding.delete(id); } return; }
-    const n = { t, midi, vel: typeof vel === "number" ? Math.min(1, Math.max(0, vel)) : 1, arp: !!own };
+    const n = { t, midi, vel: typeof vel === "number" ? Math.min(1, Math.max(0, vel)) : 1, arp: !!own, other: S.piano?.isOther?.(id) };
     heard.push(n); sounding.set(id, n);
     while (heard.length > 3200 || t - heard[0].t > 250) { const gone = heard.shift(); for (const [k, x] of sounding) if (x === gone) sounding.delete(k); }
   }
   // the looper's (looper.js): the notes heard from t0 to t1 (heard time: the
   // looper's bar lines), each [start, length, midi, velocity] in beats from t0
-  S.keyCapture.notesIn = (t0, t1, beat) => heard.filter((n) => !n.arp && n.t >= t0 - 0.02 && n.t < t1 - 0.02).slice(-2400)
-    .map((n) => [r3(Math.max(0, n.t - t0) / beat), r3(Math.max(0.01, Math.min(n.end ?? t1, t1) - Math.max(n.t, t0)) / beat), n.midi, r3(n.vel)]);
+  // (`lag`: a live recording's, liverec.js — the arp's notes too, flagged, where they sounded: they are due that much later than heard)
+  S.keyCapture.notesIn = (t0, t1, beat, other, lag) => oneHand(heard, other).filter((n) => lag != null || !n.arp).map((n) => (n.arp ? { ...n, t: n.t - lag, end: n.end && n.end - lag } : n))
+    .filter((n) => n.t >= t0 - 0.02 && n.t < t1 - 0.02).slice(-2400)
+    .map((n) => [r3(Math.max(0, n.t - t0) / beat), r3(Math.max(0.01, Math.min(n.end ?? t1, t1) - Math.max(n.t, t0)) / beat), n.midi, r3(n.vel), ...(n.arp ? [1] : [])]);
   S.keyCapture.recent = (now) => heard.map((n) => [n.t, n.end ?? now]); // its "Keep what I just played"
   async function capture(arp) {
     const now = S.heardTime(), beat = 60 / bpm(), bar = (S.barBeats?.() || 4) * beat;
@@ -322,9 +329,10 @@
     if (!pool.length) return S.toast?.(arp ? "The keys arp has played nothing to print: hold a chord with arp on (Alt+A)." : "Nothing played on the keys to capture yet.");
     const floor = S.isPlaying() ? (t) => barAt(t - bar + 1e-4, 0) : null; // the loop's bar lines
     const w = captureWindow(pool.map((n) => [n.t, n.end ?? now]), bar, floor, wanted()), end = w.start + w.bars * bar;
-    const notes = pool.filter((n) => n.t >= w.start - bar / 32 && n.t < end - bar / 32).slice(-800) // limits.MAX_TAKE_NOTES
-      .map((n) => [r3(Math.max(0, n.t - w.start) / beat), r3(Math.max(0.01, Math.min(n.end ?? now, end) - Math.max(n.t, w.start)) / beat), n.midi, r3(n.vel)]);
-    const fields = { name: stamp(), bpm: String(r3(60 / beat)), bars: String(w.bars), notes: JSON.stringify(notes), arp: arp ? "1" : "" };
+    const played = pool.filter((n) => n.t >= w.start - bar / 32 && n.t < end - bar / 32);
+    const [notes, notes2] = [false, true].map((other) => oneHand(played, other).slice(-800) // limits.MAX_TAKE_NOTES
+      .map((n) => [r3(Math.max(0, n.t - w.start) / beat), r3(Math.max(0.01, Math.min(n.end ?? now, end) - Math.max(n.t, w.start)) / beat), n.midi, r3(n.vel)]));
+    const fields = { name: stamp(), bpm: String(r3(60 / beat)), bars: String(w.bars), notes: JSON.stringify(notes), notes2: JSON.stringify(notes2), arp: arp ? "1" : "" };
     const form = new FormData();
     for (const [k, v] of Object.entries({ ...fields, ...slotFields(into(), floor ? S.loopBar?.(w.start) : 0) })) form.append(k, v);
     await send("/take/keys/capture", form, (loop) => `${arp ? "Printed the keys arp" : "Captured"} “${loop}”: ${w.bars} bar${w.bars === 1 ? "" : "s"}, ${notes.length} note${notes.length === 1 ? "" : "s"} — in the Loops panel.`);
@@ -333,15 +341,15 @@
   // launch, its toast) — and, when the answer says nothing, a toast named after what it made
   const made = (h) => { const loop = h.get("X-Loop-Name"); return loop ? decodeURIComponent(loop) : h.get("X-Clip-Name") || ""; };
   const send = (path, form, said) => S.send(path, form, { refused: "The take was refused.", done: (h) => said(made(h), h) });
-  // "the keys I held": the keys arp played, in a mode the grid arp has (not its chord stabs), and a key was held
-  const heldKeys = (r) => r.keys && r.notes.some((n) => n.key) && S.arp?.get().mode !== "chord";
+  // "the keys I held": the keys arp played, in a mode the grid arp has (not its chord stabs, not its strum), and a key was held
+  const heldKeys = (r) => r.keys && r.notes.some((n) => n.key) && !["chord", "strum"].includes(S.arp?.get().mode);
   function arpOf() { // the keys arp as the take's loop plays it (arppattern.from_keys)
     const a = S.arp.get(), c = S.arpPattern?.current?.();
     return JSON.stringify({ mode: a.mode, rate: a.rate, oct: a.oct, gate: a.gate, swing: a.swing, ...(a.mode === "pattern" && c ? { pattern: c.pat, grid: c.grid } : {}) });
   }
-  function notesOf(r) {
+  function notesOf(r, other) {
     const beats = r.len / r.beat, held = heldKeys(r);
-    return r.notes.filter((n) => n.start < beats && (held ? !n.arp : !n.key)).slice(0, 800) // limits.MAX_TAKE_NOTES
+    return oneHand(r.notes, other).filter((n) => n.start < beats && (held ? !n.arp : !n.key)).slice(0, 800) // limits.MAX_TAKE_NOTES
       .map((n) => [r3(n.start), r3(Math.max(0.01, Math.min(n.end ?? beats, beats) - n.start)), n.midi, r3(n.vel), ...(r.free && n.arp ? [1] : [])]); // (free: the arp's flagged)
   }
 
@@ -373,13 +381,13 @@
     }
     return best >= 0 && ratio > 8 ? at - best / sr : guess;
   }
-  // and the keys reach the tap late by the key bus limiter's look-ahead
-  // (keys.js: a DynamicsCompressorNode delays by 6 ms — Blink, WebKit and
-  // Gecko share the code; measured 264 samples). Every source a take hears
+  // and the keys reach the tap late by two look-aheads: the key bus
+  // limiter's (keys.js) and the Room's (space.js) — a DynamicsCompressorNode
+  // delays by 6 ms; Blink, WebKit and Gecko share the code (264 samples). Every source a take hears
   // has the keys after it (the talkbox's input and the master are fed from
   // the tap), so the cut starts that much later and the keys sit on their
   // stamps; a +beat take's beat is that much early.
-  const LOOKAHEAD = 0.006;
+  const LOOKAHEAD = 0.012;
 
   async function finish(r, cancel) {
     if (rec !== r) return;
@@ -407,8 +415,8 @@
   }
 
   async function post(r, cut) {
-    const form = new FormData(), asked = stamp(), bars = r3(r.len / r.bar), notes = notesOf(r);
-    const fields = { name: asked, bpm: String(r3(60 / r.beat)), bars: String(bars), notes: JSON.stringify(notes), beat: r.beatToo ? "1" : "",
+    const form = new FormData(), asked = stamp(), bars = r3(r.len / r.bar), hands = r.free ? [r.notes.some((n) => !n.other) ? notesOf(r) : notesOf(r, true)] : [notesOf(r), notesOf(r, true)], notes = hands.flat();
+    const fields = { name: asked, bpm: String(r3(60 / r.beat)), bars: String(bars), notes: JSON.stringify(hands[0]), notes2: JSON.stringify(hands[1] || []), beat: r.beatToo ? "1" : "",
       ...(Object.keys(r.moves).length && !r.free ? { moves: movesOf(r) } : {}), ...(heldKeys(r) ? { arp: arpOf() } : {}) };
     // (a page change ended it: the slot is the Loops page's, so it lands free)
     for (const [k, v] of Object.entries({ ...fields, ...(r.left ? {} : slotFields(r.to, r.from)) })) form.append(k, v);

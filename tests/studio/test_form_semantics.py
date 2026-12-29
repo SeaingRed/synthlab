@@ -173,6 +173,7 @@ _GRID_FIELDS = (
     "arp_mode",
     "arp_octaves",
     "strum",
+    "guitar",
     "arp_pattern",
 )
 # (the bar and a section's tempo ramp, meter.py: shared by both grids)
@@ -230,6 +231,7 @@ def _fill_non_synth_arrangement(s):
         arp_mode="up",
         arp_octaves=2,
         strum=15.0,
+        guitar={"pattern": "rock"},
     )
     return s.arrangement
 

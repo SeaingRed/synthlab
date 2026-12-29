@@ -70,8 +70,10 @@
 // 306 -> 312: stopped, the ledger's "bar n / N · Section" is the marker's
 // (not bar 1 while the marker and the cue say bar 41); fit fills the
 // lanes exactly, not to the step under it (a fifth of a wide window empty).
-// Budget: <= 328 code lines (312 -> 326: the time-true axis; 328: a stored
-// zoom set on arrival with nothing read).
+// A placed loop's right edge sets how many times it goes round
+// (POST /song/take/edit op=turns), by whole turns, inside its section.
+// Budget: <= 344 code lines (312 -> 326: the time-true axis; 328: a stored
+// zoom set on arrival with nothing read; 344: a placed loop's edge).
 
 (() => {
   "use strict";
@@ -353,6 +355,21 @@
         },
         post: () => (n ? ["/song/long", head ? { op: "set", id, trim: n } : { op: "set", id, bars: bars + n }] : null),
         clear() {},
+      };
+    },
+    // a placed loop's right edge: how many times it goes round
+    ".take-edge"(h) {
+      const chip = h.closest(".take-chip"), td = h.closest("td"), at = +chip.dataset.atBar, turn = +chip.dataset.turn, was = +chip.dataset.turns;
+      const most = Math.max(1, Math.floor((+$(`sec-${td.dataset.sectionId}`).dataset.bars - at) / turn)), len = chip.style.getPropertyValue("--len");
+      let to = was;
+      return {
+        move(n) {
+          to = clamp(Math.round((turn * was + n) / turn), 1, most);
+          chip.style.setProperty("--len", to * turn);
+          return `×${to}`;
+        },
+        post: () => (to === was ? null : ["/song/take/edit", { op: "turns", ...cellOf(td), clip: chip.dataset.clip, at_bar: at, turns: to }]),
+        clear: () => chip.style.setProperty("--len", len),
       };
     },
     // a chord tile's left edge: the beat its chord starts on (the one before gives way)

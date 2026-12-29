@@ -61,6 +61,7 @@ class Persistence:
     slot_a: Patch | None
     slot_b: Patch | None
     ab_live: str | None
+    hand_live: int
     slot_prev: Patch | None
     _history: list[dict]
     _history_at: float
@@ -78,6 +79,9 @@ class Persistence:
     edits: int
     board_epoch: int
     baselines: dict
+    evolve: dict | None
+    panel_locks: set[str]
+    grid_oct: int
     layers: list[dict]
     active_layer: int
     song: dict
@@ -196,6 +200,49 @@ class Persistence:
             raise ValueError(f"corrupt project: {err}") from err
         self.save()
 
+    # -- everything back to a new session's ------------------------------------
+    BEFORE_RESET = "before-reset.json"
+    # work, not a setting: what a reset of everything (and its undo) leaves
+    _RESET_KEEPS = ("song", "drum_bank")
+
+    def reset_everything(self) -> None:
+        """The session as a new one opens — the sound, both hands, the loop,
+        the beat, A/B, macros, racks — with the song and the bank of saved
+        beats kept. The one it replaces is written first (`BEFORE_RESET`):
+        `undo_reset_everything` puts it back."""
+        self.end_track_edit()
+        self.hand_home()
+        before = json.dumps(self._payload())
+        (self.data_dir / self.BEFORE_RESET).write_text(before, encoding="utf-8")
+        new = {k: None for k in ("slot_a", "slot_b", "slot_prev")}
+        new |= {"v": STATE_VERSION, "patch": _patch_to_json(Patch())}
+        self._replace_session(new | {"arrangement": schema.arr_dict(Arrangement())})
+        self.evolve, self.panel_locks, self.grid_oct = None, set(), 0
+
+    def undo_reset_everything(self) -> bool:
+        """The session `reset_everything` replaced, back — the song and the
+        bank as they are now. False when there is none to put back."""
+        path = self.data_dir / self.BEFORE_RESET
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.end_track_edit()
+            self.hand_home()
+            self._replace_session(self._migrate(data))
+        except OSError, ValueError, schema.Invalid:
+            return False
+        path.unlink(missing_ok=True)
+        return True
+
+    def _replace_session(self, data: dict) -> None:
+        kept = {k: getattr(self, k) for k in self._RESET_KEEPS}
+        base = self.baselines.get("song")
+        self._apply_or_restore({**data, **kept})
+        for k, v in kept.items():  # the very objects: the song's undo ring holds
+            setattr(self, k, v)
+        if base is not None:
+            self.baselines["song"] = base
+        self.save()
+
     def _apply(self, data: dict) -> None:
         """Adopt a persisted payload. The whole thing is conformed first
         (schema.PAYLOAD, a pure function) and only then assigned, so a
@@ -216,6 +263,7 @@ class Persistence:
         # loop's, so nothing set aside is restored over it
         self.song_edit_track, self._edit_saved = None, None
         self.loop_edit = {}  # saved loops on the old grid: not this one's
+        self._load_hand(clean.get("hand"))
         self.coach = None  # the coach's thread: its steps were the old ring's
         # a new session's patches: no undo step may reach the old one's
         self._history, self._history_at = [], -1e9
@@ -268,7 +316,14 @@ class Persistence:
         return {"v": payload["v"], **clean}
 
     def _live_payload(self) -> dict:
-        """The session's fields as they stand in memory."""
+        """The session's fields as they stand in memory — the loop's own
+        stack in them and the second hand's in "hand", whichever is live."""
+        if self.hand_live:
+            self._swap_hands()
+            try:
+                return self._live_payload()
+            finally:
+                self._swap_hands()
         # mid track-edit the working sound is the track's (persisted in the
         # song): the session file keeps the loop's own patch, slot_prev,
         # curves, layer FX and sound/fx baselines
@@ -298,6 +353,8 @@ class Persistence:
         if kit is not None:
             payload["fx_drums"] = kit["fx_drums"]
             payload["baselines"] = self._loop_baselines(kit)
+        if (hand := self._hand_payload()) is not None:
+            payload["hand"] = hand
         return payload
 
     # the debounced save's own retries: a write that fails on the timer

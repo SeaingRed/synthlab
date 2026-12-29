@@ -12,7 +12,7 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
 from ... import core
-from ...params import MOD_SLOTS, clamp, lerp
+from ...params import MOD_SLOTS, blend, clamp, crossfade, pad_weights
 from ...sequencer import midi
 from ...synth import Patch
 from .. import beatpick, chords, modmixes, schema
@@ -21,6 +21,7 @@ from ..arrange import FOLLOW_OCTAVES, arrangement_from_form
 from ..audition import CHOICES as PHRASE_CHOICES
 from ..breedboard import WILDNESS
 from ..curves import CURVABLE, curve_svg, toggle_point
+from ..events import ORIGIN_HEADER
 from ..forms import patch_from_form
 from ..limits import MAX_GRID_STEPS
 from ..paramui import PARAM_GROUPS, spec_of
@@ -78,7 +79,10 @@ def _merge_arrangement(svc: StudioService, form: dict) -> Arrangement:
       * grid shape/feel   — only when the form posts `bars`/`steps`
     """
     s: StudioState = svc.state
-    new = arrangement_from_form(form, meter=s.arrangement.meter)
+    # a post without the key keeps it (Synths' strip and the dock's tempo
+    # carry none): read before the cells, which are held to its rows
+    key = {"root": s.arrangement.root, "scale_name": s.arrangement.scale_name}
+    new = arrangement_from_form({**key, **form}, meter=s.arrangement.meter)
     # the drum machine's clock + mixer are never on the synth form —
     # "drums" (the step cells) is the one drum-lane field this route can
     # carry, so it's excluded here and handled on its own below
@@ -131,6 +135,8 @@ def _merge_arrangement(svc: StudioService, form: dict) -> Arrangement:
             keep[k] = getattr(s.arrangement, k)
     if "strum" not in form:  # a grid form drawn without the field
         keep["strum"] = s.arrangement.strum
+    if "guitar" not in form:  # likewise
+        keep["guitar"] = s.arrangement.guitar
     # the chance lane's fields are hidden inputs: they post whenever the
     # lane is drawn, so a form without one (another grid's) keeps it
     if any(k.startswith("nchance.") for k in form):
@@ -321,7 +327,9 @@ def fragment_arrangement(request: Request, form: StrForm, svc: Svc) -> Response:
         # redrawing it would drop the gesture (and a phrase pill's click
         # would never reach audio.js). A new key, length or a clamped bpm
         # reshapes it, so then it comes back.
-        svc.suppress("sound-bar", "transport")
+        # (the strip posts its phrase; the dock's tempo does not, and the
+        # strip's hidden tempo must follow it)
+        svc.suppress("transport", *(["sound-bar"] if "phrase" in form else []))
     return svc.do_render(request)
 
 
@@ -456,37 +464,174 @@ def _grid_row(m: int, rows: list[str]) -> tuple[str, bool]:
     return rows[best], dist(mids[best])[0] == 0
 
 
-@router.post("/fragment/morph")
-def fragment_morph(request: Request, form: StrForm, svc: Svc) -> Response:
-    """Blend the live patch toward slot A/B through the genome
-    (`params.lerp`). One morph per gesture — the slider posts on change,
-    from the current sound."""
-    s: StudioState = svc.state
-    target = s.slot_a if form.get("slot", _ab_other(s)) == "a" else s.slot_b
-    if target is None:
-        return svc.toast("That slot is empty — store a sound in it first.")
-    try:
-        t = min(1.0, max(0.0, float(form.get("t", 0))))
-    except ValueError:
-        return Response(status_code=422)
-    s.push_history()
-    before = s.patch
-    s.patch = lerp(before, target, t)
-    # the slider posts with hx-swap="none", so the panels would keep the
-    # pre-morph values — and the next edit would post them straight back.
-    # Every row the blend moved comes back OOB (like a macro move), and the
-    # A/B strip too, which springs the morph slider back to 0 for the next
-    # gesture.
+def _moved_rows(svc: StudioService, before: Patch) -> str:
+    """The parameter rows the live sound differs from `before` in, OOB: a
+    post that swaps nothing sends them, or the next edit would post the old
+    values straight back. The hand's own strip is not redrawn under it."""
+    s = svc.state
+    svc.suppress("sound-bar")
     moved = [
         spec.name
         for _, specs in PARAM_GROUPS
         for spec in specs
         if repr(getattr(before, spec.name)) != repr(getattr(s.patch, spec.name))
     ]
-    ab = svc.templates.get_template("fragments/ab_slots.html").render(
-        slot_a=s.slot_a, slot_b=s.slot_b, ab_live=s.ab_live, ab_oob=True
+    return param_rows_oob(svc, moved)
+
+
+@router.post("/fragment/ab/fade")
+def ab_fade(request: Request, form: StrForm, svc: Svc) -> Response:
+    """The A/B crossfader: the live sound becomes the one at `x` between the
+    slots (0 A, 1 B: that slot itself). Edits are never dropped by moving
+    it: made in a slot they are saved into it first (as pressing the other
+    one does); made between the two, the fade runs on from the edited sound
+    toward the end it heads for. `hold`: the hand is still on it (posted as
+    it crosses the middle, where shapes and filter types change over), so
+    nothing it holds is redrawn."""
+    s: StudioState = svc.state
+    if s.slot_a is None or s.slot_b is None:
+        return svc.toast("Store a sound in A and in B to fade between them.")
+    try:
+        x = float(form.get("x", ""))
+    except ValueError:
+        return Response(status_code=422)
+    if not math.isfinite(x):
+        return Response(status_code=422)
+    x = min(1.0, max(0.0, x))
+    before, was = s.patch, s.patch_snapshot()
+    if s.ab_live in ("a", "b"):
+        setattr(s, f"slot_{s.ab_live}", before)
+    at = s.ab_x if s.ab_live == "mix" and before != s.ab_mix else None
+    if at is None or not 0 < at < 1 or x in (0.0, 1.0):
+        s.patch = crossfade(s.slot_a, s.slot_b, x)
+    elif x >= at:
+        s.patch = crossfade(before, s.slot_b, (x - at) / (1 - at))
+    else:
+        s.patch = crossfade(s.slot_a, before, x / at)
+    held = form.get("hold") == "1"
+    s.push_undo_step(was, key="ab-fade", joins=s.ab_held)
+    s.ab_held = held
+    # (an edited sound between the two stays "edited": the next move runs on
+    # from here, and `ab_mix` is what this move left)
+    s.ab_live = "a" if x == 0 else "b" if x == 1 else "mix"
+    s.ab_x, s.ab_mix = x, s.patch if at is None else None
+    s.save()
+    html = _moved_rows(svc, before)
+    if not held:
+        html += svc.templates.get_template("fragments/ab_slots.html").render(
+            **svc.ab_context(), ab_oob=True
+        )
+    return svc.do_render(request, html)
+
+
+# -- the Evolve pad (evolve_pad.html, evolvepad.js): the sound at the centre,
+# another in each corner; the puck's place between them is the live sound
+
+
+def _pad(s: StudioState, fresh: bool = False) -> dict:
+    """The pad, its centre the live sound: a sound edited, loaded or undone
+    since the puck last moved is the new centre (the corners stay). New
+    corners the first time, for another sound (by name), or `fresh`."""
+    pad = s.evolve
+    if pad is None or fresh or pad["base"].name != s.patch.name:
+        kinds = pad["kinds"] if pad else ["mutant"] * 4
+        pad = s.evolve = {"kinds": kinds, "corners": [None] * 4, "mix": None}
+    if pad["mix"] != s.patch or fresh:
+        pad |= {"base": s.patch, "mix": s.patch, "x": 0.0, "y": 0.0}
+    for i in range(4):
+        if pad["corners"][i] is None or fresh:
+            pad["corners"][i] = _corner(s, pad["base"], pad["kinds"][i])
+    return pad
+
+
+def _corner(s: StudioState, base: Patch, kind: str) -> Patch:
+    """A corner's sound: a mutation of the centre, a slot's, or the other
+    hand's edited layer; one that isn't there is a mutation."""
+    from_slot = {"a": s.slot_a, "b": s.slot_b, "hand": s.other_hand_patch()}.get(kind)
+    return from_slot or _mutant(base, _unlocked(s), s.breed_wildness)
+
+
+def _pad_html(svc: StudioService) -> str:
+    return svc.templates.get_template("fragments/evolve_pad.html").render(
+        **svc.evolve_context()
     )
-    return svc.do_render(request, param_rows_oob(svc, moved) + ab)
+
+
+@router.post("/fragment/evolve/{action}")
+def evolve(request: Request, action: str, form: StrForm, svc: Svc) -> Response:
+    """The pad: `open` draws it, `new` mutates four new corners from where
+    the sound is now (kept corners — a slot, the other hand — stay), `corner`
+    (`i`, `kind`) puts a sound in one, `move` (`x`, `y`) sets the live sound
+    to the blend there — one undo step a drag (`more`: not its first post)."""
+    s: StudioState = svc.state
+    if action in ("open", "new"):
+        if form.get("wildness") in WILDNESS:
+            s.breed_wildness = form["wildness"]
+            s.save_soon()
+        _pad(s, fresh=action == "new")
+        return HTMLResponse(_pad_html(svc))
+    if action == "corner":
+        try:
+            i = int(form.get("i", ""))
+        except ValueError:
+            return Response(status_code=422)
+        kind = form.get("kind", "")
+        if not 0 <= i < 4 or kind not in ("mutant", "a", "b", "hand"):
+            return Response(status_code=422)
+        pad = _pad(s)
+        # (the puck goes back to the centre: the blend it stood at had the
+        # old corner in it, and the sound stays as it is)
+        pad |= {"base": s.patch, "mix": s.patch, "x": 0.0, "y": 0.0}
+        pad["kinds"] = [*pad["kinds"][:i], kind, *pad["kinds"][i + 1 :]]
+        pad["corners"][i] = _corner(s, s.patch, kind)
+        return HTMLResponse(_pad_html(svc))
+    if action != "move":
+        return Response(status_code=404)
+    try:
+        x, y = float(form.get("x", "")), float(form.get("y", ""))
+    except ValueError:
+        return Response(status_code=422)
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return Response(status_code=422)
+    x, y = min(1.0, max(-1.0, x)), min(1.0, max(-1.0, y))
+    pad = _pad(s)
+    before, was = s.patch, s.patch_snapshot()
+    new = blend([pad["base"], *pad["corners"]], pad_weights(x, y))
+    s.patch = replace(new, name=pad["base"].name)
+    pad |= {"x": x, "y": y, "mix": s.patch}
+    if s.patch != before:
+        s.push_undo_step(was, key="evolve", joins="more" in form)
+        s.save()
+    return svc.do_render(request, _moved_rows(svc, before))
+
+
+@router.post("/fragment/hands")
+def hands(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Two hands (state/hands.py): `to` 0 or 1 edits that hand's sound (1
+    the first time: the second hand, a copy of this one), "off" puts one
+    sound back under the whole keyboard."""
+    s: StudioState = svc.state
+    to = form.get("to", "")
+    if to not in ("0", "1", "off"):
+        return Response(status_code=422)
+    first = to == "1" and not s.has_second_hand()
+    if to == "off":
+        s.end_track_edit()
+        s.hands_off()
+    else:
+        s.edit_hand(int(to))
+        s.hand_page = request.headers.get(ORIGIN_HEADER)
+    if svc.view_of(request) == "perform":
+        s.show_notes()  # the roll's window on that hand's notes
+    s.save()
+    resp = svc.full_page_with_preview(request)
+    if first and resp.status_code == 200:
+        from .pattern import with_toast  # (pattern.py imports this module)
+
+        return with_toast(
+            resp, "Two hands: this one starts as a copy. Pick any sound for it."
+        )
+    return resp
 
 
 @router.post("/fragment/panel/reset")
@@ -534,12 +679,8 @@ def panel_lock(request: Request, form: StrForm, svc: Svc) -> Response:
     return svc.full_page_with_preview(request)
 
 
-@router.post("/fragment/chaos")
-def fragment_chaos(request: Request, form: StrForm, svc: Svc) -> Response:
-    """Chaos Dice: mutate all unlocked Synths panels in one undo step."""
-    from ...explore.breed import mutate
-
-    s: StudioState = svc.state
+def _unlocked(s: StudioState) -> set[str]:
+    """The fields a mutation may move: every panel's that is not locked."""
     unlocked: set[str] = set()
     for name, specs in PARAM_GROUPS:
         if name not in s.panel_locks:
@@ -555,21 +696,37 @@ def fragment_chaos(request: Request, form: StrForm, svc: Svc) -> Response:
                     f"{slot}_curve",
                 }
             )
-    if not unlocked:
-        return svc.toast("Every panel is locked — unlock at least one to mutate.")
-    wildness = form.get("wildness", s.breed_wildness)
+    return unlocked
+
+
+def _mutant(patch: Patch, unlocked: set[str], wildness: str) -> Patch:
+    """`patch` mutated in its `unlocked` fields (itself: nothing moved)."""
+    from ...explore.breed import mutate
+
     amount = WILDNESS.get(wildness, WILDNESS["normal"])
     for _ in range(5):
-        mutated, _ = mutate(s.patch, amount)
+        mutated, _ = mutate(patch, amount)
         changes = {
             n: getattr(mutated, n)
             for n in unlocked
-            if getattr(mutated, n) != getattr(s.patch, n)
+            if getattr(mutated, n) != getattr(patch, n)
         }
         if changes:
-            s.push_history()
-            s.patch = replace(s.patch, **changes)
-            break
+            return replace(patch, **changes)
+    return patch
+
+
+@router.post("/fragment/chaos")
+def fragment_chaos(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Chaos Dice: mutate all unlocked Synths panels in one undo step."""
+    s: StudioState = svc.state
+    unlocked = _unlocked(s)
+    if not unlocked:
+        return svc.toast("Every panel is locked — unlock at least one to mutate.")
+    new = _mutant(s.patch, unlocked, form.get("wildness", s.breed_wildness))
+    if new is not s.patch:
+        s.push_history()
+        s.patch = new
     s.save()
     return svc.full_page_with_preview(request)
 
@@ -595,7 +752,7 @@ def ab_load(request: Request, form: StrForm, svc: Svc) -> Response:
         s.slot_a = found.patch
     else:
         s.slot_b = found.patch
-    if s.ab_live == slot:
+    if s.ab_live in (slot, "mix"):
         s.ab_live = None
     s.save()
     return svc.full_page_with_preview(request)
@@ -759,6 +916,8 @@ def _ab_other(s: StudioState) -> str:
         return "b"
     if s.ab_live == "b":
         return "a"
+    if s.ab_live == "mix":  # the farther end
+        return "a" if s.ab_x >= 0.5 else "b"
     return "a" if s.slot_a is not None or s.slot_b is None else "b"
 
 
@@ -787,7 +946,7 @@ def ab(request: Request, action: str, svc: Svc) -> Response:
             # and the live slot keeps what it held — "A, tweak, B" leaves
             # two versions, not two copies of the tweak
             setattr(s, action, s.patch)
-        elif s.ab_live is not None:
+        elif s.ab_live in ("a", "b"):
             setattr(s, f"slot_{s.ab_live}", s.patch)  # the edits stay in their slot
         if target is not None and s.ab_live != name:
             # switching is a load: undoable, "before last load" holds it

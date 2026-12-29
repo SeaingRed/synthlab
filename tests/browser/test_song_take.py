@@ -99,6 +99,7 @@ def test_a_pool_pattern_plays_through_a_lane_and_keeps_playing_across_lanes(
     page = _song_with_a_section(studio, server)
     assert "btn-play" in page.locator("#song-play").get_attribute("class")
     before = set(server.state.song["patterns"])
+    page.click('[data-shelf-tab="patterns"]')
     page.click('.pool-add[hx-vals*="notes"]')
     _wait(
         page, lambda: len(server.state.song["patterns"]) > len(before), "a new pattern"

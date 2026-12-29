@@ -54,10 +54,17 @@ read exactly as the song's own; a captured part plays them by reference
 scene on one clock, so a scene's section keeps it), and they never join
 the song themselves.
 
+**Audio lanes** are launched too: a pad of an audio track is its takes in
+the section, looped over the section's bars. A captured part places them
+again from the bar the loop stood at: a loop's audio keeps the turns that
+start in the part (`sm.cut_take`; turns that follow each other are one
+take), and a take that would have to start in its middle stays behind,
+which the toast says.
+
 **What a capture never is**: the launcher's cuts. A switch cuts the old
 loop's tail at the bar; a section boundary lets it ring. A jam ignores
 the mix's mute and solo (the cell render does); the captured sections
-obey them. Takes and whole stems are not launched and not captured.
+obey them. Whole stems are not launched and not captured.
 """
 
 from __future__ import annotations
@@ -74,12 +81,14 @@ NAME = "Jam"
 
 
 def _ids(song: dict, scenes: dict | None = None) -> tuple[set, dict]:
-    tracks = {t["id"] for t in song["tracks"] if t["kind"] in sm.CELL_KIND}
+    tracks = {t["id"] for t in song["tracks"]}
     sections = {s["id"]: s for s in song["sections"]} | dict(scenes or {})
     return tracks, sections
 
 
 def _filled(song: dict, sec: dict, tid: str) -> bool:
+    if sm.has_takes(sec, tid):
+        return True
     pid = sec["cells"].get(tid)
     return pid is not None and pid in song["patterns"]
 
@@ -218,13 +227,40 @@ class _Writer:
         if length > self.cap:
             self.part(a, a + self.cap, now)
             return self.part(a + self.cap, b, now)
-        wants = {t: self._want(t, s, phases[t], length) for t, (s, _b) in now.items()}
-        for pid, _phase, want in wants.values():
+        wants = [
+            self._want(t, s, phases[t], length)
+            for t, (s, _b) in now.items()
+            if not sm.has_takes(self.sections[s], t)
+        ]
+        for pid, _phase, want in wants:
             p = song["patterns"][pid]
             if want not in sm.bar_choices(so._per_bar(p)):  # 5-7 bars of 8
                 self.part(a, a + 4, now)
                 return self.part(a + 4, b, now)
         self._add(None, length, 1, now, phases)
+
+    def _takes(self, src: dict, tid: str, phase: int, bars: int) -> list[dict]:
+        """An audio track's takes in a part `bars` long that starts `phase`
+        bars into the loop of section `src`."""
+        cycle = sm.cycle_bars(self.song, src)
+        out: list[dict] = []
+        for start in range(-phase, bars, cycle):  # each pass of the loop
+            lo, hi = max(0, -start), min(cycle, bars - start)
+            for a in src["audio"]:
+                if a["track_id"] != tid:
+                    continue
+                got = sm.cut_take(a, lo, hi - lo)
+                if got is None:
+                    self.loose |= a["at_bar"] < lo
+                    continue
+                got["at_bar"] += max(0, start)
+                last = next((x for x in reversed(out) if x["clip"] == a["clip"]), None)
+                run = last and last.get("turn", 0) * last.get("turns", 0)
+                if run and last["at_bar"] + run == got["at_bar"]:
+                    last["turns"] += got["turns"]  # the loop went on
+                else:
+                    out.append(got)
+        return out
 
     def _add(self, name, bars: int, reps: int, now: dict, phases: dict | None) -> None:
         song = self.song
@@ -243,9 +279,17 @@ class _Writer:
         cells: dict = {
             t["id"]: None for t in song["tracks"] if t["kind"] in sm.CELL_KIND
         }
-        auto, spans = {}, {}
+        auto, spans, audio = {}, {}, []
         for tid, (src_id, _b) in now.items():
             src = self.sections[src_id]
+            if sm.has_takes(src, tid):
+                audio += self._takes(src, tid, phases[tid], bars)
+                if lanes := sm.cell_lanes(src, tid):
+                    if phases[tid] == 0 and int(src["bars"]) == bars:
+                        auto[tid] = [dict(x, points=list(x["points"])) for x in lanes]
+                    else:
+                        self.loose = True
+                continue
             whole = phases[tid] == 0 and int(src["bars"]) == bars
             if whole:  # a pass of the source: its block and its lanes with it
                 cells[tid] = src["cells"][tid]
@@ -257,7 +301,13 @@ class _Writer:
             cells[tid] = self._piece(*self._want(tid, src_id, phases[tid], bars))
             if sm.cell_lanes(src, tid) or tid in (src.get("spans") or {}):
                 self.loose = True
+        if len(audio) > limits.MAX_LANE_CLIPS:
+            raise SongError(
+                f"A section holds at most {limits.MAX_LANE_CLIPS} takes: "
+                "launch fewer audio pads at once."
+            )
         sec["cells"] = cells
+        sec["audio"] = audio
         if auto:
             sec["auto"] = auto
         if spans:

@@ -169,7 +169,7 @@
   const now = () => S.getCtx?.()?.currentTime ?? 0;
   const bars = () => played + (since == null ? 0 : Math.max(0, (now() - since) * (S.tempo() || 120) / 60 / S.barBeats()));
   function sceneOf(btn) {
-    const row = btn.closest(".sl-row"), slots = [...row.querySelectorAll(".sl-cell")].map((c) => c.dataset.loop || null);
+    const row = btn.closest(".sl-row"), slots = JSON.parse(row.dataset.scene); // both hands' (the server's `scene_slots`)
     return { slots, name: btn.querySelector("small")?.textContent.trim() || `Scene ${+row.dataset.row + 1}` };
   }
   function paintCap() {

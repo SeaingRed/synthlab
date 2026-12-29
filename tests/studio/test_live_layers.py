@@ -187,6 +187,7 @@ def test_rows_by_sound_puts_every_layer_under_the_keys(client):
     assert j["slot"] == 1 and j["heard"]
     octaves = {lay["slot"]: lay["octave"] for lay in j["layers"]}
     assert octaves[2] == -1 and all(o == 0 for n, o in octaves.items() if n != 2)
+    assert set(j["sounds"]) == with_sound  # (an empty one's row plays the edited)
     # mute still silences; solo is not read (a row names its layer outright)
     _setup(s, follow1=-1, follow2=None, mute=(1,), solo=(0,), focus=False, active=0)
     lanes = fxlive.key_lanes(s, "editor" + fxlive.ROWS)

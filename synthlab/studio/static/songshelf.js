@@ -1,0 +1,90 @@
+// synthlab/studio/static/songshelf.js
+// The Song page's loop shelf (fragments/song_shelf.html, songshelf.py;
+// song.md, "The loop shelf"): the tabs over the left column (Loops |
+// Patterns), the search and the filters, and the ways in without a drag.
+// - The tab and the filter are per browser (localStorage); the search is
+//   not. Both are a data-* on .song-side and one style rule (`#shelf-filter`,
+//   as the Loops panel's), so a redraw of the list comes back filtered.
+// - ＋, a double-click or Enter on a row lays the loop over the selected
+//   section from the ruler's marker when it stands in that section
+//   (POST /loop/song layer=1); with no section yet it makes the first, which
+//   sets the song's tempo and key. In the jam it goes to the scene that
+//   plays, as a new pad (jam.js launches it: `loop-placed`).
+// - `loop-placed` with the jam off: the blocks just laid down light once and
+//   are scrolled to.
+// Budget: <= 80 code lines.
+(() => {
+  "use strict";
+  const S = (window.synthlab ??= {});
+  if (typeof document === "undefined") return;
+  const KEY = "synthlab.shelf", $ = (id) => document.getElementById(id), side = () => document.querySelector(".song-side");
+  let prefs = {}, q = "";
+  try { prefs = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { prefs = {}; }
+  const keep = (k, v) => { prefs[k] = v; try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* this page still shows it */ } };
+  const quote = (s) => `"${s.replace(/["\\]/g, "\\$&")}"`;
+
+  function filter() {
+    const need = q.toLowerCase().split(/\s+/).filter(Boolean).map((w) => `[data-find*=${quote(w)}]`);
+    if (prefs.is === "star") need.push("[data-star]");
+    else if (prefs.is) need.push(`[data-is=${quote(prefs.is)}]`);
+    const style = $("shelf-filter") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "shelf-filter" }));
+    style.textContent = need.length ? need.map((n) => `.shelf-row:not(${n})`).join(",") + " { display: none; }" : "";
+    const rows = [...document.querySelectorAll(".shelf-row")], shown = rows.filter((r) => need.every((n) => r.matches(n))).length;
+    if ($("shelf-n")) $("shelf-n").textContent = shown === rows.length ? String(rows.length) : `${shown} / ${rows.length}`;
+    side()?.toggleAttribute("data-none", rows.length > 0 && !shown);
+  }
+  function paint() {
+    const el = side();
+    if (!el) return;
+    el.dataset.tab = prefs.tab || "loops";
+    for (const b of el.querySelectorAll("[data-shelf-tab]")) b.setAttribute("aria-selected", String(b.dataset.shelfTab === el.dataset.tab));
+    for (const b of el.querySelectorAll("[data-shelf-is]")) b.setAttribute("aria-pressed", String(b.dataset.shelfIs === (prefs.is || "")));
+    filter();
+  }
+  // where a loop goes without a drag: the scene that plays, else the selected section (from the marker in it)
+  function where() {
+    const jam = S.jam?.on() && S.jam.sounding()[0]?.sid, sel = S.songClock?.().sel, heads = [...document.querySelectorAll(".arr-section")];
+    const head = heads.find((h) => h.dataset.sectionId === (jam || sel)) || heads[0];
+    if (!head) return null;
+    const bar = jam || S.jam?.on() || head.dataset.sectionId !== sel ? 0 : (S.songFrom?.() || 0) % Number(head.dataset.bars);
+    return { section_id: head.dataset.sectionId, at_bar: bar, layer: 1 };
+  }
+  function add(row, how = "layer") {
+    const ref = JSON.parse(row.dataset.dragLoop), to = how === "section" ? null : where();
+    S.post("/loop/song", { ...ref, as: how === "audio" ? "audio" : "auto", ...(to || (how === "section" ? { at_section: document.querySelectorAll(".arr-section").length } : {})) });
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target, tab = t.closest?.("[data-shelf-tab]"), is = t.closest?.("[data-shelf-is]"), plus = t.closest?.("[data-shelf-add]");
+    if (tab) { keep("tab", tab.dataset.shelfTab); paint(); }
+    if (is) { keep("is", is.dataset.shelfIs); paint(); }
+    if (plus) add(plus.closest(".shelf-row"), plus.dataset.shelfAdd);
+  });
+  document.addEventListener("dblclick", (e) => {
+    const row = !e.target.closest?.("button") && e.target.closest?.(".shelf-row");
+    if (row) add(row);
+  });
+  document.addEventListener("input", (e) => { if (e.target.id === "shelf-q") { q = e.target.value; filter(); } });
+  window.addEventListener("keydown", (e) => {
+    if (!e.target.matches?.(".shelf-row") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = { ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling" }[e.key];
+    let to = step && e.target[step];
+    while (to && !to.offsetHeight) to = to[step]; // over the rows the filter hides
+    if (e.key === "Enter") add(e.target);
+    else if (step) to?.focus();
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener("loop-placed", (e) => {
+    const { section, tracks } = e.detail || {};
+    if (!section || S.jam?.on()) return;
+    setTimeout(() => { // the answer's regions are in by then
+      $(`sec-${section}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const cells = tracks ? tracks.map((t) => $(`cell-${section}-${t}`)) : [...document.querySelectorAll(`.arr-cell[id^="cell-${CSS.escape(section)}-"]`)];
+      for (const c of cells) c?.classList.add("placed");
+    }, 60);
+  });
+  document.addEventListener("htmx:after:settle", paint);
+  document.addEventListener("DOMContentLoaded", paint);
+})();

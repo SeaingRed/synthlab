@@ -42,10 +42,23 @@
                value="{{ arrangement.bpm | round | int if arrangement is defined else 120 }}" aria-label="tempo in bpm">
       </label>
     </div>
+    {% if arrangement is defined %}{% with oob = false %}{% include "fragments/kbd_key.html" %}{% endwith %}{% endif %}
     <button type="button" id="hear-edits" class="btn btn-s" aria-pressed="true" data-cmd="Hear edits: an edit sounds when nothing plays, on / off"
             title="Hear edits: while nothing plays, a step you place, a knob you let go or a sound you load plays once; unlit, edits are silent"><i class="led" aria-hidden="true"></i>hear edits</button>
     {#- what the keys play, while folded (keysbar.js): the toolbar says it when open -#}
     <output class="kbd-sum" id="kbd-sum" title="What the keys play: the chord or note sounding (else Play's choice) · the typing layout · the octave"></output>
+    {#- the scope and the spectrum, in the head's free end: on every page, the
+        dock folded or open, and no row of their own. Each draws the variation
+        chosen on the Visuals page (visuals.js; .viz-name is its name, ticked in
+        when it changes); beside the Loops strip, 2× stands over both rows -#}
+    <div class="vizbar">
+      <div class="viz-cell" data-label="scope" aria-hidden="true"><canvas id="scope" class="module-well"></canvas><span class="viz-name" data-viz-slot="scope"></span></div>
+      <div class="viz-cell" data-label="spectrum" aria-hidden="true"><canvas id="spectrum" class="module-well"></canvas><span class="viz-name" data-viz-slot="spectrum"></span></div>
+      {#- 2×: per browser (colours.js sets it before the first paint) -#}
+      <button type="button" id="viz-size" class="btn btn-ghost btn-s viz-size" aria-pressed="false"
+              title="the scope and spectrum at double height (this browser)"
+              data-cmd="Visualisers: double height on / off" data-cmd-group="View">2×</button>
+    </div>
   </div>
   {#- the Loops strip: this session's loops ⏺ Rec made (region key-takes).
       At the dock's head, above the keys: the dock is stuck to the

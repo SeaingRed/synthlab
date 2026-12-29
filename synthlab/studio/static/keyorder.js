@@ -6,7 +6,8 @@
 //   each other (the same surface, ranked bottom-up: Z, A, Q, 1) turn back
 //   every other row, so the run goes Z → /, then ' → A, then Q → ], each
 //   row starting above where the one below it ended. chords.js asks
-//   `snake()` where it turns a key into its place in the run (`at`).
+//   `snake()` where it turns a key into its place in the run (`at`). Or
+//   "level": no row carries on, each starts on the same note (`level()`).
 // - **the halves** (`#kbd-halves`, synthlab.halves): the left hand's keys
 //   (Q–T, A–G, Z–B) and the right hand's (the rest of each letter row) each
 //   play a choice of their own — "rows" (what the panel's rows say), "drums",
@@ -21,6 +22,8 @@
 //   hat ohat clap / kick snare rim tom tom2 (tom3) / tom4 tom5 ride crash
 //   crash2 (splash china) — an electronic kit's further rows play its
 //   stand-ins.
+//   With two hands (hands.js) the keyboard is always in halves, and a half's
+//   sound swaps with the rest of it.
 // Either one on, the classic two-row piano (Q + A both "piano", piano.js's)
 // gives way: its piano rows are one chromatic run like any surface.
 // The hits are fetched once a half is on the drums and again after an edit that
@@ -34,23 +37,27 @@
 // chords.js (base.html) so its rows never hear a drum key.
 // 75 -> 106: each half its own choice and octave, and the swap (it was the
 // right half alone, synth or drums).
-// Budget: <= 106 code lines.
+// 106 -> 109: which sound a half plays.
+// 109 -> 110: the order "level".
+// Budget: <= 110 code lines.
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
   const ORDER = "synthlab.rowOrder", HALVES = "synthlab.halves";
-  let snake = localStorage.getItem(ORDER) === "snake";
+  let order = localStorage.getItem(ORDER) || "straight";
+  const snake = () => order === "snake";
   // (synthlab.rowSplit "drums": the older choice, the right half on the drums)
-  const whole = () => ({ plays: "rows", oct: 0 });
-  const halves = { left: whole(), right: { ...whole(), plays: localStorage.getItem("synthlab.rowSplit") === "drums" ? "drums" : "rows" } };
+  // (sound: which of the two hands' it plays, hands.js: 0 the loop's, 1 the second)
+  const whole = (sound) => ({ plays: "rows", oct: 0, sound });
+  const halves = { left: whole(0), right: { ...whole(1), plays: localStorage.getItem("synthlab.rowSplit") === "drums" ? "drums" : "rows" } };
   try {
     const kept = JSON.parse(localStorage.getItem(HALVES) || "{}");
     for (const h of ["left", "right"]) Object.assign(halves[h], kept[h]);
   } catch { /* not ours: the whole keyboard */ }
   const rowsLayout = () => (S.letters?.get?.() ?? "rows") === "rows";
   const own = (h) => halves[h].plays !== "rows";
-  const split = () => rowsLayout() && ["left", "right"].some((h) => own(h) || halves[h].oct !== 0);
+  const split = () => rowsLayout() && (!!S.hands?.on() || ["left", "right"].some((h) => own(h) || halves[h].oct !== 0));
   const WIDE = 5; // a half's grid: the left hand's keys, Q–T, A–G, Z–B
   const DRUMS = {
     KeyZ: "kick", KeyX: "snare", KeyC: "hat", KeyV: "ohat", KeyB: "clap",
@@ -60,14 +67,15 @@
     KeyH: "kick", KeyJ: "snare", KeyK: "rim", KeyL: "tom", Semicolon: "tom2", Quote: "tom3",
     KeyY: "tom4", KeyU: "tom5", KeyI: "ride", KeyO: "crash", KeyP: "crash2", BracketLeft: "splash", BracketRight: "china",
   };
-  const halfOf = (code) => (/^Key[QWERTASDFGZXCVB]$/.test(code) ? "left" : "right");
+  const halfOf = (code) => (/^(Key[QWERTASDFGZXCVB]|Digit[1-5])$/.test(code) ? "left" : "right");
   const drums = () => split() && (halves.left.plays === "drums" || halves.right.plays === "drums");
   // chords.js's strips: "home" (a row whole), "home:left" / "home:right" (its halves)
   const cut = (s) => s.split(":")[1];
   S.keyOrder = {
-    snake: () => snake && rowsLayout(),
+    snake: () => snake() && rowsLayout(),
+    level: () => order === "level" && rowsLayout(),
     split,
-    on: () => (snake && rowsLayout()) || split(),
+    on: () => (snake() && rowsLayout()) || split(),
     own: (s) => !!cut(s) && own(cut(s)),
     plays: (s) => (cut(s) && own(cut(s)) ? halves[cut(s)].plays : S.rowPlays(s.split(":")[0])),
     octave: (s) => (rowsLayout() ? halves[cut(s) || (own("left") ? "right" : "left")].oct : 0), // (a whole row: the rows' half's)
@@ -76,6 +84,7 @@
       const from = cut(s) === "right" ? WIDE : 0, to = cut(s) === "left" ? WIDE : undefined;
       return { codes: row.codes.slice(from, to), caps: row.caps.slice(from, to), wide: cut(s) ? WIDE : row.codes.length };
     },
+    halfOf, sound: (h) => halves[h].sound, swap, // hands.js
     halves: () => (split() ? [halves.left.plays, halves.right.plays] : null), // keysbar.js's strip
   };
 
@@ -99,7 +108,7 @@
     if (c.state !== "running") c.resume();
     const src = c.createBufferSource(), g = c.createGain();
     src.buffer = b; g.gain.value = 0.85;
-    src.connect(g).connect(S.getMaster());
+    src.connect(g).connect(S.getPlayed()); // (a take hears it)
     src.start();
     document.dispatchEvent(new CustomEvent("drum-hit", { detail: { voice } })); // its pad lights (strike.js)
     S.flight?.mark?.(`drum ${voice}`);
@@ -120,7 +129,7 @@
 
   // ---- the panel's choices -------------------------------------------------
   function sync() {
-    document.querySelectorAll("#kbd-order [data-roworder]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.roworder === "snake") === snake)));
+    document.querySelectorAll("#kbd-order [data-roworder]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.roworder === order)));
     document.querySelectorAll("#kbd-halves select").forEach((s) => { s.value = String(halves[s.dataset.half][s.dataset.set]); });
   }
   function moved() {
@@ -128,6 +137,7 @@
     sync(); load();
     document.dispatchEvent(new Event("key-order")); // chords.js relabels the keys; keysbar.js redraws its strip
   }
+  function swap() { [halves.left, halves.right] = [halves.right, halves.left]; moved(); }
   document.addEventListener("change", (e) => {
     const s = e.target.closest?.("#kbd-halves select");
     if (!s) return;
@@ -136,9 +146,9 @@
   });
   document.addEventListener("click", (e) => {
     const o = e.target.closest?.("#kbd-order [data-roworder]");
-    if (e.target.closest?.("#kbd-swap")) { [halves.left, halves.right] = [halves.right, halves.left]; return moved(); }
+    if (e.target.closest?.("#kbd-swap, [data-hands-swap]")) return swap();
     if (!o) return;
-    snake = o.dataset.roworder === "snake"; localStorage.setItem(ORDER, snake ? "snake" : "straight");
+    order = o.dataset.roworder; localStorage.setItem(ORDER, order);
     moved();
   });
   let lastView = document.getElementById("view")?.dataset.view || "";

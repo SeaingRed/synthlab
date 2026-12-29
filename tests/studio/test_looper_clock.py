@@ -36,8 +36,8 @@ def test_space_on_the_synths_page_is_always_the_loopers():
 
 def test_it_records_the_whole_mix_but_never_its_own_loops():
     audio = (STATIC / "audio.js").read_text(encoding="utf-8")
-    assert "getOut: () => out" in audio  # after the mix: the volume, the limiter
-    assert "connect(S.getOut())" in LOOPER  # the loops play in after the mix
+    assert "getMix: () => mix" in audio  # after the master, before the volume
+    assert "connect(S.getMix())" in LOOPER  # the loops play in after the master
     assert "S.getMaster()" in LOOPER  # the mix is what it records ("everything")
     assert "getMaster()" not in LOOPER.split("function gainOf")[1].split("}")[0]
 

@@ -42,6 +42,9 @@ live master chain — `lane_mode` says which. A lane whose chain holds a
 clock unit (gate / pump / sidechain: the transport's beat, which a
 one-shot can't know) stays live. `/patch.json?live=all` puts every lane
 back in the worklet (the A/B dev flag).
+
+Two hands (`state/hands.py`): the edited lane of each is live, each hand
+through its own master chain (`hand_layers`, `hand_master`).
 """
 
 from __future__ import annotations
@@ -53,11 +56,15 @@ from dataclasses import replace
 
 from .. import effects as fx
 from .. import sampler, wavetables
+from ..core import WARP_TAPS
 from ..synth import Patch, at_bpm
-from . import worklet
+from . import meter as _meter
+from . import song_bridge, worklet
 from .fxrack import FX_UNITS, active, kick_steps, resolve_unit
+from .limits import LAYER_SLOTS
 from .render import patch_key
 from .state import Arrangement, Lane, audible_layers
+from .state.hands import Stack
 
 FX_LIVE: dict[str, str] = {
     "drive": "js",
@@ -96,6 +103,7 @@ FX_LIVE: dict[str, str] = {
     "transient": "js",
     "mbdrive": "js",
     "resonator": "js",
+    "amp": "js",
     "reverse": "js",  # fx3-worklet.js
     "freeze": "js",
     "hall": "js",
@@ -150,7 +158,9 @@ def lane_key(voice, units, arr: Arrangement) -> str:
     so keys.js can tell a current render from a stand-in."""
     slot, p, octave, gain = voice
     chain = live_chain(units, arr, False)
-    blob = json.dumps([slot, patch_key(p), octave, gain, chain], sort_keys=True)
+    what = [slot, patch_key(p), octave, gain, chain]
+    what += [arr.tuning] if arr.tuning != "12-TET" else []
+    blob = json.dumps(what, sort_keys=True)
     return hashlib.sha1(blob.encode()).hexdigest()[:12]
 
 
@@ -163,9 +173,18 @@ def keys_bpm(s) -> float:
     """The tempo a key's synced rates resolve against: the loop's, or the
     song's while Synths edits a track's sound (its ▶ plays at the song's
     too: `StudioService.render_inputs`)."""
-    if getattr(s, "song_edit_track", None) is not None:
-        return float(s.song["bpm"])
-    return s.arrangement.bpm
+    return keys_arr(s).bpm
+
+
+def keys_arr(s) -> Arrangement:
+    """The arrangement the keys sound in: the loop's — or, while a song
+    track's sound is edited, the loop's on the song's tempo, key, groove and
+    tuning, which its ▶ plays (`StudioService.render_inputs`). What times or
+    tunes a live chain, a key's render and /patch.json reads this one, never
+    `s.arrangement`: a tempo-synced delay ran at the loop's tempo there."""
+    if getattr(s, "song_edit_track", None) is None:
+        return s.arrangement
+    return replace(s.arrangement, **song_bridge.song_wide(s.song))
 
 
 # /patch.json hands the keys' view back with this on it when the typing
@@ -212,19 +231,98 @@ def key_voices(s, lanes: list[Lane]) -> list[tuple[int, Patch, int, float]]:
     return out
 
 
-def voices_key(voices, edited: int) -> str:
+def voices_key(voices, edited: int, tuning: str = "12-TET") -> str:
     """The X-Patch-Key of a key rendered over `voices`: the patch's own
     `render.patch_key` when the edited slot sounds alone at its pitch and
-    unity gain (every single-layer session keeps its key renders), else a
-    hash of the whole stack."""
-    if len(voices) == 1:
+    unity gain in 12-TET (every single-layer session keeps its key
+    renders), else a hash of the whole stack and its tuning."""
+    tuned = [] if tuning == "12-TET" else [tuning]
+    if len(voices) == 1 and not tuned:
         slot, p, octave, gain = voices[0]
         if slot == edited and octave == 0 and gain == 1.0:
             return patch_key(p)
     blob = json.dumps(
-        [[slot, patch_key(p), octave, gain] for slot, p, octave, gain in voices]
+        [[slot, patch_key(p), octave, gain] for slot, p, octave, gain in voices] + tuned
     )
     return hashlib.sha1(blob.encode()).hexdigest()[:12]
+
+
+def _hand_side(s) -> Stack | None:
+    """The stack set aside (`state/hands.py`), whichever hand it is, while
+    the keys play it."""
+    kept = s.hand_stack() if s.hand_on and s.song_edit_track is None else None
+    return None if kept is None else Stack(kept)
+
+
+def _keyed(units) -> list[dict]:
+    """A chain without the units timed on the transport, which a key alone
+    cannot place."""
+    return [u for u in units or [] if u["kind"] not in TRANSPORT]
+
+
+def hand_voices(s) -> list[tuple[tuple[int, Patch, int, float], list]]:
+    """The other hand's lanes as rendered keys play them: (voice, FX units)
+    a lane, its edited lane first (livefx.js pairs a lane with its node by
+    that order, so a hand keeps its nodes when the other one is edited), the
+    slot numbered on from the live stack's (`limits.LAYER_SLOTS` + its own),
+    synced rates resolved. None while the keyboard plays one sound.
+
+    A lane's units are its own and then its stack's master chain (each lane
+    through it, not their sum), less the transport's (`_keyed`). The stack's
+    own ▶ set for keys, `StudioState.lanes`' rules."""
+    side, out = _hand_side(s), []
+    if side is None:
+        return out
+    lanes = side.lanes(bench=True, focus=bool(side.layer_focus), keys=True)
+    for ln in sorted(lanes, key=lambda ln: ln.slot != side.active_layer):
+        lay = side.layers[ln.slot]
+        if not lay.get("patch"):
+            continue
+        p = at_bpm(Patch.from_dict(lay["patch"]), keys_bpm(s))
+        gain = float(lay.get("gain", 1.0))
+        units = _keyed([*(lay.get("fx") or []), *side.fx_master])
+        out.append(((LAYER_SLOTS + ln.slot, p, ln.octave or 0, gain), units))
+    return out
+
+
+def hand_layers(s, drums: bool, all_live: bool = False) -> list[dict]:
+    """`hand_voices` as /patch.json's lanes, marked `hand`: livefx.js sends
+    them the other hand's notes alone. The hand's edited lane is live
+    (`mode`), as the other's is, when the voice and every unit of its chain
+    can be: its own units here, its hand's master chain beside the lanes
+    (`live_stack`'s `hand_master`). Any other — and the edited one where it
+    cannot — is a pre-rendered lane with the master chain in its units, and
+    blocks nothing: a hand never takes the live voice from the other."""
+    side, arr, out = _hand_side(s), keys_arr(s), []
+    for voice, units in hand_voices(s):
+        slot, p, octave, gain = voice
+        own = _keyed(side.layers[slot - LAYER_SLOTS].get("fx"))
+        live_ok = not worklet.blockers(p) and not offline_units(units)
+        edited = slot - LAYER_SLOTS == side.active_layer
+        live = live_ok and (edited or lane_mode(own, all_live) == "live")
+        out.append(
+            {
+                **p.to_json(),
+                "hand": True,
+                "slot": slot + 1,
+                "octave": octave,
+                "gain": gain,
+                "fx": live_chain(own if live else units, arr, drums),
+                "mode": "live" if live else "buffer",
+                "live_ok": live_ok,
+                "sampler_live": sampler.live_url(p),
+                "piano_extras_live": sampler.extras_url(p),
+                "wt_live": wavetables.live_url(p),
+                "note_key": lane_key(voice, units, lane_arr(arr)),
+            }
+        )
+    return out
+
+
+def hand_master(s, drums: bool) -> list[dict]:
+    """The other hand's master chain: what its live lanes go through."""
+    side = _hand_side(s)
+    return live_chain(_keyed(side.fx_master), s.arrangement, drums) if side else []
 
 
 def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dict:
@@ -243,7 +341,7 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
     under `note_key` and block nothing — `live_ok` says whether the
     worklet could stand in for one until its renders land — while "live"
     ones (and all of them with `all_live`) block as the edited slot does."""
-    arr, act = s.arrangement, s.active_layer
+    arr, act = keys_arr(s), s.active_layer
     voices = key_voices(s, lanes)
     heard = next((v for v in voices if v[0] == act), None)
     blockers: list[str] = []
@@ -254,7 +352,7 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
         fx_units = s.layers[slot].get("fx") or []
         if slot == act:
             chains.append(fx_units)
-            blockers += worklet.blockers(s.patch)
+            blockers += worklet.blockers(p)  # its synced rates resolved
             continue
         mine = [f"layer{slot + 1}:{b}" for b in worklet.blockers(p)]
         mine += [f"fx:{k}" for k in offline_units(fx_units)]
@@ -284,12 +382,15 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
         "heard": heard is not None,
         "slot": act + 1,
         "octave": heard[2] if heard else 0,
-        "layers": layers,
+        "layers": layers + hand_layers(s, drums, all_live),
+        "hand_master": hand_master(s, drums),
+        # which hand the edited slot belongs to (None: one sound, every key)
+        "hand": s.hand_live if s.hand_on and s.song_edit_track is None else None,
         "fx": live_chain(active.get("fx") or [], arr, drums),
         "gain": float(active.get("gain", 1.0)),
         "master": live_chain(s.fx_master, arr, drums),
         "bpm": arr.bpm,
-        "note_key": voices_key(voices, act),
+        "note_key": voices_key(voices, act, arr.tuning),
     }
 
 
@@ -359,6 +460,23 @@ def _vocoder(kw: dict) -> dict:
     }
 
 
+def _amp(kw: dict) -> dict:
+    filters = fx.amp_filters(
+        *(kw[k] for k in ("tight", "bass", "mid", "treble", "cab"))
+    )
+    return {
+        "filters": [[list(b), list(a)] for b, a in filters],
+        "taps": list(WARP_TAPS),
+        "split": fx.AMP_SPLIT,
+        "bias": fx.AMP_BIAS,
+        "couple": fx.AMP_COUPLE,
+        "out": fx.AMP_LEVEL,
+        "late": [fx.AMP_DOUBLE, fx.AMP_DOUBLE_WANDER],
+        "wander": fx._WANDER,
+        "wander_norm": fx._WANDER_NORM,
+    }
+
+
 # the FX2 units and the dynamics (fx2-worklet.js): what each
 # needs past its resolved arguments — the engine's constants, its fixed
 # filters' (b, a)
@@ -400,6 +518,7 @@ _FX2 = {
         "fuzz_gain": fx.FUZZ_GAIN,
         "tube_even": fx.TUBE_EVEN,
     },
+    "amp": _amp,
 }
 
 
@@ -527,7 +646,8 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
         elif u["kind"] == "pump":
             unit["period"] = max(0.25, float(kw.pop("beats"))) * 60.0 / arr.bpm
         elif u["kind"] == "sidechain":
-            step = (4.0 / arr.drum_steps) * 60.0 / arr.bpm
+            # (a bar of its meter, as `fxrack._kick_times`: 3 beats in 3/4)
+            step = (_meter.bar_beats(arr.meter) / arr.drum_steps) * 60.0 / arr.bpm
             unit["loop"] = arr.drum_bars * arr.drum_steps * step
             # the kicks the render ducks on (`fxrack.kick_steps`): one kept,
             # hidden, past a shrunk drum grid plays in no loop, and the

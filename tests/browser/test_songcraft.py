@@ -297,6 +297,8 @@ EMPTY = (
 @pytest.mark.parametrize("view,button,what", EMPTY, ids=[e[2] for e in EMPTY])
 def test_no_empty_state_is_a_dead_end(studio, view, button, what):
     page = studio.open(view)
+    if "pool" in button:  # the left column opens on the loop shelf
+        page.click('[data-shelf-tab="patterns"]')
     target = page.locator(button).first
     target.wait_for(state="visible")
     assert target.evaluate("(el) => !!el.closest('.empty-state')")
@@ -311,8 +313,8 @@ def test_no_empty_state_is_a_dead_end(studio, view, button, what):
 # The eleven `.empty-state`s P1 left without a sounding action (songcraft.md,
 # "Empty states"), closed by the loose-ends package. (view, what to click
 # first to bring the state on screen, its button, what it is.) Two start a
-# song (`.empty-start`: the Song drawer's idle line, a sampler with no
-# sample — which can only be silent); the rest play the loop the page hears
+# song (`.empty-start`: a sampler with no sample — which can only be
+# silent); the rest play the loop the page hears
 # (`.empty-play`). An empty FX rack is no longer here: its "＋ Reverb" never
 # starts the loop (`tests/studio/test_empty_states.py` `EXEMPT`). The
 # Lab's two are no longer here: their one action is the Lab's next step
@@ -320,7 +322,6 @@ def test_no_empty_state_is_a_dead_end(studio, view, button, what):
 EMPTY_MORE = (
     ("editor", None, "#preset-list .empty-state .empty-play", "Synths: no sounds"),
     ("editor", "sampler", "#sampler-panel .empty-state .empty-start", "no sample"),
-    ("song", None, ".drawer-idle .empty-start", "the Song drawer, idle"),
     # (the Map has no empty state: the shipped sounds
     # are always plotted, "The Map is never an empty well")
     ("editor", ".sb-agent", "#agent-drawer .empty-state .empty-play", "the agent"),
@@ -345,6 +346,8 @@ def test_the_other_empty_states_make_sound_in_one_press(
         server.state.patch = replace(server.state.patch, osc1="sampler")
         first = None
     page = studio.open(view)
+    if first == ".sb-agent":  # under Evolve ▾
+        page.click('[popovertarget="evolve-menu"]')
     if first:
         page.click(first)
     target = page.locator(button).first

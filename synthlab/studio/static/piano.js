@@ -44,7 +44,9 @@
 // 749 -> 760: `keysMatch`, the keys as a Library card's preview plays them.
 // 760 -> 775: the key order and the split (keyorder.js's rows) and the keys'
 // recording state for the styles.
-// Budget: <= 775 code lines.
+// 775 -> 795: two hands (hands.js) — whose sound a note is, told to
+// livefx.js, and the other hand's lanes while the first is on rendered keys.
+// Budget: <= 795 code lines.
 
 (() => {
   "use strict";
@@ -202,18 +204,19 @@
   }
 
   // (at: the context time a note is due — the keys arp's, posted ahead; else now)
-  function noteOn(id, el, velocity, at) {
+  // (mute: how far a hand rests on the strings, 0..1 — a strummed stroke's, guitar.js)
+  function noteOn(id, el, velocity, at, mute = 0) {
     if (!el) return;
     const was = active.get(id), v = voices.get(was);
     if (v?.el === el) return; // a key's auto-repeat, a pointer still on its key
     // a pointer slid onto the next key: the worklet glides its voice there (a latched drone stays put)
-    if (v && !v.arp && !v.holds.has("latch") && voiceKind.get(was) === "worklet" && workletCanPlay(patch) && el.classList) {
+    if (v && !v.arp && !v.holds.has("latch") && voiceKind.get(was) === "worklet" && (v.other || workletCanPlay(patch)) && el.classList) {
       const from = v.el;
       Object.assign(v, { el, midi: midiOf(el) });
       paint(from); paint(el);
       const f = freqOf(el);
-      voiceNode.port.postMessage({ type: "bend", id: was, freq: f, time: Math.max(patch?.glide || 0, 0.06) });
-      lastFreq = f;
+      voiceNode.port.postMessage({ type: "bend", id: was, freq: f, time: Math.max(soundOf(v.other)?.glide || 0, 0.06) });
+      lastFreq[handOf(v.other)] = f;
       return;
     }
     if (was) noteOff(id);
@@ -226,7 +229,7 @@
     // the keys arp on: the note joins the chord it plays (it never sounds of itself)
     const latching = !own && performance.now() <= latch.until, arp = !own && !!window.synthlab.arp?.takes(latching);
     const tok = `v${++voiceSeq}`;
-    voices.set(tok, { el, midi, vel: velocity, arp, holds: new Set(latching ? ["key", "latch"] : ["key"]) });
+    voices.set(tok, { el, midi, vel: velocity, arp, mute, src: String(id), holds: new Set(latching ? ["key", "latch"] : ["key"]) });
     active.set(id, tok);
     el.style?.setProperty("--vel", velocity.toFixed(2));
     paint(el); paintLatch();
@@ -236,9 +239,12 @@
     if (!holdMode && !own) setTimeout(() => { if (active.get(id) === tok) noteOff(id); }, GATE_MS);
   }
   function sound(tok, el, midi, velocity, at, own) {
+    // two hands (hands.js): is this note the other one's? (an arp's note: the hand's that holds it)
+    const v = voices.get(tok), by = own && [...voices.values()].find((w) => w.arp && (w.midi - midi) % 12 === 0);
+    v.other = !!window.synthlab.hands?.other(by?.src ?? v.src, by?.midi ?? midi);
     startVoice(tok, el, velocity, at);
     document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi, vel: velocity } })); // keysbar.js names what sounds, strike.js lights it
-    window.synthlab.onNoteOn?.(midi, velocity); // songrec.js captures takes
+    if (!voices.get(tok).other) window.synthlab.onNoteOn?.(midi, velocity); // songrec.js captures takes: the sound's own notes
     window.synthlab.keyNote?.(tok, midi, velocity, at, own); // keyrec.js: a take's notes, ⟲ Capture's buffer (own: the keys arp's)
   }
 
@@ -333,7 +339,11 @@
   }
   let voiceNode = null, voiceReady = false, patch = null, patchSeq = 0, patchText = "";
   const voiceKind = new Map(); // voice token -> "worklet"|"wav"
-  let lastFreq = null;
+  // two hands (hands.js): the sound under a note's hand, and that hand's last
+  // pitch (a glide starts from the note its own hand played)
+  const soundOf = (other) => (other ? patch.layers.find((l) => l.hand) : patch);
+  const handOf = (other) => Math.abs((patch?.hand ?? 0) - (other ? 1 : 0)), lastFreq = [null, null];
+  const stacked = (p) => (p && (p.worklet_ok || p.hand != null) ? p : null); // the live graph has a lane to play
 
   // The live voice is livefx.js's graph: a voice node per lane a key
   // sounds on (the view's ▶ set: edited slot, main lane, followers), each
@@ -343,7 +353,7 @@
   async function initVoice() {
     if (voiceNode || !window.synthlab.getCtx()) return;
     try {
-      voiceNode = await window.synthlab.live.start(patch?.worklet_ok ? patch : null);
+      voiceNode = await window.synthlab.live.start(stacked(patch));
       voiceReady = true; pushParams(); // live.start is one shared start: the patch may have moved on since
     } catch { voiceReady = false; }
   }
@@ -353,7 +363,7 @@
   // so any control reaches held notes. Only one it plays — a held worklet
   // note keeps the last one.
   function pushParams() {
-    if (voiceNode && patch?.worklet_ok) window.synthlab.live.setStack(patch);
+    if (voiceNode && stacked(patch)) window.synthlab.live.setStack(patch);
   }
 
   async function loadPatch() {
@@ -374,12 +384,14 @@
     // sound): its page name is all that changed — no push, no re-warm
     const same = text.replace(/"view": "[^"]*"}$/, "");
     if (next && patch && same === patchText) { patch.view = next.view; return; }
-    const was = patch?.name;
+    const was = patch?.name, hand = patch?.hand;
     patch = next; patchText = same;
     if (!patch) return;
     // another sound: what the latch held goes, or it would keep sounding the
     // old one; a tweak keeps a drone
-    if (was && patch.name !== was && latched()) { latch.armed = false; dropAll("latch"); paintLatch(); }
+    // (the other hand edited is no other sound: both go on)
+    if (was && patch.name !== was && (hand ?? patch.hand) === patch.hand && latched()) { latch.armed = false; dropAll("latch"); paintLatch(); }
+    window.synthlab.hands?.sync(); // two sounds, or one again
     warmKeys();
     if (!live) pushParams();
     syncBend();
@@ -437,17 +449,25 @@
     window.synthlab.ensureCtx();
     window.synthlab.getCtx().resume();
     if (!voiceNode) initVoice().then(() => {});
-    if (voiceReady && workletCanPlay(patch)) {
+    const v = voices.get(id), other = !!v?.other;
+    const live = voiceReady && (other ? window.synthlab.live.ready() : workletCanPlay(patch));
+    if (other && !live) { // the engine not up yet: that hand's lanes as rendered keys
+      voiceKind.set(id, "lane");
+      later(at, () => { if (voices.has(id)) window.synthlab.laneOn(id, patch.layers.filter((l) => l.hand), midiOf(el), velocity, holdMode, window.synthlab.keyBus()); });
+      return;
+    }
+    if (live) {
       voiceKind.set(id, "worklet");
       // the whole patch (env_curve and all): the worklet's shared block
-      const msg = { type: "noteOn", id, freq: freqOf(el), vel: velocity, p: patch, hold: holdMode, ...(at ? { at } : {}) };
-      if (patch.glide > 0 && lastFreq) { msg.fromFreq = lastFreq; msg.glideTime = patch.glide; }
+      const msg = { type: "noteOn", id, src: v?.src, other, freq: freqOf(el), vel: velocity, p: patch, hold: holdMode, ...(at ? { at } : {}), ...(v?.mute ? { mute: v.mute } : {}) };
+      const glide = soundOf(other)?.glide, from = lastFreq[handOf(other)];
+      if (glide > 0 && from) { msg.fromFreq = from; msg.glideTime = glide; }
       voiceNode.port.postMessage(msg);
       window.synthlab.countVoice(1);
-      lastFreq = msg.freq;
+      lastFreq[handOf(other)] = msg.freq;
     } else {
       voiceKind.set(id, "wav");
-      lastFreq = freqOf(el);
+      lastFreq[handOf(false)] = freqOf(el);
       // hold mode sustains the rendered note by looping its sustain segment
       const hold = holdFor(patch) ? { curve: patch.env_curve } : null;
       // the voice's token is the press: one released (or re-pressed) before
@@ -463,6 +483,7 @@
   function stopVoice(id, at) {
     if (voiceReady) voiceNode.port.postMessage({ type: "noteOff", id, ...(at ? { at } : {}) });
     if (voiceKind.get(id) === "worklet") window.synthlab.countVoice(-1);
+    if (voiceKind.get(id) === "lane") later(at, () => window.synthlab.laneOff(id));
     const h = wavHandles.get(id);
     if (h) { later(at, () => window.synthlab.releaseKey(h, patch?.release ?? 0.2)); wavHandles.delete(id); }
     voiceKind.delete(id);
@@ -859,11 +880,12 @@
   };
 
   window.synthlab.piano = {
-    noteOn: (id, midi, vel, at) => noteOn(id, fakeKey(inMidiRange(midi)), vel, at), noteOff,
+    noteOn: (id, midi, vel, at, mute) => noteOn(id, fakeKey(inMidiRange(midi)), vel, at, mute), noteOff,
     wheel: (w) => setWheel(w), // MIDI pitch bend, -1..1
     modWheel: (v) => setMod("mod_wheel", v), aftertouch: (v) => setMod("aftertouch", v), // CC 1, pressure: 0..1
     routes: (src) => !!patch && (patch.mod_slots || []).some((s) => patch[`${s}_src`] === src && Math.abs(+patch[`${s}_amt`]) >= 1e-3),
     mod: (param, value) => { if (patch) patch[param] = value; voiceNode?.port.postMessage({ type: "mod", param, value }); },
+    isOther: (tok) => !!voices.get(tok)?.other, // hands.js's other hand: keyrec.js
     patch: () => patch, reload: loadPatch, octave: () => octave, setOctave, midiOf,
     // the keys arp (arp.js): the notes it holds, in the order played; off, they sound as they are held
     arpHeld: () => [...voices].filter(([, v]) => v.arp).map(([tok, v]) => ({ tok, midi: v.midi, vel: v.vel, key: v.holds.has("key") })),

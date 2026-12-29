@@ -1,0 +1,26 @@
+{# synthlab/studio/templates/fragments/evolve_pad.html #}
+{# The Evolve pad (routes/patch.py `evolve`; service `evolve_context`): your
+   sound at the centre, four others in the corners. The puck between them IS
+   the live sound; held notes follow it (evolvepad.js). -#}
+{% macro corner(i) %}<select class="field field-s" name="kind" aria-label="the {{ ['top left', 'top right', 'bottom left', 'bottom right'][i] }} corner's sound"
+        hx-post="/fragment/evolve/corner" hx-trigger="change" hx-sync="this:queue last" hx-vals='{"i": "{{ i }}"}' hx-target="#evolve-body" hx-swap="outerMorph"
+        title="What this corner is">
+  {% for k, say in corner_kinds %}<option value="{{ k }}"{% if k == pad.kinds[i] %} selected{% endif %}>{{ say }}</option>{% endfor %}
+</select>{% endmacro %}
+<div id="evolve-body" class="ev-body">
+  <div class="ev-corner">{{ corner(0) }}</div><div class="ev-corner">{{ corner(1) }}</div>
+  <div class="ev-pad" id="ev-pad" tabindex="0" role="application" aria-label="Evolve pad: arrows move between your sound and the corners, 0 goes back to it"
+       data-x="{{ pad.x }}" data-y="{{ pad.y }}" data-ends='{{ ends | tojson }}' style="--x: {{ pad.x }}; --y: {{ pad.y }}">
+    <i class="ev-home" aria-hidden="true"></i><i class="ev-puck" aria-hidden="true"></i>
+  </div>
+  <div class="ev-corner">{{ corner(2) }}</div><div class="ev-corner">{{ corner(3) }}</div>
+  <div class="ev-foot">
+    <button type="button" class="btn btn-s" hx-post="/fragment/evolve/new" hx-include="#ev-wild" hx-target="#evolve-body" hx-swap="outerMorph"
+            data-cmd="Evolve pad: four new corners from here" data-cmd-group="Sound"
+            title="Where the puck is becomes the centre, with new mutations round it">⚄ New from here</button>
+    <select class="field field-s" id="ev-wild" name="wildness" aria-label="how far the mutations go" title="How far the mutations go">
+      {% for w in wild_choices %}<option value="{{ w }}"{% if w == wildness %} selected{% endif %}>{{ w }}</option>{% endfor %}
+    </select>
+    <button type="button" class="btn btn-s" data-ev-home title="The puck back to the centre: your sound as it was">⌖ Centre</button>
+  </div>
+</div>

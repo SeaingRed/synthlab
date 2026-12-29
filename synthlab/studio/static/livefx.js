@@ -56,7 +56,10 @@
 // The convolution (a clip's IR, effects.convolve_ir: GET /fx/ir.wav?kind=clip)
 // is the same node; no IR here comes as mix 0 and no URL: the dry pass.
 // 206 -> 207: the pedal resonance synced on every stack (pedalres.js).
-// Budget: <= 212 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set;
+// 223 -> 233: both hands live: a master chain a hand, a lane's node kept by its hand.
+// 212 -> 223: a note's lanes (`route`: the hand it is, hands.js, and its
+// typing row), and the other hand's lanes past this one's master chain.
+// Budget: <= 235 code lines. (233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
 // 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
@@ -65,10 +68,11 @@
   const JS = new Set(["drive", "clip", "fold", "bitcrush", "ringmod", "comb", "width", "delay", "chorus",
     "flanger", "phaser", "gate", "pump", "sidechain", "eq", "doubler", "rotary", "tape_echo", "telephone", "pitch",
     "autotune", "harmony", "vox_comp", "deess", "vgate", // these five and pitch: vox-worklet.js, in the same scope
-    "autofilter", "tremolo", "tape", "pingpong", "formant_shift", "freqshift", "exciter", "vocoder_fx", "ott", "limiter", "transient", "mbdrive", "resonator", // fx2-worklet.js
+    "autofilter", "tremolo", "tape", "pingpong", "formant_shift", "freqshift", "exciter", "vocoder_fx", "ott", "limiter", "transient", "mbdrive", "resonator", "amp", // fx2-worklet.js
     "utility", "reverse", "freeze", "hall", "rezsynth", "harm_bands"]); // band-worklet.js; fx3-worklet.js
-  let ctx = null, tables = null, masterIn = null, master = null, stack = [], wasm = null;
-  const layers = []; // {node, gain, chain}
+  let ctx = null, tables = null, stack = [], wasm = null, edited = 0;
+  const layers = []; // {node, gain, chain, h, k}, one a lane of `stack`: hand h's k-th
+  const sums = []; // a hand's {inp, chain}: its live lanes' sum -> its master chain -> the key bus
   const irs = new Map(); // IR url -> Promise<AudioBuffer>
   const smps = new Map(); // sampler buffers url -> Promise<{meta, data}>
   const bufd = new Map(); // note id -> {lanes, vel, hold} of its pre-rendered lanes
@@ -229,7 +233,7 @@
   // Post the loop's start (a frame on this context's clock) to every clocked unit
   function clock() {
     const t0 = S.loopStart?.() ?? 0;
-    for (const c of [master, ...layers.map((l) => l.chain)]) {
+    for (const c of [...sums.map((m) => m.chain), ...layers.map((l) => l.chain)]) {
       for (const s of c?.stages || []) s.fx?.port.postMessage({ type: "clock", t0 });
     }
   }
@@ -240,16 +244,27 @@
   // (state.audible_layers): the edited slot first unless it is muted or
   // soloed out (`heard`), then the main lane and the followers — never a
   // plain slot playing its own notes. "mod" reaches the edited one.
+  // Two hands: the patch's `hand` is which hand is edited; a lane's, that it
+  // is the other's. Here a lane is `h`, the hand it IS (0 | 1): its node, its
+  // chain and its hand's master stay its own when the other is edited, so
+  // held notes sound on. An edited hand with no live voice keeps the lanes
+  // it had (its held notes end by themselves); the other's play on.
+  // a tuning's own octave: 12 keys up its table (Bohlen-Pierce's is no doubling), and the key a pitch is
+  let tuned = null; // /patch.json's tuning_hz: Hz per MIDI key, absent in 12-TET
+  const midiOf = (hz) => (tuned ? tuned.reduce((b, x, i) => (Math.abs(Math.log(x / hz)) < Math.abs(Math.log(tuned[b] / hz)) ? i : b), 0) : Math.round(69 + 12 * Math.log2(hz / 440)));
+  const octaves = (hz, n) => { const k = tuned && n ? midiOf(hz) : 0, to = n && tuned?.[k + 12 * n]; return to ? (hz * to) / tuned[k] : hz * 2 ** n; };
   function setStack(p) {
     if (!ctx || !p) return;
-    stack = [...(p.heard === false ? [] : [{ ...p, layers: undefined, edited: true }]), ...(p.layers || [])];
-    while (layers.length > stack.length) {
-      const l = layers.pop();
-      drop(l.node); l.chain?.stages.forEach(dropStage);
-      try { l.gain.disconnect(); } catch {}
-    }
-    stack.forEach((lp, i) => {
-      let l = layers[i];
+    tuned = p.tuning_hz || null;
+    edited = p.hand ?? 0;
+    const ok = p.worklet_ok !== false, all = (p.layers || []).map((lp) => ({ ...lp, h: lp.hand ? 1 - edited : edited }));
+    const mine = ok ? [...(p.heard === false ? [] : [{ ...p, layers: undefined, hand: undefined, edited: true, h: edited }]), ...all.filter((lp) => !lp.hand)]
+      : stack.filter((lp) => lp.h === edited);
+    stack = [...mine, ...all.filter((lp) => lp.hand)];
+    const old = layers.splice(0), count = [0, 0];
+    stack.forEach((lp) => {
+      const k = count[lp.h]++, at = old.findIndex((x) => x.h === lp.h && x.k === k);
+      let l = at < 0 ? null : old.splice(at, 1)[0];
       if (!l) {
         // the Module rides processorOptions: Chrome drops one posted over the port
         // (messageerror); a browser that can't clone it at all gets a JS node
@@ -260,8 +275,9 @@
         node.port.postMessage({ ...tables, data: tables.data.slice() });
         const gain = ctx.createGain();
         node.connect(gain);
-        l = layers[i] = { node, gain, chain: null };
+        l = { node, gain, chain: null, h: lp.h, k };
       }
+      layers.push(l);
       l.node.port.postMessage({ type: "params", p: lp });
       sampler(l, lp.sampler_live); sampler(l, lp.piano_extras_live, "extras", "pex");
       sampler(l, lp.wt_live, "wtable", "wtb");
@@ -269,18 +285,29 @@
       // a pre-rendered lane that can't stand in live never sounds through
       // this chain (its renders carry their FX), so don't build one
       const fx = lp.mode === "buffer" && !lp.live_ok ? [] : lp.fx || [];
-      try { l.chain = chain(l.chain, fx, l.gain, masterIn); } catch (e) {
+      // (the other hand's pre-rendered lane brings its master chain in its units)
+      const out = lp.hand && lp.mode === "buffer" ? S.keyBus() : sum(lp.h).inp;
+      if (l.out !== out) { try { l.gain.disconnect(); } catch {} l.chain?.stages.forEach((s) => { try { s.out.disconnect(); } catch {} dropStage(s); }); l.chain = null; l.out = out; }
+      try { l.chain = chain(l.chain, fx, l.gain, out); } catch (e) {
         console.warn("live FX chain failed; lane plays dry", e); // one lane, never the keyboard
         try { l.gain.disconnect(); } catch {}
-        l.gain.connect(masterIn); l.chain = null;
+        l.gain.connect(out); l.chain = null;
       }
     });
-    try { master = chain(master, p.master || [], masterIn, S.keyBus()); } catch (e) {
-      console.warn("live master chain failed; keys play dry", e);
-      try { masterIn.disconnect(); } catch {}
-      masterIn.connect(S.keyBus()); master = null;
-    }
+    for (const l of old) { drop(l.node); l.chain?.stages.forEach(dropStage); try { l.gain.disconnect(); } catch {} }
+    if (ok) masterOf(edited, p.master);
+    if (p.hand != null) masterOf(1 - edited, p.hand_master);
     S.pedalResSync?.(p); // the pedal's strings: rewired past a rebuilt chain (pedalres.js)
+  }
+
+  const sum = (h) => (sums[h] ??= { inp: ctx.createGain(), chain: null });
+  function masterOf(h, units) {
+    const m = sum(h);
+    try { m.chain = chain(m.chain, units || [], m.inp, S.keyBus()); } catch (e) {
+      console.warn("live master chain failed; keys play dry", e);
+      try { m.inp.disconnect(); } catch {}
+      m.inp.connect(S.keyBus()); m.chain = null;
+    }
   }
 
   // piano.js's voice: note messages reach every lane, each at its follow
@@ -290,20 +317,30 @@
   // lane plays the key's render instead (keys.js laneOn, at the key's own
   // pitch: the server applies the octave) when one is at hand or its voice
   // can't stand in; a bend re-strikes it at the new pitch.
+  // Which lanes a note is for, asked at its start and kept till it ends (its
+  // glides name only its id): the other hand's (`other`, hands.js) or this
+  // one's, and of those the one its typing row names (rowsounds.js)
+  const routes = new Map();
+  function route(m) {
+    if (m.type === "noteOn") routes.set(m.id, { h: m.other ? 1 - edited : edited, slot: m.other ? null : S.rowLane?.(m.src ?? m.id) ?? null });
+    const r = routes.get(m.id);
+    if (m.type === "noteOff") routes.delete(m.id);
+    return (lp) => lp.h === (r?.h ?? edited) && (!r?.slot || lp.slot === r.slot);
+  }
   function post(m) {
-    const midi = m.freq ? Math.round(69 + 12 * Math.log2(m.freq / 440)) : 0, hold = m.hold !== false;
-    const only = m.freq ? S.rowLane?.(m.id) : null; // typing rows by sound (rowsounds.js): this note is one lane's
-    const b = m.type === "noteOn" ? { vel: m.vel, hold, lanes: stack.filter((lp) => (!only || lp.slot === only) && lp.mode === "buffer" && !lp.edited &&
+    const midi = m.freq ? midiOf(m.freq) : 0, hold = m.hold !== false;
+    const mine = m.freq ? route(m) : (route(m), () => true);
+    const b = m.type === "noteOn" ? { vel: m.vel, hold, lanes: stack.filter((lp) => mine(lp) && lp.mode === "buffer" && !lp.edited &&
       (!lp.live_ok || S.hasLane?.(lp.slot, midi, S.holdOf(lp, hold)))) } : bufd.get(m.id);
-    if (m.freq && b?.lanes.length) { bufd.set(m.id, b); S.laneOn(m.id, b.lanes, midi, b.vel, b.hold, masterIn); }
+    if (m.freq && b?.lanes.length) { bufd.set(m.id, b); S.laneOn(m.id, b.lanes, midi, b.vel, b.hold, b.lanes[0].hand ? S.keyBus() : sum(edited).inp); }
     if (m.type === "noteOff") { bufd.delete(m.id); S.laneOff?.(m.id); }
     if (m.type === "allOff") { bufd.clear(); S.laneIds?.().forEach(S.laneOff); }
     layers.forEach((l, i) => {
-      const lp = stack[i], r = 2 ** (lp.octave || 0);
-      if ((m.type === "mod" && !lp.edited) || (only && lp.slot !== only) || (m.freq && b?.lanes.includes(lp))) return;
+      const lp = stack[i], oct = lp.octave || 0;
+      if ((m.type === "mod" && !lp.edited) || !mine(lp) || (m.freq && b?.lanes.includes(lp))) return;
       if (!m.freq) { l.node.port.postMessage(m); return; } // noteOff, allOff, mod
-      const out = { ...m, freq: m.freq * r };
-      if (m.fromFreq) out.fromFreq = m.fromFreq * r;
+      const out = { ...m, freq: octaves(m.freq, oct) };
+      if (m.fromFreq) out.fromFreq = octaves(m.fromFreq, oct);
       if (m.type === "noteOn" && !lp.edited) out.p = lp;
       l.node.port.postMessage(out);
     });
@@ -323,10 +360,10 @@
       ctx.audioWorklet.addModule(S.worklet("fx-worklet.js")), ctx.audioWorklet.addModule(S.worklet("eq-worklet.js")),
       ctx.audioWorklet.addModule(S.worklet("vox-worklet.js")), ctx.audioWorklet.addModule(S.worklet("fx2-worklet.js")), ctx.audioWorklet.addModule(S.worklet("fx3-worklet.js")),
       ctx.audioWorklet.addModule(S.worklet("band-worklet.js")), loadTables(p?.tables), loadWasm()]);
-    masterIn ??= ctx.createGain();
+    sum(0);
     setStack(p);
     return { port: { postMessage: post } };
   })().catch((e) => { starting = null; throw e; }));
 
-  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, tap: () => masterIn } }); // tap: pedalres.js
+  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, tap: () => sums[edited]?.inp } }); // tap: pedalres.js
 })();

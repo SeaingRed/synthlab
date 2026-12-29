@@ -8,8 +8,11 @@ motion.js."""
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from synthlab.studio.server import create_app
@@ -153,3 +156,30 @@ def test_the_choice_is_kept_per_browser_and_survives_a_bad_value():
     assert page.count("localStorage.") == 2
     assert "try { return JSON.parse(localStorage.getItem(k)" in page
     assert "try { localStorage.setItem(k, JSON.stringify(v)); }" in page
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node runs the island's code")
+def test_the_loudest_partial_is_always_a_pitch():
+    """A bass under 60 Hz leaves the lowest bin searched on a slope: the
+    parabola through it ran below 0 Hz, its note was NaN and the LCD panel
+    threw on every frame."""
+    js = (STATIC / "visuals2.js").read_text(encoding="utf-8")
+    fn = re.search(r"function loudest\(f\) \{.*?\n  \}", js, re.S).group(0)
+    script = fn + (
+        ";let bad = 0; const fr = new Uint8Array(1024);"
+        "for (let a = 121; a < 256; a += 3) for (let l = 0; l < 256; l += 3)"
+        " for (let h = 0; h <= a; h += 3) {"
+        " fr[2] = l; fr[3] = a; fr[4] = h;"
+        " const p = loudest({ freq: fr, rate: 44100 });"
+        " if (p && !(p.hz > 40 && Number.isFinite(p.midi))) bad++; }"
+        "console.log(bad);"
+    )
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    assert out.stdout.strip() == "0", out.stderr
+
+
+def test_a_pads_key_is_never_put_in_a_selector():
+    """`"` and the backslash are keys: in a selector they are a SyntaxError
+    on every press and release of them."""
+    js = (STATIC / "perform.js").read_text(encoding="utf-8")
+    assert "[data-key=" not in js

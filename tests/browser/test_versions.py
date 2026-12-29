@@ -60,7 +60,9 @@ def test_split_passes(studio, server):
 
     use(server, song_dict())
     page = studio.open("song")
+    page.click('[popovertarget="song-rec-pop"]')
     page.check("#rec-passes")
+    page.keyboard.press("Escape")
     page.evaluate("""async () => {
         const S=window.synthlab;
         S.ensureCtx();

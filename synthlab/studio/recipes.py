@@ -100,6 +100,11 @@ Among the five before them, the *Growl Bass* is a 4-op stack and the
 *Screech Lead* hard synced, the *Neuro Reese* drifts; the *Poly Brass
 Stab* was tried with drift and is kept without it (it softened the swell).
 
+- **Techno's sub-styles** (`recipes_techno.py`: acid, dub techno, Detroit,
+  minimal, hard techno), **the guitars** (`recipes_guitar.py`, on the Core
+  shelf) and **the band and club packs** with the solo winds and strings
+  (`recipes_world.py`) are modules of their own, appended below.
+
 What each measures (level, where it sits, whether it holds, whether the
 live keys play it) is the table in `tests/studio/test_style_packs.py`.
 
@@ -131,9 +136,14 @@ from ..effects import chain as fx_chain
 from ..effects import to_stereo
 from ..sequencer import midi, name_of
 from ..synth import Patch, Synth, at_bpm
-from . import recipes_keys
+from . import recipes_guitar, recipes_keys, recipes_techno, recipes_world
 from .curves import CURVABLE, curve_array
-from .fxrack import build_chain, chain_preset, clean_chain
+from .fxrack import build_chain, chain_preset
+from .recipekit import fx as _fx
+from .recipekit import gate as _gate
+from .recipekit import lane as _lane
+from .recipekit import patch as _patch
+from .recipekit import recipe as _recipe
 from .soundmacros import author
 from .soundmeta import note_duration
 from .state import Arrangement
@@ -184,70 +194,25 @@ GENRES = (
     "chiptune",
     "hardstyle",
     "phonk",
+    # techno's sub-styles (each also tagged "techno"), then the band and
+    # club packs
+    "acid",
+    "dub-techno",
+    "detroit",
+    "minimal",
+    "hard-techno",
+    "rock",
+    "disco",
+    "deep-house",
+    "amapiano",
+    "reggae",
+    "rnb",
+    "reggaeton",
+    "drill",
+    "afrobeats",
     # not a genre: the core library's own tag, one a recipe as a pack's is
     "core",
 )
-
-
-def _patch(name: str, **fields) -> dict:
-    return Patch(name=name, **fields).to_json()
-
-
-def _lane(role: str, octave: int, gain: float, fx: list, **fields) -> dict:
-    """A following layer, as a format-2 preset carries one."""
-    return {
-        "patch": _patch(role, **fields),
-        "cells": [],
-        "muted": False,
-        "gain": gain,
-        "fx": clean_chain(fx),
-        "follow": {"octave": octave},
-        "role": role,
-    }
-
-
-def _fx(kind: str, **params) -> dict:
-    return {"kind": kind, "params": params}
-
-
-def _gate(pattern: str, depth: float = 1.0) -> dict:
-    return {"kind": "gate", "params": {"depth": depth}, "pattern": pattern}
-
-
-def _recipe(
-    name: str,
-    tags: list[str],
-    pitch: str,
-    bpm: float,
-    patch: dict,
-    main_fx: list,
-    layers: list | None = None,
-    curves: dict | None = None,
-    how: str = "",
-    macros: list[dict] | None = None,
-    variants: list[dict] | None = None,
-) -> dict:
-    """A recipe entry. `macros` in plain values (`soundmacros.author`: each
-    knob's centre read off this patch and rack); `variants` named knob
-    positions, four a variant, each 0..1 (ValueError otherwise)."""
-    main_fx = clean_chain(main_fx)
-    for v in variants or []:
-        vals = v.get("values") or []
-        if len(vals) != 4 or not all(0.0 <= x <= 1.0 for x in vals):
-            raise ValueError(f"{name}: variant {v.get('name')!r} needs four 0..1 knobs")
-    return {
-        "name": name,
-        "tags": tags,
-        "pitch": pitch,  # the card's measuring note (a bass is measured low)
-        "bpm": bpm,
-        "how": how,
-        "patch": patch,
-        "layers": layers,
-        "main_fx": main_fx,
-        "curves": curves or {},
-        "macros": author(Patch.from_dict(patch), main_fx, macros) if macros else [],
-        "variants": copy.deepcopy(list(variants or [])),
-    }
 
 
 RECIPES: list[dict] = [
@@ -7274,6 +7239,8 @@ def _with_knobs(entry: dict) -> dict:
     return entry
 
 
+# the packs in files of their own, appended (the order above is pinned)
+RECIPES += [*recipes_guitar.SOUNDS, *recipes_techno.SOUNDS, *recipes_world.SOUNDS]
 RECIPES = [_with_knobs(e) for e in RECIPES]
 _BY_NAME = {e["name"]: e for e in RECIPES}
 assert len(_BY_NAME) == len(RECIPES)
@@ -7463,6 +7430,43 @@ CORE_SHELF: tuple[tuple[str, tuple[str, ...]], ...] = (
             "Lush Strings",  # synthwave
             "String Machine",  # house
             "Cathedral Choir Pad",  # electro
+            "Solo Violin",
+            "Solo Cello",
+            "Solo Trumpet",
+            "Tenor Saxophone",
+            "Solo Clarinet",
+            "Solo Oboe",
+            "Concert Flute",
+            "Pan Flute",
+        ),
+    ),
+    (
+        "guitar",
+        (
+            "Clean Electric Guitar",
+            "Jazz Box Guitar",
+            "Chorus Clean Guitar",
+            "Surf Guitar",
+            "Twang Guitar",
+            "Baritone Guitar",
+            "Funk Guitar",
+            "Wah Guitar",
+            "Dotted Echo Guitar",
+            "Swell Guitar",
+            "Crunch Guitar",
+            "Overdriven Guitar",
+            "Power Chord Guitar",
+            "Palm Mute Guitar",
+            "Fuzz Guitar",
+            "Lead Guitar",
+            "Slide Guitar",
+            "Feedback Guitar",
+            "Acoustic Guitar",
+            "Twelve-String Guitar",
+            "Fingered Bass Guitar",
+            "Picked Bass Guitar",
+            "Metal Rhythm Guitar",
+            "Metal Lead Guitar",
         ),
     ),
     (
@@ -7476,6 +7480,7 @@ CORE_SHELF: tuple[tuple[str, tuple[str, ...]], ...] = (
             "Steel String Pluck",
             "factory:Nylon Pluck",  # the nylon string
             "Muted Pluck",  # lo-fi
+            "Hammered Dulcimer",
         ),
     ),
     (

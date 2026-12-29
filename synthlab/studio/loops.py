@@ -69,6 +69,7 @@ from .lru import LRU
 from .state.model import (
     LOOP_FIELDS,
     NOTE_LANE,
+    SLOT_LANES,
     Arrangement,
     held_rows,
     preset_from_json,
@@ -667,12 +668,16 @@ def save_beat(data_dir: Path, name: str, pattern: dict, arr: Arrangement) -> str
 def save_idea(data_dir: Path, name: str, slots: list, arr: Arrangement) -> str:
     """Keep a scene of Perform's launcher as an idea (kind "idea"): the
     loop in each lane's slot (the layer slots, then the drums; None for an
-    empty one) with `arr`'s tempo, key and meter. A new loop: the name it
-    was kept under."""
+    empty one) with `arr`'s tempo, key and meter. Ten slots: the loop's own
+    hand's, then the second hand's (`StudioState.scene_slots`). A new loop:
+    the name it was kept under."""
     tempo = {k: getattr(arr, k) for k in (*KEY, "meter")}
     empty = Arrangement(**tempo, cells=[])
     kept = save(data_dir, name, empty, None)
-    update(data_dir, kept, idea=list(slots))
+    own, second = list(slots[:SLOT_LANES]), list(slots[SLOT_LANES:])
+    if second and not any(own):  # one hand's scene: whose is no matter
+        own, second = second, []
+    update(data_dir, kept, idea=own, idea2=second or None)
     return kept
 
 
@@ -729,8 +734,25 @@ def load(data_dir: Path, name: str) -> dict | None:
         "tags": list(clean.get("tags") or []),
         "beat": clean.get("beat"),
         "idea": clean.get("idea"),
+        "idea2": clean.get("idea2"),
         "free": clean.get("free"),
+        "pair": clean.get("pair"),
     }
+
+
+def pair_up(data_dir: Path, one: str, other: str) -> None:
+    """Two loops of notes recorded in one take, a hand's each: each names the
+    other (`pair`)."""
+    update(data_dir, one, pair=other)
+    update(data_dir, other, pair=one)
+
+
+def pair_of(data_dir: Path, loop: dict) -> dict | None:
+    """The other hand's loop of a two-hand take, while both still name each
+    other (one deleted, or its name taken by another loop: None)."""
+    got = load(data_dir, loop["pair"]) if loop.get("pair") else None
+    mine = got is not None and got["pair"] == loop["name"] and got["kind"] == "notes"
+    return got if mine else None
 
 
 # --- the listing: each file read once, by its (name, mtime, size) -----------------
@@ -756,7 +778,8 @@ def _summary(loop: dict) -> dict:
     # a beat is called what the bank or its style called it
     what = title(beat["name"], lane, key, bars, beat=True) if beat else None
     if idea:
-        roll, notes = idea_roll(idea), sum(1 for x in idea if x)
+        roll = idea_roll(idea)
+        notes = sum(1 for x in (*idea, *(loop["idea2"] or ())) if x)
     else:
         roll = beat_roll(beat) if beat else roll_of(lane)
         notes = len(beat["steps"]) if beat else len(lane["cells"])
@@ -847,6 +870,8 @@ def rename(data_dir: Path, old: str, new: str) -> str | None:
         raw = None  # not a loop `load` reads: it moves as it is
     rename_file(src, dst)
     if isinstance(raw, dict):
+        if (other := load(data_dir, raw.get("pair") or "")) and other["pair"] == old:
+            update(data_dir, other["name"], pair=want)
         raw["name"] = want
         dst.write_text(json.dumps(raw, separators=(",", ":")), encoding="utf-8")
     return want

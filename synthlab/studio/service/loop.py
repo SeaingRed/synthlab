@@ -52,7 +52,7 @@ from ..render import (
     result_of,
 )
 from ..state import StudioState, audible_layers
-from ..state.model import DRUM_LANE, Arrangement
+from ..state.model import DRUM_LANE, Arrangement, render_layer
 from ..views import BENCH_VIEWS
 
 log = logging.getLogger("synthlab.studio")
@@ -121,11 +121,12 @@ class LoopRender:
         parts: tuple[str, ...] | None = None,
     ) -> RenderInputs:
         """`_view_inputs` (what `view` sounds like: its docstring) as the
-        loop plays it: a loop whose notes rest by chance is several passes
-        of its grid, each rolled afresh (`song_model.loop_passes`; every
-        other loop is its one pass, key for key)."""
-        inp = self._view_inputs(
-            view,
+        loop plays it — the loop's own stack whichever hand is being edited,
+        and the second hand's lanes with it (`_both_hands`): a loop whose
+        notes rest by chance is several passes of its grid, each rolled
+        afresh (`song_model.loop_passes`; every other loop is its one pass,
+        key for key)."""
+        asked = dict(
             patch=patch,
             chain=chain,
             mix=mix,
@@ -133,7 +134,33 @@ class LoopRender:
             arrangement=arrangement,
             parts=parts,
         )
+        s = self.state
+        loop = view not in BENCH_VIEWS and arrangement is None
+        if loop and patch is None:
+            with s.loop_stack():
+                inp = self._both_hands(self._view_inputs(view, **asked))
+        else:
+            inp = self._view_inputs(view, **asked)
+            if loop and mix:  # a sound tried on the edited lane, in the loop
+                inp = self._both_hands(inp)
         return sm.loop_passes(inp, LOOP_CAP_SECONDS)
+
+    def _both_hands(self, inp: RenderInputs) -> RenderInputs:
+        """A loop with the other hand's lanes after its own (state/hands.py
+        `hand_lanes`: none, and `inp` itself, while that hand has no notes).
+        A solo is heard across both hands."""
+        s = self.state
+        lanes = s.hand_lanes() if "synth" in inp.parts else []
+        if not lanes:
+            return inp
+        here = any(lay.get("solo") for lay in s.layers)
+        there = any(lay.get("solo") for lay in lanes)
+        if here and not there:
+            return inp
+        own = () if there and not here else inp.layers
+        muted = inp.main_muted or (there and not here)
+        theirs = [render_layer(lay, inp.arr) for lay in lanes]
+        return replace(inp, layers=(*own, *theirs), main_muted=muted)
 
     def _view_inputs(
         self,
@@ -220,7 +247,7 @@ class LoopRender:
             # or the phrase when no section plays it yet, on the song's key
             # and tempo and on its own (the loop's are another tune's)
             alone = song_bridge.track_alone(s.song, s.song_edit_track)
-            wide = {k: s.song[k] for k in song_bridge.SONG_WIDE}
+            wide = song_bridge.song_wide(s.song)
             src = (
                 alone[0]
                 if alone

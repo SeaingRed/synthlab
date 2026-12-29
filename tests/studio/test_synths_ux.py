@@ -84,10 +84,11 @@ def test_mod_targets_read_as_words_not_field_names(tmp_path):
     assert ">Filter LFO depth<" in route and ">filter_lfo_depth<" not in route
 
 
-def test_monitor_controls_say_they_are_not_saved(tmp_path):
+def test_monitor_says_what_is_saved_with_the_sound(tmp_path):
     html = make_client(tmp_path).get("/").text
     mon = html.split('class="monitor"')[1].split("</fieldset>")[0]
-    assert "not saved with the sound" in mon
+    assert "Room is saved with the sound; Volume is not" in mon
+    assert 'id="keys-recall"' in mon
     assert 'id="space"' in mon and 'id="volume"' in mon
 
 

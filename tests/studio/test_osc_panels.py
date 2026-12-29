@@ -130,8 +130,9 @@ def test_a_morph_sends_the_drawn_rows_back_drawn(client):
     s.slot_a = replace(
         s.patch, name="a", fm4_algo="additive", wt_table="crush", fm4_ratio2=5.0
     )
+    s.slot_b = s.patch
     r = client.post(
-        "/fragment/morph", data={"slot": "a", "t": "1"}, headers={"HX-Request": "true"}
+        "/fragment/ab/fade", data={"x": "0"}, headers={"HX-Request": "true"}
     )
     assert r.status_code == 200
     wt = _block(r.text, 'id="row-wt_table"', "</div>\n</div>")

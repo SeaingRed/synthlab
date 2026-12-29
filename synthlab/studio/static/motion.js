@@ -158,14 +158,16 @@
     if (S().isPlaying?.()) { restWant = url; return; }
     restUrl = url; restWant = null;
     const b = S().lastBufferUrl?.() === url && S().lastBuffer?.();
-    if (b) { rest = analyse(b); dirty = true; return; }
+    const got = (buf) => { rest = analyse(buf); dirty = true; document.dispatchEvent(new Event("overview")); };
+    if (b) return got(b);
     try {
       const bytes = await (await fetch(url)).arrayBuffer();
       const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
-      if (restUrl === url) { rest = analyse(buf); dirty = true; }
+      if (restUrl === url) got(buf);
     } catch { /* a stale key 404s after eviction: keep the last picture */ }
   }
   document.addEventListener("preview-ready", (e) => loadRest(e.detail?.url));
+  S().overview = (buf) => (buf ? analyse(buf) : rest)?.peaks; // soundwave.js: the outline beside the sound's name
   // a fresh page has no preview yet: ask for this view's own mix once, idle
   let primed = null;
   function primeRest() {

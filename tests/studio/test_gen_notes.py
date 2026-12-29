@@ -453,6 +453,10 @@ def test_the_styles_are_whole_and_name_only_what_exists():
         "chiptune",
         "hardstyle",
         "phonk",
+        "hard_techno",
+        "acid_techno",
+        "dub_techno",
+        "rock",
     }
     assert styles.DEFAULT == "melodic_techno"
     for key, st in styles.STYLES.items():

@@ -7,7 +7,9 @@
    41) and holds its ■ (stop the lane at the quantise point); a row's ▸
    launches the scene (Alt+1…8: one render, one undo step; a lane whose
    slot there is empty stops), ⤓ keeps it as an idea (the Loops panel's
-   "ideas"), →§ makes it a section of the song. A cell's click (or Space,
+   "ideas"), →§ makes it a section of the song. With two hands the grid is
+   the edited hand's; a scene launches both hands' slots of its row, and its
+   button says how many the other hand has there (`row.other`). A cell's click (or Space,
    or Enter) SELECTS it — the one selection (slots.js, per tab): a filled
    cell's loop opens on its lane (`/fragment/perform/slot/launch` with
    `select`: the editor shows it, it plays there from the quantise point,
@@ -43,12 +45,14 @@
   </div>
   {% for row in sl.rows %}
   {% set r = row.i %}
-  <div class="sl-row{% if row.on %} is-on{% endif %}" role="row" data-row="{{ r }}">
+  <div class="sl-row{% if row.on %} is-on{% endif %}" role="row" data-row="{{ r }}" data-scene='{{ row.slots | tojson }}'>
     <button type="button" class="btn btn-s sl-scene" hx-post="/fragment/perform/scene/launch" hx-swap="none"
             hx-vals='{{ {"row": r} | tojson }}' {% if row.on %}data-state="on"{% endif %}{% if not row.filled %} disabled{% endif %}
             data-cmd="Launch scene {{ r + 1 }}" data-cmd-group="Launch" data-keys="Alt+{{ r + 1 }}"
             aria-label="launch scene {{ r + 1 }}{{ ' ' ~ row.name if row.name else '' }}"
-            title="{{ (row.name ~ ' — ') if row.name else '' }}launch every lane's slot of scene {{ r + 1 }} at the quantise point (Alt+{{ r + 1 }}): a lane with an empty slot here stops. The deck's Scene source plays the selected cell's row">▸ {{ r + 1 }}{% if row.name %} <small>{{ row.name }}</small>{% endif %}</button>
+            title="{{ (row.name ~ ' — ') if row.name else '' }}launch every lane's slot of scene {{ r + 1 }}{{ ', both hands,' if row.other else '' }} at the quantise point (Alt+{{ r + 1 }}): a lane with an empty slot here stops. The deck's Scene source plays the selected cell's row">▸ {{ r + 1 }}{% if row.name %} <small>{{ row.name }}</small>{% endif %}
+      {#- the other hand's half of the scene: launched with it -#}
+      {%- if row.other %}<i class="sl-other" title="the other hand's half, launched with it: {{ row.other.loops | join(', ') }}. Switch hands to see its slots">{{ '◨' if row.other.hand else '◧' }}{{ row.other.loops | length }}</i>{% endif %}</button>
     {% for c in row.cells %}
     {% set lane = sl.lanes[c.lane] %}
     {% set v = {"lane": c.lane, "row": r} | tojson %}
