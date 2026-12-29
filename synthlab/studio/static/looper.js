@@ -45,7 +45,12 @@
 //   "Keep set → Song" posts it (POST /looper/song: sections, a lane a slot).
 //   Nothing is kept per page load: it starts clean, no slot and no set (each
 //   loop stays a take in the Loops list).
-// Budget: <= 958 code lines (250 -> 286: loop key per take + loop-to-sample;
+// - How a loop is played (loopshape.js: a part of it, backwards, slower,
+//   faster) changes while it sounds: the source is swapped for one of the new
+//   cycle, counted from the same bar line, so it never slides off the beat.
+//   The set logs it, and the sound (pan, low pass…), for the Song. A scene
+//   (loopscenes.js) is `mix()` kept and `launch()`ed on a bar line.
+// Budget: <= 1055 code lines (250 -> 286: loop key per take + loop-to-sample;
 // 286 -> 370: live beat pips, pad reset progress, beats/time left, queued states, fixed bar length;
 // 370 -> 440: 1-bar count-in, slot overdub, mini waveform preview;
 // 440 -> 820: the genre board — saved boards and scenes, browsing saved
@@ -55,19 +60,23 @@
 // interface between the two first).
 // 820 -> 950: takes of minutes, the ring and what was just played, half /
 // double / undo, mute, bring back, the panels; the arrays are looptake.js's;
-// 950 -> 958: `put`, a loop cut from a live recording into the next slot.
+// 950 -> 958: `put`, a loop cut from a live recording into the next slot;
+// 958 -> 1055: a loop played another way as it sounds, scenes of the whole mix
+// on one bar line, and both in the log (their own halves are loopshape.js's
+// and loopscenes.js's; the slots' sources, gains and log are here).
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
   const KEY = "synthlab.looper", SRC = "synthlab.looperSource", LEN = "synthlab.looperLen", CNT = "synthlab.looperCountIn", LENS = [0, 1, 2, 4, 8, 16, 32], LET = "ABCDEFGHIJKL", MAX_LOG = 4096;
+  const { PLAIN, isPlain, clean, same, seconds, cycle, head } = S.loopShape;
   const $ = (id) => document.getElementById(id), root = () => $("looper");
-  const slots = [...LET].map((letter) => ({ letter, id: "", n: 0, clip: "", bars: 0, level: 1, buf: null, peaks: null, src: null, gain: null, on: false, at: 0, stopAt: 0 }));
+  const slots = [...LET].map((letter) => ({ letter, id: "", n: 0, clip: "", bars: 0, level: 1, shape: {...PLAIN}, live: [], cyc: null, buf: null, peaks: null, src: null, gain: null, on: false, at: 0, stopAt: 0 }));
   // a slot's loops: "A", then "A2"… once cleared and recorded again (a play in the log names its loop);
   // set.takes: every loop of the set by its key, {clip, bars} — a cleared one still plays in the set's past
   // what the Change panel works on: the selected loop, else the last one touched (a take done, Space's
   // selection is already on the next empty slot); `cleared`: the last ✕, to bring back
-  let last = 0, cleared = null, open = "", tab = "shape";
+  let last = 0, cleared = null, open = "", tab = "play";
   const tgt = () => (filled(slots[sel]) ? slots[sel] : slots[last]);
   let own = null; // the looper's own clock {t0, bar, bpm}: null while the page's ▶ gives the bar lines
   let set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: 2, bpm: 120 }, rec = null, sel = 0, node = null, nodeCtx = null, from = null, was = false, raf = 0;
@@ -91,11 +100,23 @@
   // ---- the set's log --------------------------------------------------------
   function log(op, s, t, v) {
     if (!set.live) return;
-    const bar = Math.round(setAt(t) * 16) / 16, last = set.log[set.log.length - 1];
-    if (op === "level" && last?.op === "level" && last.slot === s.letter && last.bar === bar) { last.v = v; return; }
+    const bar = Math.round(setAt(t) * 16) / 16, moves = { level: () => ({ v: r3(v) }), shape: () => ({ shape: s.shape }), fx: () => ({ fx: heardFx(s) }) }[op];
+    if (op === "play" || op === "fx") {
+      const now = JSON.stringify(heardFx(s));
+      if (op === "fx" && s.told === now) return;
+      s.told = now;
+    }
+    // (moved again before a scene's own change on the bar line ahead: that one never sounds)
+    if (moves && set.log.some((e) => e.bar > bar)) set.log = set.log.filter((e) => !(e.bar > bar && e.op === op && e.slot === s.letter));
+    const last = set.log.at(-1);
+    if (moves && last?.op === op && last.slot === s.letter && last.bar === bar) return void Object.assign(last, moves());
     if (set.log.length >= MAX_LOG) return S.toast?.("The set's log is full: keep it to the Song, or start a new set.");
-    const e = op === "stop" ? { bar, slot: s.letter, op } : { bar, slot: s.letter, op, v: r3(v) };
-    if (op === "play") e.loop = s.id;
+    const e = { bar, slot: s.letter, op, ...moves?.() };
+    if (op === "play") {
+      Object.assign(e, { v: r3(v), loop: s.id });
+      if (!isPlain(s.shape)) e.shape = s.shape;
+      if (Object.keys(defaultFx).some((k) => heardFx(s)[k] !== defaultFx[k])) e.fx = heardFx(s);
+    }
     set.log.push(e);
   }
   function begin(at) { set = { live: true, log: [], takes: {}, base: 0, ref: at, bar: barLen(), bpm: S.tempo?.() || 120 }; }
@@ -108,67 +129,126 @@
   // ---- playback --------------------------------------------------------------
   let soloSlot = null;
   const defaultFx = {pan:0, tone:100, swing:0, pulse:0, muted:false};
-  function applyFx(s) {
+  // a slot's sound as heard: another slot's solo mutes it
+  const heardFx = (s) => ({ ...defaultFx, ...s.fx, muted: !!(s.fx?.muted || (soloSlot && soloSlot !== s)) });
+  // to `v` from `when` (0: now), whatever was on its way
+  function ease(param, v, tc, when = 0) {
+    const now = param.owner.currentTime;
+    param.to.cancelScheduledValues(now);
+    param.to.setTargetAtTime(v, Math.max(now, when), tc);
+  }
+  function applyFx(s, when) {
     if (!s.fxGraph) return;
-    const {filter, pan, gate, rate, panDepth, pulseDepth} = s.fxGraph;
-    const fx = s.fx || defaultFx, c = gate.context, now = c.currentTime;
-    const muted = fx.muted || (soloSlot && soloSlot !== s);
-    filter.frequency.setTargetAtTime(Math.min(c.sampleRate / 2, 45 * 500 ** (fx.tone / 100)), now, .012);
-    pan.pan.setTargetAtTime(fx.pan / 100, now, .01);
-    panDepth.gain.setTargetAtTime(fx.swing / 100 * (1 - Math.abs(fx.pan / 100)), now, .01);
-    rate.frequency.setTargetAtTime(1 / (activeClk()?.bar || barLen()), now, .01);
-    const depth = muted ? 0 : fx.pulse / 200;
-    pulseDepth.gain.setTargetAtTime(depth, now, .01);
-    gate.gain.setTargetAtTime(muted ? 0 : 1 - depth, now, .01);
+    const {filter, pan, gate, panDepth, pulseDepth} = s.fxGraph, owner = gate.context, fx = heardFx(s);
+    const depth = fx.muted ? 0 : fx.pulse / 200;
+    ease({owner, to:filter.frequency}, Math.min(owner.sampleRate / 2, 45 * 500 ** (fx.tone / 100)), .012, when);
+    ease({owner, to:pan.pan}, fx.pan / 100, .01, when);
+    ease({owner, to:panDepth.gain}, fx.swing / 100 * (1 - Math.abs(fx.pan / 100)), .01, when);
+    ease({owner, to:pulseDepth.gain}, depth, .01, when);
+    ease({owner, to:gate.gain}, fx.muted ? 0 : 1 - depth, .01, when);
+  }
+  function setLevel(s, when) {
+    if (s.gain) ease({owner:s.gain.context, to:s.gain.gain}, s.level, .007, when);
+  }
+  // the slots' sound changed by hand: heard now, and in the set
+  function voiced(some) {
+    for (const s of some) { applyFx(s); if (s.on && s.src && runs()) log("fx", s, ctx().currentTime); }
+  }
+  // the auto pan's and the pulse's sine: round once a bar, from the bar line (as the Song renders it)
+  function sweep(s, at, t) {
+    const g = s.fxGraph, c = ctx(), bar = activeClk()?.bar || barLen(), from = at + Math.max(0, Math.ceil((t - at) / bar - 1e-6)) * bar;
+    try { g.rate?.stop(from); } catch {}
+    g.rate = c.createOscillator(); g.rate.frequency.value = 1 / bar;
+    g.rate.connect(g.panDepth); g.rate.connect(g.pulseDepth); g.rate.start(from);
   }
   function gainOf(s) {
-    const c = ctx();
-    if (!s.gain || s.gain.context !== c) {
+    const c = ctx(), fresh = !s.gain || s.gain.context !== c;
+    if (fresh) {
       const filter = c.createBiquadFilter(), pan = c.createStereoPanner(), gate = c.createGain();
-      const rate = c.createOscillator(), panDepth = c.createGain(), pulseDepth = c.createGain();
+      const panDepth = c.createGain(), pulseDepth = c.createGain();
       filter.Q.value = -3;
       filter.frequency.value = Math.min(22000, c.sampleRate / 2);
       panDepth.gain.value = pulseDepth.gain.value = 0;
-      rate.connect(panDepth).connect(pan.pan);
-      rate.connect(pulseDepth).connect(gate.gain);
-      rate.start();
+      panDepth.connect(pan.pan);
+      pulseDepth.connect(gate.gain);
       s.gain = c.createGain();
       s.gain.gain.value = s.level;
       s.gain.connect(filter).connect(pan).connect(gate);
-      s.fxGraph = {filter, pan, gate, rate, panDepth, pulseDepth};
+      s.fxGraph = {filter, pan, gate, rate: null, panDepth, pulseDepth};
     }
     s.fxGraph.gate.connect(S.getMix());
-    applyFx(s);
+    if (fresh || !s.src) applyFx(s);
     return s.gain;
   }
   function resetSlotFx(s) {
     if (soloSlot === s) soloSlot = null;
     s.fx = {...defaultFx};
-    for (const slot of slots) applyFx(slot);
+    voiced(slots);
   }
   document.addEventListener("input", e => {
     const field = e.target.dataset?.boardFx;
     if (!field) return;
     const s = tgt();
     s.fx = {...defaultFx, ...s.fx, [field]:+e.target.value};
-    applyFx(s);
+    voiced([s]);
   });
+  // what goes round: the loop, or the cycle its way of playing makes of it (kept until either changes)
+  function round(s) {
+    if (isPlain(s.shape)) return s.buf;
+    if (s.cyc?.of !== s.buf || !same(s.cyc.shape, s.shape)) {
+      const b = s.buf, [L, R] = cycle([b.getChannelData(0), b.getChannelData(b.numberOfChannels - 1)], b.sampleRate, s.shape);
+      s.cyc = { of: b, shape: s.shape, buf: bufOf(L, R, L.length, L.length, b.sampleRate) };
+    }
+    return s.cyc.buf;
+  }
+  const SWAP = 0.012; // one way of playing into the next, s (loopshape.py SWAP_S)
   // its phase 0 on `at`: a bar line already gone starts now, as far in as the loop has gone
-  function startSrc(s, at) {
-    const c = ctx(), src = c.createBufferSource(), t = Math.max(at, c.currentTime + 0.005), d = s.buf.duration;
-    src.buffer = s.buf; src.loop = true; src.connect(gainOf(s));
-    src.start(t, (t - at) % d);
+  // (`t`: a swap, faded in there)
+  function startSrc(s, at, t = 0) {
+    const c = ctx(), src = c.createBufferSource(), env = c.createGain(), from = t || Math.max(at, c.currentTime + 0.005), into = gainOf(s);
+    src.buffer = round(s); src.loop = true; src.connect(env).connect(into);
+    if (t) { env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + SWAP); } else sweep(s, at, from);
+    src.start(from, (from - at) % src.buffer.duration);
+    src.onended = () => env.disconnect();
+    s.live = [...s.live.filter((x) => x.to > c.currentTime), { src, env, from, to: Infinity }];
     s.src = src; s.at = at; s.stopAt = 0;
   }
   function stopSrc(s, at = 0) {
-    if (at > (ctx()?.currentTime ?? 0) + 0.005) {
-      try { s.src?.stop(at); } catch {}
-      s.stopAt = at;
-      return;
-    }
-    try { s.src?.stop(at); } catch {}
-    s.src = null; s.at = 0; s.stopAt = 0;
+    const later = at > (ctx()?.currentTime ?? 0) + 0.005;
+    for (const x of s.live) { try { x.src.stop(at); } catch {} x.to = Math.min(x.to, at); }
+    if (later) { s.stopAt = at; return; }
+    s.live = []; s.src = null; s.at = 0; s.stopAt = 0;
   }
+  // the sounding loop goes on another way from `when`, still counted from its own bar line
+  function swap(s, when = 0) {
+    if (!s.src) return;
+    const t = Math.max(when, ctx().currentTime + 0.01);
+    if (t <= s.at) { // not begun: it begins the new way
+      for (const x of s.live) if (x.from >= s.at) { x.src.stop(); x.to = 0; }
+      startSrc(s, s.at);
+      return log("shape", s, s.at);
+    }
+    for (const x of s.live) {
+      if (x.to < t) continue; // on its way out already
+      if (x.from >= t) { x.src.stop(); x.to = 0; continue; }
+      x.env.gain.cancelScheduledValues(t);
+      x.env.gain.setValueAtTime(1, t); x.env.gain.linearRampToValueAtTime(0, t + SWAP);
+      try { x.src.stop(t + SWAP); } catch {}
+      x.to = t + SWAP;
+    }
+    startSrc(s, s.at, t);
+    if (runs()) log("shape", s, t);
+  }
+  // loopshape.js's gesture and the Play tab: a loop played another way, at once
+  function reshapeLive(s, patch) {
+    const shape = clean({ ...s.shape, ...patch }), b = s.buf;
+    if (!filled(s) || same(shape, s.shape)) return;
+    if (rec && slots[rec.i] === s) return S.toast?.("Finish the take first.");
+    if ((b ? seconds(b.length, b.sampleRate, shape) : 0) > S.loopShape.MAX_SECONDS) return S.toast?.("Too long at that speed: play a shorter part of it first.");
+    s.shape = shape; if (s.on) swap(s); paint();
+  }
+  // (what works on the recording itself wants to hear all of it, as it was recorded)
+  const asPlayed = (s) => isPlain(s.shape) || void S.toast?.("This loop is played another way: press As recorded (Change, Play) first.");
   async function load(s) {
     if (s.buf || !s.clip) return !!s.buf;
     try { s.buf = await S.fetchBuffer(`/clip/${encodeURIComponent(s.clip)}.wav`, `Slot ${s.letter}'s loop is no longer in the clips.`); }
@@ -353,11 +433,11 @@
     if (set.live && set.ref != null) { set.base = Math.ceil(setAt(t) - 1e-6); set.ref = null; }
     own = null; paint();
   }
-  async function toggle(i) {
+  async function toggle(i, line) {
     const s = slots[i];
     if (s.on) {
       s.on = false;
-      if (runs()) { const at = nextBar(ctx()); stopSrc(s, at); log("stop", s, at); }
+      if (runs()) { const at = line ?? nextBar(ctx()); stopSrc(s, at); log("stop", s, at); }
       else stopSrc(s);
       return paint();
     }
@@ -369,7 +449,7 @@
     }
     S.ensureCtx?.(); ctx()?.resume?.();
     if (!(await load(s))) return;
-    const at = nextBar(ctx());
+    const at = line ?? nextBar(ctx());
     if (!set.live) begin(at);
     else if (set.ref == null) resume(at); // (not the poll's: it might pick the bar after)
     set.takes[s.id] = {clip:s.clip, bars:s.bars};
@@ -466,6 +546,7 @@
     silenceNotes();
     if (rec) return;
     const s = slots[i];
+    if (dub && !asPlayed(s)) return;
     if (dub && s.originalNotes) return S.toast?.("Restore notes before adding an overdub.");
     if (dub && !(await load(s))) return;
     S.ensureCtx?.();
@@ -595,6 +676,7 @@
   async function reshape(how) {
     const s = tgt();
     if (rec || !s.clip || !(await load(s))) return S.toast?.("Pick a saved loop first.");
+    if (!asPlayed(s)) return;
     if (s.originalNotes) return S.toast?.("Restore its notes first (Notes).");
     const bars = how === "half" ? s.bars / 2 : s.bars * 2, was = s.bars * bb();
     if (bars < 1 || bars % 1) return S.toast?.(`${plural(s.bars, "bar")} has no whole half.`);
@@ -631,24 +713,25 @@
     await S.send("/looper/song", form, { refused: "The set was not kept." });
   }
   function clear(s) {
-    if (filled(s) && s.clip) cleared = { i: slots.indexOf(s), clip: s.clip, bars: s.bars, label: s.label, level: s.level, fx: s.fx, notes: s.notes, originalNotes: s.originalNotes, history: s.history, peaks: s.peaks };
-    resetSlotFx(s);
+    if (filled(s) && s.clip) cleared = { i: slots.indexOf(s), clip: s.clip, bars: s.bars, label: s.label, level: s.level, fx: s.fx, shape: s.shape, scenes: S.loopScenes.forget(slots.indexOf(s)), notes: s.notes, originalNotes: s.originalNotes, history: s.history, peaks: s.peaks };
     s.originalNotes = null; s.notes = s.notes2 = []; s.history = []; s.label = "";
     if (rec?.i === LET.indexOf(s.letter)) cancel();
     if (s.on && runs()) log("stop", s, ctx().currentTime);
     stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, id: "", at: 0, stopAt: 0 }); // (its loop stays in set.takes)
+    s.shape = {...PLAIN}; s.cyc = null; resetSlotFx(s);
   }
   function bringBack() {
     const c = cleared, s = c && (filled(slots[c.i]) ? slots.find((x) => !filled(x)) : slots[c.i]);
     if (!s) return S.toast?.(c ? "Leave a slot empty first." : "Nothing was cleared.");
+    if (s === slots[c.i]) c.scenes?.();
     cleared = null; assignClip(s, c); last = slots.indexOf(s); if (sel === last) advance(last);
   }
   function newSet() {
     cleared = null; last = 0;
     silenceNotes();
-    scenes.clear();
+    S.loopScenes.clear();
     soloSlot = null;
-    for (const slot of slots) slot.fx = {...defaultFx};
+    for (const slot of slots) Object.assign(slot, {fx:{...defaultFx}, shape:{...PLAIN}, cyc:null});
     if (rec) cancel();
     for (const s of slots) { s.originalNotes = null; s.notes = s.notes2 = []; s.history = []; s.label = ""; stopSrc(s); Object.assign(s, { clip: "", bars: 0, buf: null, peaks: null, on: false, level: 1, id: "", n: 0, at: 0, stopAt: 0 }); s.gain && (s.gain.gain.value = 1); }
     set = { live: false, log: [], takes: {}, base: 0, ref: null, bar: barLen(), bpm: S.tempo?.() || 120 }; sel = 0; own = null;
@@ -722,23 +805,43 @@
     finally { rendering = false; }
   }
   const boardKey = "synthlab.looper.boards.1";
-  const scenes = new Map();
   function assignClip(s, data) {
     s.n++;
     s.id = s.n === 1 ? s.letter : s.letter + s.n;
     Object.assign(s, {clip:data.clip, bars:data.bars, label:data.label, level:data.level,
-      fx:{...defaultFx,...data.fx}, originalNotes:data.originalNotes || null, notes:data.notes || [], notes2:data.notes2 || [], peaks:data.peaks, history:[...(data.history || [])], buf:null});
-    if (s.gain) s.gain.gain.value = s.level;
+      fx:{...defaultFx,...data.fx}, shape:clean(data.shape), originalNotes:data.originalNotes || null, notes:data.notes || [], notes2:data.notes2 || [], peaks:data.peaks, history:[...(data.history || [])], buf:null});
+    setLevel(s); applyFx(s);
     set.takes[s.id] = {clip:s.clip, bars:s.bars};
   }
-  // every slot to `want` (true plays, false stops), all on one bar line
-  async function launch(want) {
+  // the mix as it is: a scene (null: a slot with no loop)
+  const mix = () => ({ on: slots.map((s) => s.on), solo: soloSlot?.letter || "",
+    slots: slots.map((s) => (filled(s) ? { level: s.level, fx: {...defaultFx, ...s.fx}, shape: s.shape } : null)) });
+  // a mix from the next bar line, all of it at once: every slot on or off, and with `slots` its level, sound
+  // and way of playing. The line, or null while it cannot
+  async function launch({ on: want, slots: dress, solo }) {
+    if (rec) return null;
     S.ensureCtx?.(); ctx()?.resume?.();
     const ready = await Promise.all(slots.map((x,i) => want[i] && filled(x) ? load(x) : true));
-    if (!ready.every(Boolean) || rec) return;
-    await Promise.all(slots.map((x,i) => filled(x) && !!want[i] !== x.on ? toggle(i) : null));
+    if (!ready.every(Boolean) || rec) return null;
+    const at = runs() || slots.some((s,i) => want[i] && filled(s)) ? nextBar(ctx()) : ctx().currentTime;
+    if (dress) {
+      soloSlot = slots.find((s) => s.letter === solo && filled(s)) || null;
+      slots.forEach((s, i) => {
+        const d = filled(s) && dress[i], stays = s.on && want[i] && s.src, moved = d && !same(s.shape, d.shape), was = s.level;
+        if (d) Object.assign(s, { level: d.level, fx: {...defaultFx, ...d.fx}, shape: clean(d.shape) });
+        const when = s.src ? at : 0;
+        setLevel(s, when); applyFx(s, when);
+        if (!stays) return;
+        if (s.level !== was) log("level", s, at, s.level);
+        log("fx", s, at);
+        if (moved) swap(s, at);
+      });
+    }
+    await Promise.all(slots.map((x,i) => filled(x) && !!want[i] !== x.on ? toggle(i, at) : null));
+    if (set.live && set.ref == null && slots.some((s) => s.on)) resume(at);
+    return at;
   }
-  async function boardAction(cmd, pick) {
+  async function boardAction(cmd) {
     const s = tgt();
     if (rec || slots.some(x => x.buf && !x.clip)) return S.toast?.("Wait for recorded takes to save.");
     try {
@@ -757,8 +860,8 @@
         if (!name) return;
         if (cmd === "saveBoard") {
           if (boards.has(name) && !(await S.ask("Replace the saved board “" + name + "”?", root()))) return;
-          boards.set(name, {bar:barLen(), scenes:[...scenes], slots:slots.map(x => ({
-            clip:x.clip, bars:x.bars, label:x.label, level:x.level, fx:x.fx, notes:x.notes, originalNotes:x.originalNotes, history:x.history, peaks:peaksOf(x)
+          boards.set(name, {bar:barLen(), scenes:S.loopScenes.all(), slots:slots.map(x => ({
+            clip:x.clip, bars:x.bars, label:x.label, level:x.level, fx:x.fx, shape:x.shape, notes:x.notes, originalNotes:x.originalNotes, history:x.history, peaks:peaksOf(x)
           }))});
           localStorage.setItem(boardKey, JSON.stringify([...boards]));
           S.toast?.("Board saved in this browser."); boardNames(name);
@@ -768,13 +871,9 @@
           if (Math.abs(data.bar - barLen()) > .001) return S.toast?.("Match the saved bar length: " + data.bar.toFixed(3) + " seconds.");
           if ((set.live || slots.some(filled)) && !(await S.ask("Load “" + name + "” and discard the current performance log?", root()))) return;
           newSet();
-          for (const [key,value] of data.scenes) scenes.set(key,value);
-          data.slots.forEach((d,i) => d.clip ? assignClip(slots[i],d) : Object.assign(slots[i],d));
+          S.loopScenes.load(data.scenes);
+          data.slots.forEach((d,i) => d.clip ? assignClip(slots[i],d) : null);
         }
-      } else {
-        if (cmd === "launchScene") return void await launch(scenes.get(pick) || []);
-        if (!slots.some((x) => x.on)) return S.toast?.("Play the loops this scene should hold, then save it.");
-        scenes.set(`Scene ${scenes.size + 1}`, slots.map(x => x.on)); // (named by itself: nothing to type while playing)
       }
       paint();
     } catch (error) { S.toast?.(String(error), "error"); }
@@ -807,6 +906,19 @@
     const n = 144, pk = r.pk, top = Math.max(0.05, ...pk);
     return pk.length <= n ? pk.map((v) => v / top) : Array.from({ length: n }, (_, k) => Math.max(...pk.slice(Math.floor(k * pk.length / n), Math.floor((k + 1) * pk.length / n))) / top);
   }
+  // the area played, on a wave: its ends where they are (style.css), whole or a part
+  function drawArea(well, s) {
+    const { a, b } = s.shape, sig = `${a}:${b}`;
+    if (!well || well.dataset.area === sig) return;
+    well.dataset.area = sig;
+    well.toggleAttribute("data-part", a > 0 || b < 1);
+    well.style.setProperty("--a", a); well.style.setProperty("--b", b);
+    for (const end of well.querySelectorAll('[role="slider"]')) {
+      end.setAttribute("aria-valuenow", Math.round(s.shape[end.dataset.edge] * 100));
+      end.setAttribute("aria-valuetext", `bar ${(s.shape[end.dataset.edge] * s.bars + 1).toFixed(2)}`);
+    }
+  }
+  // (`prog`: the playhead, in % of the whole loop)
   function drawWave(pad, cv, s, state, prog, r) {
     const size = sizes.get(cv);
     if (!size) { sizes.set(cv, [0, 0]); seen.observe(cv); return; }
@@ -814,7 +926,7 @@
     const pk = r ? takePeaks(r) : peaksOf(s), live = state === "playing" || state === "rec", q = live ? Math.round(prog * 2) : -1;
     const rectW = Math.round(size[0] * Math.min(2, window.devicePixelRatio || 1));
     const rectH = Math.round(size[1] * Math.min(2, window.devicePixelRatio || 1));
-    const sig = pk ? `${s.id}:${s.bars}:${state}:${r ? r.pk.length : q}:${rectW}x${rectH}` : `empty:${rectW}x${rectH}`;
+    const sig = pk ? `${s.id}:${s.bars}:${s.shape.a}:${s.shape.b}:${s.shape.dir}:${state}:${r ? r.pk.length : q}:${rectW}x${rectH}` : `empty:${rectW}x${rectH}`;
     if (cv.dataset.sig === sig) return;
     cv.dataset.sig = sig;
     if (rectW > 0 && rectH > 0 && (cv.width !== rectW || cv.height !== rectH)) { cv.width = rectW; cv.height = rectH; }
@@ -835,9 +947,10 @@
     const bw = w / pk.length, gap = Math.max(1, bw * 0.28), capW = Math.max(1.5, bw - gap), headX = (prog / 100) * w;
     for (let k = 0; k < pk.length; k++) {
       const v = pk[k], bh = Math.max(2, v * (h - 6)), x = k * bw + gap * 0.5, y = (h - bh) / 2;
-      const lit = r || live && ((k + 0.5) / pk.length) * 100 <= prog;
+      const place = (k + 0.5) / pk.length, inside = r || (place >= s.shape.a && place <= s.shape.b);
+      const lit = r || live && inside && (s.shape.dir === "rev" ? place * 100 >= prog : place * 100 <= prog);
       g.fillStyle = lit ? hot : dim;
-      g.globalAlpha = lit ? 0.96 : 0.36;
+      g.globalAlpha = lit ? 0.96 : inside ? 0.36 : 0.12;
       g.beginPath();
       g.roundRect ? g.roundRect(x, y, capW, bh, capW * 0.5) : g.rect(x, y, capW, bh);
       g.fill();
@@ -849,6 +962,8 @@
     }
     g.globalAlpha = 1;
   }
+  // the bars a loop takes to come round, as it is played
+  const turnBars = (s) => s.bars * (s.shape.b - s.shape.a) / s.shape.speed * (s.shape.dir === "pong" ? 2 : 1);
   function paint() {
     const el = root();
     if (!el) return;
@@ -872,15 +987,13 @@
       if (+input.value !== v) { input.value = v; input.style.setProperty("--fill", `${((v - input.min) / (input.max - input.min)) * 100}%`); }
     }
     attr(does("muteFx"), "aria-pressed", !!fx.muted); attr(does("soloFx"), "aria-pressed", soloSlot === t);
+    for (const b of el.querySelectorAll('[data-looper="way"], [data-looper="speed"]')) { attr(b, "aria-pressed", b.dataset.way ? b.dataset.way === t.shape.dir : +b.dataset.speed === t.shape.speed); b.disabled = !on; }
+    if (does("asRecorded")) does("asRecorded").disabled = !on || isPlain(t.shape);
     const audition = playingNotes.has(t), notes = does("liveNotes");
     text(notes, audition ? "Stop live notes" : "Live notes"); attr(notes, "aria-pressed", audition);
     if (does("undoDub")) does("undoDub").disabled = !t.history?.length;
     if (does("unclear")) does("unclear").hidden = !cleared;
-    const mix = $("looper-scenes"), names = [...scenes.keys()], sc = JSON.stringify(names);
-    if (mix && mix.dataset.sig !== sc) {
-      mix.dataset.sig = sc;
-      mix.replaceChildren(...names.map((n) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-s", textContent: n, title: `Play the loops of “${n}” from the next bar line, stop the others` }); b.dataset.looper = "launchScene"; b.dataset.scene = n; return b; }));
-    }
+    S.loopScenes.paint(now);
     boardNames();
     const clk = activeClk(), beatSec = (clk?.bar || barLen()) / (clk?.bb || bb()), { idx: beatIdx, left: beatsLeftBar } = paintBeats(clk, now);
     for (const pad of el.querySelectorAll(".looper-pad")) {
@@ -892,7 +1005,7 @@
       pad.toggleAttribute("data-muted", !!s.fx?.muted || !!(soloSlot && soloSlot !== s && filled(s)));
       const name = playingNotes.has(s) ? "live notes" : s.label || (filled(s) ? (s.clip ? (s.notes?.length ? plural(s.notes.length, "note") : "audio") : "saving…") : "");
       text(pad.querySelector(".looper-name"), name);
-      let said = "empty", left = "", prog = 0;
+      let said = "empty", left = "", prog = 0, place = null;
       if (state === "armed") {
         const dt = Math.max(0, rec.at + rec.lag - now), bl = Math.max(1, Math.ceil(dt / beatSec - 1e-4));
         said = rec.dub ? "dub arm" : "armed"; left = `in ${bl}b · ${fmtSec(dt)}`; prog = Math.max(0, Math.min(100, (1 - dt / (rec.bar || 2)) * 100));
@@ -914,16 +1027,18 @@
         said = `${s.bars} bar${s.bars === 1 ? "" : "s"}`; left = `${state === "queued-play" ? "▶" : "■"} in ${bl}b`;
         prog = Math.max(0, Math.min(100, (1 - dt / (clk?.bar || barLen())) * 100));
       } else if (state === "playing") {
-        const dur = s.bars * (clk?.bar || barLen()), elap = ((now - s.at) % dur + dur) % dur, frac = elap / dur;
-        const cb = Math.min(s.bars, Math.floor(frac * s.bars) + 1), rem = dur - elap, bl = Math.max(1, Math.ceil(rem / beatSec - 1e-4));
-        said = `${cb}/${s.bars}`; left = clockOf(rem); prog = frac * 100;
+        const plays = turnBars(s), dur = plays * (clk?.bar || barLen()), elap = ((now - s.at) % dur + dur) % dur, frac = elap / dur;
+        said = `${Math.floor(frac * plays) + 1}/${+plays.toFixed(2)}`; left = clockOf(dur - elap); prog = frac * 100; place = head(s.shape, frac) * 100;
       } else if (state === "stopped") {
-        said = plural(s.bars, "bar"); left = clockOf(s.bars * (clk?.bar || barLen()));
+        const plays = turnBars(s);
+        said = plural(+plays.toFixed(2), "bar"); left = clockOf(plays * (clk?.bar || barLen()));
       }
       text(pad.querySelector(".looper-bars"), said); text(pad.querySelector(".looper-left"), left);
       const bar = pad.querySelector(".looper-prog i"), w = `scaleX(${(prog / 100).toFixed(4)})`;
       if (bar && bar.style.transform !== w) bar.style.transform = w;
-      if (state !== "empty") drawWave(pad, pad.querySelector(".looper-wave"), s, state, prog, mine && !rec.dub ? rec : null);
+      if (state !== "empty") { drawWave(pad, pad.querySelector(".looper-wave"), s, state, place ?? prog, mine && !rec.dub ? rec : null); drawArea(pad.querySelector(".looper-well"), s); }
+      if (s === t && on && open === "change" && tab === "play" && !mine) { const big = $("looper-area"); drawWave(big, big.querySelector("canvas"), s, state, place ?? prog, null); drawArea(big, s); }
+      text(pad.querySelector(".looper-way"), (s.shape.dir === "rev" ? "←" : s.shape.dir === "pong" ? "↔" : "") + (s.shape.speed === 1 ? "" : s.shape.speed === 2 ? "2×" : "½×"));
       const k = pad.querySelector("input");
       if (document.activeElement !== k && +k.value !== s.level) { k.value = s.level; k.style.setProperty("--fill", `${(s.level / 1.5) * 100}%`); }
       const [play, dub, mute, x] = pad.querySelectorAll("button");
@@ -980,7 +1095,7 @@
     else if (what === "count") localStorage.setItem(CNT, countIn() ? "0" : "1");
     else if (what === "rec") press();
     else if (what === "keepPlayed") void keepPlayed();
-    else if (what === "playAll" || what === "stopAll") void launch(slots.map(() => what === "playAll"));
+    else if (what === "playAll" || what === "stopAll") void launch({ on: slots.map(() => what === "playAll") });
     else if (what === "panel") { const p = t.closest("button").dataset.panel; open = open === p ? "" : p; if (open === "change" && filled(slots[sel])) last = sel; }
     else if (what === "tab") tab = t.closest("button").dataset.tab;
     else if (what === "half" || what === "twice") void reshape(what);
@@ -993,15 +1108,17 @@
       newSet();
     })();
     else if (["browse","original","revoice","effect"].includes(what)) void browse(what);
+    else if (what === "way" || what === "speed") { const b = t.closest("button"); reshapeLive(it, what === "way" ? { dir: b.dataset.way } : { speed: +b.dataset.speed }); }
+    else if (what === "asRecorded") reshapeLive(it, PLAIN);
     else if (what === "resetFx") resetSlotFx(it);
     else if (what === "soloFx") {
       soloSlot = soloSlot === it ? null : it;
-      for (const slot of slots) applyFx(slot);
+      voiced(slots);
     }
     else if (what === "muteFx" || what === "mute") {
       const s = what === "mute" ? slots[i] : it;
       s.fx = {...defaultFx, ...s.fx, muted:!s.fx?.muted};
-      applyFx(s);
+      voiced([s]);
     }
     else if (what === "vary" || what === "undoVary") varyNotes(it,what === "undoVary");
     else if (what === "freezeNotes") void freezeNotes(playingNotes.get(it));
@@ -1014,7 +1131,7 @@
     }
     else if (what === "liveNotes") void listenNotes();
     else if (what === "wide") S.workspace?.rows(el).find(([l]) => /focus/i.test(l))?.[1]();
-    else if (["rename","copy","saveBoard","loadBoard","storeScene","launchScene"].includes(what)) void boardAction(what, t.closest("button").dataset.scene);
+    else if (["rename","copy","saveBoard","loadBoard"].includes(what)) void boardAction(what);
     else if (what === "play") void toggle(i);
     else if (what === "dub") void record(i, true);
     else if (what === "clear") clear(slots[i]);
@@ -1029,7 +1146,7 @@
     if (!pad || k.type !== "range") return;
     const s = slots[LET.indexOf(pad.dataset.slot)], v = Math.min(1.5, Math.max(0, +k.value || 0)), c = ctx();
     s.level = v; k.style.setProperty("--fill", `${(v / 1.5) * 100}%`);
-    if (s.gain && c) s.gain.gain.setTargetAtTime(v, c.currentTime, 0.007);
+    setLevel(s);
     if (s.on && c && runs()) log("level", s, c.currentTime, v);
   });
   // Space on the Synths page is the looper's, always — never the phrase (its ▶ is a click); false: not its
@@ -1069,6 +1186,8 @@
     if (await load(slots[i])) await toggle(i);
     S.toast?.(`In looper slot ${slots[i].letter}, playing.`);
   }
-  S.looper = { put, slots: () => slots, set: () => set, space, idle, paint }; // letters.js, transport.js; tests and the console
+  // (slotAt: the loop of a row, else the Change panel's; for loopshape.js and loopscenes.js)
+  const slotAt = (letter) => { const s = letter ? slots[LET.indexOf(letter)] : tgt(); return s && filled(s) ? s : null; };
+  S.looper = { put, slots: () => slots, set: () => set, space, idle, paint, slotAt, shape: reshapeLive, mix, launch }; // letters.js, transport.js; tests and the console
   S.looperClock = () => own; // click.js: the metronome ticks the looper's own clock while it runs
 })();

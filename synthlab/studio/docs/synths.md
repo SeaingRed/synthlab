@@ -666,8 +666,43 @@ tempo, bar 1 where its first take or play starts, which the metronome
 - **Changing a loop**: Half and Double keep a new take of the result, and
   an overdub mixes into it; each keeps what was before for "Undo change".
   "Undo clear" brings the last cleared loop back. Mute leaves it going
-  round. A scene names itself. Tests: `tests/studio/test_looper_take.py`
+  round. Tests: `tests/studio/test_looper_take.py`
   (the arrays, under node), `tests/browser/test_looper.py` (played).
+
+**Playing a loop live** (`static/loopshape.js`, its twin
+`studio/loopshape.py`; Change, "Play", and every row's wave): a slot's
+`shape` `{a, b, dir, speed}` — the part played (0..1 of the loop), forwards,
+backwards or there and back, at ½, 1 or 2 times the speed, the pitch going
+with it as tape's does. The recording is never touched.
+
+- **On its bar line, always**: a change while it sounds swaps the source
+  for one of the new cycle over 12 ms (`swap`), its place counted from the
+  slot's own bar line (`s.at`), not from where the ear was. A part that is
+  not whole bars goes round against the others, on purpose.
+- **`cycle` is one definition in two languages**, held together by
+  `tests/studio/test_loop_shape.py`: twice the speed is low-passed before it
+  is thinned and half is filled in by the same half-band taps; the last 6 ms
+  of a part fade into what comes before its start, so a cut in a note does
+  not click; there-and-back has no seam. A cycle is at most 240 s, a part at
+  least 20 ms. The whole loop, forwards at 1 is the recording itself.
+- **The gesture** (`[data-loop-area]`): an end or the middle dragged, a part
+  drawn across a wave that plays whole; sixteenths of a bar, Alt off the
+  grid, double-click all of it. The Change panel's ends are sliders (arrows a
+  sixteenth of a bar, with Shift a quarter).
+- Overdub, Half and Double work on the recording, so they ask for "As
+  recorded" first. Duplicate and the boards keep the shape.
+- The auto pan's and the pulse's sine start on a bar line (`sweep`), so the
+  Song can draw the same one.
+
+**Scenes** (`static/loopscenes.js`, the line under the loops): a scene is
+the whole mix (`S.looper.mix()`): what plays, solo, and each slot's level,
+sound (mute included) and shape. One is current and what is changed belongs
+to it, written down when another takes over; every loop stopped is a pause,
+not a change. "+ Scene" starts as a copy of the current one. A press
+launches it (`S.looper.launch`): loops, levels, sound and shapes all on the
+next bar line, and into the log. Cleared slots leave every scene (Undo clear
+puts them back); a saved board holds them, an older board's on/off scenes
+still load. Tests: `tests/browser/test_looper_live.py`.
 
 Not built: tempo
 changes inside a set, the beat in a loop, the looper on another page,

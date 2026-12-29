@@ -1508,7 +1508,7 @@ raises the section render's own "Rendering …" notice.
 **The Synths page's looper keeps its set as sections**
 (`studio/looperset.py`, pure; `routes/looper.py`, `POST /looper/song`;
 the looper itself is synths.md, "The looper"). The post: `log` (JSON, at
-most `looperset.MAX_EVENTS`: `{bar, slot, op: play | stop | level, v}`, a
+most `looperset.MAX_EVENTS`: `{bar, slot, op: play | stop | level | shape | fx, v, shape, fx}`, a
 play naming the loop it started, `loop`: its key, "A" or "A2"…), `slots`
 (`{key: {clip, bars}}`, each a clip the store holds), `bars`,
 `bpm`, `meter`. One `_commit`, so ONE undo step ("keep the looper's
@@ -1533,6 +1533,14 @@ set"); a refusal is a 422 toast and nothing changed.
   knob dragged — one ramp from where it started to where it ended, the gap
   the smallest of `looperset.RAMP_GAPS` (0 to 8 bars) that fits
   `MAX_LANE_POINTS`.
+- **How it was played and its sound are in the audio** (`loopshape.py`): a
+  `shape` change goes on from the same bar line, one way fading into the
+  next as on the page; `fx` (pan, low pass, auto pan, pulse, mute, another
+  slot's solo) is `dress`, the page's Web Audio nodes written out — held to
+  Chrome's own by `tests/browser/test_looper_live.py`. Moves within an
+  eighth of a bar of each other are one straight line. A slot muted through
+  a section is no take. The first section of a low-passed loop is a clip of
+  its own (the filter starts empty), so it does not fold into the repeats.
 - **Repeats**: neighbouring sections alike (bars, clips, gains, lanes)
   are one section's repeats, up to `MAX_SECTION_REPEATS`.
 - **Bounded before it is tiled**: a set longer than `MAX_SONG_SECONDS` is

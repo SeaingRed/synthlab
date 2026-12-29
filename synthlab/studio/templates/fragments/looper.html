@@ -49,11 +49,11 @@
       <button type="button" class="btn btn-s" data-looper="unclear" hidden title="Bring back the loop you cleared last">↶ Undo clear</button>
       <button type="button" class="btn btn-s" data-looper="keep" disabled
               data-cmd="Looper: keep the set as song sections" data-cmd-group="Looper"
-              title="Everything you did, bar by bar, as sections at the end of the song: a lane for each loop, its level moves kept (one undo step on the Song page)">Keep set → Song</button>
+              title="Everything you did, bar by bar, as sections at the end of the song: a lane for each loop, as you played it: level, sound, direction, speed (one undo step on the Song page)">Keep set → Song</button>
       <button type="button" class="btn btn-s" data-looper="panel" data-panel="change" aria-expanded="false" data-cmd="Looper: change a loop" data-cmd-group="Looper"
               title="Change the selected loop: its length, effects, sound and notes">Change ▾</button>
-      <button type="button" class="btn btn-s" data-looper="panel" data-panel="set" aria-expanded="false" data-cmd="Looper: scenes and saved sets" data-cmd-group="Looper"
-              title="Scenes, saved boards, patterns from the Loops list, MIDI, a new set">Set ▾</button>
+      <button type="button" class="btn btn-s" data-looper="panel" data-panel="set" aria-expanded="false" data-cmd="Looper: saved sets" data-cmd-group="Looper"
+              title="Saved boards, patterns from the Loops list, MIDI, a new set">Set ▾</button>
       <button type="button" class="btn btn-s btn-ghost btn-icon" data-looper="wide" aria-label="The looper alone, full page" title="The looper alone, full page (Esc returns)">⤢</button>
     </span>
   </h3>
@@ -62,10 +62,10 @@
     <div class="looper-pad" role="option" tabindex="{{ 0 if loop.first else -1 }}" aria-selected="{{ 'true' if loop.first else 'false' }}"
          data-slot="{{ letter }}" data-state="empty" title="Slot {{ letter }}: click to select, then Space records, or plays / stops its loop">
       <span class="looper-letter">{{ letter }}</span>
-      <span class="looper-name"></span>
+      <span class="looper-name"></span><span class="looper-way" aria-hidden="true"></span>
       <span class="looper-bars">empty</span>
       <span class="looper-left" aria-hidden="true"></span>
-      <span class="looper-well"><canvas class="looper-wave" width="480" height="60" aria-hidden="true"></canvas><span class="looper-prog" aria-hidden="true"><i></i></span></span>
+      <span class="looper-well" data-loop-area title="Drag across to play only that part; drag its ends or its middle to move it (Alt: off the grid). Double-click: all of it"><canvas class="looper-wave" width="480" height="60" aria-hidden="true"></canvas><span class="looper-prog" aria-hidden="true"><i></i></span><i class="loop-end" data-end="a" aria-hidden="true"></i><i class="loop-end" data-end="b" aria-hidden="true"></i></span>
       <input type="range" class="knob knob-s" min="0" max="1.5" step="0.01" value="1" data-default="1"
              style="--fill: 66.7%" aria-label="Slot {{ letter }} level" title="Slot {{ letter }}'s level (double-click: as recorded)">
       <span class="looper-keys">
@@ -78,17 +78,42 @@
     {% endfor %}
     <span class="looper-hint">Play something, then keep it or record it. Stack loops, then turn the set into a song.</span>
   </div>
+  <div class="looper-scenes" role="group" aria-label="Scenes">
+    <span class="looper-group" id="looper-scenes"></span>
+    <button type="button" class="btn btn-s" data-scenes="add" data-cmd="Looper: new scene" data-cmd-group="Looper"
+            title="Keep the whole mix as a scene: which loops play, their levels, sound and way of playing. The next one starts as a copy, and what you change stays in it">+ Scene</button>
+    <button type="button" class="btn btn-s btn-ghost" data-scenes="rename" hidden title="Name this scene: Intro, Verse, Chorus…">Rename</button>
+    <button type="button" class="btn btn-s btn-ghost" data-scenes="remove" hidden title="Remove this scene (its loops stay)">Remove</button>
+  </div>
   <div class="looper-panel" data-looper-panel="change" hidden>
     <div class="looper-panel-head">
       <strong id="looper-subject">No loop yet</strong>
       <span class="seg" role="group" aria-label="What to change">
-        {% for id, label in [('shape','Shape'),('sound','Sound'),('notes','Notes')] %}
+        {% for id, label in [('play','Play'),('shape','Shape'),('sound','Sound'),('notes','Notes')] %}
         <button type="button" data-looper="tab" data-tab="{{ id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
         {% endfor %}
       </span>
       <button type="button" class="btn btn-s" data-looper="undoDub" title="Take back the last overdub, half or double">↶ Undo change</button>
     </div>
-    <div class="looper-tools" data-looper-tab="shape">
+    <div class="looper-tools" data-looper-tab="play">
+      <div class="looper-area" id="looper-area" data-loop-area title="Drag across to play only that part; drag its ends or its middle to move it (Alt: off the grid). Double-click: all of it"><canvas aria-hidden="true"></canvas>
+        {% for end, label in [('a','Start of the part played'),('b','End of the part played')] %}
+        <i class="loop-end" data-end="{{ end }}" data-edge="{{ end }}" role="slider" tabindex="0" aria-label="{{ label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ 0 if loop.first else 100 }}"></i>
+        {% endfor %}
+      </div>
+      <span class="seg" role="group" aria-label="Direction">
+        {% for way, label, tip in [('fwd','→','Forwards'),('rev','←','Backwards'),('pong','↔','There and back')] %}
+        <button type="button" data-looper="way" data-way="{{ way }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" aria-label="{{ tip }}" title="{{ tip }}">{{ label }}</button>
+        {% endfor %}
+      </span>
+      <span class="seg" role="group" aria-label="Speed">
+        {% for speed, label, tip in [('0.5','½×','Half speed, an octave down'),('1','1×','As recorded'),('2','2×','Twice the speed, an octave up')] %}
+        <button type="button" data-looper="speed" data-speed="{{ speed }}" aria-pressed="{{ 'true' if speed == '1' else 'false' }}" title="{{ tip }}">{{ label }}</button>
+        {% endfor %}
+      </span>
+      <button type="button" class="btn btn-s" data-looper="asRecorded" title="All of it, forwards, at its own speed">As recorded</button>
+    </div>
+    <div class="looper-tools" data-looper-tab="shape" hidden>
       <button type="button" class="btn btn-s" data-looper="half" title="Keep its first half">½ Half</button>
       <button type="button" class="btn btn-s" data-looper="twice" title="Twice as long: room to overdub a longer part">×2 Double</button>
       <button type="button" class="btn btn-s" data-looper="copy">Duplicate</button>
@@ -103,7 +128,7 @@
               data-cmd="Looper: use selected slot as sampler" data-cmd-group="Looper"
               title="Play and chop this loop on the keys">⤷ Sampler</button>
     </div>
-    <div class="looper-tools" data-looper-tab="sound" hidden title="Heard on the loops here; not in the song or MIDI">
+    <div class="looper-tools" data-looper-tab="sound" hidden title="Kept with the loop, in its scenes and in Keep set → Song (not in MIDI)">
       {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
       <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}" style="--fill: {{ ((default - low) / (high - low) * 100) | round(1) }}%"></label>
       {% endfor %}
@@ -129,10 +154,6 @@
   </div>
   <div class="looper-panel" data-looper-panel="set" hidden>
     <div class="looper-tools">
-      <strong>Scenes</strong>
-      <span class="looper-group" id="looper-scenes"></span>
-      <button type="button" class="btn btn-s" data-looper="storeScene" title="Remember which loops play now, to jump back to it in one press">+ Save this mix</button>
-      <span class="looper-break"></span>
       <strong>Board</strong>
       <button type="button" class="btn btn-s" data-looper="saveBoard" title="All twelve slots and the scenes, kept in this browser">Save…</button>
       <select class="field field-s" id="board-name" aria-label="Saved boards" disabled></select>

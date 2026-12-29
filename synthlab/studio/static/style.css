@@ -8514,6 +8514,24 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 #view .looper[data-ws-max] { height: 100dvh !important; padding: var(--s3); background: var(--bg); overflow-y: auto; }
 .looper[data-ws-max] .looper-wave { height: 72px; }
 .looper[data-ws-max] .looper-pad:not([data-state="empty"]) { flex-basis: 100%; max-width: none; }
+/* the part of a loop that plays: drawn on its wave, its ends to take hold of */
+[data-loop-area] { cursor: crosshair; touch-action: none; }
+[data-loop-area][data-part] { cursor: grab; }
+[data-loop-area][data-dragging] { cursor: grabbing; }
+.loop-end { position: absolute; inset-block: 0; left: calc(var(--at) * 100%); width: 9px; margin-left: -4px; cursor: ew-resize; opacity: 0; transition: opacity .14s ease; }
+.loop-end[data-end="a"] { --at: var(--a, 0); }
+.loop-end[data-end="b"] { --at: var(--b, 1); }
+.loop-end::before { content: ""; position: absolute; inset-block: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); }
+[data-loop-area]:is([data-part], [data-dragging], :hover) .loop-end, .looper-area .loop-end { opacity: 1; }
+.loop-end:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.looper-area { position: relative; flex: 1 1 100%; height: 56px; min-width: 0; border-radius: var(--r-s); background: var(--bg); box-shadow: var(--well); }
+.looper-area > canvas { display: block; width: 100%; height: 100%; }
+.looper-way { grid-area: name; justify-self: end; font-size: var(--fs-xs); color: var(--accent-text); }
+/* the scenes, a line under the loops: each the whole mix, the lit one the one being changed */
+.looper-scenes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-top: var(--s1); }
+.looper[data-empty] .looper-scenes { display: none; }
+.looper-scene[aria-pressed="true"] { border-color: var(--signal); color: var(--signal-text); }
+.looper-scene[data-queued] { border-color: var(--accent); color: var(--accent-text); }
 /* in a narrow column a row's keys go under its wave */
 @container (max-width: 420px) {
   .looper-pad:not([data-state="empty"]) { flex-basis: 100%; grid-template-columns: auto auto minmax(0, 1fr) auto auto;
