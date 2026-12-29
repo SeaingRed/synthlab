@@ -77,7 +77,8 @@
     let k = a;
     for (let i = a + 1; i <= b; i++) if (fr[i] > fr[k]) k = i;
     if (fr[k] < 120) return null;
-    const d = fr[k - 1] - 2 * fr[k] + fr[k + 1], hz = (k + (d ? (0.5 * (fr[k - 1] - fr[k + 1])) / d : 0)) * bin;
+    // half a bin at most: with a louder bin under 60 Hz it is a slope, not a peak, and ran below 0 Hz
+    const d = fr[k - 1] - 2 * fr[k] + fr[k + 1], hz = (k + (d < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (fr[k - 1] - fr[k + 1])) / d)) : 0)) * bin;
     return { hz, midi: 69 + 12 * Math.log2(hz / 440), conf: fr[k] / 255 };
   }
   // the chroma: each bin 200 Hz..4 kHz onto its pitch class, peaks weighted up, eased

@@ -943,9 +943,13 @@ def piano_extras(p) -> bool:
 class Synth:
     """Renders patches into audio. Stateless — safe to reuse everywhere."""
 
-    def __init__(self, patch: Patch, sr: int = SR):
+    def __init__(self, patch: Patch, sr: int = SR, tuning: str = "12-TET"):
         self.patch = patch
         self.sr = sr
+        # what a note name or MIDI number means in Hz (`core.TUNINGS`): the
+        # one place a pitch becomes a frequency, so every scheduler, glide
+        # and legato line that names its notes plays in it
+        self.tuning = tuning
 
     # -- one voice ---------------------------------------------------------
     def note(
@@ -978,7 +982,7 @@ class Synth:
         """
         sr = self.sr
         n = n_samples(duration, sr)
-        f0 = note_to_hz(pitch)
+        f0 = note_to_hz(pitch, self.tuning)
         # the playing feel's note-on touches (feel.py): the patch itself, 1, 1
         # unless a feel field is on and the note is soft or a repeat
         base, ratio, strike_gain = self.patch, 1.0, 1.0
@@ -994,7 +998,7 @@ class Synth:
         freq = np.full(n, f0)
         if p.glide > 0 and from_pitch is not None:
             g = min(n, n_samples(p.glide, sr))
-            start = note_to_hz(from_pitch)
+            start = note_to_hz(from_pitch, self.tuning)
             freq[:g] = np.geomspace(start, f0, g)
         key = f0
         if path:  # a legato line: the voice re-aimed where each note starts
@@ -1004,7 +1008,7 @@ class Synth:
                 at = int(round(float(t) * sr))
                 if at >= n:
                     break
-                hz = note_to_hz(nxt)
+                hz = note_to_hz(nxt, self.tuning)
                 m = min(n - at, glen)
                 freq[at : at + m] = np.geomspace(freq[at], hz, m)
                 freq[at + m :] = hz

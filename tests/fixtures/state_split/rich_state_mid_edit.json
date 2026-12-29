@@ -255,7 +255,8 @@
     "piano_tuning": "natural",
     "piano_release": 0.0,
     "piano_resonance": 0.0,
-    "piano_pedal": 0.0
+    "piano_pedal": 0.0,
+    "vel_mute": 0.0
   },
   "arrangement": {
     "bpm": 124.0,
@@ -606,7 +607,8 @@
     "piano_tuning": "natural",
     "piano_release": 0.0,
     "piano_resonance": 0.0,
-    "piano_pedal": 0.0
+    "piano_pedal": 0.0,
+    "vel_mute": 0.0
   },
   "slot_b": {
     "name": "b",
@@ -863,7 +865,8 @@
     "piano_tuning": "natural",
     "piano_release": 0.0,
     "piano_resonance": 0.0,
-    "piano_pedal": 0.0
+    "piano_pedal": 0.0,
+    "vel_mute": 0.0
   },
   "slot_prev": {
     "name": "dark",
@@ -1120,7 +1123,8 @@
     "piano_tuning": "natural",
     "piano_release": 0.0,
     "piano_resonance": 0.0,
-    "piano_pedal": 0.0
+    "piano_pedal": 0.0,
+    "vel_mute": 0.0
   },
   "curves": {
     "cutoff": [
@@ -1428,7 +1432,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "curves": {
           "cutoff": [
@@ -1895,7 +1900,8 @@
         "piano_tuning": "natural",
         "piano_release": 0.0,
         "piano_resonance": 0.0,
-        "piano_pedal": 0.0
+        "piano_pedal": 0.0,
+        "vel_mute": 0.0
       },
       "cells": [
         [
@@ -2214,7 +2220,8 @@
         "piano_tuning": "natural",
         "piano_release": 0.0,
         "piano_resonance": 0.0,
-        "piano_pedal": 0.0
+        "piano_pedal": 0.0,
+        "vel_mute": 0.0
       },
       "cells": [],
       "muted": false,
@@ -2509,7 +2516,8 @@
         "piano_tuning": "natural",
         "piano_release": 0.0,
         "piano_resonance": 0.0,
-        "piano_pedal": 0.0
+        "piano_pedal": 0.0,
+        "vel_mute": 0.0
       },
       "cells": [],
       "muted": false,
@@ -2791,7 +2799,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "cells": [
           [
@@ -3098,7 +3107,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "cells": [],
         "muted": false,
@@ -3382,7 +3392,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "cells": [],
         "muted": true,
@@ -3730,7 +3741,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "curves": {
           "cutoff": [
@@ -4027,7 +4039,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "curves": {
           "cutoff": [
@@ -4305,7 +4318,8 @@
           "piano_tuning": "natural",
           "piano_release": 0.0,
           "piano_resonance": 0.0,
-          "piano_pedal": 0.0
+          "piano_pedal": 0.0,
+          "vel_mute": 0.0
         },
         "curves": {
           "cutoff": [

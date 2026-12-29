@@ -80,7 +80,7 @@ def recall(song: dict, saved: dict, mode: str, track_id: str = "") -> None:
             fields = (
                 ("patch", "curves")
                 if track["kind"] == "synth"
-                else ("drum_params", "drum_mix", "drum_samples")
+                else ("drum_params", "drum_mix", "drum_samples", "drum_chokes")
             )
         for key in fields:
             if key == "sends" and mode == "strip":

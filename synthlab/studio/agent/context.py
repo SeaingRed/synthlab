@@ -522,13 +522,11 @@ def diff(before: dict, after: dict) -> list[str]:
     out = _patch_changes(before["patch"], after["patch"])
     for i, (la, lb) in enumerate(zip(before["layers"], after["layers"], strict=False)):
         n = i + 1
-        if i == after["active_layer"]:
-            if (la.get("fx") or []) != (lb.get("fx") or []):
-                out.append(
-                    f"Layer {n} FX: {_fx_text(la.get('fx'))} → {_fx_text(lb.get('fx'))}"
-                )
-            continue
-        if not la.get("patch") and lb.get("patch"):
+        # the edited layer's sound is the patch above (its slot's own copy
+        # is stale while it is edited); its rack, level, mute, solo and
+        # follow are its slot's, as every layer's are
+        edited = i == after["active_layer"]
+        if not edited and not la.get("patch") and lb.get("patch"):
             role = f" ({lb['role']})" if lb.get("role") else ""
             oct_ = (lb.get("follow") or {}).get("octave")
             follow = f", follows {oct_:+d} oct" if oct_ is not None else ""
@@ -536,7 +534,8 @@ def diff(before: dict, after: dict) -> list[str]:
             if lb.get("fx"):
                 out.append(f"Layer {n} FX: {_fx_text(lb.get('fx'))}")
             continue
-        out += _patch_changes(la.get("patch"), lb.get("patch"), f"Layer {n} ")
+        if not edited:
+            out += _patch_changes(la.get("patch"), lb.get("patch"), f"Layer {n} ")
         if (la.get("fx") or []) != (lb.get("fx") or []):
             out.append(
                 f"Layer {n} FX: {_fx_text(la.get('fx'))} → {_fx_text(lb.get('fx'))}"

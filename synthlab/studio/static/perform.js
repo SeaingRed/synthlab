@@ -150,13 +150,14 @@
   });
   document.addEventListener("pointerup", allFxOff);
   document.addEventListener("pointercancel", allFxOff);
-  const fxByKey = (k) => document.querySelector(`.pfx[data-key="${k}"]`);
+  // compared, never put in a selector: " and \ are keys too, and broke it
+  const fxByKey = (k) => [...document.querySelectorAll(".pfx")].find((b) => b.dataset.key === k?.toLowerCase());
   // Ctrl/Cmd/Alt chords (Ctrl+C / V / P) are the browser's, never a pad
   document.addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || window.synthlab.lettersBlocked(e) || !window.synthlab.keysOn() || !window.synthlab.padsTyping()) return;
-    fxOn(fxByKey(e.key.toLowerCase()));
+    fxOn(fxByKey(e.key));
   });
-  document.addEventListener("keyup", (e) => fxOff(fxByKey(e.key.toLowerCase())));
+  document.addEventListener("keyup", (e) => fxOff(fxByKey(e.key)));
   // a held pad must not survive the view being swapped out from under it —
   // but after:swap also fires for every swap:"none" request (the drum XY
   // drag, a beat launch), so release only when the held pad itself is gone

@@ -482,12 +482,11 @@ def scene_section(request: Request, form: StrForm, svc: Svc) -> Response:
     arr = p["arr"]
     key = {k: arr[k] for k in ("bpm", "root", "scale_name")}
     key["meter"] = sm.section_meter(s.song, sec)
+    key["tuning"] = arr.get("tuning") or "12-TET"
 
     def setup() -> None:
         s.fill_scene(row, slots, sec["name"])
-        s.adopt_tempo(
-            key, kit={k: arr[k] for k in song_bridge.KIT}, fx_drums=p["fx_drums"]
-        )
+        s.adopt_tempo(key, kit=song_bridge.kit_of(arr), fx_drums=p["fx_drums"])
 
     said = f"The section “{sec['name']}” is scene {row + 1}. Ctrl+Z takes it back."
     return _launch(svc, picks, row, said, setup, other)

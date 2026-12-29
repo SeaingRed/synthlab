@@ -59,7 +59,7 @@
 // 223 -> 233: both hands live: a master chain a hand, a lane's node kept by its hand.
 // 212 -> 223: a note's lanes (`route`: the hand it is, hands.js, and its
 // typing row), and the other hand's lanes past this one's master chain.
-// Budget: <= 233 code lines. (205 + the load handed to the flight recorder; + a piano's int16 set;
+// Budget: <= 235 code lines. (233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
 // 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
@@ -249,8 +249,13 @@
   // chain and its hand's master stay its own when the other is edited, so
   // held notes sound on. An edited hand with no live voice keeps the lanes
   // it had (its held notes end by themselves); the other's play on.
+  // a tuning's own octave: 12 keys up its table (Bohlen-Pierce's is no doubling), and the key a pitch is
+  let tuned = null; // /patch.json's tuning_hz: Hz per MIDI key, absent in 12-TET
+  const midiOf = (hz) => (tuned ? tuned.reduce((b, x, i) => (Math.abs(Math.log(x / hz)) < Math.abs(Math.log(tuned[b] / hz)) ? i : b), 0) : Math.round(69 + 12 * Math.log2(hz / 440)));
+  const octaves = (hz, n) => { const k = tuned && n ? midiOf(hz) : 0, to = n && tuned?.[k + 12 * n]; return to ? (hz * to) / tuned[k] : hz * 2 ** n; };
   function setStack(p) {
     if (!ctx || !p) return;
+    tuned = p.tuning_hz || null;
     edited = p.hand ?? 0;
     const ok = p.worklet_ok !== false, all = (p.layers || []).map((lp) => ({ ...lp, h: lp.hand ? 1 - edited : edited }));
     const mine = ok ? [...(p.heard === false ? [] : [{ ...p, layers: undefined, hand: undefined, edited: true, h: edited }]), ...all.filter((lp) => !lp.hand)]
@@ -323,7 +328,7 @@
     return (lp) => lp.h === (r?.h ?? edited) && (!r?.slot || lp.slot === r.slot);
   }
   function post(m) {
-    const midi = m.freq ? Math.round(69 + 12 * Math.log2(m.freq / 440)) : 0, hold = m.hold !== false;
+    const midi = m.freq ? midiOf(m.freq) : 0, hold = m.hold !== false;
     const mine = m.freq ? route(m) : (route(m), () => true);
     const b = m.type === "noteOn" ? { vel: m.vel, hold, lanes: stack.filter((lp) => mine(lp) && lp.mode === "buffer" && !lp.edited &&
       (!lp.live_ok || S.hasLane?.(lp.slot, midi, S.holdOf(lp, hold)))) } : bufd.get(m.id);
@@ -331,11 +336,11 @@
     if (m.type === "noteOff") { bufd.delete(m.id); S.laneOff?.(m.id); }
     if (m.type === "allOff") { bufd.clear(); S.laneIds?.().forEach(S.laneOff); }
     layers.forEach((l, i) => {
-      const lp = stack[i], r = 2 ** (lp.octave || 0);
+      const lp = stack[i], oct = lp.octave || 0;
       if ((m.type === "mod" && !lp.edited) || !mine(lp) || (m.freq && b?.lanes.includes(lp))) return;
       if (!m.freq) { l.node.port.postMessage(m); return; } // noteOff, allOff, mod
-      const out = { ...m, freq: m.freq * r };
-      if (m.fromFreq) out.fromFreq = m.fromFreq * r;
+      const out = { ...m, freq: octaves(m.freq, oct) };
+      if (m.fromFreq) out.fromFreq = octaves(m.fromFreq, oct);
       if (m.type === "noteOn" && !lp.edited) out.p = lp;
       l.node.port.postMessage(out);
     });

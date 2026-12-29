@@ -31,10 +31,10 @@
         {% set hand = p.get("guitar") or {} %}
         <label>guitar <select class="field field-s" name="guitar" title="Guitar: the pattern's chords strummed or picked this way. Strum is then the pick's speed across the strings. An arp wins over it">
           <option value="">off</option>
-          {% for v, (name, _text) in guitar.PATTERNS.items() %}<option value="{{ v }}" {% if hand.pattern == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          {% for v, (name, _text) in guitar.PATTERNS.items() %}<option value="{{ v }}" {% if hand.get("pattern") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
         </select></label>
         <label>shape <select class="field field-s" name="guitar_shape" title="The grip the guitar's hand takes for each chord">
-          {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}" {% if hand.shape == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}" {% if hand.get("shape") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
         </select></label>
       </div>
       {{ note_grid(d.rows, p.bars * p.steps_per_bar, p.cells, p.slides, p.velocities, root_rows=d.roll.roots, steps_per_bar=p.steps_per_bar, cuts=p.cuts or [], roll=d.roll, zoom="drawer", span=d.span, oct=d.oct, bar_meter=p.get("meter") or "4/4", feel=p.get("note_feel")) }}

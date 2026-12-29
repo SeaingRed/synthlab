@@ -1360,7 +1360,8 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
 
     def change(song: dict) -> None:
         if not song["sections"]:
-            song |= tosong.song_wide(arr)
+            # (a loop keeps no tuning of its own: it plays in the session's)
+            song |= tosong.song_wide(arr | {"tuning": s.arrangement.tuning})
         index = song_bridge.pattern_index(song)
         try:
             if lane_drop:

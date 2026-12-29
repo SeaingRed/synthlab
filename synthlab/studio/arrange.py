@@ -97,9 +97,12 @@ class NoteMemo:
         entries, max_bytes = self._bounds
         self.lru: LRU = LRU(entries, max_bytes=max_bytes, sizeof=lambda a: a.nbytes)
 
-    def synth(self, patch: Patch) -> MemoSynth:
-        blob = json.dumps(patch.to_json(), sort_keys=True, default=repr).encode()
-        return MemoSynth(Synth(patch), self, hashlib.sha1(blob).hexdigest())
+    def synth(self, patch: Patch, tuning: str = "12-TET") -> MemoSynth:
+        blob = json.dumps(patch.to_json(), sort_keys=True, default=repr)
+        if tuning != "12-TET":
+            blob += tuning
+        key = hashlib.sha1(blob.encode()).hexdigest()
+        return MemoSynth(Synth(patch, tuning=tuning), self, key)
 
     def get_or(self, key: str, render) -> np.ndarray:
         hit = self.lru.get(key)
@@ -367,9 +370,10 @@ class TempoSong(Song):
 
 def _song(arr) -> Song:
     """The Song a render schedules into: plain at one tempo."""
-    if getattr(arr, "ramp", None):
-        return TempoSong(_meter.arr_clock(arr))
-    return Song(bpm=arr.bpm)
+    ramped = getattr(arr, "ramp", None)
+    song = TempoSong(_meter.arr_clock(arr)) if ramped else Song(bpm=arr.bpm)
+    song.tuning = getattr(arr, "tuning", "12-TET")
+    return song
 
 
 def _secs(song: Song, start: float, beats: float) -> float:
@@ -585,7 +589,9 @@ def _curved_notes(
                 param: _curve_slice(full_arr, start_sample, note_n)
                 for param, full_arr in curve_arrays.items()
             }
-            note_synth = Synth(patch.tweak(**tweaks) if tweaks else patch)
+            note_synth = Synth(
+                patch.tweak(**tweaks) if tweaks else patch, tuning=song.tuning
+            )
             jobs.append(
                 partial(
                     note_synth.note,
@@ -666,7 +672,7 @@ def _timeline_notes(
         )
         if key not in jobs:
             jobs[key] = partial(
-                Synth(p).note,
+                Synth(p, tuning=song.tuning).note,
                 pitch,
                 span,
                 vel,
@@ -752,7 +758,7 @@ def _mono_timeline(
         if key not in jobs:
             jobs[key] = (
                 partial(
-                    Synth(p).note,
+                    Synth(p, tuning=song.tuning).note,
                     pitch,
                     span,
                     vel,
@@ -1488,7 +1494,8 @@ def build_song(
     # one place: every scheduler below reads `patch`, so synced LFO rates
     # resolve here rather than being plumbed through each note() call
     patch = at_bpm(patch, arr.bpm)
-    synth = memo.synth(patch) if memo else Synth(patch)
+    tuning = song.tuning  # every lane's: the notes keep their names below
+    synth = memo.synth(patch, tuning) if memo else Synth(patch, tuning=tuning)
     # (a step's chance rests its notes here, for the per-row path below as
     # for the timeline: `_chanced`)
     by_pitch = _chanced(_playing_steps(arr), arr, breaks) if not main_muted else {}
@@ -1540,14 +1547,10 @@ def build_song(
     # delays odd-numbered start steps by `arr.swing * step_beats`, taken
     # from lengthening the preceding rest and shortening the note by the
     # same amount (floored so the note never drops below step_beats / 8).
-    tuning = getattr(arr, "tuning", "12-TET")
     for i, (pitch, steps) in enumerate(sorted(by_pitch.items())):
         events: list[
             tuple[str | float | None, float] | tuple[str | float | None, float, float]
         ] = []
-        note_pitch: str | float = (
-            core.note_to_hz(pitch, tuning=tuning) if tuning != "12-TET" else pitch
-        )
         cursor = 0
         for start, run in _merge_runs(steps, _row_breaks(breaks, arr.cuts, pitch)):
             shift = arr.swing * step_beats if start % 2 == 1 else 0.0
@@ -1558,7 +1561,7 @@ def build_song(
             if shift:
                 duration_beats = max(duration_beats - shift, step_beats / 8)
             velocity = arr.velocities.get(str(start), 0.9)
-            events.append((note_pitch, duration_beats, velocity))
+            events.append((pitch, duration_beats, velocity))
             cursor = start + run
         song.track(f"synth{i}")
         if curve_arrays:
@@ -1581,7 +1584,7 @@ def build_song(
         lay = follow_layer(lay, arr, breaks, arp, lead)
         larr = layer_arrangement(arr, lay)
         lpatch = at_bpm(Patch.from_dict(lay["patch"]), arr.bpm)
-        lsynth = memo.synth(lpatch) if memo else Synth(lpatch)
+        lsynth = memo.synth(lpatch, tuning) if memo else Synth(lpatch, tuning=tuning)
         lgain = float(lay.get("gain", 1.0))
         lbreaks = lay.get("breaks", ())
         lby = _chanced(_playing_steps(larr, lay.get("cells", [])), larr, lbreaks)

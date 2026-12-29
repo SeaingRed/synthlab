@@ -311,4 +311,4 @@ def place_audio(
 
 def song_wide(arr: dict) -> dict:
     """What the first loop or scene into an empty song gives it."""
-    return {k: arr[k] for k in song_bridge.SONG_WIDE if k in arr}
+    return {k: arr[k] for k in (*song_bridge.SONG_WIDE, "tuning") if k in arr}

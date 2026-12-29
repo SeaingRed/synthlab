@@ -240,11 +240,11 @@ class Slots:
 
     def adopt_tempo(self, key: dict, *, kit: dict | None = None, fx_drums=None) -> None:
         """An idea's or a section's tempo, key and meter (`key`: bpm,
-        root, scale_name, meter — another meter fits every lane to it first,
+        root, scale_name, tuning, meter — another meter fits every lane to it first,
         `set_meter`) and a section's kit and drum-bus FX, on the loop."""
         if key.get("meter", self.arrangement.meter) != self.arrangement.meter:
             self.set_meter(key["meter"])
-        tempo = {k: key[k] for k in ("bpm", "root", "scale_name") if k in key}
+        tempo = {k: key[k] for k in ("bpm", "root", "scale_name", "tuning") if k in key}
         self.arrangement = replace(self.arrangement, **tempo, **(kit or {}))
         if fx_drums is not None:
             self.fx_drums = schema.conform(fx_drums, schema.nodes().FX)

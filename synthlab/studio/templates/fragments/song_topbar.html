@@ -116,6 +116,10 @@
       <select class="field field-s" name="scale_name" aria-label="song scale">
         {% for sc in song_scales %}<option value="{{ sc }}" {% if sc == song.scale_name %}selected{% endif %}>{{ sc | replace("_", " ") }}</option>{% endfor %}
       </select></label>
+    <label class="song-field" title="The song's tuning: how far apart its notes sit. Every synth track plays in it"><span class="visually-hidden">tuning</span>
+      <select class="field field-s" name="tuning" aria-label="song tuning">
+        {% for tn in song_tunings %}<option value="{{ tn }}" {% if tn == (song.get("tuning") or "12-TET") %}selected{% endif %}>{{ tn }}</option>{% endfor %}
+      </select></label>
     <label class="song-field" title="With a key change: carry every note pattern to the new key (each note to the same step of the new scale)">
       <input type="checkbox" class="check" name="move" value="1"> move notes</label>
   </form>

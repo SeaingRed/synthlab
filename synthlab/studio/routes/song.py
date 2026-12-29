@@ -1615,7 +1615,7 @@ def _loop_kit_differs(svc: StudioService, track: dict) -> bool:
     """Does the song's drums `track` play another kit than the loop's
     (`song_bridge.KIT`: the voices' shaping, the mixer, the rows' samples)?"""
     arr = svc.state.loop_arr_dict()
-    return any(track[k] != arr[k] for k in song_bridge.KIT)
+    return song_bridge.kit_of(track) != song_bridge.kit_of(arr)
 
 
 def _drums_track_index(song: dict) -> int | None:

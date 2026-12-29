@@ -376,8 +376,7 @@ def test_the_kit_offer(client):
     # the same kit: no offer
     track = next(t for t in s.song["tracks"] if t["kind"] == "drums")
     arr = schema.conform(asdict(s.arrangement), schema.nodes().ARRANGEMENT)
-    for k in song_bridge.KIT:
-        track[k] = arr[k]
+    track.update(song_bridge.kit_of(arr))
     r = client.post("/song/from-loop", headers=_hx("perform"))
     assert "/song/drums/loop-kit" not in r.text
     assert (

@@ -24,7 +24,9 @@ separate from the synth grid's
 over `loop_bars(arr, parts)` = lcm of both, each section rendered at
 its own length and wrap-tiled (`render._wrap_tile`). Per step `drum_vel`
 (the drum velocity lane), per voice `drum_mix[voice] = {level, mute,
-solo, prob}`; the open hat is choked by the next closed hat; humanise
+solo, prob}`; the open hat is choked by the next closed hat, and rows
+sharing a group in `drum_chokes` cut each other (the kit's: a song's drums
+track carries it, `song_bridge.KIT`); humanise
 and probability are seeded from the grid so a loop re-renders identically.
 `fx_drums` is the drum bus FX scope (`fx_scopes_for(view)` decides which
 racks a view shows). `_merge_arrangement` must keep every `drum_*` field

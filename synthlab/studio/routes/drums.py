@@ -1047,7 +1047,7 @@ def song_drum_hit(track_id: str, voice: str, svc: Svc) -> Response:
     if voice not in drums.KIT or i is None or s.song["tracks"][i]["kind"] != "drums":
         return Response(status_code=404)
     track = s.song["tracks"][i]
-    arr = replace(s.arrangement, **{k: track[k] for k in song_bridge.KIT if k in track})
+    arr = replace(s.arrangement, **song_bridge.kit_of(track))
     values = defaults_of(voice) | (arr.drum_params.get(voice) or {})
     sample = (arr.drum_samples or {}).get(voice)
     ident = {"params": values}

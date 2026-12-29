@@ -140,7 +140,15 @@ RESET_SCOPES: dict[str, tuple[str, tuple[str, ...]]] = {
         ),
     ),
     "fx": ("Effects", ("layer_fx", "state.fx_master")),
-    "kit": ("Kit", ("arr.drum_params", "arr.drum_mix", "arr.drum_samples")),
+    "kit": (
+        "Kit",
+        (
+            "arr.drum_params",
+            "arr.drum_mix",
+            "arr.drum_samples",
+            "arr.drum_chokes",  # absent while no row has a group
+        ),
+    ),
     "pattern": (
         "Pattern",
         (
@@ -231,6 +239,9 @@ class Arrangement:
     drum_samples: dict[str, str] = field(default_factory=dict, metadata=_lane("drum"))
     # voice -> {"level": 0..1.5, "mute": bool, "solo": bool, "prob": 0..1}
     drum_mix: dict[str, dict] = field(default_factory=dict, metadata=_lane("drum"))
+    # voice -> choke group "A".."D": a hit cuts what its group's other rows
+    # still ring. The kit's (`RESET_SCOPES`, `song_bridge.KIT`), set on the
+    # row beside its shaping, and ABSENT when unset wherever written down
     drum_chokes: dict[str, str] = field(default_factory=dict, metadata=_lane("drum"))
     # "clip": the clip lane: [{"clip": name, "at_bar": int,
     # "gain": f}] — bounced phrases / kept takes placed on the Perform

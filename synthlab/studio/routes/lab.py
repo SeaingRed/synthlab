@@ -142,13 +142,11 @@ def lab_fragment(request: Request, svc: Svc) -> Response:
 
 
 @router.get("/fragment/lab/job")
-@lock_free
-def lab_job(request: Request) -> Response:
+def lab_job(request: Request, svc: Svc) -> Response:
     """The status line, polled once a second while a job runs. When the
     job it was watching has ended (`watch=1` and nothing running), the
     panel comes back out of band with it: the stem lanes, or the error.
-    Lock-free: it reads the job's own state and the source store."""
-    svc: StudioService = request.app.state.svc
+    Under the lock: the panel draws the session's tempo and sections too."""
     ctx = svc.lab_context(request.query_params.get("source", ""))
     ended = request.query_params.get("watch") == "1" and ctx["job"] is None
     html = svc.templates.get_template("fragments/lab_job.html").render(lab=ctx)

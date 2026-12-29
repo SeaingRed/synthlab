@@ -13,7 +13,8 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   `_biquad_blocks`). Accepts mono `(n,)` or stereo `(n, 2)` input.
 - `synth.py` — `Patch` is a flat dataclass that is simultaneously the sound,
   the JSON serialization, and the **genome** for breeding. `Synth.note()`
-  renders one note. A 12-slot mod matrix (`_apply_mod_matrix`) resolves
+  renders one note, in the `tuning` (`core.TUNINGS`) the `Synth` was made
+  with: a pitch is a name or a MIDI number, never Hz. A 12-slot mod matrix (`_apply_mod_matrix`) resolves
   source×target×amount into per-sample arrays before rendering.
 - `params.py` — **the parameter registry**: one `Param` per Patch field
   (`kind` lin/log/int/cat/meta, `gene` range or choices — also the slider's

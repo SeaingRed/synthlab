@@ -386,6 +386,10 @@ class Song:
         audio = song.render()
     """
 
+    # the tuning of the Synths a scheduler makes for its notes (`core.TUNINGS`;
+    # the studio's `arrange._song` sets it from the arrangement)
+    tuning = "12-TET"
+
     def __init__(self, bpm: float = 120.0, sr: int = SR, beats_per_bar: int = 4):
         self.bpm = float(bpm)
         self.sr = sr

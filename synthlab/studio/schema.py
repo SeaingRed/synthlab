@@ -1692,7 +1692,7 @@ def nodes() -> SimpleNamespace:
     def track_post(out: dict, raw: dict) -> dict:
         if out.get("sends"):
             out["sends"] = {k: v for k, v in out["sends"].items() if v > 0}
-        return _unset(out, "role", "pan", "sends")
+        return _unset(out, "role", "pan", "sends", "drum_chokes")
 
     def track_kind(kind: str, extra: dict[str, Node]) -> Node:
         rec = Record(
@@ -1720,7 +1720,11 @@ def nodes() -> SimpleNamespace:
 
     track_drums = track_kind(
         "drums",
-        {k: arr_fields[k] for k in ("drum_params", "drum_mix", "drum_samples")},
+        {
+            k: arr_fields[k]
+            # the choke groups are absent while no row has one (`track_post`)
+            for k in ("drum_params", "drum_mix", "drum_samples", "drum_chokes")
+        },
     )
     track_synth = track_kind("synth", {"patch": patch, "curves": curves})
     track_audio = track_kind("audio", {})
@@ -2107,7 +2111,9 @@ def nodes() -> SimpleNamespace:
             out.pop("chords", None)
         if out.get("meter") == _meter.DEFAULT:
             out.pop("meter", None)
-        return _unset(out, "title", "returns", "gen", "meter")
+        if out.get("tuning") == ARR_NEUTRAL["tuning"]:
+            out.pop("tuning", None)
+        return _unset(out, "title", "returns", "gen", "meter", "tuning")
 
     song = Record(
         {
@@ -2146,6 +2152,8 @@ def nodes() -> SimpleNamespace:
             # the song's own bar (meter.py; absent at 4/4): a section keeps
             # it unless it has one of its own
             "meter": Opt(meter_name),
+            # what its notes' names mean in Hz (absent in 12-TET)
+            "tuning": Opt(arr_fields["tuning"]),
         },
         post=song_post,
     )

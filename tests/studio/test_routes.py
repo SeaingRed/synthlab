@@ -765,10 +765,8 @@ LOCK_FREE = {
     "/sampler/piano/{instrument}/extras.bin",  # the same, for its extras
     "/sampler/piano/{instrument}/pedal/{rev}/{name}.wav",  # and its pedal noises
     "/wavetable/live/{tid}.bin",  # the same of the self-locking table store
-    # the Sample Lab's audition and its job's status line: the source store
-    # (self-locking) and the job's own state, never the session
+    # the Sample Lab's audition: the source store (self-locking) alone
     "/lab/{sid}/region.wav",
-    "/fragment/lab/job",
     # the Kit page's download line: the job's own state (its last answer,
     # the one that finds the job ended, takes the lock to draw the panel)
     "/fragment/drums/kit/job",
@@ -785,6 +783,8 @@ LOCK_FREE = {
 }
 # the long renders: under the lock only to snapshot (`render_outside_lock`)
 RENDER_OUTSIDE_LOCK = {
+    # the project's audio read into a zip, from a copy of the session
+    "/project.zip",
     # the mix compare and overlap renders (routes/mixer.py): a song render each
     "/song/mix/compare",
     "/song/mix/overlap",

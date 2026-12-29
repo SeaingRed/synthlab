@@ -126,6 +126,19 @@ class ModelClient(Protocol):
     ) -> Reply: ...
 
 
+def json_answer(reply):
+    """The JSON a structured-output call answered with. An empty answer (one
+    that was blocked, or ran out before a word) and one cut short are an
+    `AgentError` in words: read as `{}` they passed for "no changes"."""
+    text = (getattr(reply, "text", None) or "").strip()
+    if not text:
+        raise AgentError("Gemini sent back an empty answer. Try again.")
+    try:
+        return json.loads(text)
+    except ValueError, RecursionError:
+        raise AgentError("Gemini's answer was cut short. Try again.") from None
+
+
 def usage_split(usage) -> dict:
     """`Reply`'s token split from a response's `usage_metadata`: input is
     the prompt plus any tool-use prompt, audio its AUDIO modality share,

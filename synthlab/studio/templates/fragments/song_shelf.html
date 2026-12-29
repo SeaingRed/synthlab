@@ -37,7 +37,7 @@
     </li>
     {% else %}
     <li class="empty-state shelf-empty"><p>No loops yet. Every loop you keep is here: play one in with ⏺ Rec.</p>
-      {% include "fragments/empty_play.html" %} <a class="btn btn-s" href="/view/perform">Open Loops</a></li>
+      {% include "fragments/empty_play.html" %} <a class="btn btn-s" {{ view_link("/view/perform") }}>Open Loops</a></li>
     {% endfor %}
   </ul>
   <p class="shelf-none">Nothing matches. Clear the search or pick All.</p>

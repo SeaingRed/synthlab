@@ -105,10 +105,10 @@
       {% set hand = arrangement.guitar or {} %}
       <label>guitar <select class="field field-s" name="guitar" title="Guitar: the grid's chords strummed or picked in this pattern, in the loop and the song. Grid strum is then the pick's speed across the strings (0: 5 ms a string). An arp wins over it">
         <option value="">off</option>
-        {% for v, (name, _text) in guitar.PATTERNS.items() %}<option value="{{ v }}" {% if hand.pattern == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        {% for v, (name, _text) in guitar.PATTERNS.items() %}<option value="{{ v }}" {% if hand.get("pattern") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
       </select></label>
       <label>shape <select class="field field-s" name="guitar_shape" title="The grip the guitar's hand takes for each chord">
-        {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}" {% if hand.shape == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}" {% if hand.get("shape") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
       </select></label>
     </fieldset>
   </div>

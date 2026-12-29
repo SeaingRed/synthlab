@@ -247,7 +247,7 @@ class LoopRender:
             # or the phrase when no section plays it yet, on the song's key
             # and tempo and on its own (the loop's are another tune's)
             alone = song_bridge.track_alone(s.song, s.song_edit_track)
-            wide = {k: s.song[k] for k in song_bridge.SONG_WIDE}
+            wide = song_bridge.song_wide(s.song)
             src = (
                 alone[0]
                 if alone

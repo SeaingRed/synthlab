@@ -86,6 +86,7 @@ class Turn:
     snap: dict | None = None
     patch_after: dict | None = None
     active_layer: int = 0
+    track: str | None = None  # the song track whose sound was being edited
 
     @property
     def undoable(self) -> bool:
@@ -93,7 +94,7 @@ class Turn:
 
 
 # what `agent_log.json` leaves out of a turn: the runtime snapshots
-_RUNTIME = ("snap", "patch_after", "active_layer")
+_RUNTIME = ("snap", "patch_after", "active_layer", "track")
 
 
 def clean_message(raw: str) -> str:
@@ -311,7 +312,13 @@ class AgentService:
         except Exception:
             self.busy = False
             raise
-        turn = Turn(self._next_id, text, before=before, active_layer=s.active_layer)
+        turn = Turn(
+            self._next_id,
+            text,
+            before=before,
+            active_layer=s.active_layer,
+            track=s.song_edit_track,
+        )
         self._next_id += 1
         expect = ctx.expectations(text)
         prompt = (
@@ -371,6 +378,10 @@ class AgentService:
                 turn.rounds += 1
                 results = []
                 with s.lock:
+                    if self._moved(s, turn):
+                        raise AgentError(
+                            "you moved to another sound while it worked, so it stopped"
+                        )
                     if turn.snap is None:
                         turn.snap = ctx.snapshot(s)
                     for i, call in enumerate(reply.calls):
@@ -418,6 +429,13 @@ class AgentService:
                 response = self._finish(svc, request, turn)
         return response
 
+    @staticmethod
+    def _moved(s, turn: Turn) -> bool:
+        """Whether another sound is being edited than when the turn began (a
+        layer selected, a song track's sound opened or closed): the lock is
+        free while the model thinks, and its tools write to the edited one."""
+        return (s.active_layer, s.song_edit_track) != (turn.active_layer, turn.track)
+
     def _finish(self, svc, request, turn: Turn):
         """Under the lock: book the turn, make it one undo step, answer
         with the page (its drawer shows the turn) and, on an error, a toast."""
@@ -431,7 +449,12 @@ class AgentService:
             self.cost_usd += turn.cost_usd
         elif turn.tokens:
             self.unpriced_turns += 1
-        if turn.snap is not None:
+        if turn.snap is not None and self._moved(s, turn):
+            # what earlier rounds did went with its own layer; the undo ring,
+            # the stash and the song track here now are another sound's
+            turn.changes = self._changes_left(s, turn)
+            s.save()
+        elif turn.snap is not None:
             after = ctx.snapshot(s)
             turn.changes = ctx.diff(turn.snap, after)
             turn.patch_after = after["patch"]
@@ -466,6 +489,23 @@ class AgentService:
             }
             resp.headers["HX-Trigger"] = json.dumps(trig)
         return resp
+
+    @staticmethod
+    def _changes_left(s, turn: Turn) -> list[str]:
+        """The changes of a turn whose layer is no longer the edited one,
+        read off the slot it was put away in. (A song track's edit has no
+        slot: nothing to list, and nothing to undo from here.)"""
+        if turn.track is not None or s.song_edit_track is not None:
+            return []
+        i, after = turn.active_layer, ctx.snapshot(s)
+        put_away = after["layers"][i]
+        after["patch"] = put_away.get("patch") or turn.snap["patch"]
+        after["curves"] = put_away.get("curves") or {}
+        after["active_layer"] = i
+        # the layer edited now is the player's: never listed as the turn's
+        after["layers"][s.active_layer] = turn.snap["layers"][s.active_layer]
+        turn.patch_after = after["patch"]
+        return ctx.diff(turn.snap, after)
 
     # -- after a turn ----------------------------------------------------------
     def last_turn(self) -> Turn | None:

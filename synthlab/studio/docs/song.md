@@ -359,6 +359,14 @@ empty value is the song's again), the head a chip.
   in it (unless it is the song's) and metered patterns; "Open in
   Perform" opens a timed section as a loop in its meter at its tempo.
 
+### Tuning
+
+The song has one tuning (`song["tuning"]`, a `core.TUNINGS` name, absent in
+12-TET; the topbar's select, `POST /song/meta`): → Song brings the loop's
+with its tempo and key (`song_bridge.song_wide`), and every section plays
+in it. A loop in the Loops list keeps none and plays in the session's. A
+MIDI file carries note numbers only: it plays in the reader's tuning.
+
 ### Rendering
 
 **Rendering**: `song_model.section_arrangement` is the only bridge

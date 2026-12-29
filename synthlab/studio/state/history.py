@@ -49,7 +49,15 @@ from .model import (
 # what a track's sound is (`SongBridge.mirror_patch_to_track` writes exactly
 # these while it is edited): a synth track's patch, curves and FX; the drums
 # track's kit and its bus FX. A track holds its own kind's keys only.
-_TRACK_SOUND = ("patch", "curves", "fx", "drum_params", "drum_mix", "drum_samples")
+_TRACK_SOUND = (
+    "patch",
+    "curves",
+    "fx",
+    "drum_params",
+    "drum_mix",
+    "drum_samples",
+    "drum_chokes",
+)
 
 
 # what marks a step of the patch ring as an FX rack's (`push_fx_undo`): the

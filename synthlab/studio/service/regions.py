@@ -659,6 +659,7 @@ def _w_song_topbar(svc: StudioService, view: str) -> str:
         song["bpm"],
         song["root"],
         song["scale_name"],
+        song.get("tuning"),
         bool(s.take_history),
         svc.calibration()["latency_ms"],
         # the undo / redo buttons: what each would move

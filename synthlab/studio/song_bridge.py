@@ -57,13 +57,27 @@ _NOTE_OPTIONAL = (
     "note_locks",
 )
 SONG_WIDE = ("bpm", "root", "scale_name", "swing", "drum_swing", "drum_humanize")
-KIT = ("drum_params", "drum_mix", "drum_samples")
+KIT = ("drum_params", "drum_mix", "drum_samples", "drum_chokes")
 # a lane's own sequencing: velocities, slides, arp (state.LAYER_SEQ_KEYS)
 _SEQ = ("velocities", "slides", "arp_mode", "arp_octaves", "cuts")
 
 
 def _n():
     return schema.nodes()
+
+
+def song_wide(src: dict) -> dict:
+    """What a song holds once (`SONG_WIDE`, and its tuning: absent from a
+    song or an arrangement in 12-TET), copied from either."""
+    out = {k: copy.deepcopy(src[k]) for k in SONG_WIDE}
+    return out | {"tuning": src.get("tuning") or schema.ARR_NEUTRAL["tuning"]}
+
+
+def kit_of(src: dict) -> dict:
+    """The kit (`KIT`) of a drums track or an arrangement dict, copied:
+    every field, so one put over another replaces it whole (the choke groups
+    are absent where there are none)."""
+    return {k: copy.deepcopy(src.get(k) or {}) for k in KIT}
 
 
 # --- lanes --------------------------------------------------------------------
@@ -343,8 +357,7 @@ def apply_kit(track: dict, arr: dict) -> None:
     """The kit of `arr` (a conformed arrangement: `KIT`, the voices'
     shaping, the mixer, the rows' samples) onto the drums `track`, in
     place — copies, so the two never share a list."""
-    for k in KIT:
-        track[k] = copy.deepcopy(arr[k])
+    track |= kit_of(arr)
 
 
 def beat_lane(beat: dict) -> dict:
@@ -554,9 +567,7 @@ def ensure_drums_track(song: dict, arr: dict, fx_drums) -> str:
     for t in song["tracks"]:
         if t["kind"] == "drums":
             return t["id"]
-    return sm.add_track(
-        song, "drums", "Drums", fx=fx_drums or [], **{k: arr[k] for k in KIT}
-    )
+    return sm.add_track(song, "drums", "Drums", fx=fx_drums or [], **kit_of(arr))
 
 
 def ensure_audio_track(song: dict) -> str | None:
@@ -863,7 +874,7 @@ def section_loop(song: dict, section: dict) -> dict:
     pool = song["patterns"]
     silent = {t["id"] for t in song["tracks"] if not sm.audible(song, t)}
     cells = section["cells"]
-    arr: dict = {k: copy.deepcopy(song[k]) for k in SONG_WIDE}
+    arr: dict = song_wide(song)
     defaults = _n().ARRANGEMENT.default()
     synth = [t for t in song["tracks"] if t["kind"] == "synth"]
     lanes = [
@@ -886,15 +897,14 @@ def section_loop(song: dict, section: dict) -> dict:
         arr |= beat_lane(beat)
         if drums_t["id"] in silent:
             arr |= {"drums": [], "drum_hits": {}}
-        for k in schema.ARR_OPTIONAL:  # absent when unset, as everywhere
-            if schema.arr_unset(k, arr.get(k)):
-                arr.pop(k, None)
     else:
         arr |= {
             k: defaults[k] for k in ("drums", "drum_vel", "drum_bars", "drum_steps")
         }
-    for k in KIT:
-        arr[k] = copy.deepcopy(drums_t[k]) if drums_t else defaults[k]
+    arr |= kit_of(drums_t or {})
+    for k in schema.ARR_OPTIONAL:  # absent when unset, as everywhere
+        if schema.arr_unset(k, arr.get(k)):
+            arr.pop(k, None)
     audio = {t["id"]: t for t in song["tracks"] if t["kind"] == "audio"}
     arr["clips"] = [
         {
@@ -1221,7 +1231,7 @@ def scene_divergence(sc: dict, src: dict, fx_drums, master_fx) -> list[str]:
         out.append("key")
     if any(a[k] != src[k] for k in _GROOVE):
         out.append("groove")
-    if any(a[k] != src[k] for k in KIT) or sc["fx_drums"] != fx_drums:
+    if kit_of(a) != kit_of(src) or sc["fx_drums"] != fx_drums:
         out.append("kit")
     if sc["master_fx"] != master_fx:
         out.append("master FX")

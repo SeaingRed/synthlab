@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 
+from ... import core
 from ...sequencer import midi, name_of
 from .. import (
     clips,
@@ -421,6 +422,7 @@ def songcraft_context(song: dict, arr, layers) -> dict:
         "song_keys": key_choices(song.get("root") or None),
         "start_keys": key_choices(),
         "song_scales": SCALE_CHOICES,
+        "song_tunings": list(core.TUNINGS),
         "song_roles": [(r, sm.ROLE_LABELS[r]) for r in sm.TRACK_ROLES],
         "gen_kinds": GEN_KINDS,
         "transition_kinds": list(transitions.GENERATORS),

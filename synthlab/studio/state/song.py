@@ -144,7 +144,7 @@ class SongBridge:
 
         def change(song: dict) -> None:
             if not song["sections"]:
-                song |= {k: arr[k] for k in song_bridge.SONG_WIDE}
+                song |= song_bridge.song_wide(arr)
             made.append(
                 song_bridge.add_loop_section(
                     song,
@@ -200,7 +200,7 @@ class SongBridge:
         self.end_track_edit()  # the loop's own sound and kit, as above
         arr = self.loop_arr_dict()
         song = sm.new_song(arr["bpm"], arr["root"], arr["scale_name"])
-        song |= {k: arr[k] for k in song_bridge.SONG_WIDE}
+        song |= song_bridge.song_wide(arr)
         sid = song_bridge.add_loop_section(
             song, {}, name, arr, self._loop_lanes(), self.fx_drums, self.curves
         )
@@ -482,9 +482,7 @@ class SongBridge:
             "fx_drums": self.fx_drums,
             "baselines": {k: self.baselines.get(k) for k in ("kit", "fx_drums")},
         }
-        self.arrangement = replace(
-            self.arrangement, **{k: copy.deepcopy(track[k]) for k in kit if k in track}
-        )
+        self.arrangement = replace(self.arrangement, **song_bridge.kit_of(track))
         self.fx_drums = copy.deepcopy(track.get("fx") or [])
         self.song_edit_track = track_id
         self.mark_baselines(("kit", "fx_drums"), str(track.get("name") or "drums"))
@@ -502,9 +500,14 @@ class SongBridge:
     def _kit_sound(self) -> dict:
         """The working kit as a drums track holds it."""
         arr = self.loop_arr_dict()
-        return {k: arr[k] for k in song_bridge.KIT} | {
+        return song_bridge.kit_of(arr) | {
             "fx": schema.conform(self.fx_drums, schema.nodes().FX)
         }
+
+    @staticmethod
+    def _track_kit(track: dict) -> dict:
+        """What the drums `track` holds of `_kit_sound`."""
+        return song_bridge.kit_of(track) | {"fx": track.get("fx")}
 
     def _loop_baselines(self, saved: dict) -> dict:
         """The session's baselines with the loop's own sound/fx ones in
@@ -566,9 +569,11 @@ class SongBridge:
         track = self.song["tracks"][i]
         if kind == "drums":
             sound = self._kit_sound()
-            if all(track.get(k) == v for k, v in sound.items()):
+            if self._track_kit(track) == sound:
                 return False
             track.update(sound)
+            if not track["drum_chokes"]:  # absent when unset
+                del track["drum_chokes"]
             return True
         sound = self.working_track_sound()
         if all(track.get(k) == v for k, v in sound.items()):
@@ -603,11 +608,9 @@ class SongBridge:
             return self.end_track_edit()
         track = self.song["tracks"][i]
         if kind == "drums":
-            now = self._kit_sound()
-            if all(track.get(k) == v for k, v in now.items()):
+            if self._track_kit(track) == self._kit_sound():
                 return False
-            kit = {k: copy.deepcopy(track[k]) for k in song_bridge.KIT if k in track}
-            self.arrangement = replace(self.arrangement, **kit)
+            self.arrangement = replace(self.arrangement, **song_bridge.kit_of(track))
             self.fx_drums = copy.deepcopy(track.get("fx") or [])
             self.mark_baselines(("kit", "fx_drums"), str(track.get("name") or "drums"))
             return True

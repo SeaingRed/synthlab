@@ -472,3 +472,12 @@ def test_play_opens_from_the_keys_dock_and_its_keys_play_it_shut(studio, server)
     page.wait_for_selector('#play-open[aria-expanded="false"]')
     page.evaluate("() => localStorage.setItem('synthlab.typeto', 'keys')")
     assert studio.unexplained() == []
+
+
+def test_a_quote_and_a_backslash_are_only_keys(studio):
+    """Each was put raw into a pad's selector: a SyntaxError on every press
+    (the harness fails on any uncaught exception)."""
+    page = studio.open("perform")
+    studio.settle()
+    for key in ('"', "\\", "'"):
+        page.keyboard.press(key)

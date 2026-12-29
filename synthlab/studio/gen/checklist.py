@@ -1788,7 +1788,7 @@ def _rock(song: dict) -> list[dict]:
         and t["patch"].get("osc1") == "pluck"
         and t.get("role") != "bass"
     ]
-    driven = [t for t in guitars if _unit(t, *_DIRT)]
+    driven = [t for t in guitars if _unit(t, "amp", *_DIRT)]
     backbeat = [s for s in secs if {4, 12} <= _first_bar(song, s, ("snare",))]
     return [
         _tempo(song, 110, 140),

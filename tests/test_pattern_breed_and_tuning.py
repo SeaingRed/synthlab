@@ -41,8 +41,8 @@ def test_parse_scl_and_midi_to_hz():
 
 def test_tuning_12tet_preserves_render_key_and_non_default_moves_it():
     p = Patch()
-    arr_default = Arrangement(cells=[("C4", 0), ("G4", 4)])
-    arr_ji = Arrangement(cells=[("C4", 0), ("G4", 4)], tuning="Just Intonation")
+    arr_default = Arrangement(cells=[("G3", 0), ("E4", 2)])
+    arr_ji = Arrangement(cells=[("G3", 0), ("E4", 2)], tuning="Just Intonation")
     assert "tuning" not in schema.arr_dict(arr_default)
     assert schema.arr_dict(arr_ji)["tuning"] == "Just Intonation"
 

@@ -619,7 +619,8 @@ cached file is re-verified (memoised by stat) before every load.
 that never touches `StudioState` or the studio lock, cancellable between
 segments, `events.Task` progress (a step per MB downloaded, then per
 segment) plus `LabJobs.state()` for the Lab's own status line
-(`#lab-job` polls `GET /fragment/lab/job` once a second while a job
+(`#lab-job` polls `GET /fragment/lab/job`, under the studio lock as the
+panel reads the session's tempo and sections, once a second while a job
 runs, and that answer brings `#lab-panel` back OOB when the job has
 ended — so it works with no event stream). Stems are written into a
 temp folder and renamed in one step, then named in the meta

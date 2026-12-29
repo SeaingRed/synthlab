@@ -80,6 +80,9 @@ sound made 6 dB quieter; `render_loop` keeps the gain it applied
 off the peaks. The rest read the render as heard. The numbers and the
 self-check (`context.expectations`: "darker" -> centroid down, ...) go
 back to the model; at most 3 tool rounds, then a no-tools summary call.
+The turn is about the sound that was open when it began: another layer
+selected, or a song track's sound opened, while the model thinks ends it
+(`_moved`), and its earlier rounds stay on their own layer.
 The turn is ONE undo step (`push_undo_step`), "Before last load" gets the
 patch and the stack it replaced; `/fragment/agent/undo` restores the whole
 stack snapshot, `/ab` stores before/after in A/B, `/apply` moves the
