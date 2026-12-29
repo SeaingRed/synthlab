@@ -122,6 +122,31 @@ def cycle(loop: np.ndarray, sr: int, shape: dict) -> np.ndarray:
     return out[::-1] if shape["dir"] == "rev" else out
 
 
+MAX_TAPE_BARS = 4.0
+
+
+def clean_tape(x) -> float:
+    """The bars a loop takes to come up to speed or run down; 0: it cuts."""
+    return _number(x, 0.0, MAX_TAPE_BARS)
+
+
+def tape(loop: np.ndarray, offset: int, k: np.ndarray, n: float, up: bool):
+    """Samples `k` of a loop coming up to speed over `n` samples (`up`: it
+    lands where a loop started at full speed would be), or running down from
+    `offset` to a standstill; loopshape.js `tape`. Read by a cubic through
+    four samples, and faint once the tape hardly moves."""
+    size, k = len(loop), np.asarray(k, dtype=np.float64)
+    bend = k * k / (2 * n)
+    p = n / 2 + bend if up else k - bend
+    i = np.floor(p)
+    f, at = (p - i)[:, None], offset + i.astype(np.int64)
+    a, b, c, d = (loop[(at + j) % size] for j in (-1, 0, 1, 2))
+    y = b + f / 2 * (
+        c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))
+    )
+    return y * np.clip(4 * (k / n if up else 1 - k / n), 0, 1)[:, None]
+
+
 # ---- the sound it is played through --------------------------------------------
 
 

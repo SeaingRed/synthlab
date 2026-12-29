@@ -292,8 +292,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # backwards, slower, faster: pure arrays, held to the song's by
     # test_loop_shape.py) and the gesture that draws the part — 109;
     # loopscenes.js is the looper's scenes, each the whole mix: looper.js
-    # owns the slots, and is full — 110
-    assert len(islands) == 110, [p.name for p in islands]
+    # owns the slots, and is full — 110;
+    # loopsplit.js is one loop as four parts at once (the slots it fills, its
+    # four lanes, joining them again) — 111
+    assert len(islands) == 111, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -444,6 +446,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/loopscenes.js",
         "/static/loopshape.js",
         "/static/loopspanel.js",
+        "/static/loopsplit.js",
         "/static/looptake.js",
         "/static/menu.js",
         "/static/midi.js",

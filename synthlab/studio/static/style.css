@@ -8490,7 +8490,7 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 .looper-pad[aria-selected="true"] .looper-letter { color: var(--accent-text); }
 .looper-pad[data-state="playing"] { background: linear-gradient(180deg, oklch(from var(--signal) l c h / 0.11), transparent 70%), var(--bg-inset); }
 .looper-pad[data-state="playing"]:not([aria-selected="true"]) { border-color: color-mix(in oklab, var(--signal) 60%, var(--line)); }
-.looper-pad:is([data-state="armed"], [data-state="queued-play"], [data-state="queued-stop"]) { background: linear-gradient(180deg, oklch(from var(--accent) l c h / 0.12), transparent 70%), var(--bg-inset); }
+.looper-pad:is([data-state="armed"], [data-state="queued-play"], [data-state="queued-stop"], [data-state="winding"]) { background: linear-gradient(180deg, oklch(from var(--accent) l c h / 0.12), transparent 70%), var(--bg-inset); }
 .looper-pad[data-state="rec"] { border-color: var(--danger); background: linear-gradient(180deg, oklch(from var(--danger) l c h / 0.16), transparent 70%), var(--bg-inset); }
 .looper-pad[data-subject] { box-shadow: inset 3px 0 0 var(--accent); }
 .looper-pad[data-muted] :is(.looper-well, .looper-name) { opacity: 0.4; }
@@ -8500,7 +8500,7 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 .looper-left { grid-area: left; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
 .looper-pad[data-state="playing"] .looper-left { color: var(--signal-text); }
 .looper-pad[data-state="rec"] :is(.looper-left, .looper-bars) { color: var(--danger-text); }
-.looper-pad:is([data-state="armed"], [data-state="queued-play"], [data-state="queued-stop"]) .looper-left { color: var(--accent-text); }
+.looper-pad:is([data-state="armed"], [data-state="queued-play"], [data-state="queued-stop"], [data-state="winding"]) .looper-left { color: var(--accent-text); }
 .looper-pad > .knob { grid-area: knob; }
 .looper-keys { grid-area: keys; display: inline-flex; gap: 2px; }
 .looper-keys .btn { min-width: 24px; padding-inline: 0; justify-content: center; }
@@ -8510,7 +8510,7 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 .looper-prog { position: absolute; inset: auto 0 0; height: 2px; overflow: hidden; }
 .looper-prog > i { display: block; height: 100%; background: var(--signal); transform: scaleX(0); transform-origin: 0 50%; }
 .looper-pad[data-state="rec"] .looper-prog > i { background: var(--danger); }
-.looper-pad:is([data-state="armed"], [data-state="queued-play"], [data-state="queued-stop"]) .looper-prog > i { background: var(--accent); }
+.looper-pad:is([data-state="armed"], [data-state="queued-play"], [data-state="queued-stop"], [data-state="winding"]) .looper-prog > i { background: var(--accent); }
 #view .looper[data-ws-max] { height: 100dvh !important; padding: var(--s3); background: var(--bg); overflow-y: auto; }
 .looper[data-ws-max] .looper-wave { height: 72px; }
 .looper[data-ws-max] .looper-pad:not([data-state="empty"]) { flex-basis: 100%; max-width: none; }
@@ -8527,6 +8527,19 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 .looper-area { position: relative; flex: 1 1 100%; height: 56px; min-width: 0; border-radius: var(--r-s); background: var(--bg); box-shadow: var(--well); }
 .looper-area > canvas { display: block; width: 100%; height: 100%; }
 .looper-way { grid-area: name; justify-self: end; font-size: var(--fs-xs); color: var(--accent-text); }
+/* a loop split into 4: four colours round from the signal's, clear of the amber and the red */
+.looper [data-voice="1"] { --voice: var(--signal); }
+.looper [data-voice="2"] { --voice: oklch(from var(--signal) l c calc(h + 70)); }
+.looper [data-voice="3"] { --voice: oklch(from var(--signal) l c calc(h + 145)); }
+.looper [data-voice="4"] { --voice: oklch(from var(--signal) l c calc(h - 65)); }
+.looper-pad:is([data-voice="1"], [data-voice="2"], [data-voice="3"], [data-voice="4"]) .looper-letter { border-bottom: 2px solid var(--voice); }
+.looper-pad:is([data-voice="1"], [data-voice="2"], [data-voice="3"], [data-voice="4"]) .looper-prog > i { background: var(--voice); }
+.looper-lanes { flex: 1 1 100%; display: grid; gap: 2px; min-width: 0; }
+.looper-lane { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--s1); align-items: stretch; }
+.looper-lane > .btn { min-width: 0; min-height: 0; padding: 0; justify-content: center; border-inline-start: 3px solid var(--voice); }
+.looper-lane > .btn[aria-pressed="true"] { border-color: var(--voice); color: var(--text); background: oklch(from var(--voice) l c h / 0.22); }
+.looper-lane > .looper-area { height: 32px; }
+.looper-lane .loop-end::before { background: var(--voice); }
 /* the scenes, a line under the loops: each the whole mix, the lit one the one being changed */
 .looper-scenes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-top: var(--s1); }
 .looper[data-empty] .looper-scenes { display: none; }
