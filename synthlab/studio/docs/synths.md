@@ -694,6 +694,27 @@ with it as tape's does. The recording is never touched.
 - The auto pan's and the pulse's sine start on a bar line (`sweep`), so the
   Song can draw the same one.
 
+**Tape start and stop** (a slot's `tape`, bars: off, ½, 1, 2; Change,
+"Play"; "For every loop" gives them all it, so ■ All winds the mix down):
+from the bar line a stopped loop slows to a standstill over them and a
+played one comes up from one, landing where it would have been had it
+started at full speed — in time from there on. The slowing audio is a
+one-shot beside the source (`loopShape.tape`, a cubic read, faint once it
+hardly moves; its twin `loopshape.tape`). Played again while it runs down,
+the loop comes in on the next bar line and cuts it; Shift+Space cuts
+everything at once, as ever. A change of shape while it comes up goes to
+full speed.
+
+**Split into 4** (`static/loopsplit.js`; Change, "Play"): four parts of one
+recording at once — the loop as it was, its first half backwards an octave
+down, its second half an octave up, its second quarter there and back, all
+coming round with the loop. **They are four slots** (three must be empty)
+sharing a `group`, each a `voice` 1-4 (its colour, turned from the signal's
+hue): level, mute, sound, scenes, the log and the Song's lanes are the
+slots' own. Change, "Play" shows a lane a part; what is under them works on
+the one picked. Only the first keeps the notes, so MIDI has them once.
+"Join" clears the other three.
+
 **Scenes** (`static/loopscenes.js`, the line under the loops): a scene is
 the whole mix (`S.looper.mix()`): what plays, solo, and each slot's level,
 sound (mute included) and shape. One is current and what is changed belongs

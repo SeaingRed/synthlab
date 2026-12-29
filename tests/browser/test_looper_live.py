@@ -116,6 +116,85 @@ def test_a_scene_is_the_whole_mix_and_the_next_starts_as_its_copy(studio):
     assert len(studio.server.state.song["sections"]) > n
 
 
+TAP = """(ms) => new Promise((go) => { const c = synthlab.getCtx(), a = c.createAnalyser(); a.fftSize = 2048; synthlab.getMix().connect(a);
+  const d = new Float32Array(2048), out = [], t0 = c.currentTime, id = setInterval(() => { a.getFloatTimeDomainData(d); out.push([c.currentTime, Math.max(...d.map(Math.abs))]);
+  if ((c.currentTime - t0) * 1000 > ms) { clearInterval(id); go(out); } }, 15); })"""
+
+
+def test_a_loop_runs_down_like_tape_and_comes_back(studio):
+    page = _open(studio)
+    # a steady tone, so what is heard is the tape
+    page.select_option("#looper-len", "1")
+    _play(page, "a", hold=700)
+    page.keyboard.press("Alt+k")
+    _kept(page)
+    page.evaluate(
+        """() => { const s = synthlab.looper.slots()[0], b = s.buf; for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), n = d.length, w = Math.round(220 * n / b.sampleRate);
+        for (let i = 0; i < n; i++) d[i] = 0.4 * Math.sin(2 * Math.PI * w * i / n); } }"""
+    )
+    _act(page, "panel")
+    page.select_option("#looper-tape", "1")
+    page.wait_for_timeout(2300)
+    _act(page, "play", "A")
+    heard = page.evaluate(TAP, 4600)
+    wind = [e for e in _log(page) if e["op"] == "stop"][-1]
+    assert wind["tape"] == 1
+    line = page.evaluate(
+        "() => { const s = synthlab.looper.set(); return [s.ref, s.bar]; }"
+    )
+    at = line[0] + wind["bar"] * line[1]
+    during = [v for t, v in heard if at + 0.1 * line[1] < t < at + 0.6 * line[1]]
+    after = [v for t, v in heard if t > at + line[1] + 0.1]
+    assert during and min(during) > 0.2, (at, heard[:5])
+    assert after and max(after) < 0.02
+    assert not _state(page)["on"]
+    _act(page, "play", "A")
+    page.wait_for_function("() => synthlab.looper.slots()[0].spin")
+    page.wait_for_timeout(4300)
+    s = page.evaluate(
+        "() => { const s = synthlab.looper.slots()[0]; return { state: document.querySelector('#looper [data-slot=A]').dataset.state, at: s.at }; }"
+    )
+    assert s["state"] == "playing"
+    back = page.evaluate(TAP, 600)
+    assert min(v for _, v in back) > 0.3
+    assert [e for e in _log(page) if e["op"] == "play"][-1]["tape"] == 1
+
+
+def test_one_loop_is_split_into_four_and_joined(studio):
+    page = _open(studio)
+    _loop(page)
+    page.wait_for_timeout(2300)
+    _act(page, "panel")
+    page.click('#looper [data-split="split"]')
+    page.wait_for_function(
+        "() => synthlab.looper.slots().slice(0, 4).every((s) => s.on)"
+    )
+    four = page.evaluate(STATE)[:4]
+    assert four[0]["at"] <= four[1]["at"] == four[2]["at"] == four[3]["at"]
+    whole = four[0]["whole"]
+    assert four[0]["len"] == whole
+    assert [round(whole / x["len"], 2) for x in four[1:]] == [1, 4, 2]
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#looper-lanes canvas')].every((c) => c.dataset.sig)"
+    )
+    # a lane's own area, dragged; the buttons under it work on that part
+    _drag(page, '#looper-lanes [data-lane="C"] .looper-area', 0.5, 0.25)
+    page.wait_for_function("() => synthlab.looper.slots()[2].shape.a === 0.25")
+    page.click('#looper [data-way="rev"]')
+    shapes = [x["shape"] for x in page.evaluate(STATE)[:4]]
+    assert shapes[2]["dir"] == "rev" and shapes[0]["dir"] == "fwd"
+    page.click('#looper [data-split="toggle"]')
+    assert not any(x["on"] for x in page.evaluate(STATE)[:4])
+    page.click('#looper [data-split="join"]')
+    page.locator("dialog[open], [popover]:popover-open").get_by_role("button").filter(
+        has_not_text="Cancel"
+    ).last.click()
+    page.wait_for_function(
+        "() => synthlab.looper.slots().slice(1, 4).every((s) => !s.clip)"
+    )
+    assert page.is_visible("#looper-area") and not page.is_visible("#looper-lanes")
+
+
 def test_the_songs_sound_is_chromes(studio):
     """`loopshape.dress` against the same nodes in an OfflineAudioContext."""
     page = _open(studio)

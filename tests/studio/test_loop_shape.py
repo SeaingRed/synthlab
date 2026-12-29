@@ -61,6 +61,42 @@ def test_the_page_and_the_song_make_the_same_samples(tmp_path):
         assert np.abs(np.array(page["y"]) - song[:, 1]).max() < 1e-6, shape
 
 
+TAPE = r"""
+require(process.argv[2]);
+const { tape } = globalThis.synthlab.loopShape;
+const { x, runs } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const f = Float32Array.from(x);
+console.log(JSON.stringify(runs.map(([offset, n, count, up]) => [...tape([f, f], offset, n, count, up)[1]])));
+"""
+
+
+def test_the_pages_tape_is_the_songs(tmp_path):
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    h = tmp_path / "t.cjs"
+    h.write_text(TAPE, encoding="utf-8")
+    x = np.random.default_rng(4).uniform(-0.5, 0.5, 3001).astype(np.float32)
+    runs = [[0, 8000.0, 8100, True], [0, 1234.5, 1500, True]]
+    runs += [[2999, 8000.0, 8000, False], [17, 1234.5, 1235, False]]
+    run = subprocess.run(
+        ["node", str(h), str(MODULE)],
+        input=json.dumps({"x": x.tolist(), "runs": runs}),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    loop = np.column_stack([x, x]).astype(np.float64)
+    for (offset, n, count, up), page in zip(runs, json.loads(run.stdout), strict=True):
+        k = np.arange(count)
+        song = shp.tape(loop, offset, k[k < n], n, up)[:, 1]
+        assert np.abs(np.array(page)[: len(song)] - song).max() < 1e-6
+        if up:  # and past it, the loop where it would have been
+            assert (
+                np.abs(np.array(page)[len(song) :] - x[k[k >= n] % 3001]).max() < 1e-6
+            )
+
+
 def _tone(hz, seconds=2.0):
     x = 0.5 * np.sin(2 * np.pi * hz * np.arange(int(seconds * SR)) / SR)
     return np.column_stack([x, x])
@@ -160,6 +196,48 @@ def test_a_dragged_low_pass_is_a_line_and_a_set_one_a_step():
     assert lane[-1] == pytest.approx(60, abs=0.1)
 
 
+def _stop(bar, **more):
+    return {"bar": bar, "slot": "A", "op": "stop", **more}
+
+
+def _step(x):
+    return np.abs(np.diff(x[:, 0])).max()
+
+
+def test_a_tape_start_lands_on_the_beat_and_a_tape_stop_runs_past_the_line():
+    loop = _tone(200.0, 4.0)
+    plain = _plan([_play(), _stop(4)], loop)[0]["takes"][0]["audio"]
+    audio = _plan([_play(tape=1), _stop(4, tape=1)], loop)[0]["takes"][0]["audio"]
+    assert np.array_equal(audio[BAR : 4 * BAR], plain[BAR : 4 * BAR])
+    assert np.abs(audio[:400]).max() < 0.1  # from a standstill
+    tail = audio[4 * BAR : 5 * BAR]
+    assert np.abs(tail[: BAR // 2]).max() > 0.4 and np.abs(tail[-100:]).max() < 0.03
+    assert not audio[5 * BAR :].any() and not plain[4 * BAR :].any()
+    assert _step(audio) <= 1.05 * _step(loop)  # no click where they join
+
+
+def test_a_tape_stop_goes_on_into_the_next_section():
+    parts = _plan([_play(), _stop(8, tape=2)], _tone(200.0, 4.0), 16)
+    after = parts[1]["takes"][0]["audio"]
+    assert np.abs(after[:BAR]).max() > 0.4 and not after[2 * BAR :].any()
+
+
+def test_a_loop_running_down_is_cut_by_what_comes_next():
+    loop = _noise()
+    audio = _plan([_play(), _stop(2, tape=2), _play(3)], loop)[0]["takes"][0]["audio"]
+    assert np.array_equal(audio[3 * BAR : 5 * BAR], loop)
+    cut = _plan([_play(), _stop(2, tape=2), _stop(3)], loop)[0]["takes"][0]["audio"]
+    assert cut[2 * BAR : 3 * BAR].any() and not cut[3 * BAR :].any()
+
+
+def test_a_loop_reshaped_on_its_first_bar_line_keeps_its_tape_start():
+    half = {"a": 0, "b": 0.5}
+    events = [_play(tape=1), {"bar": 0, "slot": "A", "op": "shape", "shape": half}]
+    got = _plan(events, _noise())[0]["takes"][0]["audio"]
+    want = _plan([_play(tape=1, shape=half)], _noise())[0]["takes"][0]["audio"]
+    assert np.array_equal(got, want)
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -171,6 +249,8 @@ def test_a_dragged_low_pass_is_a_line_and_a_set_one_a_step():
         {"op": "fx", "fx": [1]},
         {"op": "fx", "fx": {"pan": "NaN"}},
         {"op": "play", "fx": None},
+        {"op": "play", "tape": "Infinity"},
+        {"op": "stop", "tape": []},
     ],
 )
 def test_a_way_of_playing_it_cannot_read_is_refused(bad):

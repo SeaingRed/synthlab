@@ -8,12 +8,14 @@
 //   the speed is filtered before it is thinned, half is filled in by the same
 //   half-band taps, and an area's end fades into what comes before its start,
 //   so a cut in the middle of a note does not click.
-// - phase / head: where in the loop a cycle's moment is, for the playhead.
+// - tape: a loop coming up to speed, landing where one started at full speed
+//   would be, or running down to a standstill (tapeAt: how far it has got).
+// - head: where in the loop a cycle's moment is, for the playhead.
 // - The area's gesture, on every `[data-loop-area]` (a row's wave, the Change
 //   panel's big one): an end dragged, the area dragged whole, a new one drawn
 //   where all of it plays; double-click plays all of it. It lands on
 //   sixteenths of a bar, Alt anywhere. The ends in the panel take the arrows.
-// Budget: <= 135 code lines.
+// Budget: <= 138 code lines.
 
 (() => {
   "use strict";
@@ -73,18 +75,33 @@
       return s.dir === "rev" ? y.reverse() : y;
     });
   }
+  // how far the tape has gone `k` into the `n` it takes (samples or seconds)
+  const tapeAt = (k, n, up) => (up ? (k < n ? n / 2 + k * k / (2 * n) : k) : k - k * k / (2 * n));
+  function tape(sides, offset, n, count, up) {
+    const size = sides[0].length, wrap = (q) => ((q % size) + size) % size;
+    const out = sides.map(() => new Float32Array(count));
+    for (let k = 0; k < count; k++) {
+      const p = tapeAt(k, n, up), i = Math.floor(p), f = p - i, g = Math.min(1, Math.max(0, 4 * (up ? k / n : 1 - k / n)));
+      const [ia, ib, ic, id] = [-1, 0, 1, 2].map((j) => wrap(offset + i + j));
+      sides.forEach((x, ch) => {
+        const a = x[ia], b = x[ib], c = x[ic], d = x[id];
+        out[ch][k] = g * (b + f / 2 * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))));
+      });
+    }
+    return out;
+  }
   // a cycle's moment (0..1) as a place in the whole loop (0..1)
   function head(s, x) {
     const p = s.dir === "rev" ? 1 - x : s.dir === "pong" ? 1 - Math.abs(1 - 2 * x) : x;
     return s.a + (s.b - s.a) * p;
   }
-  S.loopShape = { PLAIN, MAX_SECONDS, same, isPlain, clean, seconds, cycle, head };
+  S.loopShape = { PLAIN, MAX_SECONDS, same, isPlain, clean, seconds, cycle, head, tape, tapeAt };
   if (!globalThis.document) return;
 
   // ---- the area's gesture ------------------------------------------------------
   let drag = null;
   const EDGE = 8, EVERY = 50; // px to an end; ms between two changes heard
-  const slotOf = (well) => S.looper?.slotAt(well.closest(".looper-pad")?.dataset.slot);
+  const slotOf = (well) => S.looper?.slotAt(well.closest("[data-lane]")?.dataset.lane || well.closest(".looper-pad")?.dataset.slot);
   const at = (well, e) => { const r = well.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, w: r.width }; };
   const snap = (s, v, free) => { const n = (s.bars || 1) * 16; return Math.min(1, Math.max(0, free ? v : Math.round(v * n) / n)); };
   function send() {

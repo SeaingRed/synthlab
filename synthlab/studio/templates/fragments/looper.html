@@ -96,6 +96,18 @@
       <button type="button" class="btn btn-s" data-looper="undoDub" title="Take back the last overdub, half or double">↶ Undo change</button>
     </div>
     <div class="looper-tools" data-looper-tab="play">
+      <div class="looper-lanes" id="looper-lanes" hidden>
+        {% for voice in (1, 2, 3, 4) %}
+        <div class="looper-lane" data-lane="" data-voice="{{ voice }}">
+          <button type="button" class="btn btn-s" data-split="pick" title="Work on this part: its direction, speed and sound"></button>
+          <div class="looper-area" data-loop-area title="Drag its ends or its middle (Alt: off the grid). Double-click: all of it"><canvas aria-hidden="true"></canvas>
+            {% for end, label in [('a','Start of the part played'),('b','End of the part played')] %}
+            <i class="loop-end" data-end="{{ end }}" data-edge="{{ end }}" role="slider" tabindex="0" aria-label="{{ label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ 0 if loop.first else 100 }}"></i>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
       <div class="looper-area" id="looper-area" data-loop-area title="Drag across to play only that part; drag its ends or its middle to move it (Alt: off the grid). Double-click: all of it"><canvas aria-hidden="true"></canvas>
         {% for end, label in [('a','Start of the part played'),('b','End of the part played')] %}
         <i class="loop-end" data-end="{{ end }}" data-edge="{{ end }}" role="slider" tabindex="0" aria-label="{{ label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ 0 if loop.first else 100 }}"></i>
@@ -112,6 +124,15 @@
         {% endfor %}
       </span>
       <button type="button" class="btn btn-s" data-looper="asRecorded" title="All of it, forwards, at its own speed">As recorded</button>
+      <label title="Played or stopped, it comes up to speed or runs down like a tape machine, from the bar line">Tape start / stop
+        <select class="field field-s" id="looper-tape">
+          {% for bars, label in [('0','off'),('0.5','½ bar'),('1','1 bar'),('2','2 bars')] %}<option value="{{ bars }}">{{ label }}</option>{% endfor %}
+        </select></label>
+      <button type="button" class="btn btn-s btn-ghost" data-looper="tapeAll" title="Every loop starts and stops this way, so ■ All winds the whole mix down">For every loop</button>
+      <button type="button" class="btn btn-s" data-split="split" data-cmd="Looper: split a loop into 4" data-cmd-group="Looper"
+              title="Four parts of this one recording at once, each with its own area, direction, speed, level and sound (takes three empty slots)">Split into 4</button>
+      <button type="button" class="btn btn-s" data-split="toggle" hidden title="All four, on the next bar line">▶ All 4</button>
+      <button type="button" class="btn btn-s btn-ghost" data-split="join" hidden title="Back to one loop: the other three parts leave their slots">Join</button>
     </div>
     <div class="looper-tools" data-looper-tab="shape" hidden>
       <button type="button" class="btn btn-s" data-looper="half" title="Keep its first half">½ Half</button>

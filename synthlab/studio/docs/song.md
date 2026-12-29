@@ -1541,6 +1541,10 @@ set"); a refusal is a 422 toast and nothing changed.
   eighth of a bar of each other are one straight line. A slot muted through
   a section is no take. The first section of a low-passed loop is a clip of
   its own (the filter starts empty), so it does not fold into the repeats.
+- **A play or a stop with a `tape`** (bars, at most
+  `loopshape.MAX_TAPE_BARS`) comes up to speed, or runs down past its bar —
+  into the next section where it reaches one — until the slot's next play or
+  stop (`looperset.Run`).
 - **Repeats**: neighbouring sections alike (bars, clips, gains, lanes)
   are one section's repeats, up to `MAX_SECTION_REPEATS`.
 - **Bounded before it is tiled**: a set longer than `MAX_SONG_SECONDS` is

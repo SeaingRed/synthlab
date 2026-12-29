@@ -6,7 +6,8 @@ starts sounding at a bar (`play`, its loop's phase 0 there), stops (`stop`),
 moves its level (`level`, 0..1.5, 1 = as recorded), is played another way
 (`shape`: a part of it, backwards, slower or faster, on the same bar lines)
 or through another sound (`fx`: pan, low pass, auto pan, pulse, mute); a play
-names both when they are not plain. Kept, it is cut into
+names both when they are not plain; a play or a stop with a `tape` comes up
+to speed, or runs down, over so many bars. Kept, it is cut into
 sections of `section_bars` and appended to the song: per section and per
 slot that sounds in it, the slot's audio over those bars — its loop tiled at
 its phase as it was played (loopshape.py), silence where it was stopped — as
@@ -23,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import OrderedDict
+from typing import NamedTuple
 
 import numpy as np
 
@@ -71,6 +73,8 @@ def _playing(e: dict) -> dict:
         for field, clean in (("shape", shp.clean_shape), ("fx", shp.clean_fx)):
             if e["op"] == field or (e["op"] == "play" and field in e):
                 out[field] = clean(e.get(field))
+        if e["op"] in ("play", "stop") and "tape" in e:
+            out["tape"] = shp.clean_tape(e["tape"])
     except TypeError, ValueError, OverflowError:
         raise sm.SongError("A change in the set could not be read.") from None
     return out
@@ -148,26 +152,54 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
     return events, got
 
 
-def _runs(events: list[dict], letter: str, total: int) -> list[tuple]:
-    """The spans (start bar, end bar, loop key, phase bar, shape) a slot
-    sounds: its loop's phase 0 is at the phase bar — where it was started,
-    whatever way it is played since."""
-    runs, start, phase, key, shape = [], None, 0.0, letter, shp.PLAIN
+class Run(NamedTuple):
+    """A span a slot sounds, in bars: its loop's phase 0 is at `phase` —
+    where it was started, whatever way it is played since. It comes up to
+    speed over `spin` and, past `end`, runs down over `wind` — heard to
+    `until`."""
+
+    start: float
+    end: float
+    key: str
+    phase: float
+    shape: dict
+    spin: float = 0.0
+    wind: float = 0.0
+    until: float = 0.0
+
+
+def _runs(events: list[dict], letter: str, total: int) -> list[Run]:
+    """The spans a slot sounds."""
+    runs: list[Run] = []
+    now: Run | None = None
+
+    def close(bar: float, wind: float = 0.0) -> None:
+        if now and bar > now.start:
+            until = min(bar + wind, float(total))
+            runs.append(now._replace(end=bar, wind=wind, until=until))
+
+    def hush(bar: float) -> None:  # a loop still running down is cut
+        if runs and runs[-1].until > bar:
+            runs[-1] = runs[-1]._replace(until=max(bar, runs[-1].end))
+
     for e in events:
         if e["slot"] != letter:
             continue
-        if start is not None and e["op"] in ("play", "stop", "shape"):
-            runs.append((start, e["bar"], key, phase, shape))
+        bar, tape = e["bar"], e.get("tape", 0.0)
         if e["op"] == "play":
-            start = phase = e["bar"]
-            key, shape = e.get("loop", letter), e.get("shape", shp.PLAIN)
+            close(bar)
+            hush(bar)
+            shape = e.get("shape", shp.PLAIN)
+            now = Run(bar, bar, e.get("loop", letter), bar, shape, tape)
         elif e["op"] == "stop":
-            start = None
-        elif e["op"] == "shape" and start is not None:
-            start, shape = e["bar"], e["shape"]
-    if start is not None:
-        runs.append((start, float(total), key, phase, shape))
-    return [r for r in runs if r[1] > r[0]]
+            close(bar, tape) if now else hush(bar)
+            now = None
+        elif e["op"] == "shape" and now:
+            close(bar)
+            spin = now.spin if bar <= now.start else 0.0
+            now = now._replace(start=bar, shape=e["shape"], spin=spin)
+    close(float(total))
+    return runs
 
 
 def _sounds(events: list[dict], letter: str) -> list[tuple]:
@@ -278,20 +310,31 @@ def _tile(cycles, sr: int, bar_s, runs, s0: int, s1: int) -> np.ndarray:
     fade = max(1, round(shp.SWAP_S * sr))
     before = None
     for run in runs:
-        ra, rb, key, phase, shape = run
-        start, zero = round(ra * bar_s * sr), round(phase * bar_s * sr)
-        lo, hi = max(start, s0), min(round(rb * bar_s * sr), s1)
-        loop = cycles(key, shape) if hi > lo else ()
-        if len(loop):
+        start, zero, end, until = (
+            round(x * bar_s * sr) for x in (run.start, run.phase, run.end, run.until)
+        )
+        lo, hi = max(start, s0), min(end, s1)
+        loop = cycles(run.key, run.shape) if until > s0 and start < s1 else ()
+        if hi > lo and len(loop):
             at = np.arange(lo, hi)
             got = loop[(at - zero) % len(loop)]
-            if before and (before[1], before[2], before[3]) == (ra, key, phase):
+            if run.spin:
+                n = run.spin * bar_s * sr
+                k = at[at - start < n] - start
+                got[: len(k)] = shp.tape(loop, 0, k, n, True)
+            elif before and before[1:4] == (run.start, run.key, run.phase):
                 k = min(hi, start + fade) - lo
-                old = cycles(key, before[4]) if k > 0 else ()
+                old = cycles(run.key, before.shape) if k > 0 else ()
                 if len(old):
                     g = ((at[:k] - start) / fade)[:, None]
                     got[:k] = got[:k] * g + old[(at[:k] - zero) % len(old)] * (1 - g)
             out[lo - s0 : hi - s0] = got
+        lo, hi = max(end, s0), min(until, s1)
+        if hi > lo and run.wind and len(loop):
+            n, k = run.wind * bar_s * sr, np.arange(lo, hi) - end
+            out[lo - s0 : hi - s0] = shp.tape(
+                loop, (end - zero) % len(loop), k, n, False
+            )
         before = run
     return out
 
@@ -327,11 +370,11 @@ def plan(events, slots, total_bars, bpm, bar_beats, audio, keep=None) -> list[di
             sounding = [
                 r
                 for r in runs.get(letter, [])
-                if r[0] < b and r[1] > a and r[2] in audio
+                if r.start < b and r.until > a and r.key in audio
             ]
             if not sounding:
                 continue
-            rates = {audio[r[2]][1] for r in sounding}
+            rates = {audio[r.key][1] for r in sounding}
             if len(rates) > 1:
                 raise sm.SongError(f"Slot {letter}'s loops are at different rates.")
             sr = rates.pop()
