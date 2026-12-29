@@ -31,7 +31,7 @@ from .song import _commit
 
 router = studio_router()
 
-MAX_FORM_CHARS = 96 * ls.MAX_EVENTS
+MAX_FORM_CHARS = 160 * ls.MAX_EVENTS
 
 
 def _bpm(form: dict) -> float:
@@ -47,8 +47,8 @@ def _bpm(form: dict) -> float:
 
 @router.post("/looper/song")
 def looper_song(request: Request, form: StrForm, svc: Svc) -> Response:
-    """Keep the set: `log` (JSON: the slots' play / stop / level changes in
-    the set's bars), `slots` (JSON: {letter: {clip, bars}}), `bars` (the
+    """Keep the set: `log` (JSON: the slots' play / stop / level / shape /
+    fx changes in the set's bars), `slots` (JSON: {letter: {clip, bars}}), `bars` (the
     set's length), `bpm`, `meter` become sections at the end of the song.
     One undo step; the toast counts them."""
     s = svc.state

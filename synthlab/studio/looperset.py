@@ -2,11 +2,15 @@
 set"; the looper itself is static/looper.js).
 
 A set is a log of what the twelve slots (A-L) did, in the set's bars: a slot
-starts sounding at a bar (`play`, its loop's phase 0 there), stops (`stop`)
-or moves its level (`level`, 0..1.5, 1 = as recorded). Kept, it is cut into
+starts sounding at a bar (`play`, its loop's phase 0 there), stops (`stop`),
+moves its level (`level`, 0..1.5, 1 = as recorded), is played another way
+(`shape`: a part of it, backwards, slower or faster, on the same bar lines)
+or through another sound (`fx`: pan, low pass, auto pan, pulse, mute); a play
+names both when they are not plain. Kept, it is cut into
 sections of `section_bars` and appended to the song: per section and per
 slot that sounds in it, the slot's audio over those bars — its loop tiled at
-its phase, silence where it was stopped — as a clip named by its content (a
+its phase as it was played (loopshape.py), silence where it was stopped — as
+a clip named by its content (a
 loop that passes through a section the same way every time is the same clip:
 stored once, and the same sections become one section's repeats), a take at
 bar 0 on the slot's own audio track ("Loop A"). Its level is the take's gain
@@ -18,10 +22,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import OrderedDict
 
 import numpy as np
 
 from . import limits, schema
+from . import loopshape as shp
 from . import song_bridge as sb
 from . import song_model as sm
 
@@ -31,7 +37,8 @@ MAX_EVENTS = 4096  # a set's log: a change a second for over an hour
 MAX_SET_BARS = 2048
 MAX_LOOPS = 48  # loops a set holds: twelve slots, each recorded four times
 GAIN_MAX = 1.5  # schema.SECTION take gain's top: the knob's range
-OPS = ("play", "stop", "level")
+OPS = ("play", "stop", "level", "shape", "fx")
+MAX_CYCLES = 8  # ways of playing held at once while a set is tiled
 GRID = 16  # events land on 1/16 of a bar
 
 
@@ -54,6 +61,19 @@ def _level(x) -> float:
     if not np.isfinite(v):
         raise sm.SongError("A level in the set is not a number.")
     return min(max(v, 0.0), GAIN_MAX)
+
+
+def _playing(e: dict) -> dict:
+    """How a change says the loop is played, checked: a play's `shape` and
+    `fx` where it names them, a shape's or an fx change's own."""
+    out = {}
+    try:
+        for field, clean in (("shape", shp.clean_shape), ("fx", shp.clean_fx)):
+            if e["op"] == field or (e["op"] == "play" and field in e):
+                out[field] = clean(e.get(field))
+    except TypeError, ValueError, OverflowError:
+        raise sm.SongError("A change in the set could not be read.") from None
+    return out
 
 
 def _key(x) -> bool:
@@ -120,30 +140,44 @@ def parse(log: str, slots: str, total_bars) -> tuple[list[dict], dict]:
         ev = {"bar": bar, "slot": letter, "op": e["op"]}
         if loop is not None:
             ev["loop"] = loop
-        if e["op"] != "stop":
+        if e["op"] in ("play", "level"):
             ev["v"] = _level(e.get("v", 1.0))
+        ev |= _playing(e)
         events.append(ev)
     events.sort(key=lambda ev: ev["bar"])  # stable: same-bar order kept
     return events, got
 
 
 def _runs(events: list[dict], letter: str, total: int) -> list[tuple]:
-    """The spans (start bar, end bar, loop key) a slot sounds, each its
-    loop's phase 0 at its start."""
-    runs, start, key = [], None, letter
+    """The spans (start bar, end bar, loop key, phase bar, shape) a slot
+    sounds: its loop's phase 0 is at the phase bar — where it was started,
+    whatever way it is played since."""
+    runs, start, phase, key, shape = [], None, 0.0, letter, shp.PLAIN
     for e in events:
         if e["slot"] != letter:
             continue
+        if start is not None and e["op"] in ("play", "stop", "shape"):
+            runs.append((start, e["bar"], key, phase, shape))
         if e["op"] == "play":
-            if start is not None:
-                runs.append((start, e["bar"], key))
-            start, key = e["bar"], e.get("loop", letter)
-        elif e["op"] == "stop" and start is not None:
-            runs.append((start, e["bar"], key))
+            start = phase = e["bar"]
+            key, shape = e.get("loop", letter), e.get("shape", shp.PLAIN)
+        elif e["op"] == "stop":
             start = None
+        elif e["op"] == "shape" and start is not None:
+            start, shape = e["bar"], e["shape"]
     if start is not None:
-        runs.append((start, float(total), key))
-    return [(a, b, k) for a, b, k in runs if b > a]
+        runs.append((start, float(total), key, phase, shape))
+    return [r for r in runs if r[1] > r[0]]
+
+
+def _sounds(events: list[dict], letter: str) -> list[tuple]:
+    """The slot's sound as steps (bar, fx, dragged): a play brings its own."""
+    steps = [(0.0, shp.FX_PLAIN, False)]
+    for e in events:
+        if e["slot"] == letter and e["op"] in ("play", "fx"):
+            fx = e.get("fx", shp.FX_PLAIN)
+            steps.append((e["bar"], fx, e["op"] == "fx"))
+    return steps
 
 
 def _levels(events: list[dict], letter: str) -> list[tuple[float, float]]:
@@ -214,19 +248,51 @@ def _stereo(loop) -> np.ndarray:
     return np.stack([loop, loop], axis=1) if loop.ndim == 1 else loop[:, :2]
 
 
-def _tile(audio: dict, sr: int, bar_s, runs, a: int, b: int) -> np.ndarray:
-    """The slot's audio over bars a..b: each run's loop (`audio`: {key:
-    (loop, sr)}) at the phase the run gives it, silence elsewhere."""
-    s0, s1 = round(a * bar_s * sr), round(b * bar_s * sr)
+class _Cycles:
+    """Each loop as it is played, the last few kept."""
+
+    def __init__(self, audio: dict):
+        self.audio, self.held = audio, OrderedDict()
+
+    def __call__(self, key: str, shape: dict) -> np.ndarray:
+        sig = (key, *shape.values())
+        if sig not in self.held:
+            loop, sr = self.audio[key]
+            try:
+                self.held[sig] = shp.cycle(_stereo(loop), sr, shape)
+            except ValueError:
+                raise sm.SongError(
+                    f"Slot {key[0]}'s loop is too long at that speed."
+                ) from None
+            if len(self.held) > MAX_CYCLES:
+                self.held.popitem(last=False)
+        self.held.move_to_end(sig)
+        return self.held[sig]
+
+
+def _tile(cycles, sr: int, bar_s, runs, s0: int, s1: int) -> np.ndarray:
+    """The slot's audio over samples s0..s1 of the set: each run's loop as it
+    was played, at the phase the run gives it, silence elsewhere. Where only
+    the way it is played changed, one fades into the next."""
     out = np.zeros((s1 - s0, 2))
-    for ra, rb, key in runs:
-        loop = _stereo(audio[key][0])
-        n = len(loop)
-        lo, hi = max(round(ra * bar_s * sr), s0), min(round(rb * bar_s * sr), s1)
-        if hi <= lo or not n:
-            continue
-        idx = (np.arange(lo, hi) - round(ra * bar_s * sr)) % n
-        out[lo - s0 : hi - s0] = loop[idx]
+    fade = max(1, round(shp.SWAP_S * sr))
+    before = None
+    for run in runs:
+        ra, rb, key, phase, shape = run
+        start, zero = round(ra * bar_s * sr), round(phase * bar_s * sr)
+        lo, hi = max(start, s0), min(round(rb * bar_s * sr), s1)
+        loop = cycles(key, shape) if hi > lo else ()
+        if len(loop):
+            at = np.arange(lo, hi)
+            got = loop[(at - zero) % len(loop)]
+            if before and (before[1], before[2], before[3]) == (ra, key, phase):
+                k = min(hi, start + fade) - lo
+                old = cycles(key, before[4]) if k > 0 else ()
+                if len(old):
+                    g = ((at[:k] - start) / fade)[:, None]
+                    got[:k] = got[:k] * g + old[(at[:k] - zero) % len(old)] * (1 - g)
+            out[lo - s0 : hi - s0] = got
+        before = run
     return out
 
 
@@ -251,6 +317,8 @@ def plan(events, slots, total_bars, bpm, bar_beats, audio, keep=None) -> list[di
     letters = {k[0] for k in slots}
     runs = {x: _runs(events, x, total) for x in letters}
     steps = {x: _levels(events, x) for x in letters}
+    sounds = {x: _sounds(events, x) for x in letters}
+    cycles = _Cycles(audio)
     parts: list[dict] = []
     for a in range(0, total, step):
         b = min(a + step, total)
@@ -267,7 +335,15 @@ def plan(events, slots, total_bars, bpm, bar_beats, audio, keep=None) -> list[di
             if len(rates) > 1:
                 raise sm.SongError(f"Slot {letter}'s loops are at different rates.")
             sr = rates.pop()
-            clip = _tile(audio, sr, bar_s, sounding, a, b)
+            s0, s1 = round(a * bar_s * sr), round(b * bar_s * sr)
+            if shp.heard(sounds[letter], a, b):  # baked: the song has no such knobs
+                lead = min(s0, round(shp.PREROLL_S * sr))
+                clip = _tile(cycles, sr, bar_s, runs[letter], s0 - lead, s1)
+                clip = shp.dress(clip, sr, sounds[letter], a, lead, bar_s)[lead:]
+                if not clip.any():  # muted all through
+                    continue
+            else:
+                clip = _tile(cycles, sr, bar_s, runs[letter], s0, s1)
             gain, points = _gain(steps[letter], a, b)
             name = clip_name(letter, clip)
             take = {"letter": letter, "clip": name, "sr": sr, "gain": gain}

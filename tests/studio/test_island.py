@@ -287,8 +287,13 @@ def test_every_island_states_a_budget_and_keeps_it():
     # it loads: piano.js, chords.js and space.js each own one of the
     # controls, and none owns them all — 107
     # guitar.js (the guitar hand: a chord's grip and its strokes, asked by
-    # chords.js and the arp) — 108
-    assert len(islands) == 108, [p.name for p in islands]
+    # chords.js and the arp) — 108;
+    # loopshape.js is how a looper slot plays its loop (a part of it,
+    # backwards, slower, faster: pure arrays, held to the song's by
+    # test_loop_shape.py) and the gesture that draws the part — 109;
+    # loopscenes.js is the looper's scenes, each the whole mix: looper.js
+    # owns the slots, and is full — 110
+    assert len(islands) == 110, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "zoom.js": 70,
@@ -436,6 +441,8 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/loop-midi.js",
         "/static/loopdeck.js",
         "/static/looper.js",
+        "/static/loopscenes.js",
+        "/static/loopshape.js",
         "/static/loopspanel.js",
         "/static/looptake.js",
         "/static/menu.js",

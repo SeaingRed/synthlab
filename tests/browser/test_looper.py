@@ -73,6 +73,7 @@ def test_record_until_stopped_then_change_it(studio):
     assert s["on"] and s["bars"] >= 1 and s["notes"] >= 3, s
     _act(page, "panel")
     page.wait_for_selector('[data-looper-panel="change"]:not([hidden])')
+    page.click('#looper [data-tab="shape"]')
     _act(page, "twice")
     page.wait_for_function(f"() => synthlab.looper.slots()[0].bars === {s['bars'] * 2}")
     d = _slot(page)
@@ -113,8 +114,7 @@ def test_scenes_and_the_set_become_a_song(studio):
     _play(page)
     page.keyboard.press("Alt+k")
     _kept(page)
-    page.click('#looper [data-looper="panel"][data-panel="set"]')
-    _act(page, "storeScene")
+    page.click('#looper [data-scenes="add"]')
     page.wait_for_selector("#looper-scenes [data-scene]")
     n = len(studio.server.state.song["sections"])
     page.wait_for_timeout(2300)
