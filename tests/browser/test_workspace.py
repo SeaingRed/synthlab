@@ -207,7 +207,10 @@ def test_the_keys_dock_is_the_page_frames_and_folds_by_its_own_button(studio):
     page = studio.open("editor")
     page.evaluate("() => localStorage.setItem('synthlab.fold.keys-dock', '0')")
     page.reload()
-    dock, key = page.locator("#keys-dock"), page.locator("#keys-dock .pkey").first
+    dock, key = (
+        page.locator("#keys-dock"),
+        page.locator('#keys-dock .pkey[data-rel="0"]').first,
+    )
     assert page.evaluate(
         "() => !document.querySelector('#view #keys-dock')"
         " && !document.getElementById('keys-dock').hasAttribute('data-module')"

@@ -40,7 +40,7 @@
     const el = side();
     if (!el) return;
     if (prefs.is === "beat") prefs.is = ""; // (a filter once, a tab now)
-    el.dataset.tab = prefs.tab || "loops";
+    el.dataset.tab = prefs.tab || (el.querySelector(".shelf-row") ? "loops" : "sounds"); // (never an empty list first)
     for (const b of el.querySelectorAll("[data-shelf-tab]")) b.setAttribute("aria-selected", String(b.dataset.shelfTab === el.dataset.tab));
     for (const b of el.querySelectorAll("[data-shelf-is]")) b.setAttribute("aria-pressed", String(b.dataset.shelfIs === (prefs.is || "")));
     filter();

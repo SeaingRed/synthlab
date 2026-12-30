@@ -31,7 +31,7 @@
 //     column to the cockpit's edge, --keys-l / --keys-r); folded, #kbd-sum
 //     says what the keys play (the sounding chord or note, else Play's
 //     choice · the layout · the octave).
-// Budget: <= 122 code lines (-> 122: the halves' own choices in the strip; 90 -> 110: a note's name, the
+// Budget: <= 133 code lines (-> 133: `fit`, as many keys as the dock is wide; -> 122: the halves' own choices in the strip; 90 -> 110: a note's name, the
 // folded dock's summary, the frame's measure; -> 116: a
 // response's settles answered once a frame, the strip and the measure
 // written only when they changed; -> 120: live --top-h measure of .topdock
@@ -66,6 +66,19 @@
       else delete k.dataset.deg;
     }
   }
+  // as many whole octaves as the strip has room for at a playable width, all
+  // 88 keys when they fit, and always the one typing starts on and the next
+  const WHITE = { fine: 20, coarse: 36 };
+  function fit() {
+    const box = $("piano"), w = box?.clientWidth;
+    if (!w) return;
+    const n = Math.floor(w / WHITE[matchMedia("(pointer: coarse)").matches ? "coarse" : "fine"]), all = n >= 52, shown = Math.max(1, Math.min(7, Math.floor(n / 7)));
+    const o = S.piano?.octave() ?? 4, lo = Math.max(1, Math.min(8 - shown, o - Math.max(0, Math.ceil((shown - 2) / 2))));
+    for (const el of box.children) { const i = Number(el.dataset.oct), hide = !all && (i < lo || i >= lo + shown); if (el.hidden !== hide) el.hidden = hide; }
+    box.dataset.fit = all ? "88" : String(shown);
+  }
+  document.addEventListener("octave-changed", fit);
+  document.addEventListener("DOMContentLoaded", () => { if ($("piano")) new ResizeObserver(fit).observe($("piano")); });
   // the key under the pointer: the keys of what it plays, faintly lit
   let hov = null, hovC = null;
   const held = new Map(); // a sounding chord's id -> { name, roman }

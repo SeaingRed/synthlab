@@ -14,7 +14,7 @@
 {% set d = song_drawer %}
 {% set p = d.pattern if d else none %}
 <section id="song-drawer" class="song-drawer module" data-module="song.editor" aria-label="Pattern editor"
-         {% if p %}data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" style="--pattern-color: {{ p.color }}"{% endif %}
+         {% if p %}data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" style="--pattern-color: {{ pattern_colors[p.id] }}"{% endif %}
          {% if d and d.section %}data-section-id="{{ d.section.id }}" data-track-id="{{ d.track.id }}"{% endif %}
          {#- a trimmed block: where its pattern starts and how long it plays,
              in bars — the two playheads count the pattern from there -#}
@@ -344,7 +344,7 @@
       {% for c in choices %}
       {% set pick = {"section_id": d.section.id, "track_id": d.track.id, "pattern_id": c.id} %}
       <button type="button" class="pick" hx-post="/song/cell" hx-vals='{{ pick | tojson }}' hx-swap="none"
-              style="--pattern-color: {{ c.color }}" aria-label="Use {{ c.name }} here ({{ c.bars }} bar{{ '' if c.bars == 1 else 's' }})">
+              style="--pattern-color: {{ pattern_colors[c.id] }}" aria-label="Use {{ c.name }} here ({{ c.bars }} bar{{ '' if c.bars == 1 else 's' }})">
         <svg class="pick-thumb cell-thumb-{{ c.kind }}" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use href="#thumb-{{ c.id }}" width="1" height="1"/></svg>
         <span class="pick-name">{{ c.name }}</span>
       </button>

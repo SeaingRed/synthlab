@@ -581,7 +581,8 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # 749 -> 760: keysMatch (the keys as a Library card's preview plays it)
     # 760 -> 775: the key order and the split, the keys' recording state
     # 775 -> 795: two hands (whose sound a note is)
-    assert len(_code_lines(PIANO)) <= 795  # +Ctrl+Z undo, slider live-mod bridge
+    # 795 -> 800: 88 keys that stand still under a typed octave that moves
+    assert len(_code_lines(PIANO)) <= 800  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):
@@ -1331,8 +1332,9 @@ def test_songline_island_is_served_budgeted_and_loads_after_song_js(tmp_path):
     # has no room for them
     # 300 -> 306: the follow tells a scroll from a click, and looks again
     # 306 -> 312: stopped, the ledger reads the marker; fit fills the lanes
-    assert len(_code_lines(SONGLINE)) <= 344  # 344: a placed loop's right edge
-    assert "Budget: <= 344 code lines" in js
+    # 344 -> 355: fit holds as the window, the panes and the song change
+    assert len(_code_lines(SONGLINE)) <= 355  # 344: a placed loop's right edge
+    assert "Budget: <= 355 code lines" in js
     html = client.get("/").text
     # after song.js: it reads the player's clock (songClock) and the
     # playhead song.js draws

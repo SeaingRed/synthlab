@@ -11,7 +11,8 @@
 <div class="status-facts" id="status-bar" {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
   <span class="st st-sound" title="the sound being edited{{ ' — changed since it was loaded or saved (Reset can revert it)' if sound_dirty }}"><b>{{ patch.name or "Untitled" }}</b>{% if sound_dirty %}<i class="st-dirty">edited</i>{% endif %}</span>
   {#- the tempo and key of what this page plays: the song's on Song and
-     Mix, the loop's elsewhere (service.status_context) #}
-  <span class="st st-tempo" data-of="{{ st_of }}" title="the {{ st_of }}'s tempo"><b>{{ "%g" | format(st_bpm) }}</b> bpm{% if st_meter and st_meter != "4/4" %} · {{ meter.parse(st_meter).label }}{% endif %}</span>
-  <span class="st st-key" title="the {{ st_of }}'s key">{{ st_key }}</span>
+     Mix, the loop's elsewhere (service.status_context); none on the Song
+     page, whose own bar holds both as fields #}
+  {% if not st_own %}<span class="st st-tempo" data-of="{{ st_of }}" title="the {{ st_of }}'s tempo"><b>{{ "%g" | format(st_bpm) }}</b> bpm{% if st_meter and st_meter != "4/4" %} · {{ meter.parse(st_meter).label }}{% endif %}</span>
+  <span class="st st-key" title="the {{ st_of }}'s key">{{ st_key }}</span>{% endif %}
 </div>

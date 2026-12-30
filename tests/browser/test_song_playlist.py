@@ -352,9 +352,10 @@ def test_zoom_in_out_and_fit_keep_the_geometry_and_survive_a_swap_and_a_reload(
     # step that showed them all, which left the lanes' end empty)
     lanes = page.evaluate(
         "() => { const sc = document.getElementById('arr-scroll');"
-        " return sc.clientWidth - sc.querySelector('.arr-corner').offsetWidth; }"
+        " return sc.clientWidth - sc.querySelector('.arr-corner').offsetWidth"
+        " - 84; }"  # (the ＋ Section column's room)
     )
-    assert fit == min(96, max(8, int(lanes / 21 * 4) / 4))
+    assert fit == min(96, max(4, int(lanes / 21 * 4) / 4))
     assert fit * 21 <= lanes
     assert g["barW"] == fit
 

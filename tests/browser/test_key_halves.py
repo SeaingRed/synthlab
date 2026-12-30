@@ -21,7 +21,7 @@ HOOK = """() => { window.__got = []; const p = window.synthlab.piano, on = p.not
 
 
 def _ready(page):
-    page.wait_for_selector(".pkey")
+    page.wait_for_selector('.pkey[data-rel="0"]')
     page.wait_for_function("() => !!window.synthlab?.piano && !!window.htmx")
     page.wait_for_load_state("networkidle")
     page.locator(".view-head h1").click()  # the keys go to the page

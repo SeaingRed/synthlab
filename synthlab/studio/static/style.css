@@ -180,6 +180,17 @@
   --on-ai: oklch(var(--l-on-deep) var(--c-on-deep) calc(var(--on-hue) + var(--hue-shift)));
   /* the transport: green ▶, orange ⏸, red ■ (stop is --danger) */
   --go: oklch(var(--l-go) calc(var(--c-go) * var(--chroma)) calc(var(--hue-go) + var(--hue-shift)));
+  /* the Song page's lanes: a colour by what a track is for (songpage.track_colors),
+     a second and a third of a kind a little round the wheel */
+  --l-lane: var(--night, 0.76) var(--day, 0.56);
+  --lane-drums: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(62 + var(--hue-shift))); --lane-drums-2: oklch(calc(var(--l-lane) - 0.05) calc(0.12 * var(--chroma)) calc(75 + var(--hue-shift))); --lane-drums-3: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(88 + var(--hue-shift)));
+  --lane-bass: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(10 + var(--hue-shift))); --lane-bass-2: oklch(calc(var(--l-lane) - 0.05) calc(0.12 * var(--chroma)) calc(23 + var(--hue-shift))); --lane-bass-3: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(36 + var(--hue-shift)));
+  --lane-chords: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(262 + var(--hue-shift))); --lane-chords-2: oklch(calc(var(--l-lane) - 0.05) calc(0.12 * var(--chroma)) calc(275 + var(--hue-shift))); --lane-chords-3: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(288 + var(--hue-shift)));
+  --lane-pad: oklch(var(--l-lane) calc(0.11 * var(--chroma)) calc(292 + var(--hue-shift))); --lane-pad-2: oklch(calc(var(--l-lane) - 0.05) calc(0.11 * var(--chroma)) calc(305 + var(--hue-shift))); --lane-pad-3: oklch(var(--l-lane) calc(0.11 * var(--chroma)) calc(318 + var(--hue-shift)));
+  --lane-lead: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(122 + var(--hue-shift))); --lane-lead-2: oklch(calc(var(--l-lane) - 0.05) calc(0.12 * var(--chroma)) calc(135 + var(--hue-shift))); --lane-lead-3: oklch(var(--l-lane) calc(0.12 * var(--chroma)) calc(148 + var(--hue-shift)));
+  --lane-arp: oklch(var(--l-lane) calc(0.11 * var(--chroma)) calc(205 + var(--hue-shift))); --lane-arp-2: oklch(calc(var(--l-lane) - 0.05) calc(0.11 * var(--chroma)) calc(218 + var(--hue-shift))); --lane-arp-3: oklch(var(--l-lane) calc(0.11 * var(--chroma)) calc(231 + var(--hue-shift)));
+  --lane-vocal: oklch(var(--l-lane) calc(0.11 * var(--chroma)) calc(165 + var(--hue-shift))); --lane-vocal-2: oklch(calc(var(--l-lane) - 0.05) calc(0.11 * var(--chroma)) calc(178 + var(--hue-shift))); --lane-vocal-3: oklch(var(--l-lane) calc(0.11 * var(--chroma)) calc(191 + var(--hue-shift)));
+  --lane-fx: oklch(var(--l-lane) calc(0.035 * var(--chroma)) calc(240 + var(--hue-shift))); --lane-fx-2: oklch(calc(var(--l-lane) - 0.05) calc(0.035 * var(--chroma)) calc(253 + var(--hue-shift))); --lane-fx-3: oklch(var(--l-lane) calc(0.035 * var(--chroma)) calc(266 + var(--hue-shift)));
   --go-text: oklch(var(--l-go-text) calc(var(--c-go-text) * var(--chroma)) calc(var(--hue-go) + var(--hue-shift)));
   --on-go: oklch(var(--l-on) var(--c-on) calc(var(--on-hue) + var(--hue-shift)));
   --pause: oklch(var(--l-pause) calc(var(--c-pause) * var(--chroma)) calc(var(--hue-pause) + var(--hue-shift)));
@@ -513,7 +524,6 @@ input[type="number"] { field-sizing: content; min-width: 6ch; }
   /* keys take the full row (one octave of wide keys — the note pads
      carry the rest: the dock's container query already put them on a row
      of their own); the bend, octave and Monitor share the row under them */
-  #piano .octave:nth-child(n+2) { display: none; }
   .piano-wrap > .monitor { min-width: 0; }
   .monitor legend { flex-wrap: wrap; }
 }
@@ -1318,10 +1328,9 @@ html[data-hands] .kr-split { display: flex; align-items: center; gap: var(--s1);
   .piano-wrap { grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas: "keys keys keys" "bend now monitor" "tools tools tools"; }
 }
-@container piano (max-width: 1019px) { .octave:nth-child(n+5) { display: none; } }
-@container piano (max-width: 799px) { .octave:nth-child(n+4) { display: none; } }
-@container piano (max-width: 559px) { .octave:nth-child(n+3) { display: none; } }
-@container piano (max-width: 359px) { .octave:nth-child(n+2) { display: none; } }
+/* A0 to C8, as many whole octaves as fit (keysbar.js `fit`; until it has run, the five from C3) */
+#piano:not([data-fit]) .octave:is([data-oct="0"], [data-oct="1"], [data-oct="2"], [data-oct="8"]) { display: none; }
+.octave { flex-grow: var(--n, 7); }
 /* Sculpted 3D keycaps: matte ivory/anodized natural keys & beveled ebony sharps.
    Pure gradients + static shadows + GPU-composited press travel (transform: translateY / scaleY). */
 .pkey { position: relative; flex: 1; min-width: 0; height: 96px; border-radius: 0 0 6px 6px;
@@ -1396,6 +1405,11 @@ html[data-hands] .kr-split { display: flex; align-items: center; gap: var(--s1);
 .pkey.black .qhint { color: var(--key-white); }
 .octave .b1 { left: 9.5%; } .octave .b3 { left: 24%; }
 .octave .b6 { left: 52.5%; } .octave .b8 { left: 67%; } .octave .b10 { left: 81.5%; }
+.octave[data-oct="0"] .b10 { left: 34%; width: 31.5%; }
+/* each C says which it is, unless a typed key's letter stands there */
+.oct-n { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 10px; line-height: 1; color: var(--key-label); pointer-events: none; }
+:is(.pkey.down, .pkey[data-deg], .pkey:not([data-typed=""], :not([data-typed]))) > .oct-n { display: none; }
+html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey[data-rel="0"] > .oct-n { display: none; }
 /* the light a played key sends up, over the panels above the dock: its place
    the note, its strength the velocity, its fade the sound's release
    (strike.js, which moves opacity and transform alone) */
@@ -2741,7 +2755,6 @@ html[data-motion="calm"] .point-name { transition: none; }
 .song-view > * { min-width: 0; }
 .song-view #analysis { display: none; }
 /* the master strip is the dense tier's */
-.song-master { display: none; }
 
 /* transport strip */
 .song-topbar { display: flex; align-items: center; gap: 10px 18px; container: songbar / inline-size;
@@ -2903,11 +2916,11 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
   overscroll-behavior-x: contain; scrollbar-width: thin; }
 .arranger-grid { table-layout: fixed; border-collapse: separate; border-spacing: 0 var(--arr-gap);
   margin-block: calc(-1 * var(--arr-gap));
-  width: calc(var(--arr-head-w) + var(--song-bars, 0) * var(--bar-w) + 112px); }
+  width: calc(var(--arr-head-w) + var(--song-bars, 0) * var(--bar-w) + var(--arr-add-w)); }
 .arranger-grid th, .arranger-grid td { padding: 0; font-weight: 400; text-align: left; vertical-align: top; }
 .col-head { width: var(--arr-head-w); }
 .col-sec { width: calc(var(--bars, 4) * var(--reps, 1) * var(--bar-w)); }
-.col-add { width: 112px; }
+.col-add { width: var(--arr-add-w); }
 .arr-corner, .track-head { position: sticky; left: 0; z-index: 3; background: var(--bg-raised);
   box-shadow: 6px 0 8px -6px oklch(from var(--black) l c h / 0.5); }
 .arr-add-col { padding-left: 6px !important; vertical-align: bottom !important; }
@@ -2925,7 +2938,7 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
    section carries `--bs`, the width of its bar in base bars, and its bars
    are `--bar-w-base` x that wide; the ruler draws each section's ticks
    on their own run (`.ruler-seg`) in place of one gradient */
-.song-view { --bar-w-base: var(--bar-w); }
+.song-view { --bar-w-base: var(--bar-w); --arr-add-w: 84px; }
 .song-view [style*="--bs:"] { --bar-w: calc(var(--bar-w-base) * var(--bs)); }
 .song-ruler[data-timed], .song-view:is([data-bar-w="48"], [data-bar-w="64"], [data-bar-w="96"]) .song-ruler[data-timed] { background: none; }
 .ruler-seg { position: absolute; bottom: 0; height: 9px; pointer-events: none;
@@ -2974,7 +2987,11 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 .sec-time { font-size: var(--fs-2xs); font-weight: 700; white-space: nowrap; padding: 0 var(--s1);
   border-radius: var(--r-pill); background: oklch(from var(--black) l c h / 0.16); font-variant-numeric: tabular-nums; }
 @container sec (max-width: 104px) { .section-len, .sec-time { display: none; } }
-@container sec (max-width: 52px) { .sec-text { display: none; } .sec-menu-btn { margin-inline: auto; } }
+/* narrow, the name has the head: its ⋯ stands over it under the pointer or the keyboard (a right click opens the same menu) */
+@container sec (max-width: 76px) { .sec-text { padding-left: 4px; }
+  .sec-menu-btn { position: absolute; right: 8px; opacity: 0; background: var(--bg-raised); }
+  .sec-main:hover > .sec-menu-btn, .sec-menu-btn:is(:focus-visible, :has(+ :popover-open)) { opacity: 1; } }
+@container sec (max-width: 28px) { .sec-text { display: none; } .sec-menu-btn { position: static; margin-inline: auto; opacity: 1; } }
 .sec-pass { position: absolute; top: 0; bottom: 0; left: calc(var(--pass) * var(--bars) * var(--bar-w));
   padding: 2px 0 0 4px; border-left: 1px dashed oklch(from var(--black) l c h / 0.4); font-size: var(--fs-2xs); font-style: normal;
   font-weight: 700; opacity: 0.7; pointer-events: none; }
@@ -3016,9 +3033,8 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
    (section 50) */
 .track-head { padding: 6px 8px 6px 6px; border-radius: var(--r-s); }
 .track-top { display: flex; align-items: center; gap: var(--s15); min-width: 0; }
-.track-kind { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--text-dim); }
-/* (its shape says the kind — square drums, round synth, a cap for audio —
-   in the dim ink: amber, teal and red each mean something else) */
+.track-kind { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--track-color, var(--text-dim)); }
+/* (its shape says the kind — square drums, round synth, a cap for audio — in its lane's colour) */
 .track-kind-synth { border-radius: 50%; }
 .track-kind-audio { border-radius: 50% 50% 2px 2px; }
 .track-name { flex: 1; min-width: 0; font-size: var(--fs-s); font-weight: var(--fw-b); color: var(--text);
@@ -3045,7 +3061,7 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
   width: calc(var(--bars) * var(--bar-w) - 1px); display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-s); cursor: pointer;
   font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: var(--text-dim); border: 1px dashed var(--line);
+  color: var(--text-dim); border: 1px solid transparent;
   transition: border-color var(--t-med), background-color var(--t-med); }
 .cell-btn:hover { border-color: var(--text-dim); }
 .cell-btn:active { background: color-mix(in oklab, var(--text), transparent 94%); }
@@ -3065,7 +3081,11 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
   border-radius: var(--r-s); opacity: 0.45; pointer-events: none;
   border: 1px solid color-mix(in oklab, var(--pattern-color) 45%, var(--line));
   background: color-mix(in oklab, var(--pattern-color) 24%, var(--bg-inset)); }
+@container blk (max-width: 72px) { .cell-shared { display: none; } }
 @container blk (max-width: 40px) { .cell-top { display: none; } }
+/* a short recording is its waveform: a name cut to one letter says nothing */
+.take-chip { container: take / inline-size; }
+@container take (max-width: 56px) { .take-chip > .take-name { color: transparent; } .take-name small { display: none; } }
 /* a block's two edges (songline.js): thin handles over its ends, never more
    than a quarter of a short block each, so its middle still opens it */
 .blk-edge { position: absolute; top: 0; bottom: 0; z-index: 2; cursor: ew-resize; touch-action: none;
@@ -3078,8 +3098,8 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 /* a trimmed block: both ends are its own (a full one runs edge to edge) */
 .arr-cell.trimmed .cell-btn { border-right: 3px solid var(--pattern-color); }
 /* an audio lane: takes at their bar, as long as their clips */
-.arr-takes { border-block: 1px dashed var(--line); overflow: hidden; }
-.cell-empty { display: flex; align-items: center; height: 100%; padding: 0 9px;
+.arr-takes { overflow: hidden; }
+.cell-empty { opacity: 0; display: flex; align-items: center; height: 100%; padding: 0 9px;
   font-size: var(--fs-xs); color: var(--text-dim); }
 .take-chip { position: absolute; top: 6px; bottom: 6px; left: calc(var(--at, 0) * var(--bar-w));
   width: calc(var(--len, 1) * var(--bar-w) - 1px); box-sizing: border-box; z-index: 1;
@@ -3235,13 +3255,14 @@ html[data-motion="calm"] .song-playhead { display: none; }
   gap: 2px; padding: 3px var(--blk-pad) 4px; }
 .cell-top { flex: none; display: flex; align-items: baseline; gap: 6px; min-width: 0; line-height: 1.25; }
 .cell-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cell-add { color: var(--text-faint); font-size: var(--fs-s); }
-.cell-btn:hover .cell-add, .arranger-grid:focus-visible .cursor .cell-add { color: var(--accent-text); }
+.arr-cell:has(> .cell-auto) .cell-top { padding-right: 13px; } /* the ∿'s own corner */
+.cell-add { color: transparent; font-size: var(--fs-s); }
+.cell-btn:is(:hover, :focus-visible) .cell-add, .arranger-grid:focus-visible .cursor .cell-add, .song-view.selecting .cell-add { color: var(--accent-text); }
+@media (pointer: coarse) { html:not([data-pen]) { .cell-add { color: var(--text-faint); } } }
 /* a shared pattern: in how many sections it plays */
 .cell-shared { flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-b); padding: 0 5px; border-radius: var(--r-pill);
-  border: 1px solid color-mix(in oklab, currentColor, transparent 45%); font-variant-numeric: tabular-nums; }
+  padding: 0; font-weight: var(--fw-n, 400); opacity: 0.6; font-variant-numeric: tabular-nums; }
 .cell-thumb { flex: 1 1 0; min-height: 10px; width: 100%; display: block; border-radius: var(--r-xs);
-  background: color-mix(in oklab, var(--bg-raised), transparent 45%);
   fill: color-mix(in oklab, var(--pattern-color) 70%, var(--text)); }
 /* songcell.js: the cells (and the pool entry) playing the same pattern as
    the one under the pointer, the cursor or the drawer light up together */
@@ -7171,10 +7192,10 @@ input[type="range"].knob.fader {
 .song-start-pop[popover] { inset: calc(var(--top-h) + var(--s2)) 0 auto 0; margin: 0 auto; max-height: calc(100dvh - var(--top-h) - var(--s5)); overflow: auto; }
 .song-export-form .song-field { justify-content: space-between; gap: var(--s3); }
 .song-export-acts { display: flex; flex-wrap: wrap; gap: var(--s15); }
-/* the section heads sit under the colour roles: the same hues, quieter */
-.sec-block { background: linear-gradient(90deg,
-    oklch(from var(--section-color) calc(l * 0.96) calc(c * 0.55) h) 0 calc(var(--bars) * var(--bar-w)),
-    color-mix(in oklab, oklch(from var(--section-color) l calc(c * 0.5) h) 45%, var(--bg-raised)) 0); }
+/* the section heads are the page's own surface under a line of their colour: the lanes carry the colour */
+.sec-block { color: var(--text); box-shadow: none; border-top: 2px solid oklch(from var(--section-color) l calc(c * 0.8) h);
+  background: linear-gradient(90deg, var(--bg-over) 0 calc(var(--bars) * var(--bar-w)), color-mix(in oklab, var(--bg-over) 45%, var(--bg-raised)) 0); }
+.arr-section.selected .sec-block { outline: none; background: color-mix(in oklab, var(--accent) 22%, var(--bg-over)); }
 .drawer-tools { column-gap: var(--s3); }
 
 /* Drums: the tools in labelled clusters, the kit's chips whole, Clear a
@@ -8846,7 +8867,7 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .song-title { width: 100%; max-width: 30ch; font-weight: var(--fw-b); text-overflow: ellipsis; }
 .song-make { display: flex; align-items: center; gap: var(--s15); margin-left: auto; }
 .song-topbar .song-rec-status:empty { display: none; }
-@container songbar (max-width: 1560px) { .song-transport .play-cue { display: none; } }
+.song-transport .play-cue { display: none; } /* (the ledger beside it has the bar) */
 @container songbar (max-width: 1320px) { .song-position { max-width: 20ch; min-width: 0; } }
 @container songbar (max-width: 1180px) { .song-title { max-width: 14ch; } .song-position { max-width: 13ch; } }
 .song-topbar .song-meta { flex-wrap: nowrap; }
@@ -8857,11 +8878,12 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
   position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; }
 :is(.song-more, .block-more, .chord-pop):popover-open { display: grid; gap: var(--s2); }
 .block-more { max-height: 70vh; overflow: auto; }
+.arr-add-pop:popover-open { gap: 0; }
 .song-length { margin: 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
-/* the timeline's optional rows, and the master strip */
+/* the timeline's optional rows */
 .song-view:not([data-show~="energy"]) .arr-energy, .song-view:not([data-show~="chords"]) .arr-chords,
-.song-view:not([data-show~="routing"]) .song-master, .arr-auto { display: none; }
+.arr-auto { display: none; }
 .song-view[data-show~="auto"] .arr-auto, .arr-auto[data-shown] { display: table-row; }
 .song-view[data-side="off"] { --side-col: 0px; }
 .song-view[data-side="off"] > .song-side { display: none; }
@@ -8872,9 +8894,7 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .energy-cell:hover .energy-grip { background: var(--signal); }
 
 /* a track's head */
-.track-kind { width: 4px; height: 18px; border-radius: var(--r-pill); background: var(--signal); }
-.track-kind-drums { background: var(--accent); }
-.track-kind-audio { background: var(--glow); }
+.track-kind { width: 4px; height: 18px; border-radius: var(--r-pill); } /* in its lane's colour, as its blocks are */
 .track-top .rowbtn { flex: none; }
 .track-mix { gap: var(--s15); min-width: 0; padding-left: calc(4px + var(--s15)); }
 /* the fader stands on the meter: one line, the level and how loud it is */
@@ -8885,15 +8905,17 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .track-level > input.track-gain::-moz-range-track { background: none; border: 0; box-shadow: none; }
 input[type="range"].track-pan.knob { --knob: 16px; flex: none; }
 .sound-pill { all: unset; box-sizing: border-box; flex: 1 1 76px; min-width: 0; height: 17px; padding: 0 var(--s15); cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 15px; color: var(--signal-text);
-  border: 1px solid color-mix(in oklab, var(--signal) 36%, var(--line)); border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--signal) 8%, transparent); transition: background-color var(--t-fast), border-color var(--t-fast); }
-.sound-pill:hover { background: color-mix(in oklab, var(--signal) 20%, transparent); border-color: var(--signal); }
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 15px; color: color-mix(in oklab, var(--track-color, var(--signal)) 45%, var(--text));
+  border: 1px solid color-mix(in oklab, var(--track-color, var(--signal)) 36%, var(--line)); border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--track-color, var(--signal)) 8%, transparent); transition: background-color var(--t-fast), border-color var(--t-fast); }
+.sound-pill:hover { background: color-mix(in oklab, var(--track-color, var(--signal)) 20%, transparent); border-color: var(--track-color, var(--signal)); }
 .sound-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.sound-pill.is-still { color: var(--text-dim); border-color: var(--line); background: none; cursor: default; }
+.track-gap { flex: 1 1 76px; }
 :is(.track-fx-n, .track-auto) { all: unset; flex: none; min-width: 14px; text-align: center; cursor: pointer; font-size: var(--fs-2xs); color: var(--text-dim); }
 :is(.track-fx-n, .track-auto):hover, .track-auto[aria-pressed="true"] { color: var(--accent-text); }
 :is(.track-fx-n, .track-auto):focus-visible { outline: 2px solid var(--focus); }
+.track-auto:not(.has, [aria-pressed="true"]) { opacity: 0; }
+.track-head:is(:hover, :focus-within) .track-auto { opacity: 1; }
 .track-auto.has { color: var(--signal-text); font-weight: var(--fw-b); }
 /* played live by the page (songlive.js), or frozen to its render */
 .arr-track[data-voiced] .track-kind { background: var(--go); box-shadow: 0 0 var(--glow-r) var(--go); }

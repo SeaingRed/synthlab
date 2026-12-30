@@ -13,7 +13,7 @@
    plays live and ❄ Freeze (songlive.js), ⛶ Focus, ✕. #}
 {% set i = song_insp %}
 <section id="song-insp" class="song-insp" aria-label="Inspector"
-         {% if i %}data-kind="{{ i.kind }}"{% if i.track %} data-track="{{ i.track.id }}"{% endif %}{% if i.section %} data-section="{{ i.section.id }}"{% endif %}{% if i.pattern %} data-pattern="{{ i.pattern.id }}" style="--pattern-color: {{ i.pattern.color }}"{% endif %}{% else %}hidden{% endif %}
+         {% if i %}data-kind="{{ i.kind }}"{% if i.track %} data-track="{{ i.track.id }}"{% endif %}{% if i.section %} data-section="{{ i.section.id }}"{% endif %}{% if i.pattern %} data-pattern="{{ i.pattern.id }}" {% endif %}{% if i.track %} style="--pattern-color: {{ i.color }}"{% endif %}{% else %}hidden{% endif %}
          {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
   {% if i %}
   <span class="insp-what">

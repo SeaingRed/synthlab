@@ -412,7 +412,7 @@
     const key = e.key.toLowerCase(), focused = e.target.closest?.(".pkey");
     if (focused && ACT_KEY.test(e.key)) { // Enter/Space on a focused key
       e.stopImmediatePropagation(); e.preventDefault();
-      chordOn(`focus:${focused.dataset.note}:${focused.dataset.rel}`, chordAt(piano().midiOf(focused)), (window.synthlab.typedVel?.() ?? 1));
+      chordOn(`focus:${focused.getAttribute("aria-label")}`, chordAt(piano().midiOf(focused)), (window.synthlab.typedVel?.() ?? 1));
       return;
     }
     if (!(key in KEYMAP) || !typing(e)) return;
@@ -421,7 +421,7 @@
   }, true);
   window.addEventListener("keyup", (e) => {
     const focused = e.target.closest?.(".pkey");
-    const id = focused && ACT_KEY.test(e.key) ? `focus:${focused.dataset.note}:${focused.dataset.rel}` : `kbd:${e.code || e.key.toLowerCase()}`;
+    const id = focused && ACT_KEY.test(e.key) ? `focus:${focused.getAttribute("aria-label")}` : `kbd:${e.code || e.key.toLowerCase()}`;
     if (!held.has(id)) return;
     e.stopImmediatePropagation();
     chordOff(id);
@@ -437,6 +437,7 @@
       b.firstChild.textContent = `${nameOf(m)}`;
       b.setAttribute("aria-label", `play ${nameOf(m)}`);
     });
+    applyRows(); // the letters stand on the keys they play now
   });
 
   // ---- note pads: every tone of the key; chord mode plays the chord on it --

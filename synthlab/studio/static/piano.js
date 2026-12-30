@@ -46,7 +46,7 @@
 // recording state for the styles.
 // 775 -> 795: two hands (hands.js) — whose sound a note is, told to
 // livefx.js, and the other hand's lanes while the first is on rendered keys.
-// Budget: <= 795 code lines.
+// Budget: <= 800 code lines (795 -> 800: the keys stand still, the typed octave moves along them).
 
 (() => {
   "use strict";
@@ -398,12 +398,13 @@
     if (wheel) setWheel(wheel); // a new range, or voice nodes that never heard it
     if (was !== undefined) document.dispatchEvent(new CustomEvent("patch-loaded")); // the sound moved, and the keys hold it (hearedits.js)
   }
-  // Every visible key's WAV, QWERTY octave first (keys.js keeps the old
+  // The visible keys' WAVs (five octaves of them at most), QWERTY octave first (keys.js keeps the old
   // renders playing until these land); none when the worklet plays it —
   // but every pre-rendered lane's (keys.js reads them off the patch).
   function warmKeys() {
     if (!patch || patch.missing) return; // a sound waiting on its download (the piano card offers it)
-    const keys = [...document.querySelectorAll(".pkey")].filter((k) => k.offsetParent).sort((a, b) => a.dataset.rel - b.dataset.rel);
+    const far = (k) => (k.dataset.rel < 0 ? 4.5 - k.dataset.rel : Number(k.dataset.rel)); // the typed octave and up, then down
+    const keys = [...document.querySelectorAll(".pkey")].filter((k) => k.offsetParent).sort((a, b) => far(a) - far(b)).slice(0, 60);
     window.synthlab.setKeyPatch(patch, keys.map(pitchOfEl), holdMode, !workletCanPlay(patch));
   }
 
@@ -521,12 +522,22 @@
   document.addEventListener("htmx:after:swap", () => { syncHold(); paintLatch(); });
   document.addEventListener("DOMContentLoaded", syncHold);
 
+  // The keys stand still (each has its own octave, `data-oct`): what moves is
+  // where typing starts — each key's distance from it, and the letters
+  const TYPED = ["letter", "col", "colsharp"];
+  let letters = null; // "rel:note" -> what the page drew there
   function setOctave(next) {
-    // (the top octave showing stays under MIDI 127: four of them stop at C5, five at C4)
-    octave = Math.min(6, 9 - [...document.querySelectorAll(".octave")].filter((o) => o.offsetParent).length, Math.max(1, next));
+    const keys = [...document.querySelectorAll(".pkey")];
+    letters ??= new Map(keys.map((k) => [`${k.dataset.rel}:${k.dataset.note}`, { hint: k.querySelector(".qhint")?.dataset.classic ?? k.querySelector(".qhint")?.textContent ?? "", ...Object.fromEntries(TYPED.map((t) => [t, k.dataset[t]])) }]));
+    octave = Math.min(6, Math.max(1, next));
     const label = document.getElementById("oct-label");
     if (label) label.lastChild.textContent = `C${octave}`; // the "octave" prefix is a static hidden span
-    document.querySelectorAll(".pkey").forEach((k) => k.setAttribute("aria-label", pitchOfEl(k)));
+    for (const k of keys) {
+      const rel = k.closest(".octave").dataset.oct - octave, was = letters.get(`${rel}:${k.dataset.note}`), h = k.querySelector(".qhint");
+      k.dataset.rel = String(rel);
+      for (const t of TYPED) if (was?.[t]) k.dataset[t] = was[t]; else delete k.dataset[t];
+      if (h) h.textContent = h.dataset.classic = was?.hint ?? "";
+    }
     document.dispatchEvent(new CustomEvent("octave-changed", { detail: { octave } })); // chords.js shifts its pads
     warmKeys();
   }
@@ -542,12 +553,12 @@
     const el = e.target.closest?.(".pkey");
     if (!el || e.repeat || !ACT_KEY.test(e.key)) return;
     e.preventDefault();
-    noteOn(`focus:${el.dataset.note}:${el.dataset.rel}`, el, typedVel());
+    noteOn(`focus:${el.getAttribute("aria-label")}`, el, typedVel());
   });
   // (focusout: focus moved on mid-press, so the keyup lands somewhere else)
   const focusOff = (e) => {
     const el = e.target.closest?.(".pkey");
-    if (el && (e.type === "focusout" || ACT_KEY.test(e.key))) noteOff(`focus:${el.dataset.note}:${el.dataset.rel}`);
+    if (el && (e.type === "focusout" || ACT_KEY.test(e.key))) noteOff(`focus:${el.getAttribute("aria-label")}`);
   };
   document.addEventListener("keyup", focusOff);
   document.addEventListener("focusout", focusOff);

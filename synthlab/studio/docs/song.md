@@ -1676,8 +1676,27 @@ and **Loops** (the loop shelf), **Patterns** (the pool).
 
 ### What the timeline shows
 
-Energy, Chords, Automation (**A**) and Routing (the master's leads) are
-switches in the tool bar; only Chords is on at first. **Automation rows**
+Chords, Automation (**A**) and Energy are switches in the tool bar; only
+Chords is on at first. **The bar is one line**: the browser, those
+switches, the progression, Split and **＋ Add ▾** (`#arr-add-pop`: empty
+bars **I**, a transition **T**, the working loop,
+Arrange by energy — each still a command), the section jumps, and last the
+range tools, whose read-out keeps its room at the end of the line so
+nothing moves when it speaks.
+
+**A lane is one colour**: its head's strip, its sound's pill, its blocks,
+takes, jam pads and its patterns in the pool and the inspector
+(`songpage.track_colors`, `pattern_colors`), by what the track is for (its
+role, or what its name says), a second and a third of a kind a little round
+the wheel. The colours are the theme's (`--lane-*` in style.css), day and
+night. A pattern nothing plays keeps the colour it was made with. Section
+heads are neutral with their colour as a line on top; an empty cell shows
+its `+` only under the pointer, the cursor or range mode.
+
+**The page opens at "fit"** (songline.js `fitted`): the whole song in the
+window, measured again as the window, a pane or the song's length changes,
+until a zoom step is picked; `fit` takes it back. Down to 4 px a bar with a
+mouse; a finger's smallest is 16. **Automation rows**
 sit under their track (`songpage.auto_rows`, a track's ∿ shows its own
 alone); "automate…" lists what a track may move
 (`GET /song/track/{id}/lanes`) and adds the lane in the selected section.
@@ -1690,8 +1709,8 @@ under the top dock and nothing on it scrolls the page:
 
 - **the left column** is full height (its splitter drags `--pool-w`);
 - **the playlist's pane** (`.song-arranger`) holds the lanes
-  (`.arr-scroll`, a size container that scrolls both ways), the **master
-  strip** beside them, and under them the whole stems' rows and the foot.
+  (`.arr-scroll`, a size container that scrolls both ways) at the pane's
+  whole width, and under them the whole stems' rows and the foot.
   **A lane is its share of the pane's height**: `.arr-cell`'s height is
   `clamp(40px, (100cqh - 96px) / --tracks - gap, 120px)` (`--tracks` is on
   `#song-arranger`), so four tracks are four tall lanes with readable
@@ -1720,17 +1739,9 @@ under the top dock and nothing on it scrolls the page:
   redrawn after a settle, a step's input and a resize, sliding in with
   GSAP when a pattern opens. A long pattern's steps simply share the width
   (8 bars of 16 at 2560 are ~17 px a step), so it has no room for ghosts;
-- **the master strip** (`#song-master`, inside the arranger's region so
-  it follows the tracks): one input a track — an LED (on / solo / off),
-  the name, its level as a 2 px bar — a server-drawn SVG of leads into
-  the bus (`.master-leads`: a row is 18 units, a muted track's lead is an
-  unplugged one, and a track whose FX hold a `pump` / `sidechain` gets a
-  red lead from the drums' input), and one `.meter-v`. **The meter is the
-  output's, not a track's**: motion.js moves it with the light — the level
-  it already measures, through the meters' paused animation
-  (`.master-meter`).
-  It is off until Routing shows it. Per-track levels are the heads' own
-  meters: songlive.js moves them while the song is live;
+- **there is no master strip**: it took a column from the timeline to
+  repeat the heads. Levels are the heads' own meters (songlive.js moves
+  them while the song is live) and the Mix page's master;
 - **track heads are two rows**: the name, mute / solo / arm and ⋯; under
   them the fader over its meter, pan, the sound (its menu), "fx N" (the
   inspector's FX) and ∿ (its automation rows). The add-track form is the
@@ -1746,8 +1757,8 @@ rows that need a pattern). Every row posts a route the drawer or the
 keyboard already posts. Never on a field, and never on a step of a grid
 (a right click erases there).
 
-Comfy and touch keep the flowing layout (style.css 9b5): no master
-strip, the drawer under the arranger.
+Comfy and touch keep the flowing layout (style.css 9b5): the drawer
+under the arranger.
 
 ### The loop shelf
 
@@ -1838,9 +1849,9 @@ and a quarter of the picture.
 - **Section heads** under the ruler: the first pass in the section's
   colour (name, `8 bars ×2`, ⋯), each later pass paler with its number
   (`.sec-pass`), `.sec-resize` on the right edge. A container query on
-  the first pass drops the length text, then the name, as it narrows (a
-  1-bar section at the default zoom is all menu button; its `title` has
-  the name and bars).
+  the first pass drops the length text as it narrows, then lays the ⋯
+  over the name (shown under the pointer or the keyboard); under 28 px it
+  is all menu button (its `title` has the name and bars).
 - **Blocks and echoes.** A filled cell's `.cell-btn.blk` — the button
   that opens the drawer — sits at `--at` for `--len` bars of the first
   pass (the whole section unless the block is trimmed: "Block spans"),

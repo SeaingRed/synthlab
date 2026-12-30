@@ -9,7 +9,7 @@
     dock's octave and on the next one's C..F, and the number row's digit on
     a black key (its ♯ choice) — by rel, then note -#}
 {% set cols = {0: {0: "A", 2: "S", 4: "D", 5: "F", 7: "G", 9: "H", 11: "J", 1: "1", 3: "2", 6: "4", 8: "5", 10: "6"}, 1: {0: "K", 2: "L", 4: ";", 5: "'", 1: "8", 3: "9"}} %}
-{# Labels assume the default octave (C4); piano.js rewrites them on octave change. #}
+{# The typed letters start at C4; piano.js moves them on an octave change. #}
 <div class="piano-wrap fold-body" role="group" aria-label="piano keyboard">
   {# The pitch-bend wheel (piano.js setWheel; MIDI's pitch bend and the XY
      "Pitch bend" axis drive the same one): drag and let go to spring back,
@@ -62,16 +62,18 @@
     <output id="kbd-now" for="kbd-plays" data-state="rest">note</output>
     <small id="kbd-now-deg" aria-hidden="true"></small>
   </div>
-  {# Five octaves in the page; the strip's own width decides how many show
-     (style.css 7b: a key stays a key's width from a phone to a wide
-     desktop — two octaves stretched across 1400 px were 100 px keys, and
-     squeezed beside the controls 12 px ones). A key held down shows its
-     note ("D4", its aria-label, which piano.js keeps to the octave) in
-     place of its typed letter (style.css). #}
+  {# The whole piano, A0 to C8, each key where it is: `data-oct` is its
+     octave, `data-rel` that less the dock's (piano.js `setOctave` moves the
+     typed letters along the keys, never the keys). keysbar.js shows as many
+     octaves as the strip has room for, all 88 on a desktop window. A key
+     held down shows its note ("D4", its aria-label) in place of its typed
+     letter (style.css). #}
   <div id="piano">
-    {% for rel in [0, 1, 2, 3, 4] %}
-    <div class="octave">
-      {% for n in range(12) if n not in blacks %}
+    {% for oct in range(9) %}
+    {% set rel = oct - 4 %}
+    {% set has = [9, 10, 11] if oct == 0 else ([0] if oct == 8 else range(12)) %}
+    <div class="octave" data-oct="{{ oct }}"{% if has | length < 12 %} style="--n: {{ 2 if oct == 0 else 1 }}"{% endif %}>
+      {% for n in has if n not in blacks %}
       {#- a label slot on EVERY key: chords.js writes the typed key(s) that
           play it (a row tiled past the first octave, a row of notes in key);
           only the first octave's had one, so those keys lit unlabelled.
@@ -83,13 +85,14 @@
           and with its ♯ number row a black key's digit: rel 0 is always the
           dock's octave, so the labels follow it -#}
       <button type="button" class="pkey" data-note="{{ n }}" data-rel="{{ rel }}"{% if rel == 0 %} data-letter="{{ names[n] }}"{% endif %}{% if n in cols.get(rel, {}) %} data-col="{{ cols[rel][n] }}"{% endif %}
-              aria-label="{{ names[n] }}{{ 4 + rel }}">
+              aria-label="{{ names[n] }}{{ oct }}">
         <span class="qhint" aria-hidden="true">{{ qwerty[n] if rel == 0 else (qwerty2[n] if rel == 1 and n < 6 else "") }}</span>
+        {%- if n == 0 %}<i class="oct-n" aria-hidden="true">C{{ oct }}</i>{% endif %}
       </button>
       {% endfor %}
-      {% for n in blacks %}
+      {% for n in blacks if n in has %}
       <button type="button" class="pkey black b{{ n }}" data-note="{{ n }}" data-rel="{{ rel }}"{% if rel == 0 %} data-letter="⇥{{ names[n - 1] }}"{% endif %}{% if n in cols.get(rel, {}) %} data-colsharp="{{ cols[rel][n] }}"{% endif %}
-              aria-label="{{ names[n] }}{{ 4 + rel }}">
+              aria-label="{{ names[n] }}{{ oct }}">
         <span class="qhint" aria-hidden="true">{{ qwerty[n] if rel == 0 else (qwerty2[n] if rel == 1 and n < 6 else "") }}</span>
       </button>
       {% endfor %}

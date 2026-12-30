@@ -95,7 +95,7 @@
             {% if p or art %}
             <button type="button" class="jam-pad" id="jam-pad-{{ sec.id }}-{{ t.id }}" data-jam="pad" tabindex="-1"
                     data-section-id="{{ sec.id }}" data-track-id="{{ t.id }}" aria-pressed="false"{% if sec.id in song_timed %} aria-disabled="true"{% endif %}
-                    style="--pattern-color: {{ p.color if p else art.color }}"
+                    style="--pattern-color: {{ track_colors[t.id] }}"
                     aria-label="{{ t.name }}: {{ name }}, from {{ sec.name }}"
                     title="{{ t.name }} plays {{ name }} (its part of {{ sec.name }}) from the next quantise point · Shift+Enter: the whole scene · Backspace: stop the lane{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
               <span class="jam-pic" aria-hidden="true">

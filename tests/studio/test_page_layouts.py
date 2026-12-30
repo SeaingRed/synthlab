@@ -272,15 +272,17 @@ def test_the_knobs_are_native_ranges_with_their_contract(tmp_path):
     assert 'class="knob knob-s" data-default="0" name="swing"' in drums
 
 
-def test_the_song_page_draws_its_signal_path_and_says_where_levels_come_from(tmp_path):
+def test_the_song_page_gives_the_timeline_its_width_and_opens_menus_on_a_press(
+    tmp_path,
+):
     html = _client(tmp_path).get("/view/song").text
     n = html.count('class="arr-track')
     assert n >= 2
-    # a line into the master strip a track, one master meter
-    master = html[html.index('id="song-master"') :]
-    master = master[: master.index("</aside>")]
-    assert master.count("<path") >= n and master.count('<li class="master-in') == n
-    assert master.count('class="meter meter-v master-meter"') == 1
+    # levels are the heads' and the Mix page's: no master strip beside the lanes
+    assert 'id="song-master"' not in html and 'data-song-show="routing"' not in html
+    # a lane is drawn in one colour, the theme's, by what it is for
+    lanes = re.findall(r'class="arr-track[^>]*--track-color: ([^"]+)"', html, re.S)
+    assert len(lanes) == n and all(c.startswith("var(--lane-") for c in lanes)
     # the menus a right click opens are declared on what is pressed
     assert (
         html.count('data-ctx-pop="cell-menu"') >= n

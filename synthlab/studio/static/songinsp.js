@@ -6,7 +6,7 @@
 //   data-insp    the tab: pattern | sound | fx | mix (songlive.js plays a
 //                track live while its Sound or FX is the one)
 //   data-pane    what the tab shows: the drawer, the sound dock, the strip
-//   data-show    the timeline's optional rows: energy chords auto routing
+//   data-show    the timeline's optional rows: energy chords auto
 //   data-side    "off": the browser is folded away
 // - A tab that needs something opened asks for it: Sound and FX the track's
 //   page in the dock, Pattern the block of the selected section.

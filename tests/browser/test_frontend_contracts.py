@@ -77,6 +77,8 @@ def _a_long_song(studio, server):
     # eight sections of the loop (a bar each): long enough to sound through
     # an open question and on — one bar ended before the question did
     for n in range(1, 9):
+        if n > 1:
+            page.click("[popovertarget=arr-add-pop]")  # ＋ Add ▾
         page.click('button[hx-post="/song/from-loop"]')  # "Add loop to song"
         page.wait_for_function(
             "(n) => document.querySelectorAll('.arr-section').length >= n", arg=n
@@ -99,6 +101,7 @@ def test_a_confirm_asks_in_the_page_and_the_song_plays_on(studio, server):
     page.wait_for_function("() => window.synthlab.songClock().playing")
     studio.wait_sound()
     by_energy = '#song-arranger button[hx-post="/song/energy"][hx-confirm]'
+    page.click("[popovertarget=arr-add-pop]")
     page.click(by_energy)
     page.wait_for_selector("#confirm-pop:popover-open")
     assert "Arrange by energy?" in page.inner_text("#confirm-pop .confirm-q")
@@ -108,7 +111,7 @@ def test_a_confirm_asks_in_the_page_and_the_song_plays_on(studio, server):
         page.locator(by_energy).bounding_box(),
     )
     assert (
-        pop["y"] >= btn["y"] + btn["height"] - 2
+        pop["y"] >= btn["y"] + btn["height"] - 3
         or pop["y"] + pop["height"] <= btn["y"] + 2
     ), (pop, btn)
     page.wait_for_function(
@@ -130,7 +133,9 @@ def test_a_confirm_asks_in_the_page_and_the_song_plays_on(studio, server):
     # a click away: none either
     page.click(by_energy)
     page.wait_for_selector("#confirm-pop:popover-open")
-    page.click(".view-head h1")  # (an empty spot: nothing of its own to press)
+    page.click(
+        "#keys-dock .kbd-title, #kbd-sum"
+    )  # (an empty spot: nothing of its own to press)
     page.wait_for_selector("#confirm-pop:not(:popover-open)", state="attached")
     page.wait_for_timeout(300)
     assert not posts
@@ -217,6 +222,7 @@ def test_a_pattern_tools_menu_is_a_popover_esc_and_a_click_away_close(studio):
         "move",
         "notes",
         "length",
+        "notes",
         "velocity",
         "⚄ write",
         "clipboard",

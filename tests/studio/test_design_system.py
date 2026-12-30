@@ -532,7 +532,8 @@ def test_every_page_has_the_status_strip_once(client, view):
         assert html.count(f'id="{ident}"') == 1, ident
     strip = html[html.index('class="statusbar"') : html.index('id="toasts"')]
     assert "<b>Init</b>" in strip or 'class="st st-sound"' in strip
-    assert "bpm" in strip
+    # (the Song page states its tempo and key in its own bar, once)
+    assert ("bpm" in strip) == (view != "song")
     # the facts are the region; the client's parts sit beside it, not in it
     facts = strip[strip.index('id="status-bar"') : strip.index("</div>")]
     assert 'id="meter"' not in facts and 'id="cpu-meter"' not in facts

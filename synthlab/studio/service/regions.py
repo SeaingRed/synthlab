@@ -48,7 +48,7 @@ from .page import (
     TAKES_NEEDS,
     song_sections,
 )
-from .songpage import _thumb
+from .songpage import _thumb, pattern_colors
 
 if TYPE_CHECKING:
     from . import StudioService
@@ -235,15 +235,11 @@ def _w_clips(svc: StudioService, view: str) -> str:
 def _w_status(svc: StudioService, view: str) -> str:
     """The status strip in the top dock, on every page: the sound being
     edited, whether it has moved since it was loaded or saved, and the
-    tempo and key of what the page plays: the song's on Song and Mix."""
+    tempo and key of what the page plays: the song's on Mix, none on Song
+    (its own bar states them)."""
     st = svc.status_context(view)
-    return _sig(
-        svc.state.patch.name,
-        st["sound_dirty"],
-        st["st_bpm"],
-        st["st_key"],
-        st["st_meter"],
-    )
+    plays = () if st["st_own"] else (st["st_bpm"], st["st_key"], st["st_meter"])
+    return _sig(svc.state.patch.name, st["sound_dirty"], *plays)
 
 
 def _ctx_status(svc: StudioService, request: Request, view: str) -> dict:
@@ -621,6 +617,7 @@ def _w_song_thumbs(svc: StudioService, view: str) -> str:
 
 def _w_song_pool(svc: StudioService, view: str) -> str:
     song = svc.state.song
+    hues = pattern_colors(song)
     return _sig(
         [
             (
@@ -628,7 +625,7 @@ def _w_song_pool(svc: StudioService, view: str) -> str:
                 p["kind"],
                 p["name"],
                 p["bars"],
-                p["color"],
+                hues[pid],
                 _thumb(p),
                 len(sm.pattern_usage(song, pid)),
             )
@@ -688,7 +685,7 @@ def _w_song_insp(svc: StudioService, view: str) -> str:
         i["solo"],
         i["sound"],
         [(t["id"], t["name"]) for t in i["through"]],
-        i["pattern"] and i["pattern"]["color"],
+        i["color"],
     )
 
 
@@ -714,8 +711,9 @@ def _w_song_drawer(svc: StudioService, view: str) -> str:
     kind = p["kind"] if p else None
     if d["track"] is not None:
         kind = "drums" if d["track"]["kind"] == "drums" else "notes"
+    hues = pattern_colors(song)
     choices = [
-        (c["id"], c["name"], c["bars"], c["color"])
+        (c["id"], c["name"], c["bars"], hues[c["id"]])
         for c in song["patterns"].values()
         if c["kind"] == kind
     ]

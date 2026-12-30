@@ -382,8 +382,8 @@ def test_zoom_steps_hold_at_both_ends(tmp_path):
         ["zoomStep", 8, 1, True],
     )
     assert got == [32, 16, 96, 8, 32, 16, 24]
-    (steps,) = line(tmp_path, ["fit", 0, 1])  # (a call, to read STEPS beside it)
-    assert steps == 8
+    # a long song's fit is under the smallest step: − holds it, + is a step
+    assert line(tmp_path, ["zoomStep", 6.5, -1], ["fit", 0, 1]) == [6.5, 4]
 
 
 @node
@@ -395,13 +395,14 @@ def test_fit_shows_the_whole_song_in_the_lanes(tmp_path):
         tmp_path,
         ["fit", 1200, 64],  # 18.75 px a bar, exactly
         ["fit", 1200, 21],  # 57.14 -> 57: never a bar off screen
-        ["fit", 1200, 200],  # 6 -> 8, the smallest: a long song scrolls
+        ["fit", 1200, 200],  # 6: under the smallest step, all of it in view
+        ["fit", 1200, 600],  # 2 -> 4, the floor: a longer song scrolls
         ["fit", 1200, 4],  # 300 -> 96, the largest
         ["fit", 700, 200, True],  # coarse: never under 16
         ["fit", 900, 0],  # an empty song divides by nothing
         ["fit", 1200, 50],  # exactly 24: it fits
     )
-    assert got == [18.75, 57, 8, 96, 16, 96, 24]
+    assert got == [18.75, 57, 6, 4, 96, 16, 96, 24]
 
 
 @node
