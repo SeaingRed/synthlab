@@ -1,13 +1,18 @@
 {# synthlab/studio/templates/fragments/project_bar.html #}
 {# The open project on every page (base.html's status strip): its name opens
-   the projects menu, ⤓ saves it (Ctrl+S: projects.js). Drawn again by each
+   the songs menu, Save keeps a version (Ctrl+S: projects.js), History is the
+   same menu at the versions. Drawn again by each
    answer that saves, opens or renames one (routes/projects.py). #}
 <div class="project-bar" id="project-bar" role="group" aria-label="project"{% if oob %} hx-swap-oob="outerMorph"{% endif %}>
   <button type="button" class="btn btn-ghost btn-s project-name" popovertarget="projects-pop"
           hx-get="/fragment/projects" hx-target="#projects-list" hx-swap="innerHTML"
-          data-cmd="Projects: open, new, rename, export" data-cmd-group="Project"
-          title="Projects: whole songs with every sound, note and setting — open another, start a new one">{{ project.name if project else "Not saved yet" }} ▾</button>
+          data-cmd="Songs: open, new, versions, rename, export" data-cmd-group="Project"
+          title="Your songs, each with every sound, note and setting: open another, start a new one, go back to a version">{{ project.name if project else "Not saved yet" }} ▾</button>
   <button type="button" id="project-save" class="btn btn-s" hx-post="/projects/save" hx-target="#projects-list" hx-swap="innerHTML" hx-sync="this:drop"
-          data-cmd="Save the project" data-cmd-group="Project" data-keys="Ctrl+S"
-          title="Save everything into {{ '“' ~ project.name ~ '”' if project else 'a new project' }} (Ctrl+S)">Save</button>
+          data-cmd="Save the song" data-cmd-group="Project" data-keys="Ctrl+S"
+          title="Save everything into {{ '“' ~ project.name ~ '”' if project else 'a new song' }} as a new version. The ones before it stay (Ctrl+S)">Save</button>
+  <button type="button" class="btn btn-ghost btn-s" popovertarget="projects-pop"
+          hx-get="/fragment/projects" hx-target="#projects-list" hx-swap="innerHTML"
+          data-cmd="Song history: versions and what changed" data-cmd-group="Project"
+          title="Every version of this song: what changed, put one change back, or go back to it whole">History</button>
 </div>

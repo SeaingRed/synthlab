@@ -76,6 +76,7 @@ class Persistence:
     _save_lock: threading.Lock
     _save_timer: threading.Timer | None
     _unsaved: bool
+    version_due: float
     edits: int
     board_epoch: int
     baselines: dict
@@ -198,6 +199,7 @@ class Persistence:
             self._apply_or_restore(self._migrate(data))
         except Exception as err:  # any failure is a rejected import, never a 500
             raise ValueError(f"corrupt project: {err}") from err
+        self.version_due = 0.0  # another session: its versions start over
         self.save()
 
     # -- everything back to a new session's ------------------------------------
@@ -406,6 +408,18 @@ class Persistence:
             finally:
                 if os.path.exists(tmp):
                     os.unlink(tmp)
+            self._version()
+
+    def _version(self) -> None:
+        """An automatic version of the open song, when one is due
+        (`projects.autosave`). The session is on disk by now: a version
+        that can't be written costs nothing but itself."""
+        from .. import projects  # lazy: projects reads this package's model
+
+        try:
+            projects.autosave(self)
+        except OSError, ValueError, KeyError, TypeError:
+            log.warning("automatic version not written", exc_info=True)
 
     def flush(self) -> None:
         """Persist immediately if a save is still pending — a debounced one

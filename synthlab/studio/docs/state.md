@@ -347,8 +347,9 @@ the page would keep the old state); a plain form post still gets the 303.
 ## Projects by name
 
 `studio/projects.py`, `routes/projects.py`, `fragments/project_bar.html` +
-`projects.html`, `static/projects.js` (Ctrl+S);
-`tests/studio/test_projects.py`, `tests/browser/test_projects.py`.
+`projects.html` (the Songs menu), `static/projects.js` (Ctrl+S);
+`tests/studio/test_projects.py`, `tests/browser/test_projects.py`. Its
+versions: "Versions and what changed", below.
 
 The session (`state.json`) is always written as it changes. A project is a
 copy of it under a name: `<data dir>/projects/<id>.json`, `{"meta": …,
@@ -370,3 +371,29 @@ the menu reads one line a project. `projects/open.json` names the open one.
   last one back. Those files are never removed.
 - The bank of saved beats is the session's, so each project has its own; a
   new project starts with the bank of the one before it.
+
+### Versions and what changed
+
+`studio/songhistory.py` (the store), `songdiff.py` (what changed, pure),
+`fragments/song_history.html`; `tests/studio/test_song_history.py`.
+
+- **Every save is a version**: `projects/versions/<project id>/<version
+  id>.json.gz`, a meta line then the payload. A save never replaces the ones
+  before it, and a session that has not changed makes none. One made by hand
+  or named is kept; only the oldest automatic ones go, past `AUTOS`.
+- **The studio saves by itself** every `AUTO_S` while something changes
+  (`persist._version` after `save()`, due at `version_due`): a song in no
+  project becomes one. Opening, New and going back save first (`keep`).
+- **A project older than its history** has its file as it stood kept as
+  "First version" before the first save over it (`projects._seed`).
+- **What changed is net**: `songdiff.changes(old, new)` compares two
+  payloads, a row a part (setting, section, track, order, pattern, or a part
+  of the session outside the song), so a value moved and moved back is no
+  row. A new song field shows by its name; give it words in `SETTINGS`.
+- **Put back** makes one part what the version had. A song's part is a song
+  edit, one undo step (`put_back`, with the patterns and blocks it needs; a
+  refusal is a `SongError` in words); a session part (`put_session`) reloads
+  the page. **Go back** (`projects.back`) loads the whole version, and is a
+  version itself, so it can be gone back from.
+- A clip's rename and `clip_usage` include every version (`remap`, `held`):
+  going back never finds its audio gone unannounced.

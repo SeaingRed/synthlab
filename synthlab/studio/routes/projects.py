@@ -1,6 +1,8 @@
 """Projects by name (`studio/projects.py`): the menu on every page, saving,
-opening, starting a new one, and the list's own edits. A file is opened by
-`/project/import` (routes/export.py), which keeps the session the same way."""
+opening, starting a new one, and the list's own edits; and the open one's
+versions (`songhistory.py`): what changed, one part put back, all of it.
+A file is opened by `/project/import` (routes/export.py), which keeps the
+session the same way."""
 
 from __future__ import annotations
 
@@ -11,8 +13,9 @@ import re
 from fastapi import Response
 from fastapi.responses import HTMLResponse
 
-from .. import projects, projectzip
+from .. import projects, projectzip, songdiff, songhistory
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
+from .song import _commit
 
 log = logging.getLogger("synthlab.studio")
 
@@ -25,7 +28,8 @@ def _menu(svc, said: str = "") -> HTMLResponse:
     now = projects.current(s.data_dir)
     html = env.get_template("fragments/projects.html").render(
         now=now,
-        changed=projects.changed(s),
+        unsaved=songdiff.brief(projects.unsaved(s)),
+        versions=songhistory.rows(s.data_dir, now["id"]) if now else [],
         rows=projects.rows(s.data_dir),
         bin=projects.deleted(s.data_dir),
     )
@@ -54,10 +58,15 @@ def projects_menu(svc: Svc) -> Response:
 
 
 @router.post("/projects/save")
-def project_save(svc: Svc) -> Response:
-    """The session into its project; with none open, into a new one named
-    for the song."""
-    return _try(svc, lambda: _menu(svc, f"Saved “{projects.save(svc.state)['name']}”"))
+def project_save(form: StrForm, svc: Svc) -> Response:
+    """The session into its project, as a version of its own (`note`: its
+    name); with none open, into a new one named for the song."""
+    note = projects.clean_note(form.get("note", ""))
+
+    def do():
+        return _menu(svc, f"Saved “{projects.save(svc.state, note=note)['name']}”")
+
+    return _try(svc, do)
 
 
 @router.post("/projects/save-as")
@@ -119,6 +128,52 @@ def project_edit(pid: str, op: str, form: StrForm, svc: Svc) -> Response:
         else:
             return Response(status_code=404)
         return _menu(svc, said)
+
+    return _try(svc, do)
+
+
+@router.get("/fragment/history/{vid}")
+def history_since(vid: str, svc: Svc) -> Response:
+    """The net change from a version to the song as it is now."""
+
+    def do():
+        meta, rows = projects.since(svc.state, vid)
+        tpl = svc.templates.env.get_template("fragments/song_history.html")
+        return HTMLResponse(tpl.render(vid=vid, v=meta, rows=rows))
+
+    return _try(svc, do)
+
+
+@router.post("/history/{vid}/{op}")
+def history_edit(vid: str, op: str, form: StrForm, svc: Svc) -> Response:
+    """`op`: back (the whole song), put (one change: `kind`, `id`), name
+    (`note`), copy (a song of its own)."""
+    s = svc.state
+    kind, part = form.get("kind", ""), form.get("id", "")
+
+    def do():
+        if op == "back":
+            projects.back(s, vid)
+            return _reload()
+        if op == "copy":
+            return _menu(svc, f"Made a new song, “{projects.as_new(s, vid)['name']}”")
+        if op == "name":
+            now, _version = projects.version(s, vid)
+            note = projects.clean_note(form.get("note", ""))
+            songhistory.mark(s.data_dir, now["id"], vid, note)
+            return _menu(svc, "Named")
+        if op != "put":
+            return Response(status_code=404)
+        if kind == "session":
+            projects.put_session(s, vid, part)
+            return _reload()
+        _now, (_meta, was) = projects.version(s, vid)
+        s.end_track_edit()  # (its sound is the track's again before it is replaced)
+        return _commit(
+            svc,
+            lambda song: songdiff.put_back(song, was["song"], kind, part),
+            label="put back from a version",
+        )
 
     return _try(svc, do)
 
