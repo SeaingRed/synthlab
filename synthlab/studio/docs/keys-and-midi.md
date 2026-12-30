@@ -97,6 +97,15 @@ the new one. `synthlab.latch()` reads it (`notes`: the voices it holds).
 layout.js), until it is opened there once; on Song and Mix its own ▶ and
 BPM are hidden and its key is the song's.
 
+**As many keys as fit** (`fragments/piano.html`, keysbar.js `fit`): the
+piano is drawn whole, 88 keys, A0 to C8, and stands still. All of them show
+while a white key can be 20 px wide (a finger: 36) — from about 1,040 px of
+piano; narrower, as many whole octaves as fit round the typed one
+(`#piano[data-fit]`). − / + and Z / X move the **typed octave**: the
+letters walk along the keys (`data-oct` is a key's own octave, `data-rel`
+its place from the typed one: 0 is the row A W S E D). Each C says which
+it is.
+
 **On every page**: the key layout and the sound carry through to every
 page where synths are heard. The dock
 (`fragments/keys_dock.html`) is the page frame's: base.html draws it once,
@@ -1107,8 +1116,8 @@ patch's value; the hardware's never reaches a `/note` render).
 ## A key never waits on a render it can stand in for
 
 **A key never waits on a render it can stand in for** (`test_key_swap.py`): key renders are kept per key (newest wins) and never
-flushed; `piano.js` `loadPatch` -> `setKeyPatch` re-warms all 24 visible
-keys (QWERTY octave first, four at a time, 300 ms debounce, cancelled by
+flushed; `piano.js` `loadPatch` -> `setKeyPatch` re-warms up to 60
+keys (the nearest to the typed octave first, four at a time, 300 ms debounce, cancelled by
 the next change) on load and every patch change; a press with no current
 render plays the key's last render, or the nearest warm key within +-2
 semitones repitched by `playbackRate`, and crossfades (40 ms) to the exact

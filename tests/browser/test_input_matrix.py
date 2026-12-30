@@ -637,6 +637,7 @@ def test_roll_pen_pressure_eraser_barrel_and_the_note_end(studio, server):
         lambda: page.locator(f"{ROLL} .cell.sel").count() == 2,
         "one note selected",
     )
+    page.wait_for_timeout(100)  # (the selection drawn before the next strike)
     p.tap(cell("C2", 5), button=2, buttons=2)
     wait(page, lambda: page.locator(f"{ROLL} .cell.sel").count() == 5, "both selected")
     # a pen drags a selection as a mouse does
@@ -1028,6 +1029,12 @@ def playlist(studio, server, song=None):
     return page
 
 
+def show_energy(page) -> None:
+    """The energy lane is off until its switch shows it."""
+    page.click('[data-song-show="energy"][aria-pressed="false"]')
+    page.wait_for_selector("#arr-scroll .energy-cell .energy")
+
+
 BAR_W = (  # the playlist's zoom: px a bar (songline.js keeps it on .song-view)
     "() => parseFloat(getComputedStyle(document.querySelector('.song-view'))"
     ".getPropertyValue('--bar-w'))"
@@ -1181,6 +1188,7 @@ def test_playlist_mouse_split_insert_and_a_transition_on_a_boundary(studio, serv
     assert [(s["name"], s["bars"]) for s in secs[:2]] == [("Intro", 2), ("Intro ′", 2)]
     redrawn(page, server)
     assert page.input_value("#mark-bar") == "3"  # the marker stayed on its bar
+    page.click("[popovertarget=arr-add-pop]")
     page.click("#arr-insert")
     wait(page, lambda: len(song_of(server)["sections"]) == 6, "the insert")
     assert [s["bars"] for s in song_of(server)["sections"]][:3] == [2, 4, 2]
@@ -1212,6 +1220,7 @@ def test_playlist_mouse_split_insert_and_a_transition_on_a_boundary(studio, serv
 def test_playlist_mouse_energy_lane_and_chord_tiles(studio, server):
     page = playlist(studio, server)
     m = Mouse(page)
+    show_energy(page)
     # the energy bar of the Verse: a drag along it (a native range)
     bar = "#arr-scroll .energy-cell[data-section-id='s2'] .energy"
     x, y = m.centre(bar, 0.5)
@@ -1270,6 +1279,7 @@ def test_playlist_wheel_zooms_scrolls_and_changes_no_value(studio, server):
     wait(page, lambda: page.evaluate(left) > 50, "a sideways scroll")
     page.click('[data-zoom-to="fit"]')  # the whole song in view again
     page.wait_for_timeout(150)
+    show_energy(page)
     # over the energy lane, unfocused: the wheel scrolls and sets nothing
     m.wheel("#arr-scroll .energy-cell[data-section-id='s2'] .energy", dy=-240)
     m.wheel("#arr-scroll .energy-cell[data-section-id='s2'] .energy", dy=240)
@@ -1420,6 +1430,8 @@ def test_playlist_keyboard_moves_a_range_and_reaches_the_energy_and_the_chords(
     studio.page.add_init_script(COUNT_POINTERS)
     page = playlist(studio, server)
     k = Keys(page)
+    tab_to(page, k, "a?.dataset.songShow === 'energy'", "the energy switch")
+    k.press("Enter")
     tab_to(page, k, "a?.classList.contains('arranger-grid')", "the playlist")
     k.press("ArrowRight", 2)  # the Drop
     k.press("Shift+ArrowDown", 2)
@@ -1522,6 +1534,7 @@ def test_playlist_touch_range_mode_two_fingers_and_targets(touch_studio, server)
     t.tap(x, y)
     wait(page, lambda: grid_of(server) == DUPLICATED, "the range duplicated")
     redrawn(page, server)
+    page.evaluate("() => scrollTo(0, 0)")  # (Undo is over the lanes: back up to it)
     x, y = _mid(page, "#song-undo")
     t.tap(x, y)
     wait(page, lambda: grid_of(server)[0] == ["pd", "pd", "pd", None], "undone")
@@ -1573,7 +1586,7 @@ def test_playlist_commands_run_from_the_palette_and_a_deck_key(studio, server):
         "Insert 4 bars at the marker",
         "Add a transition before the selected section",
         "Arrange by energy",
-        "Select cells: range mode on / off",
+        "Select blocks: range mode on / off",
         "Duplicate the selection",
         "Make the selection unique",
         "Vary the selection",
@@ -1781,7 +1794,7 @@ def test_rule_1_holds_on_the_playlist_with_its_tools_open(sized, server):  # noq
         page.wait_for_selector("#range-menu:popover-open")
         got[("range", w)] = round(bare(page), 1)
         page.keyboard.press("Escape")
-        page.locator(".sec-plus").first.click()
+        page.locator(".sec-plus:visible").first.click()
         page.wait_for_selector("#bound-menu:popover-open")
         got[("boundary", w)] = round(bare(page), 1)
         page.keyboard.press("Escape")

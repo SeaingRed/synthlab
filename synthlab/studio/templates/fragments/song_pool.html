@@ -20,7 +20,7 @@
     {% set th = song_thumbs[p.id] %}
     <li class="pool-pattern" id="pool-{{ p.id }}"
         data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" draggable="true"
-        style="--pattern-color: {{ p.color }}">
+        style="--pattern-color: {{ pattern_colors[p.id] }}">
       <button type="button" class="pool-open-pattern" hx-post="/song/drawer"
               hx-vals='{"pattern_id": "{{ p.id }}"}' hx-swap="none">
         <svg class="pool-thumb pool-thumb-{{ p.kind }}" viewBox="0 0 {{ th.w }} {{ th.h }}"

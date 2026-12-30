@@ -339,7 +339,7 @@ def test_a_key_shows_one_typed_letter_and_names_the_rest(studio):
         json.dumps(rows),
     )
     page.reload()
-    page.wait_for_selector(".pkey")
+    page.wait_for_selector('.pkey[data-rel="0"]')
     studio.settle()
     keys = page.evaluate(
         """() => [...document.querySelectorAll('.pkey')].map((k) =>
@@ -437,7 +437,8 @@ def test_a_page_change_ends_the_take_as_stop_does(studio, server):
         "() => document.getElementById('key-rec').textContent.startsWith('count-in')"
     )
     studio.nav("song")
-    page.wait_for_selector('#key-rec[aria-pressed="false"]')
+    # (the Song page opens with the keyboard folded)
+    page.wait_for_selector('#key-rec[aria-pressed="false"]', state="attached")
     page.wait_for_selector(".toast:has-text('nothing taken')")
     page.wait_for_timeout(300)
     assert sorted((server.data_dir / "clips").glob("keys-*.wav")) == clips

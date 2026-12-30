@@ -81,7 +81,9 @@ def test_the_dock_carries_its_layout_play_and_octave_to_every_page(studio):
             "() => document.getElementById('keys-dock') === window.__dock"
             " && !document.querySelector('#view #keys-dock')"
         ), view
-        assert page.locator("#keys-dock .pkey").first.is_visible(), view
+        if view == "song":  # (its timeline has the room: the keys open folded)
+            page.click("#keys-dock .keys-fold")
+        page.locator('#keys-dock .pkey[data-rel="0"]').first.wait_for(state="visible")
         assert page.evaluate("() => document.documentElement.dataset.keylayout") == (
             "columns"
         ), view
@@ -221,7 +223,7 @@ def test_the_fold_is_kept_per_page_and_says_what_the_keys_play(studio):
     studio.settle()
     page.locator(".view-head h1").click()
     page.evaluate(HOOK)
-    key = page.locator("#keys-dock .pkey").first
+    key = page.locator('#keys-dock .pkey[data-rel="0"]').first
     tall = page.evaluate("() => document.getElementById('keys-dock').offsetHeight")
     assert key.is_visible() and not page.locator("#kbd-sum").is_visible()
     page.click("#keys-dock .keys-fold")
@@ -237,8 +239,8 @@ def test_the_fold_is_kept_per_page_and_says_what_the_keys_play(studio):
     )
     page.keyboard.up("KeyA")
     page.wait_for_function(SILENT)
-    # per page: Song has its own fold (open), the Library keeps its own
-    studio.nav("song")
+    # per page: Synths has its own fold (open), the Library keeps its own
+    studio.nav("editor")
     studio.settle()
     key.wait_for(state="visible")
     studio.nav("library")

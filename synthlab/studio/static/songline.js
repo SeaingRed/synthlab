@@ -6,7 +6,7 @@
 //   - zoom: --bar-w steps through STEPS (px a bar) from the − / + buttons
 //     in the ruler's corner (fit: exactly the lanes' width, between the steps) and Ctrl+wheel over the scroller (the
 //     bar under the pointer stays put); per browser (localStorage), and a
-//     first visit opens at "fit", never under 16 (the song fills the lanes);
+//     first visit opens at "fit", which holds (`refit`) until a step is picked;
 //   - the start marker: a click (or tap) on the ruler, or ← / → / Home on
 //     it, puts `.ruler-mark` on a bar and selects the section under it;
 //     S.songFrom() is how many bars into the SELECTED section Play starts
@@ -72,7 +72,7 @@
 // lanes exactly, not to the step under it (a fifth of a wide window empty).
 // A placed loop's right edge sets how many times it goes round
 // (POST /song/take/edit op=turns), by whole turns, inside its section.
-// Budget: <= 344 code lines (312 -> 326: the time-true axis; 328: a stored
+// Budget: <= 355 code lines (355: fit holds as the window and the song change; 312 -> 326: the time-true axis; 328: a stored
 // zoom set on arrival with nothing read; 344: a placed loop's edge).
 
 (() => {
@@ -89,15 +89,15 @@
   // the next zoom step up (dir > 0) or down from barW; the ends hold
   function zoomStep(barW, dir, coarse = false) {
     const list = steps(coarse), i = list.indexOf(nearest(barW, list));
-    return list[Math.min(list.length - 1, Math.max(0, i + Math.sign(dir)))];
+    return dir < 0 && barW < list[0] ? barW : list[Math.min(list.length - 1, Math.max(0, i + Math.sign(dir)))];
   }
   // the px a bar that shows all `bars` in `width` px of lanes, to a
-  // quarter px, inside the steps' range (the smallest when none does: a
-  // long song scrolls). Not a step: the largest step under it left up to a
+  // quarter px, down to 4 px with a mouse (a finger keeps the smallest step:
+  // a long song scrolls under it). Not a step: the largest step under it left up to a
   // fifth of a wide window empty (8 px a bar where 9.9 fit)
   const fit = (width, bars, coarse = false) => {
     const list = steps(coarse);
-    return Math.min(list.at(-1), Math.max(list[0], Math.floor((width / Math.max(1, bars)) * 4) / 4));
+    return Math.min(list.at(-1), Math.max(coarse ? list[0] : 4, Math.floor((width / Math.max(1, bars)) * 4) / 4));
   };
   // the step a width draws as (the ruler's number spacing): the largest at or under it
   const stepOf = (w) => STEPS.filter((s) => s <= w).pop() ?? STEPS[0];
@@ -110,12 +110,14 @@
   const view = () => document.querySelector(".song-view");
   const coarse = () => matchMedia("(pointer: coarse)").matches;
   const barW = () => parseFloat(getComputedStyle(view()).getPropertyValue("--bar-w")) || 24;
-  const KEY = "synthlab.song.zoom";
+  const KEY = "synthlab.song.zoom", ADD = 84; // (--arr-add-w: the "+ Section" column)
+  let fitted = false; // "fit" holds: the song fills the lanes as the window, the browser or its length change
+  const fitW = () => fit(lanes(), Number($("song-arranger")?.dataset.songBars) || 16, coarse());
 
   // ---- zoom -----------------------------------------------------------------
   function lanes() { // the scroller's width less the sticky track heads
     const sc = $("arr-scroll");
-    return sc ? sc.clientWidth - (sc.querySelector(".arr-corner")?.offsetWidth || 0) : 0;
+    return sc ? sc.clientWidth - (sc.querySelector(".arr-corner")?.offsetWidth || 0) - ADD : 0;
   }
   // `keep`: the client x whose bar must not move (the pointer's)
   function setZoom(w, keep) {
@@ -131,8 +133,8 @@
     if (!v || v.dataset.barW) return;
     let w = 0;
     try { w = Number(localStorage.getItem(KEY)); } catch {}
-    const bars = Number($("song-arranger")?.dataset.songBars) || 0;
-    if (!STEPS.includes(w)) return setZoom(Math.max(16, fit(lanes(), bars || 16, coarse()))); // "fit" must measure
+    fitted = !STEPS.includes(w);
+    if (fitted) return setZoom(fitW()); // "fit" must measure
     // a stored zoom on a page just arrived (scrolled to 0): set, nothing read —
     // setZoom's reads forced a layout and a restyle of ~10k elements (344 ms)
     // before the page's first; this lands in that first style pass instead
@@ -141,11 +143,22 @@
     dispatchEvent(new Event("synthlab-geometry")); // song.js measures the playhead's column again
   }
   function zoom(how, keep) {
-    const bars = Number($("song-arranger")?.dataset.songBars) || 16;
-    const w = how === "fit" ? fit(lanes(), bars, coarse()) : zoomStep(barW(), Number(how), coarse());
+    fitted = how === "fit";
+    const w = fitted ? fitW() : zoomStep(barW(), Number(how), coarse());
     setZoom(w, keep);
-    try { localStorage.setItem(KEY, String(w)); } catch {}
+    try { localStorage.setItem(KEY, fitted ? "fit" : String(w)); } catch {}
   }
+  function refit() {
+    if (!fitted || !view()?.dataset.barW || !$("arr-scroll")) return;
+    const w = fitW();
+    if (Math.abs(w - barW()) >= 0.25) setZoom(w);
+  }
+  for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, refit);
+  let long = ""; // (measured again only when the song's length moved: a settle must not cost a layout)
+  document.addEventListener("htmx:after:settle", () => {
+    const n = $("song-arranger")?.dataset.songBars || "";
+    if (n !== long) { long = n; refit(); }
+  });
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-zoom-to]");
     if (b) zoom(b.dataset.zoomTo);

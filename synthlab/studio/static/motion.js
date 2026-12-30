@@ -318,8 +318,9 @@
     if (a.currentTime !== ms) a.currentTime = ms;
     return true;
   }
-  // a level in whole percent, written only when it moves: each write restyles
-  const put = (el, k, v) => { if (k === "--level" && level(el, v)) return; const t = `${Math.round(Math.min(1, v) * 100)}%`; if (el.style.getPropertyValue(k) !== t) el.style.setProperty(k, t); };
+  // a level in whole percent, written only when it moves: each write restyles.
+  // A null level gives the meter back to its own `--level` style
+  const put = (el, k, v) => { if (v === null) { LV.get(el)?.cancel(); LV.delete(el); return; } if (k === "--level" && level(el, v)) return; const t = `${Math.round(Math.min(1, v) * 100)}%`; if (el.style.getPropertyValue(k) !== t) el.style.setProperty(k, t); };
   (window.synthlab ??= {}).meterPut = put; // mixer.js's L / R meters too
   // THE SEEK: a value a frame (0..1) as a PAUSED animation's place, for the
   // islands' read-outs (transport.js's bar and pulse, loopdeck.js's beat):

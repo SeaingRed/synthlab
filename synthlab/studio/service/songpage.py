@@ -428,6 +428,48 @@ def playlist_context(song: dict) -> dict:
 _PITCH_CLASSES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
+# A lane and all it plays is one colour, by what the track is for: its role,
+# or what its name says. The colours are the theme's (style.css, `--lane-*`):
+# a second and a third of a kind sit a little round the wheel.
+_LANES = {
+    "drums": (),
+    "bass": ("bass", "sub", "reese", "808"),
+    "chords": ("chord", "piano", "keys", "organ", "guitar", "stab"),
+    "pad": ("pad", "drone", "string", "choir"),
+    "lead": ("lead", "hook", "melody"),
+    "arp": ("arp", "pluck", "sequence"),
+    "vocal": ("voc", "vox", "voice", "choir"),
+    "fx": ("fx", "transition", "riser", "rain", "noise", "atmos"),
+}
+
+
+def track_colors(song: dict) -> dict[str, str]:
+    """{track id: the colour its lane is drawn in}."""
+    out, seen = {}, {}
+    for t in song["tracks"]:
+        kind = "drums" if t["kind"] == "drums" else t.get("role")
+        if kind not in _LANES:
+            name = t["name"].lower()
+            kind = next(
+                (k for k, says in _LANES.items() if any(w in name for w in says)),
+                "vocal" if t["kind"] == "audio" else "lead",
+            )
+        n = seen[kind] = seen.get(kind, -1) + 1
+        out[t["id"]] = f"var(--lane-{kind}{('', '-2', '-3')[n % 3]})"
+    return out
+
+
+def pattern_colors(song: dict) -> dict[str, str]:
+    """{pattern id: its lane's colour}, its own while nothing plays it."""
+    lanes = track_colors(song)
+    out = {pid: p["color"] for pid, p in song["patterns"].items()}
+    for sec in reversed(song["sections"]):
+        for tid, pid in sec["cells"].items():
+            if pid in out and tid in lanes:
+                out[pid] = lanes[tid]
+    return out
+
+
 def key_choices(root: str | None = None) -> list[tuple[str, str]]:
     """(value, label) for a key select: the twelve keys by name, C to B —
     a key is a name ("E minor"), its octave is the bass's register, not the
@@ -494,6 +536,8 @@ class SongPage:
         drawer's pattern.
 
         - `song`: the song dict (tracks, patterns, sections).
+        - `track_colors` / `pattern_colors`: what a lane and its patterns
+          are drawn in (the functions above).
         - `song_usage`: {pattern id: [section ids using it]}.
         - `song_bars` / `song_seconds`: every bar of every repeat.
         - `song_edit`: the track being edited on Synths, or None.
@@ -530,6 +574,8 @@ class SongPage:
             edit = song["tracks"][i] if i is not None else None
         return {
             "song": song,
+            "track_colors": track_colors(song),
+            "pattern_colors": pattern_colors(song),
             "song_usage": {
                 pid: sm.pattern_usage(song, pid) for pid in song["patterns"]
             },
@@ -660,6 +706,7 @@ class SongPage:
             "track": track,
             "pattern": p,
             "kind": kind,
+            "color": track_colors(song)[track["id"]] if track else p["color"],
             "solo": solo,
             "sound": track["patch"].get("name", "")
             if kind == "synth" and track

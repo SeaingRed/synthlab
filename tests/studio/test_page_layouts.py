@@ -137,13 +137,14 @@ def test_every_action_of_the_view_is_a_command(tmp_path, view):
             any(k in c for k in ("hx-post", "hx-get", "data-song-action", "download"))
             or c.get("type") == "submit"
         )
-        if not acts or "data-cmd" in c or classes & PER_ITEM:
+        if not acts or c.keys() & {"data-cmd", "hidden"} or classes & PER_ITEM:
             continue
         if (
             c.get("popovertarget")
             or "reset" in " ".join(classes)
             or "head-help" in classes
-        ):
+            or (c["tag"] == "a" and c.get("href", "").startswith("/view/"))
+        ):  # (a link to a page: the rail's own command)
             continue
         if c.get("value") in (
             "unique",
@@ -247,15 +248,18 @@ def test_the_knobs_are_native_ranges_with_their_contract(tmp_path):
     client = _client(tmp_path)
     song = client.get("/view/song").text
     gains = re.findall(
-        r'<input type="range" class="track-gain knob knob-s"[^>]*>', song
+        r'<input type="range" class="track-gain" data-live="gain"[^>]*>', song
     )
-    assert gains, "no track level knob"
+    assert gains, "no track fader"
+    pans = re.findall(r'<input type="range" class="track-pan knob knob-s"[^>]*>', song)
+    assert len(pans) == len(gains)
+    assert all('data-default="0"' in p and "--fill:" in p for p in pans)
     for g in gains:
         for part in (
             'name="gain"',
             'min="0"',
             'max="1.5"',
-            'step="0.05"',
+            'step="0.01"',
             'data-default="1"',
             "hx-post=",
             "--fill:",
@@ -268,23 +272,24 @@ def test_the_knobs_are_native_ranges_with_their_contract(tmp_path):
     assert 'class="knob knob-s" data-default="0" name="swing"' in drums
 
 
-def test_the_song_page_draws_its_signal_path_and_says_where_levels_come_from(tmp_path):
+def test_the_song_page_gives_the_timeline_its_width_and_opens_menus_on_a_press(
+    tmp_path,
+):
     html = _client(tmp_path).get("/view/song").text
     n = html.count('class="arr-track')
     assert n >= 2
-    # a lead at every track head, one into the master strip a track, one meter
-    assert html.count('class="track-path"') == n
-    master = html[html.index('id="song-master"') :]
-    master = master[: master.index("</aside>")]
-    assert master.count("<path") >= n and master.count('<li class="master-in') == n
-    assert master.count('class="meter meter-v master-meter"') == 1
+    # levels are the heads' and the Mix page's: no master strip beside the lanes
+    assert 'id="song-master"' not in html and 'data-song-show="routing"' not in html
+    # a lane is drawn in one colour, the theme's, by what it is for
+    lanes = re.findall(r'class="arr-track[^>]*--track-color: ([^"]+)"', html, re.S)
+    assert len(lanes) == n and all(c.startswith("var(--lane-") for c in lanes)
     # the menus a right click opens are declared on what is pressed
     assert (
         html.count('data-ctx-pop="cell-menu"') >= n
         and 'id="cell-menu" class="pop menu ctx-menu" popover' in html
     )
     assert re.search(r'class="arr-section"[^>]*data-ctx-pop="secmenu-', html, re.S)
-    assert re.search(r'class="track-head" data-ctx-pop="trkmenu-', html)
+    assert re.search(r'class="track-head"[^>]* data-ctx-pop="trkmenu-', html)
 
 
 def test_the_dense_tier_tiles_the_three_views_to_the_window():
@@ -302,12 +307,21 @@ def test_the_dense_tier_tiles_the_three_views_to_the_window():
                 dense,
             ), view
             continue
+        if view == "song":
+            # the Song workspace's own block: the timeline over the inspector
+            d50 = dense[dense.index("D50. The Song workspace") :]
+            assert re.search(
+                r"#view\.song-view \{[^}]*"
+                r"height: calc\(100dvh - var\(--top-h\) - var\(--keys-h\)\)",
+                d50,
+            ), view
+            assert '"pool arr" "pool insp" "pool drawer"' in d50
+            continue
         # Drums: at least the window (a short window scrolls
         # the page rather than squash the step grid to its kick row)
-        tall = "height: auto; min-height" if view == "drums" else "height"
         assert re.search(
             # (- --keys-h: the keyboard dock is every page's)
-            rf"\.{view}-view \{{ {tall}: "
+            rf"\.{view}-view \{{ height: auto; min-height: "
             r"calc\(100dvh - var\(--top-h\) - var\(--keys-h\)\)",
             d18,
         ), view

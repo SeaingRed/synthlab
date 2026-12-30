@@ -235,15 +235,15 @@ def test_the_drawer_posts_what_the_grid_route_parses(client):
 
 def test_an_empty_cell_offers_the_matching_patterns(client):
     html = _drawer(client, section_id="s1", track_id="t2")
-    assert "Empty cell" in html and 'hx-post="/song/cell"' in html
-    opts = re.findall(r'<option value="(\w*)"', html)
-    assert set(opts) == {"", "p1", "p2", "p3"}  # note patterns only
+    assert "Nothing here yet" in html and 'hx-post="/song/cell"' in html
+    opts = re.findall(r'"pattern_id": "(\w*)"', _region(html, "song-drawer"))
+    assert set(opts) == {"p1", "p2", "p3"}  # note patterns only
     assert 'id="drawer-grid"' not in html
 
 
 def test_a_pool_pattern_can_be_renamed_and_deleted_from_the_drawer(client):
     html = _drawer(client, pattern_id="p3")
-    assert "from the pool" in html
+    assert "not in the song yet" in html  # the pool's, in no section
     assert 'hx-post="/song/pattern/p3/rename"' in html
     assert 'hx-post="/song/pattern/p3/delete"' in html
     assert 'hx-post="/song/pattern/p3/duplicate"' in html
@@ -356,8 +356,8 @@ def test_an_empty_cell_is_filled_in_one_click(client):
     # on the drums track it offers a beat
     drawer = _region(_drawer(client, section_id="s1", track_id="td"), "song-drawer")
     assert "pick-new" not in drawer  # a filled cell: "+ New" sits with its tools
-    assert 'aria-label="New empty pattern for this cell"' in drawer
-    assert 'aria-label="Empty this cell"' in drawer
+    assert 'aria-label="New empty pattern for this block"' in drawer
+    assert 'aria-label="Empty this block"' in drawer
 
 
 def test_the_grid_sits_right_under_the_tools_and_automation_after_it(client):
@@ -400,7 +400,7 @@ def test_the_arranger_says_what_to_do_next_when_it_is_empty(client):
     assert "No tracks yet" in client.get("/view/song").text
     use_song(client, {**song, "sections": [bare], "patterns": {}})
     page = client.get("/view/song").text
-    assert "Click an empty cell" in page and "No tracks yet" not in page
+    assert "Click an empty place" in page and "No tracks yet" not in page
     use_song(client)  # a song with patterns needs no hint
     assert "empty-hint" not in _region(client.get("/view/song").text, "song-arranger")
 

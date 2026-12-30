@@ -80,7 +80,7 @@ def test_a_typed_key_lights_the_keys_that_carry_its_letter(studio, name):
     page = studio.open("editor")
     page.evaluate(SETUP, [json.dumps(rows), by_sound])
     page.reload()
-    page.wait_for_selector(".pkey")
+    page.wait_for_selector('.pkey[data-rel="0"]')
     studio.settle()
     page.locator(".view-head h1").click()  # the keys go to the page, not a field
     classic = rows["top"] == rows["home"] == "piano" and by_sound == "0"

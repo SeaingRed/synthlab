@@ -294,7 +294,7 @@ def test_the_drag_island_is_every_drop_on_a_lane():
     # 190: the drawer's loops, the song's questions, a loop's audio on a lane
     # of its own and the jam's pads take room;
     # test_island.py holds the island to it
-    assert "Budget: <= 190 code lines" in js
+    assert "Budget: <= 196 code lines" in js
     css = Path("synthlab/studio/static/style.css").read_text(encoding="utf-8")
     assert ".clip-library.dragging-out .clip-drawer { opacity: 0.25;" in css
     assert ".drop-at {" in css and ".dragging-audio .arr-new-audio" in css

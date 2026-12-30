@@ -93,10 +93,10 @@ def test_the_split_point_parts_the_on_screen_keys(studio):
         """(s) => { s.value = '65';
           s.dispatchEvent(new Event('change', {bubbles: true})); }"""
     )
-    assert keys.count() == 5  # C4..E4 of a keyboard that starts on C4
+    assert keys.count() == 65 - 21  # A0..E4 of the whole keyboard
     for side, name in (("left", "Acid Alley"), ("right", "Sub Bomb")):
         page.evaluate("() => { window.heard = []; }")
-        studio.pointer_down(f'.pkey[data-side="{side}"]')
+        studio.pointer_down(f'.octave:not([hidden]) .pkey[data-side="{side}"]')
         page.wait_for_timeout(150)
         studio.pointer_up()
         assert page.evaluate("() => window.heard") == [name]

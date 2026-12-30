@@ -451,6 +451,7 @@ class Contexts:
             "patch": s.patch,
             "sound_dirty": s.is_dirty("sound"),
             "st_of": "song" if song else "loop",
+            "st_own": view == "song",
             "st_bpm": get("bpm"),
             # the key, not its register: the octave is the bass's, not the key's
             "st_key": f"{get('root')[:-1]} {get('scale_name').replace('_', ' ')}",

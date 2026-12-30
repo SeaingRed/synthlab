@@ -48,7 +48,7 @@ from .page import (
     TAKES_NEEDS,
     song_sections,
 )
-from .songpage import _thumb
+from .songpage import _thumb, pattern_colors
 
 if TYPE_CHECKING:
     from . import StudioService
@@ -154,7 +154,7 @@ def _w_chord_bar(svc: StudioService, view: str) -> str:
     # data-track, the loop's chords over its grid (chords.js follows them)
     a, key = svc.state.arrangement, svc.keys_key(view)
     if key["of"] == "song":  # Song, Mix: the song's key, no loop to follow
-        return _sig("song", key["root"], key["scale_name"])
+        return _sig("song", key["root"], key["scale_name"], a.meter)
     # (the grid's shape only while it has chords: no loop without moves)
     held = (a.chords, a.bars, a.steps_per_bar) if a.chords else ()
     # data-bar-beats: the loop's bar (S.barBeats: the keys arp, the follow)
@@ -172,10 +172,6 @@ def _ctx_hands(svc: StudioService, request: Request, view: str) -> dict:
 def _w_kbd_key(svc: StudioService, view: str) -> str:
     # the keyboard dock's key and tuning (kbd_key.html)
     return _sig(*svc.keys_key(view).values())
-
-
-def _ctx_kbd_key(svc: StudioService, request: Request, view: str) -> dict:
-    return {"keys_key": svc.keys_key(view)}
 
 
 def _w_arp_pattern(svc: StudioService, view: str) -> str:
@@ -239,15 +235,11 @@ def _w_clips(svc: StudioService, view: str) -> str:
 def _w_status(svc: StudioService, view: str) -> str:
     """The status strip in the top dock, on every page: the sound being
     edited, whether it has moved since it was loaded or saved, and the
-    tempo and key of what the page plays: the song's on Song and Mix."""
+    tempo and key of what the page plays: the song's on Mix, none on Song
+    (its own bar states them)."""
     st = svc.status_context(view)
-    return _sig(
-        svc.state.patch.name,
-        st["sound_dirty"],
-        st["st_bpm"],
-        st["st_key"],
-        st["st_meter"],
-    )
+    plays = () if st["st_own"] else (st["st_bpm"], st["st_key"], st["st_meter"])
+    return _sig(svc.state.patch.name, st["sound_dirty"], *plays)
 
 
 def _ctx_status(svc: StudioService, request: Request, view: str) -> dict:
@@ -625,6 +617,7 @@ def _w_song_thumbs(svc: StudioService, view: str) -> str:
 
 def _w_song_pool(svc: StudioService, view: str) -> str:
     song = svc.state.song
+    hues = pattern_colors(song)
     return _sig(
         [
             (
@@ -632,7 +625,7 @@ def _w_song_pool(svc: StudioService, view: str) -> str:
                 p["kind"],
                 p["name"],
                 p["bars"],
-                p["color"],
+                hues[pid],
                 _thumb(p),
                 len(sm.pattern_usage(song, pid)),
             )
@@ -692,9 +685,7 @@ def _w_song_insp(svc: StudioService, view: str) -> str:
         i["solo"],
         i["sound"],
         [(t["id"], t["name"]) for t in i["through"]],
-        i["pattern"] and i["pattern"]["color"],
-        svc.state.song_edit_track,
-        len((i["track"] or {}).get("fx") or []),
+        i["color"],
     )
 
 
@@ -720,8 +711,9 @@ def _w_song_drawer(svc: StudioService, view: str) -> str:
     kind = p["kind"] if p else None
     if d["track"] is not None:
         kind = "drums" if d["track"]["kind"] == "drums" else "notes"
+    hues = pattern_colors(song)
     choices = [
-        (c["id"], c["name"], c["bars"], c["color"])
+        (c["id"], c["name"], c["bars"], hues[c["id"]])
         for c in song["patterns"].values()
         if c["kind"] == kind
     ]
@@ -937,9 +929,7 @@ REGIONS: dict[str, Region] = {
         _w_chord_bar,
         _ctx_chords,
     ),
-    "kbd-key": Region(
-        "fragments/kbd_key.html", frozenset(), ALL_VIEWS, _w_kbd_key, _ctx_kbd_key
-    ),
+    "kbd-key": Region("fragments/kbd_key.html", frozenset(), ALL_VIEWS, _w_kbd_key),
     # the arp pattern's editor: a popover in base.html, outside #view, on
     # every page (the grid arp's controls on Perform and the keys arp's ⚙
     # open it); morphed, so it stays open while it is edited

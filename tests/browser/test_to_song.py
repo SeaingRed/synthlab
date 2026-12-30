@@ -71,7 +71,7 @@ def _ctrl_z_on_song(studio, server, n: int) -> None:
     page = studio.page
     if not page.locator('#view[data-view="song"]').count():
         studio.nav("song")
-    page.locator(".song-view h1").click()
+    page.locator("#song-position").click()
     page.keyboard.press("Control+z")
     _wait(page, lambda: len(server.state.song["sections"]) == n, f"{n} sections")
 

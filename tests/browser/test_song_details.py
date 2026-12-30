@@ -54,7 +54,8 @@ def test_song_on_a_laptop_with_a_cell_open(chromium, server):
     try:
         page = st.open("song")
         page.locator(".blk").first.click()
-        page.wait_for_selector("#song-drawer:not([hidden]) .drawer-span")
+        page.click("#song-drawer:not([hidden]) .pt-more-btn")
+        page.wait_for_selector("#song-drawer .drawer-span")
         box = page.locator("#arr-tools").bounding_box()
         assert box["height"] <= 30, box  # one line (two were 46 px)
         # the words are still the buttons' names
@@ -118,6 +119,7 @@ def test_the_library_by_arrow_and_its_empty_filter(studio, server):
 def test_the_agent_drawer_closes_on_escape(studio, server):
     page = studio.open("editor")
     opener = page.locator('[popovertarget="agent-drawer"]:not(.ad-close)').first
+    page.click('[popovertarget="evolve-menu"]')  # it is in this menu
     opener.click()
     page.wait_for_selector("#agent-drawer:popover-open")
     inside = page.evaluate(
@@ -127,5 +129,5 @@ def test_the_agent_drawer_closes_on_escape(studio, server):
     page.keyboard.press("Escape")
     page.wait_for_selector("#agent-drawer:not(:popover-open)", state="attached")
     assert page.evaluate(
-        "() => document.activeElement?.getAttribute('popovertarget') === 'agent-drawer'"
+        "() => document.activeElement?.getAttribute('popovertarget') === 'evolve-menu'"
     )

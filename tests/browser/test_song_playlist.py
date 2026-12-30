@@ -352,9 +352,10 @@ def test_zoom_in_out_and_fit_keep_the_geometry_and_survive_a_swap_and_a_reload(
     # step that showed them all, which left the lanes' end empty)
     lanes = page.evaluate(
         "() => { const sc = document.getElementById('arr-scroll');"
-        " return sc.clientWidth - sc.querySelector('.arr-corner').offsetWidth; }"
+        " return sc.clientWidth - sc.querySelector('.arr-corner').offsetWidth"
+        " - 84; }"  # (the ＋ Section column's room)
     )
-    assert fit == min(96, max(8, int(lanes / 21 * 4) / 4))
+    assert fit == min(96, max(4, int(lanes / 21 * 4) / 4))
     assert fit * 21 <= lanes
     assert g["barW"] == fit
 
@@ -1285,6 +1286,7 @@ def test_a_blocks_edges_trim_it_and_the_drawer_says_where_it_plays(studio, serve
 
     # the drawer reads it back, and its fields are the same edit
     page.locator(f"{cell} .blk").click()
+    page.click("#song-drawer .pt-more-btn")  # behind the drawer's ⋯
     page.wait_for_selector("#song-drawer .drawer-span")
     studio.settle()
     assert "plays bars 3–7 of Outro" in page.inner_text("#song-drawer .drawer-plays")
@@ -1311,7 +1313,8 @@ def test_a_blocks_edges_trim_it_and_the_drawer_says_where_it_plays(studio, serve
     studio.settle()
 
     # a double-click on an edge fills the section too
-    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")  # the ⋯
+    page.keyboard.press("Escape")  # the inspector
     page.wait_for_selector("#song-drawer[hidden]", state="attached")
     _drag_edge(page, f"{cell} .blk-edge-r", -3)
     _wait(page, lambda: _span(server, "s4", "t1") == (0, 5), "no trim before the fill")

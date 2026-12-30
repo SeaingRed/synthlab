@@ -33,7 +33,7 @@
 // 130 -> 145: the master's stereo meter, read off the bus (not a mirror
 // of the mono status meter).
 // While the song plays live every meter is live (songlive.js).
-// Budget: <= 146 code lines.
+// Budget: <= 147 code lines.
 
 (() => {
   "use strict";
@@ -82,6 +82,7 @@
     clearTimeout(timer); gen++; stale(true);
     if (!S.songClock?.().playing) timer = setTimeout(fetchPlan, 2000); // (playing: the player's plan, in frame())
   });
+  document.addEventListener("synthlab:liveoff", () => { if (here()) { light(); fetchPlan(); } }); // (the live player's plan carries no levels)
   document.addEventListener("change", (e) => {
     if (e.target.id !== "mix-section") return;
     show(e.target.value, true);
