@@ -46,7 +46,7 @@
     ("glow", "glow", "the light the instrument gives off while it is played: a played module's edge, a struck key, the brand"),
   ] %}
   <label class="colours-row" title="{{ hint }}"><span>{{ label }}</span>
-    <input type="range" class="colours-hue" data-hue="{{ key }}" aria-label="{{ label }} hue"
+    <input type="range" class="colours-hue" id="colours-{{ key }}" data-hue="{{ key }}" aria-label="{{ label }} hue"
            min="{{ -180 if key == 'shift' else 0 }}" max="{{ 180 if key == 'shift' else 359 }}" step="1">
     <output data-unit="°"></output></label>
   {% endfor %}
@@ -57,7 +57,7 @@
     ("black", "black", "black level: the night's base down to true black (100 % = an OLED black); the surfaces keep their steps", 0, 100, 0),
   ] %}
   <label class="colours-row" title="{{ hint }}"><span>{{ label }}</span>
-    <input type="range" class="colours-depth" data-depth="{{ key }}" aria-label="{{ 'black level' if key == 'black' else label }}"
+    <input type="range" class="colours-depth" id="colours-{{ key }}" data-depth="{{ key }}" aria-label="{{ 'black level' if key == 'black' else label }}"
            min="{{ lo }}" max="{{ hi }}" step="1" value="{{ at }}" style="--fill: {{ ((at - lo) / (hi - lo) * 100) | round(1) }}%">
     <output data-unit="%"></output></label>
   {% endfor %}

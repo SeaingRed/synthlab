@@ -141,6 +141,7 @@ def test_all_rows_sets_every_row_in_one_click_and_the_strip_says_so(studio):
     keeps them, lights the choice and the toolbar's strip is one chip."""
     page = studio.open("editor")
     page.click('[popovertarget="kbd-rows"]')
+    page.click("#ks-more > summary")
     page.click('[data-rows-all="chords"]')
     for row in ("num", "top", "home", "low"):
         assert page.input_value(f'#kbd-rows select[name="row-{row}"]') == "chords"

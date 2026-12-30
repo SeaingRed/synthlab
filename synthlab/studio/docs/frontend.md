@@ -781,7 +781,7 @@ gutters, taking no line of their own. A laid-out page's read-outs
 **From 2200 px the height is shared out**: the sounds dock runs the full
 height (its list fills it, the project's buttons at its foot), the page's
 head stands over that column alone and the strip starts at the top; the
-panels are Source | Filter, Vowel, Character | Amp, Mod matrix | Motion,
+panels are Source, Character | Filter, Vowel | Amp, Mod matrix | Motion,
 Modulators (`views/editor.html`), over the FX rack and the Bass check. A
 column with height to spare **opens its folded sections** (bench.js
 `fill`: `data-rest="room"`, top down while they fit; one folded by hand

@@ -33,7 +33,8 @@
 // 130 -> 145: the master's stereo meter, read off the bus (not a mirror
 // of the mono status meter).
 // While the song plays live every meter is live (songlive.js).
-// Budget: <= 147 code lines.
+// 147 -> 153: one plan asked for at a time, and dropped on the way out.
+// Budget: <= 153 code lines.
 
 (() => {
   "use strict";
@@ -62,12 +63,20 @@
       m.classList.toggle("clipped", !!lv && lv[0] >= 1);
     }
   }
+  // ONE request at a time, dropped when the song moves on or the view goes: a
+  // plan of a cold song takes as long as its render, a page settles five
+  // times as it arrives, and six of them held every connection the browser
+  // gives a server — the next page waited 25 s in its queue
+  let asking = null;
+  const drop = () => { gen++; asking?.abort(); asking = null; clearTimeout(timer); };
   async function fetchPlan() {
-    const my = ++gen;
+    if (asking) return;
+    const my = ++gen, ask = (asking = new AbortController());
     try {
-      const res = await fetch("/song/plan.json");
+      const res = await fetch("/song/plan.json", { signal: ask.signal });
       if (res.ok && my === gen && here()) { plan = await res.json(); stale(false); light(); }
-    } catch { /* offline: the meters stay as they are */ }
+    } catch { /* offline, or dropped: the meters stay as they are */ }
+    if (asking === ask) asking = null;
   }
   function show(sid, byHand) {
     if (byHand) chosen = sid;
@@ -79,7 +88,7 @@
   }
   document.addEventListener("song-changed", () => {
     if (!here()) return;
-    clearTimeout(timer); gen++; stale(true);
+    drop(); stale(true);
     if (!S.songClock?.().playing) timer = setTimeout(fetchPlan, 2000); // (playing: the player's plan, in frame())
   });
   document.addEventListener("synthlab:liveoff", () => { if (here()) { light(); fetchPlan(); } }); // (the live player's plan carries no levels)
@@ -123,7 +132,7 @@
 
   // ---- after a swap, and every frame ---------------------------------------------
   function sync() {
-    if (!here()) { plan = null; shown = ""; clearTimeout(timer); return; }
+    if (!here()) { plan = null; shown = ""; drop(); return; }
     for (const strip of document.querySelectorAll(".mix-strip")) strip.toggleAttribute("data-focus", (strip.dataset.strip || strip.dataset.return) === focus);
     const sel = $("mix-section"), ids = sel ? [...sel.options].map((o) => o.value) : [];
     const keep = ids.includes(chosen) ? chosen : ids.includes(shown) ? shown : sel?.value || "";
@@ -165,7 +174,7 @@
     const c = S.songClock?.();
     if (!c?.playing && !s.pk[0] && !s.pk[1] && !s.held[0] && !s.held[1] && now - Math.max(...s.clip) > 2000) return rest();
     if (!c?.playing || !c.plan) return;
-    if (c.plan !== plan && !c.plan.head) { plan = c.plan; gen++; clearTimeout(timer); stale(false); light(); } // the player's newest plan
+    if (c.plan !== plan && !c.plan.head) { plan = c.plan; drop(); stale(false); light(); } // the player's newest plan
     const t = S.getCtx().currentTime, e = c.live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
     if (e && e.sid !== shown) show(e.sid);
   }

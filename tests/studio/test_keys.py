@@ -59,8 +59,8 @@ def test_note_endpoint_survives_long_release_patch(tmp_path):
 def test_piano_strip_in_editor(tmp_path):
     html = make_client(tmp_path).get("/").text
     assert 'id="piano"' in html
-    assert html.count('class="pkey') == 60  # five octaves: CSS shows what fits
-    assert html.count("pkey black") == 25  # 5 black keys per octave
+    assert html.count('class="pkey') == 88  # a whole piano: CSS shows what fits
+    assert html.count("pkey black") == 36  # its black keys
     assert 'data-dir="-1"' in html and 'data-dir="1"' in html
     assert "keyhints" not in html  # old hint row gone
 

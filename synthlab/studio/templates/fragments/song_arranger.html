@@ -803,7 +803,7 @@
             title="Patterns of its own: the selection stops sharing with the rest of the song (and still shares within itself)">Make unique</button>
     <button type="button" class="menu-item" data-sel-op="variation" data-cmd="Vary the selection" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide">Variation</button>
     <button type="button" class="menu-item" data-sel-op="again" data-cmd="Roll the selection again" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide">⚄ Again</button>
-    <label class="menu-row">write <select class="field field-s" data-sel-fill aria-label="write a part into the selected cells with a generator"
+    <label class="menu-row">write <select class="field field-s" id="sel-fill" data-sel-fill aria-label="write a part into the selected cells with a generator"
                                          title="A generator writes the selected cells, following the chord track: it plays">
       <option value="" selected>a part…</option>
       {% for k, label in gen_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}

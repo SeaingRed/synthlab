@@ -209,7 +209,7 @@ def test_the_core_shelf_comes_first_by_category_and_uses_its_own_source(
     first = page.locator(".library-view .shelf").first
     assert first.get_attribute("data-module") == "library.core-bass"
     shelves = page.locator(".shelf-core")
-    assert shelves.count() == 8
+    assert shelves.count() == 9
     mallets = page.locator('.tagfilter[data-tag="mallets"]')
     n = int(mallets.get_attribute("data-n"))
     mallets.click()

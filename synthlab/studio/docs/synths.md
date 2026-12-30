@@ -174,8 +174,8 @@ wider margins:
 | width | Synths |
 |---|---|
 | 901+ | to 1200 px, the panels flow down balanced columns (`#patch`, CSS columns; the `.pcol` wrappers are `display: contents`) |
-| 1200+ | the panels stand in **three `.pcol` columns** (to 1600, a grid: Source with Motion and Modulators under it \| Filter, Vowel \| Amp envelope, Character, Mod matrix), so Source, Filter and Amp head the first screen of a laptop window — the balanced columns put Filter under Source, below the fold, and headed the second with Vowel; Perform (macros, XY) and Bass check side by side; both are `<details class="rack">` whose content is always shown here (`::details-content`), so nothing a user tweaks is behind a disclosure — closed and foldable below 1200 |
-| 1600+ | **four `.pcol` columns**, set in `views/editor.html`'s `layout`: Source \| Filter, Vowel \| Amp envelope, Character, Mod matrix \| Motion, Modulators (a group `layout` does not name joins the last) |
+| 1200+ | the panels stand in **three `.pcol` columns** (to 1600, a grid: Source, Character \| Filter, Vowel \| Amp envelope, Mod matrix with Motion and Modulators under them), so Source, Filter and Amp head the first screen of a laptop window — the balanced columns put Filter under Source, below the fold, and headed the second with Vowel; Perform (macros, XY) and Bass check side by side; both are `<details class="rack">` whose content is always shown here (`::details-content`), so nothing a user tweaks is behind a disclosure — closed and foldable below 1200 |
+| 1600+ | **four `.pcol` columns**, set in `views/editor.html`'s `layout`: Source, Character \| Filter, Vowel \| Amp envelope, Mod matrix \| Motion, Modulators (a group `layout` does not name joins the last) |
 | 2200+ | six across: the FX pedalboard and the Perform / Bass modules stand beside the panels — the whole instrument on one screen |
 
 - **A row is a slider or a knob cell** (`fragments/param_row.html`,

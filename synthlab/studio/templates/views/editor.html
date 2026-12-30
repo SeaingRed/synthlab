@@ -281,10 +281,10 @@
        (a group it does not name joins the last column, so a new group is
        never lost). The mod matrix is Motion's last twelve fields drawn as
        their own module — same form, same names, same Motion tools. From
-       1200 to 1600 px the columns are three, Motion under Source; below
+       1200 to 1600 px the columns are three, Motion under Amp; below
        1200 px the .pcol wrappers are `display: contents` and the panels
        flow down balanced columns instead. #}
-    {% set layout = [["Source"], ["Filter", "Vowel", "Character"], ["Amp envelope", "Mod matrix"], ["Motion", "Modulators"]] %}
+    {% set layout = [["Source", "Character"], ["Filter", "Vowel"], ["Amp envelope", "Mod matrix"], ["Motion", "Modulators"]] %}
     {% set named = layout | sum(start=[]) %}
     {% set by = dict(groups) %}
     {% set notes = {"Source": "FM, FM4, pluck, wavetable, sampler, granular and spectral settings appear here when an oscillator uses that shape.",

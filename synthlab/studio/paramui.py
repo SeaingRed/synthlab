@@ -423,7 +423,7 @@ _ENTRIES: list[tuple[str, Ui]] = [
         hint="How loud oscillator 3 is in the mix: 0 is off.")),
     ("osc3_octave", _ui(_S, "Osc 3 octave", EXACT,
         hint="Shift oscillator 3 by whole octaves.")),
-    ("osc3_semi", _ui(_S, "Osc 3 semitones", EXACT, unit="st",
+    ("osc3_semi", _ui(_S, "Osc 3 semi", EXACT, unit="st",
         hint="Shift oscillator 3 by semitones: 7 a fifth, 12 an octave.")),
     ("osc3_detune", _ui(_S, "Osc 3 detune", EXACT, 0.5, unit="ct",
         mod_label="Osc 3 detune",
@@ -479,7 +479,7 @@ _ENTRIES: list[tuple[str, Ui]] = [
         hint="FM4 shape: operator 4 modulates itself — toward a saw, then grit.")),
     ("pluck_damping", _ui(_S, "Pluck damping", EXACT, subhead="Pluck shape",
         hint="Pluck shape: how quickly the string loses its highs.")),
-    ("pluck_bright", _ui(_S, "Pluck brightness", EXACT,
+    ("pluck_bright", _ui(_S, "Pluck bright", EXACT,
         hint="Pluck shape: how bright the pick attack is.")),
     # a radio group of drawn tables (param_row.html, oscfaces.WT_FACES)
     ("wt_table", _ui(_S, "Wavetable", EXACT,

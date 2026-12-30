@@ -306,7 +306,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # songbrowse.js is the browser's Sounds tab, over soundmenu.js's list — 118
     # soundfind.js is what each sound is (type, genre, character), the search's
     # words and "Goes with": sounddock.js, the list itself, is full — 119
-    assert len(islands) == 119, [p.name for p in islands]
+    # keysetup.js is the typing keys' panel (whole setups, the picture of what
+    # each key plays, back to the default): the five islands whose controls it
+    # presses each own one, and none owns them all — 120
+    assert len(islands) == 120, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -442,6 +445,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/keyrec.js",
         "/static/keys.js",
         "/static/keysbar.js",
+        "/static/keysetup.js",
         "/static/kitpads.js",
         "/static/lab.js",
         "/static/labchop.js",
@@ -902,7 +906,8 @@ def test_chords_island_within_budget(tmp_path):
     # row's letter on its root key, a chord's first note in the press
     # 370 -> 390: "chords in key" follow the loop's chords (the
     # chord under the playhead, its pad lit), the bridge passes the arp's `at`
-    assert len(_code_lines(p)) <= 416
+    # 416 -> 430: the piano's rows play round the pair, `rowSays`
+    assert len(_code_lines(p)) <= 430
     js = p.read_text(encoding="utf-8")
     assert "stopImmediatePropagation" in js and "chordAt" in js
     assert "midiOf" in PIANO.read_text(encoding="utf-8")
@@ -1336,8 +1341,9 @@ def test_songline_island_is_served_budgeted_and_loads_after_song_js(tmp_path):
     # 300 -> 306: the follow tells a scroll from a click, and looks again
     # 306 -> 312: stopped, the ledger reads the marker; fit fills the lanes
     # 344 -> 355: fit holds as the window, the panes and the song change
-    assert len(_code_lines(SONGLINE)) <= 355  # 344: a placed loop's right edge
-    assert "Budget: <= 355 code lines" in js
+    # 355 -> 390: the page measured after its layout (`arrive`), never before
+    assert len(_code_lines(SONGLINE)) <= 390  # 344: a placed loop's right edge
+    assert "Budget: <= 390 code lines" in js
     html = client.get("/").text
     # after song.js: it reads the player's clock (songClock) and the
     # playhead song.js draws

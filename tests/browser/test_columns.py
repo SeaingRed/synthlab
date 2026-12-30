@@ -334,17 +334,16 @@ def test_the_strip_says_it_and_the_group_keeps_its_width(studio):
     page.evaluate(pick, "7")
     assert page.get_attribute("#kbd-columns-key", "data-keys") == "A–'"
     assert page.get_attribute("#kbd-colnum", "data-keys") == "Alt+N"
-    # the panel: what only rows reads dimmed, the number row lit
+    # the panel: what only rows reads not shown, the number row's choice is
     page.click(".kbd-rows-btn")
-    opacity = "(s) => getComputedStyle(document.querySelector(s)).opacity"
-    assert page.evaluate(opacity, ".kr-grid") == "0.45"
-    assert page.evaluate(opacity, ".kr-colnum") == "1"
+    assert not page.locator("#ks-more").is_visible()
+    assert page.locator(".kr-colnum").is_visible()
     page.keyboard.press("Escape")
-    page.keyboard.press("Alt+KeyL")  # rows: the columns' number row dimmed there
+    page.keyboard.press("Alt+KeyL")  # rows: the columns' number row not there
     page.wait_for_selector(".toast:has-text('Typing: rows')")
     page.click(".kbd-rows-btn")
-    assert page.evaluate(opacity, ".kr-colnum") == "0.45"
-    assert page.evaluate(opacity, ".kr-grid") == "1"
+    assert not page.locator(".kr-colnum").is_visible()
+    assert page.locator("#ks-more").is_visible()
     page.keyboard.press("Escape")
     # Alt+N belongs to columns alone
     page.keyboard.press("Alt+KeyN")

@@ -644,7 +644,7 @@ body { line-height: 1.35; }
 }
 @media (min-width: 1200px) and (min-height: 1200px) {
   .perform-view .grid.roll .gridrow:not(.sliderow) {
-    height: clamp(17px, calc((100cqh - 58px) / var(--rows, 6) - 2px), 30px); }
+    height: clamp(17px, calc((100cqh - 58px) / var(--rows, 6) - 2px), 44px); }
 }
 @media (min-width: 1200px) {
   /* ... and less the chord lane's row (20 px and its gap): without it
@@ -655,6 +655,10 @@ body { line-height: 1.35; }
      it, and rows that cannot scroll, the last one clear of it */
   .perform-view .grid.roll:has(> .chordrow) .gridrow:not(.sliderow) {
     height: clamp(17px, calc((100cqh - 80px) / var(--rows, 6) - 2px), 30px); }
+}
+@media (min-width: 1200px) and (min-height: 1200px) {
+  .perform-view .grid.roll:has(> .chordrow) .gridrow:not(.sliderow) {
+    height: clamp(17px, calc((100cqh - 80px) / var(--rows, 6) - 2px), 44px); }
 }
 
 /* ---------- D26. Song creation: beats ----------
@@ -750,7 +754,7 @@ body { line-height: 1.35; }
    Sections 1-23 are frozen but for promotions to section 15. */
 .mixer-view { --strip-w: 92px; }
 .mix-bar { padding: 3px var(--s2); gap: 3px var(--s2); }
-.mix-strip { gap: 3px 2px; padding: var(--s1) var(--s1) var(--s2); }
+.mix-strip { --ctl-h: 53px; gap: 3px 2px; padding: var(--s1) var(--s1) var(--s2); }
 @media (min-width: 901px) {
   /* tiled to the window, like the Song page: seams, no margins; the strips
      share the height, the master takes what the strips leave */
@@ -871,14 +875,14 @@ body { line-height: 1.35; }
   /* Mix: the strips share the width the master leaves (at a fixed 92 px
      the right 40 % of the window would be empty), the master a column of
      its own, the returns beside the last strip. The strips share the
-     width (1fr each, 116 px at least: more tracks than fit scroll
+     width (1fr each, 96 px at least, 14 tracks at 2048: more tracks than fit scroll
      sideways; strips of a fixed width would stop at 1100 px and leave
      1380 px of nothing at 2560) and the
      master is a fifth of the window, filled top to bottom: its meter and
      fader beside the read-outs, the spectrum, the stereo field and the
      loudness history, the target, the master FX (D47) */
   #view.mixer-view { grid-template-columns: minmax(0, 1fr) auto minmax(clamp(260px, 23vw, 380px), 20%); }
-  .mixer-view .mix-strips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(116px, 1fr); }
+  .mixer-view .mix-strips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); }
   .mixer-view .mix-strips > .mix-strip { width: auto; }
 }
 }
@@ -979,7 +983,7 @@ html:not([data-density="comfy"]) {
        it, a tick every tenth, as on a desk's faceplate (the meter and the
        fader stand in the gap the mask leaves) */
     .mixer-view .mix-strip > .mix-level { position: relative; }
-    .mixer-view .mix-strip > .mix-level::before { content: ""; position: absolute; inset: 8px 12% 26px; pointer-events: none;
+    .mixer-view .mix-strip > .mix-level::before { content: ""; position: absolute; inset: 8px 5px 26px; pointer-events: none;
       background: repeating-linear-gradient(to bottom, color-mix(in oklab, var(--line-strong), transparent 35%) 0 1px, transparent 1px 10%);
       mask: linear-gradient(to right, var(--bg) 0 calc(50% - 34px), transparent 0 calc(50% + 34px), var(--bg) 0); }
   }

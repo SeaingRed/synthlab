@@ -27,7 +27,7 @@
     <div class="shp-grp" role="group" aria-label="size">
       <span class="caps">size</span>
       <label class="shp-num" title="the loop's tempo — first a guess from your playing (✦), so the loop lands near your feel">
-        <input type="number" class="field field-s" data-shp="bpm" min="{{ data.bpm_range[0] }}" max="{{ data.bpm_range[1] }}" step="0.1" aria-label="the loop's tempo">bpm</label>
+        <input type="number" class="field field-s" id="shp-bpm" data-shp="bpm" min="{{ data.bpm_range[0] }}" max="{{ data.bpm_range[1] }}" step="0.1" aria-label="the loop's tempo">bpm</label>
       <button type="button" class="btn btn-ghost btn-s" data-shp-do="guess" data-cmd="Shaper: guess the tempo from the playing" title="guess the tempo again from the notes between the handles">✦ guess</button>
       <button type="button" class="btn btn-ghost btn-s" data-shp-do="page" title="the page's tempo ({{ data.page_bpm | round(1) }})">= {{ data.page_bpm | round(1) }}</button>
       <span class="seg" role="group" aria-label="the loop's bars">
@@ -41,15 +41,15 @@
     </div>
     <div class="shp-grp" role="group" aria-label="feel">
       <span class="caps">feel</span>
-      <select class="field field-s" data-shp="steps" aria-label="the grid it snaps to" title="the grid: the steps a bar it lands on (and quantise pulls towards)">
+      <select class="field field-s" id="shp-steps" data-shp="steps" aria-label="the grid it snaps to" title="the grid: the steps a bar it lands on (and quantise pulls towards)">
         {% for n, word in rates %}<option value="{{ n }}"{% if n == data.steps %} selected{% endif %}>{{ word }}</option>{% endfor %}
       </select>
       <label class="shp-range" title="quantise: 0 % keeps every note exactly as played, 100 % puts each on its step">q
-        <input type="range" data-shp="q" min="0" max="100" step="5" value="0" aria-label="quantise strength"><output data-shp-out="q">0%</output></label>
+        <input type="range" id="shp-q" data-shp="q" min="0" max="100" step="5" value="0" aria-label="quantise strength"><output data-shp-out="q">0%</output></label>
       <label class="shp-range" title="swing: the off steps lean late, as quantise pulls them">swing
-        <input type="range" data-shp="swing" min="0" max="{{ data.swing_max }}" step="0.02" value="0" aria-label="swing"><output data-shp-out="swing">0%</output></label>
+        <input type="range" id="shp-swing" data-shp="swing" min="0" max="{{ data.swing_max }}" step="0.02" value="0" aria-label="swing"><output data-shp-out="swing">0%</output></label>
       <label class="shp-range" title="the velocity of the picked notes (none picked: every note)">vel
-        <input type="range" data-shp="vel" min="0.05" max="1" step="0.05" value="0.8" aria-label="velocity of the picked notes"></label>
+        <input type="range" id="shp-vel" data-shp="vel" min="0.05" max="1" step="0.05" value="0.8" aria-label="velocity of the picked notes"></label>
       {% if arp %}
       <button type="button" class="btn btn-s" data-shp-do="arp" aria-pressed="true" title="the keys arp's notes (hatched): in the loop (lit), or left out"><i class="led" aria-hidden="true"></i>arp notes</button>
       {% endif %}

@@ -287,17 +287,28 @@ plays another layer than the keys says so on the dock, the panel shut.
 The strip is the button of the rows' panel (`#kbd-rows`, a native
 `popover` anchored to it — `position-anchor` inside `@supports
 (position-area: top)`, opening up, flipping where there is no room;
-light-dismiss and Esc are the browser's): **rows → sounds**
-(`#rows-toggle`) in its head, the **layout** under it (rows | letters |
-columns, `#kbd-layout`, also Alt+L: "Letters" and "Columns" below), the
-columns layout's **number row** under that (`#kbd-colnum`, dimmed in
-the other two), **all rows** under that (every row in
-one click: piano · notes ·
-chords · off, `[data-rows-all]` — chords.js sets the four rows at once,
-keeps them, lights the one every row plays, and the strip redraws; each
-is a palette command, "Typing rows: every row plays …"), then a row each, on one set of columns
-(subgrid), for *Keys & MIDI* (Play's choice, read back), *1 – =*, *Q –
-]*, *A – '* and *Z – /*: the row's name | what it plays | its layer
+light-dismiss and Esc are the browser's). It reads top down
+(`keysetup.js`, which owns no setting: it reads the panel's controls and
+works them, so it cannot disagree with them):
+
+- **↺ Reset to default** (`#keys-default`): the Piano setup and everything
+  else that decides what a key plays — Play on "note", octave 4, typing on,
+  the layers, the hands' split point, one sound on the keyboard. Pressed
+  again it undoes that. A palette command too.
+- **what the keys play now**: a sentence (`#ks-now`) and a picture of the
+  keyboard (`#ks-map`), each key with its note, chord or drum, asked of the
+  island that plays it (`rowSays`, `columns.says`, `keyOrder.drumOf`).
+- **the layout** (rows | letters | columns, `#kbd-layout`, also Alt+L:
+  "Letters" and "Columns" below), with the columns layout's **number row**
+  (`#kbd-colnum`) shown in that layout alone.
+- **six setups** (`SETUPS`): Piano (the default), Notes in key, Notes
+  snake, Chords in key, Chords + notes, Drums + notes. One is lit while the
+  settings are exactly it; otherwise the sentence says "your own mix".
+- **Row by row** (`#ks-more`, a `<details>`): the settings those are made
+  of — order and halves (below), **all rows** (`[data-rows-all]`: every row
+  piano · notes · chords · off in one click), **rows → sounds**
+  (`#rows-toggle`), then a row each, on one set of columns (subgrid): the
+  row's name | what it plays | its layer
 (rows → sounds only: rowsounds.js disables the column while that is off,
 and turning it on from anywhere shows the panel). The ↑↓ bend settings
 are the same kind of anchored popover (`#bend-pop`).
@@ -683,11 +694,12 @@ letters and columns are their own, and both choices are dimmed there:
   and the right hand's (the rest of each letter row) each play a choice of
   their own — *the rows below* (what the panel's rows say), ***drums***, any
   surface a row can have, or nothing — at an octave of their own (±2), and
-  ⇄ swaps them. **A half is one grid five keys wide, bottom-up, the same on
-  either side**: Z X C V B are N M , . /, A–G are H–;, Q–T are Y–P, so the
-  same choice plays the same thing on the same place and one half changes
-  without moving the other; the right half's ' [ ] carry on past the fifth
-  (' plays what Y does). chords.js plays **strips** — a row whole, or
+  ⇄ swaps them. **A half is a run of its own, bottom-up, each row as wide as
+  it is** (the right hand's have five, six and seven keys), so one half
+  changes without moving the other and no key plays what another of its
+  hand does: counted five to a row, ' played what Y did and ] what no row
+  followed. The drums alone keep one place on either side (Z X C V B are
+  N M , . /, A–G are H–;, Q–T are Y–P). chords.js plays **strips** — a row whole, or
   `home:left` / `home:right` — and asks keyorder.js for a strip's keys
   (`strip`), choice (`plays`), octave and instrument (`side`: strips tile
   onto each other only within a half). The drums are the current beat's kit
@@ -696,7 +708,7 @@ letters and columns are their own, and both choices are dimmed there:
   Kick and snare are on two rows, for two-finger rolls; tom3, splash and
   china are on the right half alone (an electronic kit's further rows play
   its stand-ins). The number row stays whole, with the half that plays the
-  rows. A letter row's own select is disabled while neither half reads it.
+  rows, else the one that plays what it does. A letter row's own select is disabled while neither half reads it.
   Both on *the rows below* at ±0 is the whole keyboard. An older
   `synthlab.rowSplit` "drums" is read as the right half on the drums.
 
@@ -705,7 +717,9 @@ trades it with the rest, and the halves are in force whatever their
 choices; on-screen and MIDI keys change hands at `#hand-split`
 (`synthlab.handSplit`). `synths.md`, "Two hands".
 
-Either one on, **the classic two-row piano gives way**: Q and A both on
+On piano, a row outside the classic pair (the number row, the Z row) plays
+round it — on from its top, or an octave under it — never the same notes
+over again. Either one on, **the classic two-row piano gives way**: Q and A both on
 piano are then one chromatic run with the Z row, like any surface (in a
 snake the classic layout has no order to turn). Back on straight and the
 whole keyboard, it returns. The hits are fetched when a half goes on the drums and again

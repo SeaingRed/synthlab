@@ -40,6 +40,11 @@ def test_a_drum_sits_on_the_same_place_of_either_half():
     assert set(drums) == {c for codes in rows.values() for c in codes}
 
 
+def test_a_half_counts_its_rows_as_wide_as_they_are():
+    # five keys for a row of six or seven played the next row's first twice
+    assert "wide: codes.length" in JS and "wide: cut(s)" not in JS
+
+
 def test_the_drums_play_every_row_a_beat_holds():
     # the acoustic kit's sixteen, each reachable (tom3, splash and china on
     # the right half's keys past the fifth)
