@@ -93,6 +93,10 @@ the new one. `synthlab.latch()` reads it (`notes`: the voices it holds).
 
 ## The keyboard dock
 
+**It starts folded on the Song page** (`data-fold-closed="song"`,
+layout.js), until it is opened there once; on Song and Mix its own ▶ and
+BPM are hidden and its key is the song's.
+
 **On every page**: the key layout and the sound carry through to every
 page where synths are heard. The dock
 (`fragments/keys_dock.html`) is the page frame's: base.html draws it once,
@@ -1706,7 +1710,8 @@ add a row before adding a listener.
 | the keyboard dock's typing, any layout | a key a page owns (`#view[data-own-keys]`: L on Song and Mix); a key typed into a focused step grid, the playlist, the jam's grid, a chord tile, the ruler, the Lab's wave or an edge | the page's, never a note | piano.js `typing` — the page's island |
 | the keyboard dock, letters layout (not a field, typing on) | A–G; Left Shift / Space / Ctrl / Tab held with them; 1–7; Alt+L (any layout) | that note, or the chord the modifiers name on it; the octave; the next layout — rows → letters → columns → rows ("Letters") | letters.js (window capture, before chords.js and piano.js; Space handed over by transport.js's `takesSpace`) |
 | the keyboard dock, columns layout (not a field, typing on; no Ctrl / Alt / Meta held) | A S D … '; Q W E … ]; Z X C … /; 1 … 0; Alt+N | the column's note; its major; its minor; its 7 / maj7 / m7 / sus4 / ♯ — or 1–7 the octave; the number row's next choice ("Columns"). Shift stays the pedal and the latch, Space the transport's, - / = the octave | columns.js (window capture, after letters.js, before chords.js and piano.js) |
-| **anywhere** (not a field; for Space also not a focused button, a step grid, a key, a pad, a chord tile, the jam's grid) | **Space**; **Shift+Space** | in the letters layout a tap acts on its keyup, a hold with a letter in it is a modifier; otherwise: this page's ▶ (`#view [data-keys="Space"][data-player]`: Synths, Perform, Drums, Song, Mix) — its ⏸ while that player plays where the page has one, resume while paused, a press otherwise; with no ▶ on the page, pause / stop what plays. Shift+Space: stop everything (the top dock's ■) | transport.js (window capture; never in the Song page's framed dock) — `frontend.md`, "The transport is the same on every page" |
+| **anywhere** (not a field; for Space also not a focused button, a step grid, a key, a pad, a chord tile, the jam's grid) | **Space**; **Shift+Space** | in the letters layout a tap acts on its keyup, a hold with a letter in it is a modifier; otherwise: this page's ▶ (`#view [data-keys="Space"][data-player]`: Synths, Perform, Drums, Song, Mix) — its ⏸ while that player plays where the page has one, resume while paused, a press otherwise; with no ▶ on the page, pause / stop what plays. Shift+Space: stop everything (the top dock's ■); on the Song page with a block open, that block alone | transport.js (window capture; the Song page's framed sound hands Space to the page) — `frontend.md`, "The transport is the same on every page" |
+| the Song page: its timeline holding the keyboard, or nothing while the piano is folded | **B**; **A**; **K** | the browser; the automation rows; the keyboard dock | songinsp.js (window capture, before piano.js) |
 | anywhere | Alt+M | the Mix view | mixer.js (clicks the rail's link) |
 | Perform, not a field | **Alt+O** | the Loops panel: open (the search focused) / fold (Alt+L is the keyboard dock's layout). Sliding over the page (below 2200 px, unpinned), Esc inside it or a press outside it folds it | loopspanel.js (window capture; `data-keys` on its ◀) |
 | Perform, not a field (or inside the coach) | **Alt+K** | ✦ Coach: open (the message box focused) / close — the column at the right of the grids (`loop-and-perform.md`, "✦ Coach"); Alt+O, Alt+S and Alt+L were taken | coach.js (window capture; `data-keys` on the head's ✦ Coach) |

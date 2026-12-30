@@ -11,6 +11,7 @@
 //   a placed take                   an audio lane   /song/take/edit op=move; Ctrl/Alt: the clip route
 //   a whole stem's strip            an audio lane   /song/long op=set (its bar, its track)
 //   a stem of the library           an audio lane   /song/long op=add
+//   a sound row (the browser)       a synth lane    /song/track/{id}/sound
 //   a loop row (the shelf, the      a lane of its   /loop/song (section_id, track_id, at_bar:
 //     drawer: notes, a beat         kind            a pattern from that bar, the track's sound)
 //     or audio)                     a section head  /loop/song at_section (a new section there)
@@ -48,7 +49,8 @@
 // 60 -> 140: every drop on a lane, where there was one (cell onto cell).
 // 140 -> 175: a loop dropped on a lane or the timeline, and the song's questions.
 // 175 -> 190: a loop's audio on a lane and under the lanes, and the jam's pads.
-// Budget: <= 190 code lines.
+// 190 -> 196: a sound dropped on a synth lane.
+// Budget: <= 196 code lines.
 
 (() => {
   "use strict";
@@ -66,6 +68,7 @@
     [".arr-cell.filled", (el) => ({ kind: "cell", id: el.id, sid: el.dataset.sectionId, tid: el.dataset.trackId, pid: el.dataset.patternId, pkind: el.dataset.kind })],
     [".lp-row[data-drag-loop]", (el) => ({ kind: "loop", ref: JSON.parse(el.dataset.dragLoop), what: el.dataset.what, audio: el.dataset.is === "audio", clip: el.dataset.name || "", bars: +el.dataset.bars || 1 })],
     [".cd-clip", (el) => ({ kind: "clip", clip: el.dataset.name, bars: +el.dataset.bars })],
+    [".snd-row", (el) => ({ kind: "sound", value: el.dataset.value })],
     [".cd-stem", (el) => ({ kind: "stem", ...el.dataset })],
   ];
   const post = (path, values) => S().post(path, values);
@@ -74,6 +77,10 @@
   // the lane cell, whether it takes this, the preview (bars from the cell's
   // left edge), and the post. null: not a target.
   function plan(e, f = from) {
+    if (f.kind === "sound") { // a sound of the browser: the lane's track takes it
+      const row = e.target.closest?.(".arr-track"), td = row?.querySelector(".track-head");
+      return td ? { td, ok: row.dataset.kind === "synth", no: "A sound goes on a synth track", copy: true, send: () => [`/song/track/${encodeURIComponent(row.id.slice(4))}/sound`, { sound: f.value }] } : null;
+    }
     if (f.kind === "loop") { // a section's head: a new section before or after it; a pad of the jam
       const head = e.target.closest?.(".arr-section, .arr-add-col, .jam-new-scene"), pad = e.target.closest?.(".jam-cell");
       if (head) return timeline(e, f, head);

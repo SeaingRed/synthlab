@@ -104,7 +104,7 @@
       if (key !== drawerKey) { // another cell or pattern: its own scroll, and into view
         scrolls.delete("grid");
         // a drawer button made it (a pick, "+ New", Clear cell): stay in the drawer
-        if (open && focused && document.activeElement === document.body) d.querySelector(".pick, .drawer-assign select, .drawer-rename input")?.focus({ preventScroll: true });
+        if (open && focused && document.activeElement === document.body) d.querySelector(".pick, .drawer-head button, .drawer-head input:not([type=hidden])")?.focus({ preventScroll: true });
         if (open && ids.has("song-drawer")) d.scrollIntoView({ block: "nearest", behavior: window.synthlab.calm() ? "auto" : "smooth" });
       } else if (open) {
         const g = d.querySelector(".grid");

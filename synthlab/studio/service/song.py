@@ -606,6 +606,7 @@ class SongRender:
         head: bool = False,
         at: int = 0,
         ahead: bool = True,
+        shape: bool = False,
     ) -> dict:
         """`/song/plan.json`: where every section plays and the URLs of its
         two WAVs (first pass, loop), at the song-wide gain. Each URL carries
@@ -618,9 +619,15 @@ class SongRender:
         `song_head_gain`, looping (`HEAD_PASSES`)
         until the player swaps the whole plan in at a pass start. Its URLs
         say `head=1`, which is how the section WAV knows to play at that
-        gain without waiting for every section."""
+        gain without waiting for every section.
+
+        `shape`: where everything plays, rendering nothing — at the level
+        the song is heard at now (`heard_gain`): what the live mixer
+        (songlive.js) keeps time by after an edit, playing no WAV of it."""
         entry = self._song_idents(song, master_fx)
-        if head and entry["gain"] is None and song["sections"]:
+        if shape:
+            gain, head = self.heard_gain(song, master_fx, wait=False), False
+        elif head and entry["gain"] is None and song["sections"]:
             gain = self.song_head_gain(song, master_fx, task, at, ahead)
         else:
             gain, head = self.song_gain(song, master_fx, task), False

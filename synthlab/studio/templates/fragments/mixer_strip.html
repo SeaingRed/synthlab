@@ -24,21 +24,21 @@
   <div class="mix-level">
     <span class="meter meter-v" data-meter="{{ x.id }}" role="img" aria-label="{{ x.name }} level in the section"
           title="{{ x.name }}: its level in the section shown, as the render measured it — it steps at section boundaries, and is dim after an edit until the song has been measured again"><i></i><b></b></span>
-    <input type="range" class="knob fader" id="mix-{{ x.id }}-gain" name="gain" min="0" max="1.5" step="0.01" value="{{ x.gain }}" data-default="1"
+    <input type="range" class="knob fader" id="mix-{{ x.id }}-gain" data-live="gain" name="gain" min="0" max="1.5" step="0.01" value="{{ x.gain }}" data-default="1"
            hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(x.gain, 0, 1.5) }}"
            aria-label="{{ x.name }} level" title="Level · double-click: 100%">
     <output class="mix-val" for="mix-{{ x.id }}-gain" data-pct>{{ (x.gain * 100) | round | int }}%</output>
   </div>
   <div class="mix-ms" role="group" aria-label="{{ x.name }} mute and solo">
-    <button type="button" class="btn btn-s btn-icon rowbtn mute" data-mix="mute" aria-pressed="{{ 'true' if x.mute else 'false' }}"
+    <button type="button" class="btn btn-s btn-icon rowbtn mute" data-mix="mute" data-live-toggle="mute" aria-pressed="{{ 'true' if x.mute else 'false' }}"
             hx-post="{{ post }}" hx-vals='{"mute": "{{ 'off' if x.mute else 'on' }}"}' hx-swap="none"
             data-cmd="Mute {{ x.name }}" data-cmd-group="Mix" data-menu="Mute" aria-label="mute {{ x.name }}" title="Mute">M</button>
-    <button type="button" class="btn btn-s btn-icon rowbtn solo" data-mix="solo" aria-pressed="{{ 'true' if x.solo else 'false' }}"
+    <button type="button" class="btn btn-s btn-icon rowbtn solo" data-mix="solo" data-live-toggle="solo" aria-pressed="{{ 'true' if x.solo else 'false' }}"
             hx-post="{{ post }}" hx-vals='{"solo": "{{ 'off' if x.solo else 'on' }}"}' hx-swap="none"
             data-cmd="Solo {{ x.name }}" data-cmd-group="Mix" data-menu="Solo" aria-label="solo {{ x.name }}" title="Solo">S</button>
   </div>
   <label class="mix-ctl" title="Pan · double-click: centre"><span class="caps">pan</span>
-    <input type="range" class="knob knob-s" data-bipolar id="mix-{{ x.id }}-pan" name="pan" min="-1" max="1" step="0.05" value="{{ x.pan }}" data-default="0"
+    <input type="range" class="knob knob-s" data-bipolar id="mix-{{ x.id }}-pan" data-live="pan" name="pan" min="-1" max="1" step="0.05" value="{{ x.pan }}" data-default="0"
            hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(x.pan, -1, 1) }}"
            aria-label="{{ x.name }} pan">
     {%- set p = (x.pan * 100) | round | int %}
@@ -46,7 +46,7 @@
   {% for slot in mix.slots %}
   {% set v = x.sends[loop.index0] %}
   <label class="mix-ctl" title="{{ 'Send ' ~ slot ~ ': how much of ' ~ x.name ~ ' feeds return ' ~ slot ~ (' — the first one turned up makes the returns' if not mix.returns else '') }}"><span class="caps">{{ slot }}</span>
-    <input type="range" class="knob knob-s" id="mix-{{ x.id }}-send{{ loop.index0 }}" name="send.{{ loop.index0 }}" min="0" max="1" step="0.01" value="{{ v }}" data-default="0"
+    <input type="range" class="knob knob-s" id="mix-{{ x.id }}-send{{ loop.index0 }}"{% if mix.returns | length > loop.index0 %} data-live="send:{{ mix.returns[loop.index0].id }}"{% endif %} name="send.{{ loop.index0 }}" min="0" max="1" step="0.01" value="{{ v }}" data-default="0"
            hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(v, 0, 1) }}"
            aria-label="{{ x.name }} send {{ slot }}">
     <output class="mix-val" for="mix-{{ x.id }}-send{{ loop.index0 }}" data-pct>{{ (v * 100) | round | int }}%</output></label>

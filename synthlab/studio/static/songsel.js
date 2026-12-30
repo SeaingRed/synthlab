@@ -64,7 +64,7 @@
 
   // ---- the range --------------------------------------------------------------
   const $ = (id) => document.getElementById(id), grid = () => document.querySelector(".arranger-grid");
-  const rows = () => [...document.querySelectorAll(".arranger-grid tbody tr")].map((tr) => [...tr.querySelectorAll(".arr-cell")]);
+  const rows = () => [...document.querySelectorAll(".arranger-grid tbody .arr-track")].map((tr) => [...tr.querySelectorAll(".arr-cell")]);
   const keyOf = (td) => `${td.dataset.sectionId}:${td.dataset.trackId}`, cellOf = (k) => $(`cell-${k.replace(":", "-")}`);
   const where = (td, m = rows()) => { const r = m.findIndex((row) => row.includes(td)); return [r, r < 0 ? -1 : m[r].indexOf(td)]; };
   const cursor = () => document.querySelector(".arr-cell.cursor");

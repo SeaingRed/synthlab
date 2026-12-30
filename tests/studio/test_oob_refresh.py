@@ -1782,6 +1782,7 @@ CASES: list[Case] = [
         url="/song/track/t1/edit-sound",
     ),
     C("/song/dock/close", "song", setup=_song),
+    C("/song/dock/close", "song", {"drawer": "1"}, _song),
     C(
         "/song/track/{track_id}/sound",
         "song",

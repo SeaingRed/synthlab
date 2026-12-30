@@ -1,0 +1,86 @@
+{# synthlab/studio/templates/fragments/song_insp.html #}
+{# The inspector's bar (region `song-insp`; context `insp_context`): one bar
+   under the playlist for whatever is selected on it. Its tabs show one pane
+   at a time in the room below, all of the same track:
+     Pattern  the open block's grid (song_drawer.html)
+     Sound    the track's synth, or the drums' kit (song_dock.html, a frame)
+     FX       that same frame at its effects; an audio track's rack
+     Mix      its mixer strip and the returns (song_strip.html)
+   The tab is #view's `data-insp` and the pane it shows `data-pane`
+   (songinsp.js keeps both across redraws; dense.css lays them out). What
+   acts on the selection whatever the tab is here, once: ▶ (the block or
+   pattern alone, songedit.js), the track's sound (soundmenu.js), whether it
+   plays live and ❄ Freeze (songlive.js), ⛶ Focus, ✕. #}
+{% set i = song_insp %}
+<section id="song-insp" class="song-insp" aria-label="Inspector"
+         {% if i %}data-kind="{{ i.kind }}"{% if i.track %} data-track="{{ i.track.id }}"{% endif %}{% if i.section %} data-section="{{ i.section.id }}"{% endif %}{% if i.pattern %} data-pattern="{{ i.pattern.id }}" style="--pattern-color: {{ i.pattern.color }}"{% endif %}{% else %}hidden{% endif %}
+         {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
+  {% if i %}
+  <span class="insp-what">
+    <span class="drawer-swatch" aria-hidden="true"></span>
+    <strong class="insp-name">{{ i.track.name if i.track else i.pattern.name }}</strong>
+    {% if i.section %}<span class="insp-in">in {{ i.section.name }}</span>{% endif %}
+  </span>
+  <div class="insp-tabs" role="tablist" aria-label="Inspector">
+    {% for key, word, tip in [
+      ("pattern", "Pattern", "The block's notes or steps, its length and its automation"),
+      ("sound", "Kit" if i.kind == "drums" else "Sound", "Its kit, every voice of it" if i.kind == "drums" else "Its synth: every knob, heard as it turns while the song plays"),
+      ("fx", "FX", "Its effects, in order"),
+      ("mix", "Mix", "Its level, pan, sends, duck and EQ, and the returns")] %}
+    {% if (key == "pattern" and i.kind != "audio") or (key == "sound" and i.track and i.kind != "audio") or (key in ("fx", "mix") and i.track) %}
+    <button type="button" role="tab" class="insp-tab" data-insp-tab="{{ key }}" aria-selected="false" aria-controls="view"
+            data-cmd="Inspector: {{ word }}" data-cmd-group="Song" title="{{ tip }}">{{ word }}</button>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {#- the one ▶ of a block (songedit.js; Shift+Space): it alone, looping,
+      through its own sound and FX. The island keeps it pressed across
+      redraws, plays it again after every edit, and stops it when the
+      inspector closes or shows another block. -#}
+  {% if i.solo %}
+  <button type="button" class="btn btn-play btn-toggle menu-btn drawer-solo" data-cmd="Play this block alone" data-cmd-group="Song" data-keys="Shift+Space" aria-pressed="false"
+          data-cell-solo="{{ i.solo.url }}" data-cycle-bars="{{ i.solo.bars }}" data-solo-label="{{ i.solo.label }}"{% if i.solo.pattern %} data-solo-pattern="{{ i.solo.pattern }}"{% endif %}
+          title="Loop {{ i.solo.label }} alone, at its level in the mix: every edit is heard as it lands (Shift+Space){% if not i.track %} — the song has no {{ 'drums' if i.kind == 'drums' else 'synth' }} track yet, so it plays through {{ 'the Drum Lab’s kit' if i.kind == 'drums' else 'the sound on Synths' }}{% endif %}"><span class="when-off">▶ Block</span><span class="when-on">■ Stop</span></button>
+  {% endif %}
+  {#- a pool pattern: the track whose sound it is heard through -#}
+  {% if i.pattern and not i.section and i.through | length > 1 %}
+  <form class="drawer-through" hx-post="/song/drawer" hx-trigger="change" hx-sync="this:queue last" hx-swap="none">
+    <input type="hidden" name="pattern_id" value="{{ i.pattern.id }}">
+    <label class="song-field" title="The track whose sound this pattern is played through (it is in no section of that track yet)">through
+      <select class="field field-s" name="through">
+        {% for t in i.through %}<option value="{{ t.id }}" {% if i.track and t.id == i.track.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select></label>
+  </form>
+  {% endif %}
+  {% if i.track and i.kind == "synth" %}
+  <button type="button" id="drawer-sound" class="btn btn-s sound-pill" aria-haspopup="dialog"
+          data-track-sound="{{ i.track.id }}" data-track-name="{{ i.track.name }}" data-sound-name="{{ i.sound }}"
+          aria-label="sound: {{ i.sound or 'unnamed' }} — pick another for {{ i.track.name }}"
+          data-cmd="Pick this track's sound" data-cmd-group="Pattern" data-keys="Alt+S"
+          title="{{ i.track.name }}'s sound in every section: {{ i.sound or 'unnamed' }} · click to search them all (Alt+S), ↑ ↓ or the wheel steps through them, each heard as you go · Ctrl+Z puts back the one before"><span class="ds-name">{{ i.sound or "unnamed" }}</span> ▾</button>
+  {% endif %}
+  <output id="insp-live" class="insp-live" aria-live="off"></output>
+  <span class="insp-acts">
+    {% if i.track and i.kind == "synth" %}
+    <button type="button" class="btn btn-s btn-toggle menu-btn" data-freeze="{{ i.track.id }}" aria-pressed="false"
+            data-cmd="Freeze {{ i.track.name }}" data-cmd-group="Song"
+            title="Freeze: this track always plays its rendered audio, which costs the computer nothing — press again to play it live while its Sound or FX is open">❄<span class="insp-word"> Freeze</span></button>
+    {% endif %}
+    {% if i.pattern %}
+    {#- the pattern alone, the whole page its editor (songfocus.js) -#}
+    <button type="button" id="drawer-focus" class="btn btn-s btn-toggle menu-btn" aria-pressed="false" data-cmd="Focus on this pattern" data-cmd-group="Pattern"
+            title="Focus: this pattern alone fills the page and loops while you edit it (double-click a block) · press again for the playlist"><span class="when-off">⛶<span class="insp-word"> Focus</span></span><span class="when-on">⛶<span class="insp-word"> Playlist</span></span></button>
+    {% endif %}
+    {#- where the inspector stands, from 2200 px (dense.css): under the
+        playlist or beside it — layout.js's tabs, `data-tab` on #view -#}
+    <span class="seg drawer-place" role="group" aria-label="where the inspector stands">
+      <button type="button" class="btn btn-s btn-icon" data-tab-of="view" data-tab-pick="under" aria-selected="true"
+              data-cmd="Inspector: under the playlist" data-cmd-group="Pattern" title="Under the playlist, across the page">⬓</button>
+      <button type="button" class="btn btn-s btn-icon" data-tab-of="view" data-tab-pick="beside" aria-selected="false"
+              data-cmd="Inspector: beside the playlist" data-cmd-group="Pattern" title="Beside the playlist, the window's height">◨</button>
+    </span>
+    <button type="button" class="btn btn-icon btn-s btn-ghost drawer-close" data-cmd="Close the inspector" data-keys="Esc" hx-post="/song/dock/close" hx-vals='{"drawer": "1"}' hx-swap="none"
+            aria-label="Close the inspector" title="Close (Esc)">✕</button>
+  </span>
+  {% endif %}
+</section>

@@ -30,6 +30,7 @@ from ..routing import (
     studio_router,
 )
 from ..service import StudioService
+from ..service.contexts import SONG_PAGES
 from ..state import ROOTS, StudioState
 from ..views import RESET_VIEWS, VIEW_NAMES, VIEW_PARTS
 from .fx import fx_rack_fragment
@@ -217,7 +218,15 @@ def _view_response(request: Request, name: str, svc: StudioService) -> Response:
         oob = {**ctx, "oob": True}
         # the tab's name (htmx applies a swap's <title>, svg titles aside)
         title = f"<title>{escape(ctx['view_title'])}</title>"
-        resp = HTMLResponse(title + html + drawer.render(oob) + strip.render(oob))
+        # and the keyboard dock's key: the song's on Song and Mix. Its chord
+        # pads are in that key, so they ride a swap to or from those pages
+        dock = ["fragments/kbd_key.html"]
+        if name in SONG_PAGES or svc.view_of(request) in SONG_PAGES:
+            dock.append("fragments/chord_bar.html")
+        keys = "".join(svc.templates.get_template(t).render(oob) for t in dock)
+        resp = HTMLResponse(
+            title + html + drawer.render(oob) + strip.render(oob) + keys
+        )
         # one URL, two answers (the fragment, the whole page): a cache must
         # never hand the fragment to a cold load, nor the page to a swap
         resp.headers["Vary"] = "HX-Request"

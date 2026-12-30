@@ -1439,7 +1439,50 @@ def _events_end(song) -> int:
     )
 
 
-def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
+def _cycle_jobs(flat, n: int, clip_root, only: str | None = None) -> tuple:
+    """A flat cycle's synth and drum stems before any of them renders:
+    `(names, pieces, moving, keys)`, one entry a stem — its `(offset, job)`
+    chunks, the FX lanes that find their unit in its chain, its cache key.
+    `only`: that stem alone."""
+    from . import fxauto
+
+    clock = flat.clock
+    groups: dict[str, list[tuple[int, _StemJob]]] = {}
+    for b0, b1 in section_windows(flat):
+        win = flat.window(b0, b1).inputs(clip_root=clip_root, parts=("synth", "drums"))
+        off = clock.bar_sample(b0)
+        for job in _stem_jobs(win):
+            if only is None or job.name == only:
+                groups.setdefault(job.name, []).append((off, job))
+    groups_ = list(groups.values())
+    # each stem's FX lanes that find their unit in its chain ([] for most)
+    moving = [
+        [
+            [target, points]
+            for target, points in flat.fx_auto.get(name, ())
+            if fxauto.resolve(pieces[-1][1].fx_units, [[target, points]])
+        ]
+        for name, pieces in groups.items()
+    ]
+    keys = [
+        _stem_key(
+            f"cycle-{pieces[0][1].kind}",
+            {
+                "pieces": [[o, j.payload] for o, j in pieces],
+                "fx": pieces[-1][1].fx_units,
+                "n": n,
+                **_chain_clock(pieces[-1][1].fx_units, flat.arr),
+                **({"fx_auto": lanes} if lanes else {}),
+            },
+        )
+        for pieces, lanes in zip(groups_, moving, strict=True)
+    ]
+    return list(groups), groups_, moving, keys
+
+
+def _cycle_stems(
+    parts, n: int, cache: StemCache | None, clip_root, only: str | None = None
+) -> list:
     """A flat cycle's stems, each `(name, stem, out)`. `stem` is `(n..2n, 2)`:
     the cycle, then its tail (as long as it rings, at most one cycle).
     `out` is None, except for a stem under FX-parameter lanes
@@ -1466,40 +1509,13 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
     times their send levels, through the return's chain fully wet
     (`_return_stems`) — one more stem, named `return:<id>`. Neither is in
     a track's stem key (a pan or a send re-renders no note and no chain);
-    the return's own key holds its inputs' keys, levels, pans and lanes."""
+    the return's own key holds its inputs' keys, levels, pans and lanes.
+
+    `only`: one stem by name and nothing else (`section_stem`)."""
     from . import fxauto
 
     flat = parts.flatten()
-    clock = flat.clock
-    groups: dict[str, list[tuple[int, _StemJob]]] = {}
-    for b0, b1 in section_windows(parts):
-        win = flat.window(b0, b1).inputs(clip_root=clip_root, parts=("synth", "drums"))
-        off = clock.bar_sample(b0)
-        for job in _stem_jobs(win):
-            groups.setdefault(job.name, []).append((off, job))
-    groups_ = list(groups.values())
-    # each stem's FX lanes that find their unit in its chain ([] for most)
-    moving = [
-        [
-            [target, points]
-            for target, points in flat.fx_auto.get(name, ())
-            if fxauto.resolve(pieces[-1][1].fx_units, [[target, points]])
-        ]
-        for name, pieces in groups.items()
-    ]
-    keys = [
-        _stem_key(
-            f"cycle-{pieces[0][1].kind}",
-            {
-                "pieces": [[o, j.payload] for o, j in pieces],
-                "fx": pieces[-1][1].fx_units,
-                "n": n,
-                **_chain_clock(pieces[-1][1].fx_units, flat.arr),
-                **({"fx_auto": lanes} if lanes else {}),
-            },
-        )
-        for pieces, lanes in zip(groups_, moving, strict=True)
-    ]
+    names, groups_, moving, keys = _cycle_jobs(flat, n, clip_root, only)
     stems = [cache.get(key) if cache is not None else None for key in keys]
 
     def render(i: int) -> np.ndarray | _LaneStem:
@@ -1543,7 +1559,7 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
     ):
         stems[i] = stem
     out, feeds = [], []
-    for name, key, stem in zip(groups, keys, stems, strict=True):
+    for name, key, stem in zip(names, keys, stems, strict=True):
         points = flat.gains.get(name)
         ring = None
         if isinstance(stem, _LaneStem):
@@ -1565,7 +1581,7 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
         if own.get("sends"):
             feeds.append((name, key, stem, ring))
     takes_out = []
-    for name, key, stem, ring in _take_stems(flat, n, cache, clip_root):
+    for name, key, stem, ring in _take_stems(flat, n, cache, clip_root, only):
         own = flat.mix.get(name) or {}
         if own.get("pan"):
             stem = fx_pan(stem, own["pan"])
@@ -1575,7 +1591,7 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
             feeds.append((name, key, stem, ring))
     if feeds:
         out += _return_stems(flat, feeds, n, cache)
-    if flat.arr.clips:
+    if flat.arr.clips and only is None:
         takes = flat.inputs(clip_root=clip_root, parts=("clips",))
         out += [
             (name, raw, None)
@@ -1584,7 +1600,39 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
     return out + takes_out
 
 
-def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
+def _take_job(flat, take: tuple, n: int, clip_root) -> tuple:
+    """One of `flat.takes` before it renders: its cleaned chain, the FX lanes
+    that find their unit in it, the arrangement holding its takes alone, and
+    its cache key."""
+    from . import fxauto
+
+    name, clips, units = take
+    fx_units = clean_chain(list(units))
+    lanes = [
+        [target, points]
+        for target, points in flat.fx_auto.get(name, ())
+        if fxauto.resolve(fx_units, [[target, points]])
+    ]
+    arr = dc_replace(flat.arr, clips=list(clips))
+    key = _stem_key(
+        "cycle-takes",
+        {
+            "clips": list(clips),
+            "hashes": _lane_hashes(arr, clip_root) if clip_root else [],
+            "bpm": arr.bpm,
+            **_bar_clock(arr),
+            "fx": fx_units,
+            "n": n,
+            **_chain_clock(fx_units, arr),
+            **({"fx_auto": lanes} if lanes else {}),
+        },
+    )
+    return fx_units, lanes, arr, key
+
+
+def _take_stems(
+    flat, n: int, cache: StemCache | None, clip_root, only: str | None = None
+) -> list:
     """The stems of the audio tracks with a rack, a lane, a pan or a send in
     this section (`flat.takes`, `song_model._own_takes`), `(name, stem key,
     stem, out)`: before the pan, which the caller puts on. A track's takes are
@@ -1600,27 +1648,8 @@ def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
     span = 2 * n / SR
 
     def one(take: tuple) -> tuple:
-        name, clips, units = take
-        fx_units = clean_chain(list(units))
-        lanes = [
-            [target, points]
-            for target, points in flat.fx_auto.get(name, ())
-            if fxauto.resolve(fx_units, [[target, points]])
-        ]
-        arr = dc_replace(flat.arr, clips=list(clips))
-        key = _stem_key(
-            "cycle-takes",
-            {
-                "clips": list(clips),
-                "hashes": _lane_hashes(arr, clip_root) if clip_root else [],
-                "bpm": arr.bpm,
-                **_bar_clock(arr),
-                "fx": fx_units,
-                "n": n,
-                **_chain_clock(fx_units, arr),
-                **({"fx_auto": lanes} if lanes else {}),
-            },
-        )
+        name, _clips, _units = take
+        fx_units, lanes, arr, key = _take_job(flat, take, n, clip_root)
 
         def render() -> np.ndarray | _LaneStem:
             raw = build_clips_song(arr, clip_root, ("clips",)).render(normalize=0)
@@ -1653,7 +1682,47 @@ def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
             ring = _lane_gain(np.concatenate([stem[:n], ring]), points, n)[n:]
         return name, key, _lane_gain(stem, points, n), ring
 
-    return _each(one, list(flat.takes))
+    return _each(one, [t for t in flat.takes if only is None or t[0] == only])
+
+
+def section_stem_keys(parts, clip_root) -> dict[str, str]:
+    """{stem name: a key of everything its audio depends on} for a section's
+    own stems (`section_stem`), rendering nothing: the synth lanes', the
+    drums' and each audio track's of `parts.takes`. What a track's live
+    source is named by (`routes/song_live.py`): an edit to one track moves
+    that track's key and no other's."""
+    n = parts.clock.samples(parts.cycle_bars)
+    flat = parts.flatten()
+    names, _groups, _moving, keys = _cycle_jobs(flat, n, clip_root)
+    found = dict(zip(names, keys, strict=True))
+    for take in flat.takes:
+        found[take[0]] = _take_job(flat, take, n, clip_root)[3]
+    return {
+        name: _stem_key("live", {"key": key, "lane": flat.gains.get(name)})
+        for name, key in found.items()
+    }
+
+
+def section_stem(
+    parts, name: str, *, stem_cache: StemCache | None = None, clip_root=None, out=False
+) -> np.ndarray:
+    """One stem of a section's cycle and what rings on past it, `(n..2n, 2)`:
+    a track as the mix has it before its pan and sends, from the same cache
+    as the section's own render (`_cycle_stems`). `out`: under FX lanes, the
+    ring into another section rather than into its own next pass. Silence
+    for a name the section has no stem of."""
+    n = parts.clock.samples(parts.cycle_bars)
+    try:
+        for got, stem, ring in _cycle_stems(parts, n, stem_cache, clip_root, name):
+            if got == name:
+                return (
+                    np.concatenate([stem[:n], ring])
+                    if out and ring is not None
+                    else stem
+                )
+    except (ValueError, TypeError) as err:
+        raise RenderError(f"Curve couldn't be applied — {err}") from err
+    return np.zeros((n, 2))
 
 
 def _return_stems(flat, feeds: list, n: int, cache: StemCache | None) -> list:

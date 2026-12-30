@@ -59,7 +59,9 @@
 // 223 -> 233: both hands live: a master chain a hand, a lane's node kept by its hand.
 // 212 -> 223: a note's lanes (`route`: the hand it is, hands.js, and its
 // typing row), and the other hand's lanes past this one's master chain.
-// Budget: <= 235 code lines. (233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
+// 235 -> 242: a voice node, a chain's end and its clock handed out: the song's
+// live mixer (songlive.js) plays its tracks through the keys' own parts.
+// Budget: <= 242 code lines. (233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
 // 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
@@ -266,13 +268,7 @@
       const k = count[lp.h]++, at = old.findIndex((x) => x.h === lp.h && x.k === k);
       let l = at < 0 ? null : old.splice(at, 1)[0];
       if (!l) {
-        // the Module rides processorOptions: Chrome drops one posted over the port
-        // (messageerror); a browser that can't clone it at all gets a JS node
-        const make = (o) => new AudioWorkletNode(ctx, "synthlab-voice", { outputChannelCount: [2], processorOptions: o });
-        let node;
-        try { node = make(wasm ? { wasm } : {}); } catch { node = make({}); }
-        watch(node);
-        node.port.postMessage({ ...tables, data: tables.data.slice() });
+        const node = voice();
         const gain = ctx.createGain();
         node.connect(gain);
         l = { node, gain, chain: null, h: lp.h, k };
@@ -299,6 +295,21 @@
     if (p.hand != null) masterOf(1 - edited, p.hand_master);
     S.pedalResSync?.(p); // the pedal's strings: rewired past a rebuilt chain (pedalres.js)
   }
+
+  // A voice node with the engine's tables (a lane's; songlive.js's track)
+  function voice() {
+    // the Module rides processorOptions: Chrome drops one posted over the port
+    // (messageerror); a browser that can't clone it at all gets a JS node
+    const make = (o) => new AudioWorkletNode(ctx, "synthlab-voice", { outputChannelCount: [2], processorOptions: o });
+    let node;
+    try { node = make(wasm ? { wasm } : {}); } catch { node = make({}); }
+    watch(node);
+    node.port.postMessage({ ...tables, data: tables.data.slice() });
+    return node;
+  }
+  // for songlive.js: a chain taken down, and its clocked units' time
+  function unchain(c, inp) { if (!c) return; try { inp.disconnect(); } catch {} c.stages.forEach((s) => { try { s.out.disconnect(); } catch {} dropStage(s); }); }
+  const clocked = (c, t0) => { for (const s of c?.stages || []) s.fx?.port.postMessage({ type: "clock", t0 }); };
 
   const sum = (h) => (sums[h] ??= { inp: ctx.createGain(), chain: null });
   function masterOf(h, units) {
@@ -365,5 +376,5 @@
     return { port: { postMessage: post } };
   })().catch((e) => { starting = null; throw e; }));
 
-  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, tap: () => sums[edited]?.inp } }); // tap: pedalres.js
+  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, voice, feed: sampler, unchain, clocked, dropNode: drop, tap: () => sums[edited]?.inp } }); // tap: pedalres.js
 })();

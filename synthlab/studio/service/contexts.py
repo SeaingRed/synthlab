@@ -628,31 +628,48 @@ class Contexts:
             "max_sources": limits.MAX_SOURCES,
         }
 
-    def chords_context(self) -> dict:
+    def keys_key(self, view: str = "") -> dict:
+        """The key the keyboard dock works in and where a change of it
+        goes: the song's on Song and Mix (the page has one key), the
+        loop's everywhere else."""
+        s, song = self.state, view in SONG_PAGES
+        src = s.song if song else vars(s.arrangement)
+        return {
+            "root": src["root"],
+            "scale_name": src["scale_name"],
+            "tuning": src.get("tuning") or "12-TET",
+            "post": "/song/meta" if song else "/fragment/arrangement",
+            "of": "song" if song else "loop",
+        }
+
+    def chords_context(self, view: str = "") -> dict:
         """The "chords" section of `page_context`: everything the chord bar
         (`fragments/chord_bar.html`, the `chord-bar` region) draws for the
         key — and nothing else, so a key change re-sends it cheaply."""
         arr = self.state.arrangement
         # chord pads sit at octave 3 (audible, on the keyboard) whatever
         # the grid's (bass) root octave is
-        key3 = arr.root.rstrip("-0123456789") + "3"
+        key = self.keys_key(view)
+        root, scale = key["root"], key["scale_name"]
+        key3 = root.rstrip("-0123456789") + "3"
         return {
-            "arrangement": arr,  # the key label and the harmonics' root
+            "arrangement": arr,
+            "keys_key": key,  # the key label and the harmonics' root
             "voicings": list(chords.VOICINGS),
             "chord_sets": {
-                v: chords.scale_chords(key3, arr.scale_name, v) for v in chords.VOICINGS
+                v: chords.scale_chords(key3, scale, v) for v in chords.VOICINGS
             },
             # note pads: the key's tones over octaves 3-4, the melodic range
             # a thumb reaches for most
-            "note_pads": chords.scale_notes(key3, arr.scale_name),
-            "harmonic_pads": chords.harmonic_notes(arr.root),
+            "note_pads": chords.scale_notes(key3, scale),
+            "harmonic_pads": chords.harmonic_notes(root),
             # (the ~500-button chord poster is /fragment/chordlib's, fetched
             # on first open — no page template renders it)
             # the loop's chord track, step by step, for "chords in key"
             # following the chord under the playhead (chords.js; Perform's
             # chord lane sets it): [lo, hi, degree, name, roman, notes at
             # octave 3, root position] over the note grid's steps
-            "loop_track": self.loop_track(key3),
+            "loop_track": self.loop_track(key3) if key["of"] == "loop" else None,
             # the loop's bar in beats (meter.py): audio.js's `S.barBeats`,
             # which `S.nextBar` and the keys arp count bars by
             "bar_beats": meter.bar_beats(arr.meter),

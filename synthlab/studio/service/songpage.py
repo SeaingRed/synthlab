@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+from urllib.parse import quote
 
 from ... import core
 from ...sequencer import midi, name_of
@@ -22,6 +23,7 @@ from .. import (
     locks,
     longaudio,
     looplib,
+    mixer,
     rollview,
     schema,
     song_bridge,
@@ -120,6 +122,40 @@ def _lane_row(lane: dict) -> dict:
         # plain numbers: the Song templates mark nothing safe
         "shape": " ".join(f"{t * 100:.1f},{40 - v * 40:.1f}" for t, v in pts),
     }
+
+
+def auto_rows(song: dict) -> dict[str, list[dict]]:
+    """The playlist's automation rows: {track id: [row]}, one row a target
+    the track automates anywhere — {target, label, missing, cells: {section
+    id: `_cell_lane_row`}}, in the order the lanes were made."""
+    out: dict[str, list[dict]] = {}
+    for t in song["tracks"]:
+        rows: dict[str, dict] = {}
+        for sec in song["sections"]:
+            for lane in sm.cell_lanes(sec, t["id"]):
+                cell = _cell_lane_row(lane, t)
+                row = rows.setdefault(
+                    lane["target"],
+                    {
+                        "target": lane["target"],
+                        "label": cell["label"],
+                        "missing": cell["missing"],
+                        "cells": {},
+                    },
+                )
+                row["cells"][sec["id"]] = {
+                    **cell,
+                    "beats": sm.section_clock(song, sec).bar_beats,
+                }
+        out[t["id"]] = list(rows.values())
+    return out
+
+
+def lane_choices(track: dict) -> tuple[list, list]:
+    """What a track can automate: ([(target, name)], [(FX unit, [(target,
+    parameter)])]) — the playlist's "automate…" menu."""
+    plain = [(t, lane_label(t)) for t in sm.lane_targets(track) if not parse_fx(t)]
+    return plain, list(sm.fx_lane_menu(track))
 
 
 def _thumb(p: dict) -> dict:
@@ -514,6 +550,11 @@ class SongPage:
                 else None
             ),
             "song_drawer": self._song_drawer(),
+            # the inspector's bar and its Mix tab; the automation rows
+            "song_insp": self.insp_context(),
+            "song_strip": self.strip_context(),
+            "song_dock_on": s.song_edit_track,
+            "song_auto": auto_rows(song),
             "song_thumbs": {pid: _thumb(p) for pid, p in song["patterns"].items()},
             "song_takes": len(s.take_history),
             "song_undo": s.song_undo_state(),
@@ -564,6 +605,83 @@ class SongPage:
         except OSError, ValueError:
             raw = {}
         return schema.conform(raw, schema.nodes().CALIBRATION)
+
+    def _inspected(self) -> tuple[dict | None, dict | None, dict | None]:
+        """(section, track, pattern) the inspector is on: the open block's;
+        a pool pattern's with the lane it is heard through; with no block
+        open, the track whose sound is being edited."""
+        s, song = self.state, self.state.song
+        want = s.song_drawer or {}
+        si = sm.section_index(song, want.get("section_id"))
+        ti = sm.track_index(song, want.get("track_id"))
+        if si is not None and ti is not None:
+            sec, track = song["sections"][si], song["tracks"][ti]
+            return sec, track, song["patterns"].get(sec["cells"].get(track["id"]))
+        pid = want.get("pattern_id")
+        p = song["patterns"].get(pid) if isinstance(pid, str) else None
+        tid = self._through(p) if p else s.song_edit_track
+        ti = sm.track_index(song, tid) if tid is not None else None
+        return None, song["tracks"][ti] if ti is not None else None, p
+
+    def inspected_track(self) -> str | None:
+        """The id of the track the inspector is on."""
+        track = self._inspected()[1]
+        return track["id"] if track else None
+
+    def insp_context(self) -> dict | None:
+        """The inspector's bar (`song_insp.html`): what is selected, its
+        sound, and what its one ▶ loops (`solo`). None: nothing is open.
+        Light on purpose: the drawer's own context draws the grid."""
+        song = self.state.song
+        sec, track, p = self._inspected()
+        if track is None and p is None:
+            return None
+        solo = None
+        if p and sec:
+            solo = {
+                "url": f"/song/cell/{quote(sec['id'])}/{quote(track['id'])}.wav",
+                "bars": sm.cycle_bars(song, sec),
+                "label": f"{track['name']} in {sec['name']}",
+                "pattern": None,
+            }
+        elif p:
+            by = f"?track={quote(track['id'])}" if track else ""
+            solo = {
+                "url": f"/song/pattern/{quote(p['id'])}/play.wav{by}",
+                "bars": p["bars"],
+                "label": p["name"] + (f" through {track['name']}" if track else ""),
+                "pattern": p["id"],
+            }
+        kind = (
+            track["kind"] if track else ("drums" if p["kind"] == "drums" else "synth")
+        )
+        return {
+            "section": sec,
+            "track": track,
+            "pattern": p,
+            "kind": kind,
+            "solo": solo,
+            "sound": track["patch"].get("name", "")
+            if kind == "synth" and track
+            else "",
+            "through": [
+                t for t in song["tracks"] if p and not sec and t["kind"] == kind
+            ],
+        }
+
+    def strip_context(self) -> dict | None:
+        """The Mix tab: the inspected track's strip and the returns, as the
+        Mix view draws them (`mixer.context`)."""
+        _, track, _ = self._inspected()
+        if track is None:
+            return None
+        mix = mixer.context(self.state.song)
+        strip = next((x for x in mix["strips"] if x["id"] == track["id"]), None)
+        return {
+            "x": strip,
+            "mix": mix,
+            "mix_roles": [(r, sm.ROLE_LABELS[r]) for r in sm.TRACK_ROLES],
+        }
 
     def _song_drawer(self) -> dict | None:
         s = self.state

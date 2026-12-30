@@ -23,14 +23,11 @@ Synths is editing; `routing._under_state_lock` calls
 mutation passes through.
 
 **The sound dock** (`fragments/song_dock.html`, the region
-`song-dock`, `static/songdock.js`): a row's ✎ posts
-`/song/track/{id}/edit-sound` with `dock=1` and stays on the Song page —
-a bar across the bottom of the view holds **Synths itself, in a frame**
-(`/view/editor`), editing that track; the track's name still goes to
-the Synths page. The bar names no grid area: it spans every column of a
-row after the view's own (`grid-auto-rows`), half the view until its
-handle is dragged (`--sdock-h`, layout.js), and what is above gives way
-(dense.css D18). **A lane's sound menu** (the `<select>` in a synth
+`song-dock`, `static/songdock.js`): the inspector's Sound and FX tabs
+("The inspector" below). `/song/track/{id}/edit-sound` with `dock=1`
+stays on the Song page and frames **Synths itself** (`/view/editor`; the
+Drum Lab for the drums track's kit), editing that track, and moves the
+open block to it. **A lane's sound menu** (the `<select>` in a synth
 track's head, `POST /song/track/{id}/sound`, `sound=<source>:<name>` as
 `sounds.find` knows it; the list is `sounds.menu`: yours,
 factory, recipes, the core library's categories, the library's families
@@ -45,14 +42,14 @@ mix stay. The dock follows a sound picked for the track it holds. The
 editor drawer's head picks the same track sound, searchable and
 browsing ("The drawer's sound: change it while it plays"). So:
 - **the edit belongs to Synths and the Song page**: a request from any
-  *other* view ends it (`routing._track_edit_before`), the dock's ✕ does
+  *other* view ends it (`routing._track_edit_before`), the inspector's ✕ does
   (`POST /song/dock/close`), and a Song page loaded while an edit runs
   shows the dock. After a request from the Song page the working sound
   follows the track (`state.follow_track_edit`: the song's undo, a new
   song), or the next mirror would put the undone edit back;
 - **a framed page drops its shell**: `Sec-Fetch-Dest: iframe` ->
   `<html data-embed>` (`service/page.py`), which hides the rail, the top
-  dock and the banner's "back to Song". Framing is same-origin only
+  dock, the banner, the looper and the layers. Framing is same-origin only
   (`security.CSP` `frame-ancestors 'self'`, `X-Frame-Options:
   SAMEORIGIN`);
 - **the playing song follows mid-pass**: songdock.js hears every request
@@ -1328,37 +1325,58 @@ place in its buffer and the two cross over 40 ms (songedit.js
 
 ### One pattern alone: focus
 
-**⛶ Focus** in the editor's head, or a double-click on a block or a pool
+**⛶ Focus** in the inspector's bar, or a double-click on a block or a pool
 pattern (`songfocus.js`, `tests/browser/test_song_focus.py`): the editor
 takes the whole page under the transport — the shelf and the playlist
 step aside, a beat's rows grow to 46 px and a melody's to 34
 (pagefill.js) — and the pattern loops alone when nothing plays. While the
-song plays it goes on, and the pattern is edited in the mix. The track's
-sound dock still opens under it. ⛶ again gives the playlist back; Esc
+song plays it goes on, and the pattern is edited in the mix. The
+inspector's other tabs fill the page the same way. ⛶ again gives the playlist back; Esc
 closes the editor and focus with it. The state is `data-focus` on #view,
 held by the island across a refresh of the view; no route, nothing saved.
 
 ### An edit while it plays
 
-song.js, on every `song-changed` while the song plays
-(`tests/studio/test_song_live.py`):
+**The first touch turns the song live** (`songlive.js`, `studio/songlive.py`,
+`routes/song_live.py`). At rest the page plays each section's finished mix,
+the export's own render. Live, it plays the same pass as one source a
+track through its own mixer in the browser: fader, pan, mute, solo, sends
+and returns, the master chain.
 
-1. `playingNow` fetches the pass that is sounding, alone:
-   `/song/section/{id}.wav?live=<gain>` (`&loop=1` for a later pass) —
-   `StudioService.live_result`, the section's own render at the level it
-   already plays at (lower only where that would clip), so no other
-   section renders. It drops the prefetches first: the browser has six
-   connections, and thirty coming passes held them all.
-2. `swapNow` crosses into it over 40 ms at the same position.
-3. Half a second after the last edit of a gesture the whole plan is asked
-   for: the other sections, and the song's new gain.
+- `GET /song/live/{section}.json?p=` is a pass's manifest: every track's
+  source, strip, sends and duck, the returns, the master, the level the song
+  is heard at (`heard_gain`). `/song/live/{section}/{track}.wav?k=` is a
+  track's stem as 32-bit float (409 when the song has moved on).
+- **An edit costs one stem.** `edited()` asks for the manifest again and
+  fetches only the sources whose key moved, crossing each over 40 ms.
+- A fader sits before a synth's own chain, so it is in the stem: the
+  manifest says at what level (`ref`), the page plays `gain / ref`, and it
+  is exact again once the stem of the new level lands.
+- **The track whose Sound or FX tab is open plays on the live voice**
+  (`/song/live/{section}/{track}/voice.json`: its notes on the engine's own
+  schedule, `arrange.note_schedule`), so a knob is heard as it turns. A
+  sound the voice cannot play says why and keeps its stem.
+- **❄ Freeze** keeps a track on its rendered stem.
+- **◉ Live** in the transport keeps the song live from the press of ▶; off,
+  it goes live by itself at the first touch and back at ■. A ▶ whose mix is
+  not here within 0.7 s (a song never rendered) starts live too.
+- **A head plan is one section going round** until the rest has rendered
+  (`HEAD_PASSES`). Live needs no render, so `whole()` swaps in the song's
+  own plan (`/song/plan.json?shape=1`, which renders nothing) before the
+  crossing: without it the song kept repeating that section and asked for
+  passes the section does not have.
 
-A pass under long audio, a range loop's wrap and a section whose length
-changed wait for step 3. Measured (i9 desktop, headless Chromium, a
-15-track 5 min song): a pan heard in 0.8-1.3 s in the full mix, a note in
-about 0.7 s with the pattern alone. **It is a fast re-render, not a live
-engine**: a fader is not heard while it is dragged, and a sound waits for
-its section's master chain.
+**Where live is not the export**: a unit with no live form (compress,
+granular, shimmer, vinyl, beat repeat, tape stop) on the master or a return
+is passed dry, and the manifest names it (`offline`); a muted drum track
+still ducks what is sidechained to it; a sound lane is read 50 times a
+second; a moved fader is approximate through a nonlinear chain until its
+stem lands. The export and the finished mix are never made this way.
+
+With the live mixer unavailable the older path stands: `playingNow` fetches
+the sounding pass alone (`/song/section/{id}.wav?live=<gain>`,
+`StudioService.live_result`), `swapNow` crosses into it where it stands, and
+half a second after the gesture the whole plan is asked for.
 
 A post from a page script names `#post-from` as its source: sent from
 <body> it carried every field of a big beat's editor and was refused
@@ -1366,12 +1384,11 @@ A post from a page script names `#post-from` as its source: sent from
 
 ### The drawer's sound: change it while it plays
 
-The drawer's head names **the
+The inspector's bar names **the
 sound the pattern plays with** — its track's (`song_drawer.sound_track`:
 a cell's synth track, or a pool pattern's "through" lane; none for a
-beat, an audio row or a stand-in) — as a picker, `#drawer-sound`, with
-✎ beside it (the track's sound dock, `edit-sound` with `dock=1`, as a
-track head's ✎). The track heads are scrolled away while the editor is
+beat, an audio row or a stand-in) — as a picker, `#drawer-sound`. The
+track heads are scrolled away while the editor is
 open; this is the same swap from where the hands are.
 - **The menu is THE sound menu**: `#sound-pick` over `#lane-sounds`
   (`fragments/sound_pick.html`, soundmenu.js — Perform's lane heads'),
@@ -1624,19 +1641,50 @@ this part again", "Make it busier", "Make it sparser", "Add a fill",
 the chord track, `gen` and (where the sheet is drawn) the working
 loop's size.
 
-**Song view** (`views/song.html`, layout A): transport (`song_topbar`),
-the left column (`.song-side`: the loop shelf, `song_shelf`, and the
-pool, `song_pool`, a tab each), the playlist (`song_arranger`), drawer
-(`song_drawer`). Grid areas `head / top / pool / arr / drawer` at both
-breakpoints (`test_song_names_every_grid_area_at_both_breakpoints`); at
-<= 900px the pool is a declarative-popover bottom sheet. The section /
-track / take menus are popovers too (the table's scroll box would clip a
-`<details>` panel). The htmx swap to `/view/song` cues no loop preview
-(every other view's swap does): the page plays the plan, so that render
-was pure cost. Its regions build `song_context` only when a context
-names the `"song"` section (`service.SONG_NEEDS`).
+**Song view** (`views/song.html`): the transport (`song_topbar`), the
+browser (`.song-side`), the timeline (`song_arranger`), and under it the
+inspector's bar (`song_insp`) and its pane — the pattern editor
+(`song_drawer`), the framed sound (`song_dock`) or the mix strip
+(`song_strip`). What shows is an attribute on `#view`, kept by
+songinsp.js across a refresh: `data-insp` (the tab), `data-pane` (what it
+shows), `data-show` (the timeline's optional rows), `data-side` (the
+browser). None is on the server; the last two are `localStorage`. The htmx
+swap to `/view/song` cues no loop preview. Its regions build
+`song_context` only when a context names the `"song"` section
+(`service.SONG_NEEDS`).
 
-**Tiled to the window in the dense tier** (`dense.css` D18, from
+### The inspector
+
+One bar and one pane for whatever is selected (`fragments/song_insp.html`,
+`static/songinsp.js`, `service/songpage.py` `inspected_track`):
+**Pattern** (the block's editor; none for an audio track, whose FX tab is
+its rack in the drawer) · **Sound** (Kit for the drums) · **FX** · **Mix**
+(the Mix page's own strip for this track and the returns,
+`song_strip.html`). ▶ Block plays the block alone (Shift+Space); a track's
+name opens the inspector on it, keeping the tab; Esc or ✕ closes it. In a
+frame, `data-part` (`sound` / `fx`) on `<html data-embed>` says which half
+of the page to draw: style.css 50 hides the rest, the working loop's own
+beat on the Kit tab included (another grid at another tempo).
+
+### The browser
+
+`.song-side`, one column folded with **B**: **Sounds** (songbrowse.js:
+every sound, over the page's one list; a click puts it on the selected
+synth track and ↑ ↓ step through them, one visit = one undo step; ▷ plays
+its phrase and changes nothing; a row drags onto a synth lane), **Beats**
+and **Loops** (the loop shelf), **Patterns** (the pool).
+
+### What the timeline shows
+
+Energy, Chords, Automation (**A**) and Routing (the master's leads) are
+switches in the tool bar; only Chords is on at first. **Automation rows**
+sit under their track (`songpage.auto_rows`, a track's ∿ shows its own
+alone); "automate…" lists what a track may move
+(`GET /song/track/{id}/lanes`) and adds the lane in the selected section.
+B, A and K (the keyboard) act while the timeline holds the keyboard, or
+nothing does and the piano is folded away: open, letters are its notes.
+
+**Tiled to the window in the dense tier** (`dense.css` D50, from
 901 px). The view is exactly as tall as the window
 under the top dock and nothing on it scrolls the page:
 
@@ -1650,21 +1698,13 @@ under the top dock and nothing on it scrolls the page:
   thumbnails and sixteen are sixteen short ones, with no script. The
   table is `max(100%, its bars)` wide and its last column takes the rest:
   the time axis runs on to the pane's edge;
-- **the editor is docked** (`#song-drawer`): under the playlist. It is a
-  pane of the grid, so opening a cell scrolls nothing (songcell.js's
-  `scrollIntoView` finds it in view). While no cell is open there is no pane: the lanes take
-  its height, and from 2200 px its width;
-- **the open editor fills its pane, never the page** (a 1-bar riff
-  would otherwise take ~70 % of the height). Its row is `fit-content(55 %)`
-  under the playlist's `minmax(min(396px, 45 %), 1fr)` — at most 55 %, so
-  the playlist keeps 45 % at least; a dragged `--drawer-h` is held to
-  55 % too. From 2200 px it stands **under** the playlist as at 1920 (beside
-  it, its rows would end a third of the way down); the drawer's
-  ⬓ / ◨ (`.drawer-place`, layout.js's tabs: `data-tab="beside"` on
-  `#view`, per browser) puts it beside again. Its tools wrap into as few
-  rows as the width allows (`.song-drawer` is a wrapping flex there; the
-  piano roll's bar and the arp share a row: the form is `display:
-  contents`). **A step is at most 48 px** (`--step-max` on the drawer's
+- **the inspector is docked** under the timeline, a pane of the grid.
+  Closed there is no pane: the lanes take its height. Its row is
+  `fit-content(48%)`, a framed page's `min(52%, 100% - 300px)`, so the
+  timeline keeps 300 px at least; a dragged `--drawer-h` is held to 70 %.
+  From 2200 px ⬓ / ◨ (`data-tab="beside"` on `#view`, per browser) stands
+  it beside the timeline. The pattern's tools wrap into as few rows as the
+  width allows. **A step is at most 48 px** (`--step-max` on the drawer's
   grid: the pane's share — `100cqi` of `.drawer-grid-wrap` less the row
   head, over `--steps` — held to 48 px; a fixed length, since a row is
   max-content wide and a 48 px cap against `1fr` drew an 8-bar pattern
@@ -1672,7 +1712,7 @@ under the top dock and nothing on it scrolls the page:
   `minmax(--step-min, var(--step-max, 1fr))` everywhere, so nothing else
   moves), and **the roll's rows share the
   pane**: pagefill.js sets `--roll-row` (14-26 px) from what the pane may
-  take — 55 % of the view, or less where the playlist's minimum binds; the
+  take — 48 % of the view, or less where the playlist's minimum binds; the
   pane itself when beside or dragged — less its tools and lanes. Right of
   a short pattern's last step the pattern is drawn again as **ghost
   repeats** (`.roll-ghost`, one canvas in the grid: its notes at fading
@@ -1689,18 +1729,12 @@ under the top dock and nothing on it scrolls the page:
   output's, not a track's**: motion.js moves it with the light — the level
   it already measures, through the meters' paused animation
   (`.master-meter`).
-  No script, no new analysis. **There is no live level per track to
-  meter**: the player schedules whole mixed passes (`/song/plan.json`),
-  so a per-track meter would need a render per track; the strip shows
-  each track's set level instead and says so in its tooltip;
-- **track heads**: mute / solo / arm, the level as a `.knob` (still the
-  `input[type=range][name=gain]` that posts `/song/track/<id>/mix`; its
-  value beside it), "fx N" — the track's FX count, and the way to them
-  (a button: a synth's or the kit's chain is the sound's, so it opens the
-  sound dock; an audio track's opens its rack in the drawer) — and a
-  short lead (`.track-path`) towards
-  the master. Beside a lane's sound menu a long name gives way first
-  (down to a few letters) so the menu keeps nine.
+  It is off until Routing shows it. Per-track levels are the heads' own
+  meters: songlive.js moves them while the song is live;
+- **track heads are two rows**: the name, mute / solo / arm and ⋯; under
+  them the fader over its meter, pan, the sound (its menu), "fx N" (the
+  inspector's FX) and ∿ (its automation rows). The add-track form is the
+  head of the "+ lane" row, which stays at the pane's foot and left edge.
 
 **Context menus** (a right click, which is also a pen's barrel button):
 grid.js opens the popover a pressed element names in `data-ctx`,

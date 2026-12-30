@@ -153,11 +153,14 @@
   {# the live vocal chain: the mic through a live rack (livefx.js's stages), the monitor, ⏺ in time #}
   <script src="{{ asset('/static/vocal.js') }}" defer></script>
   <script src="{{ asset('/static/song.js') }}" defer></script>
+  <script src="{{ asset('/static/songlive.js') }}" defer></script>
   <script src="{{ asset('/static/songrec.js') }}" defer></script>
   <script src="{{ asset('/static/songtake.js') }}" defer></script>
   <script src="{{ asset('/static/songcell.js') }}" defer></script>
   <script src="{{ asset('/static/lanepoints.js') }}" defer></script>
   <script src="{{ asset('/static/songedit.js') }}" defer></script>
+  {# the inspector's tabs, the timeline's optional rows, the browser's fold #}
+  <script src="{{ asset('/static/songinsp.js') }}" defer></script>
   <script src="{{ asset('/static/songfocus.js') }}" defer></script>
   <script src="{{ asset('/static/songdrag.js') }}" defer></script>
   <script src="{{ asset('/static/songline.js') }}" defer></script>
@@ -170,6 +173,8 @@
   <script src="{{ asset('/static/songsel.js') }}" defer></script>
   <script src="{{ asset('/static/jam.js') }}" defer></script>
   <script src="{{ asset('/static/songshelf.js') }}" defer></script>
+  {# the browser's Sounds tab: every sound, heard on the selected track #}
+  <script src="{{ asset('/static/songbrowse.js') }}" defer></script>
   {# the Mix view: the strips' meters, the keyboard inside a strip #}
   <script src="{{ asset('/static/mixer.js') }}" defer></script>
   {# the filled pages' live parts: the Song editor's rows and ghost repeats,

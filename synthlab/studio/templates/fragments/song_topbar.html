@@ -1,7 +1,8 @@
 {# synthlab/studio/templates/fragments/song_topbar.html #}
 {# The Song page's transport: play the song, loop the selected
-   section, stop, record; then the song's tempo, key, length and the live
-   position. song.js (Task 7) wires the transport buttons through their
+   section, stop, record; then the live position and the song's name, tempo
+   and key. ONE line at every width: the name gives way first, then the
+   words of its groups (style.css, "the Song page's top bar"). song.js (Task 7) wires the transport buttons through their
    data-song-action and writes #song-position; songrec.js owns the record
    group (● arms the armed track or the selected cell's, quantize,
    overdub/replace) and writes #song-rec-status. The export group is plain
@@ -88,26 +89,20 @@
     </div>
     <output id="song-rec-status" class="song-rec-status" aria-live="off"></output>
   </div>
-  <dl class="song-facts">
-    <div><dt class="caps">length</dt><dd class="song-length">{{ song_bars }} bar{{ "" if song_bars == 1 else "s" }} · {{ (song_seconds // 60) | int }}:{{ "%02d" | format((song_seconds % 60) | int) }}</dd></div>
-  </dl>
   <output id="song-position" class="song-position" aria-live="off">
     {%- if first %}bar 1 / {{ song_bars }} · {{ first.name }}{% else %}no sections yet{% endif -%}
   </output>
-  {#- song creation: the song's own name, tempo and key at last (POST
-      /song/meta), Start… (the starter sheet, a popover once the song has
-      sections), the song rolled again, and the checklist's badge -#}
-  <form class="song-meta" role="group" aria-label="The song" hx-post="/song/meta" hx-trigger="change, submit" hx-sync="this:queue last" hx-swap="none">
-    <label class="song-field" title="The song's name: the export is named for it"><span class="visually-hidden">title</span>
+  {#- the song itself, once: its name, tempo and key (POST /song/meta
+      changes only what is posted). What is set once a song is behind
+      "Song ▾": its bar and tuning, whether a key change carries the notes,
+      its length, another song. -#}
+  <form class="song-meta" role="group" aria-label="The song" hx-post="/song/meta" hx-trigger="change, submit" hx-include="#song-move" hx-sync="this:queue last" hx-swap="none">
+    <label class="song-field song-name" title="The song's name: the export is named for it"><span class="visually-hidden">title</span>
       <input class="field field-s song-title" name="title" value="{{ song.get("title", "") }}" maxlength="{{ limits.MAX_TITLE_CHARS }}"
              placeholder="Untitled" autocomplete="off" aria-label="song title"></label>
     <label class="song-field" title="The song's tempo: every pattern is retimed">bpm
       <input class="field field-s num-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}"
              step="1" value="{{ song.bpm | round(2) | replace('.0', '') }}" aria-label="song tempo"></label>
-    <label class="song-field" title="The song's bar (meter.py): every section without one of its own plays in it, its patterns fitted bar by bar. A section's own is in its ⋯ menu">bar
-      <select class="field field-s" name="meter" aria-label="song meter">
-        {%- for m in meter.METERS %}<option value="{{ m }}"{% if (song.get('meter') or '4/4') == m %} selected{% endif %}>{{ meter.parse(m).label }}</option>{% endfor %}
-      </select></label>
     <label class="song-field" title="The song's key. The chord track is in degrees and follows; notes already written stay unless “move notes” is ticked">key
       <select class="field field-s" name="root" aria-label="song key">
         {% for r, name in song_keys %}<option value="{{ r }}" {% if r == song.root %}selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -116,30 +111,49 @@
       <select class="field field-s" name="scale_name" aria-label="song scale">
         {% for sc in song_scales %}<option value="{{ sc }}" {% if sc == song.scale_name %}selected{% endif %}>{{ sc | replace("_", " ") }}</option>{% endfor %}
       </select></label>
-    <label class="song-field" title="The song's tuning: how far apart its notes sit. Every synth track plays in it"><span class="visually-hidden">tuning</span>
-      <select class="field field-s" name="tuning" aria-label="song tuning">
-        {% for tn in song_tunings %}<option value="{{ tn }}" {% if tn == (song.get("tuning") or "12-TET") %}selected{% endif %}>{{ tn }}</option>{% endfor %}
-      </select></label>
-    <label class="song-field" title="With a key change: carry every note pattern to the new key (each note to the same step of the new scale)">
-      <input type="checkbox" class="check" name="move" value="1"> move notes</label>
   </form>
-  <div class="song-make" role="group" aria-label="Start and check">
-    {% if song.sections %}
-    <button type="button" class="btn stbtn" popovertarget="song-start-pop" data-cmd="Open the starter sheet" data-cmd-group="Song"
-            title="Start another song: a style's whole arrangement, or the working loop arranged">Start…</button>
-    <div id="song-start-pop" class="pop song-start-pop" popover>
-      {% with sheet = "pop" %}{% include "fragments/song_start.html" %}{% endwith %}
+  <button type="button" class="btn stbtn" popovertarget="song-more" title="The song's bar, tuning, length — and starting another one">Song ▾</button>
+  <div id="song-more" class="pop song-more" popover aria-label="More about the song">
+    <p class="song-length">{{ song_bars }} bar{{ "" if song_bars == 1 else "s" }} · {{ (song_seconds // 60) | int }}:{{ "%02d" | format((song_seconds % 60) | int) }}</p>
+    <form class="menu-row" hx-post="/song/meta" hx-trigger="change, submit" hx-sync="this:queue last" hx-swap="none">
+      <label class="song-field" title="The song's bar (meter.py): every section without one of its own plays in it, its patterns fitted bar by bar. A section's own is in its ⋯ menu">bar
+        <select class="field field-s" name="meter" aria-label="song meter">
+          {%- for m in meter.METERS %}<option value="{{ m }}"{% if (song.get('meter') or '4/4') == m %} selected{% endif %}>{{ meter.parse(m).label }}</option>{% endfor %}
+        </select></label>
+      <label class="song-field" title="The song's tuning: how far apart its notes sit. Every synth track plays in it">tuning
+        <select class="field field-s" name="tuning" aria-label="song tuning">
+          {% for tn in song_tunings %}<option value="{{ tn }}" {% if tn == (song.get("tuning") or "12-TET") %}selected{% endif %}>{{ tn }}</option>{% endfor %}
+        </select></label>
+    </form>
+    <label class="song-field" title="With a key change: carry every note pattern to the new key (each note to the same step of the new scale)">
+      <input type="checkbox" class="check" id="song-move" name="move" value="1"> a new key moves the notes too</label>
+    <div class="menu-row">
+      {% if song.sections %}
+      <button type="button" class="btn stbtn" popovertarget="song-start-pop" data-cmd="Open the starter sheet" data-cmd-group="Song"
+              title="Start another song: a style's whole arrangement, or the working loop arranged">Start…</button>
+      {% endif %}
+      {% if song_started %}
+      <button type="button" class="btn stbtn" hx-post="/song/start" hx-vals='{"again": "1"}' hx-swap="none"
+              data-cmd="Roll the song again" data-cmd-group="Song"
+              title="Another {{ (song_styles | selectattr('key', 'equalto', song_style) | first).label | lower }} song from a new seed (this one was {{ song_seed }}) · rolls are one undo step">⚄ Roll again</button>
+      {% endif %}
     </div>
-    {% endif %}
-    {% if song_started %}
-    <button type="button" class="btn stbtn" hx-post="/song/start" hx-vals='{"again": "1"}' hx-swap="none"
-            data-cmd="Roll the song again" data-cmd-group="Song"
-            title="Another {{ (song_styles | selectattr('key', 'equalto', song_style) | first).label | lower }} song from a new seed (this one was {{ song_seed }}) · rolls are one undo step">⚄ Roll again</button>
-    {% endif %}
+  </div>
+  {% if song.sections %}
+  <div id="song-start-pop" class="pop song-start-pop" popover>
+    {% with sheet = "pop" %}{% include "fragments/song_start.html" %}{% endwith %}
+  </div>
+  {% endif %}
+  <div class="song-make" role="group" aria-label="Check and play live">
     <button type="button" class="btn stbtn song-check-btn" popovertarget="song-check" data-cmd="Check the song" data-cmd-group="Song"
             data-open="{{ song_check.open }}"
             title="What is missing: {{ song_check.open }} open{% if song_check.signature %} · the style's signature{% endif %}">✓ {{ song_check.open }}</button>
     {% include "fragments/song_check.html" %}
+    {#- the live mixer (songlive.js): on by itself at the first touch while
+        the song plays; lit while it plays -#}
+    <button type="button" id="song-live" class="btn stbtn btn-toggle" aria-pressed="false" data-cmd="Play the song live: on / off" data-cmd-group="Transport"
+            {% if not song.sections %}disabled{% endif %}
+            title="Play the song live: every track on its own, each move heard at once. It turns itself on when you touch something while the song plays"><i class="led" aria-hidden="true"></i> Live</button>
   </div>
   {# Export: ⤓ Export downloads at once (the form's defaults: as played,
      WAV); ▾ opens what it is made of — the loudness target

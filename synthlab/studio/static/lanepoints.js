@@ -10,7 +10,7 @@
 // One gesture is one POST /song/cell/auto (op=points, the whole lane), so
 // one Ctrl+Z; nudges held down are one post when they stop. The redraw is
 // a morph: what is picked is kept here by lane and marked again.
-// Budget: <= 150 code lines.
+// Budget: <= 162 code lines.
 
 (() => {
   "use strict";
@@ -46,6 +46,7 @@
     for (const i of on) if (i >= pts.length) on.delete(i);
     buttons(ed).forEach((b, i) => { b.classList.toggle("on", on.has(i)); b.setAttribute("aria-pressed", String(on.has(i))); });
     const p = on.size === 1 ? pts[[...on][0]] : null;
+    if (!bar) return; // a row on the timeline has the graph alone
     bar.disabled = val.disabled = !p;
     if (document.activeElement !== bar) bar.value = p ? +(p[0] * d.bars + 1).toFixed(3) : "";
     if (document.activeElement !== val) val.value = p ? (+d.lo + p[1] * (d.hi - d.lo)).toFixed(d.digits) : "";
@@ -124,7 +125,7 @@
   document.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const { ed, pts, i, from } = drag, [t, v] = at(e, ed), r = ed.getBoundingClientRect();
-    if (!drag.moved && Math.hypot((t - from[0]) * r.width, (v - from[1]) * 96) < 3) return;
+    if (!drag.moved && Math.hypot((t - from[0]) * r.width, (v - from[1]) * r.height) < 3) return;
     drag.moved = true;
     drag.now = shifted(pts, pick(ed), snap(ed, pts[i][0] + t - from[0], e.altKey) - pts[i][0], v - from[1]);
     draw(ed, drag.now);
@@ -169,6 +170,17 @@
     if (owed && owed !== ed) post(owed, read(owed));
     clearTimeout(nudge); owed = ed; nudge = setTimeout(() => post(ed, read(ed)), 350);
   }, true);
-  // a redraw put the server's markup back: what was picked is marked again
-  document.addEventListener("htmx:after:settle", () => { if (!drag && !nudge) document.querySelectorAll(".lane-edit").forEach((ed) => mark(ed)); });
+  // a redraw put the server's markup back: what was picked is marked again,
+  // and the keyboard is on the point it was on (the timeline is replaced whole)
+  let had = null; // {row: on the timeline, lane, i}
+  document.addEventListener("focusin", (e) => {
+    const b = e.target.closest?.(".lane-pt"), ed = b?.closest(".lane-edit");
+    had = ed ? { row: !!ed.closest(".arr-auto"), lane: key(ed), i: buttons(ed).indexOf(b) } : null;
+  });
+  document.addEventListener("htmx:after:settle", () => {
+    if (drag || nudge) return;
+    const all = [...document.querySelectorAll(".lane-edit")];
+    all.forEach((ed) => mark(ed));
+    if (had && document.activeElement === document.body) buttons(all.find((ed) => key(ed) === had.lane && !!ed.closest(".arr-auto") === had.row) ?? document.createElement("i"))[had.i]?.focus({ preventScroll: true });
+  });
 })();

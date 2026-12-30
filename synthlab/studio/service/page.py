@@ -303,6 +303,8 @@ class Page:
             if view in PARAM_PAGES
             else {},
             "arrangement": s.arrangement,
+            # the keyboard dock's key, every page (the song's on Song and Mix)
+            "keys_key": self.keys_key(view),
             # the status strip, every page
             **self.status_context(view),
             "pitch_rows": grid_rows(s.arrangement, s.grid_span, s.grid_oct),
@@ -471,7 +473,7 @@ class Page:
                 if t not in library_tags()
             ]
         if "chords" in need:
-            ctx.update(self.chords_context())
+            ctx.update(self.chords_context(view))
         if "drums" in need:
             ctx["song_sections"] = song_sections(s.song)
             ctx["notation"] = notation.to_notation(

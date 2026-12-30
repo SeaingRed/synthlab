@@ -22,7 +22,7 @@
 // connection cap (503) or with the server gone, the page behaves exactly
 // as it did before there was a stream: nothing is toasted, the browser's
 // own reconnect (the stream's `retry:`) and a slow backoff here do the rest.
-// Budget: <= 110 code lines.
+// Budget: <= 120 code lines.
 
 (() => {
   "use strict";
@@ -38,37 +38,48 @@
 
   // ---- progress ------------------------------------------------------------
   const SHOW_AFTER = 400, LINGER = 2500, EXPIRE = 60000;
-  const tasks = new Map(); // task id -> { since, el, wait, expire }
-  function line(t, text, failed) {
-    const box = document.getElementById("toasts");
+  const tasks = new Map(); // task id -> { label, done, total, since, shown, over, wait, expire }
+  const lines = new Map(); // label -> its line: the same render asked for three times is one line, counted together
+  function draw() {
+    const box = document.getElementById("toasts"), by = new Map();
     if (!box) return;
-    if (!t.el) { t.el = document.createElement("p"); t.el.setAttribute("role", "status"); }
-    t.el.className = failed ? "toast error" : "toast progress";
-    t.el.textContent = text;
-    if (!t.el.isConnected) box.append(t.el); // an error toast replaced the box's children
+    for (const t of tasks.values()) if (t.shown) by.set(t.label, [...(by.get(t.label) || []), t]);
+    for (const [label, p] of lines) if (!by.has(label)) { p.remove(); lines.delete(label); }
+    for (const [label, ts] of by) {
+      const p = lines.get(label) ?? document.createElement("p");
+      const failed = ts.some((t) => t.over === "failed"), total = ts.reduce((n, t) => n + t.total, 0);
+      const done = ts.reduce((n, t) => n + (t.over ? t.total : t.done), 0);
+      lines.set(label, p);
+      p.setAttribute("role", "status");
+      p.className = failed ? "toast error" : "toast progress";
+      p.textContent = ts.every((t) => t.over) ? `${label} — ${failed ? "failed" : "done"}` : total > 1 ? `${label}… ${done}/${total}` : `${label}…`;
+      if (!p.isConnected) box.append(p); // an error toast replaced the box's children
+    }
   }
   function drop(tid) {
     const t = tasks.get(tid);
     if (!t) return;
     clearTimeout(t.wait); clearTimeout(t.expire);
-    t.el?.remove();
     tasks.delete(tid);
+    draw();
   }
   function progress(d) {
     let t = tasks.get(d.id);
     if (!t) tasks.set(d.id, (t = { since: Date.now() }));
-    t.text = d.total > 1 ? `${d.label}… ${d.done}/${d.total}` : `${d.label}…`;
+    Object.assign(t, { label: d.label, done: d.done || 0, total: d.total || 1 });
     clearTimeout(t.expire);
     t.expire = setTimeout(() => drop(d.id), EXPIRE); // its `done` was lost
-    if (t.el || Date.now() - t.since >= SHOW_AFTER) line(t, t.text);
-    else t.wait ??= setTimeout(() => line(t, t.text), SHOW_AFTER);
+    const show = () => { t.shown = true; draw(); };
+    if (t.shown || Date.now() - t.since >= SHOW_AFTER) show();
+    else t.wait ??= setTimeout(show, SHOW_AFTER);
   }
   function finish(d, failed) {
     const t = tasks.get(d.id);
     if (!t) return;
-    if (!t.el) return drop(d.id); // over before it was worth a line
+    if (!t.shown) return drop(d.id); // over before it was worth a line
     clearTimeout(t.wait); clearTimeout(t.expire);
-    line(t, `${d.label} — ${failed ? "failed" : "done"}`, failed);
+    Object.assign(t, { label: d.label, over: failed ? "failed" : "done" });
+    draw();
     setTimeout(() => drop(d.id), LINGER);
   }
 

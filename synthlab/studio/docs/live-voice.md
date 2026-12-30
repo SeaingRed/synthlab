@@ -982,3 +982,13 @@ and the header of voice.ts). JS stays the reference: change the DSP in
 voice-worklet.js first, mirror it in voice.ts, rebuild, and let the
 corpus + `test_engines_agree_through_everything_a_voice_goes_through`
 hold them together.
+
+## A song track on the live voice
+
+The Song page plays the track whose Sound or FX tab is open through this
+voice, on the song's clock (`static/songlive.js`; `studio/songlive.py`
+`voice`): notes come from `arrange.note_schedule`, the one the render
+reads, and are sent 0.12 s ahead (`AHEAD`). `worklet.py` and
+`fxlive.live_chain` decide whether the sound can play live, as for the
+keys; a refusal is shown and the track keeps its rendered stem. Rules and
+limits: `song.md`, "An edit while it plays".

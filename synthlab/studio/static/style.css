@@ -2726,28 +2726,29 @@ html[data-motion="calm"] .point-name { transition: none; }
    D18). Buttons, fields, menus and the mode switch are the canonical
    components (section 15): what is left here is layout and the playlist. */
 .song-view { display: grid; gap: 12px; align-content: start;
-  grid-template-columns: min(var(--pool-w, clamp(190px, 16vw, 232px)), 32vw) minmax(0, 1fr);
-  grid-template-areas: "head head" "top top" "pool arr" "pool drawer";
+  --side-col: min(var(--pool-w, clamp(200px, 16vw, 240px)), 32vw);
+  grid-template-columns: var(--side-col) minmax(0, 1fr);
+  grid-template-areas: "top top" "pool arr" "pool insp" "pool drawer";
   grid-template-rows: auto auto auto 1fr;
   /* --bar-w: px a bar — every x on the playlist is bars x this. The
      default paints right before songline.js sets the stored zoom */
-  --arr-head-w: 212px; --bar-w: 24px; --arr-gap: 3px; }
-.song-view .view-head { grid-area: head; }
-.song-view .song-topbar { grid-area: top; }
+  --arr-head-w: 236px; --bar-w: 24px; --arr-gap: 3px; }
+.song-view .song-topbar, .song-view > .view-head { grid-area: top; }
 .song-view .song-side { grid-area: pool; }
 .song-view .song-arranger { grid-area: arr; align-self: start; }
-.song-view .song-drawer { grid-area: drawer; align-self: start; }
+.song-view > .song-insp { grid-area: insp; }
+.song-view > :is(.song-drawer, .song-dock, .song-strip) { grid-area: drawer; align-self: start; }
 .song-view > * { min-width: 0; }
 .song-view #analysis { display: none; }
 /* the master strip is the dense tier's */
 .song-master { display: none; }
 
 /* transport strip */
-.song-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
-  padding: 8px 12px; background: var(--bg-raised); border: 1px solid var(--line);
+.song-topbar { display: flex; align-items: center; gap: 10px 18px; container: songbar / inline-size;
+  padding: 8px 110px 8px 12px; overflow-x: auto; scrollbar-width: none; background: var(--bg-raised); border: 1px solid var(--line);
   border-radius: var(--r-m); }
 .song-undo, .song-transport, .song-record { display: flex; align-items: center; gap: var(--s15); }
-.song-record { padding-left: 18px; border-left: 1px solid var(--line); gap: 10px; flex-wrap: wrap; }
+.song-record { padding-left: 18px; border-left: 1px solid var(--line); gap: var(--s15); }
 /* songrec.js: "REC 0:07 · bar 3/8" in red while a take runs */
 .song-rec-status { color: var(--danger-text); font-variant-numeric: tabular-nums; font-weight: var(--fw-b); }
 .rec-shared { border: 1px solid var(--line-ctl); border-radius: var(--r-m); background: var(--bg-over); color: var(--text);
@@ -2790,14 +2791,11 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 /* export (routes/export.py): the loudness target and file format, the
    download, "measure" and its readout; Perform's header carries the loop's
    MIDI out / in */
-.song-export { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+.song-export { display: flex; align-items: center; gap: var(--s15);
   padding-left: 18px; border-left: 1px solid var(--line); }
 .song-loudness { font-size: var(--fs-xs); color: var(--signal-text); font-variant-numeric: tabular-nums;
   white-space: nowrap; }
 .midi-io { display: flex; align-items: center; gap: var(--s2); }
-.song-facts { display: flex; gap: 16px; margin: 0 0 0 auto; }
-.song-facts div { display: grid; gap: 0; }
-.song-facts dd { margin: 0; font-size: var(--fs-s); white-space: nowrap; }
 .song-position { min-width: 15ch; padding: 5px 12px; border-radius: var(--r-s); font-size: var(--fs-s);
   background: var(--bg-inset); border: 1px solid var(--line); color: var(--signal-text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
@@ -2824,8 +2822,9 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 .shelf-tools input { width: 100%; }
 .shelf-is { display: flex; }
 .shelf-is button { flex: 1 1 auto; }
-.song-side[data-tab="loops"] .song-pool, .song-side[data-tab="patterns"] :is(.song-shelf, .shelf-tools) { display: none; }
-.song-side > :is(.song-shelf, .song-pool) { flex: 1 1 auto; min-height: 0; }
+.song-side:not([data-tab="patterns"]) .song-pool, .song-side[data-tab="patterns"] .shelf-tools,
+.song-side:not([data-tab="loops"], [data-tab="beats"]) .song-shelf, .song-side:not([data-tab="sounds"]) .song-sounds { display: none; }
+.song-side > :is(.song-shelf, .song-pool, .song-sounds) { flex: 1 1 auto; min-height: 0; }
 .song-shelf { container: shelf / inline-size; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: var(--s1); }
 .shelf-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s0); }
 /* a loop: listen, its picture in its colour, its name over what it is, ＋ */
@@ -3012,8 +3011,9 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 #cell-menu[data-state="empty"] .if-filled { display: none; }
 .drawer-solo { flex: none; }
 
-/* track heads: name (a synth track's opens its sound on Synths), menu,
-   then mute / solo / arm, the level knob with its value, and the lead out */
+/* track heads, two rows: its bar of colour, its name, M S ● ⋯ — then its
+   fader over its meter, its pan, its sound, its effects, its automation
+   (section 50) */
 .track-head { padding: 6px 8px 6px 6px; border-radius: var(--r-s); }
 .track-top { display: flex; align-items: center; gap: var(--s15); min-width: 0; }
 .track-kind { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--text-dim); }
@@ -3024,18 +3024,10 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 .track-name { flex: 1; min-width: 0; font-size: var(--fs-s); font-weight: var(--fw-b); color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.track-name { all: unset; flex: 1; min-width: 0; font-size: var(--fs-s); font-weight: var(--fw-b);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
-  text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--signal), transparent 55%);
-  text-underline-offset: 3px; }
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 button.track-name:hover { color: var(--signal-text); }
 button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .track-mix { display: flex; align-items: center; gap: var(--s1); margin-top: 5px; }
-.track-val { min-width: 3ch; font-size: var(--fs-2xs); color: var(--text-dim); text-align: right;
-  font-variant-numeric: tabular-nums; }
-.track-path { display: inline-flex; align-items: center; gap: var(--s0); margin-left: auto; }
-/* "fx N": the effects on the lane, and the way to them (the sound dock, or an audio track's rack) */
-.track-path .track-fx-n { min-width: 0; min-height: 0; height: 18px; padding: 0 var(--s1);
-  font-size: var(--fs-xs); color: var(--signal-text); }
 .menu-gain { display: none; }
 .menu-gain .track-gain { flex: none; width: 9em; }
 .arr-track.muted .arr-cell { opacity: 0.45; }
@@ -3173,7 +3165,7 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 /* under the lanes: a loop dropped here gets a lane of its own (a clip or a
    stem, the first audio track). A thin strip until something is in hand */
 .song-arranger .arranger-grid .arr-new-audio .arr-cell { height: 24px; border-block: 1px dashed var(--line); }
-.arr-new-audio .track-name { color: var(--text-dim); font-weight: 400; }
+.arr-new-audio .arr-add-track { display: flex; align-items: center; gap: var(--s15); height: 100%; white-space: nowrap; }
 .new-lane-says { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--s2); white-space: nowrap;
   font-size: var(--fs-xs); color: var(--text-dim); pointer-events: none; }
 .dragging-loop .arr-new-audio .arr-cell, .dragging-audio .arr-new-audio:not([data-has-audio]) .arr-cell {
@@ -3194,12 +3186,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
 .drawer-swatch { width: 12px; height: 12px; border-radius: var(--r-xs); align-self: center;
   background: var(--pattern-color, var(--line)); }
 .drawer-pattern { margin: 0; font-size: var(--fs-l); letter-spacing: -0.01em; }
-.drawer-cell, .drawer-used { font-size: var(--fs-s); color: var(--text-dim); }
-/* the sound the pattern plays with: its track's, picked here (soundmenu.js) */
-.drawer-sound { display: inline-flex; align-items: center; gap: var(--s1); align-self: center; min-width: 0; }
-.drawer-sound-label { font-size: var(--fs-2xs); color: var(--text-dim); }
-.drawer-sound-pick { min-width: 0; max-width: 26ch; }
-.drawer-sound-pick .ds-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.drawer-used { font-size: var(--fs-s); color: var(--text-dim); }
 .drawer-hidden { font-size: var(--fs-xs); color: var(--accent-text); border: 1px solid
   color-mix(in oklch, var(--accent), transparent 55%); border-radius: var(--r-pill); padding: 1px 9px; }
 .drawer-tools, .drawer-shape, .drawer-arp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -3334,18 +3321,14 @@ html[data-motion="calm"] .song-playhead { display: none; }
   /* one column; the pool is a sheet, so its area holds only the (fixed)
      opener and sits last, out of the way */
   .song-view { grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "top" "arr" "drawer" "pool"; grid-template-rows: none;
+    grid-template-areas: "top" "arr" "insp" "drawer" "pool"; grid-template-rows: none;
     --arr-head-w: 96px; padding-bottom: 72px; }
   .song-record, .song-export { padding-left: 0; border-left: 0; }
   /* the transport wraps (Jam ran off the screen's edge), and the tempo and
      key the status strip already shows (the song's, on Song) give the
      first screen back to the lanes */
-  .song-transport { flex-wrap: wrap; }
-  .song-facts { margin-left: 0; }
-  .song-facts > div:has(> :is(.song-tempo, .song-key)) { display: none; }
-  .song-position { flex: 1 1 100%; max-width: none; }
   .song-side { display: contents; } /* (the loops are in the clip drawer here) */
-  .side-head, .song-side[data-tab] .song-shelf { display: none; }
+  .side-head, .song-side[data-tab] :is(.song-shelf, .song-sounds) { display: none; }
   .song-side[data-tab] .song-pool { display: block; grid-area: pool; }
   .kbd-head, .kbd-key { flex-wrap: wrap; } /* (one long line stretched the whole page) */
   .pool-open { display: inline-flex; align-items: center; gap: 8px; position: fixed; z-index: 20;
@@ -3363,7 +3346,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
   /* the same timeline, scrolled sideways: the track head narrows to its
      name over M S ●, and the level moves into the track's ⋯ menu */
   .track-mix { gap: 2px; }
-  .track-mix :is(.track-gain, .track-val, .track-path) { display: none; }
+  .track-mix :is(.track-level, .track-pan, .sound-pill) { display: none; }
   .menu-gain { display: flex; }
   .arr-cell { height: 84px; }
 }
@@ -5872,32 +5855,11 @@ html[data-motion="calm"] {
 html.resizing, html.resizing * { cursor: col-resize !important; user-select: none; }
 html.resizing-y, html.resizing-y * { cursor: row-resize !important; }
 .drawer-splitter { display: none; } /* the dense tier's (dense.css D18): the Song page's editor pane */
-/* The Song page's sound dock (fragments/song_dock.html): Synths in a frame,
-   a bar across the bottom of the view while a track's sound is edited. It
-   names no grid area: it spans every column of a row of its own, after
-   the view's (grid-auto-rows, sized in dense.css where the view is as
-   tall as the window). */
-.song-view .song-dock { grid-column: 1 / -1; position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr);
-  min-width: 0; min-height: 0; height: 78vh; background: var(--bg-raised); }
-.sdock-splitter { inset: -4px 0 auto 0; width: auto; height: 8px; cursor: row-resize; }
-.sdock-splitter::after { inset: 3px 0; }
-.track-sound-pick { flex: 1 1 13ch; width: 0; min-width: 9ch; text-overflow: ellipsis; }
-/* beside its sound menu the lane's name keeps its own width, up to half the
-   row (it was squeezed to nothing); a long one gives way down to a few
-   letters before the menu goes under nine (it was one: "Backwards Cymbal") */
-.track-top:has(> .track-sound-pick) > .track-name { flex: 0 1 auto; min-width: 4ch; max-width: 50%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* a 96 px head (<= 900 px) has no room for it: the name stays, ✎ still opens the sound */
-@media (max-width: 900px) {
-  .track-sound-pick { display: none; }
-  .track-top:has(> .track-sound-pick) > .track-name { flex: 1; max-width: none; }
-}
-.song-view .song-dock[hidden] { display: none; }
-.dock-head { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2);
-  border-bottom: 1px solid var(--line); font-size: var(--fs-s); }
-.dock-sub { flex: 1; min-width: 0; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Song page's sound pane (fragments/song_dock.html): Synths in a frame,
+   the inspector's Sound and FX tabs. */
+.song-view > .song-dock { min-width: 0; min-height: 0; height: 70vh; background: var(--bg-raised); }
 .dock-frame { display: block; width: 100%; height: 100%; border: 0; }
-/* a page in a frame IS that dock (<html data-embed>, service/page.py): no
+/* a page in a frame IS that pane (<html data-embed>, service/page.py): no
    rail, no top dock, and no link that would load the Song page inside it */
 html[data-embed] { --nav-w: 0px !important; --top-h: 0px !important; }
 html[data-embed] :is(.topdock, .topbar) { display: none !important; }
@@ -6568,6 +6530,7 @@ html:not([data-roll="stamp"]) .roll-stamp { opacity: 0.55; }
 /* the "+ audio" strip a dragged clip lands on stays at the lanes' foot, in view, however tall the lanes
    are (the two rows the playlist gained pushed it under the pane's edge) */
 .arr-new-audio > * { position: sticky; bottom: 0; z-index: 4; background: var(--bg-raised); }
+.arr-new-audio > .track-head { left: 0; z-index: 5; } /* over the lanes that scroll under it */
 /* the two rows under the section heads: their captions stay put as the lanes scroll */
 .arr-rowhead { position: sticky; left: 0; z-index: 3; padding: 0 6px !important; vertical-align: middle !important;
   background: var(--bg-raised); box-shadow: 6px 0 8px -6px color-mix(in oklab, var(--bg), transparent 50%); }
@@ -8863,3 +8826,169 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 #preset-list .dock-star[aria-pressed=true], #dock-recent[aria-pressed=true] {color:var(--accent)}
 #dock-expansion-status {font-size:var(--fs-s);color:var(--text-dim)}
 
+/* ---------- 50. The Song workspace ----------
+   The timeline first, one inspector under it, one browser beside it
+   (song.md, "The page"). What shows is an attribute on #view that
+   songinsp.js keeps: data-insp (the tab), data-pane (what it shows: the
+   drawer, the dock or the strip), data-show (the timeline's optional
+   rows), data-side (the browser). The window-high layout is dense.css D50. */
+/* the page's name is in the rail and the title: its tools sit in the bar's end */
+.song-view > .view-head { align-self: center; justify-self: end; z-index: 2; display: flex; min-height: 0;
+  padding: 0 var(--s2); background: none; border: 0; box-shadow: none; }
+.song-view > .view-head > :is(h1, .view-sub) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
+/* the bar is one line at every width: the title gives way, then the words */
+.song-topbar > * { flex: none; }
+.song-topbar .song-field { white-space: nowrap; }
+.song-meta { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s2); min-width: 0; }
+.song-topbar .song-meta { flex: 0 1 auto; padding-left: var(--s3); border-left: 1px solid var(--line); }
+.song-meta .song-name { flex: 1 1 18ch; min-width: 9ch; }
+.song-title { width: 100%; max-width: 30ch; font-weight: var(--fw-b); text-overflow: ellipsis; }
+.song-make { display: flex; align-items: center; gap: var(--s15); margin-left: auto; }
+.song-topbar .song-rec-status:empty { display: none; }
+@container songbar (max-width: 1560px) { .song-transport .play-cue { display: none; } }
+@container songbar (max-width: 1320px) { .song-position { max-width: 20ch; min-width: 0; } }
+@container songbar (max-width: 1180px) { .song-title { max-width: 14ch; } .song-position { max-width: 13ch; } }
+.song-topbar .song-meta { flex-wrap: nowrap; }
+@media (max-width: 1240px) { .song-topbar { flex-wrap: wrap; } } /* (narrower than any desk: two lines, nothing cut) */
+#song-live .led { display: inline-block; width: 7px; height: 7px; border-radius: var(--r-round); background: var(--text-faint); }
+#song-live[aria-pressed="true"] .led { background: var(--go); box-shadow: 0 0 var(--glow-r) var(--go); }
+:is(.song-more, .block-more, .chord-pop)[popover] { inset: auto; margin: var(--s1) 0 0; width: max-content; max-width: min(440px, 94vw);
+  position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; }
+:is(.song-more, .block-more, .chord-pop):popover-open { display: grid; gap: var(--s2); }
+.block-more { max-height: 70vh; overflow: auto; }
+.song-length { margin: 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* the timeline's optional rows, and the master strip */
+.song-view:not([data-show~="energy"]) .arr-energy, .song-view:not([data-show~="chords"]) .arr-chords,
+.song-view:not([data-show~="routing"]) .song-master, .arr-auto { display: none; }
+.song-view[data-show~="auto"] .arr-auto, .arr-auto[data-shown] { display: table-row; }
+.song-view[data-side="off"] { --side-col: 0px; }
+.song-view[data-side="off"] > .song-side { display: none; }
+/* the energy bar's top edge is what a drag moves: a grip says so */
+.energy-grip { position: absolute; left: calc(var(--fill, 0%) - 5px); bottom: 2px; width: 10px; height: 10px; pointer-events: none;
+  border: 2px solid var(--signal); border-radius: var(--r-round); background: var(--bg-raised); }
+.energy-cell { --fill: 0%; }
+.energy-cell:hover .energy-grip { background: var(--signal); }
+
+/* a track's head */
+.track-kind { width: 4px; height: 18px; border-radius: var(--r-pill); background: var(--signal); }
+.track-kind-drums { background: var(--accent); }
+.track-kind-audio { background: var(--glow); }
+.track-top .rowbtn { flex: none; }
+.track-mix { gap: var(--s15); min-width: 0; padding-left: calc(4px + var(--s15)); }
+/* the fader stands on the meter: one line, the level and how loud it is */
+.track-level { position: relative; flex: 1 1 64px; min-width: 52px; height: 16px; }
+.track-level > .meter { position: absolute; inset: 5px 0; width: auto; height: auto; }
+.track-level > input.track-gain { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; border: 0; box-shadow: none; }
+.track-level > input.track-gain::-webkit-slider-runnable-track { background: none; border: 0; box-shadow: none; }
+.track-level > input.track-gain::-moz-range-track { background: none; border: 0; box-shadow: none; }
+input[type="range"].track-pan.knob { --knob: 16px; flex: none; }
+.sound-pill { all: unset; box-sizing: border-box; flex: 1 1 76px; min-width: 0; height: 17px; padding: 0 var(--s15); cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 15px; color: var(--signal-text);
+  border: 1px solid color-mix(in oklab, var(--signal) 36%, var(--line)); border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--signal) 8%, transparent); transition: background-color var(--t-fast), border-color var(--t-fast); }
+.sound-pill:hover { background: color-mix(in oklab, var(--signal) 20%, transparent); border-color: var(--signal); }
+.sound-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sound-pill.is-still { color: var(--text-dim); border-color: var(--line); background: none; cursor: default; }
+:is(.track-fx-n, .track-auto) { all: unset; flex: none; min-width: 14px; text-align: center; cursor: pointer; font-size: var(--fs-2xs); color: var(--text-dim); }
+:is(.track-fx-n, .track-auto):hover, .track-auto[aria-pressed="true"] { color: var(--accent-text); }
+:is(.track-fx-n, .track-auto):focus-visible { outline: 2px solid var(--focus); }
+.track-auto.has { color: var(--signal-text); font-weight: var(--fw-b); }
+/* played live by the page (songlive.js), or frozen to its render */
+.arr-track[data-voiced] .track-kind { background: var(--go); box-shadow: 0 0 var(--glow-r) var(--go); }
+.arr-track[data-frozen] .sound-pill::before { content: "❄ "; }
+
+/* automation on the timeline: a row a parameter, its line over the pass */
+.auto-head { height: 52px; font-size: var(--fs-xs); color: var(--text-dim); }
+.auto-head > span { display: block; padding-left: var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auto-cell { position: relative; height: 52px; background: color-mix(in oklab, var(--bg-inset) 70%, transparent); box-shadow: inset -1px 0 0 var(--line); }
+.auto-cell > .lane-edit { position: absolute; inset: 0 auto 0 0; display: block; width: calc(var(--bars) * var(--bar-w) - 1px); }
+.auto-cell .lane-graph { height: 100%; margin: 0; border-radius: 0; }
+.auto-cell .lane-pt { width: 11px; height: 11px; margin: -6px 0 0 -6px; z-index: 1; }
+.auto-echo { position: absolute; top: 0; height: 100%; left: calc(var(--pass) * var(--bars) * var(--bar-w)); width: calc(var(--bars) * var(--bar-w));
+  opacity: 0.35; pointer-events: none; }
+.auto-echo polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.auto-plus { all: unset; position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; color: var(--text-faint); }
+.auto-plus:hover, .auto-plus:focus-visible { color: var(--accent-text); background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.auto-x { all: unset; position: absolute; top: 1px; right: 3px; z-index: 2; padding: 0 var(--s1); cursor: pointer; font-size: var(--fs-2xs); color: var(--text-dim); opacity: 0; }
+.auto-cell:hover > .auto-x, .auto-x:focus-visible { opacity: 1; }
+.auto-gone, .auto-says { font-size: var(--fs-xs); color: var(--text-dim); }
+.auto-gone { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.arr-auto-new :is(.auto-head, .auto-cell) { height: 24px; }
+.auto-says > span { position: sticky; left: calc(var(--arr-head-w) + var(--s2)); padding-left: var(--s2); }
+.auto-add { width: 100%; }
+
+/* the inspector: its bar, and the one pane its tab shows */
+.song-insp { display: flex; align-items: center; gap: var(--s2); min-width: 0; container: insp / inline-size;
+  padding: var(--s1) var(--s2); background: var(--bg-raised); border: 1px solid var(--line); border-top: 2px solid var(--pattern-color, var(--signal)); }
+.song-insp[hidden], .song-insp[hidden] ~ :is(.song-drawer, .song-dock, .song-strip) { display: none; }
+.song-insp > * { flex: none; }
+.insp-what { display: flex; align-items: baseline; gap: var(--s15); flex: 0 1 auto; min-width: 8ch; overflow: hidden; white-space: nowrap; }
+.insp-name { font-size: var(--fs-m); overflow: hidden; text-overflow: ellipsis; }
+.insp-in { color: var(--text-dim); font-size: var(--fs-xs); }
+.insp-tabs { display: flex; align-self: stretch; gap: var(--s0); }
+.insp-tab { all: unset; box-sizing: border-box; padding: 0 var(--s3); display: grid; place-items: center; min-height: var(--h-s); cursor: pointer;
+  font-size: var(--fs-s); font-weight: var(--fw-b); color: var(--text-dim); border-bottom: 2px solid transparent;
+  transition: color var(--t-fast), border-color var(--t-fast); }
+.insp-tab:hover { color: var(--text); }
+.insp-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.insp-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.song-insp > .sound-pill { flex: 0 1 auto; max-width: 26ch; height: var(--h-s); line-height: calc(var(--h-s) - 2px); }
+.insp-live { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--go-text, var(--signal-text)); }
+.insp-acts { display: flex; align-items: center; gap: var(--s1); margin-left: auto; }
+@container insp (max-width: 1040px) { .insp-word, .insp-in { display: none; } }
+@container insp (max-width: 760px) { .song-insp > .sound-pill, .insp-live { display: none; } }
+#view.song-view:not([data-pane="drawer"]) > .song-drawer, #view.song-view:not([data-pane="dock"]) > .song-dock,
+#view.song-view:not([data-pane="strip"]) > .song-strip, #view.song-view > :is(.song-drawer, .song-dock, .song-strip)[hidden] { display: none; }
+.insp-room { grid-row: insp-start / drawer-end; grid-column: insp; visibility: hidden; pointer-events: none; }
+.song-view .drawer-head { align-items: center; }
+.drawer-head .drawer-title { flex: 0 1 auto; margin-right: auto; }
+/* the Mix tab: strips on their side */
+.song-strip { display: flex; gap: var(--s2); align-items: stretch; min-width: 0; overflow-x: auto; scrollbar-width: thin;
+  padding: var(--s2); background: var(--bg-raised); }
+.song-strip .mix-strip { flex: 0 0 auto; width: auto; container-type: normal; display: flex; align-items: center; gap: var(--s3); padding: var(--s15) var(--s3); }
+.song-strip .mix-strip > legend { max-width: none; }
+.song-strip .mix-level { min-height: 104px; align-self: stretch; }
+.song-strip .mix-ms { flex-direction: column; }
+.song-strip .mix-ctl { min-width: 34px; }
+.song-strip .mix-role { min-width: 84px; padding-left: 0; }
+.song-strip .mix-rack { max-width: 180px; }
+.strip-more { display: grid; gap: var(--s1); align-content: center; white-space: nowrap; }
+
+/* the browser */
+.side-tab { padding-inline: var(--s1); }
+.song-side[data-tab="beats"] .shelf-is, .song-side[data-tab="sounds"] .shelf-is > :is([data-shelf-is="notes"], [data-shelf-is="audio"], .shelf-clips) { display: none; }
+.browse-to { margin: 0; font-size: var(--fs-xs); color: var(--signal-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browse-to[hidden] { display: none; }
+.song-sounds { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 var(--s1) var(--s2); }
+.song-sounds:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.snd-group { position: sticky; top: 0; z-index: 1; padding: var(--s1); background: var(--ah-solid, var(--bg-raised)); }
+.snd-row { display: flex; align-items: center; gap: var(--s15); height: 22px; padding: 0 var(--s1); border-radius: var(--r-xs); cursor: pointer;
+  font-size: var(--fs-s); content-visibility: auto; contain-intrinsic-height: 22px; }
+.snd-row[hidden], .snd-group[hidden] { display: none; }
+.snd-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd-row:hover { background: color-mix(in oklab, var(--signal) 10%, transparent); }
+.snd-row[aria-selected="true"] { background: color-mix(in oklab, var(--accent) 20%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.snd-row[data-star] > span::after { content: " ★"; color: var(--accent-text); }
+.snd-hear { font-style: normal; color: var(--text-faint); }
+.snd-hear:hover { color: var(--accent-text); }
+.song-sounds[data-none]::after { content: "Nothing by that name"; display: block; padding: var(--s2); color: var(--text-dim); }
+
+/* a page in the inspector shows its sound, or its effects alone */
+html[data-embed] #view { --dock-w: 0px !important; }
+html[data-embed] #view :is(#sound-dock, .dock-splitter, #looper, #layer-strip),
+html[data-embed] #view > :is(.view-head, #track-edit-banner),
+html[data-embed][data-part="sound"] #view > #fx-rack,
+html[data-embed][data-part="fx"] #view > :not(#fx-rack, [popover], dialog, :has(#fx-rack)) { display: none !important; }
+html[data-embed][data-part="fx"] #view { display: block; min-height: 100dvh; background: var(--bg-raised); }
+html[data-embed][data-part="fx"] #view > #fx-rack { max-height: none !important; } /* (the Drum Lab keeps it to a line: dense.css) */
+html[data-embed] .toast.progress { display: none; }
+/* the kit of a song's drums track: its voices and which kit, never the
+   working loop's own beat (another grid at another tempo) */
+html[data-embed][data-part="sound"] :is(#drum-transport, #drum-bank > :not(.bank-tools), .bank-tools > :not(.bank-kit, #kit-source)) { display: none !important; }
+html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: var(--s1); }
+/* one transport: the song's own, on the song's pages */
+#view:is([data-view="song"], [data-view="mixer"]) ~ .keys-dock .kbd-transport { display: none; }
+/* the status strip says what renders (shell.js #st-task): never twice */
+@media (min-width: 901px) { .toast.progress { display: none; } }
