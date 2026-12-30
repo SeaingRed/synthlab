@@ -399,7 +399,8 @@ style of another meter takes the loop there first.
   *Synthwave* (a round synth kick, the off-16th hats at 0.6; its gated
   room is the style's bus chain, not the kit's) and *Future Bass*.
   `STYLE_FILL`: boom bap's fills quiet, synthwave's, synthpop's and
-  jungle's toms.
+  jungle's toms. A style may keep steps clear of a voice's sprinkles
+  (`_KEPT_CLEAR`): jungle's extra kicks never fall under the snare on 2 and 4.
 - **Lo-fi, ambient, chiptune, hardstyle and phonk beat styles and kits**
   (the packs are `sounds-and-breeding.md`, "Style packs: lo-fi, ambient,
   chiptune, hardstyle, phonk"):

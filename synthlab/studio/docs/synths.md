@@ -43,7 +43,11 @@ sits outside the refreshed `#preset-list`, so a refresh keeps what is
 typed). **‹ folds it** (`.cockpit.dock-collapsed`, per browser:
 `synthlab.dock`): the column goes to 0 at every width — the wide
 layouts' `#view` columns read `--dock-w`, which the folded cockpit pins
-to 0 over the splitter's inline value — and the way back is **Sounds ›**
+to 0 over the splitter's inline value, and the list itself is
+`display: none`: the bench's own `#view[data-view="editor"] > .dock` gives
+it a display, so the hiding rule carries `#view` too, or a 15 px strip with
+its scrollbar lies over the panels) — and the way back is **Sounds ›**, a
+type's icon beside it (`.dock-quick`: the list, opened at that type), Alt+B
 (`.view-head > .dock-expand`) at the top, left of the page's title,
 where it is found at once, and the folded column keeps no width at any
 size. **It moves** like any
@@ -91,6 +95,33 @@ Yours (`.just-saved`, scrolled to once). Automation curves open in the row's own
 swaps what you hear them play — `StudioService.render_inputs(view)`
 (`service/loop.py`) makes that substitution and nothing else in the render
 path changes.
+
+### Finding a sound
+
+`studio/soundfind.py` says what each of the 1,015 shipped sounds is, read
+from what ships and never typed in: its **type** (ten, each an icon: the
+Core shelf's category or the library family it stands on, else its name,
+else its tags — a pack's measured third tag is not read: it called 312 of
+600 sounds a lead), its **genres** (`GROUPS`: eight groups, the menu's
+`optgroup`s, each with "All …" and its count; `SAME` joins one style under
+two names) and its **character** (`TRAITS`: dark / warm / bright **by the
+thirds of its own type**, short / held / slow, clean / gritty / wide,
+still / moving, from the stored patch, its FX and its measured centroid).
+A new genre tag needs a place in `GROUPS` and nothing else
+(`tests/studio/test_soundfind.py` fails on one without).
+
+`GET /fragment/dock-index` carries the table and soundfind.js searches it:
+every word typed must be found, in the name or in any name its type,
+genres and character go by ("warm dnb pad", "303", "rhodes"). Type, genre
+and one trait a row narrow together; a sound on two shelves shows once in
+an answer. **Goes with** and **Like this** (`GET /fragment/dock-match`)
+rank the list against the sound on Synths — as shipped, its stored facts;
+edited or your own, one note measured — and say why on each row. *Goes
+with* takes the types that partner it in turn (`PARTNERS`), each by style,
+then the octaves between the two centroids, then a different shape; *Like
+this* is the nearest in centroid, spectrum, type and character. The answer
+holds while you hear, add (＋) or load from it; ✕ or a second press ends
+it. It is arithmetic on measurements: nobody has judged the pairs by ear.
 
 ### The sound strip's layout
 

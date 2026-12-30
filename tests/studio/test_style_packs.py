@@ -299,7 +299,7 @@ def test_each_pack_holds_its_roles_at_its_tempo():
         for role, n in PACKS[genre].items():
             have = [e["name"] for e in sounds if role in e["tags"]]
             assert len(have) >= n, (genre, role, have)
-    assert len(NEW) == 271 and len(set(NEW)) == 271
+    assert len(NEW) == 273 and len(set(NEW)) == 273
 
 
 @pytest.mark.parametrize("name", NEW)
@@ -1536,6 +1536,12 @@ def test_the_hiphop_to_future_bass_beats_keep_their_grammar_on_every_roll(seed):
         assert _hits(two, "kick") == [0, 10] and _hits(two, "snare") == [4, 12]
         assert 0.05 <= beatgen.STYLE_SWING[style] <= 0.1  # shuffled
     assert _hits(gen("dnb-roller"), "hat") == list(range(16))
+    # its sprinkled kicks never land under the snare, at any seed or density
+    for n in range(300):
+        for density in (None, 1.0):
+            beat = beatgen.generate("jungle", n, 8, 16, density)
+            kicks = {s % 16 for v, s in beat if v == "kick"}
+            assert {0, 6, 10} <= kicks and not kicks & {4, 12}, (n, density)
     jungle = gen("jungle")
     assert {0, 6, 10} <= set(_hits(jungle, "kick"))
     hits = beatgen.dress("jungle", seed, jungle)["hits"]

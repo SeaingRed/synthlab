@@ -20,9 +20,9 @@ def _strip(page) -> tuple[str, str]:
 
 
 def test_the_status_strip_says_what_the_page_plays(studio, server):
-    """The song's tempo and key on Song and Mix, the loop's elsewhere — and
-    a nav swap carries the strip (it said the loop's on Song: two tempos on
-    one screen)."""
+    """The song's tempo and key on Mix, the loop's elsewhere, neither on Song
+    (its own bar has both as fields: once a screen) — and a nav swap carries
+    the strip."""
     use(server, playlist_song(bpm=97))
     loop = server.state.arrangement
     assert loop.bpm != 97
@@ -30,13 +30,14 @@ def test_the_status_strip_says_what_the_page_plays(studio, server):
     assert _strip(page)[0].replace("\n", " ") == f"{loop.bpm:g} bpm"
     assert _strip(page)[1] == f"{loop.root[:-1]} {loop.scale_name.replace('_', ' ')}"
     studio.nav("song")
+    page.wait_for_selector("#status-bar .st-tempo", state="detached")
+    assert float(page.input_value('.song-view input[name="bpm"]')) == 97
+    studio.nav("mixer")
     page.wait_for_function(
-        "() => document.querySelector('#status-bar .st-tempo b').textContent === '97'"
+        "() => document.querySelector('#status-bar .st-tempo b')?.textContent === '97'"
     )
     assert _strip(page)[1] == "A minor"  # a key, never a register ("A1")
     assert "song" in page.get_attribute("#status-bar .st-tempo", "title")
-    studio.nav("mixer")
-    assert _strip(page)[0].startswith("97")
     studio.nav("library")
     tempo = "() => document.querySelector('#status-bar .st-tempo b').textContent"
     page.wait_for_function(f"{tempo} === '{loop.bpm:g}'")

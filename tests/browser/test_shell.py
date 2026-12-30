@@ -455,7 +455,7 @@ def test_the_keyboard_skips_to_the_page_and_the_sounds_are_one_stop(studio):
     # the list is one stop: only the cursor's card takes Tab
     stops = page.evaluate(
         "() => [...document.querySelectorAll("
-        "'#preset-list .sound-card :is(button, summary)')]"
+        "'#preset-list .sound-card :is(button, summary):not(.sc-pop *)')]"
         ".filter(b => b.tabIndex >= 0).length"
     )
     assert stops == 1

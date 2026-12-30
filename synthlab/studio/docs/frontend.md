@@ -1767,7 +1767,9 @@ says**:
 What you strike answers in light, wherever you struck it from
 (`static/strike.js`; style.css `#played-light` and `.hit-pad::after`):
 
-- **A key** sends a light up from itself over the panels above the dock. Its
+- **A key** glows on the dock's top edge, over itself: 64 px wide and at
+  most 44 tall, so it never covers the controls above (it was a beam up to
+  460 px, and read as a fault). Its
   place is the note, its strength the velocity, and its rise, fall and fade
   are the edited patch's amp envelope: a pad swells, a pluck flicks, a long
   release lingers. It follows piano.js's `key-note` event (`{tok, midi,

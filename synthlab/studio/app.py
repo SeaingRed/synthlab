@@ -37,6 +37,7 @@ from . import (
     oscfaces,
     projects,
     security,
+    soundfind,
     workspace,
 )
 from .fxrack import chain_browser
@@ -167,6 +168,8 @@ def make_templates() -> Jinja2Templates:
         return f"{url}?v={hashes[name]}" if name in hashes else url
 
     templates.env.globals["asset"] = asset
+    # what a sound is (its type's icon, genres, character) and the finder's menus
+    templates.env.globals["soundfind"] = soundfind
     # named grid/tempo bounds (BPM_RANGE, STEP_CHOICES, ...), so a template
     # iterates the one source instead of repeating [1, 2, 3, 4] etc.
     templates.env.globals["limits"] = limits

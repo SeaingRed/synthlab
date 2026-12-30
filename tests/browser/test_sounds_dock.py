@@ -188,3 +188,42 @@ def test_the_page_raises_no_label_or_summary_issue(studio, server):
         ).count()
         == 1
     )
+
+
+def test_the_list_tucks_away_whole_and_opens_at_a_type(studio):
+    """Folded, the list kept a 15 px strip and its scrollbar over the panels."""
+    page = studio.open("editor")
+    studio.settle()
+    assert not page.locator(".dock-quick").is_visible()
+    page.keyboard.press("Alt+b")
+    assert not page.locator("#sound-dock").is_visible()
+    page.click(".dock-quick [data-dock-open=bells]")
+    page.wait_for_selector("#sound-dock", state="visible")
+    assert page.get_attribute("#dock-chips [data-tone=bells]", "aria-pressed") == "true"
+    assert "Marimba" in page.evaluate(_SHOWN)
+
+
+def test_words_and_traits_narrow_and_a_match_holds(studio, server):
+    page = studio.open("editor")
+    studio.settle()
+    page.wait_for_selector("li[data-expansion]")
+    page.fill("#dock-filter", "warm drum and bass pad")
+    found = page.evaluate(_SHOWN)
+    assert found and all("Pad" in n for n in found), found
+    page.fill("#dock-filter", "")
+    page.click("[data-dock-trait=short]")
+    page.click("[data-dock-type=bass]")
+    assert 0 < len(page.evaluate(_SHOWN)) < 60
+    page.click("[data-dock-trait=short]")
+    page.click("#dock-chips [data-dock-type='']")
+    page.click("[data-dock-match=goes]")
+    page.wait_for_selector(".dock-match .sound-card")
+    want = page.evaluate(_SHOWN)
+    assert len(want) == 40
+    # its + stacks the pair, and the answer stays for the next one
+    with page.expect_response("**/fragment/layer/add"):
+        page.locator(".dock-match .sc-more").first.click()
+    studio.settle()
+    assert page.evaluate(_SHOWN) == want
+    page.click("[data-dock-unmatch]")
+    assert len(page.evaluate(_SHOWN)) > 40
