@@ -11,6 +11,14 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
+/// A kernel with the GIL released and subnormals flushed (`dsp::denormal`).
+fn run<T: Send>(py: Python<'_>, kernel: impl FnOnce() -> T + Send) -> T {
+    py.detach(|| {
+        let _ftz = dsp::denormal::FlushToZero::new();
+        kernel()
+    })
+}
+
 /// `core._swept_biquad` without the closed-form detour: `x` is `(n,)` or
 /// `(n, ch)`, `fc` one cutoff per block, `q` one value or one per block.
 #[pyfunction]
@@ -41,7 +49,9 @@ fn swept_svf<'py>(
     }
     let (xs, fcs, qs) = (x.as_slice()?, fc.as_slice()?, q.as_slice()?);
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::svf::swept(xs, &mut out, ch, kind, fcs, qs, sr, block));
+    run(py, || {
+        dsp::svf::swept(xs, &mut out, ch, kind, fcs, qs, sr, block)
+    });
     PyArray1::from_vec(py, out).reshape(shape)
 }
 
@@ -66,7 +76,7 @@ fn osc<'py>(
         }
     }
     let mut out = vec![0.0f64; n];
-    py.detach(|| {
+    run(py, || {
         let (f, w) = (
             dsp::osc::Param::from_slice(fs),
             dsp::osc::Param::from_slice(ws),
@@ -89,7 +99,7 @@ fn feedback_delay<'py>(
     }
     let xs = x.as_slice()?;
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::delay::feedback_delay(xs, d, feedback, &mut out));
+    run(py, || dsp::delay::feedback_delay(xs, d, feedback, &mut out));
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -107,7 +117,9 @@ fn swept_read<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let s = src.as_slice()?;
     let mut out = vec![0.0f64; s.len()];
-    py.detach(|| dsp::delay::swept_read(s, base_ms, depth_ms, rate, phase, sr, &mut out));
+    run(py, || {
+        dsp::delay::swept_read(s, base_ms, depth_ms, rate, phase, sr, &mut out)
+    });
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -126,7 +138,7 @@ fn read_back<'py>(
         return Err(PyValueError::new_err("read_back: one delay a frame"));
     }
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::delay::read_back(xs, ch, ds, &mut out));
+    run(py, || dsp::delay::read_back(xs, ch, ds, &mut out));
     PyArray1::from_vec(py, out).reshape(shape)
 }
 
@@ -150,7 +162,9 @@ fn tape_echo<'py>(
         return Err(PyValueError::new_err("tape_echo: head and fb one a frame"));
     }
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::delay::tape_echo(xs, hs, fs, 1.0 - a, a, g, &mut out));
+    run(py, || {
+        dsp::delay::tape_echo(xs, hs, fs, 1.0 - a, a, g, &mut out)
+    });
     PyArray1::from_vec(py, out).reshape(shape)
 }
 
@@ -173,7 +187,9 @@ fn rotor<'py>(
         return Err(PyValueError::new_err("rotor: one rate a sample"));
     }
     let mut out = vec![0.0f64; 2 * bs.len()];
-    py.detach(|| dsp::delay::rotor(bs, rs, doppler, dip, mic, min_delay, sr, &mut out));
+    run(py, || {
+        dsp::delay::rotor(bs, rs, doppler, dip, mic, min_delay, sr, &mut out)
+    });
     PyArray1::from_vec(py, out).reshape(vec![bs.len(), 2])
 }
 
@@ -192,7 +208,7 @@ fn sines<'py>(
         return Err(PyValueError::new_err("sines: hz, ph, amp one a sine"));
     }
     let mut out = vec![0.0f64; n];
-    py.detach(|| dsp::osc::sines(h, p, a, sr, &mut out));
+    run(py, || dsp::osc::sines(h, p, a, sr, &mut out));
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -210,7 +226,7 @@ fn scan<'py>(
     let shape = x.shape().to_vec();
     let ch = channels(&shape)?;
     let xs = x.as_slice()?;
-    Ok(py.detach(|| {
+    Ok(run(py, || {
         let s = dsp::scan::scan(xs);
         let body = match q {
             Some(q) if s.finite && !xs.is_empty() => {
@@ -253,7 +269,9 @@ fn soft_clip<'py>(
     }
     let xs = x.as_slice()?;
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::shape::soft_clip(xs, &mut out, ch, dsp::osc::Param::from_slice(ds)));
+    run(py, || {
+        dsp::shape::soft_clip(xs, &mut out, ch, dsp::osc::Param::from_slice(ds))
+    });
     PyArray1::from_vec(py, out).reshape(shape)
 }
 
@@ -281,7 +299,7 @@ fn supersaw<'py>(
         return Err(PyValueError::new_err("one ratio and one phase per voice"));
     }
     let mut out = vec![0.0f64; n];
-    py.detach(|| dsp::osc::supersaw(f, rs, ps, sr, &mut out));
+    run(py, || dsp::osc::supersaw(f, rs, ps, sr, &mut out));
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -302,7 +320,9 @@ fn fm<'py>(
     let r = series("ratio", ratio.as_slice()?, n)?;
     let i = series("index", index.as_slice()?, n)?;
     let mut out = vec![0.0f64; n];
-    py.detach(|| dsp::osc::fm(f, r, i, index_decay, sr, phase0, &mut out));
+    run(py, || {
+        dsp::osc::fm(f, r, i, index_decay, sr, phase0, &mut out)
+    });
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -352,7 +372,7 @@ fn wavetable<'py>(
     let (ts, cs, ps) = (table.as_slice()?, caps.as_slice()?, pos.as_slice()?);
     let wt = wavetable_of(ts, cs, frames, ps, n)?;
     let mut out = vec![0.0f64; n];
-    py.detach(|| dsp::osc::wavetable(f, &wt, sr, phase0, &mut out));
+    run(py, || dsp::osc::wavetable(f, &wt, sr, phase0, &mut out));
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -371,7 +391,7 @@ fn dc_block<'py>(
     };
     let xs = x.as_slice()?;
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::filter::dc_block(xs, &mut out, ch, r));
+    run(py, || dsp::filter::dc_block(xs, &mut out, ch, r));
     PyArray1::from_vec(py, out).reshape(shape)
 }
 
@@ -401,7 +421,7 @@ fn lfilter<'py>(
     }
     let xs = x.as_slice()?;
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::filter::lfilter(bs, as_, xs, &mut out, ch, zs));
+    run(py, || dsp::filter::lfilter(bs, as_, xs, &mut out, ch, zs));
     PyArray1::from_vec(py, out).reshape(shape)
 }
 
@@ -422,7 +442,9 @@ fn allpass_sweep<'py>(
         ));
     }
     let mut out = vec![0.0f64; xs.len()];
-    py.detach(|| dsp::filter::allpass_sweep(xs, g, stages, block, &mut out));
+    run(py, || {
+        dsp::filter::allpass_sweep(xs, g, stages, block, &mut out)
+    });
     Ok(PyArray1::from_vec(py, out))
 }
 
@@ -442,7 +464,7 @@ fn adsr<'py>(
     ease: f64,
 ) -> Bound<'py, PyArray1<f64>> {
     let mut env = vec![0.0f64; n];
-    py.detach(|| {
+    run(py, || {
         dsp::env::adsr(
             &mut env, gate_n, a_full, d_full, sustain, curve, k, rel_n, ease,
         )
@@ -611,7 +633,7 @@ fn stack<'py>(
         wavetable,
     };
     let mut out = vec![0.0f64; 2 * n];
-    py.detach(|| dsp::voice::stack(&s, &mut out));
+    run(py, || dsp::voice::stack(&s, &mut out));
     PyArray1::from_vec(py, out).reshape(vec![n, 2])
 }
 
@@ -701,7 +723,7 @@ fn post<'py>(
     }
     dsp::post::check(&chain, n).map_err(|e| PyValueError::new_err(format!("post: {e}")))?;
     let xs = x.as_slice()?;
-    let out = py.detach(|| dsp::post::chain(xs, ch, sr, &chain));
+    let out = run(py, || dsp::post::chain(xs, ch, sr, &chain));
     PyArray1::from_vec(py, out).reshape(shape)
 }
 

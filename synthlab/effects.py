@@ -3913,6 +3913,19 @@ def hall_shift(y: np.ndarray, idx: np.ndarray, ratio: float, w: int) -> np.ndarr
     return out
 
 
+def _diffuse(x: np.ndarray, d: int, g: float) -> np.ndarray:
+    """A Schroeder all-pass, y = -g x + x[n - d] + g y[n - d]: a delay at a
+    time, each block reading only the one before it. scipy's `lfilter`, bit
+    for bit, which stepped through all d taps a sample (nearly every one
+    zero): most of the hall's time."""
+    y = -g * x
+    for i in range(d, len(x), d):
+        now = y[i : i + d]
+        m = len(now)
+        now += x[i - d : i - d + m] + g * y[i - d : i - d + m]
+    return y
+
+
 def _hall(
     x,
     decay=4.0,
@@ -3947,10 +3960,7 @@ def _hall(
         st = np.repeat(st, 2, axis=1)
     chans = [st[:, 0], st[:, 1]]
     for t, g in HALL_DIFFUSE:  # y = -g x + x[n - D] + g y[n - D]
-        d = max(1, int(np.floor(t * sr + 0.5)))
-        b, aa = np.zeros(d + 1), np.zeros(d + 1)
-        b[0], b[d], aa[0], aa[d] = -g, 1.0, 1.0, -g
-        chans = [lfilter(b, aa, c) for c in chans]
+        chans = [_diffuse(c, max(1, int(np.floor(t * sr + 0.5))), g) for c in chans]
     h = 1.0 / np.sqrt(2.0)
     inj = [chans[i % 2] * h for i in range(8)]
     lens = [max(1, int(np.floor(t * size * sr + 0.5))) for t in HALL_LINES]

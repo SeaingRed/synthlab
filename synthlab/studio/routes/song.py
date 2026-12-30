@@ -53,8 +53,9 @@ import random
 import re
 import secrets
 from collections.abc import Callable, Iterable
+from typing import Annotated
 
-from fastapi import Request, Response
+from fastapi import Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from ...sequencer import SCALES, midi, name_of
@@ -98,7 +99,9 @@ log = logging.getLogger("synthlab.studio")
 
 @router.get("/song/plan.json")
 @render_outside_lock
-def song_plan(svc: Svc, head: bool = False) -> OutsideLock:
+def song_plan(
+    svc: Svc, head: bool = False, at: str | None = None, quiet: bool = False
+) -> OutsideLock:
     """Every section's place in the song and its two WAVs. Shape (Task 7's
     player reads it):
 
@@ -120,19 +123,25 @@ def song_plan(svc: Svc, head: bool = False) -> OutsideLock:
     The first plan of a song renders every section (for the gain), so it
     runs outside the studio lock, from a snapshot (`render_outside_lock`).
 
-    `head=1` (a starter's first request: `song-autoplay` in song.js) asks
-    for the plan to START on while that happens — the first section alone,
+    `head=1` (▶, song.js) asks for the plan to START on while that happens —
+    the section it starts from alone (`at`, its id; the first without one),
     looping, at `svc.song_head_gain` (`"head": true`); the page plays it
     and swaps the whole plan in at a pass start. Once the song's gain is
-    known the answer is the whole plan."""
+    known the answer is the whole plan. `quiet`: the page getting ready
+    before anyone presses ▶, so no progress is shown."""
     song, master = svc.song_snapshot()
+    first = (sm.section_index(song, at) if at else 0) or 0
 
     def run() -> Response:
         # the plan is where an edited song's sections render (its gain
         # reads every pass): a step per pass, remembered ones included
+        if quiet:
+            return JSONResponse(
+                svc.song_plan(song, master, head=head, at=first, ahead=False)
+            )
         steps = 4 if head else 2 * len(song["sections"])
         with svc.events.task("Rendering song", steps) as task:
-            return JSONResponse(svc.song_plan(song, master, task, head=head))
+            return JSONResponse(svc.song_plan(song, master, task, head=head, at=first))
 
     return OutsideLock(run)
 
@@ -146,6 +155,7 @@ def song_section_wav(
     p: int | None = None,
     head: bool = False,
     after: str | None = None,
+    live: Annotated[float | None, Query(gt=0, le=64, allow_inf_nan=False)] = None,
 ) -> Response | OutsideLock:
     """One pass of a section: its first pass in the song (the previous
     section's tail folded in), or `loop=1`, the section folded onto itself.
@@ -160,7 +170,10 @@ def song_section_wav(
     (the song-wide gain itself once that is known). `after` is the wrap
     of a RANGE loop (songsel.js): this section's first pass as it sounds
     straight after section `after` — that section's ring folded into its
-    head, the fold every first pass has, from another neighbour. Renders
+    head, the fold every first pass has, from another neighbour. `live` is
+    an edit made while this section plays: the gain it plays at, kept, so
+    the pass renders alone (`svc.live_result`) and is heard at once.
+    Renders
     outside the studio lock, from a snapshot (`render_outside_lock`)."""
     song, master = svc.song_snapshot()
     index = sm.section_index(song, section_id)
@@ -171,7 +184,17 @@ def song_section_wav(
         return Response(status_code=404)
 
     def run() -> Response:
-        gain = (svc.song_head_gain if head else svc.song_gain)(song, master)
+        if live is not None:
+            wav = svc.live_result(
+                song, index, loop=loop, gain=live, master_fx=master
+            ).wav
+            return Response(
+                wav, media_type="audio/wav", headers={"Cache-Control": "no-cache"}
+            )
+        if head:
+            gain = svc.song_head_gain(song, master, at=index)
+        else:
+            gain = svc.song_gain(song, master)
         result = svc.section_result(
             song, index, loop=loop, gain=gain, master_fx=master, at=p, after=came
         )
@@ -184,7 +207,9 @@ def song_section_wav(
 
 @router.get("/song/cell/{section_id}/{track_id}.wav")
 @render_outside_lock
-def song_cell_wav(section_id: str, track_id: str, svc: Svc) -> Response | OutsideLock:
+def song_cell_wav(
+    section_id: str, track_id: str, svc: Svc, quick: bool = False
+) -> Response | OutsideLock:
     """ "Solo this cell" (the drawer's audition): one loop of the section
     with only this track playing — its pattern through its own sound, FX
     and lanes, for the section's cycle, folded onto itself like any section
@@ -195,7 +220,10 @@ def song_cell_wav(section_id: str, track_id: str, svc: Svc) -> Response | Outsid
     path. Its cache key is the solo song's own `section_key` (other tracks'
     sounds are not in it), so it never stands in for the section's normal
     render, and that one is untouched. An audio track's cell is its takes
-    in the section (the jam's pads). 404 for an unknown or empty cell.
+    in the section (the jam's pads). `quick` (the editor's ▶, looping while
+    the cell is edited) takes the level the song had before the edit
+    (`svc.heard_gain`) rather than wait for every section to render.
+    404 for an unknown or empty cell.
     Renders outside the studio lock, from a snapshot."""
     song, master = svc.song_snapshot()
     index = sm.section_index(song, section_id)
@@ -206,9 +234,13 @@ def song_cell_wav(section_id: str, track_id: str, svc: Svc) -> Response | Outsid
         return Response(status_code=404)
 
     def run() -> Response:
-        gain = svc.song_gain(song, master)
         solo = song_play.solo_song(song, track_id)
-        result = svc.section_result(solo, index, loop=True, gain=gain)
+        if quick:
+            gain = svc.heard_gain(song, master, wait=False)
+            result = svc.live_result(solo, index, loop=True, gain=gain)
+        else:
+            gain = svc.song_gain(song, master)
+            result = svc.section_result(solo, index, loop=True, gain=gain)
         return Response(
             result.wav, media_type="audio/wav", headers={"Cache-Control": "no-cache"}
         )

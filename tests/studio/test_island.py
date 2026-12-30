@@ -298,8 +298,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # lanepoints.js is an automation lane's graph (add, drag, pick, copy its
     # points): songcell.js, the drawer's own, is nearly full — 112; and
     # notefeel.js (the selected notes' timing and level): roll.js is full — 113; and
-    # projects.js (Ctrl+S on every page) — 114
-    assert len(islands) == 114, [p.name for p in islands]
+    # projects.js (Ctrl+S on every page) — 114;
+    # songfocus.js is one pattern alone on the page: songedit.js is full — 115
+    assert len(islands) == 115, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -482,6 +483,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songdock.js",
         "/static/songdrag.js",
         "/static/songedit.js",
+        "/static/songfocus.js",
         "/static/songline.js",
         "/static/songrec.js",
         "/static/songsel.js",
@@ -1134,10 +1136,12 @@ def test_song_island_is_served_budgeted_and_loads_after_the_key_voice(tmp_path):
     # claim, wait and held ⏸, and ■ back to where ▶ started (340); a ramped
     # section's bars by its own bar lines (352); the playhead glides on the
     # compositor, never a translate a frame (360); the song versions and the
-    # transport's new hooks, and a frame only while the song plays (380)
-    assert len(_code_lines(SONG)) <= 380
+    # transport's new hooks, and a frame only while the song plays (380); ▶ on a head
+    # start from any section, the page's own preparing, and an edit heard in the
+    # playing section first (410)
+    assert len(_code_lines(SONG)) <= 410
     js = SONG.read_text(encoding="utf-8")
-    assert "Budget: <= 380 code lines" in js
+    assert "Budget: <= 410 code lines" in js
     # it reads audio.js's context and master bus, and piano.js's key gate
     html = client.get("/").text
     order = [html.index(f"/static/{n}.js") for n in ("audio", "keys", "piano", "song")]
@@ -1165,7 +1169,8 @@ def test_song_player_rides_the_master_bus_and_stops_the_view_preview():
     exports = audio[audio.index("Object.assign(window.synthlab, {") :]
     assert "stop," in exports
     # the gain is baked into every WAV: never applied again
-    assert "plan.gain" not in js
+    # (an edit's pass asks the server for the level it plays at: `?live=`)
+    assert js.count("plan.gain") == js.count("?live=${plan.gain}") == 1
 
 
 def test_song_player_refetches_the_plan_on_every_song_changed():

@@ -46,7 +46,10 @@
 // a moment ahead, restarted on drift), never a translate written each frame.
 // 360 -> 380: the song versions and the transport's new hooks (376), and
 // the frame asked for only while the song plays (at rest nothing draws).
-// Budget: <= 380 code lines.
+// 380 -> 410: ▶ starts on its own section while the rest renders, the page
+// prepares the song as it opens and after an edit (`prepare`), and every
+// edit is heard where the song stands, its section first (`playingNow`).
+// Budget: <= 410 code lines.
 
 (() => {
   "use strict";
@@ -191,11 +194,13 @@
     b.gain.setTargetAtTime(0, ctx().currentTime, 0.01);
     setTimeout(() => { old.forEach((x) => { try { x.src.stop(); } catch {} }); b.disconnect(); }, 80);
   }
-  function halt() {
-    gen++;
+  function drop() { // what is still being fetched
     pendingAudio.abort();
     pendingAudio = new AbortController();
     for (const key of bufs.keys()) if (!ready.has(key)) bufs.delete(key);
+  }
+  function halt() {
+    gen++; drop();
     playing = false; here = null; cursor = null; clearInterval(pumpId); silence(); }
   function stop() { halt(); paused = false; render(); S.transport?.release("song"); }
   // ■: stop, and the marker goes back to the bar ▶ started from (after a ⏸
@@ -214,8 +219,10 @@
     S.transport?.hold("song", { kind: "Song", label: `bar ${loc.bar} / ${loc.total} · ${loc.name}`, stop: back, play: () => { loop = was; play(); } });
   }
   // from the start marker: songline.js's bars into the selected section
-  // `head`: start on the head plan (the first section alone, ready in a
-  // second or two) and let the whole plan take over at a pass start
+  // `head`: a new song, from its first section. Any start but a range loop's
+  // asks for the head plan (the section it starts from alone, ready first;
+  // the whole plan itself once the song is rendered) and lets the whole
+  // plan take over at a pass start
   async function play(head) {
     S.ensureCtx(); halt();
     const c = ctx(), my = gen, bars = S.songFrom?.() || 0;
@@ -225,7 +232,7 @@
     S.transport?.take("song", "Song"); // the loop, the jam, a solo, a player: one thing plays
     S.transport?.queue("song", { label: `the song from bar ${home + 1}`, at: null });
     try {
-      const nextPlan = await fetchPlan(head === true ? "?head=1" : "");
+      const nextPlan = await fetchPlan(Array.isArray(loop) ? "" : `?head=1${sel && head !== true ? `&at=${encodeURIComponent(sel)}` : ""}`);
       if (my !== gen) return;
       keep(plan = nextPlan);
       const s0 = plan.sections[Math.max(0, indexOf(plan, sel))];
@@ -273,6 +280,7 @@
   async function refresh() {
     if (!playing) { plan = null; hot = false; return; } // fetched afresh on the next play
     const my = ++planGen;
+    if (hot && !(await playingNow(my))) return;
     try {
       const p = await fetchPlan();
       if (my !== planGen || !playing) return;
@@ -283,12 +291,37 @@
       if (hot) await swapNow(my);
     } catch (err) { if (my === planGen) fail(err); } // (else a later plan is on its way)
   }
-  // {now} (songdock.js: a track's sound edited in the dock): the pass that
-  // is PLAYING swaps too, where it stands, once its new render is decoded —
-  // the same position in the new buffer, over a 40 ms crossfade
+  // first the pass that is playing, alone, at the level it plays at (about a
+  // second in a full song): heard before the rest has rendered. What is not
+  // one plain pass (long audio, a range's wrap, a new length) waits for the
+  // plan. False: a later edit took over
+  async function playingNow(my) {
+    const t = ctx().currentTime, cur = live.find((x) => x.at <= t && t < x.at + x.dur - x.offset), s = cur && plan?.sections[indexOf(plan, cur.sid)];
+    if (s && !cur.own && !cur.url.includes("after=")) {
+      drop(); // the song's coming passes hold the browser's six connections: the plan asks for them again
+      const url = `/song/section/${cur.sid}.wav?live=${plan.gain}&v=${my}${cur.head ? "" : "&loop=1"}`;
+      try {
+        const buf = await S.fetchBuffer(url, undefined, pendingAudio.signal);
+        if (my !== planGen || !playing) return false;
+        if (Math.abs(buf.duration - cur.dur) < 0.005) {
+          ready.set(url, buf); bufs.set(url, Promise.resolve(buf));
+          plan = { ...plan, sections: plan.sections.map((x) => (x.section_id === cur.sid ? { ...x, [cur.head ? "url" : "loop_url"]: url } : x)) };
+          await swapNow(my);
+          hot = true; // the plan's own render still follows
+        }
+      } catch {} // (the plan says what is wrong)
+      await new Promise((r) => setTimeout(r, 500)); // more of the same gesture: only its last asks for the whole song
+    }
+    return my === planGen && playing;
+  }
+  // an edit is heard in the pass that is PLAYING, where it stands, once its
+  // new render is decoded — the same position in the new buffer, over a
+  // 40 ms crossfade (it used to wait for the section's next pass: 35 s away
+  // in a 16-bar section)
   async function swapNow(my, again) {
     const c = ctx(), cur = live.find((x) => x.at <= c.currentTime && c.currentTime < x.at + x.dur - x.offset);
-    const here = cur && remap(plan, cur, loop), e = here && here.sid === cur.sid && entry(plan, here, loop);
+    // (the pass that sounds, even one the plan no longer has: a head start's repeat of its section)
+    const i = cur ? indexOf(plan, cur.sid) : -1, here = i < 0 ? null : { ...cur, i }, e = here && entry(plan, here, loop);
     if (!e) { hot = false; return; }
     const buf = await load(e.url);
     if (my !== planGen || !playing) return; // a later plan is on its way: it swaps
@@ -314,7 +347,14 @@
     }
     pump();
   }
-  document.addEventListener("song-changed", (e) => { hot ||= e.detail?.now === true; refresh(); });
+  document.addEventListener("song-changed", () => { hot = playing; refresh(); prepare(2500); });
+  // render what ▶ will ask for before it is pressed: as the page opens, and
+  // once an edit has rested (what is rendered already costs nothing)
+  let ready4 = 0;
+  function prepare(rest = 300) {
+    clearTimeout(ready4);
+    ready4 = setTimeout(() => { if (!playing && document.querySelector(".arr-cell.filled")) fetch("/song/plan.json?quiet=1&head=1").then(() => { if (!playing) return fetch("/song/plan.json?quiet=1"); }).catch(() => {}); }, rest);
+  }
 
   function setLoop(on) { if (loop !== on) { loop = on; render(); retime(); } }
   function select(sid) { if (sid && sel !== sid) { sel = sid; render(); if (loop === true) retime(); } }
@@ -442,7 +482,7 @@
   const NONE = { section_id: "", track_id: "", pattern_id: "" };
   function post(path, values = {}) {
     refocus = document.activeElement === grid();
-    htmx.ajax("POST", path, { values, swap: "none" });
+    htmx.ajax("POST", path, { values, source: $("post-from"), swap: "none" });
   }
   const MOVES = { "ArrowLeft": [0, -1], "ArrowRight": [0, 1], "ArrowUp": [-1, 0], "ArrowDown": [1, 0], "Home": [0, -1e3], "End": [0, 1e3] };
   window.addEventListener("keydown", (e) => {
@@ -494,7 +534,7 @@
   // ---- after any region swap -------------------------------------------------
   // .open marks what the drawer shows; opening a cell selects its section
   // and loops it (the section loops while the drawer is open)
-  let drawerKey = "";
+  let drawerKey = "", opened = false;
   function syncOpen() {
     const d = $("song-drawer"), open = d && !d.hidden, sid = open && d.dataset.sectionId;
     document.querySelectorAll(".arr-cell.open, .pool-pattern.open").forEach((x) => x.classList.remove("open"));
@@ -506,7 +546,8 @@
     drawerKey = key;
   }
   function sync() {
-    if (!($("song-topbar") || $("mixer-head"))) { if (playing || paused) stop(); drawerKey = ""; return; }
+    if (!($("song-topbar") || $("mixer-head"))) { if (playing || paused) stop(); drawerKey = ""; opened = false; return; }
+    if (!opened) { opened = true; prepare(); } // the page, however it was reached
     initGrid(); syncOpen(); render();
     if (refocus && document.activeElement === document.body) grid()?.focus({ preventScroll: true });
   }
@@ -519,5 +560,5 @@
     if (queued || !recs.some((r) => [...r.addedNodes].some((n) => REGIONS.has(n.id)))) return;
     queued = true; queueMicrotask(() => { queued = false; sync(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("DOMContentLoaded", () => { sync(); });
+  document.addEventListener("DOMContentLoaded", sync);
 })();

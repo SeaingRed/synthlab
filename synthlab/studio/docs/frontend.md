@@ -456,7 +456,8 @@ open across its own posts — pattern making: see
 "Pattern making" under Song view, `song.md`), `songedit.js` (<= 110,
 the song's undo / redo keys and the drawer's "solo this cell" audition:
 `song.md`, "Undo and redo" and "Solo this cell"; its pure key rule
-`songEdit.key` runs under node in `test_song_undo.py`), `songdrag.js`
+`songEdit.key` runs under node in `test_song_undo.py`), `songfocus.js`
+(<= 34, one pattern alone: `song.md`, "One pattern alone: focus"), `songdrag.js`
 (<= 140, every drop on a lane of the playlist — a pattern, a block, a
 clip, a take, a whole stem: `song.md`, "Drags onto a lane"; it talks to
 the page only through the DOM and htmx posts) and `songline.js` (<= 300,

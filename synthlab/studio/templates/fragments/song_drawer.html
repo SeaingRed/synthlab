@@ -102,6 +102,9 @@
             data-solo-pattern="{{ p.id }}" data-cycle-bars="{{ p.bars }}" data-solo-label="{{ p.name }}"
             title="Loop {{ p.name }} through {{ 'the Drum Lab’s kit' if p.kind == 'drums' else 'the sound on Synths' }} — the song has no {{ 'drums' if p.kind == 'drums' else 'synth' }} lane yet (add one, or place the pattern in a section, to hear it through the song’s)"><span class="when-off">▶ Play</span><span class="when-on">■ Stop</span></button>
     {% endif %}
+    {#- the pattern alone, the whole page its editor (songfocus.js) -#}
+    <button type="button" id="drawer-focus" class="btn btn-s btn-toggle menu-btn" aria-pressed="false" data-cmd="Focus on this pattern" data-cmd-group="Pattern"
+            title="Focus: this pattern alone fills the page and loops while you edit it (double-click a block) · press again for the playlist"><span class="when-off">⛶ Focus</span><span class="when-on">⛶ Playlist</span></button>
     {#- where the open editor stands, from 2200 px (dense.css): under the
         playlist (the default) or beside it — layout.js's tabs, `data-tab`
         on #view, kept per browser -#}

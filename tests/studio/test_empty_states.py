@@ -57,6 +57,7 @@ EXEMPT = {
     # 2026-12-05: the old "＋ Reverb ▶" started the working loop unasked)
     "fragments/fx_rack.html: No effects": "adding an effect never starts the loop",
     "fragments/song_drawer.html: No effects: th": "an effect never starts the song",
+    "fragments/projects.html: No projects ye": "a list of saved work: Save fills it",
     "views/library.html: No library yet": (
         "an install fault (presets/library.json is missing), not an empty page"
     ),

@@ -69,7 +69,10 @@ body { line-height: 1.35; }
       inset 0 5px 11px -2px oklch(from var(--black) l c h / var(--night, 0.94) var(--day, 0.18)),
       0 1px 0 oklch(from var(--white) l c h / var(--night, 0.07) var(--day, 0.7));
     text-shadow: 0 0 calc(8px * var(--a-halo)) oklch(from var(--accent) l c h / 0.85); }
-  .views { flex-direction: column; margin: 4px 0 auto; padding: 0 3px; width: 100%;
+  /* (each part keeps its height: a short window crushed every link into a
+     slice of itself; now the captions go, below, and then the rail scrolls) */
+  .topbar > * { flex: none; }
+  .views { flex-direction: column; margin: 4px 0 auto; padding: 0 3px; width: 100%; overflow: visible;
     gap: 2px; background: none; border: 0; border-radius: 0; box-shadow: none; }
   .views .view { width: 100%; flex-direction: column; gap: 2px;
     padding: 6px 0 5px; border-radius: 5px; font-size: 10px; letter-spacing: 0.02em;
@@ -221,20 +224,21 @@ body { line-height: 1.35; }
   .rail-tools .btn-label { display: none; }
   .rail-tools .vi { width: 16px; height: 16px; }
 }
-/* a short window (a laptop's 768): the rail was 823 px tall and its last
+/* a window under the rail's own height (1024 px with fourteen links and the
+   tools; a 1080 screen's browser shows about 950): the rail was cut off and its last
    tools — density, theme — sat below the window in a rail that scrolls
    unmarked. Its rows close up so the whole rail stands in 768 */
-@media (min-width: 901px) and (max-height: 820px) {
+@media (min-width: 901px) and (max-height: 1030px) {
   .topbar { gap: 2px; padding: 4px 0; }
   .views { margin-top: 2px; }
   .views .view, .topbar .clips-btn { padding: 4px 0 3px; gap: 1px; }
   :is(.views, .topbar .clips-btn) .vi { width: 18px; height: 18px; }
   .rail-tools .btn { height: 24px; min-height: 24px; }
 }
-/* a 720 px window (twelve nav links and the tools, Visuals and Colours in):
-   the links' captions go — the icon and its tooltip name each */
-@media (min-width: 901px) and (max-height: 760px) {
-  .views .view .vl, .topbar .clips-btn .vl { display: none; }
+/* closed up it is 900 px: under that the links' captions go (762 px: a
+   shorter window scrolls it) — the icon and its tooltip name each */
+@media (min-width: 901px) and (max-height: 905px) {
+  .views .view .vl, .topbar .clips-btn > :not(.vi) { display: none; }
   .views .view, .topbar .clips-btn { padding: 5px 0; }
 }
 
@@ -468,6 +472,19 @@ body { line-height: 1.35; }
   .song-view:has(> .song-dock:not([hidden])),
   .song-view[data-drawer-h]:has(> .song-dock:not([hidden])) {
     grid-template-rows: auto auto minmax(140px, 1fr) fit-content(26%); }
+}
+/* one pattern alone (songfocus.js): the editor takes the playlist's and the
+   shelf's room; its track's sound dock still opens under it */
+@media (min-width: 901px) {
+  #view.song-view[data-focus]:has(> .song-drawer:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "head" "top" "drawer"; }
+  #view.song-view[data-focus]:has(> .song-drawer:not([hidden])) > :is(.song-side, .song-arranger, .drawer-splitter) { display: none; }
+  /* (a beat's rows take the height; a melody's are pagefill.js's) */
+  #view.song-view[data-focus] .drum-grid-8 .gridrow {
+    --step-h: clamp(17px, calc((100dvh - var(--keys-h, 140px) - 330px) / var(--rows, 8) - 2px), 46px); }
+  #view.song-view[data-focus] .drum-grid-8 .gridrow > .cell { height: var(--step-h); }
+  #view.song-view[data-focus] .drum-grid-8 .vel-lane { height: 44px; }
 }
 @media (min-width: 2200px) {
   /* room for both: the editor stands beside the playlist, full height, as

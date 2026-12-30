@@ -1318,10 +1318,10 @@ html[data-hands] .kr-split { display: flex; align-items: center; gap: var(--s1);
   .piano-wrap { grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas: "keys keys keys" "bend now monitor" "tools tools tools"; }
 }
-@container piano (max-width: 1499px) { .octave:nth-child(n+5) { display: none; } }
-@container piano (max-width: 1099px) { .octave:nth-child(n+4) { display: none; } }
-@container piano (max-width: 739px) { .octave:nth-child(n+3) { display: none; } }
-@container piano (max-width: 419px) { .octave:nth-child(n+2) { display: none; } }
+@container piano (max-width: 1019px) { .octave:nth-child(n+5) { display: none; } }
+@container piano (max-width: 799px) { .octave:nth-child(n+4) { display: none; } }
+@container piano (max-width: 559px) { .octave:nth-child(n+3) { display: none; } }
+@container piano (max-width: 359px) { .octave:nth-child(n+2) { display: none; } }
 /* Sculpted 3D keycaps: matte ivory/anodized natural keys & beveled ebony sharps.
    Pure gradients + static shadows + GPU-composited press travel (transform: translateY / scaleY). */
 .pkey { position: relative; flex: 1; min-width: 0; height: 96px; border-radius: 0 0 6px 6px;
@@ -4905,7 +4905,7 @@ select.field { padding-right: 20px; }
      the left, the meter and the CPU at the right (a row of its own keeps
      what a fixed status column at the right gave: a change of the voice
      count never resizes the visualisers) */
-  .statusbar { padding: 0 16px 4px; font-size: var(--fs-2xs); gap: var(--s2); }
+  .statusbar { padding: 3px 16px; font-size: var(--fs-2xs); gap: var(--s2); }
   .statusbar > .meter { margin-left: auto; }
   .statusbar .np { padding-block: 0; gap: var(--s1); }
   .statusbar .np .btn { min-height: 0; height: 16px; width: 16px; padding: 0; font-size: var(--fs-2xs); }

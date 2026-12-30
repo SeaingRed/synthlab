@@ -566,6 +566,7 @@ def _curved_notes(
     events: list,
     curve_arrays: dict[str, np.ndarray],
     gain: float = 1.0,
+    pending: list | None = None,
 ) -> None:
     """`Song.notes`, reimplemented so each note gets its own patch —
     param values sliced from the (loop-length) curve array at that note's
@@ -573,6 +574,9 @@ def _curved_notes(
     `Song.notes`'s defaults (gate=0.9, velocity=0.9, gain=1.0) and its
     `note_span` buffer length exactly, so scheduling matches — a flat
     `dur * 1.15` here chopped every release the moment a curve was drawn.
+    `pending`: the notes are left there for `_place_curved`, which renders
+    every row's together — a row at a time, a held chord's notes were one
+    after another on one core.
     """
     t = 0.0
     prev = None
@@ -608,7 +612,16 @@ def _curved_notes(
         t += length
     # every note has its own patch (its slice of the curves): all distinct,
     # all independent — render them together (`render_each`), then place
-    for audio, at in zip(render_each(jobs), starts, strict=True):
+    mine = [(track, job, at, gain) for job, at in zip(jobs, starts, strict=True)]
+    if pending is None:
+        _place_curved(song, mine)
+    else:
+        pending += mine
+
+
+def _place_curved(song: Song, pending: list) -> None:
+    jobs = [job for _track, job, _at, _gain in pending]
+    for (track, _job, at, gain), audio in zip(pending, render_each(jobs), strict=True):
         song.play(track, audio, at, gain)
 
 
@@ -1547,6 +1560,7 @@ def build_song(
     # delays odd-numbered start steps by `arr.swing * step_beats`, taken
     # from lengthening the preceding rest and shortening the note by the
     # same amount (floored so the note never drops below step_beats / 8).
+    curved: list = []  # every row's notes under a curve, rendered together
     for i, (pitch, steps) in enumerate(sorted(by_pitch.items())):
         events: list[
             tuple[str | float | None, float] | tuple[str | float | None, float, float]
@@ -1565,7 +1579,9 @@ def build_song(
             cursor = start + run
         song.track(f"synth{i}")
         if curve_arrays:
-            _curved_notes(song, f"synth{i}", patch, events, curve_arrays, main_gain)
+            _curved_notes(
+                song, f"synth{i}", patch, events, curve_arrays, main_gain, curved
+            )
         else:
             song.notes(f"synth{i}", synth, events, gain=main_gain)
 
@@ -1617,10 +1633,13 @@ def build_song(
             # At 1.0 this multiplies exactly as before.
             song.track(f"layer{k}_{i}")
             if lcurves:
-                _curved_notes(song, f"layer{k}_{i}", lpatch, events, lcurves, lgain)
+                _curved_notes(
+                    song, f"layer{k}_{i}", lpatch, events, lcurves, lgain, curved
+                )
             else:
                 song.notes(f"layer{k}_{i}", lsynth, events, gain=lgain)
 
+    _place_curved(song, curved)
     _schedule_drums(song, arr, clip_root, kit_ready)
 
     return song

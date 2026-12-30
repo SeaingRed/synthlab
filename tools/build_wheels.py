@@ -108,7 +108,12 @@ def dev_install() -> None:
         subprocess.run(cmd, cwd=CRATES, env=env, check=True)
         (wheel,) = Path(tmp).glob("*.whl")
         subprocess.run(
-            ["uv", "pip", "install", "--reinstall", "--no-deps", str(wheel)],
+            [
+                *("uv", "pip", "install", "--reinstall", "--no-deps"),
+                # this venv, whatever VIRTUAL_ENV the shell carries (another
+                # checkout's: its studio's kernels were half removed once)
+                *("--python", sys.executable, str(wheel)),
+            ],
             cwd=ROOT,
             check=True,
         )
@@ -147,7 +152,12 @@ def main() -> None:
     # install) and won't re-read a changed local wheel on its own — without
     # the refresh, `uv sync` stops on a hash mismatch.
     for cmd in (
-        ["uv", "lock", "--refresh-package", "synthlab-dsp"],
+        # (uv 0.14 keeps the old hash on a refresh alone)
+        [
+            "uv",
+            "lock",
+            *(f"--{k}-package=synthlab-dsp" for k in ("refresh", "upgrade")),
+        ],
         ["uv", "sync", "--all-extras", "--reinstall-package", "synthlab-dsp"],
     ):
         subprocess.run(cmd, cwd=ROOT, check=True)

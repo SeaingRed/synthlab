@@ -1,0 +1,122 @@
+"""An edit heard while the song plays, and a song that starts before all of it
+has rendered (studio docs/song.md, "An edit while it plays")."""
+
+from __future__ import annotations
+
+import threading
+import time
+
+import numpy as np
+
+from synthlab import sequencer as sq
+from synthlab.audio import read_pcm16
+from synthlab.studio import song_play
+from synthlab.studio.render import StemCache, live_render, once
+from tests.studio import test_song_routes as sr
+from tests.studio.test_song_routes import song
+
+client = sr.client  # Intro (s1): Beat + Riff; Verse (s2): Beat + Riff + Hook
+
+
+def wav(r) -> np.ndarray:
+    assert r.status_code == 200, r.text[:200]
+    audio, _sr = read_pcm16(r.content)
+    return np.asarray(audio, dtype=float)
+
+
+def pan(client, tid="t1", to="0.5"):
+    r = client.post(f"/song/mix/strip/{tid}", data={"pan": to})
+    assert r.status_code == 200
+
+
+def forbid_song_gain(client, monkeypatch):
+    svc = client.app.state.svc
+    monkeypatch.setattr(
+        type(svc), "song_gain", lambda *a, **k: (_ for _ in ()).throw(AssertionError)
+    )
+
+
+def test_the_playing_pass_is_the_songs_own_at_the_level_it_plays_at(client):
+    plan = client.get("/song/plan.json").json()
+    for s in plan["sections"]:
+        for url, loop in ((s["url"], ""), (s["loop_url"], "&loop=1")):
+            live = f"/song/section/{s['section_id']}.wav?live={plan['gain']}{loop}"
+            np.testing.assert_array_equal(wav(client.get(live)), wav(client.get(url)))
+
+
+def test_an_edit_is_heard_without_the_rest_of_the_song(client, monkeypatch):
+    plan = client.get("/song/plan.json").json()
+    before = wav(client.get(plan["sections"][0]["url"]))
+    pan(client)
+    forbid_song_gain(client, monkeypatch)
+    after = wav(client.get(f"/song/section/s1.wav?live={plan['gain']}"))
+    assert after.shape == before.shape and not np.array_equal(after, before)
+
+
+def test_a_live_level_never_clips_and_nonsense_is_refused(client):
+    loud = wav(client.get("/song/section/s1.wav?live=64"))
+    assert np.abs(loud).max() <= song_play.CEILING + 1e-3
+    for bad in ("0", "-1", "nan", "inf", "65", "x"):
+        assert client.get(f"/song/section/s1.wav?live={bad}").status_code == 422
+
+
+def test_the_editors_loop_keeps_its_level_through_an_edit(client, monkeypatch):
+    client.get("/song/plan.json")
+    was = wav(client.get("/song/cell/s1/t1.wav?quick=1"))
+    np.testing.assert_array_equal(was, wav(client.get("/song/cell/s1/t1.wav")))
+    pan(client, "td")  # another track: this one sounds as it did
+    forbid_song_gain(client, monkeypatch)
+    np.testing.assert_array_equal(was, wav(client.get("/song/cell/s1/t1.wav?quick=1")))
+
+
+def test_the_editors_loop_waits_for_no_other_section(client, monkeypatch):
+    forbid_song_gain(client, monkeypatch)
+    svc = client.app.state.svc
+    monkeypatch.setattr(type(svc), "song_head_gain", svc.song_gain)
+    assert np.abs(wav(client.get("/song/cell/s1/t1.wav?quick=1"))).max() > 0
+
+
+def test_a_song_starts_from_the_section_asked_for(client):
+    whole = song(client)["sections"]
+    plan = client.get(f"/song/plan.json?head=1&at={whole[1]['id']}").json()
+    assert plan["head"] is True
+    (only,) = plan["sections"]
+    assert only["section_id"] == whole[1]["id"]
+    assert only["start_bar"] == whole[0]["bars"] * whole[0]["repeats"]
+    head = client.get(only["url"])
+    assert np.abs(wav(head)).max() > 0
+    full = client.get("/song/plan.json?head=1").json()  # still a head start
+    assert full["sections"][0]["section_id"] == whole[0]["id"]
+
+
+def test_a_quiet_plan_shows_no_progress(client, monkeypatch):
+    svc, said = client.app.state.svc, []
+    task = svc.events.task
+    monkeypatch.setattr(
+        svc.events, "task", lambda label, *a: said.append(label) or task(label, *a)
+    )
+    assert client.get("/song/plan.json?quiet=1").status_code == 200
+    assert "Rendering song" not in said
+
+
+def test_a_render_someone_waits_on_is_not_held_back_by_its_own_wait(monkeypatch):
+    """▶ on a page still preparing the song: ▶ waits for the background's
+    section while the background held back for ▶, `LIVE_YIELD_S` a job."""
+    monkeypatch.setattr(sq, "LIVE_YIELD_S", 5.0)
+    cache, began = StemCache(), threading.Event()
+
+    def background():
+        began.set()
+        time.sleep(0.2)  # ▶ has come for the same key by now
+        for _ in range(3):
+            sq.yield_to_live()
+        return np.ones((4, 2))
+
+    t = threading.Thread(target=lambda: once(cache, "k", background))
+    t.start()
+    began.wait(5)
+    at = time.perf_counter()
+    with live_render():
+        got = once(cache, "k", lambda: np.zeros((4, 2)))
+    t.join()
+    assert time.perf_counter() - at < 2.5 and np.all(got == 1.0)
