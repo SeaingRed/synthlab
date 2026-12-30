@@ -77,12 +77,13 @@ def test_the_mix_view_draws_a_strip_for_every_track(client):
         "eq.high",
     ]
     assert 'class="knob fader"' in one
-    # the audio track has no pan, sends, duck or role, but an EQ (its chain
+    # the audio track has no duck or role, but a pan, sends and an EQ (its chain
     # runs over its takes); the drums do not duck under themselves
     audio = html.split('data-strip="ta"')[1].split("</fieldset>")[0]
-    for name in ("pan", "send.0", "send.1", "duck", "role"):
+    for name in ("duck", "role"):
         assert re.search(rf'name="{name}"[^>]*disabled', audio), name
-    assert not re.search(r'name="eq.low"[^>]*disabled', audio)
+    for name in ("pan", "send.0", "send.1", "eq.low"):
+        assert not re.search(rf'name="{name}"[^>]*disabled', audio), name
     drums = html.split('data-strip="td"')[1].split("</fieldset>")[0]
     assert re.search(r'name="duck"[^>]*disabled', drums)
     assert not re.search(r'name="pan"[^>]*disabled', drums)
@@ -243,7 +244,6 @@ def test_hostile_strip_posts_change_nothing(client):
     refused(strip(client, "t1", {"mute": "maybe"}), "on or off")
     refused(strip(client, "t1", {"send.7": "0.5"}), "No such send")
     refused(strip(client, "t1", {"eq.sub": "3"}), "No such EQ band")
-    refused(strip(client, "ta", {"pan": "0.5"}), "audio track")
     refused(strip(client, "td", {"duck": "0.5"}), "synth")
     refused(strip(client, "t1", {}), "Nothing to change")
     refused(strip(client, "t1", {"patch": "{}", "name": "x"}), "Nothing to change")

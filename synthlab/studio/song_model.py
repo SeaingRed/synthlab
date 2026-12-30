@@ -178,13 +178,15 @@ def _pattern(song: dict, pattern_id) -> dict:
 
 
 # a loop's audio on the song (`schema`'s `take_turns`; absent on a plain take)
-TAKE_TURNS = ("fit", "turn", "turns")
+# and where in its bar a take starts (`beat`, in beats; absent on the bar line)
+TAKE_TURNS = ("fit", "turn", "turns", "beat")
 
 
 def take_turns(take: dict) -> dict:
     """What makes a placed take a loop, of the fields it has: `fit` (the
     tempo it was played at: the render stretches it to the section's),
-    `turn` (the bars of one time round) and `turns` (how many times)."""
+    `turn` (the bars of one time round) and `turns` (how many times) — and
+    `beat`, how far into its bar any take starts."""
     return {k: take[k] for k in TAKE_TURNS if take.get(k)}
 
 
@@ -1915,7 +1917,8 @@ def _own_takes(
 ) -> tuple[tuple, list]:
     """The section's takes split by who renders them: `(own, rest)`. `own`
     is one `(stem name, takes, chain)` an audio track that sounds and has
-    a rack or a lane here (`SectionParts.takes`), in song order; `rest`
+    a rack, a lane here, a pan or a send (`SectionParts.takes`), in song
+    order; `rest`
     the placed takes (`clips`, as `song_bridge.section_loop` lists them)
     that stay in the one shared takes stem. No such track: `((), clips)`,
     so every song from before the audio rack keeps its stems and keys."""
@@ -1932,7 +1935,17 @@ def _own_takes(
         for tid, t in audio.items()
         if tid in whose
     }
-    split = [tid for tid in audio if tid in chains and (chains[tid] or lanes.get(tid))]
+    split = [
+        tid
+        for tid, t in audio.items()
+        if tid in chains
+        and (
+            chains[tid]
+            or lanes.get(tid)
+            or t.get("pan")
+            or any(v > 0 for v in (t.get("sends") or {}).values())
+        )
+    ]
     if not split:
         return (), clips
     own = tuple(
@@ -1962,7 +1975,7 @@ def _with_mix(
     by_id = {t["id"]: t for t in song["tracks"]}
     buses = {r["id"]: r for r in song.get("returns") or ()}
     mix: dict = {}
-    for stem, tid in stems.items():
+    for stem, tid in (stems | {f"clips:{tid}": tid for tid in own_takes}).items():
         t = by_id.get(tid)
         if t is None or not audible(song, t):
             continue

@@ -188,6 +188,11 @@ def where_used(use: dict | None, undo_note: str = _UNDO_DELETE) -> str:
         where.append(n(use["drums"], "drum row", "drum rows"))
     if use.get("saved"):
         where.append(n(use["saved"], "saved revert point", "saved revert points"))
+    if use.get("projects"):
+        names = use["projects"]
+        more = f" and {len(names) - 4} more" if len(names) > 4 else ""
+        listed = ", ".join(f"“{p}”" for p in names[:4])
+        where.append(f"the saved project{'s' * (len(names) > 1)} {listed}{more}")
     if use.get("undo"):
         steps = n(use["undo"], "undo step", "undo steps")
         where.append(f"{steps} of the song ({undo_note})")

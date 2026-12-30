@@ -63,6 +63,7 @@ from .. import (
     beatpick,
     drumops,
     limits,
+    locks,
     meter,
     moves,
     schema,
@@ -1112,6 +1113,23 @@ def _unit(form: dict, key: str, what: str) -> float:
     return min(1.0, max(0.0, v))
 
 
+def _lane_points(raw: str) -> list[list[float]]:
+    """A posted lane: [[position, value], ...], every number finite and
+    clamped to 0..1, in order of position (two at one position keep the
+    order they were posted in: a hard step)."""
+    try:
+        pts = json.loads(raw)
+        out = [[float(x), float(v)] for x, v in pts]
+    except ValueError, TypeError, RecursionError:
+        raise sm.SongError("A lane is a list of points.") from None
+    if not all(math.isfinite(n) for p in out for n in p):
+        raise sm.SongError("A point's place and value are numbers.")
+    if not 2 <= len(out) <= limits.MAX_LANE_POINTS:
+        raise sm.SongError(f"A lane has 2 to {limits.MAX_LANE_POINTS} points.")
+    out = [[min(1.0, max(0.0, x)), min(1.0, max(0.0, v))] for x, v in out]
+    return sorted(out, key=lambda p: p[0])
+
+
 @router.post("/song/cell/auto")
 def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
     """A cell's automation lanes (`song_model.set_lane`): `section_id`,
@@ -1122,7 +1140,11 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
       nothing moves until it is shaped;
     - `set`: `start` and `end` (0..1 of the target's range), and with
       `mid_on` a third breakpoint `mid` at `mid_at` (defaults: halfway
-      between them, at the middle of the pass);
+      between them, at the middle of the pass); with `keep` the points
+      between the lane's first and last stay as they are and only the two
+      ends' values move (the drawer's start / end sliders);
+    - `points`: the whole lane, a JSON list of [position, value] pairs, both
+      0..1 (the drawer's graph, lanepoints.js), 2 to MAX_LANE_POINTS;
     - `remove` (also of a lane whose FX unit is gone).
 
     The drawer's menu names an FX unit that has no id yet by its place
@@ -1150,10 +1172,19 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
         elif op == "set":
             start, end = _unit(form, "start", "Start"), _unit(form, "end", "End")
             points = [[0.0, start], [1.0, end]]
-            if form.get("mid_on"):
+            old = next(
+                (ln for ln in sm.cell_lanes(sec, tid) if ln["target"] == target), None
+            )
+            if form.get("keep") and old:
+                own = [list(p) for p in old["points"]]
+                own[0][1], own[-1][1] = start, end
+                points = own
+            elif form.get("mid_on"):
                 at = _unit(form, "mid_at", "The mid point") if "mid_at" in form else 0.5
                 mid = _unit(form, "mid", "Mid") if "mid" in form else (start + end) / 2
                 points.insert(1, [min(0.95, max(0.05, at)), mid])
+        elif op == "points":
+            points = _lane_points(form.get("points", ""))
         else:
             raise sm.SongError("No such lane edit.")
         sm.set_lane(song, sid, tid, target, points)
@@ -1334,7 +1365,7 @@ def _notes_grid(song: dict, p: dict, form: dict) -> None:
         "guitar": hand.get("pattern", ""),
         "guitar_shape": hand.get("shape", ""),
     }
-    lanes = ("vel.", "slide.", "arp_mode", "arp_octaves", "strum", "guitar")
+    lanes = ("vel.", "slide.", "nchance.", "arp_mode", "arp_octaves", "strum", "guitar")
     merged |= {k: v for k, v in form.items() if k.startswith(lanes)}
     arr = arrangement_from_form(merged, sm.bar_choices(spb), m)
     whole = "bars" in form or "steps" in form
@@ -1388,7 +1419,13 @@ def _notes_grid(song: dict, p: dict, form: dict) -> None:
         p,
         note_nudge=schema.clean_nudge(p.get("note_nudge"), p["cells"]),
         note_chance={
-            k: v for k, v in (p.get("note_chance") or {}).items() if int(k) < total
+            k: v
+            for k, v in (
+                arr.note_chance
+                if any(k.startswith("nchance.") for k in form)
+                else p.get("note_chance") or {}
+            ).items()
+            if int(k) < total
         },
         # each note's own feel stays on the notes still starting where it is
         note_feel=schema.clean_feel(p.get("note_feel"), p["cells"], p.get("cuts")),
@@ -1481,6 +1518,25 @@ def _track_tones(svc, song: dict, p: dict, form: dict, rows: list[str]) -> list[
     )
     at = midi(form["row"]) if form.get("row") in rows else midi(rows[-1])
     return [name_of(m) for m in chordtrack.voiced(chord, at)]
+
+
+@router.post("/song/pattern/{pattern_id}/locks")
+def pattern_locks(request: Request, pattern_id: str, form: StrForm, svc: Svc):
+    """The drawer's lock lane on a pool pattern: the post Perform's sends
+    (`locks.edit`), one song undo step."""
+
+    def change(song):
+        p = _pattern(song, pattern_id)
+        if p["kind"] != "notes":
+            raise sm.SongError("Locks sit on notes.")
+        try:
+            new = locks.edit(p.get("note_locks") or {}, p["cells"], form)
+        except (ValueError, locks.NoNote) as err:
+            said = str(err) if isinstance(err, locks.NoNote) else "No such lock."
+            raise sm.SongError(said) from None
+        _set_optional(p, note_locks=new)
+
+    return _commit(svc, change, label="lock")
 
 
 @router.post("/song/pattern/{pattern_id}/tool/{op}")

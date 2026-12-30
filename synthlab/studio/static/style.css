@@ -3210,16 +3210,24 @@ html[data-motion="calm"] .song-playhead { display: none; }
 /* a cell's automation lanes: one row a lane, a knob for each breakpoint */
 .drawer-lanes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
   padding-top: 8px; border-top: 1px solid var(--line); }
-.lane-row { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.lane-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
 .lane-form { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .lane-form label, .lane-add label { display: inline-flex; align-items: center; gap: var(--s15);
   font-size: var(--fs-xs); color: var(--text-dim); }
-.lane-form input[type="range"]:not(.knob) { width: 7.5em; }
 .lane-form output { min-width: 4.5em; color: var(--text); font-variant-numeric: tabular-nums; }
 .lane-name { min-width: 8.5em; font-size: var(--fs-s); color: var(--text); }
-.lane-shape { flex: none; width: 64px; height: 24px; overflow: visible; border-radius: var(--r-xs);
-  background: var(--bg-inset); }
-.lane-shape polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+/* the lane's graph: one pass of the section, a line a bar, a button a point */
+.lane-edit { flex: 1 0 100%; display: grid; gap: var(--s15); min-width: 0; }
+.lane-graph { position: relative; height: 96px; margin: 0 8px; border-radius: var(--r-xs); cursor: crosshair; touch-action: none;
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / var(--bars))), var(--bg-inset); }
+.lane-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.lane-graph polyline { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.lane-pt { position: absolute; left: var(--x); top: var(--y); width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0;
+  border: 2px solid var(--accent); border-radius: 50%; background: var(--bg-inset); cursor: grab; touch-action: none; }
+.lane-pt.on { background: var(--accent); }
+.lane-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15); }
+.lane-tools label { display: inline-flex; align-items: center; gap: var(--s15); font-size: var(--fs-xs); color: var(--text-dim); }
+.lane-tools .field { width: 6em; }
 .lane-add { display: inline-flex; align-items: center; gap: var(--s15); }
 /* an FX lane whose unit left the rack: named, inert, removable */
 .lane-missing .lane-name { color: var(--text-dim); text-decoration: line-through; }
@@ -4817,6 +4825,25 @@ select.field { padding-right: 20px; }
 .st-task { color: var(--signal-text); overflow: hidden; text-overflow: ellipsis; }
 .st-task:empty { display: none; }
 /* "CPU 12% · 16 voices · wasm" at its widest, so a voice more or less moves nothing */
+/* the open project and its menu (fragments/project_bar.html, projects.html) */
+.project-bar { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.project-name { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.projects-pop { inset: auto; position-area: bottom span-right; margin: 4px 0 0; width: min(92vw, 420px); max-height: 80vh; overflow-y: auto; }
+.projects-pop :is(h3, p) { margin: 0 0 var(--s1); }
+.projects-pop section + section { margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.prj-state small, .prj-open small { color: var(--text-dim); }
+.prj-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-bottom: var(--s1); }
+.prj-row > .field { flex: 1; min-width: 12ch; }
+.prj-list { list-style: none; margin: 0; padding: 0; }
+.prj { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; border-bottom: 1px solid var(--line); }
+.prj-open { display: grid; gap: 1px; padding: var(--s1); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.prj-open:not(:disabled):hover { background: color-mix(in oklab, var(--text), transparent 92%); }
+.prj-open:disabled { cursor: default; }
+.prj-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-open .prj-open b { color: var(--accent-text); }
+.prj-more { display: contents; }
+.prj-more > summary { list-style: none; }
+.prj-more > .prj-row { grid-column: 1 / -1; padding: var(--s1); }
 .statusbar .cpu-meter { font: inherit; color: var(--text-dim); margin: 0; min-width: 26ch; }
 .statusbar .cpu-meter.hot { color: var(--danger-text); }
 /* now playing (#now-playing, transport.js): the first thing in the strip —
@@ -4882,6 +4909,7 @@ select.field { padding-right: 20px; }
   .statusbar > .meter { margin-left: auto; }
   .statusbar .np { padding-block: 0; gap: var(--s1); }
   .statusbar .np .btn { min-height: 0; height: 16px; width: 16px; padding: 0; font-size: var(--fs-2xs); }
+  .project-bar .btn { min-height: 0; height: 18px; padding-block: 0; font-size: var(--fs-2xs); }
   .statusbar .np-led { width: 7px; height: 7px; }
   .statusbar .st + .st::before, .statusbar .status-facts ~ .st:not(:empty, [hidden])::before { height: 9px; }
 }
@@ -7255,6 +7283,8 @@ input[type="range"].knob.fader {
 .ptm-row .btn:not([aria-pressed="true"]) { border-color: transparent; background: transparent; box-shadow: none; }
 .ptm-row .btn:not(:disabled):hover { background: color-mix(in oklab, var(--text), transparent 90%); }
 .ptm-row > .roll-stamp { display: inline-flex; align-items: center; gap: 1px; }
+.note-feel { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-2xs); color: var(--text-dim); }
+.note-feel .field { width: 4.6em; }
 .ptm-sep { flex: none; width: 1px; align-self: stretch; margin: 3px var(--s1); background: var(--line); }
 /* Q (the loop open on the grid): its rates and strengths, ✦ */
 .lp-q-panel:popover-open { display: grid; justify-items: start; gap: var(--s1); padding: var(--s2); }
@@ -8620,8 +8650,11 @@ html[data-looper-rec="rec"] .looper-pip[data-on="1"] { background: var(--danger)
 .sound-card[data-tone]:not([data-tone="other"]) .tagchips i:first-child { color: var(--tone-text); }
 
 /* Pen-friendly lock quick-pills, Synths header compaction, and Day theme contrast polish */
-.lock-head { display: grid; gap: 2px; align-items: start; }
-.lock-pills { display: flex; flex-wrap: wrap; gap: 2px; }
+/* the menu keeps to the label column (it ran over the first steps); the quick
+   picks take a row of their own under the lanes */
+.lock-head { display: contents; }
+.rowlabel.lock-field { min-width: 0; }
+.lock-pills { order: 1; grid-column: 1 / -1; justify-self: start; position: sticky; left: 0; display: flex; gap: 2px; }
 .lock-pill { padding: 1px 4px; font-size: var(--fs-2xs); min-height: 18px; }
 .lock-pill[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); }
 .cockpit .view-head { padding-block: 2px; min-height: 0; }

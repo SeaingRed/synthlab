@@ -19,6 +19,7 @@ from ...sequencer import midi, name_of
 from .. import (
     clips,
     limits,
+    locks,
     longaudio,
     looplib,
     rollview,
@@ -79,37 +80,42 @@ def _lane_text(target: str, v: float) -> str:
     """A lane value (0..1 of its range) as the drawer reads it out: the
     level as a percentage of the track's own, a field or an FX parameter
     in its unit."""
+    lo, hi, digits, unit = _lane_scale(target)
+    text = f"{lo + v * (hi - lo):.{digits}f}"
+    return f"{text}%" if unit == "%" else f"{text} {unit}".strip()
+
+
+def _lane_scale(target: str) -> tuple[float, float, int, str]:
+    """How a lane's 0..1 reads: (bottom, top, decimals, unit) in the unit
+    shown — what `_lane_text` prints and the graph's fields take."""
     lo, hi = lane_range(target)
-    x = lo + v * (hi - lo)
     if target == GAIN:
-        return f"{x * 100:.0f}%"
+        return lo * 100, hi * 100, 0, "%"
+    wide = hi - lo >= 100
     if fx := parse_fx(target):
         unit = FX_PARAM_UNITS.get(fx[2], "")
         if unit == "%":
-            return f"{x * 100:.0f}%"
-        text = f"{x:.0f}" if hi - lo >= 100 else f"{x:.1f}" if unit else f"{x:.2f}"
-        return f"{text} {unit}".strip()
+            return lo * 100, hi * 100, 0, "%"
+        return lo, hi, 0 if wide else 1 if unit else 2, unit
     spec = spec_of(target)
-    text = f"{x:.0f}" if hi - lo >= 100 else f"{x:.2f}"
-    return f"{text} {spec.unit}".strip() if spec else text
+    return lo, hi, 0 if wide else 2, spec.unit if spec else ""
 
 
 def _lane_row(lane: dict) -> dict:
-    """One lane for the drawer: its start and end values, the mid
-    breakpoint the sliders edit (a three-point lane's; a longer lane, only
-    ever imported, shows its ends), readouts and a thumbnail's points."""
+    """One lane for the drawer: its two ends' values (the sliders), every
+    point (the graph: place, value, and the value as text), how its values
+    read (`_lane_scale`) and the graph's line."""
     target, pts = lane["target"], lane["points"]
-    mid = pts[1] if len(pts) == 3 else None
+    lo, hi, digits, unit = _lane_scale(target)
     return {
         "target": target,
         "label": lane_label(target),
-        "points": len(pts),
+        "points": [(t, v, _lane_text(target, v)) for t, v in pts],
+        "scale": {"lo": lo, "hi": hi, "digits": digits, "unit": unit},
         "start": pts[0][1],
         "end": pts[-1][1],
-        "mid": mid,
         "start_text": _lane_text(target, pts[0][1]),
         "end_text": _lane_text(target, pts[-1][1]),
-        "mid_text": _lane_text(target, mid[1]) if mid else "",
         # the polyline `curves.curve_svg` draws (viewBox 0 0 100 40), as
         # plain numbers: the Song templates mark nothing safe
         "shape": " ".join(f"{t * 100:.1f},{40 - v * 40:.1f}" for t, v in pts),
@@ -673,6 +679,9 @@ class SongPage:
                 for unit, choices in (sm.fx_lane_menu(track) if room else ())
                 if (left := [(t, name) for t, name in choices if t not in used])
             ],
+            # the lanes' ruler: one pass of the section, in its bars' beats
+            "lane_bars": sec["bars"] if sec else 1,
+            "lane_beats": sm.section_clock(song, sec).bar_beats if sec else 4,
             "hidden_count": hidden,
             # how many bars one loop of the cell's section is (the solo
             # audition's playhead: its WAV is one cycle)
@@ -689,6 +698,8 @@ class SongPage:
             ),
             "span": span,
             "oct": octave,
+            # its parameter locks, as Perform's lock lane draws them
+            "locks": locks.view_of(p.get("note_locks") or {}) if roll else None,
             # what the piano roll draws behind the notes (`rollview`)
             "roll": roll,
             # the bars this pattern may have at its resolution (8 while

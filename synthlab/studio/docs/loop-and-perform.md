@@ -616,6 +616,7 @@ gesture becomes:
 | a stamp | the in-key chord on the clicked row (`STAMPS`: triad, 7th, 9th, sus2, sus4, power — scale steps up `key_ladder`) as simultaneous notes of the chosen length; in the drawer also "chord track": the tones `chordtrack.resolve` holds under that step, root position from the nearest root at or below the row. A tone the window has no row for is left out, and the toast says how many | `…/notes/stamp` (`row`, `step`, `q`, `len`) |
 | ◀ ▶ ▲ ▼ ±8va with a selection | the same `move` (an octave = however many rows of the window an octave is); without one they are the pattern tools (the whole window; shift wraps) | `…/notes/shift_left` … with `sel` |
 | snap | each note (each selected note) loses its own feel (`note_feel`) and plays as a grid note again: its step's timing and velocity, gated | `…/notes/snap` |
+| starts / ends / level (notefeel.js) | `feel`: each selected note's own feel set by hand (`note_feel`): where it starts and is let go, in % of a step from its first and last line, and its level in % of its step's velocity. A part not typed keeps what the note plays now; a note over 15 steps long is let go at most 1.5 steps early once it has a feel (`notefeel.END_RANGE`). The fields show the first selected note's | `…/notes/feel` (`start`, `end`, `level`) |
 
 `…` is `/fragment/pattern` on Perform (`@pattern_edit`: one pattern-undo
 step) and `/song/pattern/{id}/tool/` in the drawer (one song-undo step;
@@ -1204,13 +1205,16 @@ edited lane's (a layer slot keeps its own in its `seq`:
 - **On the roll**: a row "lock" in the velocity lane's place, as the chance
   lane (`html[data-roll-lane="lock"]`; the chance row's label flips to it,
   the lock row's label is its field menu, whose first item, "vel", flips
-  back; PageUp in it to the chance lane). locks.js draws the chosen field's
+  back; quick picks on a row of their own under the lanes; PageUp in it to the chance lane). locks.js draws the chosen field's
   bars from the row's `data-locks` (`locks.view`: shares of the range, log
   for a cutoff), a drag across the lane sets each step it crosses in ONE
   post, a double-click or Delete clears, ↑ ↓ step 5 %. `POST
   /fragment/locks` (`step`, one or comma-separated; `field`; `x` a share a
   step, or `clear=1`): a step with no note is refused with a word. Nothing
   in the row is named (the grid's form never carries it).
+- **In the Song drawer too**, with the chance lane: the same rows on a song
+  pattern (`note_locks`, `note_chance`); the row's `data-post` names its
+  route, `POST /song/pattern/{id}/locks` (`locks.edit` reads both).
 - **Absent means absent** (`schema.ARR_OPTIONAL`): no key, file, slot or
   pattern gains the field while no step has a lock, and the audio is the
   old one to the sample — no `RENDER_REV`.

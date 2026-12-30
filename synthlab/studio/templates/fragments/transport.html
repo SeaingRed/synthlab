@@ -215,6 +215,10 @@
             {{ roll_op("/fragment/pattern/notes/", "shorten") }}
             {{ roll_op("/fragment/pattern/notes/", "lengthen") }}
           </div>
+          <div class="ptm-row" role="group" aria-label="the selected notes">
+            <span class="caps ptm-cap">notes</span>
+            {{ roll_op("/fragment/pattern/notes/", "feel") }}
+          </div>
           <div class="ptm-row" role="group" aria-label="velocity">
             <span class="caps ptm-cap">velocity</span>
             {% for op, word, hint in (("vel_humanise", "humanise", "Nudge each note's velocity a little, at random"), ("vel_ramp", "ramp ↗", "Quiet to loud across the loop"),

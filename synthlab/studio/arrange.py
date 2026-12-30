@@ -1669,14 +1669,15 @@ def build_clips_song(
         if c.get("fit"):
             audio = _fitted(clip_root, str(c["clip"]), audio, c["fit"] / arr.bpm)
         turn = int(c.get("turn") or 0)
+        beat = float(c.get("beat") or 0.0)  # into its bar
         if not turn:
-            song.play("clips", audio, at * bar_beats(arr), gain)
+            song.play("clips", audio, at * bar_beats(arr) + beat, gain)
             continue
         # a loop's audio: one turn cut to its bars, so the next one starts
         # clean; the turns past the loop being rendered are not placed
         audio = _one_turn(audio, turn * bar_beats(arr) * 60.0 / arr.bpm)
         for k in range(at, min(bars_cap, at + turn * int(c.get("turns") or 1)), turn):
-            song.play("clips", audio, k * bar_beats(arr), gain)
+            song.play("clips", audio, k * bar_beats(arr) + beat, gain)
     return song
 
 

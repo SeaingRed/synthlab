@@ -37,20 +37,18 @@
             hx-post="{{ post }}" hx-vals='{"solo": "{{ 'off' if x.solo else 'on' }}"}' hx-swap="none"
             data-cmd="Solo {{ x.name }}" data-cmd-group="Mix" data-menu="Solo" aria-label="solo {{ x.name }}" title="Solo">S</button>
   </div>
-  {% set off = not x.chained %}
-  {% set why = "An audio track has no pan or sends yet: its EQ and its rack (the Song page's drawer) are on its takes" %}
-  <label class="mix-ctl" title="{{ why if off else 'Pan · double-click: centre' }}"><span class="caps">pan</span>
+  <label class="mix-ctl" title="Pan · double-click: centre"><span class="caps">pan</span>
     <input type="range" class="knob knob-s" data-bipolar id="mix-{{ x.id }}-pan" name="pan" min="-1" max="1" step="0.05" value="{{ x.pan }}" data-default="0"
            hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(x.pan, -1, 1) }}"
-           aria-label="{{ x.name }} pan"{{ ' disabled' if off }}>
+           aria-label="{{ x.name }} pan">
     {%- set p = (x.pan * 100) | round | int %}
     <output class="mix-val" for="mix-{{ x.id }}-pan" data-pct data-pan>{{ 'C' if p == 0 else ('L' ~ (-p) if p < 0 else 'R' ~ p) }}</output></label>
   {% for slot in mix.slots %}
   {% set v = x.sends[loop.index0] %}
-  <label class="mix-ctl" title="{{ why if off else 'Send ' ~ slot ~ ': how much of ' ~ x.name ~ ' feeds return ' ~ slot ~ (' — the first one turned up makes the returns' if not mix.returns else '') }}"><span class="caps">{{ slot }}</span>
+  <label class="mix-ctl" title="{{ 'Send ' ~ slot ~ ': how much of ' ~ x.name ~ ' feeds return ' ~ slot ~ (' — the first one turned up makes the returns' if not mix.returns else '') }}"><span class="caps">{{ slot }}</span>
     <input type="range" class="knob knob-s" id="mix-{{ x.id }}-send{{ loop.index0 }}" name="send.{{ loop.index0 }}" min="0" max="1" step="0.01" value="{{ v }}" data-default="0"
            hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(v, 0, 1) }}"
-           aria-label="{{ x.name }} send {{ slot }}"{{ ' disabled' if off }}>
+           aria-label="{{ x.name }} send {{ slot }}">
     <output class="mix-val" for="mix-{{ x.id }}-send{{ loop.index0 }}" data-pct>{{ (v * 100) | round | int }}%</output></label>
   {% endfor %}
   <label class="mix-ctl" title="{{ 'Duck: how far the kick pushes ' ~ x.name ~ ' down (its sidechain unit; added on the first touch)' if x.ducks else 'Only a synth track ducks under the kick' }}"><span class="caps">duck</span>

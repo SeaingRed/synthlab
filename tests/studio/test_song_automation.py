@@ -672,6 +672,22 @@ def test_setting_a_lane_writes_its_breakpoints(studio):
     assert "auto" not in song(studio)["sections"][0]
 
 
+def test_the_graph_posts_a_whole_lane_and_the_ends_keep_what_lies_between(studio):
+    cut = [[0.0, 0.5], [0.6, 0.6], [0.6, 0.0], [1.0, 0.0]]  # a hard step
+    r = _auto(
+        studio, op="points", target="gain", points=json.dumps(cut[::-1][2:] + cut[2:])
+    )
+    assert r.status_code == 200
+    _auto(studio, op="points", target="gain", points=json.dumps(cut))
+    assert _lanes(studio)[0]["points"] == cut
+    # the drawer's two sliders move the ends alone
+    _auto(studio, op="set", target="gain", start="0.25", end="0.1", keep="1")
+    assert _lanes(studio)[0]["points"] == [[0.0, 0.25], *cut[1:3], [1.0, 0.1]]
+    # clamped, and sorted by place
+    _auto(studio, op="points", target="gain", points="[[2, 5], [-1, 0.5]]")
+    assert _lanes(studio)[0]["points"] == [[0.0, 0.5], [1.0, 1.0]]
+
+
 @pytest.mark.parametrize(
     ("data", "word"),
     [
@@ -683,6 +699,15 @@ def test_setting_a_lane_writes_its_breakpoints(studio):
         ({"op": "add", "target": ""}, "automate that"),
         ({"op": "add"}, "automate that"),
         ({"op": "nope", "target": "cutoff"}, "No such lane edit"),
+        ({"op": "points", "target": "cutoff"}, "list of points"),
+        ({"op": "points", "target": "cutoff", "points": "{"}, "list of points"),
+        ({"op": "points", "target": "cutoff", "points": "[[0,1,2]]"}, "list of"),
+        ({"op": "points", "target": "cutoff", "points": "[[0,1]]"}, "2 to"),
+        (
+            {"op": "points", "target": "cutoff", "points": json.dumps([[0, 0]] * 17)},
+            "2 to",
+        ),
+        ({"op": "points", "target": "cutoff", "points": "[[0,NaN],[1,1]]"}, "numbers"),
         ({"target": "cutoff"}, "No such lane edit"),
         ({"op": "add", "target": "cutoff", "track_id": "td"}, "automate that"),
         ({"op": "add", "target": "cutoff", "track_id": "ta"}, "automate that"),
@@ -725,13 +750,12 @@ def test_the_drawer_draws_a_cells_lanes_and_the_arranger_marks_the_cell(studio):
     # (a lane's read-out is the parameter's own units while its slider is
     # 0..1: `data-untyped`, so it takes no typed value — tweaktype.js)
     plain = drawer.replace("<output data-untyped>", "<output>")
-    plain = plain.replace("<output data-pct>", "<output>")
     assert "<output>60 Hz</output>" in plain and "<output>16000 Hz</output>" in plain
-    assert "<output>8030 Hz</output>" in plain  # the mid point, halfway
+    assert "Cutoff point 2: bar" in drawer and ", 8030 Hz" in drawer  # every point
+    assert drawer.count('class="lane-pt"') == 5  # is a button on the graph
     assert "<output>0%</output>" in plain and "<output>100%</output>" in plain
     assert "<output data-untyped>60 Hz</output>" in drawer
-    assert 'name="mid_on" checked' in drawer and 'name="mid_at"' in drawer
-    assert 'points="0.0,40.0 50.0,20.0 100.0,0.0"' in drawer  # the thumbnail
+    assert 'points="0.0,40.0 50.0,20.0 100.0,0.0"' in drawer  # the graph's line
     # the menu offers what is not automated yet
     menu = drawer[drawer.index('class="lane-add"') :]
     assert '<option value="resonance">Resonance</option>' in menu

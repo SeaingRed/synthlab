@@ -37,6 +37,6 @@
           {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}" {% if hand.get("shape") == v %}selected{% endif %}>{{ name }}</option>{% endfor %}
         </select></label>
       </div>
-      {{ note_grid(d.rows, p.bars * p.steps_per_bar, p.cells, p.slides, p.velocities, root_rows=d.roll.roots, steps_per_bar=p.steps_per_bar, cuts=p.cuts or [], roll=d.roll, zoom="drawer", span=d.span, oct=d.oct, bar_meter=p.get("meter") or "4/4", feel=p.get("note_feel")) }}
+      {{ note_grid(d.rows, p.bars * p.steps_per_bar, p.cells, p.slides, p.velocities, root_rows=d.roll.roots, steps_per_bar=p.steps_per_bar, cuts=p.cuts or [], roll=d.roll, zoom="drawer", span=d.span, oct=d.oct, bar_meter=p.get("meter") or "4/4", chance=p.get("note_chance") or {}, nudge=p.get("note_nudge"), feel=p.get("note_feel"), locks=d.locks, lock_post="/song/pattern/" ~ p.id ~ "/locks") }}
     </form>
     </div>

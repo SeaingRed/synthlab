@@ -410,4 +410,5 @@ def test_the_mix_views_eq_reaches_an_audio_track(studio):
     assert r.status_code == 200, r.text[:300]
     assert [u["kind"] for u in _chain(studio)] == ["eq"]
     assert _chain(studio)[0]["params"]["low"] == -6.0
-    refused(post(studio, "/song/mix/strip/ta", {"pan": "0.5"}), "no pan")
+    assert post(studio, "/song/mix/strip/ta", {"pan": "0.5"}).status_code == 200
+    assert next(t for t in song(studio)["tracks"] if t["id"] == "ta")["pan"] == 0.5

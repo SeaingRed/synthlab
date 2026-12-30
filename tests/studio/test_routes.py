@@ -363,6 +363,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/module/{key}"),  # a module a page adds (workspace.py MODULES)
     (["GET"], "/fragment/palette"),  # the command palette's search: sounds, clips
     (["GET"], "/fragment/piano/job"),  # the grand piano's download card
+    (["GET"], "/fragment/projects"),  # the projects menu
     # song creation: the checklist, and the chord strip for one scope
     (["GET"], "/fragment/song/check"),
     (["GET"], "/fragment/sound-menu"),  # the one sound menu, again (soundmenu.js)
@@ -385,6 +386,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/preview/{key}.wav"),
     (["GET"], "/project.json"),
     (["GET"], "/project.zip"),  # the project with its samples and clips
+    (["GET"], "/projects/{pid}/project.zip"),
     (["GET"], "/recipe/{name}/audition.wav"),  # genre recipes shelf
     # the live voice's sampler buffers (sampler.live_payload), lock-free
     (["GET"], "/sampler/live/{sid}.bin"),
@@ -637,6 +639,11 @@ EXPECTED_ROUTES = [
     # the live looper (routes/looper.py): its set becomes sections
     (["POST"], "/looper/song"),
     (["POST"], "/project/import"),
+    (["POST"], "/projects/new"),
+    (["POST"], "/projects/save"),
+    (["POST"], "/projects/save-as"),
+    (["POST"], "/projects/{pid}/open"),
+    (["POST"], "/projects/{pid}/{op}"),
     # song creation: a style's
     # whole song / the loop arranged / one part by its generator / the
     # song's title, tempo and key / the chord track — each one commit
@@ -677,6 +684,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/pattern/{pattern_id}/delete"),
     (["POST"], "/song/pattern/{pattern_id}/duplicate"),  # a pool copy
     (["POST"], "/song/pattern/{pattern_id}/grid"),
+    (["POST"], "/song/pattern/{pattern_id}/locks"),  # the drawer's lock lane
     (["POST"], "/song/pattern/{pattern_id}/record"),  # note takes
     (["POST"], "/song/pattern/{pattern_id}/rename"),
     (["POST"], "/song/pattern/{pattern_id}/tool/{op}"),
@@ -785,6 +793,7 @@ LOCK_FREE = {
 RENDER_OUTSIDE_LOCK = {
     # the project's audio read into a zip, from a copy of the session
     "/project.zip",
+    "/projects/{pid}/project.zip",
     # the mix compare and overlap renders (routes/mixer.py): a song render each
     "/song/mix/compare",
     "/song/mix/overlap",

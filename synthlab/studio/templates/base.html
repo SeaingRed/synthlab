@@ -93,6 +93,8 @@
   <script src="{{ asset('/static/roll.js') }}" defer></script>
   <script src="{{ asset('/static/arpgrid.js') }}" defer></script>
   <script src="{{ asset('/static/locks.js') }}" defer></script>
+  <script src="{{ asset('/static/notefeel.js') }}" defer></script>
+  <script src="{{ asset('/static/projects.js') }}" defer></script>
   <script src="{{ asset('/static/zoom.js') }}" defer></script>
   <script src="{{ asset('/static/steps.js') }}" defer></script>
   {# Kit's pads: each voice's one-shot drawn on its pad, its numbers (kitpads.js) #}
@@ -154,6 +156,7 @@
   <script src="{{ asset('/static/songrec.js') }}" defer></script>
   <script src="{{ asset('/static/songtake.js') }}" defer></script>
   <script src="{{ asset('/static/songcell.js') }}" defer></script>
+  <script src="{{ asset('/static/lanepoints.js') }}" defer></script>
   <script src="{{ asset('/static/songedit.js') }}" defer></script>
   <script src="{{ asset('/static/songdrag.js') }}" defer></script>
   <script src="{{ asset('/static/songline.js') }}" defer></script>
@@ -322,6 +325,7 @@
      beside that region, not in it. The meter and #cpu-meter used to be on
      Synths, Perform and Drums only. #}
   <div class="statusbar" role="group" aria-label="status">
+    {% with oob = false, project = open_project() %}{% include "fragments/project_bar.html" %}{% endwith %}
     {# now playing (transport.js, the client's: outside the region): what
        sounds — its source, name, place and state — what waits for the bar,
        and THE stop for everything (Shift+Space), on every page. Stopped, it
@@ -372,6 +376,8 @@
   <div popover id="vox-pop" class="pop vox-pop" aria-label="Live vocal">
     <div id="vox-panel" class="vox-panel"><p class="empty-state">Opening the live vocal chain…</p></div>
   </div>
+  {#- the projects menu (routes/projects.py): fetched each time it opens -#}
+  <div popover id="projects-pop" class="pop projects-pop" aria-label="Projects"><div id="projects-list" class="projects-list"></div></div>
   {#- free record's shaper (shaper.js; fragments/free_shaper.html, drawn when
       a free take opens): a manual popover outside #view, so a page change
       keeps it and the launcher's slots stay clickable under it -#}

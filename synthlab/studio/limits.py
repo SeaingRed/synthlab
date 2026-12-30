@@ -10,6 +10,7 @@ from __future__ import annotations
 MAX_NOTATION_NODES = 4096  # visited nodes, rests and groups included
 MAX_NOTATION_DEPTH = 4
 MAX_LANE_CLIPS = 16
+MAX_TAKE_BEAT = 8.0  # how far into its bar a placed take may start, in beats
 MAX_SCENES = 16  # a v2 file's scenes, as the v2 -> v3 migration reads them
 MAX_STARRED = 64
 # ★ on a shipped sound (studio_data/favourites.json, sounds.favourites):
@@ -37,6 +38,8 @@ MAX_INCIDENTS = 200
 # path's BodySizeLimit cap (the route can't know which form it gets until
 # it has read it), and the route holds a JSON body to the tighter cap above.
 MAX_PROJECT_ZIP_BYTES = 160_000_000
+MAX_PROJECTS = 200  # kept by name in this studio (projects.py)
+MAX_PROJECT_NAME = 60
 MAX_PROJECT_ZIP_MEMBERS = 512  # entries in a bundle, project.json included
 MAX_PROJECT_ZIP_UNCOMPRESSED = 200_000_000  # all entries, unpacked
 MAX_CLIP_META_BYTES = 64_000  # one clips/<name>.meta.json in a bundle

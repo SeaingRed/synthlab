@@ -14,6 +14,7 @@ cannot see.
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Callable, Collection
 
@@ -524,6 +525,7 @@ def _nudge_tool(op: str, lane: dict, total: int, rows, arp_on: bool) -> dict:
 
 ROLL_TOOLS = frozenset(
     {"move", "copy", "remove", "resize", "legato", "half", "double", "stamp", "snap"}
+    | {"feel"}
 )
 # chord shapes as scale steps above the stamped row (`gen/chordtrack.TONES`
 # spells the chord track's the same way)
@@ -535,6 +537,8 @@ STAMPS = {
     "sus4": (0, 3, 4),
     "power": (0, 4, 7),
 }
+FEEL_PARTS = ("start", "end", "level")  # what `feel` sets, as an entry holds them
+GATE_GAP = 0.1  # the share of its run a grid note is silent (1 - arrange.NOTE_GATE)
 _NO_SEL = "That selection isn't on this grid any more."
 
 
@@ -830,6 +834,31 @@ def snap_notes(lane: dict, rows, sel) -> tuple[dict, list[tuple]]:
     return out, chosen
 
 
+def feel_notes(lane: dict, rows, sel, given: dict) -> tuple[dict, list[tuple]]:
+    """The selected notes' own feel (`note_feel`) set by hand: `given` holds
+    any of `start` / `end` (% of a step from the note's first and last
+    line) and `level` (% of its step's velocity); a part left out keeps what
+    the note plays now — a grid note its step's nudge and the grid's gate (let
+    go at most 1.5 steps early: `notefeel.END_RANGE`).
+    Returns (lane, the selected notes)."""
+    _total, _notes, chosen, _rest = _window(lane, rows, sel)
+    if not given:
+        return dict(lane), chosen
+    feel, nudge = dict(lane.get("note_feel") or {}), lane.get("note_nudge") or {}
+    for r, a, b in chosen:
+        at = float(nudge.get(str(a), 0.0))
+        k = notefeel.key(r, a)
+        now = feel.get(k) or [at, at - (b - a) * GATE_GAP, 1.0]
+        new = [
+            given[name] / 100 if name in given else now[i]
+            for i, name in enumerate(FEEL_PARTS)
+        ]
+        if (clean := notefeel.value(new)) is None:
+            raise ToolRefused("A note's level is above 0 %.")
+        feel[k] = clean
+    return {**lane, "note_feel": feel}, chosen
+
+
 def stamp(
     lane: dict, rows, tones: list[str], step: int, length: int
 ) -> tuple[dict, list[tuple]]:
@@ -904,7 +933,7 @@ def roll_tool(
         except ValueError:
             raise ToolRefused(f"{name} must be a whole number.") from None
 
-    if op in ("move", "copy", "remove", "resize") and sel is None:
+    if op in ("move", "copy", "remove", "resize", "feel") and sel is None:
         raise ToolRefused("Select some notes first.")
     if op in ("move", "copy") or op in NUDGES:
         dx, dy = NUDGES[op] if op in NUDGES else (num("dx"), num("dy"))
@@ -925,6 +954,18 @@ def roll_tool(
         out, hit = scale_lengths(lane, rows, sel, 0.5 if op == "half" else 2)
     elif op == "snap":
         out, hit = snap_notes(lane, rows, sel)
+    elif op == "feel":
+        given = {}
+        for name in FEEL_PARTS:
+            if (raw := args.get(name)) in (None, ""):
+                continue
+            try:
+                given[name] = float(raw)
+            except ValueError:
+                given[name] = math.nan
+            if not math.isfinite(given[name]):
+                raise ToolRefused(f"A note's {name} is a number.")
+        out, hit = feel_notes(lane, rows, sel, given)
     elif op == "stamp":
         row = args.get("row", "")
         if row not in rows:

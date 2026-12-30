@@ -65,8 +65,6 @@ GAIN_RANGE = (0.05, 1.5)  # what Balance may set (a fader's travel is 0..1.5)
 METER_FLOOR_DB = -48.0  # the bottom of a strip's meter
 
 EQ_FIELDS = {"low": "low", "mid": "mid_gain", "high": "high"}
-# which kinds of track have a chain the strip can reach into
-CHAINED = ("synth", "drums")
 
 
 def wet_chain(units) -> list[dict]:
@@ -245,11 +243,9 @@ def set_strip(song: dict, track_id, values: dict) -> tuple[str, str | None]:
             t["gain"] = min(1.5, max(0.0, _num(raw, "Level")))
             said, key = "track level", f"gain:{track_id}"
         elif name == "pan":
-            _needs_chain(t, "pan")
             t["pan"] = min(1.0, max(-1.0, _num(raw, "Pan")))
             said, key = "track pan", f"pan:{track_id}"
         elif name.startswith("send."):
-            _needs_chain(t, "send")
             slot = name[5:]
             if slot not in ("0", "1"):
                 raise sm.SongError("No such send.")
@@ -279,11 +275,6 @@ def set_strip(song: dict, track_id, values: dict) -> tuple[str, str | None]:
                 _own_unit(t, "eq", {})["params"][field] = v
             said, key = "track EQ", f"{name}:{track_id}"
     return said, key
-
-
-def _needs_chain(track: dict, what: str) -> None:
-    if track["kind"] not in CHAINED:
-        raise sm.SongError(f"An audio track has no {what} yet.")
 
 
 # --- an audio track's rack ----------------------------------------------------------
@@ -396,7 +387,6 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
     solo = any(t["solo"] for t in song["tracks"])
     strips = []
     for t in song["tracks"]:
-        chained = t["kind"] in CHAINED
         peak, rms = rows.get(t["id"], (0.0, 0.0))
         sends = t.get("sends") or {}
         strips.append(
@@ -409,7 +399,6 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
                 "mute": t["mute"],
                 "solo": t["solo"],
                 "heard": sm.audible(song, t),
-                "chained": chained,
                 "pan": float(t.get("pan") or 0.0),
                 "sends": [
                     float(sends.get(buses[i]["id"], 0.0)) if i < len(buses) else 0.0
