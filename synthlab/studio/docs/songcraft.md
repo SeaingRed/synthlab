@@ -302,6 +302,16 @@ it, fetches the whole plan (`refresh`) and swaps it in at a pass start.
 - A head WAV says `head=1`, which is how `/song/section/{id}.wav` knows
   to play at that gain without rendering every section first. Once the
   song's gain is known, a head request is simply the plan.
+- **▶ starts any song this way, from any section**: `&at=<section id>`
+  makes that section the head (`song_head_gain(at=)`: it and the fullest
+  one); a second start elsewhere never raises the level. A range loop
+  asks for the whole plan.
+- **The page prepares before ▶** (song.js `prepare`): the head plan, then
+  the whole one, as the page opens and 2.5 s after an edit while stopped,
+  with `quiet=1` (no progress shown) and behind any render someone waits
+  on. ▶ meanwhile waits for the background's own section rather than
+  render it twice, and the background holds back for nobody while it does
+  (`sequencer.live_blocked`).
 - Both renders run outside the studio lock (`RENDER_OUTSIDE_LOCK`,
   unchanged) with the plan's own progress events.
 

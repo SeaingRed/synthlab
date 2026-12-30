@@ -109,7 +109,7 @@
     r.t0 = t1;
     if (!events.length && !(first && r.mode === "replace")) return;
     r.sent = true;
-    return htmx.ajax("POST", `/song/pattern/${encodeURIComponent(r.pid || "new")}/record`, { swap: "none",
+    return htmx.ajax("POST", `/song/pattern/${encodeURIComponent(r.pid || "new")}/record`, { swap: "none", source: $("post-from"),
       values: { events: JSON.stringify(events), take: r.take, mode: r.mode, grid: r.grid, t0: t0.toFixed(4), t1: t1.toFixed(4),
         section_id: r.sid, track_id: r.tid, unique: r.unique } });
   }

@@ -133,7 +133,7 @@ LIVE = contextvars.ContextVar("synthlab_live_render", default=False)
 # ...and while one runs, a background render's next note or stem waits for
 # it (`yield_to_live`): a pool of its own was not enough — some 30 song
 # threads still took turns on the GIL with it (a knob 0.6-1.0 s, not 60 ms).
-_live = {"n": 0}
+_live = {"n": 0, "blocked": 0}
 _live_cv = threading.Condition()
 LIVE_YIELD_S = 2.0  # the longest a background job waits: never starved
 
@@ -158,12 +158,31 @@ def live():
             _live_cv.notify_all()
 
 
+@contextmanager
+def live_blocked():
+    """A live render waiting on what a background one is making: the
+    background holds back for nobody meanwhile. It used to hold back for
+    the very render that waited on it, `LIVE_YIELD_S` a job (a song played
+    while the page was still preparing it: over 40 s to the first sound)."""
+    if not is_live():
+        yield
+        return
+    with _live_cv:
+        _live["blocked"] += 1
+        _live_cv.notify_all()
+    try:
+        yield
+    finally:
+        with _live_cv:
+            _live["blocked"] -= 1
+
+
 def yield_to_live() -> None:
     """A background job about to start: wait while a live render runs (at
     most `LIVE_YIELD_S`). A live render's own jobs never wait."""
-    if _live["n"] and not is_live():
+    if _live["n"] and not _live["blocked"] and not is_live():
         with _live_cv:
-            _live_cv.wait_for(lambda: not _live["n"], LIVE_YIELD_S)
+            _live_cv.wait_for(lambda: not _live["n"] or _live["blocked"], LIVE_YIELD_S)
 
 
 def render_each(thunks: list) -> list:

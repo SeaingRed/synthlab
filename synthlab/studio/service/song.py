@@ -21,6 +21,8 @@ import copy
 import hashlib
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import replace
 
 import numpy as np
@@ -39,7 +41,8 @@ from ..render import (
     SectionJob,
     StemCache,
     fold_tail,
-    hold,
+    live_render,
+    once,
     result_of,
     section_pool,
 )
@@ -102,7 +105,7 @@ class SongRender:
         index = len(trial["sections"]) - 1
         # the song's level; a song with no section yet has none, and the
         # audition is levelled as a song of its own would be
-        gain = self.song_head_gain(song if song["sections"] else trial, master_fx)
+        gain = self.heard_gain(song if song["sections"] else trial, master_fx)
         solo = song_play.solo_song(trial, track_id)
         return self.section_result(solo, index, loop=True, gain=gain)
 
@@ -146,7 +149,7 @@ class SongRender:
         index = song_bridge.heard_section(song, tid, s.song_drawer)
         if index is None:
             return None
-        gain = self.song_head_gain(song, master)
+        gain = self.heard_gain(song, master)
         if s.song_edit_hear == "alone":
             solo = song_play.solo_song(song, tid)
             out = self.section_result(solo, index, loop=True, gain=gain)
@@ -253,10 +256,16 @@ class SongRender:
         key = "master-section:" + hashlib.sha1(blob.encode()).hexdigest()[:16]
         audio = self.stems.get(key)
         if audio is None:
-            audio = section_master_audio(
-                parts, master, stem_cache=self.stems, clip_root=self.state.data_dir
-            )
-            audio = hold(self.stems, key, audio)  # read-only float64 copies
+            # one render a key: the page's own (prepared as it opens) and
+            # ▶'s meet here, and the second takes the first's
+            audio = once(
+                self.stems,
+                key,
+                lambda: section_master_audio(
+                    parts, master, stem_cache=self.stems, clip_root=self.state.data_dir
+                ),
+            )  # read-only float64 copies
+        if self.stem_levels.peek(own_key) is None:  # rendered, or off the disk
             self._keep_levels(own_key, parts, audio)
         return audio
 
@@ -478,44 +487,125 @@ class SongRender:
                     found.append(lv)
                     task.step()  # one per pass, rendered or remembered
             entry["gain"] = song_play.gain_of(found)
+            self.song_memo.put(self._level_key(song), {"gain": entry["gain"]})
         else:
             task.step(2 * len(entry["passes"]))
         return entry["gain"]
 
-    def song_head_gain(self, song: dict, master_fx=(), task: Task = QUIET) -> float:
+    @staticmethod
+    def _level_key(song: dict) -> str:
+        """Which song a remembered level belongs to (`heard_gain`): its
+        tracks and sections, which an edit of their contents leaves alone
+        and another song does not share."""
+        ids = [[t["id"], t["name"]] for t in song["tracks"]]
+        ids += [[s["id"], s["name"]] for s in song["sections"]]
+        return "level:" + hashlib.sha1(json.dumps(ids).encode()).hexdigest()[:16]
+
+    def heard_gain(self, song: dict, master_fx=(), *, wait: bool = True) -> float:
+        """The level an edit is auditioned at, without rendering the song
+        again to find it: its own gain once that is known, else the one it
+        had before the edit, else a head start's (`song_head_gain`), or —
+        not to `wait` for one — 1: a song never rendered yet, heard within a
+        few dB of its level until it is."""
+        entry = self._song_idents(song, master_fx)
+        if entry["gain"] is not None:
+            return entry["gain"]
+        was = self.song_memo.get(self._level_key(song))
+        if was or not wait:
+            return was["gain"] if was else entry.get("head_gain") or 1.0
+        return self.song_head_gain(song, master_fx)
+
+    def live_result(
+        self, song: dict, index: int, *, loop: bool, gain: float, master_fx=()
+    ) -> RenderResult:
+        """The pass of a section that is playing, as it sounds after an
+        edit, at the level it plays at (`gain`; lower only where that would
+        clip it). Nothing else of the song renders: the player swaps it in
+        where it stands, and the whole plan follows (`song_plan`)."""
+        entry = self._song_idents(song, master_fx)
+        ident, parts, prev = entry["passes"][index][1 if loop else 0]
+        with live_render():
+            peak, _body = self._pass_levels(ident, parts, prev, master_fx)
+            if peak > 1e-9:
+                gain = min(gain, song_play.CEILING / peak)
+            return self.section_result(
+                song, index, loop=loop, gain=gain, master_fx=master_fx
+            )
+
+    def song_head_gain(
+        self,
+        song: dict,
+        master_fx=(),
+        task: Task = QUIET,
+        at: int = 0,
+        ahead: bool = True,
+    ) -> float:
         """The gain a song can START at before all of it is rendered: the
-        song-wide gain when that is known, else `gain_of` over the first
-        section and the fullest one (its `energy`, which a starter and an
+        song-wide gain when that is known, else `gain_of` over the section
+        it starts from (`at`, the first) and the fullest one (its
+        `energy`, which a starter and an
         auto-arrange set) — the two a starter needs first. The song-wide
         gain is the minimum over every pass, so it is never higher than
         this; where the fullest section is the loudest it is this exactly
         and the whole plan takes over without a step in level, and where it
         is not the level drops at that swap (measured over the starters:
         0 dB in 12 of 20, up to 1 dB — docs/songcraft.md). A song with no
-        `energy` has only its first section to go by."""
+        `energy` has only its first section to go by. `ahead`: someone waits
+        on it (False: the page getting ready, behind any edit's render)."""
         entry = self._song_idents(song, master_fx)
         if entry["gain"] is not None:
             return entry["gain"]
-        if entry.get("head_gain") is None:
+        if entry.get("head_gain") is None or at not in entry["head_of"]:
             secs = song["sections"]
             full = max(
                 range(len(secs)), key=lambda i: (secs[i].get("energy") or 0.0, -i)
             )
             found = []
-            for i in dict.fromkeys((0, full)):
+            both = list(dict.fromkeys((at, full)))
+            if len(both) > 1:  # side by side, ahead of any background render
+                name = "live-head" if ahead else "head"
+                with ThreadPoolExecutor(2, thread_name_prefix=name) as pool:
+                    jobs = [
+                        pool.submit(
+                            self._ahead, entry["passes"][i][0], master_fx, ahead
+                        )
+                        for i in both
+                    ]
+                    for job in jobs:
+                        job.result()
+            for i in both:
                 for ident, parts, prev in entry["passes"][i]:
                     lv = self._pass_levels(ident, parts, prev, master_fx)
                     found.append(lv)
                     task.step()
-            entry["head_gain"] = song_play.gain_of(found)
+            # (from another section later: never louder than it began)
+            was = entry.get("head_gain")
+            gain = song_play.gain_of(found)
+            entry["head_gain"] = gain if was is None else min(was, gain)
+            entry.setdefault("head_of", set()).add(at)
         return entry["head_gain"]
+
+    def _ahead(self, first: tuple, master_fx, ahead: bool = True) -> None:
+        """A section's cycle (and what folds into it) as a render someone
+        waits on."""
+        ident, parts, prev = first
+        with live_render() if ahead else nullcontext():
+            self._master_audio(ident["own"], parts, master_fx)
+            if prev is not None:
+                self._master_audio(ident["fold"], prev, master_fx)
 
     # how many passes of its first section a head plan offers: the section
     # loops until the whole plan arrives (it never should need to)
     HEAD_PASSES = 64
 
     def song_plan(
-        self, song: dict, master_fx=(), task: Task = QUIET, head: bool = False
+        self,
+        song: dict,
+        master_fx=(),
+        task: Task = QUIET,
+        head: bool = False,
+        at: int = 0,
+        ahead: bool = True,
     ) -> dict:
         """`/song/plan.json`: where every section plays and the URLs of its
         two WAVs (first pass, loop), at the song-wide gain. Each URL carries
@@ -523,14 +613,15 @@ class SongRender:
         whose audio it changes. Refuses an over-long song before
         rendering.
 
-        `head`: the plan a new song starts on while the rest renders — its
-        FIRST section alone, at `song_head_gain`, looping (`HEAD_PASSES`)
+        `head`: the plan a song starts on while the rest renders — the
+        section it starts from (`at`, the first) alone, at
+        `song_head_gain`, looping (`HEAD_PASSES`)
         until the player swaps the whole plan in at a pass start. Its URLs
         say `head=1`, which is how the section WAV knows to play at that
         gain without waiting for every section."""
         entry = self._song_idents(song, master_fx)
         if head and entry["gain"] is None and song["sections"]:
-            gain = self.song_head_gain(song, master_fx, task)
+            gain = self.song_head_gain(song, master_fx, task, at, ahead)
         else:
             gain, head = self.song_gain(song, master_fx, task), False
         mark = "&head=1" if head else ""
@@ -540,6 +631,11 @@ class SongRender:
         levels = self.song_stem_levels(song, master_fx)
         out, start, start_bar = [], 0, 0
         for i, sec in enumerate(song["sections"]):
+            if head and i < at:  # (its place in the song is still its own)
+                n = sm.section_clock(song, sec).samples(sm.cycle_bars(song, sec))
+                start += n * len(sm.section_timeline(song, sec))
+                start_bar += sec["bars"] * sec["repeats"]
+                continue
             cycle = sm.cycle_bars(song, sec)
             clock = sm.section_clock(song, sec)
             n = clock.samples(cycle)

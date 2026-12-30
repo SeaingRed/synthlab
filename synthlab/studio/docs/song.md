@@ -58,10 +58,8 @@ browsing ("The drawer's sound: change it while it plays"). So:
 - **the playing song follows mid-pass**: songdock.js hears every request
   the framed page finishes and dispatches `song-changed` with `{now}`;
   song.js re-reads the plan and `swapNow` crossfades (40 ms) the PLAYING
-  pass into the edited one at the same position. Any other edit still
-  waits for the next pass start. Measured in headless Chromium on a
-  283 s song: about 5 s from the change to the swap (a track under a
-  phaser; the plan's render is most of it). The framed Synths' own ▶ is
+  pass into the edited one at the same position, as it does for every
+  edit ("An edit while it plays"). The framed Synths' own ▶ is
   immediate, and so are the keys — the Song page's own keyboard dock
   (every page's: `keys-and-midi.md`, "The keyboard
   dock"), which re-reads the edited sound on the frame's `song-changed`;
@@ -1306,8 +1304,10 @@ loop preview starts, or on a second press. It is a real `<button>` with
 `aria-pressed`; Space on it toggles (transport.js's Space ignores
 buttons). It is a claim in the top dock's read-out ("Cell · Bass in
 Verse", `data-solo-label`): starting it stops whatever plays.
-The first audition after an edit waits for the song's gain, which
-renders the edited section's mix too — the same wait Play has.
+The editor asks with `quick=1`: the level is then the one the song had
+before the edit (`StudioService.heard_gain`), so the cell alone renders;
+of a song never rendered yet it is 1, within a few dB, until it is known.
+Without `quick` (the jam's pads) the song's own gain is waited for.
 **Its button is "▶ Play", a `.btn-play`**, and **a pool pattern
 has one too**: `GET /song/pattern/{id}/play.wav?track=` loops a pattern
 no section plays (or not on that lane) through a lane's sound —
@@ -1321,13 +1321,48 @@ dock's own ▶ plays the pool pattern through its lane too
 one (songedit.js follows `data-solo-pattern`). So a sound is designed in
 the dock against any pattern of the pool, heard as each change lands.
 
-**A swap that keeps the timing is heard where the loop stands**:
-a `song-changed` whose detail says `now` (a track's sound
-picked — `POST /song/track/{id}/sound` always says it —, or the sound
-dock's edits, songdock.js) re-cues the solo at once, not at its next
-wrap: the new render starts at the same place in its buffer and the two
-cross over 40 ms (songedit.js `cue(s, now)`, as song.js's `swapNow` does
-for the playing song). Any other edit still waits for the loop's start.
+**Every edit is heard where the loop stands**: a `song-changed` re-cues
+the solo at once, not at its next wrap: the new render starts at the same
+place in its buffer and the two cross over 40 ms (songedit.js
+`cue(s, now)`, as song.js's `swapNow` does for the playing song).
+
+### One pattern alone: focus
+
+**⛶ Focus** in the editor's head, or a double-click on a block or a pool
+pattern (`songfocus.js`, `tests/browser/test_song_focus.py`): the editor
+takes the whole page under the transport — the shelf and the playlist
+step aside, a beat's rows grow to 46 px and a melody's to 34
+(pagefill.js) — and the pattern loops alone when nothing plays. While the
+song plays it goes on, and the pattern is edited in the mix. The track's
+sound dock still opens under it. ⛶ again gives the playlist back; Esc
+closes the editor and focus with it. The state is `data-focus` on #view,
+held by the island across a refresh of the view; no route, nothing saved.
+
+### An edit while it plays
+
+song.js, on every `song-changed` while the song plays
+(`tests/studio/test_song_live.py`):
+
+1. `playingNow` fetches the pass that is sounding, alone:
+   `/song/section/{id}.wav?live=<gain>` (`&loop=1` for a later pass) —
+   `StudioService.live_result`, the section's own render at the level it
+   already plays at (lower only where that would clip), so no other
+   section renders. It drops the prefetches first: the browser has six
+   connections, and thirty coming passes held them all.
+2. `swapNow` crosses into it over 40 ms at the same position.
+3. Half a second after the last edit of a gesture the whole plan is asked
+   for: the other sections, and the song's new gain.
+
+A pass under long audio, a range loop's wrap and a section whose length
+changed wait for step 3. Measured (i9 desktop, headless Chromium, a
+15-track 5 min song): a pan heard in 0.8-1.3 s in the full mix, a note in
+about 0.7 s with the pattern alone. **It is a fast re-render, not a live
+engine**: a fader is not heard while it is dragged, and a sound waits for
+its section's master chain.
+
+A post from a page script names `#post-from` as its source: sent from
+<body> it carried every field of a big beat's editor and was refused
+(400: over a thousand fields).
 
 ### The drawer's sound: change it while it plays
 

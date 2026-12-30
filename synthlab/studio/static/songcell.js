@@ -55,7 +55,7 @@
   let clip = null, regrid = false; // clip: {pid, kind} of the copied cell's pattern
   function post(path, values) {
     regrid = true;
-    htmx.ajax("POST", path, { values, swap: "none" });
+    htmx.ajax("POST", path, { values, source: $("post-from"), swap: "none" });
   }
   window.addEventListener("keydown", (e) => {
     const g = grid();

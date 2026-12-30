@@ -46,7 +46,7 @@
     if (!g || !v) return;
     const rows = g.querySelectorAll(":scope > .gridrow:not(.sliderow)");
     if (!rows.length) return;
-    const wide = innerWidth >= 2200, beside = wide && v.dataset.tab === "beside";
+    const wide = innerWidth >= 2200, focus = v.hasAttribute("data-focus"), beside = focus || (wide && v.dataset.tab === "beside"); // (songfocus.js: the whole page)
     const docked = !!v.querySelector(":scope > .song-dock:not([hidden])");
     // the pane's cap: its share of the view (55 %, 26 % with the sound dock), and never past what
     // the playlist keeps (min(396 px, 45 %) under the head and the transport: dense.css)
@@ -54,8 +54,10 @@
     const above = (v.querySelector(":scope > .song-arranger")?.getBoundingClientRect().top ?? 0) - v.getBoundingClientRect().top;
     const cap = free ? Math.min(H * (docked ? 0.26 : 0.55), H - above - Math.min(396, H * 0.45) - 2) : dr.clientHeight;
     const gap = parseFloat(getComputedStyle(g).rowGap) || 2, rowH = rows[0].getBoundingClientRect().height;
-    const other = dr.scrollHeight - rows.length * (rowH + gap);
-    const h = Math.max(14, Math.min(26, Math.floor((cap - other) / rows.length - gap)));
+    // (in focus the pane is taller than what it holds: measured to its last part)
+    const full = focus ? Math.max(...[...dr.children].map((x) => x.getBoundingClientRect().bottom)) - dr.getBoundingClientRect().top + dr.scrollTop + 12 : dr.scrollHeight;
+    const other = full - rows.length * (rowH + gap);
+    const h = Math.max(14, Math.min(focus ? 34 : 26, Math.floor((cap - other) / rows.length - gap)));
     if (Math.abs(h - rowH) >= 1) dr.style.setProperty("--roll-row", `${h}px`);
   }
 

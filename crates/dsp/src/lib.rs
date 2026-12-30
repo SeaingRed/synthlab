@@ -4,6 +4,7 @@
 //! `tests/test_native.py` hold the two together.
 
 pub mod delay;
+pub mod denormal;
 pub mod env;
 pub mod filter;
 pub mod math;

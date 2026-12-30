@@ -125,6 +125,7 @@ from ..render import (
     section_key,
     section_master_audio,
 )
+from ..renderstore import RenderStore
 from ..soundmeta import envelope_svg, filter_response_svg
 from ..state import (
     DRUM_ROWS,
@@ -258,6 +259,7 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # stems of a loop (`render_loop`) and each section's master-processed
     # cycle (`_master_audio`): one byte-bounded cache for both
     "stems": ("loop", "song"),
+    "store": ("loop",),
     # the song's remembered levels, idents and gain; `reset_caches` (loop)
     # replaces them with the rest
     "song_levels": ("song", "loop"),
@@ -326,7 +328,9 @@ class StudioService(
         self.mix_previews: LRU[bytes] = LRU(4, 8 << 20, sizeof=len)
         self.cache = RenderCache()  # /preview/{key}.wav: loops only
         self.notes = NoteCache()  # key/pad one-shots, served by their routes
-        self.stems = StemCache()
+        # the song's stems again after a restart (renderstore.py)
+        self.store = RenderStore(self.data_dir)
+        self.stems = StemCache(store=self.store)
         # (peak, ref) of each section pass at gain 1, by content: the
         # song-wide gain without rendering every section again
         self.song_levels: LRU[tuple[float, float]] = LRU(1024)

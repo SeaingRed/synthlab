@@ -51,6 +51,7 @@ from ..render import (
     preview_url,
     result_of,
 )
+from ..renderstore import RenderStore
 from ..state import StudioState, audible_layers
 from ..state.model import DRUM_LANE, Arrangement, render_layer
 from ..views import BENCH_VIEWS
@@ -78,6 +79,7 @@ class LoopRender:
     cache: RenderCache
     notes: NoteCache
     stems: StemCache
+    store: RenderStore
     song_levels: LRU[tuple[float, float]]
     song_memo: LRU[dict]
     stem_levels: LRU[dict]
@@ -95,7 +97,8 @@ class LoopRender:
         remembered levels and gain."""
         self.cache = RenderCache()
         self.notes = NoteCache()
-        self.stems = StemCache()
+        self.store.clear()
+        self.stems = StemCache(store=self.store)
         self.song_levels = LRU(1024)
         self.song_memo = LRU(16)
         self.stem_levels = LRU(4096)

@@ -612,7 +612,7 @@ them back, and beside it **what the keys play** (`#kbd-sum`, keysbar.js,
 shown only folded: the chord or note sounding, else Play's choice · the
 layout · the octave, "note · columns · C4"); typing still plays while it
 is folded. Until it is pressed it
-**starts folded on a window under 900 px tall or under a finger**
+**starts folded on a window under 800 px tall or under a finger**
 (`data-fold-auto` on the button: a media query layout.js reads for a fold
 nobody has chosen; a press stores "1" or "0" and wins from then on) — at
 1366 x 768 the open dock takes 150 px of the panels' 430, on a tablet

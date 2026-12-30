@@ -57,7 +57,20 @@ read (`get` / `peek`) is a read-only float64 copy, so the mixes, the FX
 and the native kernels never see float32. The rounding is ~6e-8 of full
 scale, under the 16-bit WAV's step. Per-layer FX chains
 bake into their stem; master FX apply to the sum; one normalization at the
-end. **A stem key carries everything its render reads**
+end.
+
+**A song's renders outlive the studio** (`renderstore.py`,
+`tests/studio/test_render_store.py`): what the StemCache holds of a song
+(`KEPT`: a section's mastered cycle, a track's cycle, a return) is also
+written to `<data dir>/render-cache/<engine>/`, one background thread, up
+to 3 GB, least recently read out first, never with under 5 GB free. The
+engine's name is a hash of every Python file, the kernels and the
+libraries, so an update starts empty and `RENDER_REV` is not what guards
+it. `reset_caches` empties it. The folder can be deleted at any time.
+`once(cache, key, render)` is one render a key at a time, for stems,
+sections, takes and returns alike.
+
+**A stem key carries everything its render reads**
 (`tests/studio/test_render_cache_keys.py`): a layer's includes the
 main velocity lane (`_row_events` reads it when the layer has none of its
 own) and the layer dict itself, which carries its own velocities, slides

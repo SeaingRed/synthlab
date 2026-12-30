@@ -99,14 +99,13 @@
     document.querySelectorAll('[data-cell-solo][aria-pressed="true"]').forEach((b) => b.setAttribute("aria-pressed", "false"));
     document.querySelector("#song-drawer .grid .playhead")?.style.removeProperty("--phase");
   }
-  // fetch the cell's loop (again after an edit) and start it: now, or where
-  // the loop it replaces next wraps, so an edit never restarts the bar. A
-  // swap that keeps the timing (`now`: a sound picked, the dock's edits)
-  // takes over where the loop stands, over a 40 ms crossfade, as song.js's
+  // fetch the cell's loop (again after an edit: `now`) and start it. An edit
+  // takes over where the loop stands, over a 40 ms crossfade, as song.js's:
+  // it never restarts the bar. Another lane's sound waits for the wrap
   async function cue(s, now) {
     const my = ++s.gen, c = S.getCtx();
     try {
-      const buf = await S.fetchBuffer(`${s.url}${s.url.includes("?") ? "&" : "?"}v=${my}`);
+      const buf = await S.fetchBuffer(`${s.url}${s.url.includes("?") ? "&" : "?"}quick=1&v=${my}`);
       if (solo !== s || my !== s.gen) return;
       const t = c.currentTime + 0.05, mid = Boolean(now && s.src && t > s.t0);
       const at = s.src && !mid ? s.t0 + Math.ceil((t - s.t0) / s.dur) * s.dur : t, into = mid ? (at - s.t0) % s.dur : 0;
@@ -155,5 +154,5 @@
     stopSolo();
     if (!again) startSolo(b.dataset.cellSolo, b.dataset.soloPattern, b.dataset.soloLabel || "this cell");
   });
-  document.addEventListener("song-changed", (e) => { if (solo) cue(solo, e.detail?.now === true); });
+  document.addEventListener("song-changed", () => { if (solo) cue(solo, true); });
 })();

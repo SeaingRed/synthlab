@@ -65,7 +65,11 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   the extension isn't loaded or is stale. Random draws stay in Python and
   go in as arrays (seeded noise via `core.noise` looked up at call time —
   the parity corpus swaps it — and supersaw phases), so native renders
-  match NumPy's. `SYNTHLAB_NATIVE=0` / `SYNTHLAB_NATIVE_OFF=stack,adsr`
+  match NumPy's. **Every kernel runs with subnormals flushed to zero**
+  (`crates/dsp/src/denormal.rs`, a guard round each call in `dsp-py`): a
+  filter fed silence decays into them and x86 then takes some ten times
+  as long (a 3 s take in a 30 s section: 14.9 s of formant shift, 2.1
+  now); `tests/test_silence_speed.py`. `SYNTHLAB_NATIVE=0` / `SYNTHLAB_NATIVE_OFF=stack,adsr`
   switch kernels off for A/B or bisecting.
 - `effects.py` — chainable effects as `partial`s: `fx.chain(x, [fx.reverb(...)])`.
   All take mono or stereo and return the same shape. `fx.pan` keeps a stereo

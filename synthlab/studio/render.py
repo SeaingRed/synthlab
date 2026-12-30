@@ -30,7 +30,7 @@ from ..effects import limit as fx_limit
 from ..effects import pan as fx_pan
 from ..effects import to_stereo
 from ..params import ENV_SYNC_TIMES, MOD_SLOTS
-from ..sequencer import Song, is_live, live, yield_to_live
+from ..sequencer import Song, is_live, live, live_blocked, yield_to_live
 from ..synth import Patch, Synth
 from . import guitar, notefeel
 from .arrange import (
@@ -55,6 +55,7 @@ from .fxrack import (
     unit_args,
 )
 from .lru import LRU
+from .renderstore import RenderStore
 from .schema import arr_dict
 from .state import Arrangement, lane_fields
 
@@ -577,9 +578,13 @@ class StemCache(LRU["np.ndarray | SectionAudio | _LaneStem"]):
     which a song reads for every pass that plays or folds it."""
 
     def __init__(
-        self, max_entries: int = 1024, max_bytes: int | None = STEM_CACHE_BYTES
+        self,
+        max_entries: int = 1024,
+        max_bytes: int | None = STEM_CACHE_BYTES,
+        store: RenderStore | None = None,
     ):
         super().__init__(max_entries, max_bytes, sizeof=lambda a: a.nbytes)
+        self.store = store  # a song's stems on disk too (renderstore.py)
         self._ceiling = max_bytes
         self._next_check = 0
         self._adaptive = bool(max_bytes and os.getenv("SYNTHLAB_ADAPTIVE_CACHE") == "1")
@@ -590,7 +595,12 @@ class StemCache(LRU["np.ndarray | SectionAudio | _LaneStem"]):
     # are the same whether the stem was just made or came from here; every
     # read is a float64 copy, so nothing downstream sees float32.
     def get(self, key: str):
-        return _widen(super().get(key))
+        held = super().get(key)
+        if held is None and self.store is not None:
+            held = _from_fields(self.store.get(key))
+            if held is not None:
+                super().put(key, held)
+        return _widen(held)
 
     def peek(self, key: str):
         return _widen(super().peek(key))
@@ -601,7 +611,30 @@ class StemCache(LRU["np.ndarray | SectionAudio | _LaneStem"]):
             free = _physical_ram(available=True)
             with self._lock:
                 self.max_bytes = _pressure_budget(self.max_bytes, free, self._ceiling)
-        super().put(key, _narrow(value))
+        value = _narrow(value)
+        super().put(key, value)
+        if self.store is not None:
+            self.store.put(key, _fields(value))
+
+
+def _fields(v) -> dict:
+    """What the StemCache holds, as the store's named arrays."""
+    if isinstance(v, np.ndarray):
+        return {"x": v}
+    if isinstance(v, _LaneStem):
+        return {"stem": v.stem, "out": v.out}
+    ring = {} if v.out is None else {"out": v.out}
+    return {"base": v.base, "tail": v.tail, "levels": v.levels, **ring}
+
+
+def _from_fields(f: dict | None):
+    if f is None:
+        return None
+    if "x" in f:
+        return f["x"]
+    if "stem" in f:
+        return _LaneStem(f["stem"], f["out"])
+    return SectionAudio(f["base"], f["tail"], f.get("out"), f["levels"])
 
 
 def _narrow(v):
@@ -1082,13 +1115,34 @@ def _one_at_a_time(key: str):
         entry = _INFLIGHT.setdefault(key, [threading.Lock(), 0])
         entry[1] += 1
     try:
-        with entry[0]:
+        if not entry[0].acquire(blocking=False):
+            with live_blocked():
+                entry[0].acquire()
+        try:
             yield
+        finally:
+            entry[0].release()
     finally:
         with _INFLIGHT_GUARD:
             entry[1] -= 1
             if not entry[1]:
                 _INFLIGHT.pop(key, None)
+
+
+def once(cache: StemCache | None, key: str, render):
+    """What the cache holds under `key`, else `render()`, one render a key
+    at a time: a song's sections render side by side (`section_pool`) and
+    two of them often hold the same stem (the same pattern over the same
+    bars) — the second waits for the first's and takes it from the cache."""
+    if cache is None:
+        return hold(None, key, render())
+    held = cache.get(key)
+    if held is None:
+        with _one_at_a_time(key):
+            held = cache.peek(key)
+            if held is None:
+                held = hold(cache, key, render())
+    return held
 
 
 @lru_cache(maxsize=1)
@@ -1481,21 +1535,12 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
         _check_finite(ring)
         return _LaneStem(stem, ring)
 
-    def once(i: int) -> np.ndarray | _LaneStem:
-        """`render(i)`, one render a key at a time: a song's sections
-        render side by side (`section_pool`) and two of them often hold
-        the same stem (the same pattern over the same bars) — the second
-        waits for the first's and takes it from the cache."""
-        if cache is None:
-            return hold(None, keys[i], render(i))
-        with _one_at_a_time(keys[i]):
-            held = cache.peek(keys[i])
-            if held is None:
-                held = hold(cache, keys[i], render(i))
-            return held
-
     missing = [i for i, stem in enumerate(stems) if stem is None]
-    for i, stem in zip(missing, _each(once, missing), strict=True):
+    for i, stem in zip(
+        missing,
+        _each(lambda i: once(cache, keys[i], lambda: render(i)), missing),
+        strict=True,
+    ):
         stems[i] = stem
     out, feeds = [], []
     for name, key, stem in zip(groups, keys, stems, strict=True):
@@ -1553,8 +1598,9 @@ def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
     from . import fxauto
 
     span = 2 * n / SR
-    out = []
-    for name, clips, units in flat.takes:
+
+    def one(take: tuple) -> tuple:
+        name, clips, units = take
         fx_units = clean_chain(list(units))
         lanes = [
             [target, points]
@@ -1575,8 +1621,8 @@ def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
                 **({"fx_auto": lanes} if lanes else {}),
             },
         )
-        got = cache.get(key) if cache is not None else None
-        if got is None:
+
+        def render() -> np.ndarray | _LaneStem:
             raw = build_clips_song(arr, clip_root, ("clips",)).render(normalize=0)
             dry = np.zeros((2 * n, 2))
             dry[:n] = _pad_trim(to_stereo(np.asarray(raw, dtype=np.float64)), n)
@@ -1598,13 +1644,16 @@ def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
                 ring = ring[:keep].copy()
                 _check_finite(ring)
                 got = _LaneStem(got, ring)
-            got = hold(cache, key, got)
+            return got
+
+        got = once(cache, key, render)
         stem, ring = (got.stem, got.out) if isinstance(got, _LaneStem) else (got, None)
         points = flat.gains.get(name)
         if points and ring is not None:
             ring = _lane_gain(np.concatenate([stem[:n], ring]), points, n)[n:]
-        out.append((name, key, _lane_gain(stem, points, n), ring))
-    return out
+        return name, key, _lane_gain(stem, points, n), ring
+
+    return _each(one, list(flat.takes))
 
 
 def _return_stems(flat, feeds: list, n: int, cache: StemCache | None) -> list:
@@ -1619,8 +1668,8 @@ def _return_stems(flat, feeds: list, n: int, cache: StemCache | None) -> list:
     a linear return: what a sender's tail would have sent there is already
     in it. A sender under an FX lane has two rings, and so has its return.
     Cached under the senders' stem keys and everything applied since."""
-    out = []
-    for ret in flat.returns:
+
+    def one(ret: dict) -> tuple | None:
         rid = ret["id"]
         ins = [
             (name, key, stem, ring, flat.mix[name]["sends"][rid])
@@ -1628,7 +1677,7 @@ def _return_stems(flat, feeds: list, n: int, cache: StemCache | None) -> list:
             if flat.mix[name]["sends"].get(rid)
         ]
         if not ins:
-            continue
+            return None
         units = clean_chain(list(ret["fx"]))
         key = _stem_key(
             "return",
@@ -1643,14 +1692,14 @@ def _return_stems(flat, feeds: list, n: int, cache: StemCache | None) -> list:
                 **_chain_clock(units, flat.arr),
             },
         )
-        got = cache.get(key) if cache is not None else None
-        if got is None:
-            got = hold(cache, key, _render_return(ins, units, ret["gain"], flat.arr, n))
+        got = once(
+            cache, key, lambda: _render_return(ins, units, ret["gain"], flat.arr, n)
+        )
         if isinstance(got, _LaneStem):
-            out.append((f"return:{rid}", got.stem, got.out))
-        else:
-            out.append((f"return:{rid}", got, None))
-    return out
+            return f"return:{rid}", got.stem, got.out
+        return f"return:{rid}", got, None
+
+    return [r for r in _each(one, list(flat.returns)) if r is not None]
 
 
 def _past_fader(flat, name: str) -> dict:
