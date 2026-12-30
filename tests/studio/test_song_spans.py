@@ -1098,7 +1098,7 @@ def test_a_take_counts_from_the_blocks_start_and_drops_what_falls_outside(spans)
 def _arranger(client) -> str:
     html = client.get("/view/song").text
     start = html.rindex("<section", 0, html.index('id="song-arranger"'))
-    return html[start : html.index("</section>", html.index("arr-foot", start))]
+    return html[start : html.index("</section>", html.index("</table>", start))]
 
 
 def _cell(html: str, sid: str, tid: str) -> str:

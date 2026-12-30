@@ -98,10 +98,10 @@ def test_swap_the_patterns_sound_while_it_plays_undo_and_alt_s(studio, server, s
     first = _sound(server, tid)
     assert pick.locator(".ds-name").inner_text() == first
     assert "in every section" in pick.get_attribute("title")
-    assert page.locator("#song-drawer .drawer-sound-edit").is_visible()
+    assert page.locator('#song-insp [data-insp-tab="sound"]').is_visible()
     page.evaluate(_PROBE)
 
-    page.click("#song-drawer .drawer-solo")  # ▶ Play: the cell, looping
+    page.click("#song-insp .drawer-solo")  # ▶ Play: the cell, looping
     page.wait_for_selector('.drawer-solo[aria-pressed="true"]')
     page.wait_for_function("() => window.__bufs.length > 0")
     studio.wait_sound()
@@ -159,7 +159,7 @@ def test_swap_the_patterns_sound_while_it_plays_undo_and_alt_s(studio, server, s
     studio.wait_sound()
 
     # Alt+S from inside the drawer: the menu, for this track, the search focused
-    page.focus("#song-drawer .drawer-solo")
+    page.focus("#song-insp .drawer-solo")
     page.keyboard.press("Alt+s")
     page.wait_for_selector("#sound-pick:popover-open")
     assert page.evaluate("() => document.activeElement?.id") == "spk-q"
@@ -169,7 +169,7 @@ def test_swap_the_patterns_sound_while_it_plays_undo_and_alt_s(studio, server, s
     page.keyboard.press("Escape")
     page.wait_for_selector("#sound-pick:not(:popover-open)", state="attached")
     assert _sound(server, tid) == first  # opened and closed: nothing changed
-    page.click("#song-drawer .drawer-solo")
+    page.click("#song-insp .drawer-solo")
     page.wait_for_selector('.drawer-solo[aria-pressed="false"]')
 
     # the song playing instead: ↓ on the button swaps, the song plays on

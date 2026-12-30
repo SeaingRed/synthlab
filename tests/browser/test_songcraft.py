@@ -165,11 +165,46 @@ def test_each_style_starts_plays_and_shows_its_signature(studio, style):
     page.locator(
         "#song-drawer .grid input.cell:not(:checked):not(.slide)"
     ).first.click()
-    page.wait_for_function(
-        "([pid, n]) => true", arg=[pid, before]
-    )  # the grid posts 150 ms after the last input
-    page.wait_for_timeout(600)
+    # the grid posts 150 ms after the last input; the server may still be busy
+    # with what the song asked for before the stop
+    for _ in range(30):
+        if len(_song(studio)["patterns"][pid]["cells"]) != before:
+            break
+        page.wait_for_timeout(100)
     assert len(_song(studio)["patterns"][pid]["cells"]) == before + 1
+
+
+def test_a_stop_asks_for_no_more_audio(studio):
+    """The next section's tracks are asked for as a song plays: a stop pressed
+    before the answer rendered them all the same, and the next edit waited."""
+    page = studio.open("song")
+    page.wait_for_selector(".start-sheet .start-first .start-btn")
+    held, wavs = [], []
+    page.route("**/song/live/*.json*", lambda route: held.append(route))
+    page.on(
+        "request",
+        lambda r: (
+            wavs.append(r.url) if "/song/live/" in r.url and ".wav" in r.url else 0
+        ),
+    )
+    page.click(".start-sheet .start-first .start-btn")
+    for _ in range(300):  # the first section's answer is let through
+        if held:
+            break
+        page.wait_for_timeout(100)
+    held.pop(0).continue_()
+    for _ in range(300):  # the next section's is held until the stop
+        if held:
+            break
+        page.wait_for_timeout(100)
+    assert held, "the player asked for nothing ahead"
+    page.click("#song-stop")
+    page.wait_for_function("() => !window.synthlab.songLive.on")
+    before = len(wavs)
+    for route in held:
+        route.continue_()
+    page.wait_for_timeout(1000)
+    assert wavs[before:] == []
 
 
 # --- E6 ------------------------------------------------------------------------
@@ -365,7 +400,7 @@ def test_an_empty_section_offers_a_generator(studio):
     page = studio.open("song")
     page.click('.start-hand button[hx-post="/song/section/add"]')
     page.wait_for_selector(".arr-section")
-    page.locator(".arr-foot .arr-add-track button").click()
+    page.locator(".arr-add-track button").click()
     page.wait_for_selector(".arr-track")
     button = page.locator('.arr-empty button[hx-vals*="riff"]')
     button.wait_for(state="visible")
@@ -437,7 +472,8 @@ def test_rule_1_holds_on_the_song_page_with_a_starter_loaded(sized, server, styl
     got = {}
     for w, h in SIZES:
         page = open_("song", w, h)
-        page.wait_for_selector("#chord-strip")
+        page.wait_for_selector("#chord-strip", state="attached")  # in its popover
+        page.wait_for_selector('[popovertarget="chord-pop"]')
         got[w] = round(bare(page), 1)
         over = page.evaluate(
             "() => [document.documentElement.scrollHeight - innerHeight,"
@@ -473,9 +509,9 @@ def test_audio_of_a_song_that_was_replaced_is_not_an_error(studio):
         timeout=30_000,
     )
     held = []
-    page.route("**/song/section/*.wav*", lambda route: held.append(route))
-    # every section's audio moves (a tempo change mints new URLs); the
-    # player re-reads the plan and fetches ahead
+    page.route("**/song/live/*/*.wav*", lambda route: held.append(route))
+    # every track's audio moves (a tempo change mints new URLs); the player
+    # plays its live tracks and fetches each one's new source
     with studio.server.state.lock:
         studio.server.state.song["bpm"] += 3
     page.evaluate("() => document.dispatchEvent(new CustomEvent('song-changed'))")
@@ -487,7 +523,7 @@ def test_audio_of_a_song_that_was_replaced_is_not_an_error(studio):
     page.click("#song-stop")
     for route in held:
         route.fulfill(status=404)
-    page.unroute("**/song/section/*.wav*")
+    page.unroute("**/song/live/*/*.wav*")
     page.wait_for_timeout(400)
     # no error toast (the start's own info toast may still be up: toasts
     # have kinds, and only an error is a failure here)

@@ -269,12 +269,11 @@ def test_the_song_editor_is_docked_under_the_playlist_not_under_the_fold(sized, 
     assert page.evaluate("() => scrollY") == 0
     arr = page.locator("#arr-scroll").bounding_box()
     for sel in (
-        "#song-drawer .drawer-solo",
+        "#song-insp .drawer-solo",
         "#song-drawer .pattern-tools",
         "#song-drawer .grid .cell >> nth=0",
         "#cell-s1-td .cell-btn",
         "#song-ruler",
-        "#song-master .master-meter",
     ):
         box = page.locator(sel).bounding_box()
         assert box and box["y"] >= 0 and box["y"] + box["height"] <= 1080, (sel, box)
@@ -328,13 +327,15 @@ def test_the_song_editor_is_docked_under_the_playlist_not_under_the_fold(sized, 
     wide.wait_for_function(
         "() => document.getElementById('view').dataset.tab === 'beside'"
     )
-    a, d = (
+    a, bar, d = (
         wide.locator("#song-arranger").bounding_box(),
+        wide.locator("#song-insp").bounding_box(),
         wide.locator("#song-drawer").bounding_box(),
     )
     assert (
         d["x"] >= a["x"] + a["width"] - 1
-        and abs(d["y"] - a["y"]) <= 1
+        and abs(bar["y"] - a["y"]) <= 1  # its bar at the top, the pane under it
+        and abs(d["y"] - bar["y"] - bar["height"]) <= 1
         and d["height"] > 1000
     )
     wide.click(".drawer-place [data-tab-pick]:not([data-tab-pick=beside])")
@@ -402,19 +403,20 @@ def test_a_right_click_opens_the_menu_of_what_was_pressed(studio, server):
     assert page.locator("#rowmenu-drum-grid-kick:popover-open").count() == 0
 
 
-def test_a_track_level_knob_posts_like_the_slider_it_replaced(studio, server):
+def test_a_track_fader_steps_from_the_keyboard_and_reads_back(studio, server):
     use(server, playlist_song())
     page = studio.open("song")
     studio.settle()
-    knob = page.locator("#trk-td .track-mix input.knob")
+    knob = page.locator("#trk-td .track-mix input.track-gain")
     assert (
         knob.get_attribute("name") == "gain"
         and knob.get_attribute("data-default") == "1"
     )
+    pan = page.locator("#trk-td .track-mix input.track-pan").bounding_box()
+    assert abs(pan["width"] - pan["height"]) <= 1 and pan["width"] <= 28  # a dial
+    # the fader lies on its meter, a line across the head
     box = knob.bounding_box()
-    assert (
-        abs(box["width"] - box["height"]) <= 1 and box["width"] <= 28
-    )  # a dial, not a track
+    assert box["width"] >= 2 * box["height"]
     # one step from the keyboard (the arranger comes back whole after a mix
     # post, so a second arrow would need the focus a replaced control loses:
     # frontend.md, "A swap that replaces the control under the keyboard")
@@ -422,13 +424,12 @@ def test_a_track_level_knob_posts_like_the_slider_it_replaced(studio, server):
     page.keyboard.press("ArrowLeft")
     track = lambda: next(t for t in server.state.song["tracks"] if t["id"] == "td")  # noqa: E731
     for _ in range(40):
-        if abs(track().get("gain", 1.0) - 0.95) < 1e-6:
+        if abs(track().get("gain", 1.0) - 0.99) < 1e-6:
             break
         page.wait_for_timeout(50)
-    assert abs(track().get("gain", 1.0) - 0.95) < 1e-6
-    page.wait_for_selector("#song-master .master-in")
-    # the redrawn head's read-out (until the redraw lands the page's own
-    # write, "95%", stands: the arranger is a longer fragment since P4)
+    assert abs(track().get("gain", 1.0) - 0.99) < 1e-6
+    # the redrawn head's read-out
     page.wait_for_function(
-        "() => document.querySelector('#trk-td .track-val')?.textContent === '95'"
+        "() => document.querySelector('#trk-td .track-gain')?.title"
+        ".startsWith('Level 99%')"
     )

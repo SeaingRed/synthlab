@@ -494,6 +494,7 @@
                       title="{{ t.name }} plays {{ t.patch.name or 'an unnamed sound' }} · click to search every sound · ↑ ↓ or the wheel steps through them, heard as you go"><span class="ds-name">{{ t.patch.name or "unnamed" }}</span></button>
               {% elif t.kind == "drums" %}
               <button type="button" class="sound-pill" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
+                      data-cmd="Edit {{ t.name }}'s kit" data-cmd-group="Song"
                       title="Its kit: every voice, in the inspector"><span class="ds-name">kit</span></button>
               {% else %}
               <span class="sound-pill is-still"><span class="ds-name">audio</span></span>

@@ -39,7 +39,7 @@ def client(tmp_path):
 def _arranger(client) -> str:
     html = client.get("/view/song").text
     start = html.rindex("<section", 0, html.index('id="song-arranger"'))
-    return html[start : html.index("</section>", html.index("arr-foot", start))]
+    return html[start : html.index("</section>", html.index("</table>", start))]
 
 
 def _clean(song: dict) -> dict:
@@ -301,7 +301,7 @@ def test_the_ids_and_data_the_islands_read_are_all_still_there(client):
     # the block is the button that opens the drawer, and the rows are in
     # <tbody> (song.js walks `.arranger-grid tbody tr`)
     body = html[html.index("<tbody>") : html.index("</tbody>")]
-    assert body.count("<tr ") == 4 and 'hx-post="/song/drawer"' in body
+    assert body.count('<tr class="arr-track') == 4 and 'hx-post="/song/drawer"' in body
     assert "arr-page" not in html and "scroll-button" not in html
 
 

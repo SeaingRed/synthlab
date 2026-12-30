@@ -68,7 +68,8 @@ def test_finger_drums_count_in_record_and_clean_up(studio, server):
 def test_the_dock_hears_the_track_in_the_mix_or_alone(studio, server):
     page = _song_with_a_section(studio, server)
     synth = next(t for t in server.state.song["tracks"] if t["kind"] == "synth")
-    page.click(f"#trk-{synth['id']} .track-sound")
+    page.click(f"#trk-{synth['id']} .track-name")
+    page.click('[data-insp-tab="sound"]')
     page.wait_for_selector("#song-dock:not([hidden]) iframe")
     frame = page.frame_locator("#song-dock iframe")
     bar = frame.locator("#sound-bar")
@@ -107,9 +108,9 @@ def test_a_pool_pattern_plays_through_a_lane_and_keeps_playing_across_lanes(
     pid = next(iter(set(server.state.song["patterns"]) - before))
     studio.settle()
     page.click(f'.pool-open-pattern[hx-vals*="{pid}"]')
-    play = page.locator("#song-drawer .drawer-solo")
+    play = page.locator("#song-insp .drawer-solo")
     play.wait_for()
-    assert play.inner_text().strip() == "▶ Play"
+    assert play.inner_text().strip() == "▶ Block"
     assert f"/song/pattern/{pid}/play.wav?track=" in play.get_attribute(
         "data-cell-solo"
     )
@@ -119,7 +120,7 @@ def test_a_pool_pattern_plays_through_a_lane_and_keeps_playing_across_lanes(
     synths = [t["id"] for t in server.state.song["tracks"] if t["kind"] == "synth"]
     if len(synths) > 1:
         with page.expect_response(lambda r: f"track={synths[1]}" in r.url):
-            page.select_option('#song-drawer select[name="through"]', synths[1])
+            page.select_option('#song-insp select[name="through"]', synths[1])
         assert server.state.song_drawer["through"] == synths[1]
         page.wait_for_selector('.drawer-solo[aria-pressed="true"]')
     play.click()

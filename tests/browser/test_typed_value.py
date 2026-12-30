@@ -55,15 +55,18 @@ def test_a_drum_knob_and_a_track_level_take_a_typed_value(studio, server):
     assert page.locator("input.val-edit").count() == 0
     assert server.state.arrangement.drum_mix["kick"]["level"] == 0.7
 
-    # the Song: a track's level reads in per cent (`data-pct`) of a 0..1.5 gain
+    # the Song: a track's level, on the inspector's Mix tab, reads in per cent
+    # (`data-pct`) of a 0..1.5 gain
     use(server, playlist_song())
     studio.open("song")
     studio.settle()
     track = server.state.song["tracks"][0]
-    row = f"#trk-{track['id']}"
-    with page.expect_response(f"**/song/track/{track['id']}/mix"):
-        page.click(f"{row} .track-val")
-        page.locator(f"{row} .track-val input.val-edit").fill("80")
+    page.click(f"#trk-{track['id']} .track-name")
+    page.click('[data-insp-tab="mix"]')
+    row = f"#song-strip .mix-val[for='mix-{track['id']}-gain']"
+    with page.expect_response(f"**/song/mix/strip/{track['id']}"):
+        page.click(row)
+        page.locator(f"{row} input.val-edit").fill("80")
         page.keyboard.press("Enter")
     _wait(
         page,
@@ -71,9 +74,9 @@ def test_a_drum_knob_and_a_track_level_take_a_typed_value(studio, server):
         "the typed track level",
     )
     # out of range is clamped to the control's travel, as a drag is
-    with page.expect_response(f"**/song/track/{track['id']}/mix"):
-        page.click(f"{row} .track-val")
-        page.locator(f"{row} .track-val input.val-edit").fill("900")
+    with page.expect_response(f"**/song/mix/strip/{track['id']}"):
+        page.click(row)
+        page.locator(f"{row} input.val-edit").fill("900")
         page.keyboard.press("Enter")
     _wait(
         page,

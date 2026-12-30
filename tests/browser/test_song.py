@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 
+from synthlab.studio.factory import FACTORY
+
 GAIN = '.lane-row[data-target="gain"]'
 
 
@@ -292,6 +294,7 @@ def test_ctrl_z_and_ctrl_shift_z_walk_the_songs_edits(studio, server):
     page.keyboard.press("Control+z")
     _wait(page, lambda: _cells(server) == full, "Ctrl+Z after Ctrl+Y did nothing")
     _says(page, "#song-redo", "Redo: clear cell (Ctrl+Shift+Z)")
+    page.click("#song-drawer .pt-more-btn")  # its name is behind the ⋯
     page.wait_for_selector("#song-drawer .drawer-rename input")
 
     # typing in a field: Ctrl+Z is the field's own undo, never the song's
@@ -368,9 +371,9 @@ def test_solo_this_cell_sounds_alone_and_stops_with_the_drawer(studio, server):
     page = _song_with_a_section(studio, server)
     sid, _drums, synth = _cell_ids(server)
     page.locator(f"#cell-{sid}-{synth} .cell-btn").click()
-    page.wait_for_selector("#song-drawer .drawer-solo")
+    page.wait_for_selector("#song-insp .drawer-solo")
     studio.settle()
-    solo = page.locator("#song-drawer .drawer-solo")
+    solo = page.locator("#song-insp .drawer-solo")
     assert solo.get_attribute("aria-pressed") == "false"
 
     solo.focus()
@@ -394,7 +397,7 @@ def test_solo_this_cell_sounds_alone_and_stops_with_the_drawer(studio, server):
     solo.click()
     page.wait_for_selector('.drawer-solo[aria-pressed="true"]')
     studio.wait_sound()
-    page.click("#song-drawer .drawer-close")  # closing the drawer stops it
+    page.click("#song-insp .drawer-close")  # closing the drawer stops it
     page.wait_for_selector("#song-drawer[hidden]", state="attached")
     studio.wait_silence()
     studio.settle()
@@ -654,35 +657,31 @@ def test_a_touch_drop_asks_move_or_copy(studio, server):
 # --- a lane's sound, on the Song page -----------------------------------------
 
 
-def test_a_lanes_sound_menu_fills_as_it_is_reached_for_and_swaps_the_sound(
-    studio, server
-):
-    """The menu is drawn holding its sound's name alone (the list is on the
-    page once, in #lane-sounds); a pointer coming down fills it, and a pick
-    changes that lane's sound and nothing else of it."""
+def test_a_lanes_sound_button_opens_the_list_and_swaps_the_sound(studio, server):
+    """A lane's sound button names its sound and opens the one searchable
+    list; a pick changes that lane's sound and nothing else of it."""
     page = _song_with_a_section(studio, server)
     track = next(t for t in server.state.song["tracks"] if t["kind"] == "synth")
-    pick = page.locator(f"#trk-{track['id']} .track-sound-pick")
-    assert pick.locator("option").count() == 1
+    pick = page.locator(f"#trk-{track['id']} .sound-pill")
+    assert pick.inner_text() == track["patch"]["name"]
     assert page.locator(f"#trk-{track['id']} .track-name").bounding_box()["width"] > 20
-    pick.dispatch_event("pointerdown")
-    assert pick.locator("optgroup").count() >= 2
     was = dict(track)
-    option = pick.locator("optgroup >> nth=1").locator("option").nth(2)
-    # (read now: the pick redraws the playlist, and the menu with it)
-    value, name = option.get_attribute("value"), option.inner_text()
+    name = next(f["name"] for f in FACTORY if f["name"] != was["patch"]["name"])
+    pick.click()
+    page.wait_for_selector("#sound-pick:popover-open")
+    page.fill("#spk-q", name)
     with page.expect_response("**/song/track/*/sound"):
-        pick.select_option(value)
+        page.keyboard.press("Enter")
     studio.settle()
     now = next(t for t in server.state.song["tracks"] if t["id"] == track["id"])
-    assert now["patch"]["name"] == name != was["patch"]["name"]
+    assert now["patch"]["name"] == name
     assert (now["gain"], now["mute"], now["name"]) == (
         was["gain"],
         was["mute"],
         was["name"],
     )
-    shown = page.locator(f"#trk-{track['id']} .track-sound-pick option").first
-    assert shown.inner_text() == now["patch"]["name"]
+    shown = page.locator(f"#trk-{track['id']} .sound-pill .ds-name")
+    assert shown.inner_text() == name
 
 
 def test_the_sound_dock_holds_synths_for_a_lane_and_closes(studio, server):
@@ -691,15 +690,19 @@ def test_the_sound_dock_holds_synths_for_a_lane_and_closes(studio, server):
     it is the track's; ✕ ends the edit and the track keeps the sound."""
     page = _song_with_a_section(studio, server)
     track = next(t for t in server.state.song["tracks"] if t["kind"] == "synth")
-    page.click(f"#trk-{track['id']} .track-sound")
+    page.click(f"#trk-{track['id']} .track-name")
+    page.click('[data-insp-tab="sound"]')
     page.wait_for_selector("#song-dock:not([hidden]) iframe")
     assert server.state.song_edit_track == track["id"]
     frame = page.frame_locator("#song-dock iframe")
-    frame.locator("#track-edit-banner .teb-line").wait_for()
+    frame.locator("#track-edit-banner .teb-line").wait_for(state="attached")
     assert frame.locator("html").get_attribute("data-embed") is not None
     assert not frame.locator(".topbar").is_visible()
     dock, view = page.locator("#song-dock").bounding_box(), page.viewport_size
-    assert dock["width"] > 0.9 * view["width"] - 60  # the whole bar, under the rail
+    # under the timeline: from the browser beside it to the window's edge
+    side = page.locator(".song-side").bounding_box()
+    assert abs(dock["x"] - side["x"] - side["width"]) <= 2
+    assert abs(dock["x"] + dock["width"] - view["width"]) <= 2
     assert page.evaluate(
         "() => document.documentElement.scrollHeight <= innerHeight + 1"
     )
@@ -713,7 +716,7 @@ def test_the_sound_dock_holds_synths_for_a_lane_and_closes(studio, server):
         )
     now = next(t for t in server.state.song["tracks"] if t["id"] == track["id"])
     assert now["patch"]["cutoff"] < was
-    page.click(".sdock-close")
+    page.click("#song-insp .drawer-close")
     page.wait_for_selector("#song-dock", state="hidden")
     assert server.state.song_edit_track is None
     kept = next(t for t in server.state.song["tracks"] if t["id"] == track["id"])
@@ -729,6 +732,7 @@ def test_the_dock_follows_a_block_and_holds_the_drum_lab_for_the_kit(studio, ser
     synth = next(t for t in tracks if t["kind"] == "synth")
     drums = next(t for t in tracks if t["kind"] == "drums")
     page.click(f"#trk-{synth['id']} .track-name")  # the name opens it here
+    page.click('[data-insp-tab="sound"]')
     page.wait_for_selector("#song-dock:not([hidden]) iframe")
     assert server.state.song_edit_track == synth["id"]
     assert page.url.endswith("/view/song")
@@ -739,8 +743,8 @@ def test_the_dock_follows_a_block_and_holds_the_drum_lab_for_the_kit(studio, ser
     )
     assert server.state.song_edit_track == drums["id"]
     frame = page.frame_locator("#song-dock iframe")
-    frame.locator("#track-edit-banner .teb-line").wait_for()
-    assert "kit of the song" in frame.locator("#track-edit-banner").inner_text()
+    frame.locator("#track-edit-banner .teb-line").wait_for(state="attached")
+    assert "kit of the song" in frame.locator("#track-edit-banner").text_content()
     was = dict(drums.get("drum_mix") or {})
     level = frame.locator("#drum-grid-kick-level")
     with page.expect_response(lambda r: r.request.method == "POST"):
@@ -765,6 +769,6 @@ def test_the_dock_follows_a_block_and_holds_the_drum_lab_for_the_kit(studio, ser
     assert menu.get_by_text("Edit sound here").count() == 1
     assert menu.get_by_text("Open on the Synths page").count() == 1
     page.keyboard.press("Escape")
-    page.click(".sdock-close")
+    page.click("#song-insp .drawer-close")
     page.wait_for_selector("#song-dock", state="hidden")
     assert server.state.song_edit_track is None

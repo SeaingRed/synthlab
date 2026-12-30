@@ -1285,6 +1285,7 @@ def test_a_blocks_edges_trim_it_and_the_drawer_says_where_it_plays(studio, serve
 
     # the drawer reads it back, and its fields are the same edit
     page.locator(f"{cell} .blk").click()
+    page.click("#song-drawer .pt-more-btn")  # behind the drawer's ⋯
     page.wait_for_selector("#song-drawer .drawer-span")
     studio.settle()
     assert "plays bars 3–7 of Outro" in page.inner_text("#song-drawer .drawer-plays")
@@ -1311,7 +1312,8 @@ def test_a_blocks_edges_trim_it_and_the_drawer_says_where_it_plays(studio, serve
     studio.settle()
 
     # a double-click on an edge fills the section too
-    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")  # the ⋯
+    page.keyboard.press("Escape")  # the inspector
     page.wait_for_selector("#song-drawer[hidden]", state="attached")
     _drag_edge(page, f"{cell} .blk-edge-r", -3)
     _wait(page, lambda: _span(server, "s4", "t1") == (0, 5), "no trim before the fill")

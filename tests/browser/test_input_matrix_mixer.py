@@ -453,9 +453,11 @@ def test_mixer_on_the_deck_focus_dials_pages_and_keys(studio, server):
 
 
 def _level(page, tid: str) -> float:
+    """The lit length as drawn, in per cent: the style's, or the live
+    mixer's own animation over it (motion.js `meterPut`)."""
     return page.evaluate(
-        "(t) => parseFloat(document.querySelector(`.meter[data-meter='${t}']`)"
-        ".style.getPropertyValue('--level')) || 0",
+        "(t) => Math.abs(parseFloat(getComputedStyle(document.querySelector("
+        "`.meter[data-meter='${t}'] i`), '::after').translate.split(' ')[1])) || 0",
         tid,
     )
 
@@ -476,7 +478,8 @@ def test_the_mix_view_lights_its_meters_plays_and_a_mute_is_heard(studio, server
     # a mute: its meter goes dark with the next plan, and the song plays on
     page.click('.mix-strip[data-strip="t1"] [data-mix="mute"]')
     _wait(page, lambda: _level(page, "t1") == 0, "the muted strip's meter", timeout=20)
-    assert _level(page, "td") > 0
+    _wait(page, lambda: _level(page, "td") > 0, "the beat's meter", timeout=20)
+    assert _level(page, "t1") == 0
     assert page.evaluate("() => window.synthlab.songClock().playing")
     # the master meter is the live output
     _wait(
@@ -488,6 +491,9 @@ def test_the_mix_view_lights_its_meters_plays_and_a_mute_is_heard(studio, server
     )
     page.keyboard.press("Space")  # Space stops, as on the Song page
     page.wait_for_selector('#mix-play[aria-pressed="false"]')
+    # the live mixer gives the meters back: lit again at rest, the mute dark
+    _wait(page, lambda: _level(page, "td") > 0, "the meters at rest", timeout=20)
+    assert _level(page, "t1") == 0
     # leaving the view stops nothing it should not: the page is quiet
     studio.nav("perform")
     studio.settle()

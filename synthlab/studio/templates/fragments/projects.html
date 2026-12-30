@@ -9,7 +9,7 @@
   <div class="prj-row">
     <button type="button" class="btn btn-s btn-primary" hx-post="/projects/save" hx-target="#projects-list" hx-swap="innerHTML">Save</button>
     <button type="button" class="btn btn-s" hx-post="/projects/new" hx-swap="none" title="An empty session. This one is saved first">New project</button>
-    <form class="filepick-form" hx-post="/project/import" hx-encoding="multipart/form-data" hx-swap="none" hx-trigger="change" hx-sync="this:drop">
+    <form class="filepick-form" hx-post="/project/import" hx-encoding="multipart/form-data" hx-swap="none" hx-trigger="change" hx-sync="this:queue all">
       <label class="btn btn-s filepick" title="Open a project file (.zip with its audio, or .json). This one is saved first">Open a file… <input type="file" name="file" accept=".json,application/json,.zip,application/zip" hidden></label>
     </form>
   </div>

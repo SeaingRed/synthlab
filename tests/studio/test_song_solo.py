@@ -127,8 +127,9 @@ def test_unknown_and_empty_cells_have_no_audition(client):
 
 
 def _drawer(client) -> str:
+    """The inspector: its bar (the one ▶), then its panes."""
     html = client.get("/view/song", headers=sr.HX).text
-    return html[html.index('id="song-drawer"') :]
+    return html[html.index('id="song-insp"') :]
 
 
 def test_the_drawer_offers_the_audition_for_a_filled_cell_and_a_pool_pattern(client):

@@ -350,8 +350,9 @@
     handles.clear(); on = false; choose(); paint();
     setTimeout(() => old.forEach((h) => h.stop()), 90); // (song.js fades their bus first)
   }
-  // song.js asks before it needs a pass: its sources on their way
-  function soon(e) { if (on && ctx) manifest(e).then((m) => m.tracks.forEach((t) => t.url && t.id !== voice?.tid && load(t.url).catch(() => {}))).catch(() => {}); }
+  // song.js asks before it needs a pass: its sources on their way (none after a ■:
+  // they would hold up the next edit's own requests)
+  function soon(e) { if (on && ctx) manifest(e).then((m) => m.tracks.forEach((t) => on && t.url && t.id !== voice?.tid && load(t.url).catch(() => {}))).catch(() => {}); }
   // an edit (song.js's refresh): every pass sounding or queued asks again
   function edited() {
     rev++;
@@ -433,7 +434,11 @@
   const wave = new Float32Array(1024);
   function draw(t) {
     meters = 0;
-    if (!on || !graph) { document.querySelectorAll("[data-meter].live").forEach((m) => { m.classList.remove("live"); S.meterPut?.(m, "--level", 0); S.meterPut?.(m, "--peak", 0); }); return; }
+    if (!on || !graph) { // each meter back to its page's own drawing (mixer.js asks its levels again)
+      document.querySelectorAll("[data-meter].live").forEach((m) => { m.classList.remove("live"); S.meterPut?.(m, "--level", null); S.meterPut?.(m, "--peak", 0); });
+      document.dispatchEvent(new Event("synthlab:liveoff"));
+      return;
+    }
     meters = requestAnimationFrame(draw);
     if (t - drawn < 32) return;
     drawn = t;

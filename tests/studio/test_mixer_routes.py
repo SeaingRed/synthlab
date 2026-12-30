@@ -182,7 +182,7 @@ def test_mute_and_solo_are_buttons_and_the_plan_follows(client):
     r = strip(client, "t1", {"mute": "on"})
     assert track(client, "t1")["mute"] is True
     assert plan_urls(client) != before
-    assert re.search(r'data-mix="mute" aria-pressed="true"', r.text)
+    assert re.search(r'data-mix="mute"[^>]* aria-pressed="true"', r.text)
     strip(client, "t1", {"mute": "off"})
     assert plan_urls(client) == before
     strip(client, "t2", {"solo": "on"})

@@ -399,8 +399,8 @@ def test_a_lanes_sound_menu_swaps_the_sound_and_nothing_else(client):
     s = client.app.state.studio
     page = client.get("/view/song").text  # (the menu is the page frame's)
     name = FACTORY[3]["name"]
-    assert f'<option value="factory:{name}">' in page
-    assert 'hx-post="/song/track/t1/sound"' in page
+    # the lane's sound button opens the one searchable list (soundmenu.js)
+    assert 'class="sound-pill" aria-haspopup="dialog" data-track-sound="t1"' in page
     before = copy.deepcopy(s.song["tracks"][1])
     r = post(client, "/song/track/t1/sound", {"sound": f"factory:{name}"})
     assert r.status_code == 200 and changed(r) and "song-arranger" in oob_ids(r.text)
@@ -435,24 +435,27 @@ def test_a_sound_picked_for_the_docked_track_reaches_the_dock(client):
 
 
 def test_the_drawer_picks_the_sound_its_pattern_plays_with(client):
-    """The editor drawer's head: the sound the pattern plays with is its
-    TRACK's, a picker over the one sound menu (soundmenu.js) and ✎ beside it
-    — on a cell, its track; on a pool pattern, the lane ▶ Play hears it
+    """The inspector's bar: the sound the pattern plays with is its
+    TRACK's, a picker over the one sound menu (soundmenu.js), its Sound tab
+    beside it — on a cell, its track; on a pool pattern, the lane ▶ Play hears it
     through; none on a beat or an audio row."""
     post(client, "/song/drawer", {"section_id": "s2", "track_id": "t2"})
-    page = client.get("/view/song", headers=HX).text
-    head = page[page.index('id="song-drawer"') :]
-    head = head[: head.index("</header>")]
+
+    def bar() -> str:
+        page = client.get("/view/song", headers=HX).text
+        head = page[page.index('id="song-insp"') :]
+        return head[: head.index("</section>")]
+
+    head = bar()
     assert 'data-track-sound="t2"' in head and 'data-track-name="Lead"' in head
     assert f'data-sound-name="{SHORT["name"]}"' in head
     assert 'data-keys="Alt+S"' in head and "in every section" in head
-    assert 'hx-post="/song/track/t2/edit-sound"' in head
+    assert 'data-insp-tab="sound"' in head
     post(client, "/song/drawer", {"pattern_id": "p3", "through": "t1"})
-    page = client.get("/view/song", headers=HX).text
-    assert 'data-track-sound="t1"' in page
+    assert 'data-track-sound="t1"' in bar()
     for cell in ({"section_id": "s1", "track_id": "td"}, {"pattern_id": "pd"}):
         post(client, "/song/drawer", cell)
-        assert "data-track-sound=" not in client.get("/view/song", headers=HX).text
+        assert "data-track-sound=" not in bar()
 
 
 def test_a_browse_of_sounds_is_one_undo_step_heard_at_once(client):
@@ -782,7 +785,7 @@ def test_the_drums_tracks_kit_is_edited_in_the_drum_lab_and_mirrored(client):
     r = post(client, "/song/track/td/edit-sound", {"dock": "1"})
     assert r.status_code == 200 and s.song_edit_track == "td"
     assert s.track_edit_view() == "drums"
-    assert 'src="/view/drums?embed=1"' in r.text and "its kit" in r.text
+    assert 'src="/view/drums?embed=1"' in r.text and "Drum Lab: the kit" in r.text
     assert s.arrangement.drum_mix == track["drum_mix"] != {"kick": {"level": 0.33}}
     assert s.fx_drums == track["fx"]
     # the saved session keeps the loop's kit, not the track's

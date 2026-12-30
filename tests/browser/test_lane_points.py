@@ -44,7 +44,14 @@ def _near(got, want) -> bool:
 
 
 def _lands(studio, server, want):
-    _wait(studio.page, lambda: _near(_points(server), want), f"{want}")
+    """On the server, and drawn: the page redraws a moment after an undo,
+    and a press before that would edit the points it still shows."""
+    page = studio.page
+    _wait(page, lambda: _near(_points(server), want), f"{want}")
+    drawn = "(bs) => bs.map((b) => [Number(b.dataset.t), Number(b.dataset.v)])"
+    _wait(
+        page, lambda: _near(page.eval_on_selector_all(PT, drawn), want), f"drawn {want}"
+    )
     studio.settle()
 
 
