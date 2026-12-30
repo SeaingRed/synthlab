@@ -4879,7 +4879,7 @@ select.field { padding-right: 20px; }
 /* the open project and its menu (fragments/project_bar.html, projects.html) */
 .project-bar { flex: none; display: inline-flex; align-items: center; gap: 2px; }
 .project-name { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
-.projects-pop { inset: auto; position-area: bottom span-right; margin: 4px 0 0; width: min(92vw, 420px); max-height: 80vh; overflow-y: auto; }
+.projects-pop { inset: auto; position-area: bottom span-right; margin: 4px 0 0; width: min(94vw, 900px); max-height: 80vh; overflow-y: auto; }
 .projects-pop :is(h3, p) { margin: 0 0 var(--s1); }
 .projects-pop section + section { margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
 .prj-state small, .prj-open small { color: var(--text-dim); }
@@ -4895,6 +4895,23 @@ select.field { padding-right: 20px; }
 .prj-more { display: contents; }
 .prj-more > summary { list-style: none; }
 .prj-more > .prj-row { grid-column: 1 / -1; padding: var(--s1); }
+/* the open song's versions beside the list (songhistory.py; song_history.html) */
+.prj-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: var(--s3); }
+.projects-pop .prj-cols > .prj-hist { margin: 0; padding: 0 0 0 var(--s3); border-top: 0; border-left: 1px solid var(--line); }
+.ver-list { list-style: none; margin: 0 0 var(--s2); padding: 0; }
+.ver { border-bottom: 1px solid var(--line); }
+.ver > .prj-open { width: 100%; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); }
+.ver > .prj-open > small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ver time { color: var(--text-dim); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); }
+.ver.is-auto b { color: var(--text-dim); font-weight: 400; }
+.ver-body { padding: var(--s1) var(--s1) var(--s2) var(--s2); border-left: 2px solid var(--accent); }
+.ver-rows { list-style: none; margin: 0 0 var(--s1); padding: 0; max-height: 40vh; overflow-y: auto; }
+.ver-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 26px; }
+.ver-rows small { color: var(--text-dim); }
+@media (max-width: 760px) {
+  .prj-cols { grid-template-columns: minmax(0, 1fr); }
+  .projects-pop .prj-cols > .prj-hist { padding: var(--s2) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
 .statusbar .cpu-meter { font: inherit; color: var(--text-dim); margin: 0; min-width: 26ch; }
 .statusbar .cpu-meter.hot { color: var(--danger-text); }
 /* now playing (#now-playing, transport.js): the first thing in the strip —

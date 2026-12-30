@@ -350,6 +350,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/dock-match"),  # the Sounds list ranked (soundfind.py)
     (["GET"], "/fragment/drums/kit/job"),  # the acoustic kit's download line
     (["GET"], "/fragment/free/shaper"),  # free record's shaper (routes/freerec.py)
+    (["GET"], "/fragment/history/{vid}"),  # a song's version against now
     # the clip hub (routes/cliphub.py): an item's bench, the filtered list,
     # the player for a tune, the send panel for a Place section
     (["GET"], "/fragment/hub/bench"),
@@ -595,6 +596,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/xy/axes"),
     (["POST"], "/fragment/xy/center"),
     (["POST"], "/fragment/xy/gesture"),
+    (["POST"], "/history/{vid}/{op}"),
     # the clip hub: make (a preview), Apply, its Undo; a sample kept as a
     # clip, a clip opened in the Lab; the tuned audio kept new or written over
     (["POST"], "/hub/apply"),

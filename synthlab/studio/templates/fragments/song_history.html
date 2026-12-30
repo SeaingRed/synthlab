@@ -1,0 +1,26 @@
+{# synthlab/studio/templates/fragments/song_history.html #}
+{# One version against the song as it is now (routes/projects.py
+   `history_since`, songdiff.py): each net change with its own way back, then
+   the whole version. Drawn again when the song moves (a change put back). #}
+<div class="ver-body" hx-get="/fragment/history/{{ vid }}" hx-trigger="song-changed from:body" hx-target="#ver-{{ vid }}" hx-swap="innerHTML">
+  {% if rows %}
+  <p class="caps">Changed since: {{ rows | length }}</p>
+  <ul class="ver-rows" role="list">
+    {% for r in rows %}
+    <li>
+      <span><b>{{ r.name }}</b> <small>{% if r.how != "changed" %}{{ r.kind }} {{ r.how }}{% elif r.what %}{{ r.what[:6] | join(", ") }}{% if r.what | length > 6 %} and {{ r.what | length - 6 }} more{% endif %}{% elif r.kind == "session" %}replaced as a whole{% endif %}</small></span>
+      {% if r.can %}<button type="button" class="btn btn-s" hx-post="/history/{{ vid }}/put" hx-vals='{{ {"kind": r.kind, "id": r.id} | tojson }}' hx-swap="none" hx-disable="this"
+              aria-label="put back {{ r.name }}" title="{{ 'Only this, as the version had it. The page reloads' if r.kind == 'session' else 'Only this, as the version had it. Ctrl+Z on the Song page takes it back' }}">Put back</button>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="prj-state"><small>Nothing: the song is exactly this version.</small></p>{% endif %}
+  <div class="prj-row">
+    {% if rows %}<button type="button" class="btn btn-s btn-primary" hx-post="/history/{{ vid }}/back" hx-swap="none" title="The whole song as it was then. What you have now is kept as a version first">Go back to this version</button>{% endif %}
+    <button type="button" class="btn btn-s" hx-post="/history/{{ vid }}/copy" hx-target="#projects-list" hx-swap="innerHTML" title="Leave this song as it is and add the version to your songs">Make it a new song</button>
+  </div>
+  <form class="prj-row" hx-post="/history/{{ vid }}/name" hx-target="#projects-list" hx-swap="innerHTML">
+    <input class="field field-s" id="ver-name-{{ vid }}" name="note" value="{{ v.note }}" maxlength="80" required autocomplete="off" placeholder="name this version" aria-label="name this version">
+    <button class="btn btn-s" title="A named version is never dropped">Name</button>
+  </form>
+</div>

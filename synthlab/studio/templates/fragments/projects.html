@@ -1,36 +1,29 @@
 {# synthlab/studio/templates/fragments/projects.html #}
-{# The projects menu's body (routes/projects.py `_menu`): this project, then
-   every other, the last saved first. Opening one reloads the page onto it. #}
+{# The songs menu's body (routes/projects.py `_menu`): the songs, the last
+   saved first (opening one reloads the page onto it), beside the open one's
+   versions (songhistory.py), the newest first: each with what it changed, and
+   on a click what is different now (song_history.html). #}
 {% macro when(p) %}{{ (p.saved | string | replace("T", " "))[:16] }}{% endmacro %}
-<section class="prj-now">
-  <h3 class="caps">This project</h3>
-  <p class="prj-state"><b>{{ now.name if now else "Not saved yet" }}</b>
-    <small>{% if not now %}save it to give it a name{% elif changed %}changed since {{ when(now) }}{% else %}saved {{ when(now) }}{% endif %}</small></p>
+<div class="prj-cols">
+<section class="prj-songs">
+  <h3 class="caps">Songs</h3>
   <div class="prj-row">
-    <button type="button" class="btn btn-s btn-primary" hx-post="/projects/save" hx-target="#projects-list" hx-swap="innerHTML">Save</button>
-    <button type="button" class="btn btn-s" hx-post="/projects/new" hx-swap="none" title="An empty session. This one is saved first">New project</button>
+    <button type="button" class="btn btn-s" hx-post="/projects/new" hx-swap="none" title="An empty song. This one is saved first">New song</button>
     <form class="filepick-form" hx-post="/project/import" hx-encoding="multipart/form-data" hx-swap="none" hx-trigger="change" hx-sync="this:queue all">
-      <label class="btn btn-s filepick" title="Open a project file (.zip with its audio, or .json). This one is saved first">Open a file… <input type="file" name="file" accept=".json,application/json,.zip,application/zip" hidden></label>
+      <label class="btn btn-s filepick" title="Open a project file (.zip with its audio, or .json). This one is saved first">Open a file… <input type="file" id="prj-file" name="file" accept=".json,application/json,.zip,application/zip" hidden></label>
     </form>
   </div>
-  <form class="prj-row" hx-post="/projects/save-as" hx-target="#projects-list" hx-swap="innerHTML">
-    <input class="field field-s" name="name" maxlength="{{ limits.MAX_PROJECT_NAME }}" required autocomplete="off" placeholder="{{ 'a new name' if now else 'its name' }}" aria-label="name to save as">
-    <button class="btn btn-s" title="Save a copy under this name and carry on in the copy">Save as</button>
-  </form>
-</section>
-<section>
-  <h3 class="caps">Open</h3>
   <ul class="prj-list" role="list">
     {% for p in rows %}
     <li class="prj{% if now and p.id == now.id %} is-open{% endif %}">
       <button type="button" class="prj-open" hx-post="/projects/{{ p.id }}/open" hx-swap="none" hx-sync="closest .prj-list:drop"
               {% if now and p.id == now.id %}disabled aria-current="true"{% endif %}
               title="{{ 'This is the one you have open' if now and p.id == now.id else 'Open ' ~ p.name ~ '. The one you have open is saved first' }}">
-        <b>{{ p.name }}</b><small>{% if p.sections %}{{ p.sections }} section{{ "s" if p.sections != 1 }}{% if p.bpm %} · {{ "%g" | format(p.bpm) }} bpm{% endif %}{% else %}no song yet{% endif %} · {{ when(p) }}</small></button>
+        <b>{{ p.name }}</b><small>{% if p.sections %}{{ p.sections }} section{{ "s" if p.sections != 1 }}{% if p.bpm %} · {{ "%g" | format(p.bpm) }} bpm{% endif %}{% else %}empty{% endif %} · {{ when(p) }}</small></button>
       <details class="prj-more"><summary class="btn btn-icon btn-s btn-ghost" aria-label="more for {{ p.name }}" title="Rename, duplicate, export, delete">⋯</summary>
         <div class="prj-row">
           <form class="prj-row" hx-post="/projects/{{ p.id }}/rename" hx-target="#projects-list" hx-swap="innerHTML">
-            <input class="field field-s" name="name" value="{{ p.name }}" maxlength="{{ limits.MAX_PROJECT_NAME }}" required autocomplete="off" aria-label="new name for {{ p.name }}">
+            <input class="field field-s" id="prj-name-{{ p.id }}" name="name" value="{{ p.name }}" maxlength="{{ limits.MAX_PROJECT_NAME }}" required autocomplete="off" aria-label="new name for {{ p.name }}">
             <button class="btn btn-s">Rename</button>
           </form>
           <button type="button" class="btn btn-s" hx-post="/projects/{{ p.id }}/duplicate" hx-target="#projects-list" hx-swap="innerHTML">Duplicate</button>
@@ -40,9 +33,33 @@
       </details>
     </li>
     {% else %}
-    <li class="empty-state">No projects yet. Save keeps everything you have open: the song, every sound, the loop and the beat.</li>
+    <li class="empty-state">No songs yet. Save keeps everything you have open: the song, every sound, the loop and the beat.</li>
     {% endfor %}
   </ul>
   {% if bin %}<p class="prj-state"><small>Deleted: {{ bin.name }}</small>
     <button type="button" class="btn btn-s" hx-post="/projects/{{ bin.id }}/restore" hx-target="#projects-list" hx-swap="innerHTML">Put it back</button></p>{% endif %}
 </section>
+<section class="prj-hist">
+  <h3 class="caps">Versions of {{ now.name if now else "this song" }}</h3>
+  <form class="prj-row" hx-post="/projects/save" hx-target="#projects-list" hx-swap="innerHTML">
+    <input class="field field-s" id="ver-note" name="note" maxlength="80" autocomplete="off" placeholder="what this version is (you can leave it empty)" aria-label="name of this version">
+    <button class="btn btn-s btn-primary">Save version</button>
+  </form>
+  <p class="prj-state"><small>{% if not now %}Not saved yet. Your first save starts its history.{% elif unsaved %}Since your last save: {{ unsaved | join(" · ") }}{% else %}Everything is saved.{% endif %}</small></p>
+  <ol class="ver-list" role="list">
+    {% for v in versions %}
+    <li class="ver{% if v.by == 'auto' %} is-auto{% endif %}">
+      <button type="button" class="prj-open" aria-controls="ver-{{ v.id }}" hx-get="/fragment/history/{{ v.id }}" hx-target="#ver-{{ v.id }}" hx-swap="innerHTML"
+              title="What is different now, and the way back">
+        <b>{{ v.note or ("Saved by itself" if v.by == "auto" else "Saved") }}</b><time>{{ when(v) }}</time>
+        <small>{% if v.changes %}Changed: {{ v.changes | join(" · ") }}{% else %}{{ v.sections }} section{{ "s" if v.sections != 1 }}{% endif %}</small></button>
+      <div class="ver-since" id="ver-{{ v.id }}"></div>
+    </li>
+    {% endfor %}
+  </ol>
+  <form class="prj-row" hx-post="/projects/save-as" hx-target="#projects-list" hx-swap="innerHTML">
+    <input class="field field-s" id="prj-save-as" name="name" maxlength="{{ limits.MAX_PROJECT_NAME }}" required autocomplete="off" placeholder="{{ 'a new name' if now else 'its name' }}" aria-label="name to save as">
+    <button class="btn btn-s" title="A separate song under this name, starting from what you have now; you carry on in it">Save as a new song</button>
+  </form>
+</section>
+</div>

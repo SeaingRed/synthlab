@@ -12,6 +12,9 @@ id) and holds none: the stores are shared, so a save is small and quick. What
 that costs is kept here: a clip renamed is renamed in every project
 (`remap_clips`), and deleting one says which projects play it (`using`).
 
+Every save is also a version (`songhistory.py`: what it changed, kept, and
+the way back), so a save never writes over the only copy of what was there.
+
 `open.json` holds the id of the project the session came from. Nothing here
 throws work away: opening or starting another project saves the one being
 left first (`keep`), and a deleted one waits in `deleted/` for `restore`.
@@ -30,9 +33,10 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from time import monotonic
 
 from ..synth import Patch
-from . import limits, schema
+from . import limits, schema, songdiff, songhistory
 from .state.model import STATE_VERSION, Arrangement, _patch_to_json, map_clip_refs
 
 log = logging.getLogger("synthlab.studio")
@@ -61,14 +65,16 @@ def _path(data_dir: Path, pid: str) -> Path:
 
 
 def _write(path: Path, text: str) -> None:
+    write_bytes(path, text.encode("utf-8"))
+
+
+def write_bytes(path: Path, data: bytes) -> None:
     """The whole file or the one before it: never half of one."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(
-        dir=path.parent, suffix=".tmp", delete=False, mode="w", encoding="utf-8"
-    ) as f:
+    with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as f:
         tmp = Path(f.name)
         try:
-            f.write(text)
+            f.write(data)
             f.flush()
             os.fsync(f.fileno())
         except BaseException:
@@ -176,14 +182,18 @@ def _about(name: str, project: dict) -> dict:
     }
 
 
-def save(state, name: str = "", *, new: bool = False) -> dict:
+def save(
+    state, name: str = "", *, new: bool = False, note: str = "", by: str = "save"
+) -> dict:
     """The session into its project — or, with none open (or `new`: Save
     as), into a new one under `name`, else the song's title. Returns the
-    project's meta and id; it is the open one."""
+    project's meta and id; it is the open one. It is a version too, named
+    `note` (`songhistory.add`; `by`: "save" a person's, "auto")."""
     data_dir, now = state.data_dir, current(state.data_dir)
     project = state.project_payload()
     if now and not new:
         pid, name = now["id"], now["name"]
+        _seed(data_dir, pid)
     else:
         if len(rows(data_dir)) >= limits.MAX_PROJECTS:
             raise ProjectError(
@@ -193,9 +203,125 @@ def save(state, name: str = "", *, new: bool = False) -> dict:
         name = clean_name(name) or clean_name(title) or "Untitled"
         pid, name = secrets.token_hex(4), _free(data_dir, name)
     meta = _about(name, project)
+    # (the version first: what stops here has not touched the save before it)
+    songhistory.add(data_dir, pid, meta, project, note=note, by=by)
     _put(_path(data_dir, pid), meta, project)
     _opened(data_dir, pid)
     return {**meta, "id": pid}
+
+
+def _seed(data_dir: Path, pid: str) -> None:
+    """A project saved before it had versions: that save is its first."""
+    if songhistory.rows(data_dir, pid):
+        return
+    try:
+        was = _load(_path(data_dir, pid))
+    except ProjectError:
+        return
+    at = str(was["meta"].get("saved") or "")
+    songhistory.add(
+        data_dir, pid, was["meta"], was["project"], note="First version", saved=at
+    )
+
+
+def autosave(state) -> None:
+    """Every `songhistory.AUTO_S` of work, a version by itself
+    (`StudioState.save` calls this after each write). The project's own file
+    stays the last save. A song in no project yet becomes one, so none is
+    ever only the session."""
+    clock, due = monotonic(), state.version_due
+    if clock < due:
+        return
+    state.version_due = clock + songhistory.AUTO_S
+    if not due:
+        return  # the first edit since the session was opened: from now on
+    data_dir, now = state.data_dir, current(state.data_dir)
+    if now is None:
+        if state.song.get("sections"):
+            save(state, by="auto")
+        return
+    _seed(data_dir, now["id"])
+    project = state.project_payload()
+    about = _about(now["name"], project)
+    songhistory.add(data_dir, now["id"], about, project, by="auto")
+
+
+def back(state, vid: str) -> None:
+    """The session as version `vid` of the open project had it. What it
+    replaces is a version first, and the version gone back to is the newest
+    after: going back is undone the same way."""
+    now, (meta, project) = version(state, vid)
+    said = meta.get("note") or meta["saved"][:16].replace("T", " ")
+    save(state, note="", by="auto")
+    try:
+        _replace(state, project)
+    except ValueError:
+        raise ProjectError("That version is damaged: nothing changed.") from None
+    _opened(state.data_dir, now["id"])
+    save(state, note=clean_note(f"Back to: {said.removeprefix('Back to: ')}"))
+
+
+def clean_note(raw: str) -> str:
+    return songhistory.clean_note(raw)
+
+
+def version(state, vid: str) -> tuple[dict, tuple[dict, dict]]:
+    """(the open project, version `vid` of it as (meta, payload))."""
+    now = current(state.data_dir)
+    if now is None:
+        raise ProjectError("Save this song first: it has no versions yet.")
+    try:
+        return now, songhistory.load(state.data_dir, now["id"], vid)
+    except ValueError:
+        raise ProjectError("That version isn't here any more.") from None
+
+
+def as_new(state, vid: str) -> dict:
+    """Version `vid` as a project of its own, beside the open one."""
+    data_dir = state.data_dir
+    now, (meta, project) = version(state, vid)
+    if len(rows(data_dir)) >= limits.MAX_PROJECTS:
+        raise ProjectError(
+            f"There are {limits.MAX_PROJECTS} projects already: delete one first."
+        )
+    said = meta.get("note") or meta["saved"][:16].replace("T", " ")
+    name = _free(data_dir, clean_name(f"{now['name']} - {said}"))
+    about = _about(name, project)
+    _put(_path(data_dir, secrets.token_hex(4)), about, project)
+    return about
+
+
+def unsaved(state) -> list[dict]:
+    """The net change since the open project's last save (`songdiff`)."""
+    now = current(state.data_dir)
+    try:
+        was = _load(_path(state.data_dir, now["id"]))["project"] if now else blank()
+        return songdiff.changes(was, json.loads(json.dumps(state.project_payload())))
+    except ProjectError, KeyError, TypeError:
+        return []
+
+
+def since(state, vid: str) -> tuple[dict, list[dict]]:
+    """Version `vid`'s meta, and the net change from it to now."""
+    _now, (meta, project) = version(state, vid)
+    live = json.loads(json.dumps(state.project_payload()))
+    return meta, songdiff.changes(project, live)
+
+
+def put_session(state, vid: str, part: str) -> None:
+    """A part of the session outside the song (`songdiff.SESSION`) as
+    version `vid` had it; the session it replaces is a version first."""
+    keys = songdiff.SESSION_KEYS.get(part)
+    now, (_meta_, project) = version(state, vid)
+    if keys is None:
+        raise ProjectError("That change can't be put back on its own.")
+    save(state, by="auto")
+    live = {k: v for k, v in state.project_payload().items() if k not in keys}
+    try:
+        _replace(state, live | {k: project[k] for k in keys if k in project})
+    except ValueError:
+        raise ProjectError("That version is damaged: nothing changed.") from None
+    _opened(state.data_dir, now["id"])
 
 
 def _work(project: dict) -> dict:
@@ -226,7 +352,7 @@ def keep(state) -> dict | None:
     """The session saved before another takes its place: into its project,
     or into a new one when it is in none and holds any work."""
     if current(state.data_dir) or changed(state):
-        return save(state)
+        return save(state, by="auto")
     return None
 
 
@@ -266,7 +392,7 @@ def start(state) -> dict | None:
 def adopt(state, name: str) -> dict:
     """The session, just imported from a file, as a project of its own."""
     _opened(state.data_dir, None)
-    return save(state, name, new=True)
+    return save(state, name, new=True, note="As opened from the file")
 
 
 # -- the list's own edits ------------------------------------------------------
@@ -345,7 +471,8 @@ def using(data_dir: Path, what: str = "clips") -> dict[str, list[str]]:
     {clip: [project names]}."""
     out: dict[str, list[str]] = {}
     for p in rows(data_dir):
-        for c in p.get(what) or ():
+        held = {*(p.get(what) or ()), *songhistory.held(data_dir, p["id"], what)}
+        for c in sorted(held):  # (a version it can go back to plays it too)
             out.setdefault(c, []).append(p["name"])
     return out
 
@@ -365,3 +492,9 @@ def remap_clips(data_dir: Path, fn: Callable[[str], str]) -> None:
         project = data["project"]
         map_clip_refs(project, fn)
         _put(path, {**data["meta"], "clips": _clips(project)}, project)
+
+    def rename(project: dict) -> list[str]:
+        map_clip_refs(project, fn)
+        return _clips(project)
+
+    songhistory.remap(data_dir, fn, rename)

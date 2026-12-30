@@ -889,6 +889,15 @@ def _projects(c):
     c.post("/projects/save-as", data={"name": "Two"})
 
 
+def _versioned(c):
+    """A song saved, then its swing moved; its version at an id a case can name."""
+    _song(c)
+    c.post("/projects/save")
+    (one,) = (_st(c).data_dir / "projects" / "versions").glob("*/*.json.gz")
+    one.replace(one.with_name("0a0b0c0d0e0f.json.gz"))
+    c.post("/song/meta", data={"swing": "0.3"})
+
+
 CASES: list[Case] = [
     # --- Synths ---
     C("/fragment/patch", "editor", {"cutoff": "900"}),
@@ -1186,6 +1195,14 @@ CASES: list[Case] = [
         {"name": "Other"},
         _projects,
         url="/projects/0a0b0c0d/rename",
+    ),
+    # a version: a song's change put back is a song edit, the rest reloads
+    C(
+        "/history/{vid}/{op}",
+        "song",
+        {"kind": "setting", "id": "swing"},
+        _versioned,
+        url="/history/0a0b0c0d0e0f/put",
     ),
     C("/fragment/bass/key", "bass", {"root": "E1"}),
     C("/fragment/bass/phone-audition", "bass"),

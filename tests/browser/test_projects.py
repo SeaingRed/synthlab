@@ -36,3 +36,39 @@ def test_save_start_another_and_open_the_first_again(studio, server):
     page.wait_for_selector("#projects-pop .prj-more")
     page.click("#projects-pop .prj-more summary")
     page.wait_for_selector("#projects-pop .prj-more[open]")
+
+
+def test_a_version_named_one_change_put_back_and_the_whole_song(studio, server):
+    page = _song_with_a_section(studio, server)
+    history = '#project-bar button:has-text("History")'
+    page.fill(".song-title", "Night bus")
+    page.keyboard.press("Tab")
+    _wait(page, lambda: server.state.song.get("title") == "Night bus", "the title")
+    page.click(history)
+    page.fill("#ver-note", "the good one")
+    page.click('#projects-pop button:has-text("Save version")')
+    page.wait_for_selector('.ver b:has-text("the good one")')
+    page.keyboard.press("Escape")
+
+    page.fill(".song-title", "Day bus")
+    page.keyboard.press("Tab")
+    _wait(page, lambda: server.state.song.get("title") == "Day bus", "the new title")
+    page.click(history)
+    page.wait_for_selector('.prj-hist .prj-state:has-text("Night bus → Day bus")')
+    page.click('.ver .prj-open:has-text("the good one")')
+    page.wait_for_selector('.ver-rows li:has-text("Title")')
+    page.click('.ver-rows button:has-text("Put back")')
+    page.wait_for_selector('.ver-body:has-text("exactly this version")')
+    assert server.state.song.get("title") == "Night bus"
+    page.keyboard.press("Escape")
+
+    page.fill(".song-title", "Lost bus")
+    page.keyboard.press("Tab")
+    _wait(page, lambda: server.state.song.get("title") == "Lost bus", "the last title")
+    page.click(history)
+    page.click('.ver .prj-open:has-text("the good one")')
+    with page.expect_navigation():
+        page.click('button:has-text("Go back to this version")')
+    page.wait_for_selector(".song-title")
+    assert page.input_value(".song-title") == "Night bus"
+    studio.settle()
