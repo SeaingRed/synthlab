@@ -51,7 +51,7 @@
       {% endif %}
     </button>
     <div class="t-acts">
-      <input type="checkbox" class="star" {% if t.id in starred %}checked{% endif %}
+      <input type="checkbox" class="star" id="star-{{ t.id }}" {% if t.id in starred %}checked{% endif %}
              hx-post="/fragment/breed/star" hx-sync="this:queue all" hx-vals='{"id": "{{ t.id }}"}'
              hx-target="#breed-board" hx-swap="outerHTML"
              data-menu="{{ 'Unstar' if t.id in starred else 'Star: a parent of the next generation' }}"

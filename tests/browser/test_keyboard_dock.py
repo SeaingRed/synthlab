@@ -90,7 +90,8 @@ def test_typing_rows_read_on_the_dock_and_their_panel_opens_beside_them(studio):
     page.click(".kbd-rows-btn")
     page.wait_for_selector("#kbd-rows:popover-open")
     assert _near(page, ".kbd-rows-btn", "#kbd-rows") < 40
-    # rows → sounds in its head; typing is the toolbar's own, one click
+    # "Row by row" unfolds the rows; typing is the toolbar's own, one click
+    page.click("#ks-more > summary")
     assert page.locator("#kbd-rows #rows-toggle").is_visible()
     assert page.locator("#kbd-rows #keys-toggle").count() == 0
     names = page.locator("#kbd-rows .kr-name").all_inner_texts()

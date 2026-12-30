@@ -40,7 +40,9 @@
 // (#kbd-quality, "q:<suffix>": `quality`).
 // 400 -> 416: the keyboard in halves (keyorder.js): what a key plays is asked
 // of its strip — a row, or a row's left or right part — not of its row.
-// Budget: <= 418 code lines (416 -> 418: a guitar's chord, guitar.js).
+// 418 -> 430: piano rows round the classic pair play round it, not over it;
+// `rowSays`, what a typed key plays in a word (keysetup.js's picture).
+// Budget: <= 430 code lines (416 -> 418: a guitar's chord, guitar.js).
 
 (() => {
   "use strict";
@@ -334,7 +336,10 @@
   }
   // the one note typed key `i` of strip `r` plays (null: a chord pad, no pad)
   function rowMidi(r, i) {
-    if (what(r) === "piano") return 12 * (piano().octave() + 1) + at(r, i) + lifted(r); // a chromatic run, continued semitone-wise
+    // a chromatic run, continued semitone-wise — round the classic pair (C to the F an
+    // octave up, piano.js's) an octave under it or on from its top, never over it
+    const round = classic() ? (r === "low" ? -12 : 18 - startOf(r)) : 0;
+    if (what(r) === "piano") return 12 * (piano().octave() + 1) + at(r, i) + lifted(r) + round;
     const hit = padOf(r, i);
     return hit?.pad.classList.contains("note-pad") ? Number(hit.pad.dataset.midi) + shift() + hit.lift : null;
   }
@@ -403,6 +408,15 @@
     rowPads.get(id)?.classList.remove("down");
     rowPads.delete(id);
   }, true);
+
+  // what a typed key plays, in a word: [kind, what]
+  window.synthlab.rowSays = (code) => {
+    const r = stripOf(code), i = r ? codesOf(r).codes.indexOf(code) : -1, key = r && codesOf(r).caps[i].toLowerCase();
+    const m = !r || what(r) === "off" ? null : !ownedByPiano(r) ? rowMidi(r, i) : key in KEYMAP ? midiOfKey(key) : null;
+    const pad = r && m === null && padOf(r, i)?.pad;
+    if (m !== null) return chordy() && what(r) !== "harmonics" ? ["chord", chordOf(m).name || nameOf(m)] : ["note", nameOf(m)];
+    return pad ? ["chord", pad.getAttribute("aria-label").replace(/^play | \(.*$/g, "")] : ["off", ""];
+  };
 
   // ---- intercept single-note triggers in chord mode ----------------------
   // window capture fires before piano.js's document listeners.

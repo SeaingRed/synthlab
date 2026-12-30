@@ -1136,7 +1136,9 @@ html[data-hands="swap"] .hand[data-hand="0"] { order: 1; }
 html[data-hands="swap"] .hand[data-hand="0"] .hand-side::before { content: "◨ R"; }
 html[data-hands="swap"] .hand[data-hand="1"] .hand-side::before { content: "◧ L"; }
 .kr-split { display: none; }
-html[data-hands] .kr-split { display: flex; align-items: center; gap: var(--s1); }
+html[data-hands] .kr-split { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+/* (rows → sounds waits while two hands are on: rowsounds.js) */
+html[data-hands] .kr-lanes, html[data-hands] .row-lane { visibility: hidden; }
 /* the on-screen keys: whose each is, by the line it stands on */
 .pkey[data-side="left"] { border-bottom: 2px solid var(--accent); }
 .pkey[data-side="right"] { border-bottom: 2px solid var(--signal); }
@@ -1620,6 +1622,7 @@ html[data-embed] .keys-dock { display: none; }
     oklch(from var(--bg-inset) l c h / 0.55);
   box-shadow: inset 0 1px 0 oklch(from var(--white) l c h / var(--night, 0.04) var(--day, 0.45)); }
 .kbd-grp > .caps { margin-right: var(--s0); }
+@media (max-width: 640px) { .kbd-grp { flex-wrap: wrap; min-width: 0; } } /* (a phone: a pod wider than the screen dragged the page sideways) */
 html[data-keyrec="armed"] .kbd-grp.kbd-rec { border-color: var(--accent); }
 html[data-keyrec="rec"] .kbd-grp.kbd-rec {
   border-color: var(--danger);
@@ -1689,16 +1692,15 @@ html[data-latch="armed"] #latch-btn > .led { background: var(--accent); box-shad
 /* the typing layout (letters.js, html[data-keylayout]): the strip's button
    has three faces in one cell — the rows' chips, the letters' modifiers or
    the columns' rows (columns.js) — the others keeping their room, so the
-   group never changes width; in the rows' panel, what only the rows layout
-   reads is dimmed while letters or columns is on, and the columns' number
-   row while columns is not */
+   group never changes width; the panel shows only what the layout in force
+   reads: the setups and the rows in rows, the number row in columns */
 .kbd-face { display: inline-grid; align-items: center; }
 .kbd-face > * { grid-area: 1 / 1; }
 .kbd-letters-key, .kbd-columns-key { visibility: hidden; }
 html[data-keylayout="letters"] .kbd-letters-key, html[data-keylayout="columns"] .kbd-columns-key { visibility: visible; }
 html:is([data-keylayout="letters"], [data-keylayout="columns"]) #kr-strip { visibility: hidden; }
-html:is([data-keylayout="letters"], [data-keylayout="columns"]) :is(.kr-grid, .kr-all:not(.kr-layout, .kr-colnum)) { opacity: 0.45; }
-html:not([data-keylayout="columns"]) .kr-colnum { opacity: 0.45; }
+html:is([data-keylayout="letters"], [data-keylayout="columns"]) :is(.ks-setups, .ks-more),
+html:not([data-keylayout="columns"]) .kr-colnum { display: none; }
 #kbd-colnum-face { min-width: 4ch; } /* "maj7", the widest: a choice never moves the toolbar */
 /* ... and the keys named in place of the typed rows' labels: the dock's own
    octave by letter (piano.html data-letter), or by the home-row key that
@@ -1737,7 +1739,8 @@ html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey.down::afte
   cursor: pointer; font-size: var(--fs-s); color: var(--text); }
 .summary-sub { font-size: var(--fs-xs); color: var(--text-dim); margin-left: var(--s2); }
 .play-tools-body { display: grid; gap: var(--s2); max-height: 50vh; overflow: auto; padding: 0 2px; }
-/* What plays: a head (typing, rows → sounds), then a row each for the keys
+/* The typing keys' panel (keysetup.js): what they play now in words and as a
+   picture, the layout, the setups; then, folded, a row each for the keys
    & MIDI and the four typing rows on one set of columns (subgrid): the
    row's name | what it plays | its layer (rows → sounds only: disabled
    while that is off, rowsounds.js) */
@@ -1750,6 +1753,36 @@ html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey.down::afte
 .kr-name { font-size: var(--fs-xs); color: var(--text); white-space: nowrap; }
 .kr-lane { font-size: var(--fs-xs); color: var(--text-dim); }
 .kr-row.row-lifted .kr-name::after { content: " ↑"; color: var(--accent-text); }
+.ks-now { margin: 0; font-size: var(--fs-s); color: var(--text); max-width: 68ch; text-wrap: pretty; min-height: 2.6em; }
+.ks-map { display: grid; gap: 3px; --k: 40px; }
+.ks-map[data-off] { opacity: 0.45; }
+.ks-row { display: flex; gap: 3px; }
+.ks-row:nth-child(2) { margin-left: calc(var(--k) * 0.5); }
+.ks-row:nth-child(3) { margin-left: calc(var(--k) * 0.75); }
+.ks-row:nth-child(4) { margin-left: calc(var(--k) * 1.25); }
+.ks-map[data-halves] .ks-key:nth-child(6) { margin-left: var(--s2); }
+.ks-key { width: var(--k); height: 34px; display: grid; align-content: space-between; padding: 2px 4px; overflow: hidden;
+  border: 1px solid var(--line-ctl); border-radius: var(--r-xs); background: var(--bg-raised); line-height: 1.1; }
+.ks-key b { font-size: var(--fs-2xs); font-weight: inherit; color: var(--text-dim); }
+.ks-key i { font-size: var(--fs-xs); font-style: normal; color: var(--text); white-space: nowrap; min-height: 1.1em; }
+.ks-key[data-kind="note"] { border-bottom-color: var(--signal); }
+.ks-key[data-kind="note"] i { color: var(--signal-text); }
+.ks-key[data-kind="chord"] { border-bottom-color: var(--accent); }
+.ks-key[data-kind="chord"] i { color: var(--accent-text); }
+.ks-key[data-kind="off"] { background: none; border-style: dashed; }
+.ks-key.down { background: color-mix(in oklab, var(--accent) 28%, var(--bg-raised)); }
+.ks-setups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1); max-width: 540px; }
+.ks-setup { display: grid; gap: 2px; align-content: start; text-align: left; padding: var(--s1) var(--s15); font: inherit; cursor: pointer;
+  border: 1px solid var(--line-ctl); border-radius: var(--r-xs); background: var(--bg-raised); color: var(--text); }
+.ks-setup b { font-size: var(--fs-s); }
+.ks-setup small { font-size: var(--fs-2xs); font-weight: normal; color: var(--text-dim); }
+.ks-setup > span { font-size: var(--fs-xs); color: var(--text-dim); text-wrap: pretty; }
+.ks-setup:hover { border-color: var(--accent); }
+.ks-setup[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.ks-setup[aria-pressed="true"] b { color: var(--accent-text); }
+#ks-hands { font-size: var(--fs-xs); color: var(--text-dim); max-width: 540px; }
+.ks-more > summary { cursor: pointer; font-size: var(--fs-s); color: var(--text-dim); width: max-content; }
+.ks-more[open] > * + * { margin-top: var(--s2); }
 @media (max-width: 900px) {
   .keys-dock { position: relative; }
   /* phones: play is a floating button, so it is reachable anywhere (the
@@ -2078,6 +2111,12 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   justify-items: center; align-content: start; gap: 1px; }
 .panels > .drum-panel > .param[data-kind="pills"],
 .panels > .drum-panel > .param[data-kind="select"] { grid-column: span 2; }
+/* the knobs first, then what is picked from a list: its mode, all three on
+   one line, and its choke beside it — a stacked menu broke the knobs' rows */
+.panels > .drum-panel > .param:is([data-kind="select"], :has(> .seg > :nth-child(3))) { order: 1; }
+.panels > .drum-panel > .param:has(> .seg > :nth-child(3)) { grid-column: 1 / span 4; }
+.drum-panel > .param > .seg { flex-wrap: nowrap; max-width: 100%; }
+#view .drum-panel > .param > .seg span { padding-inline: 5px; font-size: var(--fs-2xs); letter-spacing: 0; }
 .drum-panel > .param > :is(label, :where(.param-name)) { order: 2; max-width: 100%; font-size: var(--fs-2xs); line-height: 1.15;
   letter-spacing: 0; text-transform: none; color: var(--text-dim); text-align: center; }
 .drum-panel > .param > output { order: 3; justify-self: center; width: auto; min-width: 0; max-width: 100%;
@@ -2497,6 +2536,7 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
 .tagfilter[aria-pressed="true"][data-n]::after { color: inherit; }
 .lib-count { font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .lib-views { margin-left: auto; }
+.lib-filter > .lib-tags { flex: 1 0 100%; } /* the words and the view on one line, the tags under them */
 
 /* the browser: a section a family */
 .lib-browser { display: grid; align-content: start; gap: var(--s2); min-width: 0; }
@@ -2526,7 +2566,7 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
 
 /* the card: the play surface fills it; its keys sit over the foot's right
    (--acts-w: what the tags leave them — the keys measure 97 px dense, 104 comfy) */
-.lib-card { --acts-w: 110px; display: grid; min-width: 0; background: var(--bg-raised);
+.lib-card { --acts-w: 110px; display: grid; align-content: start; min-width: 0; background: var(--bg-raised);
   border: 1px solid var(--line); border-radius: var(--r-s);
   box-shadow: 0 0 0 calc(var(--flash, 0) * 3px) color-mix(in oklch, var(--accent), transparent 35%),
     var(--bevel), var(--e-mod); }
@@ -2558,11 +2598,13 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
     transparent 0 calc(200% / 3 - 0.5px), var(--line) 0 calc(200% / 3 + 0.5px), transparent 0), var(--bg-inset);
   border-radius: var(--r-xs); box-shadow: var(--well); }
 .lib-card.playing .lib-play > .spark { filter: drop-shadow(0 0 calc(1px + var(--glow-r) * 0.5) color-mix(in oklch, var(--signal), transparent 40%)); }
-.lib-play > .tagchips { grid-area: tags; padding-right: var(--acts-w); }
 .library-view .tagchips { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; height: 16px; overflow: hidden; margin: 0; }
 .library-view .tagchips > i { display: inline-flex; align-items: center; gap: 3px; height: 16px; box-sizing: border-box;
   padding: 0 var(--s1); font-style: normal; font-size: var(--fs-2xs); white-space: nowrap; color: var(--text-dim);
   border: 1px solid var(--line); border-radius: var(--r-xs); }
+/* the card's tags stand on its keys' line: as tall as they are, one row shown */
+.library-view .lib-play > .tagchips { grid-area: tags; box-sizing: border-box; height: var(--h-s);
+  padding: calc((var(--h-s) - 16px) / 2) var(--acts-w) 0 0; }
 /* a genre is an engraved plate; the tone a lens, dark to lit; the chain teal */
 .library-view .tagchips > .g { color: var(--text); background: var(--bg-inset); border-color: var(--line-ctl); }
 .library-view .tagchips > [class^="tone-"]::before { content: ""; width: 5px; height: 5px; border-radius: var(--r-round);
@@ -2583,10 +2625,13 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
    ▶ hears it, the name loads the sound turned there */
 .lib-card > .lib-vars { grid-area: 2 / 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
   gap: 2px; min-width: 0; padding: 0 var(--s2) var(--s15) var(--s15); }
-.lib-v { display: flex; min-width: 0; }
-.lib-v > .lib-var-hear { flex: none; border-start-end-radius: 0; border-end-end-radius: 0; }
+.lib-v { display: flex; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg-inset); }
+.lib-v:hover { border-color: var(--line-strong); }
+.lib-v > .btn { border: 0; background: none; box-shadow: none; }
+.lib-v > .btn:hover { background: color-mix(in oklab, var(--text), transparent 92%); }
+.lib-v > .lib-var-hear { flex: none; color: var(--signal-text); }
 .lib-v > .lib-var { flex: 1; min-width: 0; justify-content: center; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; border-start-start-radius: 0; border-end-start-radius: 0; }
+  white-space: nowrap; padding: 0 var(--s1) 0 0; }
 /* a shipped sound's ★ (fragments/sound_star.html): dim until it is one */
 .lib-star { color: var(--text-faint); }
 .lib-star[aria-pressed="true"] { color: var(--accent-text); }
@@ -5458,6 +5503,8 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) { display: flex; flex-wrap: wrap; 
   column-gap: var(--s2); row-gap: var(--s1); }
 fieldset.fx-scope:has(> .fx-units > .fx-none) > legend { float: left; width: auto; margin: 0; padding: 0;
   border-bottom: 0; }
+/* (beside a full rack it is stretched to that one's height: its line at the top, as that one's head is) */
+fieldset.fx-scope:has(> .fx-units > .fx-none) { align-content: start; }
 fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-width: 0; flex-wrap: nowrap;
   gap: 0 var(--s15); padding-inline-start: 0; }
 .fx-units > .fx-none { display: flex; flex: 0 1 auto; flex-wrap: nowrap; align-items: center; justify-content: flex-start; white-space: nowrap;
@@ -5603,20 +5650,20 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
 }
 @media (min-width: 1200px) and (max-width: 1599.98px) {
   /* three columns of panels, each headed by what is reached for first:
-     Source (Motion under it) | Filter, Vowel, Character | Amp, the mod
-     matrix. The balanced CSS columns put Filter under Source, below the
+     Source, Character | Filter, Vowel | Amp, the mod matrix (Motion under
+     them). The balanced CSS columns put Filter under Source, below the
      fold of a laptop window, and headed column 2 with Vowel, usually off */
   #view #patch.panels { display: grid; columns: auto; grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto minmax(0, 1fr); align-items: start; }
   #view #patch .pcol { display: flex; flex-direction: column; min-width: 0; }
+  #view #patch .pcol:nth-child(1) { grid-area: 1 / 1 / 3; }
   #view #patch .pcol:nth-child(2) { grid-area: 1 / 2 / 3; }
-  #view #patch .pcol:nth-child(3) { grid-area: 1 / 3 / 3; }
-  #view #patch .pcol:nth-child(4) { grid-area: 2 / 1; }
-  #view #patch .pcol:is(:nth-child(2), :nth-child(3)) { align-self: stretch; border-left: 1px solid var(--line); }
+  #view #patch .pcol:nth-child(4) { grid-area: 2 / 3; }
+  #view #patch .pcol:nth-child(n + 2) { align-self: stretch; border-left: 1px solid var(--line); }
 }
 @media (min-width: 1600px) {
   /* (the sound bar beside the layers: a container query on the strip, section 7a2) */
-  /* four columns of panels: Source | Filter, Vowel, Character | Amp, the
+  /* four columns of panels: Source, Character | Filter, Vowel | Amp, the
      mod matrix | Motion */
   #view #patch.panels { display: flex; columns: auto; align-items: stretch; }
   #view #patch .pcol { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
@@ -5671,6 +5718,10 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
    full-width hardware unit a row, with left/right gutters for the in/out
    jacks and the leads, which take no line of their own */
 #view[data-view="editor"] :is(#fx-rack, ws-group) > .fx-scope { container: fxscope / inline-size; }
+@container fxscope (width >= 460px) {
+  /* (its name, its two menus and its two keys on one line) */
+  #view .fx-scope:has(> .fx-units > .fx-none) > legend { flex: none; flex-wrap: nowrap; }
+}
 @container fxscope (width < 460px) {
   .fx-units[data-wired] { padding-inline: 34px; row-gap: 14px; }
   .fx-units[data-wired] > .cable { width: 0; height: 0; margin: 0; overflow: hidden; }
@@ -6406,7 +6457,7 @@ html[data-ghosts="off"] .roll .cell.ghost { --ghost: none; }
 .roll > .chordrow { align-items: stretch; } /* (its columns: the rows' own rule above, and D25's) */
 .roll > .chordrow .ctile { position: relative; inset: auto; width: auto; min-width: 0; height: 20px; }
 .chordrow-tools { width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
-  font: inherit; font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+  font: inherit; font-size: var(--fs-2xs); text-transform: none; letter-spacing: 0; color: var(--text-dim); }
 .chordrow-tools:hover { color: var(--text); }
 .lchord-empty { height: 20px; padding: 0 var(--s1); border: 1px dashed var(--line-strong); border-radius: var(--r-xs);
   background: none; font: inherit; font-size: var(--fs-xs); color: var(--text-dim); text-align: left; cursor: pointer; }
@@ -6685,8 +6736,10 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
    every row under it is as tall in one strip as in the next */
 .mix-strip { flex: 0 0 var(--strip-w); width: var(--strip-w); margin: 0; min-width: 0;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2) var(--s1);
-  grid-template-rows: minmax(96px, 1fr) repeat(4, auto) var(--rack-h, 40px); padding: var(--s2); }
-.mix-strip > legend { display: flex; align-items: center; gap: var(--s1); max-width: 100%; }
+  grid-template-rows: auto minmax(96px, 1fr) minmax(var(--h-s), auto) repeat(3, var(--ctl-h, auto)) var(--rack-h, 40px); padding: var(--s2); }
+/* (floated, a legend is a row of the grid like any other: on the fieldset's
+   edge, as legends stand, the board's top cut the names in half) */
+.mix-strip > legend { float: left; grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-height: var(--h-s); margin: 0; padding: 0; display: flex; align-items: center; gap: var(--s1); max-width: 100%; }
 .mix-strip > legend .panel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mix-strip[data-focus] { box-shadow: inset 0 2px 0 var(--accent); }
 .mix-strip.muted :is(.meter, .fader, .mix-ctl) { opacity: 0.55; }
@@ -6701,14 +6754,19 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
 .mix-val { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
 /* pan A B / duck role / lo mid hi (the DOM keeps level, pan, A, B, duck,
    lo, mid, hi in that order: the deck's dials page through it in fours) */
-.mix-eq { grid-row: 5; }
-.mix-role { grid-row: 4; grid-column: 2 / -1; display: grid; gap: 1px; align-content: start; padding-left: var(--s1);
+.mix-eq { grid-row: 6; }
+.mix-role { grid-row: 5; grid-column: 2 / -1; display: grid; gap: 1px; align-content: start; padding-left: var(--s1);
   color: var(--text-dim); min-width: 0; }
 .mix-role > .field { width: 100%; min-width: 0; }
 .mix-return { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mix-return .mix-ctl { grid-row: auto; }
+/* a return stands in the strips' rows, its faders ending where theirs do:
+   nothing to mute, so that line stays open, and its knobs start under it */
+.mix-return .mix-ctl:nth-of-type(-n + 2) { grid-row: 4; }
+.mix-return .mix-ctl:nth-of-type(n + 3):nth-of-type(-n + 4) { grid-row: 5; }
+.mix-return .mix-ctl:nth-of-type(n + 5) { grid-row: 6; }
 .mix-ctl > .caps { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mix-rack { grid-row: 6; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-content: start;
+.mix-rack { grid-row: 7; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-content: start;
   align-items: center; gap: var(--s1); min-width: 0; overflow: hidden; }
 .mix-rack > .cable { width: 22px; height: 13px; }
 /* the units in a line of text (a button to the sound's page on a synth or the kit) */
@@ -6742,7 +6800,7 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
   .mixer-view { grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "head" "bar" "strips" "returns" "master"; grid-template-rows: none; }
   .mix-empty { grid-column: 1; grid-row: auto; }
-  .mix-strip { grid-template-rows: minmax(128px, auto); }
+  .mix-strip { grid-template-rows: auto minmax(128px, auto); }
 }
 /* a finger: 44 px faders, and a strip wide enough for three 40 px knobs */
 @media (pointer: coarse) { html:not([data-pen]) {
@@ -7008,7 +7066,7 @@ input[type="range"]:is(:hover, :focus-visible, :active) {
      name, what it is — and where it is used under them only when it is
      (two or three lines a row would show 19 of 32 clips at 1920) */
   .hub-row { padding-block: 1px; }
-  .hub-open { grid-template-columns: 56px minmax(0, 14em) minmax(0, 1fr); align-items: center; }
+  .hub-open { grid-template-columns: 56px minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; }
   .hub-open > .hub-wave { grid-row: 1 / span 2; width: 56px; height: 20px; }
   .hub-meta { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
   .hub-used { grid-column: 2 / -1; }
@@ -8132,7 +8190,7 @@ html[data-motion="calm"] .pm-sweep { display: none; }
   #hub-list .hub-rows > .hub-row { flex: 1 1 28px; min-height: 28px; max-height: 64px; display: flex; align-items: center;
     container-type: size; border-bottom: 1px solid color-mix(in oklch, var(--line), transparent 40%); }
   #hub-list .hub-rows > .hub-row:has(.hub-used) { min-height: 40px; flex-basis: 40px; }
-  #hub-list .hub-rows .hub-open { grid-template-columns: 72px minmax(0, 14em) minmax(0, 1fr); align-items: center;
+  #hub-list .hub-rows .hub-open { grid-template-columns: 72px minmax(0, 1.3fr) minmax(0, 1fr); align-items: center;
     align-content: center; }
   #hub-list .hub-rows .hub-open > svg.hub-wave { height: clamp(18px, calc(100cqh - 8px), 52px); width: 72px; }
 }
@@ -8187,8 +8245,8 @@ html[data-motion="calm"] .pm-sweep { display: none; }
   #view[data-view="voice"] #voice-render { grid-template-rows: auto auto auto auto minmax(90px, 1fr) auto auto;
     align-content: stretch; }
   #view[data-view="voice"] :is(.voice-result, .voice-none) { align-self: stretch; align-content: stretch; }
-  #view[data-view="voice"] .voice-none { flex-direction: column; flex-wrap: nowrap; align-items: stretch; min-height: 0; }
-  #view[data-view="voice"] .voice-none > .empty-state { flex: 1 1 auto; min-height: 0; }
+  #view[data-view="voice"] .voice-none { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; min-height: 0; }
+  #view[data-view="voice"] .voice-none > .empty-state { min-height: 0; }
   #view[data-view="voice"] .voice-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto auto minmax(80px, 1fr); }
   #view[data-view="voice"] .voice-result > .voice-step, #view[data-view="voice"] .vx-result-wave { grid-column: 1 / -1; }
@@ -9062,3 +9120,17 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
 #view:is([data-view="song"], [data-view="mixer"]) ~ .keys-dock .kbd-transport { display: none; }
 /* the status strip says what renders (shell.js #st-task): never twice */
 @media (min-width: 901px) { .toast.progress { display: none; } }
+
+/* ---------- 52. A track's head under a finger ----------
+   Its keys are 44 px tall and 36 wide and its head wider, so the name has
+   the room the keys took ("Dr…"); its fader is as tall as its thumb, which
+   hung under the meter. (the spelling of 17.5's: section 9f reads the plain one) */
+@media (hover: none) and (pointer: coarse), (pointer: coarse) { html:not([data-pen]) {
+  @media (min-width: 1100px) { #view.song-view { --arr-head-w: 304px; } }
+  .track-top :is(.rowbtn, .sec-menu-btn) { width: 36px; min-width: 36px; }
+  .track-top { gap: var(--s1); }
+  .track-level { height: 32px; }
+  .track-level > .meter { inset: 12px 0; }
+  .track-level > input.track-gain::-webkit-slider-runnable-track { height: 100%; }
+  .track-level > input.track-gain::-webkit-slider-thumb { margin-top: 2px; }
+} }

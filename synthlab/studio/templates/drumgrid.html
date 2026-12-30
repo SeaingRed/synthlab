@@ -261,7 +261,7 @@
        the Menu key and a long press on a hit, and the ⋯ beside the lane
        switch; a right click on a STEP still erases) #}
     <div id="hitmenu-{{ form_id }}" class="pop menu menu-pop hit-menu" popover role="menu" aria-label="this hit">
-      <input type="hidden" data-from="step" value="">
+      <input type="hidden" id="hit-step-{{ form_id }}" data-from="step" value="">
       <div class="caps ctx-title hit-menu-title" role="presentation">hit</div>
       {%- for label, what in (("ratchet ×2", "r=2"), ("ratchet ×3", "r=3"), ("ratchet ×4", "r=4"), ("no ratchet", "r=1")) %}
       <button type="button" class="menu-item" role="menuitem" data-hit-set="{{ what }}">{{ label }}</button>

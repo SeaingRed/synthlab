@@ -29,13 +29,13 @@
         {% for n in data.bars %}<button type="button" data-cut-bars="{{ n }}" aria-pressed="false" title="what is between the ends is {{ n | plural('bar') }}">{{ n }}</button>{% endfor %}
       </span>
       <label class="shp-num" title="the loop's tempo: what makes the cut whole bars. Type one and the end moves to it — the sound is never stretched">
-        <input type="number" class="field field-s" data-cut="bpm" min="{{ data.bpm_range[0] }}" max="{{ data.bpm_range[1] }}" step="0.1" aria-label="the loop's tempo">bpm</label>
+        <input type="number" class="field field-s" id="cut-bpm" data-cut="bpm" min="{{ data.bpm_range[0] }}" max="{{ data.bpm_range[1] }}" step="0.1" aria-label="the loop's tempo">bpm</label>
       <button type="button" class="btn btn-ghost btn-s" data-cut-do="page" title="make it the page's tempo ({{ data.page_bpm | round(1) }}): the end moves to whole bars of it, so it plays in time with everything else">= {{ data.page_bpm | round(1) }}</button>
       <button type="button" class="btn btn-s" data-cut-do="hold" data-cmd="Cutter: hold the length, on / off" aria-pressed="false" title="hold the length (lit): moving either end slides the whole loop, so its tempo stays"><i class="led" aria-hidden="true"></i>hold length</button>
     </div>
     <div class="shp-grp" role="group" aria-label="seam">
       <label class="shp-range" title="the seam: how long the end fades into the start, so the loop comes round without a click">seam
-        <input type="range" data-cut="seam" min="0" max="{{ seam_max }}" step="1" value="10" aria-label="the seam's crossfade in milliseconds"><output data-cut-out="seam"></output></label>
+        <input type="range" id="cut-seam" data-cut="seam" min="0" max="{{ seam_max }}" step="1" value="10" aria-label="the seam's crossfade in milliseconds"><output data-cut-out="seam"></output></label>
       <button type="button" class="btn btn-s" data-cut-do="seam" data-cmd="Cutter: hear the seam" title="hear the last second, then the start: how the loop comes round">▷ seam</button>
     </div>
     <div class="shp-grp" role="group" aria-label="zoom">

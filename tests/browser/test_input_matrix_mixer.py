@@ -576,3 +576,33 @@ def test_rule_1_holds_on_the_mix_view(tiled, server, song):
             assert page.locator(".mix-strip[data-strip]").count() >= 4
     print(f"\nrule 1, Mix ({song}): bare background {got} %")
     assert all(v < 5.0 for v in got.values()), got
+
+
+def test_mix_asks_for_the_plan_once_and_lets_go_of_it(studio, server):
+    """The plan can take many seconds to render: one request at a time, and
+    none left open on the next page (six of them starved it)."""
+    use(server, song_dict())
+    page = studio.page
+    page.add_init_script(
+        """(() => {
+          const real = window.fetch;
+          window.plans = { asked: 0, open: 0 };
+          window.fetch = (url, init) => {
+            if (!String(url?.url ?? url).includes('/song/plan.json'))
+              return real(url, init);
+            plans.asked++; plans.open++;
+            return new Promise((_, no) => init?.signal?.addEventListener('abort',
+              () => { plans.open--; no(new DOMException('gone', 'AbortError')); }));
+          };
+        })()"""
+    )
+    studio.open("mixer")
+    page.wait_for_function("() => plans.asked > 0")
+    page.evaluate(
+        "() => { for (let i = 0; i < 5; i++)"
+        " document.dispatchEvent(new CustomEvent('htmx:after:settle')); }"
+    )
+    assert page.evaluate("() => [plans.asked, plans.open]") == [1, 1]
+    page.locator('nav a[href*="/view/drums"]').first.click()
+    page.wait_for_selector('#view[data-view="drums"]')
+    page.wait_for_function("() => plans.open === 0")

@@ -174,7 +174,7 @@
         el("canvas", { attrs: { "aria-hidden": "true" } }), el("span", { className: "visually-hidden" })))),
       el("canvas", { id: "deck-strip", width: W * DPR, height: H * DPR, attrs: { role: "img", "aria-label": "touch strip: tap a column to zoom, swipe to page, hold to reset" } }),
       el("div", { id: "deck-dials" }, ...four.map((i) => el("div", { className: "deck-dial" },
-        el("input", { type: "range", className: "knob knob-l", title: "a dial: drag, wheel or arrows (Shift: fine); Enter or double-click: the default", attrs: { "data-dial": i } }),
+        el("input", { type: "range", id: `deck-dial-${i}`, className: "knob knob-l", title: "a dial: drag, wheel or arrows (Shift: fine); Enter or double-click: the default", attrs: { "data-dial": i } }),
         el("span", { className: "caps" }),
         el("button", { type: "button", className: "btn btn-ghost btn-s", textContent: "learn", attrs: { "data-learn": `slot:${i}`, "aria-label": `learn a MIDI knob for dial ${i + 1}` } })))),
       el("div", { id: "deck-bind" }, el("p", { id: "deck-note" }), btn("deck-learn-last", "", "", "bind the next MIDI knob you turn to the control you touched last"),

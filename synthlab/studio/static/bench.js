@@ -51,7 +51,7 @@
 //    weight"). 190 -> 200.
 // 200 -> 210: the mod matrix at rest; nothing measured while nothing moved.
 // 210 -> 229: a big window's spare height opens the sections at rest (`fill`).
-// Budget: <= 234 code lines.
+// Budget: <= 236 code lines.
 
 (() => {
   "use strict";
@@ -76,8 +76,8 @@
     return `<g class="cable${amt < 0 ? " neg" : ""}${off ? " off" : ""}${cls}" data-signal="mod" data-src="${src}" data-slot="${slot}"><path d="${d}"/><circle cx="${a[0]}" cy="${a[1]}" r="2.2"/><circle cx="${z[0]}" cy="${z[1]}" r="2.2"/>${text}</g>`;
   }
   function draw(drag) {
-    const b = bay(), box = b?.getBoundingClientRect();
-    if (!box?.width) return;
+    const b = bay();
+    if (!b) return;
     const at = (li) => { const r = li.querySelector(".jack").getBoundingClientRect(); return [+(r.left + r.width / 2 - box.left).toFixed(1), +(r.top + r.height / 2 - box.top).toFixed(1)]; };
     b.querySelectorAll(".pb-jack").forEach((li) => { delete li.dataset.on; li.classList.remove("aim"); });
     let svg = "";
@@ -85,9 +85,11 @@
     const plugged = routes().map((r) => [r, b.querySelector(`[data-src="${r.src}"]`), b.querySelector(`[data-dst="${r.dst}"]`)])
       .filter(([, a, z]) => a && z); // (an unused slot has neither)
     for (const [r, a, z] of plugged) a.dataset.on = z.dataset.on = r.slot;
+    drag?.over?.classList.add("aim");
+    const box = b.getBoundingClientRect(); // (the first read, after every write: one layout, not two)
+    if (!box.width) return;
     for (const [r, a, z] of plugged) svg += lead(at(a), at(z), r);
     if (drag) {
-      drag.over?.classList.add("aim");
       svg += lead(at(drag.li), [drag.x - box.left, drag.y - box.top], { src: drag.li.dataset.src || "none" }, " drag");
     }
     b.querySelector(".pb-cables").innerHTML = svg;

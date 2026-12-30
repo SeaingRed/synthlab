@@ -266,19 +266,25 @@
           row at 1920 px -#}
       {% set LETTERS = "A–G play that note in the dock's octave; held as the letter goes down: Left Shift major, Space minor, Ctrl 7th, Shift+Ctrl maj7, Space+Ctrl m7, Shift+Space sus4 (none: what Play says); Tab held makes it sharp; 1–7 set the octave" %}
       {% set COLUMNS = "each keyboard column is a root — the home row A S D F G H J K L ; ' plays the notes C D E F G A B C D E F from the dock's C, the row above (Q W E R …) the major chord on the note under it, the row below (Z X C V …) the minor; the number row what its choice says (Alt+N: 7, maj7, m7, sus4, ♯, octave); - / = the octave; Left Shift the sustain pedal" %}
-      <button type="button" class="btn btn-s kbd-rows-btn" popovertarget="kbd-rows" data-cmd="Typing rows: what each row plays, rows → sounds"
+      <button type="button" class="btn btn-s kbd-rows-btn" popovertarget="kbd-rows" data-cmd="Typing keys: what each key plays, setups, reset"
               title="What each typing row plays — the number row, Q, A and Z rows — and, with rows → sounds, which layer; the typing layout (rows, letters or columns, Alt+L)"><span class="kbd-face"><span class="kr-strip" id="kr-strip"><span><kbd>1</kbd>chords</span><span><kbd>Q</kbd>piano</span><span><kbd>A</kbd>piano</span><span><kbd>Z</kbd>—</span></span><span class="kr-strip kbd-letters-key" id="kbd-letters-key" data-keys="A–G" data-key-label="Letters layout: {{ LETTERS }}" title="Letters: {{ LETTERS }}. Left Shift is “major” here, not the sustain pedal"><span><kbd>⇧</kbd>maj</span><span><kbd>␣</kbd>min</span><span><kbd>Ctrl</kbd>7</span><span><kbd>⇥</kbd>♯</span></span><span class="kr-strip kbd-columns-key" id="kbd-columns-key" data-keys="A–'" data-key-label="Columns layout: {{ COLUMNS }}" title="Columns: {{ COLUMNS }}"><span><kbd>A</kbd>C</span><span><kbd>Q</kbd>maj</span><span><kbd>Z</kbd>min</span><span><kbd>1</kbd><span id="kbd-colnum-face">7</span></span></span></span> ⚙</button>
-      {#- the rows' panel: rows → sounds in its head, a row each for the keys
-          & MIDI and the four typing rows, with what it plays and (rows →
-          sounds) its layer. chords.js owns the row map, rowsounds.js the
-          layers — per browser. What a key plays is Play's alone. -#}
+      {#- the typing keys' panel (keysetup.js): what every typing key plays
+          now, as a picture; the layout; a few whole setups, one press each,
+          the default first; ↺ back to it. Under "Row by row", the settings
+          those are made of: chords.js owns the row map, keyorder.js the
+          order and halves, rowsounds.js the layers — per browser. Only what
+          the layout in force reads is shown. What a key plays is Play's alone. -#}
       <div popover id="kbd-rows" class="pop kbd-rows" aria-labelledby="kbd-rows-title">
         <div class="kr-head">
-          <h3 class="caps" id="kbd-rows-title">Typing rows</h3>
-          {# rowsounds.js: each typing row plays one layer of the stack (the
-             layer column); the on-screen keys and MIDI play the layer being edited #}
-          <button type="button" id="rows-toggle" class="btn btn-s" aria-pressed="false" data-cmd="Typing rows play one layer each: on / off"
-                  title="On: each typing row plays its own layer (the layer column: 1 – = layer 1, Q row 2, A row 3, Z row 4; an empty layer's row plays the one you are editing), the notes running on from row to row, low to high (order: level starts each on the same note); the on-screen keys and MIDI play the layer you are editing. Off: every key plays the whole stack."><i class="led" aria-hidden="true"></i>rows → sounds</button>
+          <h3 class="caps" id="kbd-rows-title">Typing keys</h3>
+          <button type="button" id="keys-default" class="btn btn-s" data-cmd="Typing keys: reset to default"
+                  title="Everything about the keys back to the default: the Piano setup, straight, one note a key, octave C4, one sound on the whole keyboard. Press again to undo">↺ Reset to default</button>
+        </div>
+        <p class="ks-now" id="ks-now" role="status"></p>
+        <div class="ks-map" id="ks-map" role="group" aria-label="what each typing key plays">
+          {% for row in ["Digit1:1 Digit2:2 Digit3:3 Digit4:4 Digit5:5 Digit6:6 Digit7:7 Digit8:8 Digit9:9 Digit0:0", "KeyQ:Q KeyW:W KeyE:E KeyR:R KeyT:T KeyY:Y KeyU:U KeyI:I KeyO:O KeyP:P BracketLeft:[ BracketRight:]", "KeyA:A KeyS:S KeyD:D KeyF:F KeyG:G KeyH:H KeyJ:J KeyK:K KeyL:L Semicolon:; Quote:'", "KeyZ:Z KeyX:X KeyC:C KeyV:V KeyB:B KeyN:N KeyM:M Comma:, Period:. Slash:/"] %}
+          <div class="ks-row">{% for k in row.split(" ") %}{% set code, cap = k.split(":") %}<span class="ks-key" data-code="{{ code }}"><b>{{ cap }}</b><i></i></span>{% endfor %}</div>
+          {% endfor %}
         </div>
         {#- the typing layout (letters.js, per browser: synthlab.layout; Alt+L
             from anywhere): rows — each row plays what this panel says, as it
@@ -286,7 +292,7 @@
             make the chord on it (the strip above shows them) — or columns:
             each keyboard column a root, its note, major and minor, and the
             number row the choice under it (columns.js, synthlab.colnum,
-            Alt+N; dimmed in the other two layouts) -#}
+            Alt+N; shown in that layout alone) -#}
         <div class="kr-all kr-layout" role="group" aria-label="typing layout">
           <span class="caps">layout</span>
           <span class="seg" id="kbd-layout" data-keys="Alt+L" data-key-label="Typing layout: rows / letters / columns">
@@ -298,8 +304,41 @@
                     title="Columns: {{ COLUMNS }}. Right Shift latches, Space plays / stops, Ctrl / Alt with any key are the browser's (Alt+L: rows)">columns</button>
           </span>
         </div>
+        <div class="kr-all kr-colnum" role="group" aria-label="the number row, in the columns layout">
+          <span class="caps" title="the columns layout's number row: 1 is the A column (C), 2 the S column (D) …">1 – 0</span>
+          <span class="seg" id="kbd-colnum" data-keys="Alt+N" data-key-label="Columns layout: the number row plays the next choice (7, maj7, m7, sus4, ♯, octave)">
+          {% for v, say, what in [("7", "7", "the 7th chord on its column's note"), ("maj7", "maj7", "the maj7 chord on its column's note"), ("m7", "m7", "the m7 chord on its column's note"), ("sus4", "sus4", "the sus4 chord on its column's note"), ("sharp", "♯", "its column's note a semitone up (the black keys)")] %}
+            <button type="button" data-colnum="{{ v }}" aria-pressed="{{ 'true' if v == '7' else 'false' }}" data-cmd="Columns layout: each number key plays {{ what }}"
+                    title="Columns layout: each number key plays {{ what }} — 1 the C column, 2 the D … 0 the E above (Alt+N: the next choice)">{{ say }}</button>
+          {% endfor %}
+            <button type="button" data-colnum="octave" aria-pressed="false" data-cmd="Columns layout: the number row sets the octave"
+                    title="Columns layout: 1–7 set the dock's octave (C1..C7), as in letters (Alt+N: the next choice)">oct</button>
+          </span>
+        </div>
+        {#- whole setups (keysetup.js `SETUPS`), lit while the settings are exactly it -#}
+        <div class="ks-setups" id="ks-setups" role="group" aria-label="setups: what the typing keys play">
+          {% for v, name, say in [
+            ("piano", "Piano", "A – ' the white keys, Q row the black, 1 – 7 chords"),
+            ("notes", "Notes in key", "no wrong notes, low to high from Z to ]"),
+            ("snake", "Notes, snake", "in key, each row turns back above the last"),
+            ("chords", "Chords in key", "every row, I to VII and on up"),
+            ("split", "Chords + notes", "left hand chords, right hand notes"),
+            ("drums", "Drums + notes", "left hand drums, right hand notes")] %}
+          <button type="button" class="ks-setup" data-setup="{{ v }}" aria-pressed="false" data-cmd="Typing keys: {{ name }} ({{ say }})"><b>{{ name }}{% if v == "piano" %} <small>default</small>{% endif %}</b><span>{{ say }}</span></button>
+          {% endfor %}
+        </div>
+        <div class="kr-split" id="ks-hands">
+          <span>Two hands are on: each half of the keyboard plays its own sound, so the keys are always in halves.</span>
+          <button type="button" class="btn btn-s" id="ks-one" title="One sound on the whole keyboard again (the second hand's sound and notes are kept)">one sound</button>
+        <label class="kr-all" title="Two hands: where the on-screen and MIDI keys change hands. Typed keys go by their half of the keyboard"><span class="caps">hands split at</span>
+          <select class="field field-s" id="hand-split" aria-label="two hands: the split point of the on-screen and MIDI keys">
+            {% for o in [2, 3, 4, 5, 6] %}{% for n, i in [("C", 0), ("F", 5)] %}<option value="{{ 12 * (o + 1) + i }}"{% if o == 4 and i == 0 %} selected{% endif %}>{{ n }}{{ o }}</option>{% endfor %}{% endfor %}
+          </select></label>
+        </div>
+        <details class="ks-more" id="ks-more">
+          <summary>Row by row</summary>
         {#- the rows layout's order and split (keyorder.js, per browser:
-            synthlab.rowOrder / synthlab.halves; dimmed in letters and
+            synthlab.rowOrder / synthlab.halves; not shown in letters and
             columns): rows that carry on from each other run left to right,
             or snake — every other row turns back, so each starts above where
             the last ended. And its halves (synthlab.halves): the left hand's
@@ -322,31 +361,16 @@
           {% if h == "right" %}<button type="button" class="btn btn-icon btn-s" id="kbd-swap" data-cmd="Typing rows: swap the left and right halves" aria-label="swap the left and right halves"
                   title="Swap the two halves: each side takes the other's choice and octave">⇄</button>{% endif %}
           <span class="caps">{{ h }} half</span>
-          <select class="field field-s" data-half="{{ h }}" data-set="plays" aria-label="{{ h }} half plays" data-cmd="Typing rows: the {{ h }} half plays"
-                  title="What the {{ h }} hand's letters ({{ keys }}) play. The same choice sits on the same places on either side, so one half changes without moving the other. The rows below: what this panel's rows say. Drums, {{ HALF_SAYS }}">
+          <select class="field field-s" id="half-{{ h }}-plays" data-half="{{ h }}" data-set="plays" aria-label="{{ h }} half plays" data-cmd="Typing rows: the {{ h }} half plays"
+                  title="What the {{ h }} hand's letters ({{ keys }}) play. Each half is a run of its own, so one changes without moving the other. The rows below: what this panel's rows say. Drums, {{ HALF_SAYS }}">
             <option value="rows">the rows below</option><option value="drums">drums</option>
             {% for m, say in SURFACES %}<option value="{{ m }}">{{ say }}</option>{% endfor %}
           </select>
-          <select class="field field-s" data-half="{{ h }}" data-set="oct" aria-label="{{ h }} half octave"
+          <select class="field field-s" id="half-{{ h }}-oct" data-half="{{ h }}" data-set="oct" aria-label="{{ h }} half octave"
                   title="The {{ h }} half's own octave, over the keyboard's (the drums have none)">
             {% for o in [2, 1, 0, -1, -2] %}<option value="{{ o }}"{% if o == 0 %} selected{% endif %}>{{ "%+d"|format(o) if o else "±0" }} oct</option>{% endfor %}
           </select>
           {% endfor %}
-        </div>
-        <label class="kr-all kr-split" title="Two hands: where the on-screen and MIDI keys change hands. Typed keys go by their half of the keyboard"><span class="caps">hands split at</span>
-          <select class="field field-s" id="hand-split" aria-label="two hands: the split point of the on-screen and MIDI keys">
-            {% for o in [2, 3, 4, 5, 6] %}{% for n, i in [("C", 0), ("F", 5)] %}<option value="{{ 12 * (o + 1) + i }}"{% if o == 4 and i == 0 %} selected{% endif %}>{{ n }}{{ o }}</option>{% endfor %}{% endfor %}
-          </select></label>
-        <div class="kr-all kr-colnum" role="group" aria-label="the number row, in the columns layout">
-          <span class="caps" title="the columns layout's number row: 1 is the A column (C), 2 the S column (D) …">1 – 0</span>
-          <span class="seg" id="kbd-colnum" data-keys="Alt+N" data-key-label="Columns layout: the number row plays the next choice (7, maj7, m7, sus4, ♯, octave)">
-          {% for v, say, what in [("7", "7", "the 7th chord on its column's note"), ("maj7", "maj7", "the maj7 chord on its column's note"), ("m7", "m7", "the m7 chord on its column's note"), ("sus4", "sus4", "the sus4 chord on its column's note"), ("sharp", "♯", "its column's note a semitone up (the black keys)")] %}
-            <button type="button" data-colnum="{{ v }}" aria-pressed="{{ 'true' if v == '7' else 'false' }}" data-cmd="Columns layout: each number key plays {{ what }}"
-                    title="Columns layout: each number key plays {{ what }} — 1 the C column, 2 the D … 0 the E above (Alt+N: the next choice)">{{ say }}</button>
-          {% endfor %}
-            <button type="button" data-colnum="octave" aria-pressed="false" data-cmd="Columns layout: the number row sets the octave"
-                    title="Columns layout: 1–7 set the dock's octave (C1..C7), as in letters (Alt+N: the next choice)">oct</button>
-          </span>
         </div>
         {#- every row at once, one click (chords.js; lit while every row plays
             it): all chords or all notes again in one press -#}
@@ -358,6 +382,12 @@
                     data-cmd="Typing rows: every row plays {{ what }}" title="every typing row plays {{ what }}">{{ say }}</button>
           {% endfor %}
           </span>
+        </div>
+        <div class="kr-all kr-lanes">
+          {# rowsounds.js: each typing row plays one layer of the stack (the
+             layer column); the on-screen keys and MIDI play the layer being edited #}
+          <button type="button" id="rows-toggle" class="btn btn-s" aria-pressed="false" data-cmd="Typing rows play one layer each: on / off"
+                  title="On: each typing row plays its own layer (the layer column: 1 – = layer 1, Q row 2, A row 3, Z row 4; an empty layer's row plays the one you are editing), the notes running on from row to row, low to high (order: level starts each on the same note); the on-screen keys and MIDI play the layer you are editing. Off: every key plays the whole stack."><i class="led" aria-hidden="true"></i>rows → sounds</button>
         </div>
         <div class="kr-grid" role="group" aria-label="what each part of the keyboard plays">
           <div class="kr-row kr-cols" aria-hidden="true"><span></span><span class="caps">plays</span><span class="caps" title="while rows → sounds is on">layer</span></div>
@@ -381,6 +411,7 @@
           </div>
           {% endfor %}
         </div>
+        </details>
       </div>
     </div>
     {#- keyrec.js: a take of the keys alone (the key bus; "+ beat" adds the
@@ -446,24 +477,24 @@
           <button type="button" data-talk-character="whisper" aria-pressed="false" title="a noise carrier: a whispered, breathy voice">whisper</button>
           <button type="button" data-talk-character="choir" aria-pressed="false" title="more bands, the formants down, a slow release, a little dry: a choir of the keys">choir</button>
         </div>
-        <label>carrier <select class="field field-s" data-talk="carrier" aria-label="what speaks">
+        <label>carrier <select class="field field-s" id="talk-carrier" data-talk="carrier" aria-label="what speaks">
           <option value="keys">the keys</option><option value="robot">robot saw</option><option value="noise">noise</option>
         </select></label>
-        <label title="the robot's note">note <select class="field field-s" data-talk="note" aria-label="the robot's note">
+        <label title="the robot's note">note <select class="field field-s" id="talk-note" data-talk="note" aria-label="the robot's note">
           {% for m, n in [(36, "C2"), (41, "F2"), (43, "G2"), (45, "A2"), (48, "C3"), (53, "F3"), (55, "G3"), (57, "A3"), (60, "C4")] %}<option value="{{ m }}"{% if m == 48 %} selected{% endif %}>{{ n }}</option>{% endfor %}
         </select></label>
         {#- the mic's pick-up, before the vocoder hears it (talk-worklet.js):
             a whisper wants the gain and the auto level, then the gate so the
             room's hiss does not speak through the keys -#}
-        <label title="the mic's level into the talkbox — turn it up for a whisper (the meter on 🎙 talk shows what arrives)">mic gain <input type="range" data-talk="gain" value="0" style="--fill: 0%" min="0" max="36" step="1" aria-label="mic gain in dB"></label>
-        <label title="lifts a quiet voice toward speaking level — up to +24 dB, never turns a loud one down">auto level <input type="range" data-talk="auto" value="0" style="--fill: 0%" min="0" max="1" step="0.05" aria-label="auto level"></label>
-        <label title="shuts the mic below this level, so a boosted room's hiss stays silent — all the way left is off">gate <input type="range" data-talk="gate" value="-90" style="--fill: 0%" min="-90" max="-20" step="1" aria-label="gate threshold in dB"></label>
-        <label>bands <input type="range" data-talk="bands" value="16" style="--fill: 33.3%" min="8" max="32" step="4" aria-label="bands"></label>
-        <label title="moves the formants: down is bigger, up is smaller">formants <input type="range" data-talk="shift" value="0" style="--fill: 50%" min="-12" max="12" step="1" aria-label="formant shift in semitones"></label>
-        <label title="the mic's own top: the s and t sounds">consonants <input type="range" data-talk="air" value="0.3" style="--fill: 30%" min="0" max="1" step="0.05" aria-label="consonants"></label>
-        <label title="the keys under the voice">dry <input type="range" data-talk="dry" value="0" style="--fill: 0%" min="0" max="1" step="0.05" aria-label="dry keys"></label>
-        <label title="how long a band rings after the voice leaves it">release <input type="range" data-talk="release" value="0.04" style="--fill: 7.7%" min="0.01" max="0.4" step="0.01" aria-label="release in seconds"></label>
-        <label>level <input type="range" data-talk="level" value="1" style="--fill: 50%" min="0" max="2" step="0.05" aria-label="output level"></label>
+        <label title="the mic's level into the talkbox — turn it up for a whisper (the meter on 🎙 talk shows what arrives)">mic gain <input type="range" id="talk-gain" data-talk="gain" value="0" style="--fill: 0%" min="0" max="36" step="1" aria-label="mic gain in dB"></label>
+        <label title="lifts a quiet voice toward speaking level — up to +24 dB, never turns a loud one down">auto level <input type="range" id="talk-auto" data-talk="auto" value="0" style="--fill: 0%" min="0" max="1" step="0.05" aria-label="auto level"></label>
+        <label title="shuts the mic below this level, so a boosted room's hiss stays silent — all the way left is off">gate <input type="range" id="talk-gate" data-talk="gate" value="-90" style="--fill: 0%" min="-90" max="-20" step="1" aria-label="gate threshold in dB"></label>
+        <label>bands <input type="range" id="talk-bands" data-talk="bands" value="16" style="--fill: 33.3%" min="8" max="32" step="4" aria-label="bands"></label>
+        <label title="moves the formants: down is bigger, up is smaller">formants <input type="range" id="talk-shift" data-talk="shift" value="0" style="--fill: 50%" min="-12" max="12" step="1" aria-label="formant shift in semitones"></label>
+        <label title="the mic's own top: the s and t sounds">consonants <input type="range" id="talk-air" data-talk="air" value="0.3" style="--fill: 30%" min="0" max="1" step="0.05" aria-label="consonants"></label>
+        <label title="the keys under the voice">dry <input type="range" id="talk-dry" data-talk="dry" value="0" style="--fill: 0%" min="0" max="1" step="0.05" aria-label="dry keys"></label>
+        <label title="how long a band rings after the voice leaves it">release <input type="range" id="talk-release" data-talk="release" value="0.04" style="--fill: 7.7%" min="0.01" max="0.4" step="0.01" aria-label="release in seconds"></label>
+        <label>level <input type="range" id="talk-level" data-talk="level" value="1" style="--fill: 50%" min="0" max="2" step="0.05" aria-label="output level"></label>
         <button type="button" id="talk-reset" class="btn btn-s btn-ghost" data-cmd="Talkbox: settings back to the defaults"
                 title="every setting back to the Talkbox character's">↺ Defaults</button>
         <button type="button" id="talk-rec" class="btn btn-s btn-rec talk-rec" aria-pressed="false" data-max-clip-seconds="{{ limits.MAX_CLIP_SECONDS | int }}"

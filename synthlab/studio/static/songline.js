@@ -72,7 +72,8 @@
 // lanes exactly, not to the step under it (a fifth of a wide window empty).
 // A placed loop's right edge sets how many times it goes round
 // (POST /song/take/edit op=turns), by whole turns, inside its section.
-// Budget: <= 355 code lines (355: fit holds as the window and the song change; 312 -> 326: the time-true axis; 328: a stored
+// Budget: <= 390 code lines (390: the page measured after its layout, never
+// before it: `arrive`; 355: fit holds as the window and the song change; 312 -> 326: the time-true axis; 328: a stored
 // zoom set on arrival with nothing read; 344: a placed loop's edge).
 
 (() => {
@@ -108,24 +109,30 @@
 
   const $ = (id) => document.getElementById(id);
   const view = () => document.querySelector(".song-view");
-  const coarse = () => matchMedia("(pointer: coarse)").matches;
+  const finger = matchMedia("(pointer: coarse)"); // (kept: `matches` brings the page's style up to date first)
+  let touch = finger.matches;
+  finger.addEventListener("change", (e) => { touch = e.matches; });
+  const coarse = () => touch;
   const barW = () => parseFloat(getComputedStyle(view()).getPropertyValue("--bar-w")) || 24;
-  const KEY = "synthlab.song.zoom", ADD = 84; // (--arr-add-w: the "+ Section" column)
+  const KEY = "synthlab.song.zoom", ROOM = "synthlab.song.lanes", ADD = 84; // (--arr-add-w: the "+ Section" column)
   let fitted = false; // "fit" holds: the song fills the lanes as the window, the browser or its length change
-  const fitW = () => fit(lanes(), Number($("song-arranger")?.dataset.songBars) || 16, coarse());
+  const bars = () => Number($("song-arranger")?.dataset.songBars) || 16;
+  const fitW = () => fit(lanes(), bars(), coarse());
 
   // ---- zoom -----------------------------------------------------------------
+  const headW = () => $("arr-scroll")?.querySelector(".arr-corner")?.offsetWidth || 0;
   function lanes() { // the scroller's width less the sticky track heads
     const sc = $("arr-scroll");
-    return sc ? sc.clientWidth - (sc.querySelector(".arr-corner")?.offsetWidth || 0) - ADD : 0;
+    return sc ? sc.clientWidth - headW() - ADD : 0;
   }
   // `keep`: the client x whose bar must not move (the pointer's)
   function setZoom(w, keep) {
     const v = view(), sc = $("arr-scroll"), ruler = $("song-ruler"), old = barW();
-    const bar = keep == null || !ruler ? null : (keep - ruler.getBoundingClientRect().left) / old;
+    const bar = keep == null || !ruler ? null : (keep - ruler.getBoundingClientRect().left) / old, x = sc?.scrollLeft || 0;
     v.style.setProperty("--bar-w", `${w}px`);
     v.dataset.barW = String(stepOf(w));
-    if (sc) sc.scrollLeft = bar == null ? sc.scrollLeft * w / old : sc.scrollLeft + bar * (w - old);
+    const to = bar == null ? x * w / old : x + bar * (w - old);
+    if (sc && to !== x) sc.scrollLeft = to; // (at the start already: setting it would lay the page out for nothing)
     dispatchEvent(new Event("synthlab-geometry")); // song.js measures the playhead's column again
   }
   function initZoom() {
@@ -134,13 +141,14 @@
     let w = 0;
     try { w = Number(localStorage.getItem(KEY)); } catch {}
     fitted = !STEPS.includes(w);
-    if (fitted) return setZoom(fitW()); // "fit" must measure
-    // a stored zoom on a page just arrived (scrolled to 0): set, nothing read —
-    // setZoom's reads forced a layout and a restyle of ~10k elements (344 ms)
-    // before the page's first; this lands in that first style pass instead
+    // a page just arrived (scrolled to 0): set, nothing read — a read here
+    // forced a layout and a restyle of ~10k elements (344-640 ms) before the
+    // page's first; this lands in that first style pass instead. "fit" takes
+    // the lanes' width as last seen; `arrive` puts it right once laid out
+    if (fitted) try { w = fit(Number(localStorage.getItem(ROOM)) || outerWidth - 620, bars(), coarse()); } catch { w = 8; }
     v.style.setProperty("--bar-w", `${w}px`);
     v.dataset.barW = String(stepOf(w));
-    dispatchEvent(new Event("synthlab-geometry")); // song.js measures the playhead's column again
+    long = $("song-arranger")?.dataset.songBars || "";
   }
   function zoom(how, keep) {
     fitted = how === "fit";
@@ -148,12 +156,37 @@
     setZoom(w, keep);
     try { localStorage.setItem(KEY, fitted ? "fit" : String(w)); } catch {}
   }
-  function refit() {
+  function refit(room) {
     if (!fitted || !view()?.dataset.barW || !$("arr-scroll")) return;
-    const w = fitW();
+    const w = room > 0 ? fit(room, bars(), coarse()) : fitW(); // (an event calls it too)
     if (Math.abs(w - barW()) >= 0.25) setZoom(w);
   }
-  for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, refit);
+  for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, () => { if (!told) refit(); });
+  // the playlist's box, watched: a ResizeObserver first calls when the layout
+  // is done, so the lanes, the playhead's column and the follow are measured
+  // there and cost nothing (read in a settle, each forced a layout of its own)
+  let box = null, eye = null, told = false; // told: the event is this file's own, its zoom just fitted
+  function arrive() {
+    const sc = $("arr-scroll");
+    if (box === sc && sc?.querySelector(".song-playhead")) return;
+    let first = true;
+    eye?.disconnect();
+    io?.disconnect();
+    box = sc;
+    if (!sc) return;
+    const corner = sc.querySelector(".arr-corner");
+    eye = new ResizeObserver((es) => { // (the sizes it hands over, never read: an earlier observer may have written)
+      const of = (el) => es.find((e) => e.target === el);
+      const head = of(corner)?.borderBoxSize[0].inlineSize ?? headW(), room = (of(sc)?.contentRect.width ?? sc.clientWidth) - head - ADD;
+      try { localStorage.setItem(ROOM, String(room)); } catch {}
+      told = true;
+      refit(room);
+      if (first) dispatchEvent(new Event("synthlab-geometry")); // song.js measures the playhead's column again
+      first = told = false;
+      watch(head);
+    });
+    for (const el of [sc, corner]) if (el) eye.observe(el);
+  }
   let long = ""; // (measured again only when the song's length moved: a settle must not cost a layout)
   document.addEventListener("htmx:after:settle", () => {
     const n = $("song-arranger")?.dataset.songBars || "";
@@ -303,18 +336,17 @@
   // speaks when the intersection CHANGES, and an out-of-view line stays
   // out). And a held-off follow looks again once the hand has rested.
   const HOLD = 4000; // ms after the last scroll before the view pages on again
-  let io = null, touched = -HOLD, again = 0;
+  let io = null, touched = -HOLD, again = 0, seen;
   for (const t of ["wheel", "pointerdown", "touchstart"]) {
     document.addEventListener(t, (e) => {
       if (t === "pointerdown" ? e.target.id === "arr-scroll" : e.target.closest?.("#arr-scroll")) touched = performance.now();
     }, { passive: true, capture: true });
   }
-  function watch() {
+  function watch(head) {
     const sc = $("arr-scroll");
     io?.disconnect();
     if (!sc) return;
     const ph = sc.querySelector(".song-playhead") || Object.assign(sc.appendChild(document.createElement("i")), { className: "song-playhead", hidden: true });
-    const head = sc.querySelector(".arr-corner")?.offsetWidth || 0;
     const look = () => { io.unobserve(ph); io.observe(ph); };
     io = new IntersectionObserver(([e]) => {
       clearTimeout(again);
@@ -327,7 +359,9 @@
     }, { root: sc, rootMargin: `0px 0px 0px -${head}px` });
     io.observe(ph);
     // shown while out of view is no change of intersection: look again
-    new MutationObserver(look).observe(ph, { attributes: true, attributeFilter: ["hidden"] });
+    seen?.disconnect();
+    seen = new MutationObserver(look);
+    seen.observe(ph, { attributes: true, attributeFilter: ["hidden"] });
   }
 
   // ---- edges ----------------------------------------------------------------
@@ -490,7 +524,7 @@
     // a redraw that moved the sections under it (a split, an insert): the marker keeps its bar
     const th = mark && $(`sec-${mark.sid}`);
     if (abs != null && (!th || startOf(th) + Math.min(mark.bar, spanOf(th) - 1) !== abs)) setMark(abs);
-    follow(); watch();
+    follow(); arrive();
   }
   document.addEventListener("htmx:after:settle", sync);
   document.addEventListener("DOMContentLoaded", sync);

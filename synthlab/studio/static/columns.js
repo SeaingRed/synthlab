@@ -32,7 +32,8 @@
 // a focused field or keyboard-focused button, a surface with keys of its
 // own, a page's own key or Perform's typing → pads (piano.js `typing`):
 // nothing. The dock is every page's.
-// Budget: <= 65 code lines.
+// 65 -> 70: `says`, a key's word for keysetup.js.
+// Budget: <= 70 code lines.
 
 (() => {
   "use strict";
@@ -59,6 +60,13 @@
   const on = () => S.letters?.get() === "columns";
   const active = (e) => on() && !!document.getElementById("piano") && !!S.typing?.(e);
 
+  // what a key plays, in a word (keysetup.js's picture of the keyboard)
+  S.columns = { says(code) {
+    const [r, i] = COL[code], m = 12 * (S.piano.octave() + 1) + (STEP[i] ?? 0), [name] = PLAY[r === "num" ? num : r] || [];
+    if (r === "num" && num === "octave") return i < 7 ? ["oct", `C${i + 1}`] : ["off", ""];
+    const sharp = r === "num" && num === "sharp", n = m + (sharp ? 1 : 0), root = S.keys.NOTE_NAMES[n % 12];
+    return name == null ? ["note", root + (Math.floor(n / 12) - 1)] : ["chord", root + name];
+  } };
   function strike(code) {
     const [r, i] = COL[code];
     if (r === "num" && num === "octave") return void (i < 7 && S.piano.setOctave(i + 1));

@@ -1025,6 +1025,11 @@ resonant low-pass swept open over eight bars.
 song's tracks as channel strips. It edits the SONG and nothing else: every
 edit is a `_commit` (one undo step, saved, `song-changed`).
 
+- **One request for the levels at a time** (mixer.js `fetchPlan`):
+  `/song/plan.json` can render for many seconds, and asked once a settle it
+  held all six of the browser's connections, so the next page waited behind
+  it (25 s measured). It is aborted when the song changes or the view is
+  left (`test_mix_asks_for_the_plan_once_and_lets_go_of_it`).
 - **A strip is a `fieldset`** whose value controls are, in DOM order,
   level, pan, send A, send B, duck, EQ lo / mid / hi — so the deck's focus
   mode pages them in fours with no deck code — then its role. Each is a
@@ -1696,7 +1701,12 @@ its `+` only under the pointer, the cursor or range mode.
 **The page opens at "fit"** (songline.js `fitted`): the whole song in the
 window, measured again as the window, a pane or the song's length changes,
 until a zoom step is picked; `fit` takes it back. Down to 4 px a bar with a
-mouse; a finger's smallest is 16. **Automation rows**
+mouse; a finger's smallest is 16. **Arriving costs no layout of its own**
+(songline.js `arrive`): the zoom is set with nothing read, from the lanes'
+width as last seen (`localStorage` `synthlab.song.lanes`), and put right by
+a ResizeObserver, whose sizes come with it once the page is laid out. A
+read in the settle laid out some 10,000 elements twice (409-640 ms at 2048
+px on an i9). **Automation rows**
 sit under their track (`songpage.auto_rows`, a track's ∿ shows its own
 alone); "automate…" lists what a track may move
 (`GET /song/track/{id}/lanes`) and adds the lane in the selected section.

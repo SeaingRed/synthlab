@@ -151,6 +151,12 @@ where the sound sits dark -> bright within its family #}
     <label class="visually-hidden" for="lib-search">Filter sounds</label>
     <input type="search" class="field field-s" id="lib-search" placeholder="Filter by name or tag…"
            autocomplete="off" spellcheck="false">
+    <span class="lib-count" id="lib-count" role="status" aria-live="polite"></span>
+    {#- cards to look at, rows to scan: per browser (audio.js, localStorage) -#}
+    <span class="seg lib-views" role="group" aria-label="show the sounds as">
+      <button type="button" data-lib-view="" aria-pressed="true" data-cmd="Show the library as cards" title="cards: a spectrum you can read">▦</button>
+      <button type="button" data-lib-view="rows" aria-pressed="false" data-cmd="Show the library as rows" title="rows: one line a sound, to scan all of them">☰</button>
+    </span>
     <div class="lib-tags" role="group" aria-label="filter by tag" data-cmd-group="Filter">
       <button type="button" class="btn btn-s tagfilter tagfilter-all" data-tag="" aria-pressed="true"
               data-cmd="Show every sound in the library" title="every tag: clear the tag filters">all</button>
@@ -163,12 +169,6 @@ where the sound sits dark -> bright within its family #}
       </span></span>
       {% endfor %}
     </div>
-    <span class="lib-count" id="lib-count" role="status" aria-live="polite"></span>
-    {#- cards to look at, rows to scan: per browser (audio.js, localStorage) -#}
-    <span class="seg lib-views" role="group" aria-label="show the sounds as">
-      <button type="button" data-lib-view="" aria-pressed="true" data-cmd="Show the library as cards" title="cards: a spectrum you can read">▦</button>
-      <button type="button" data-lib-view="rows" aria-pressed="false" data-cmd="Show the library as rows" title="rows: one line a sound, to scan all of them">☰</button>
-    </span>
   </div>
   <div class="lib-browser">
   {# The core library (recipes.CORE_SHELF): a shelf a category — the core

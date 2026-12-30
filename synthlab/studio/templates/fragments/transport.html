@@ -280,19 +280,19 @@
         <output>{{ ap.steps | length }}</output>
         <button type="button" class="btn btn-s btn-icon" data-arp-n="1" aria-label="one step more" data-cmd="Arp: one step more" data-cmd-group="Pattern">+</button></span>
       <label title="A step every…: “grid” is the note grid's own step">rate
-        <select class="field field-s" data-arp-set="rate" aria-label="arp rate">
+        <select class="field field-s" id="grid-arp-rate" data-arp-set="rate" aria-label="arp rate">
           {% for r in arp_view.rates %}<option value="{{ r }}" {% if ap.rate == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
         </select></label>
       <label title="The order the chord's notes are taken in">dir
-        <select class="field field-s" data-arp-set="mode" aria-label="arp direction">
+        <select class="field field-s" id="grid-arp-mode" data-arp-set="mode" aria-label="arp direction">
           {% for m, g in arp_view.modes %}<option value="{{ m }}" {% if ap.mode == m %}selected{% endif %}>{{ g }} {{ m }}</option>{% endfor %}
         </select></label>
       <label title="How many octaves the chord is carried up">oct
-        <select class="field field-s" data-arp-set="oct" aria-label="arp octaves">
+        <select class="field field-s" id="grid-arp-oct" data-arp-set="oct" aria-label="arp octaves">
           {% for o in range(1, 5) %}<option {% if ap.oct == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
         </select></label>
       <label title="When the walk starts again: when the chord is struck (each pass of the loop), every bar, or never">retrig
-        <select class="field field-s" data-arp-set="retrig" aria-label="arp retrigger">
+        <select class="field field-s" id="grid-arp-retrig" data-arp-set="retrig" aria-label="arp retrigger">
           {% for r in arp_view.retrigs %}<option {% if ap.retrig == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
         </select></label>
       <span class="seg arp-lanes" role="group" aria-label="what the bars set">

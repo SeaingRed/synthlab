@@ -66,7 +66,15 @@
   // height: the velocity row is then always the velocity, the lane keys
   // (+ −, PageUp / PageDown) name the lit one; they show the selected row's
   // hits, else the cursor's row's, else the first row with a hit
-  const stacked = (form) => !!form.querySelector(".hitrow")?.checkVisibility();
+  // (kept per form: asked again on every settle, between writes, it restyled the page each time)
+  let tall = new WeakMap(); // form -> [its classes, the answer]; a resize forgets
+  function stacked(form) {
+    const was = tall.get(form);
+    if (was?.[0] === form.className) return was[1];
+    const on = !!form.querySelector(".hitrow")?.checkVisibility();
+    tall.set(form, [form.className, on]);
+    return on;
+  }
   const laneOf = (form) => (stacked(form) ? "v" : st(form).lane);
   const who = (form) => { const s = st(form); return s.row || s.voice || form.querySelector(`${CELL}:checked`)?.name.split(".")[1] || ""; };
   // the acoustic kit (the grid's `data-arts`: a row's articulations, its default first)
@@ -208,11 +216,13 @@
     draw(form);
   }
   function init() {
-    for (const form of document.querySelectorAll("form.drum-grid")) { rove(form); draw(form); }
+    const forms = [...document.querySelectorAll("form.drum-grid")];
+    forms.forEach(stacked); // (every read before the first write)
+    for (const form of forms) { rove(form); draw(form); }
   }
   document.addEventListener("DOMContentLoaded", init);
   document.addEventListener("htmx:after:settle", init);
-  for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, init); // (the stacked lanes come and go with the window's height)
+  for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, () => { tall = new WeakMap(); init(); }); // (the stacked lanes come and go with the window's height)
 
   // ---- edits: whatever wrote the lane or a knob, the table follows -----------------
   document.addEventListener("input", (e) => {

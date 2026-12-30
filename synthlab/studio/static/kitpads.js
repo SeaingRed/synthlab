@@ -19,9 +19,10 @@
   const decoder = () => (ac ??= new OfflineAudioContext(1, 1, 48000));
   const out = (voice, p) => document.getElementById(`d-${voice}-${p}`)?.parentElement.querySelector("output")?.textContent;
   const pts = (ys, y) => ys.map((v, i) => `${((i + 0.5) * N / ys.length).toFixed(1)},${y(v).toFixed(1)}`);
+  const seen = (pad) => !pad.dataset.drawn && pad.querySelector(".pad-wave")?.checkVisibility(); // (asked of every pad before the first is written to)
   async function draw(pad) {
     const svg = pad.querySelector(".pad-wave");
-    if (!svg || pad.dataset.drawn || !pad.dataset.hitUrl || !svg.checkVisibility()) return;
+    if (!svg || pad.dataset.drawn || !pad.dataset.hitUrl) return;
     const ticket = (pad.dataset.drawn = String(performance.now()));
     let d;
     try {
@@ -52,7 +53,7 @@
   }
   // once a frame, in the frame (a response settles once a region; a pad's visibility forces a layout)
   let queued = 0;
-  const all = () => { queued ||= requestAnimationFrame(() => { queued = 0; document.querySelectorAll("#drumkit .hit-pad, .kit-pads .hit-pad").forEach(draw); }); };
+  const all = () => { queued ||= requestAnimationFrame(() => { queued = 0; [...document.querySelectorAll("#drumkit .hit-pad, .kit-pads .hit-pad")].filter(seen).forEach(draw); }); };
   document.addEventListener("DOMContentLoaded", all);
   document.addEventListener("htmx:after:settle", all);
   for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, all); // (shown from 2200 px: a window made wider draws them)
@@ -66,7 +67,7 @@
     if (!e.detail?.ctx?.sourceElement?.closest?.("#drumkit")) return;
     for (const v of dirty) {
       const pad = document.getElementById(`hitpad-${v}`);
-      if (pad) { delete pad.dataset.drawn; draw(pad); }
+      if (pad) { delete pad.dataset.drawn; if (seen(pad)) draw(pad); }
     }
     dirty.clear();
   });

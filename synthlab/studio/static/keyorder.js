@@ -12,9 +12,10 @@
 //   (Q–T, A–G, Z–B) and the right hand's (the rest of each letter row) each
 //   play a choice of their own — "rows" (what the panel's rows say), "drums",
 //   any surface a row can have, or nothing — at an octave of their own; ⇄
-//   swaps them. A half is one grid five keys wide, bottom-up, so a key's
-//   place, and what it plays, is the same on either side: Z X C V B are
-//   N M , . /, A–G are H–;, Q–T are Y–P (' [ ] carry on past the fifth).
+//   swaps them. A half is a run of its own, bottom-up, each row as wide as
+//   it is (the right hand's have five, six and seven keys), so no key plays
+//   what another of its hand does. The drums keep one place on either side:
+//   Z X C V B are N M , . /, A–G are H–;, Q–T are Y–P (' [ ] three more).
 //   Both "rows" at no octave of their own: the whole keyboard, as it always was.
 //   chords.js plays them (`strip`, `plays`, `octave`, `side`); the number
 //   row stays whole, with the half that plays the rows. The drums are the
@@ -39,7 +40,8 @@
 // right half alone, synth or drums).
 // 106 -> 109: which sound a half plays.
 // 109 -> 110: the order "level".
-// Budget: <= 110 code lines.
+// 110 -> 114: the number row's half when both have a choice, a key's drum (keysetup.js).
+// Budget: <= 114 code lines.
 
 (() => {
   "use strict";
@@ -58,7 +60,7 @@
   const rowsLayout = () => (S.letters?.get?.() ?? "rows") === "rows";
   const own = (h) => halves[h].plays !== "rows";
   const split = () => rowsLayout() && (!!S.hands?.on() || ["left", "right"].some((h) => own(h) || halves[h].oct !== 0));
-  const WIDE = 5; // a half's grid: the left hand's keys, Q–T, A–G, Z–B
+  const WIDE = 5; // where a row is cut: the left hand's keys, Q–T, A–G, Z–B
   const DRUMS = {
     KeyZ: "kick", KeyX: "snare", KeyC: "hat", KeyV: "ohat", KeyB: "clap",
     KeyA: "kick", KeyS: "snare", KeyD: "rim", KeyF: "tom", KeyG: "tom2",
@@ -71,6 +73,8 @@
   const drums = () => split() && (halves.left.plays === "drums" || halves.right.plays === "drums");
   // chords.js's strips: "home" (a row whole), "home:left" / "home:right" (its halves)
   const cut = (s) => s.split(":")[1];
+  // a whole row (the number row) goes with the half that plays the rows, else the one that plays what it does
+  const mate = (s) => (!own("left") ? "left" : !own("right") ? "right" : ["left", "right"].find((h) => halves[h].plays === S.rowPlays(s)) || "");
   S.keyOrder = {
     snake: () => snake() && rowsLayout(),
     level: () => order === "level" && rowsLayout(),
@@ -78,12 +82,14 @@
     on: () => (snake() && rowsLayout()) || split(),
     own: (s) => !!cut(s) && own(cut(s)),
     plays: (s) => (cut(s) && own(cut(s)) ? halves[cut(s)].plays : S.rowPlays(s.split(":")[0])),
-    octave: (s) => (rowsLayout() ? halves[cut(s) || (own("left") ? "right" : "left")].oct : 0), // (a whole row: the rows' half's)
-    side: (s) => cut(s) || (!split() ? "" : !own("left") ? "left" : !own("right") ? "right" : ""),
+    octave: (s) => (rowsLayout() ? halves[cut(s) || mate(s) || "right"].oct : 0),
+    side: (s) => cut(s) || (split() ? mate(s) : ""),
     strip(s, row) {
       const from = cut(s) === "right" ? WIDE : 0, to = cut(s) === "left" ? WIDE : undefined;
-      return { codes: row.codes.slice(from, to), caps: row.caps.slice(from, to), wide: cut(s) ? WIDE : row.codes.length };
+      const codes = row.codes.slice(from, to);
+      return { codes, caps: row.caps.slice(from, to), wide: codes.length };
     },
+    drumOf: (code) => (split() && halves[halfOf(code)].plays === "drums" && DRUMS[code]) || null,
     halfOf, sound: (h) => halves[h].sound, swap, // hands.js
     halves: () => (split() ? [halves.left.plays, halves.right.plays] : null), // keysbar.js's strip
   };

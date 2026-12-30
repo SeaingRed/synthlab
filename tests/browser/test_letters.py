@@ -283,15 +283,11 @@ def test_the_layout_is_kept_shows_on_the_keys_and_rows_is_as_it_was(studio):
     assert page.locator("#kbd-letters-key").is_visible()
     assert not page.locator("#kr-strip").is_visible()
     assert "maj" in page.inner_text("#kbd-letters-key")
-    # in the panel, what only rows reads is dimmed; the layout is lit
+    # in the panel, what only rows reads is not shown; the layout is lit
     page.click(".kbd-rows-btn")
     assert page.get_attribute('[data-layout="letters"]', "aria-pressed") == "true"
-    assert (
-        page.evaluate(
-            "() => getComputedStyle(document.querySelector('.kr-grid')).opacity"
-        )
-        == "0.45"
-    )
+    assert not page.locator("#ks-setups").is_visible()
+    assert not page.locator("#ks-more").is_visible()
     page.keyboard.press("Escape")
     # the dock's octave named by letter, the rows' labels hidden
     letter = page.evaluate(

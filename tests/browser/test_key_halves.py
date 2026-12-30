@@ -1,8 +1,9 @@
 """The keyboard in halves: the left hand's letters and the right hand's each
-play a choice of their own (keyorder.js), on one grid of places.
+play a choice of their own (keyorder.js), each half a run of its own.
 
-Proves, by pressing keys: the same choice plays the same thing on the same
-place of either half; one half changes without the other moving; the swap,
+Proves, by pressing keys: the drums sit on the same places of either half;
+the same choice starts on the same note and runs up either; one half changes
+without the other moving; the swap,
 the octaves, a reload; the older "right half: drums" setting carried over;
 and both on "the rows below" is the whole keyboard as it was."""
 
@@ -61,8 +62,14 @@ def _press(page, codes: str) -> list:
     return out
 
 
-def test_the_same_choice_is_the_same_place_on_either_half(studio):
+def test_the_same_choice_starts_the_same_on_either_half(studio):
     page = studio.open("editor")
+    # (the number row plays chords at rest: chords on the left half would join
+    # its run, and a longer run starts lower)
+    page.evaluate(
+        "() => localStorage.setItem('synthlab.rows', JSON.stringify({ num: 'off' }))"
+    )
+    page.reload()
     _ready(page)
     for plays in ("piano", "notes", "chords", "harmonics", "drums"):
         _pick(page, "left", plays)
@@ -71,7 +78,9 @@ def test_the_same_choice_is_the_same_place_on_either_half(studio):
             _drums_in(page, LEFT)
         left, right = _press(page, LEFT), _press(page, RIGHT)
         assert all(left), f"{plays}: a dead key, {left}"
-        assert left == right, plays
+        # (the right hand's A row has a sixth key, ': its Q row starts one on)
+        assert left[:10] == right[:10], plays
+        assert plays != "drums" or left == right
 
 
 def test_one_half_changes_alone_and_the_swap_trades_them(studio):
@@ -81,6 +90,7 @@ def test_one_half_changes_alone_and_the_swap_trades_them(studio):
     _pick(page, "right", "drums")
     _drums_in(page, RIGHT)
     notes, drums = _press(page, LEFT), _press(page, RIGHT)
+    assert notes == sorted(notes)
     assert [d[0] for d in drums[:5]] == ["kick", "snare", "hat", "ohat", "clap"]
     strip = page.locator("#kr-strip").inner_text()
     assert "◧ notes" in strip and "◨ drums" in strip
@@ -89,20 +99,23 @@ def test_one_half_changes_alone_and_the_swap_trades_them(studio):
     _pick(page, "right", "drums")
     page.evaluate("() => document.getElementById('kbd-swap').click()")
     _drums_in(page, LEFT)
-    assert _press(page, LEFT) == drums and _press(page, RIGHT) == notes
+    assert _press(page, LEFT) == drums
+    mine = _press(page, RIGHT)
+    assert mine[:10] == notes[:10]
     _pick(page, "right", octave=1)
-    assert _press(page, RIGHT) == [[m + 12 for m in n] for n in notes]
+    up = [[m + 12 for m in n] for n in mine]
+    assert _press(page, RIGHT) == up
     page.reload()  # kept by this browser
     _ready(page)
     _drums_in(page, LEFT)
     assert _press(page, LEFT) == drums
-    assert _press(page, RIGHT) == [[m + 12 for m in n] for n in notes]
+    assert _press(page, RIGHT) == up
     _pick(page, "left", "off")
     assert not any(_press(page, "KeyC KeyV KeyB KeyA KeyS KeyQ KeyT"))
 
 
 @pytest.mark.parametrize("snake", ["straight", "snake"])
-def test_the_rows_half_keeps_its_places_on_either_side(studio, snake):
+def test_the_rows_half_and_the_drums_trade_sides(studio, snake):
     page = studio.open("editor")
     page.evaluate(
         """(o) => { localStorage.setItem('synthlab.rowOrder', o);
@@ -119,7 +132,9 @@ def test_the_rows_half_keeps_its_places_on_either_side(studio, snake):
     assert right[0] == ["kick"] and all(isinstance(n[0], int) for n in left)
     page.evaluate("() => document.getElementById('kbd-swap').click()")
     _drums_in(page, LEFT)
-    assert _press(page, RIGHT) == left and _press(page, LEFT) == right
+    assert _press(page, LEFT) == right
+    swapped = _press(page, RIGHT)
+    assert swapped[:5] == left[:5] and len({n[0] for n in swapped}) == len(swapped)
 
 
 def test_both_on_the_rows_is_the_whole_keyboard(studio):

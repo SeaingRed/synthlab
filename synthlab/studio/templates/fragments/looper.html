@@ -66,7 +66,7 @@
       <span class="looper-bars">empty</span>
       <span class="looper-left" aria-hidden="true"></span>
       <span class="looper-well" data-loop-area title="Drag across to play only that part; drag its ends or its middle to move it (Alt: off the grid). Double-click: all of it"><canvas class="looper-wave" width="480" height="60" aria-hidden="true"></canvas><span class="looper-prog" aria-hidden="true"><i></i></span><i class="loop-end" data-end="a" aria-hidden="true"></i><i class="loop-end" data-end="b" aria-hidden="true"></i></span>
-      <input type="range" class="knob knob-s" min="0" max="1.5" step="0.01" value="1" data-default="1"
+      <input type="range" class="knob knob-s" id="looper-level-{{ letter }}" min="0" max="1.5" step="0.01" value="1" data-default="1"
              style="--fill: 66.7%" aria-label="Slot {{ letter }} level" title="Slot {{ letter }}'s level (double-click: as recorded)">
       <span class="looper-keys">
         <button type="button" class="btn btn-s" data-looper="play" aria-label="Play or stop slot {{ letter }} at the next bar" title="Play / stop at the next bar" disabled>▶</button>
@@ -151,7 +151,7 @@
     </div>
     <div class="looper-tools" data-looper-tab="sound" hidden title="Kept with the loop, in its scenes and in Keep set → Song (not in MIDI)">
       {% for field,label,low,high,default in [('pan','Pan',-100,100,0),('tone','Low pass',0,100,100),('swing','Auto pan',0,100,0),('pulse','Pulse',0,100,0)] %}
-      <label>{{ label }} <input type="range" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}" style="--fill: {{ ((default - low) / (high - low) * 100) | round(1) }}%"></label>
+      <label>{{ label }} <input type="range" id="board-{{ field }}" min="{{ low }}" max="{{ high }}" value="{{ default }}" data-board-fx="{{ field }}" style="--fill: {{ ((default - low) / (high - low) * 100) | round(1) }}%"></label>
       {% endfor %}
       <button type="button" class="btn btn-s" data-looper="muteFx" aria-pressed="false">Mute</button>
       <button type="button" class="btn btn-s" data-looper="soloFx" aria-pressed="false">Solo</button>
