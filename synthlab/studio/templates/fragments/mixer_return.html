@@ -1,0 +1,32 @@
+{# synthlab/studio/templates/fragments/mixer_return.html — one return of the
+   mixer, `r` of `mixer.context`'s `returns`: the Mix view's
+   (mixer_strips.html) and the Song page's Mix tab's (song_strip.html). #}
+{% from "macros.html" import fill %}
+{% set post = "/song/mix/return/" ~ r.id %}
+<fieldset class="panel mix-strip mix-return module" data-return="{{ r.id }}" data-ctx="Return {{ r.slot }}">
+  <legend><span class="panel-name" title="{{ r.name }}: {{ r.rack | join(' → ') }}, fully wet · {{ r.feeds }} track{{ '' if r.feeds == 1 else 's' }} sending">{{ r.name }}</span>
+    <button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/song/mix" hx-vals='{"op": "return-remove", "id": "{{ r.id }}"}' hx-swap="none"
+            hx-confirm="Remove {{ r.name }} and every send to it? Ctrl+Z brings it back." data-menu="Remove this return"
+            data-cmd="Remove return {{ r.slot }}" data-cmd-group="Mix" aria-label="remove {{ r.name }}" title="Remove this return and every send to it (Ctrl+Z brings it back)">✕</button></legend>
+  <div class="mix-level">
+    <span class="meter meter-v" data-meter="{{ r.id }}" role="img" aria-label="{{ r.name }} level in the section"
+          title="{{ r.name }}: its level in the section shown — it steps at section boundaries"><i></i><b></b></span>
+    <input type="range" class="knob fader" id="mix-{{ r.id }}-gain" data-live="gain" name="gain" min="0" max="1.5" step="0.01" value="{{ r.gain }}" data-default="1"
+           hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(r.gain, 0, 1.5) }}"
+           aria-label="{{ r.name }} level" title="Return level · double-click: 100%">
+    <output class="mix-val" for="mix-{{ r.id }}-gain" data-pct>{{ (r.gain * 100) | round | int }}%</output>
+  </div>
+  {% set short = {"feedback": "fdbk", "ping_pong": "ping", "damping": "damp"} %}
+  {% for name, lo, hi, default, value in r.params %}
+  <label class="mix-ctl" title="{{ r.unit }} {{ name | replace('_', ' ') }}"><span class="caps">{{ short.get(name, name) }}</span>
+    <input type="range" class="knob knob-s" id="mix-{{ r.id }}-p{{ name }}" name="p.{{ name }}" min="{{ lo }}" max="{{ hi }}"
+           step="{{ 1 if name in ('sync', 'ping_pong') else ((hi - lo) / 100) | round(4) }}" value="{{ value }}" data-default="{{ default }}"
+           hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill(value, lo, hi) }}"
+           aria-label="{{ r.name }} {{ name | replace('_', ' ') }}">
+    <output class="mix-val" for="mix-{{ r.id }}-p{{ name }}">{{ value | round(2) }}</output></label>
+  {% endfor %}
+  <span class="mix-rack" title="{{ r.feeds }} track{{ '' if r.feeds == 1 else 's' }} sending → {{ r.rack | join(' → ') }} → master">
+    <svg class="cable{{ ' off' if not r.feeds }}" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 4C7 15 17 15 22 4"/><circle cx="2" cy="4" r="1.7"/><circle cx="22" cy="4" r="1.7"/></svg>
+    <span class="mix-chain">{{ r.feeds }} in</span>
+  </span>
+</fieldset>

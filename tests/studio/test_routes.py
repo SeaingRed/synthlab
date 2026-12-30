@@ -397,12 +397,17 @@ EXPECTED_ROUTES = [
     (["GET"], "/song/calibration.json"),  # mic latency
     (["GET"], "/song/cell/{section_id}/{track_id}.wav"),  # "solo this cell"
     # the pattern editor's ▶ Play on a pool pattern, through a lane's sound
+    # the live mixer: a section as one source a track, a lane as notes
+    (["GET"], "/song/live/{section_id}.json"),
+    (["GET"], "/song/live/{section_id}/{track_id}.wav"),
+    (["GET"], "/song/live/{section_id}/{track_id}/voice.json"),
     (["GET"], "/song/mix/compare/{key}.wav"),
     (["GET"], "/song/pattern/{pattern_id}/play.wav"),
     (["GET"], "/song/plan.json"),  # the player's plan
     (["GET"], "/song/section/{section_id}.wav"),
     # the finger drums: a voice of the song drums track's own kit
     (["GET"], "/song/track/{track_id}/hit/{voice}.wav"),
+    (["GET"], "/song/track/{track_id}/lanes"),  # what "automate…" may move
     (["GET"], "/song/versions"),
     (["GET"], "/view/{name}"),
     (["GET"], "/voice/live.json"),  # the live vocal chain, resolved for vocal.js
@@ -663,7 +668,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/cell/variation"),
     (["POST"], "/song/cells"),  # a range of cells, by `op`: one undo step
     (["POST"], "/song/chords"),
-    (["POST"], "/song/dock/close"),  # the sound dock's ✕: ends the track edit
+    (["POST"], "/song/dock/close"),  # the inspector's ✕: ends the track edit
     (["POST"], "/song/drawer"),
     (["POST"], "/song/drums/loop-kit"),  # → Song's offer: the loop's kit on the drums
     (["POST"], "/song/energy"),  # the energy lane; op=arrange
@@ -802,6 +807,10 @@ RENDER_OUTSIDE_LOCK = {
     "/export/song/loudness",
     "/export/stems.zip",
     "/song/plan.json",
+    # the live mixer's sources: one stem each (routes/song_live.py)
+    "/song/live/{section_id}.json",
+    "/song/live/{section_id}/{track_id}.wav",
+    "/song/live/{section_id}/{track_id}/voice.json",
     # the mixer's Balance: the song is measured (what is cold renders) from
     # a snapshot, and the gains are committed back under the lock
     "/song/mix",

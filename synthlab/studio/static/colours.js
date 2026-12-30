@@ -68,7 +68,7 @@
   // the workspace's wait: a saved layout for this page (any rev of it: a stale one is dropped and shown at once)
   try {
     const ws = JSON.parse(localStorage.getItem("synthlab.ws") || "{}") || {}, view = /^\/view\/([\w-]+)/.exec(location.pathname)?.[1] || "editor";
-    if (Object.keys(ws).some((k) => k.split("@")[0] === view)) root.dataset.wsWait = "";
+    if (!root.hasAttribute("data-embed") && Object.keys(ws).some((k) => k.split("@")[0] === view)) root.dataset.wsWait = "";
   } catch { /* storage refused: the server's order */ }
   const VIZ = "synthlab.vizSize", big = () => root.dataset.vizSize === "2";
   try { if (localStorage.getItem(VIZ) === "2") root.dataset.vizSize = "2"; } catch { /* storage refused */ }

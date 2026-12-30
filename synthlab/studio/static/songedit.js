@@ -88,7 +88,7 @@
 
   // ---- solo this cell -------------------------------------------------------
   let solo = null; // {url, bus, src, t0, dur, gen}: what loops, and since when
-  const btn = () => document.querySelector("#song-drawer:not([hidden]) [data-cell-solo]");
+  const btn = () => document.querySelector("#song-insp:not([hidden]) [data-cell-solo]");
   function stopSolo() {
     const s = solo;
     if (!s) return;

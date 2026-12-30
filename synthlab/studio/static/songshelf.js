@@ -1,7 +1,8 @@
 // synthlab/studio/static/songshelf.js
 // The Song page's loop shelf (fragments/song_shelf.html, songshelf.py;
-// song.md, "The loop shelf"): the tabs over the left column (Loops |
-// Patterns), the search and the filters, and the ways in without a drag.
+// song.md, "The loop shelf"): the tabs over the left column (Sounds | Beats |
+// Loops | Patterns: Beats is this list with the beats alone, Sounds is
+// songbrowse.js's), the search and the filters, and the ways in without a drag.
 // - The tab and the filter are per browser (localStorage); the search is
 //   not. Both are a data-* on .song-side and one style rule (`#shelf-filter`,
 //   as the Loops panel's), so a redraw of the list comes back filtered.
@@ -12,7 +13,7 @@
 //   plays, as a new pad (jam.js launches it: `loop-placed`).
 // - `loop-placed` with the jam off: the blocks just laid down light once and
 //   are scrolled to.
-// Budget: <= 80 code lines.
+// Budget: <= 83 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -25,8 +26,10 @@
 
   function filter() {
     const need = q.toLowerCase().split(/\s+/).filter(Boolean).map((w) => `[data-find*=${quote(w)}]`);
+    const beats = side()?.dataset.tab === "beats";
+    if (beats) need.push('[data-is="beat"]');
     if (prefs.is === "star") need.push("[data-star]");
-    else if (prefs.is) need.push(`[data-is=${quote(prefs.is)}]`);
+    else if (prefs.is && !beats) need.push(`[data-is=${quote(prefs.is)}]`);
     const style = $("shelf-filter") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "shelf-filter" }));
     style.textContent = need.length ? need.map((n) => `.shelf-row:not(${n})`).join(",") + " { display: none; }" : "";
     const rows = [...document.querySelectorAll(".shelf-row")], shown = rows.filter((r) => need.every((n) => r.matches(n))).length;
@@ -36,6 +39,7 @@
   function paint() {
     const el = side();
     if (!el) return;
+    if (prefs.is === "beat") prefs.is = ""; // (a filter once, a tab now)
     el.dataset.tab = prefs.tab || "loops";
     for (const b of el.querySelectorAll("[data-shelf-tab]")) b.setAttribute("aria-selected", String(b.dataset.shelfTab === el.dataset.tab));
     for (const b of el.querySelectorAll("[data-shelf-is]")) b.setAttribute("aria-pressed", String(b.dataset.shelfIs === (prefs.is || "")));

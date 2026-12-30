@@ -152,7 +152,9 @@ def _w_sound_id(svc: StudioService, view: str) -> str:
 def _w_chord_bar(svc: StudioService, view: str) -> str:
     # the key label, the pads and data-chords: all of it is the key — and
     # data-track, the loop's chords over its grid (chords.js follows them)
-    a = svc.state.arrangement
+    a, key = svc.state.arrangement, svc.keys_key(view)
+    if key["of"] == "song":  # Song, Mix: the song's key, no loop to follow
+        return _sig("song", key["root"], key["scale_name"])
     # (the grid's shape only while it has chords: no loop without moves)
     held = (a.chords, a.bars, a.steps_per_bar) if a.chords else ()
     # data-bar-beats: the loop's bar (S.barBeats: the keys arp, the follow)
@@ -169,8 +171,11 @@ def _ctx_hands(svc: StudioService, request: Request, view: str) -> dict:
 
 def _w_kbd_key(svc: StudioService, view: str) -> str:
     # the keyboard dock's key and tuning (kbd_key.html)
-    a = svc.state.arrangement
-    return _sig(a.root, a.scale_name, getattr(a, "tuning", "12-TET"))
+    return _sig(*svc.keys_key(view).values())
+
+
+def _ctx_kbd_key(svc: StudioService, request: Request, view: str) -> dict:
+    return {"keys_key": svc.keys_key(view)}
 
 
 def _w_arp_pattern(svc: StudioService, view: str) -> str:
@@ -673,6 +678,39 @@ def _w_song_topbar(svc: StudioService, view: str) -> str:
     )
 
 
+def _w_song_insp(svc: StudioService, view: str) -> str:
+    # the bar draws names and ids, never the notes: a step's click leaves it
+    i = svc.insp_context()
+    if i is None:
+        return _sig(None)
+    named = [
+        i[k] and (i[k]["id"], i[k]["name"]) for k in ("section", "track", "pattern")
+    ]
+    return _sig(
+        named,
+        i["kind"],
+        i["solo"],
+        i["sound"],
+        [(t["id"], t["name"]) for t in i["through"]],
+        i["pattern"] and i["pattern"]["color"],
+        svc.state.song_edit_track,
+        len((i["track"] or {}).get("fx") or []),
+    )
+
+
+def _ctx_song_insp(svc: StudioService, request: Request, view: str) -> dict:
+    return {"song_insp": svc.insp_context(), "song_dock_on": svc.state.song_edit_track}
+
+
+def _w_song_strip(svc: StudioService, view: str) -> str:
+    s = svc.strip_context()
+    return _sig(s and (s["x"], s["mix"]["returns"], s["mix"]["slots"]))
+
+
+def _ctx_song_strip(svc: StudioService, request: Request, view: str) -> dict:
+    return {"song_strip": svc.strip_context()}
+
+
 def _w_song_drawer(svc: StudioService, view: str) -> str:
     song = svc.state.song
     d = svc._song_drawer()
@@ -729,7 +767,7 @@ def _w_layer_strip(svc: StudioService, view: str) -> str:
 
 
 def _ctx_chords(svc: StudioService, request: Request, view: str) -> dict:
-    return svc.chords_context()
+    return svc.chords_context(view)
 
 
 def _ctx_viz(viz_id: str, draw: Callable[[StudioService], str]):
@@ -899,7 +937,9 @@ REGIONS: dict[str, Region] = {
         _w_chord_bar,
         _ctx_chords,
     ),
-    "kbd-key": Region("fragments/kbd_key.html", frozenset(), ALL_VIEWS, _w_kbd_key),
+    "kbd-key": Region(
+        "fragments/kbd_key.html", frozenset(), ALL_VIEWS, _w_kbd_key, _ctx_kbd_key
+    ),
     # the arp pattern's editor: a popover in base.html, outside #view, on
     # every page (the grid arp's controls on Perform and the keys arp's ⚙
     # open it); morphed, so it stays open while it is edited
@@ -1023,6 +1063,22 @@ REGIONS: dict[str, Region] = {
     # these few rects and never the arranger
     "song-thumbs": Region(
         "fragments/song_thumbs.html", SONG_NEEDS, frozenset({"song"}), _w_song_thumbs
+    ),
+    # the inspector under the playlist: one bar (what is selected, its tabs,
+    # its ▶) over the drawer, the sound dock or the track's mixer strip
+    "song-insp": Region(
+        "fragments/song_insp.html",
+        frozenset(),
+        frozenset({"song"}),
+        _w_song_insp,
+        _ctx_song_insp,
+    ),
+    "song-strip": Region(
+        "fragments/song_strip.html",
+        frozenset(),
+        frozenset({"song"}),
+        _w_song_strip,
+        _ctx_song_strip,
     ),
     "song-drawer": Region(
         "fragments/song_drawer.html", SONG_NEEDS, frozenset({"song"}), _w_song_drawer

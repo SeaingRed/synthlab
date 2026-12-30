@@ -554,6 +554,13 @@ rule editor.html generates, a heading with nothing under it hides by
 `:has()`, the wavetable frames' fade is CSS math on `--wt-pos`. bench.js,
 audio.js and fxcables.js, the nearest homes, sat at or near their budgets.
 
+**The Song page's live half**: `songlive.js` (<= 410) is the song as live
+tracks, its mixer and the one track on the live voice; `songinsp.js`
+(<= 118) the inspector's tabs and the timeline's optional rows;
+`songbrowse.js` (<= 100) the browser's Sounds tab. song.js keeps the clock
+and the schedule (<= 470) and asks songlive.js for each pass while it is
+live (`song.md`, "An edit while it plays").
+
 ### The flight recorder (`flightrec.js`)
 
 A bug that shows up "at times, after a lot of keys and settings" is gone
@@ -2226,8 +2233,9 @@ The rules, one behaviour everywhere:
    page, Space pauses (or stops) whatever plays. Never from a field, a
    focused button, a step grid, a key, a pad, a chord tile or the jam's
    grid: each keeps its own Space. **Shift+Space stops everything**
-   (from anywhere but a field). The Song page's sound dock (a frame,
-   `html[data-embed]`) takes neither.
+   (from anywhere but a field) — on the Song page with a block open it
+   plays or stops that block alone. The Song page's framed sound
+   (`html[data-embed]`) hands Space to the page round it.
 
 Icons are 24-unit line glyphs (`svg.vi`, `stroke: currentColor`,
 base.html's `icons` table and its `icon()` macro). An icon-only control

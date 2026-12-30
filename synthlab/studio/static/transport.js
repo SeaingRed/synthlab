@@ -28,14 +28,15 @@
 // `#view [data-player]` ▶ plus that ▶'s aria-label and title; the waits.
 // Keys: Space = this page's ▶ (`#view [data-keys="Space"]`) — its ⏸ while
 // that player plays, its resume while paused; with no ▶ on the page, the
-// player that sounds. Shift+Space = stop everything. Neither from a
+// player that sounds. Shift+Space = stop everything; on the Song
+// page with a block open, that block alone (its ▶, pressed again its ■). Neither from a
 // field; Space never from a focused button, a step grid, a key or a pad
 // (each keeps its own Space). In the keys' letters layout (letters.js) a
 // held Space is a chord's modifier: a tap with no letter in it calls
 // `space` on its keyup.
 // 202: the read-out's values written where they are read, when they move;
 // 202 -> 245: keyboard-dock play/stop/bpm sync).
-// Budget: <= 245 code lines.
+// Budget: <= 249 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -284,8 +285,12 @@
     if (!S.letters?.takesSpace(e)) space(e); // the letters layout: Space is a modifier, a tap plays on its keyup (letters.js)
   }, true);
   function space(e) {
-    if (document.documentElement.hasAttribute("data-embed")) return; // the Song page's sound dock: a frame, not a page
-    if (e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); stopAll(); return; }
+    if (document.documentElement.hasAttribute("data-embed")) return void window.parent.synthlab?.transport?.space(e); // the Song page's sound pane: the song's own Space
+    if (e.shiftKey) { // the open block alone on the Song page (its ▶ in the inspector), stop everything elsewhere
+      const solo = document.querySelector("#song-insp:not([hidden]) [data-cell-solo]");
+      e.preventDefault(); e.stopImmediatePropagation();
+      return solo ? solo.click() : stopAll();
+    }
     if (S.keysBlocked?.(e.target) || e.target.closest?.(OWN_SPACE) || document.querySelector("dialog[open]")) return;
     const b = mainPlay(), x = b ? on.get(b.dataset.player) : main();
     if (!b && !x) return;

@@ -17,6 +17,17 @@
    songdrag.js (drags onto a lane) and songline.js (zoom, the ruler's start
    marker, the edges). #}
 {% set nsec = song.sections | length %}
+{% macro add_track() %}
+    {%- set kinds = song.tracks | map(attribute="kind") | list %}
+    <form class="arr-add-track" hx-post="/song/track/add" hx-swap="none">
+      <label>add track <select class="field field-s" name="kind">
+        {% if "drums" not in kinds %}<option value="drums">drums</option>{% endif %}
+        <option value="synth">synth</option>
+        <option value="audio">audio</option>
+      </select></label>
+      <button type="submit" class="btn btn-s menu-btn" data-cmd="Add a track">+ Track</button>
+    </form>
+{% endmacro %}
 {#- a block to launch: the jam's launcher is here (below), and `has-jam`
     says so to style.css — a class, never `:has(> .jam)`: a :has() whose
     rule ends in `> :not(.jam)` made every DOM change under any element a
@@ -37,12 +48,29 @@
   {% set stems = long_names | length %}
   {% set stays = (" " ~ stems ~ " whole stem" ~ ("" if stems == 1 else "s") ~ " (" ~ long_names[:3] | join(", ") ~ ") stay" ~ ("s" if stems == 1 else "") ~ " at " ~ ("its" if stems == 1 else "their") ~ " bar: the arrangement moves under.") if stems else "" %}
   <div id="arr-tools" class="arr-tools" role="toolbar" aria-label="Playlist tools">
-    {% with cs = chord_strip %}{% include "fragments/chord_strip.html" %}{% endwith %}
+    {#- what the timeline shows (songinsp.js; kept per browser): the browser
+        beside it, and the rows and the strip that are not always wanted -#}
+    <button type="button" class="btn btn-s btn-toggle" data-song-show="side" aria-pressed="true" data-cmd="Browser: show / hide" data-cmd-group="Song"
+            title="The browser: sounds, beats, loops, patterns (B on the timeline)">◧<span class="tool-word"> Browser</span></button>
+    <span class="arr-tool-group arr-shows" role="group" aria-label="Show on the timeline">
+      {% for key, glyph, word, tip in [
+        ("energy", "▂▅", "Energy", "The energy lane: how full each section is meant to be"),
+        ("chords", "♪", "Chords", "The chord track: what the generators follow"),
+        ("auto", "∿", "Automation", "Every track's automation, under it, on the timeline (A)"),
+        ("routing", "⎇", "Routing", "The master strip: what feeds it, and what the kick ducks")] %}
+      <button type="button" class="btn btn-s btn-toggle" data-song-show="{{ key }}" aria-pressed="false" data-cmd="Timeline: {{ word | lower }} on / off" data-cmd-group="Song"
+              title="{{ tip }}">{{ glyph }}<span class="tool-word"> {{ word }}</span></button>
+      {% endfor %}
+    </span>
+    {#- the progression's own tools, behind one button: the chords
+        themselves are the tiles over the lanes -#}
+    <button type="button" class="btn btn-s" popovertarget="chord-pop" title="The progression: pick one in this key, one chord more or fewer, how long it is, roll another">Progression ▾</button>
+    <div id="chord-pop" class="pop chord-pop pt-more" popover>{% with cs = chord_strip %}{% include "fragments/chord_strip.html" %}{% endwith %}</div>
     <span class="arr-tool-group" role="group" aria-label="Range">
-      <button type="button" id="arr-select" class="btn btn-s" aria-pressed="false" data-cmd="Select cells: range mode on / off" data-cmd-group="Song"
-              title="Range mode (the touch and pen path): a tap selects a cell, a drag a box of cells · with a mouse, Shift+click or drag from an empty cell · Shift+arrows on the grid">▭<span class="tool-word"> Select</span></button>
+      <button type="button" id="arr-select" class="btn btn-s" aria-pressed="false" data-cmd="Select blocks: range mode on / off" data-cmd-group="Song"
+              title="Range mode (the touch and pen path): a tap selects a block, a drag a box of them · with a mouse, Shift+click or drag from an empty place · Shift+arrows on the timeline">▭<span class="tool-word"> Select</span></button>
       <output id="range-says" class="range-says" aria-live="polite"></output>
-      <button type="button" class="btn btn-s btn-icon" popovertarget="range-menu" aria-label="what to do with the selected cells"
+      <button type="button" class="btn btn-s btn-icon" popovertarget="range-menu" aria-label="what to do with the selected blocks"
               title="The selection's menu: duplicate, make unique, variation, ⚄ again, write a part, loop, clear">⋯</button>
     </span>
     <span class="arr-tool-group" role="group" aria-label="At the marker">
@@ -56,6 +84,8 @@
               title="Four empty bars at the ruler's marker (I on the playlist): everything after it plays four bars later">＋4 bars</button>
       <button type="button" id="arr-trans" class="btn btn-s" data-cmd="Add a transition before the selected section" data-cmd-group="Song" data-keys="T"
               title="A riser, an impact, a sweep… on the boundary before the selected section (T on the playlist): the + on a section's head">＋ transition</button>
+      <button data-cmd="Add the working loop to the song" type="button" class="btn btn-s" hx-post="/song/from-loop" hx-swap="none"
+              title="The loop you have on the Loops page becomes a new section at the end">＋ my loop</button>
     </span>
     <span class="arr-tool-group" role="group" aria-label="Sections">
       <button type="button" class="btn btn-s btn-icon" data-song-jump="-1" data-cmd="Previous section" data-cmd-group="Song" data-keys="Ctrl+←"
@@ -311,7 +341,8 @@
                    tabindex="{{ 0 if loop.first else -1 }}"
                    hx-post="/song/energy" hx-vals='{"section_id": "{{ sec.id }}"}' hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
                    style="--fill: {{ ((e or 0) * 100) | round(1) }}%"
-                   aria-label="energy of {{ sec.name }}" title="Energy of {{ sec.name }}{% if e is none %}: not drawn yet{% endif %} · drag, arrows, or click the number to type">
+                   aria-label="energy of {{ sec.name }}" title="Energy of {{ sec.name }}{% if e is none %}: not drawn yet{% endif %} · drag it, or use the arrows, or click the number to type">
+            <i class="energy-grip" aria-hidden="true"></i>
             <output class="energy-val" data-pct>{{ ((e or 0) * 100) | round | int }}</output>
           </td>
           {% endfor %}
@@ -354,41 +385,24 @@
         {% for t in song.tracks %}
         <tr class="arr-track{% if t.mute %} muted{% endif %}" id="trk-{{ t.id }}"
             data-track-id="{{ t.id }}" data-kind="{{ t.kind }}" data-index="{{ loop.index0 }}">
-          <th scope="row" class="track-head" data-ctx-pop="trkmenu-{{ t.id }}">
+          {#- two rows: what it is — its bar of colour, its whole name, M S ● —
+              and how it sounds: its fader over its meter, its pan, its
+              sound. The name opens the inspector on this track; `data-strip`
+              and `data-live*` are what songlive.js moves at once -#}
+          <th scope="row" class="track-head" data-strip="{{ t.id }}" data-ctx-pop="trkmenu-{{ t.id }}">
             <div class="track-top">
               <span class="track-kind track-kind-{{ t.kind }}" aria-hidden="true"></span>
-              {#- The lane's sound is edited HERE first: its name and ✎ open
-                  the page that edits it in the bar across the bottom (Synths
-                  for a synth lane, the Drum Lab for the drums' kit); the
-                  whole page is the other choice, in the ⋯ menu and on the
-                  bar itself ("↗"). -#}
-              {% if t.kind == "synth" %}
-              <button type="button" class="track-name" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
-                      title="{{ t.name }}: edit this track's sound here, in the bar across the bottom">{{ t.name }}</button>
-              {#- the lane's sound, swapped in place (POST /song/track/{id}/sound:
-                  one undo step, the playing song follows at its next pass) -#}
-              <select class="field field-s track-sound-pick" name="sound" aria-label="sound of {{ t.name }}"
-                      hx-post="/song/track/{{ t.id }}/sound" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
-                      title="This lane's sound: {{ t.patch.name or 'unnamed' }} — pick another; its notes, level and mix stay · ✎ shapes it">
-                <option value="" selected disabled>{{ t.patch.name or "sound" }}</option>
-                {#- the list itself is #lane-sounds (fragments/sound_menu.html,
-                    base.html's: once a page): soundmenu.js fills a menu as it
-                    is reached for. Here it was ~150 options a lane in a
-                    region every edit redraws -#}
-              </select>
-              {#- shape it: Synths itself, docked across the bottom of the page -#}
-              <button type="button" class="btn btn-icon btn-s btn-ghost track-sound" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
-                      data-menu="Edit sound here" data-cmd="Edit the sound of {{ t.name }}" data-cmd-group="Tracks" aria-label="edit the sound of {{ t.name }}"
-                      title="Shape this track's sound here: Synths opens across the bottom of the page — its synth, FX and curves; the playing song follows">✎</button>
-              {% elif t.kind == "drums" %}
-              <button type="button" class="track-name" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
-                      title="Edit the song's kit here, in the bar across the bottom">{{ t.name }}</button>
-              <button type="button" class="btn btn-icon btn-s btn-ghost track-sound" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
-                      data-menu="Edit kit here" data-cmd="Edit the kit of {{ t.name }}" data-cmd-group="Tracks" aria-label="edit the kit of {{ t.name }}"
-                      title="Shape the song's kit here: the Drum Lab opens across the bottom of the page — every voice and the drum-bus FX; the playing song follows">✎</button>
-              {% else %}
-              <span class="track-name">{{ t.name }}</span>
-              {% endif %}
+              <button type="button" class="track-name" data-insp-open="{{ t.id }}"
+                      title="{{ t.name }}: open it below — its pattern in the selected section, its sound, its effects, its mix">{{ t.name }}</button>
+              <button type="button" class="btn btn-s btn-icon rowbtn mute" data-mix="mute" data-live-toggle="mute" aria-pressed="{{ 'true' if t.mute else 'false' }}"
+                      hx-post="/song/track/{{ t.id }}/mix" hx-vals='{"mute": "{{ 'off' if t.mute else 'on' }}"}' hx-swap="none"
+                      aria-label="mute {{ t.name }}" title="Mute">M</button>
+              <button type="button" class="btn btn-s btn-icon rowbtn solo" data-mix="solo" data-live-toggle="solo" aria-pressed="{{ 'true' if t.solo else 'false' }}"
+                      hx-post="/song/track/{{ t.id }}/mix" hx-vals='{"solo": "{{ 'off' if t.solo else 'on' }}"}' hx-swap="none"
+                      aria-label="solo {{ t.name }}" title="Solo">S</button>
+              <button type="button" class="btn btn-s btn-icon rowbtn arm" data-arm="{{ t.id }}" aria-pressed="false"
+                      title="Arm for recording ({{ {'synth': 'notes', 'drums': 'finger drums: keys A–K / Z–M, MIDI pads or the on-screen pads', 'audio': 'microphone'}[t.kind] }})"
+                      aria-label="arm {{ t.name }} for recording">●</button>
               <button type="button" class="btn btn-icon btn-s btn-ghost sec-menu-btn" popovertarget="trkmenu-{{ t.id }}"
                       aria-label="{{ t.name }} track options" title="Track options">⋯</button>
               <div id="trkmenu-{{ t.id }}" class="pop menu-pop" popover role="group" aria-label="{{ t.name }} track options">
@@ -400,7 +414,7 @@
                   {#- the other choice: the same edit on its own page -#}
                   <div class="menu-row">
                     <button type="button" class="btn btn-s menu-btn" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
-                            title="The {{ 'Drum Lab' if t.kind == 'drums' else 'Synths' }} page in the bar across the bottom of this page">Edit {{ "kit" if t.kind == "drums" else "sound" }} here</button>
+                            title="In the inspector, under the timeline">Edit {{ "kit" if t.kind == "drums" else "sound" }} here</button>
                     <button type="button" class="btn btn-s menu-btn" hx-post="/song/track/{{ t.id }}/edit-sound" hx-swap="none"
                             title="Leave the Song page for the {{ 'Drum Lab' if t.kind == 'drums' else 'Synths' }} page, editing this track">Open on the {{ "Drum Lab" if t.kind == "drums" else "Synths" }} page ↗</button>
                   </div>
@@ -459,43 +473,39 @@
                   </div>
               </div>
             </div>
+            {% set tfx = t.get("fx") or [] %}
+            {% set pan = t.get("pan") or 0 %}
             <div class="track-mix" role="group" aria-label="{{ t.name }} mix">
-              <button type="button" class="btn btn-s btn-icon rowbtn mute" data-mix="mute" aria-pressed="{{ 'true' if t.mute else 'false' }}"
-                      hx-post="/song/track/{{ t.id }}/mix" hx-vals='{"mute": "{{ 'off' if t.mute else 'on' }}"}' hx-swap="none"
-                      aria-label="mute {{ t.name }}" title="Mute">M</button>
-              <button type="button" class="btn btn-s btn-icon rowbtn solo" data-mix="solo" aria-pressed="{{ 'true' if t.solo else 'false' }}"
-                      hx-post="/song/track/{{ t.id }}/mix" hx-vals='{"solo": "{{ 'off' if t.solo else 'on' }}"}' hx-swap="none"
-                      aria-label="solo {{ t.name }}" title="Solo">S</button>
-              <button type="button" class="btn btn-s btn-icon rowbtn arm" data-arm="{{ t.id }}" aria-pressed="false"
-                      title="Arm for recording ({{ {'synth': 'notes', 'drums': 'finger drums: keys A–K / Z–M, MIDI pads or the on-screen pads', 'audio': 'microphone'}[t.kind] }})"
-                      aria-label="arm {{ t.name }} for recording">●</button>
-              <input type="range" class="track-gain knob knob-s" name="gain" min="0" max="1.5" step="0.05" value="{{ t.gain }}"
+              {#- the fader stands on the track's meter: one line for both -#}
+              <span class="track-level"><span class="meter" data-meter="{{ t.id }}" aria-hidden="true"><i></i><b></b></span>
+              <input type="range" class="track-gain" data-live="gain" name="gain" min="0" max="1.5" step="0.01" value="{{ t.gain }}"
                      data-default="1" hx-post="/song/track/{{ t.id }}/mix" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
                      style="--fill: {{ (t.gain / 1.5 * 100) | round(1) }}%"
-                     aria-label="{{ t.name }} level" title="Level {{ (t.gain * 100) | round | int }}%">
-              <output class="track-val" data-pct aria-hidden="true">{{ (t.gain * 100) | round | int }}</output>
-              {#- the signal path, as a patch lead: the lane, its effects, the
-                  master strip (`.song-master`, beside the lanes) -#}
-              {#- "fx N" opens where those effects are edited: a synth's or
-                  the kit's in the sound dock (they are the sound's chain), an
-                  audio track's in the drawer (its own rack) -#}
-              {% set tfx = t.get("fx") or [] %}
-              <span class="track-path"
-                    title="{{ t.name }} → {% for u in tfx %}{{ u.kind | replace('_', ' ') }} → {% endfor %}master">
-                {% if tfx %}
-                {% if t.kind == "audio" %}
-                {% set ns2 = namespace(at=none) %}
-                {% for sec in song.sections if ns2.at is none and sec.audio | selectattr("track_id", "equalto", t.id) | list %}{% set ns2.at = sec.id %}{% endfor %}
-                <button type="button" class="btn btn-s btn-ghost track-fx-n" hx-post="/song/drawer" hx-swap="none"
-                        hx-vals='{{ {"section_id": ns2.at or (song.sections[0].id if song.sections else ""), "track_id": t.id} | tojson }}'
-                        aria-label="{{ t.name }}: {{ tfx | length }} effect{{ '' if tfx | length == 1 else 's' }} — open its rack">fx {{ tfx | length }}</button>
-                {% else %}
-                <button type="button" class="btn btn-s btn-ghost track-fx-n" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
-                        aria-label="{{ t.name }}: {{ tfx | length }} effect{{ '' if tfx | length == 1 else 's' }} — edit them in the sound dock">fx {{ tfx | length }}</button>
-                {% endif %}
-                {% endif %}
-                <svg class="cable live{% if t.mute %} off{% endif %}" aria-hidden="true" viewBox="0 0 24 14" width="24" height="14"><path d="M2 4C7 15 17 15 22 4"/><circle cx="2" cy="4" r="2"/><circle cx="22" cy="4" r="2"/></svg>
-              </span>
+                     aria-label="{{ t.name }} level" title="Level {{ (t.gain * 100) | round | int }}% · double-click: 100%"></span>
+              <input type="range" class="track-pan knob knob-s" data-bipolar data-live="pan" name="pan" min="-1" max="1" step="0.05" value="{{ pan }}"
+                     data-default="0" hx-post="/song/mix/strip/{{ t.id }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
+                     style="--fill: {{ ((pan + 1) * 50) | round(1) }}%"
+                     aria-label="{{ t.name }} pan" title="Pan {{ 'centre' if not pan else ((pan | abs * 100) | round | int ~ '% ' ~ ('left' if pan < 0 else 'right')) }} · double-click: centre">
+              {% if t.kind == "synth" %}
+              {#- its sound: the one searchable list (soundmenu.js), heard as
+                  it goes; the FX count is in its corner -#}
+              <button type="button" class="sound-pill" aria-haspopup="dialog" data-track-sound="{{ t.id }}" data-track-name="{{ t.name }}" data-sound-name="{{ t.patch.name }}"
+                      aria-label="sound of {{ t.name }}: {{ t.patch.name or 'unnamed' }} — pick another"
+                      title="{{ t.name }} plays {{ t.patch.name or 'an unnamed sound' }} · click to search every sound · ↑ ↓ or the wheel steps through them, heard as you go"><span class="ds-name">{{ t.patch.name or "unnamed" }}</span></button>
+              {% elif t.kind == "drums" %}
+              <button type="button" class="sound-pill" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
+                      title="Its kit: every voice, in the inspector"><span class="ds-name">kit</span></button>
+              {% else %}
+              <span class="sound-pill is-still"><span class="ds-name">audio</span></span>
+              {% endif %}
+              {#- "fx N": to its effects, in the inspector's FX tab -#}
+              {% if tfx %}
+              <button type="button" class="track-fx-n" data-insp-open="{{ t.id }}" data-insp-to="fx"
+                      title="{{ t.name }} → {% for u in tfx %}{{ u.kind | replace('_', ' ') }} → {% endfor %}master"
+                      aria-label="{{ t.name }}: {{ tfx | length }} effect{{ '' if tfx | length == 1 else 's' }}">fx{{ tfx | length }}</button>
+              {% endif %}
+              <button type="button" class="track-auto{% if song_auto.get(t.id) %} has{% endif %}" data-auto-of="{{ t.id }}" aria-pressed="false"
+                      aria-label="{{ t.name }}: automation on the timeline" title="Its automation, under it on the timeline{% if song_auto.get(t.id) %} ({{ song_auto[t.id] | length }}){% endif %}">∿</button>
             </div>
           </th>
           {% for sec in song.sections %}
@@ -653,6 +663,59 @@
           {% endfor %}
           <td class="arr-add-col" aria-hidden="true"></td>
         </tr>
+        {#- its automation on the time axis: a row a parameter it moves
+            anywhere, the same graph as the inspector's (lanepoints.js) over
+            each section's first pass, its repeats echoed; ＋ where a section
+            has none yet. The last row adds another parameter (its menu is
+            asked for as it is reached for: GET /song/track/{id}/lanes).
+            Shown by A or the track's ∿ (style.css, `.arr-auto`) -#}
+        {% for row in song_auto.get(t.id, []) %}
+        <tr class="arr-auto" data-auto-track="{{ t.id }}" data-target="{{ row.target }}">
+          <th scope="row" class="arr-rowhead auto-head"><span title="{{ t.name }}: {{ row.label }}">{{ row.label }}</span></th>
+          {% for sec in song.sections %}
+          {% set ln = row.cells.get(sec.id) %}
+          {% set filled = sec.cells.get(t.id) or sec.audio | selectattr("track_id", "equalto", t.id) | list %}
+          <td class="auto-cell" style="--bars: {{ sec.bars }}; --reps: {{ sec.repeats }}{% if song_time %}; --bs: {{ song_time[sec.id].bs }}{% endif %}">
+            {% if ln and not ln.missing %}
+            <div class="lane-edit" role="group" aria-label="{{ row.label }} of {{ t.name }} in {{ sec.name }}" hx-sync="this:queue last"
+                 data-section="{{ sec.id }}" data-track="{{ t.id }}" data-target="{{ ln.target }}" data-bars="{{ sec.bars }}" data-beats="{{ ln.beats }}"
+                 data-lo="{{ ln.scale.lo }}" data-hi="{{ ln.scale.hi }}" data-digits="{{ ln.scale.digits }}" data-unit="{{ ln.scale.unit }}">
+              <div class="lane-graph" style="--bars: {{ sec.bars }}" title="{{ row.label }} · click adds a point, drag moves it (Alt: off the beat), double-click removes it">
+                <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ ln.shape }}" fill="none"></polyline></svg>
+                {% for at, v, text in ln.points %}
+                <button type="button" class="lane-pt" tabindex="{{ 0 if loop.first else -1 }}" style="--x: {{ (at * 100) | round(3) }}%; --y: {{ ((1 - v) * 100) | round(3) }}%" data-t="{{ at }}" data-v="{{ v }}"
+                        aria-label="{{ row.label }} point {{ loop.index }}: bar {{ (at * sec.bars + 1) | round(2) }}, {{ text }}"></button>
+                {% endfor %}
+              </div>
+            </div>
+            {% for k in range(1, sec.repeats) %}<svg class="auto-echo" style="--pass: {{ k }}" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ ln.shape }}" fill="none"></polyline></svg>{% endfor %}
+            {% elif ln %}<span class="auto-gone" title="The effect this lane moved is gone: it plays nothing">effect gone</span>
+            {% elif filled and not row.missing %}
+            <button type="button" class="auto-plus" hx-post="/song/cell/auto" hx-swap="none"
+                    hx-vals='{{ {"op": "add", "section_id": sec.id, "track_id": t.id, "target": row.target} | tojson }}'
+                    aria-label="automate {{ row.label }} in {{ sec.name }}" title="Automate {{ row.label }} in {{ sec.name }} too">＋</button>
+            {% endif %}
+            {% if ln %}<button type="button" class="auto-x" tabindex="-1" hx-post="/song/cell/auto" hx-swap="none"
+                    hx-vals='{{ {"op": "remove", "section_id": sec.id, "track_id": t.id, "target": row.target} | tojson }}'
+                    aria-label="remove {{ row.label }} in {{ sec.name }}" title="Remove this lane from {{ sec.name }} (Ctrl+Z brings it back)">✕</button>{% endif %}
+          </td>
+          {% endfor %}
+          <td class="arr-add-col" aria-hidden="true"></td>
+        </tr>
+        {% endfor %}
+        {% if nsec %}
+        <tr class="arr-auto arr-auto-new" data-auto-track="{{ t.id }}">
+          <th scope="row" class="arr-rowhead auto-head">
+            <select class="field field-s auto-add" name="lane" data-auto-add="{{ t.id }}" aria-label="automate another parameter of {{ t.name }}"
+                    hx-get="/song/track/{{ t.id }}/lanes" hx-trigger="pointerover once, focusin once" hx-swap="innerHTML"
+                    title="Automate a parameter of {{ t.name }} in the selected section">
+              <option value="" selected>＋ automate…</option>
+            </select>
+          </th>
+          <td class="auto-cell auto-says" colspan="{{ nsec }}">{% if not song_auto.get(t.id) %}<span>{{ t.name }} moves nothing yet: pick a parameter and draw it here</span>{% endif %}</td>
+          <td class="arr-add-col" aria-hidden="true"></td>
+        </tr>
+        {% endif %}
         {% endfor %}
       </tbody>
       {% if nsec %}
@@ -662,7 +725,7 @@
           one, they go on it: `data-has-audio`, songdrag.js) -#}
       <tfoot>
         <tr class="arr-new-audio"{% if has_audio %} data-has-audio{% endif %}>
-          <th scope="row" class="track-head"><span class="track-name">+ lane</span></th>
+          <th scope="row" class="track-head">{{ add_track() }}</th>
           {% for sec in song.sections %}
           <td class="arr-cell arr-takes" data-section-id="{{ sec.id }}" data-track-id=""
               style="--bars: {{ sec.bars }}; --reps: {{ sec.repeats }}{% if song_time %}; --bs: {{ song_time[sec.id].bs }}{% endif %}"
@@ -732,7 +795,7 @@
     <button type="button" class="menu-item if-filled" hx-post="/song/cell/variation" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Variation</button>
     <button type="button" class="menu-item if-filled" hx-post="/song/cell/span" hx-include="#cell-menu input" hx-vals='{"at": "0"}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Fill the section</button>
     <hr class="menu-sep if-filled">
-    <button type="button" class="menu-item danger if-filled" hx-post="/song/cell" hx-include="#cell-menu [name$=_id]" hx-vals='{"pattern_id": ""}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Clear the cell <kbd>Del</kbd></button>
+    <button type="button" class="menu-item danger if-filled" hx-post="/song/cell" hx-include="#cell-menu [name$=_id]" hx-vals='{"pattern_id": ""}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Clear it <kbd>Del</kbd></button>
   </div>
   {#- the playlist tools' three shared menus (menu.js opens the one a
       pressed thing names in `data-ctx-pop` and fills its hidden fields
@@ -868,7 +931,7 @@
     <button type="button" class="btn btn-s" hx-post="/song/section/add" hx-swap="none">+ Section</button></p></div>
   {% elif not song.tracks %}
   <div class="empty-state arr-empty"><h3>No tracks yet</h3>
-    <p>Add a drums or a synth track below: each one is a row of cells to put patterns in — or let a generator add one and write on it:</p>
+    <p>Add a drums or a synth track below: each one is a row to put blocks on — or let a generator add one and write on it:</p>
     <span><button type="button" class="btn btn-s" hx-post="/song/gen" hx-vals='{"add": "beat"}' hx-swap="none"
                   data-cmd="Add a drums track with a beat" data-cmd-group="Song"
                   title="A drums track and a beat in the song's style: it plays">⚄ a beat</button>
@@ -876,23 +939,17 @@
             data-cmd="Add a synth track with a riff" data-cmd-group="Song"
             title="A synth track and a line that follows the chord track: it plays">⚄ a riff on the chords</button></span></div>
   {% elif not song.patterns %}
-  <div class="empty-state arr-empty"><p>Click an empty cell (+) to make its first pattern, or let a generator write one:</p>
+  <div class="empty-state arr-empty"><p>Click an empty place (+) to make its first pattern, or let a generator write one:</p>
     <span><button type="button" class="btn btn-s" hx-post="/song/gen" hx-vals='{"add": "beat"}' hx-swap="none"
                   title="A beat in the song's style: it plays">⚄ a beat</button>
     <button type="button" class="btn btn-s" hx-post="/song/gen" hx-vals='{"add": "riff"}' hx-swap="none"
             title="A line that follows the chord track: it plays">⚄ a riff on the chords</button></span></div>
   {% endif %}
+  {% if not nsec %}
   <footer class="arr-foot">
-    {% set kinds = song.tracks | map(attribute="kind") | list %}
-    <form class="arr-add-track" hx-post="/song/track/add" hx-swap="none">
-      <label>add track <select class="field field-s" name="kind">
-        {% if "drums" not in kinds %}<option value="drums">drums</option>{% endif %}
-        <option value="synth">synth</option>
-        <option value="audio">audio</option>
-      </select></label>
-      <button type="submit" class="btn btn-s menu-btn" data-cmd="Add a track">+ Track</button>
-    </form>
+    {{ add_track() }}
     <button data-cmd="Add the working loop to the song" type="button" class="btn btn-s menu-btn" hx-post="/song/from-loop" hx-swap="none"
             title="The loop you have on the Loops page becomes a new section at the end">Add loop to song</button>
   </footer>
+  {% endif %}
 </section>

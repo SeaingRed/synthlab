@@ -1,9 +1,7 @@
 // synthlab/studio/static/soundmenu.js
 // The one sound menu (fragments/sound_menu.html: base.html's #lane-sounds,
 // every sound there is, once a page) and what reads it:
-// - a Song lane's <select> (.track-sound-pick) takes its copy as it is
-//   reached for — the pointer coming down on it, focus, a key — which is
-//   before the browser opens it (moved here from songdock.js);
+// - the Song page's browser lists it (songbrowse.js);
 // - #sound-pick (fragments/sound_pick.html), the searchable menu a Perform
 //   lane head's ▾ opens (Alt+S: the edited lane's): every word typed is
 //   matched against the name and its group, ★ keeps your favourites, ↑ ↓
@@ -21,8 +19,8 @@
 // whole sound focused — and there "whole" means as previewed: `match=1`
 // (no master FX, the lane at full level) and the keys' own touch reset
 // (piano.js `keysMatch`); with nothing else to replace it is that at once.
-// - the Song drawer's sound (`[data-track-sound]`, fragments/song_drawer.html:
-//   the track the pattern plays on) opens the same menu for that TRACK —
+// - a Song track's sound (`[data-track-sound]`: the pill on its head and in the
+//   inspector's bar) opens the same menu for that TRACK —
 //   POST /song/track/<id>/sound, nothing asked (a track holds one sound).
 //   It browses: ↑ ↓ in the menu, or ↑ ↓ / the wheel on the closed button,
 //   swap the sound as they go (debounced), so a playing ▶ Play or song is
@@ -34,12 +32,6 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const S = () => window.synthlab || {};
-
-  const fill = (e) => {
-    const pick = e.target.closest?.(".track-sound-pick"), list = $("lane-sounds");
-    if (pick && list && !pick.querySelector("optgroup")) pick.append(list.content.cloneNode(true));
-  };
-  for (const type of ["pointerdown", "focusin", "keydown"]) document.addEventListener(type, fill, true);
 
   let at = null; // what the popover is for: { lane, name, opener }, { card, opener } or { track, name, opener }
   let items = [], active = -1, star = false;
@@ -263,8 +255,8 @@
     // Alt+S: the sound of what is edited — the Song drawer's track (the drawer
     // holding the keyboard, or no Perform lane head on the page), else Perform's edited lane
     if (e.code !== "KeyS" || !e.altKey || e.ctrlKey || e.metaKey || e.repeat || S().isTypingTarget?.(e.target)) return;
-    const drawer = document.querySelector("#song-drawer:not([hidden]) [data-track-sound]");
-    const mine = (e.target.closest?.("#song-drawer") && drawer) || document.querySelector(".lane-head.on .lh-sound") || drawer;
+    const drawer = document.querySelector("#song-insp:not([hidden]) [data-track-sound]");
+    const mine = (e.target.closest?.("#song-drawer, #song-insp") && drawer) || document.querySelector(".lane-head.on .lh-sound") || drawer;
     if (!mine) return;
     e.preventDefault();
     mine.click();

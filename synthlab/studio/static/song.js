@@ -49,7 +49,9 @@
 // 380 -> 410: ▶ starts on its own section while the rest renders, the page
 // prepares the song as it opens and after an edit (`prepare`), and every
 // edit is heard where the song stands, its section first (`playingNow`).
-// Budget: <= 410 code lines.
+// 410 -> 450: a pass is its live tracks once something is touched (songlive.js):
+// `relive` crosses every pass over where it stands, `unlive` back.
+// Budget: <= 475 code lines.
 
 (() => {
   "use strict";
@@ -173,6 +175,12 @@
     while (live[0] && live[0].at + live[0].dur - live[0].offset < now - 1) live.shift();
     while (playing && cursor && cursor.at < now + LOOK) {
       const e = entry(plan, cursor, loop), slot = slotOf(e), old = lastGood.get(slot);
+      if (S.songLive?.on) { // a source a track, through the page's own mixer (songlive.js)
+        live.push({ ...e, src: S.songLive.pass(e, bus) });
+        cursor = advance(plan, cursor, loop);
+        if (cursor) S.songLive.soon(entry(plan, cursor, loop));
+        continue;
+      }
       const buf = ready.get(e.url) || (old && Math.abs(old.duration - e.dur) < 0.005 ? old : null);
       if (!buf) { // not decoded in time: keep the clock, join mid-pass once it is
         want(e.url);
@@ -191,6 +199,7 @@
   function silence() { // fade the bus out and stop what it carries
     const b = bus, old = live.splice(0);
     bus = null; if (!b) return;
+    if (S.songLive?.on) S.songLive.ended();
     b.gain.setTargetAtTime(0, ctx().currentTime, 0.01);
     setTimeout(() => { old.forEach((x) => { try { x.src.stop(); } catch {} }); b.disconnect(); }, 80);
   }
@@ -232,14 +241,24 @@
     S.transport?.take("song", "Song"); // the loop, the jam, a solo, a player: one thing plays
     S.transport?.queue("song", { label: `the song from bar ${home + 1}`, at: null });
     try {
-      const nextPlan = await fetchPlan(Array.isArray(loop) ? "" : `?head=1${sel && head !== true ? `&at=${encodeURIComponent(sel)}` : ""}`);
-      if (my !== gen) return;
-      keep(plan = nextPlan);
-      const s0 = plan.sections[Math.max(0, indexOf(plan, sel))];
-      const first = start(plan, { sid: sel, loop, from: s0 ? barSamples(s0, bars) : 0 });
-      if (!first) return;
-      await load(entry(plan, first, loop).url);
-      if (my !== gen) return; // stopped (or restarted) while loading
+      const q = Array.isArray(loop) ? "" : `?head=1${sel && head !== true ? `&at=${encodeURIComponent(sel)}` : ""}`;
+      let first = null, mine = null; // mine: an edit's refresh while this loads drops `plan`
+      const from = (p) => { keep(plan = mine = p); const s0 = p.sections[Math.max(0, indexOf(p, sel))]; first = start(p, { sid: sel, loop, from: s0 ? barSamples(s0, bars) : 0 }); return first; };
+      const onLive = async () => { const p = await fetchPlan("?shape=1"); if (my === gen && from(p)) await S.songLive.prep(entry(p, first, loop)); };
+      // ◉ Live is on: no finished mix is waited for. Else the mix, if it is
+      // here at once; one still to be rendered (a song never heard, 17 s
+      // against 6) starts on its live tracks
+      let bare = !!S.songLive?.pinned;
+      if (!bare) {
+        const mix = fetchPlan(q).then(async (p) => { const s0 = !bare && my === gen && from(p); if (s0) await load(entry(p, s0, loop).url); });
+        const slow = S.songLive ? new Promise((r) => setTimeout(r, 700, true)) : new Promise(() => {});
+        bare = (await Promise.race([mix, slow])) === true;
+        if (bare) mix.catch(() => {}); // (the live tracks say what is wrong)
+      }
+      if (bare) await onLive();
+      if (my !== gen || !first) return;
+      const late = plan !== mine; // edited since: it starts, and the edit follows
+      plan = mine;
       (bus = c.createGain()).connect(S.getMaster());
       const lead = S.songCountIn?.(c.currentTime + 0.08, plan, first) || 0; // songrec.js: a count-in bar
       cursor = { ...first, at: c.currentTime + 0.08 + lead };
@@ -249,8 +268,9 @@
         label: () => (here ? `${Array.isArray(loop) ? "range · " : loop ? "loop · " : ""}${here.name}` : "…"),
         pos: () => here && { text: `bar ${here.bar} / ${here.total}`, frac: (here.bar - 1) / here.total, beat: (here.pos * 4) % 1 } });
       pumpId = setInterval(pump, TICK);
-      if (plan.head) refresh(); // the rest renders while the head plays
-    } catch (err) { if (my === gen) fail(err); } finally { render(); if (my === gen && !playing) S.transport?.release("song"); }
+      if (late) hot = true;
+      if (plan.head || late) refresh(); // the rest renders while the head plays
+    } catch (err) { if (my === gen) { stop(); fail(err); } } finally { render(); if (my === gen && !playing) S.transport?.release("song"); }
   }
   // "song-autoplay" (HX-Trigger of a starter, an auto-arrange, a generator):
   // what was made plays by itself. {head}: a new song, from bar 1 — from
@@ -280,14 +300,24 @@
   async function refresh() {
     if (!playing) { plan = null; hot = false; return; } // fetched afresh on the next play
     const my = ++planGen;
+    S.songLive?.edited();
+    if (hot) await S.songLive?.enter(); // an edit is heard live: the first one crosses the song over
+    if (my !== planGen || !playing) return;
+    if (S.songLive?.on || S.songLive?.pinned) { // live: only what plays where; the tracks edited fetch themselves
+      hot = false;
+      try {
+        const p = await fetchPlan("?shape=1");
+        if (my !== planGen || !playing) return;
+        adopt(p);
+      } catch (err) { if (my === planGen) fail(err); }
+      return;
+    }
     if (hot && !(await playingNow(my))) return;
     try {
       const p = await fetchPlan();
       if (my !== planGen || !playing) return;
-      keep(plan = p);
-      cursor = cursor && remap(p, cursor, loop);
-      if (sel && indexOf(p, sel) < 0) sel = null;
-      prefetch();
+      keep(p); adopt(p);
+      if (!S.songLive?.on) prefetch();
       if (hot) await swapNow(my);
     } catch (err) { if (my === planGen) fail(err); } // (else a later plan is on its way)
   }
@@ -341,11 +371,54 @@
       };
       const src = c.createBufferSource();
       src.buffer = buf; fade(src, 0, 1); src.start(t, into);
-      fade(cur.src, 1, 0); cur.src.stop(t + 0.06);
+      if (cur.src.live) cur.src.fade(t); else { fade(cur.src, 1, 0); cur.src.stop(t + 0.06); }
       live[live.indexOf(cur)] = { ...cur, url: e.url, src };
       lastGood.set(slotOf(e), buf);
     }
     pump();
+  }
+  // every pass sounding or queued crosses from its render to its live tracks
+  // where it stands (songlive.js `enter`), and back
+  function relive() {
+    if (!playing || !bus) return;
+    drop();
+    const c = ctx(), t = c.currentTime + 0.03;
+    let next = false;
+    for (const x of live.splice(0)) {
+      if (x.src.live || x.at + x.dur - x.offset < t) { live.push(x); continue; }
+      const src = x.src, g = c.createGain();
+      if (x.at >= t) { src.stop(); if (!next) cursor = remap(plan, x, loop); next = true; continue; } // queued: asked for again, from the plan as it is now
+      g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + 0.04); src.disconnect(); src.connect(g).connect(bus); src.stop(t + 0.06);
+      live.push({ ...x, src: S.songLive.pass(x, bus, t) });
+      cursor = advance(plan, remap(plan, x, loop), loop); next = true;
+    }
+    pump();
+  }
+  // a head start's plan is one section going round until the rest has
+  // rendered: live needs no render to go on, so it takes the song's own plan
+  async function whole() {
+    if (!plan?.head) return;
+    const my = planGen, p = await fetchPlan("?shape=1");
+    if (my === planGen && playing && plan?.head) adopt(p);
+  }
+  function adopt(p) { // a repeat past the section's own count is one of its passes
+    plan = p; cursor = cursor && remap(p, cursor, loop);
+    for (const x of live) { const s = p.sections[indexOf(p, x.sid)]; if (s) x.pass %= s.passes; }
+    if (sel && indexOf(p, sel) < 0) sel = null;
+  }
+  // back to the finished mix: live until it has rendered, then one crossing
+  async function unlive() {
+    const my = ++planGen;
+    try {
+      const p = await fetchPlan(), t = ctx().currentTime;
+      if (my !== planGen || !playing) return;
+      keep(p); adopt(p);
+      const cur = live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
+      if (cur) await load(entry(p, remap(p, cur, loop), loop).url);
+      if (my !== planGen || !playing || S.songLive.pinned) return;
+      S.songLive.off(); prefetch(); hot = true;
+      await swapNow(my);
+    } catch (err) { if (my === planGen) fail(err); }
   }
   document.addEventListener("song-changed", () => { hot = playing; refresh(); prepare(2500); });
   // render what ▶ will ask for before it is pressed: as the page opens, and
@@ -360,7 +433,7 @@
   function select(sid) { if (sid && sel !== sid) { sel = sid; render(); if (loop === true) retime(); } }
   const loopKey = () => { const on = loop ? false : S.songRange?.pick?.(true) || true; setLoop(on); if (on && !playing) play(); };
   // songrec.js (recording) reads the clock and drives the transport through this
-  S.songClock = () => ({ plan, live, loop, playing, sel, cur, play, stop, setLoop, select, jump: (sid) => { select(sid); retime(sid); } });
+  S.songClock = () => ({ plan, live, loop, playing, sel, cur, play, stop, setLoop, select, jump: (sid) => { select(sid); retime(sid); }, relive, unlive, whole });
 
   // ---- playhead ------------------------------------------------------------
   // The playing section's column geometry (its left edge and the px a bar)
@@ -453,7 +526,7 @@
   // ---- arranger grid: one tab stop, a roving cursor ------------------------
   let cur = null, refocus = false; // cur: {sid, tid} of the cursor cell
   const grid = () => document.querySelector(".arranger-grid");
-  const rows = () => [...document.querySelectorAll(".arranger-grid tbody tr")].map((tr) => [...tr.querySelectorAll(".arr-cell")]);
+  const rows = () => [...document.querySelectorAll(".arranger-grid tbody .arr-track")].map((tr) => [...tr.querySelectorAll(".arr-cell")]);
   function mark(g, cell) {
     g.querySelector(".arr-cell.cursor")?.classList.remove("cursor");
     cell.classList.add("cursor");
@@ -469,17 +542,15 @@
   function initGrid() {
     const g = grid(); if (!g || g.hasAttribute("tabindex")) return;
     g.tabIndex = 0; g.setAttribute("role", "grid");
-    g.setAttribute("aria-label", "Arranger: arrows move, Enter opens a cell, Delete clears it, D duplicates its section");
+    g.setAttribute("aria-label", "Timeline: arrows move, Enter opens a block, Delete clears it, D duplicates its section");
     g.querySelectorAll(".cell-btn").forEach((b) => { b.tabIndex = -1; });
     const cell = (cur && $(`cell-${cur.sid}-${cur.tid}`)) || rows().flat()[0];
     if (cell) mark(g, cell);
   }
   // every arranger action is an htmx post, so its OOB regions land.
   // htmx.ajax posts from <body>: every named input on the page rides along
-  // and only the names in `values` are replaced — so a post that means "no
-  // ids" must say so (NONE), or the open drawer's own hidden section_id /
-  // track_id answer for it: Esc reopened the drawer it was closing.
-  const NONE = { section_id: "", track_id: "", pattern_id: "" };
+  // and only the names in `values` are replaced — hence `#post-from`, an
+  // element with no field round it.
   function post(path, values = {}) {
     refocus = document.activeElement === grid();
     htmx.ajax("POST", path, { values, source: $("post-from"), swap: "none" });
@@ -489,7 +560,7 @@
     if (!($("song-topbar") || $("mixer-head")) || e.ctrlKey || e.metaKey || e.altKey) return; // the Mix view plays the song too
     const g = grid(), k = e.key, drawer = $("song-drawer");
     if (k === "Escape") { // not while typing, nor while a menu or dialog owns Esc
-      if (drawer && !drawer.hidden && !S.isTypingTarget?.(e.target) && !document.querySelector(":popover-open, dialog[open]")) post("/song/drawer", NONE);
+      if (($("song-insp") && !$("song-insp").hidden) && !S.isTypingTarget?.(e.target) && !document.querySelector(":popover-open, dialog[open]")) post("/song/dock/close", { drawer: "1" });
       return;
     }
     if (S.keysBlocked(e.target)) return;

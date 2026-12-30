@@ -1,7 +1,7 @@
 {# synthlab/studio/templates/views/song.html #}
 {# The Song page: the transport on top, the pattern
-   pool on the left, the arranger in the middle, the pattern editor docked
-   below. Grid areas at both breakpoints (style.css .song-view): at
+   browser on the left, the arranger in the middle, the inspector (a
+   block's pattern, sound, effects and mix, a tab each) docked below. Grid areas at both breakpoints (style.css .song-view): at
    <= 900px the pool becomes a bottom sheet and the playlist scrolls
    sideways beside a narrow track head.
 
@@ -11,11 +11,14 @@
    is autoescaped like every other user string. #}
 {#- data-own-keys: L loops the section here (song.js), so the keyboard dock's
     typing never plays it on this page (piano.js `typing`) -#}
-<main class="cockpit song-view" id="view" hx-history-elt data-view="song" data-own-keys="KeyL">
+<main class="cockpit song-view" id="view" hx-history-elt data-view="song" data-own-keys="KeyL" data-insp="pattern" data-pane="drawer" data-show="chords" data-side="on">
+  {#- (the page's name and (i) sit in the top bar's row: dense.css D18) -#}
   <header class="view-head">
     <h1>Song</h1>
     <p class="view-sub">Drag your loops onto the timeline: over a section to layer them, onto a section’s head for a new one.</p>
-    <div id="head-how" class="pop head-how" popover><p class="view-how">＋ on a loop lays it over the selected section. Pull a loop’s right edge to go round more times; its audio follows the song’s tempo. Click a block to edit its pattern below. Drag a block to move it (Ctrl copies), its edges to trim it, a section’s right edge to repeat it; click the ruler to choose where Play starts. A pattern is shared: change it once and every section using it follows — “Make unique” gives one cell its own copy.</p></div>
+    <div id="head-how" class="pop head-how" popover><p class="view-how">＋ on a loop lays it over the selected section. Pull a loop’s right edge to go round more times; its audio follows the song’s tempo. Click a block to open it below: its Pattern, its Sound, its FX and its Mix are the four tabs there. Drag a block to move it (Ctrl copies), its edges to trim it, a section’s right edge to repeat it; click the ruler to choose where Play starts. A pattern is shared: change it once and every section using it follows — “Make unique” gives one block its own copy.</p>
+      <p class="view-how"><b>Loop</b>: something you kept, in the browser on the left. <b>Pattern</b>: notes or steps, in this song. <b>Block</b>: a pattern placed in a section. <b>Clip</b>: a recording. <b>Take</b>: a clip placed on an audio track.</p>
+      <p class="view-how"><kbd>Space</kbd> the song · <kbd>Shift+Space</kbd> the open block alone · on the timeline: <kbd>B</kbd> browser, <kbd>A</kbd> automation, <kbd>K</kbd> keyboard.</p></div>
     <div class="head-tools">{% include "fragments/head_help.html" %}{% include "fragments/reset_menu.html" %}</div>
   </header>
   {% if song.migration_note %}
@@ -27,40 +30,56 @@
   </div>
   {% endif %}
   {% include "fragments/song_topbar.html" %}
-  {#- the left column: the loop shelf and the pattern pool, a tab each
-      (songshelf.js). The tabs, the search and the filters are the page's,
-      outside both regions, so no redraw resets them -#}
-  <aside class="song-side" data-tab="loops" aria-label="Loops and patterns">
-    <div class="splitter" data-var="--pool-w" data-scope=".song-view" data-min="180" data-max="640" role="separator" aria-orientation="vertical" aria-label="resize the loop shelf" title="drag to resize · double-click resets" tabindex="0"></div>
+  {#- the browser: everything a song is made of, one tab each (songshelf.js
+      and songbrowse.js): the sounds (heard on the selected track as you go
+      down the list), the loops, the beats among them, and the song's own
+      patterns. B, or the playlist's ◧, folds it. The tabs, the search and
+      the filters are the page's, outside every region, so no redraw resets
+      them -#}
+  <aside class="song-side" data-tab="loops" aria-label="Browser">
+    <div class="splitter" data-var="--pool-w" data-scope=".song-view" data-min="180" data-max="640" role="separator" aria-orientation="vertical" aria-label="resize the browser" title="drag to resize · double-click resets" tabindex="0"></div>
     <header class="side-head">
-      <div class="side-tabs" role="tablist" aria-label="What to build from">
-        <button type="button" role="tab" class="side-tab" data-shelf-tab="loops" aria-selected="true" data-cmd="Show the loop shelf" data-cmd-group="Song"
+      <div class="side-tabs" role="tablist" aria-label="Browse">
+        <button type="button" role="tab" class="side-tab" data-shelf-tab="sounds" aria-selected="false" data-cmd="Browser: sounds" data-cmd-group="Song"
+                title="Every sound: click or ↑ ↓ to hear it on the selected track, drag it onto a track">Sounds</button>
+        <button type="button" role="tab" class="side-tab" data-shelf-tab="beats" aria-selected="false" data-cmd="Browser: beats" data-cmd-group="Song"
+                title="The beats you have kept: they go on the drums">Beats</button>
+        <button type="button" role="tab" class="side-tab" data-shelf-tab="loops" aria-selected="true" data-cmd="Browser: loops" data-cmd-group="Song"
                 title="Every loop you have kept: drag one onto the timeline">Loops <small id="shelf-n">{{ song_shelf | length }}</small></button>
-        <button type="button" role="tab" class="side-tab" data-shelf-tab="patterns" aria-selected="false" data-cmd="Show the song's patterns" data-cmd-group="Song"
+        <button type="button" role="tab" class="side-tab" data-shelf-tab="patterns" aria-selected="false" data-cmd="Browser: the song's patterns" data-cmd-group="Song"
                 title="The patterns this song's blocks play">Patterns</button>
       </div>
       <div class="shelf-tools">
-        <input type="search" id="shelf-q" class="field field-s" placeholder="Find a loop…" autocomplete="off" spellcheck="false"
-               aria-label="find a loop" title="A name, a sound, a key, a tempo, #tag">
+        <input type="search" id="shelf-q" class="field field-s" placeholder="Find…" autocomplete="off" spellcheck="false"
+               aria-label="find in the browser" title="A name, a sound, a key, a tempo, #tag">
         <div class="seg shelf-is" role="group" aria-label="Show">
-          {% for key, word, tip in [("", "All", "every loop"), ("notes", "Notes", "loops of notes: they land as patterns you can edit"), ("beat", "Beats", "beats: they go on the drums"), ("audio", "Audio", "recordings with no notes: they follow the song's tempo"), ("star", "★", "your favourites")] %}
+          {% for key, word, tip in [("", "All", "every loop"), ("notes", "Notes", "loops of notes: they land as patterns you can edit"), ("audio", "Audio", "recordings with no notes: they follow the song's tempo"), ("star", "★", "your favourites")] %}
           <button type="button" data-shelf-is="{{ key }}" aria-pressed="{{ 'false' if key else 'true' }}" title="{{ tip }}">{{ word }}</button>
           {% endfor %}
+          <button type="button" class="shelf-clips" popovertarget="clip-drawer" title="Every recording and bounce, in the clip library">Clips…</button>
         </div>
+        <p class="browse-to" id="browse-to" hidden></p>
       </div>
     </header>
+    {#- filled by songbrowse.js from the page's one sound list (#lane-sounds) -#}
+    <div id="song-sounds" class="song-sounds" role="listbox" tabindex="0" aria-label="Sounds"></div>
     {% include "fragments/song_shelf.html" %}
     {% include "fragments/song_pool.html" %}
   </aside>
   {% include "fragments/song_arranger.html" %}
+  {#- the inspector: its bar, then the one pane its tab shows -#}
+  {% include "fragments/song_insp.html" %}
   {% include "fragments/song_drawer.html" %}
   {% include "fragments/song_dock.html" %}
-  {# the editor pane's handles (layout.js): its width while it stands beside
+  {% include "fragments/song_strip.html" %}
+  {#- (what a drag of the seam above the bar measures) -#}
+  <i class="insp-room" aria-hidden="true"></i>
+  {# the inspector's handles (layout.js): its width while it stands beside
      the playlist (from 2200 px), its height while it sits under it (and a
      cell is open). Dense tier only; outside every region, so no swap
      takes a handle mid-drag. #}
-  <div class="splitter drawer-splitter drawer-splitter-x" data-var="--drawer-w" data-scope=".song-view" data-pane="#song-drawer:not([hidden])" data-edge="left" data-min="420" data-max="1800" role="separator" aria-orientation="vertical" aria-label="resize the pattern editor" title="drag to resize · double-click resets" tabindex="0"></div>
-  <div class="splitter drawer-splitter drawer-splitter-y" data-var="--drawer-h" data-scope=".song-view" data-pane="#song-drawer" data-axis="y" data-edge="top" data-min="140" data-max="1400" role="separator" aria-orientation="horizontal" aria-label="resize the pattern editor" title="drag to resize · double-click resets" tabindex="0"></div>
+  <div class="splitter drawer-splitter drawer-splitter-x" data-var="--drawer-w" data-scope=".song-view" data-pane=".insp-room" data-edge="left" data-min="420" data-max="1800" role="separator" aria-orientation="vertical" aria-label="resize the inspector" title="drag to resize · double-click resets" tabindex="0"></div>
+  <div class="splitter drawer-splitter drawer-splitter-y" data-var="--drawer-h" data-scope=".song-view" data-pane=".insp-room" data-axis="y" data-edge="top" data-min="140" data-max="1400" role="separator" aria-orientation="horizontal" aria-label="resize the inspector" title="drag to resize · double-click resets" tabindex="0"></div>
   {% include "fragments/song_thumbs.html" %}
   {# Recording (static/songrec.js): arming a cell whose pattern other sections share asks
      first. Outside the OOB regions, so a swap never closes it. #}

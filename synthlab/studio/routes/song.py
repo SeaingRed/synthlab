@@ -53,6 +53,7 @@ import random
 import re
 import secrets
 from collections.abc import Callable, Iterable
+from html import escape
 from typing import Annotated
 
 from fastapi import Query, Request, Response
@@ -85,6 +86,7 @@ from ..routing import (
     studio_router,
 )
 from ..service import StudioService
+from ..service.songpage import lane_choices
 from ..state import ALL_DRUM_ROWS, Arrangement, key_ladder, kit_rows
 from ..state.model import NOTE_LANE
 from ..state.song import Said
@@ -100,7 +102,11 @@ log = logging.getLogger("synthlab.studio")
 @router.get("/song/plan.json")
 @render_outside_lock
 def song_plan(
-    svc: Svc, head: bool = False, at: str | None = None, quiet: bool = False
+    svc: Svc,
+    head: bool = False,
+    at: str | None = None,
+    quiet: bool = False,
+    shape: bool = False,
 ) -> OutsideLock:
     """Every section's place in the song and its two WAVs. Shape (Task 7's
     player reads it):
@@ -128,13 +134,16 @@ def song_plan(
     looping, at `svc.song_head_gain` (`"head": true`); the page plays it
     and swaps the whole plan in at a pass start. Once the song's gain is
     known the answer is the whole plan. `quiet`: the page getting ready
-    before anyone presses ▶, so no progress is shown."""
+    before anyone presses ▶, so no progress is shown. `shape`: the plan of
+    a song playing through the live mixer (songlive.js) — renders nothing."""
     song, master = svc.song_snapshot()
     first = (sm.section_index(song, at) if at else 0) or 0
 
     def run() -> Response:
         # the plan is where an edited song's sections render (its gain
         # reads every pass): a step per pass, remembered ones included
+        if shape:
+            return JSONResponse(svc.song_plan(song, master, shape=True))
         if quiet:
             return JSONResponse(
                 svc.song_plan(song, master, head=head, at=first, ahead=False)
@@ -832,12 +841,20 @@ def track_edit_sound(
     `HX-Location` to the editor view, which shows the "Editing <Track>
     track · ← back to Song" banner (`fragments/track_edit_banner.html`).
 
-    `dock=1` (a row's ✎): stay on the Song page — the answer is the
-    `song-dock` region, Synths itself in a frame beside the playlist."""
+    `dock=1` (the inspector's Sound and FX tabs): stay on the Song page —
+    the answer is the `song-dock` region, Synths itself in a frame under
+    the playlist. A block open there moves to this track with it (the
+    inspector is on one track), and `section_id` opens the track's block in
+    that section."""
     s = svc.state
     if not _open_sound(s, track_id, request):
         return svc.toast("Only a synth or drums track has a sound to edit.")
     if form.get("dock") == "1":
+        at = form.get("section_id") or (s.song_drawer or {}).get("section_id")
+        if sm.section_index(s.song, at) is not None:
+            s.song_drawer = {"section_id": at, "track_id": track_id}
+        elif svc.inspected_track() != track_id:
+            s.song_drawer = None  # a pool pattern heard through another track
         return _answer()
     # the page the edit is made from: Synths, or the Drum Lab for the kit
     path = f"/view/{s.track_edit_view()}"
@@ -871,11 +888,41 @@ def _dock_follows(s, track_id, request: Request) -> None:
         _open_sound(s, track_id, request)
 
 
+@router.get("/song/track/{track_id}/lanes")
+def track_lanes(track_id: str, svc: Svc) -> Response:
+    """What a track can automate, as a menu's options: its level, its
+    sound's fields, a group an effect. The playlist's "automate…" menu asks
+    as it is reached for: drawn in every row it was a hundred options a
+    track, in a region every edit redraws."""
+    song = svc.state.song
+    ti = sm.track_index(song, track_id)
+    if ti is None:
+        return Response(status_code=404)
+    plain, units = lane_choices(song["tracks"][ti])
+    out = ['<option value="" selected>＋ automate…</option>']
+    out += [
+        f'<option value="{escape(target)}">{escape(label)}</option>'
+        for target, label in plain
+    ]
+    for unit, params in units:
+        out.append(f'<optgroup label="{escape(unit)}">')
+        out += [
+            f'<option value="{escape(target)}">'
+            f"{escape(unit)} {escape(name.replace('_', ' '))}</option>"
+            for target, name in params
+        ]
+        out.append("</optgroup>")
+    return HTMLResponse("".join(out))
+
+
 @router.post("/song/dock/close")
-def dock_close(request: Request, svc: Svc) -> Response:
-    """The dock's ✕: the track-sound edit ends (the loop's own patch, undo
-    ring and FX come back, `end_track_edit`); the track keeps its sound."""
+def dock_close(request: Request, form: StrForm, svc: Svc) -> Response:
+    """The inspector's ✕: the track-sound edit ends (the loop's own patch,
+    undo ring and FX come back, `end_track_edit`); the track keeps its
+    sound. `drawer=1`: the block open beside it closes too."""
     svc.state.end_track_edit()
+    if form.get("drawer") == "1":
+        svc.state.song_drawer = None
     return _answer()
 
 

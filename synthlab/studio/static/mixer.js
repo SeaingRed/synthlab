@@ -32,7 +32,8 @@
 //   song's undo and redo.
 // 130 -> 145: the master's stereo meter, read off the bus (not a mirror
 // of the mono status meter).
-// Budget: <= 145 code lines.
+// While the song plays live every meter is live (songlive.js).
+// Budget: <= 146 code lines.
 
 (() => {
   "use strict";
@@ -47,6 +48,7 @@
   const power = (s) => Object.values(s.levels || {}).reduce((a, lv) => a + lv[1] * lv[1], 0);
   const stale = (on) => $("view")?.toggleAttribute("data-mix-stale", on);
   function light() {
+    if (S.songLive?.on) return; // each strip reads its own live level (songlive.js)
     // nothing chosen and nothing playing: the fullest section, where every track shows
     if (plan && !chosen && !S.songClock?.().playing) {
       const full = plan.sections.reduce((a, s) => (power(s) > power(a) ? s : a), plan.sections[0]);

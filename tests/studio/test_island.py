@@ -299,8 +299,12 @@ def test_every_island_states_a_budget_and_keeps_it():
     # points): songcell.js, the drawer's own, is nearly full — 112; and
     # notefeel.js (the selected notes' timing and level): roll.js is full — 113; and
     # projects.js (Ctrl+S on every page) — 114;
-    # songfocus.js is one pattern alone on the page: songedit.js is full — 115
-    assert len(islands) == 115, [p.name for p in islands]
+    # songfocus.js is one pattern alone on the page: songedit.js is full — 115;
+    # songlive.js is the song as live tracks (its mixer, one track on the live
+    # voice): song.js owns the clock and is full — 116;
+    # songinsp.js is the inspector's tabs and the timeline's optional rows — 117;
+    # songbrowse.js is the browser's Sounds tab, over soundmenu.js's list — 118
+    assert len(islands) == 118, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -479,12 +483,15 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/shell.js",
         "/static/slots.js",
         "/static/song.js",
+        "/static/songbrowse.js",
         "/static/songcell.js",
         "/static/songdock.js",
         "/static/songdrag.js",
         "/static/songedit.js",
         "/static/songfocus.js",
+        "/static/songinsp.js",
         "/static/songline.js",
+        "/static/songlive.js",
         "/static/songrec.js",
         "/static/songsel.js",
         "/static/songshelf.js",

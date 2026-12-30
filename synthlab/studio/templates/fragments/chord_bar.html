@@ -65,7 +65,7 @@
           title="Follow the loop's chords (lit): while the loop plays, a key in chord mode plays the chord the loop's chord lane (on the Loops page) holds under the playhead — any key, that chord near it — and its pad lights. {{ 'The loop has no chords yet: give it some on the Loops page.' if not loop_track else '' }}"><i class="led" aria-hidden="true"></i>follow the loop's chords</button>
   </details>
   <details class="pad-block" id="pads-harmonics">
-  <summary class="pads-label" id="harm-pads-label">harmonics of {{ arrangement.root.rstrip("-0123456789") }}</summary>
+  <summary class="pads-label" id="harm-pads-label">harmonics of {{ keys_key.root.rstrip("-0123456789") }}</summary>
   <div class="note-pads" role="group" aria-labelledby="harm-pads-label">
     {% for h in harmonic_pads %}
     <button type="button" class="note-pad harm {% if h.partial == 1 %}root{% endif %}"
@@ -82,7 +82,7 @@
      (the route ignores it): a key change morphs a new hx-get in, and htmx
      re-arms the "once", so the next open fetches the new key's chart. #}
   <details class="chord-lib" id="chord-lib"
-           hx-get="/fragment/chordlib?key={{ arrangement.root | urlencode }}-{{ arrangement.scale_name | urlencode }}" hx-trigger="toggle once"
+           hx-get="/fragment/chordlib?key={{ keys_key.root | urlencode }}-{{ keys_key.scale_name | urlencode }}" hx-trigger="toggle once"
            hx-target="find .lib-body" hx-swap="innerHTML">
     <summary class="pads-label">all chords · major, minor, seventh, extended, sus, dim, aug, add, altered</summary>
     <div class="lib-body"><p class="skel">loading…</p></div>

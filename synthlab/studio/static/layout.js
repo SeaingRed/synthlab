@@ -126,7 +126,8 @@
     btn.setAttribute("aria-expanded", String(!folded));
     if (save) store.set(foldKey(btn, true), folded ? "1" : btn.dataset.foldAuto ? "0" : null);
   }
-  const folded = (btn, v = store.get(foldKey(btn, true)) ?? store.get(foldKey(btn))) => v === "1" || (v == null && !!btn.dataset.foldAuto && matchMedia(btn.dataset.foldAuto).matches);
+  const shut = (btn) => (btn.dataset.foldClosed || "").split(" ").includes(document.getElementById("view")?.dataset.view) ? "1" : null; // `data-fold-closed`: the pages it starts folded on
+  const folded = (btn, v = store.get(foldKey(btn, true)) ?? shut(btn) ?? store.get(foldKey(btn))) => v === "1" || (v == null && !!btn.dataset.foldAuto && matchMedia(btn.dataset.foldAuto).matches);
   document.addEventListener("click", (e) => {
     const btn = e.target.closest?.("[data-fold]");
     if (!btn) return;

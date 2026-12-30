@@ -2,7 +2,7 @@
 // One pattern alone: the open editor (the Song page's drawer) takes the whole
 // page under the transport — the playlist and the shelf step aside — and the
 // pattern loops while it is edited. Double-click a block (or a pattern in
-// the pool), or ⛶ in the editor's head; ⛶ again gives the playlist back,
+// the pool), or ⛶ in the inspector's bar; ⛶ again gives the playlist back,
 // and closing the editor (Esc) ends it.
 //   - `data-focus` on #view lays it out (dense.css); `held` keeps it, for a
 //     refresh of the whole view takes the attribute off. Another page, or
@@ -23,7 +23,7 @@
     paint();
     dispatchEvent(new Event("resize")); // the rows share the new room (pagefill.js)
     if (!want || S.songClock?.().playing || S.isPlaying?.()) return;
-    document.querySelector('#song-drawer .drawer-solo[aria-pressed="false"]')?.click();
+    document.querySelector('#song-insp .drawer-solo[aria-pressed="false"]')?.click();
   }
   function paint() {
     const b = $("drawer-focus"), v = String(on());

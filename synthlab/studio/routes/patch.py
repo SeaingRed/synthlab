@@ -371,11 +371,12 @@ def _parse_code(svc: StudioService, form: dict) -> list[list[int]]:
 def fragment_chordlib(request: Request, svc: Svc) -> Response:
     """The chord poster, fetched on first open. Rendering it into every
     page cost ~500 buttons and most of the editor's HTML weight."""
+    key = svc.keys_key(svc.view_of(request))
     return HTMLResponse(
         svc.templates.get_template("fragments/chord_library.html").render(
             chord_library=chords.chord_library(
-                svc.state.arrangement.root.rstrip("-0123456789") + "3",
-                svc.state.arrangement.scale_name,
+                key["root"].rstrip("-0123456789") + "3",
+                key["scale_name"],
             )
         )
     )

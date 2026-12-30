@@ -3,7 +3,7 @@
 // 2560 x 1400;
 // style.css 47, dense.css D47). Three, each only while its page shows:
 // - Song: the open pattern editor's ROWS share the room the editor may
-//   take (`--roll-row`, 14-26 px: what is left of the pane's cap — 55 % of
+//   take (`--roll-row`, 14-26 px: what is left of the pane's cap — 48 % of
 //   the view under the playlist, the pane itself beside it or dragged —
 //   after its tools and lanes, a row each), and right of the pattern's
 //   last step (a step is at most 48 px: dense.css) the pattern is drawn
@@ -43,16 +43,16 @@
   // ---- Song: the editor's rows ------------------------------------------------
   function fitRoll() {
     const dr = $("song-drawer"), v = $("view"), g = dr && !dr.hidden ? dr.querySelector(".grid.roll") : null;
-    if (!g || !v) return;
+    if (!g || !v || !g.offsetParent) return; // (another of the inspector's tabs shows)
     const rows = g.querySelectorAll(":scope > .gridrow:not(.sliderow)");
     if (!rows.length) return;
     const wide = innerWidth >= 2200, focus = v.hasAttribute("data-focus"), beside = focus || (wide && v.dataset.tab === "beside"); // (songfocus.js: the whole page)
-    const docked = !!v.querySelector(":scope > .song-dock:not([hidden])");
-    // the pane's cap: its share of the view (55 %, 26 % with the sound dock), and never past what
-    // the playlist keeps (min(396 px, 45 %) under the head and the transport: dense.css)
+    const bar = v.querySelector(":scope > .song-insp")?.offsetHeight ?? 0;
+    // the pane's cap: its share of the view (48 %, D50), and never past what
+    // the playlist keeps (min(300 px, 45 %) under the head and the transport: dense.css)
     const free = !beside && !v.style.getPropertyValue("--drawer-h"), H = v.clientHeight;
     const above = (v.querySelector(":scope > .song-arranger")?.getBoundingClientRect().top ?? 0) - v.getBoundingClientRect().top;
-    const cap = free ? Math.min(H * (docked ? 0.26 : 0.55), H - above - Math.min(396, H * 0.45) - 2) : dr.clientHeight;
+    const cap = free ? Math.min(H * 0.48, H - above - Math.min(300, H * 0.45) - bar - 2) : dr.clientHeight;
     const gap = parseFloat(getComputedStyle(g).rowGap) || 2, rowH = rows[0].getBoundingClientRect().height;
     // (in focus the pane is taller than what it holds: measured to its last part)
     const full = focus ? Math.max(...[...dr.children].map((x) => x.getBoundingClientRect().bottom)) - dr.getBoundingClientRect().top + dr.scrollTop + 12 : dr.scrollHeight;
