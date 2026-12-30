@@ -1130,6 +1130,11 @@ def dress(
     }
 
 
+# steps of the bar a style's sprinkles never land a voice on: a jungle beat is
+# still a two-step, so its third kick may fall anywhere but under the snare
+_KEPT_CLEAR: dict[str, dict[str, tuple[int, ...]]] = {"jungle": {"kick": (4, 12)}}
+
+
 def _bar(
     style: str,
     rng: random.Random,
@@ -1158,8 +1163,10 @@ def _bar(
             hits = max(1, min(steps_per_bar, round(hits * steps_per_bar / written)))
             pattern = euclid(hits, steps_per_bar, rotate=rotate)
             cells.update((voice, i) for i, ch in enumerate(pattern) if ch == "x")
+        clear = {s * scale for s in _KEPT_CLEAR.get(style, {}).get(voice, ())}
         for i in range(steps_per_bar):
-            if base and rng.random() < prob:
+            # (drawn first: a step kept clear moves no other hit of the seed)
+            if base and rng.random() < prob and i not in clear:
                 cells.add((voice, i))
     if not any(v == "kick" for v, _ in cells):
         cells.add(("kick", 0))

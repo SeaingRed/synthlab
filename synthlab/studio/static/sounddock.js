@@ -1,12 +1,13 @@
 // synthlab/studio/static/sounddock.js
 // The Sounds dock (Synths' list of every sound; editor.html #sound-dock):
-// its filter (by name and tag, as you type), the type chips and the
+// its filter (as you type), the type chips and the
 // Source | Type grouping, the genre packs (an index fetched once the dock
 // shows: /fragment/dock-index), Recent, Shuffle ▶ and the ★, the genre
 // that holds while its sounds are picked one after another, the list as
 // one Tab stop (a cursor: ↑ ↓ Home End, Enter loads, Space hears), and ☰
 // (one line a sound, per browser). It was audio.js's, which outgrew its
-// budget with it (frontend.md, "JS islands").
+// budget with it (frontend.md, "JS islands"). What a sound is, the search's
+// words, the traits and "Goes with" / "Like this" are soundfind.js's.
 // Budget: <= 330 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
@@ -17,27 +18,15 @@
   // of the list.
   let dockType = "", dockGroup = "source";
   const collapsedShelves = new Set();
-  const TYPE_SHELVES = [
-    ["Bass", "bass", /\bbass\b|\bsub\b|\b808\b|\breese\b/],
-    ["Lead", "lead", /\blead\b/],
-    ["Pad", "pad", /\bpad\b|\bdrone\b|\bambient\b/],
-    ["Keys", "keys", /\bkeys\b|\bpiano\b|\borgan\b|\bclav\b|\bfm\b/],
-    ["Pluck", "pluck", /\bpluck\b|\bstring\b|\bmallet\b/],
-    ["FX", "fx", /\bfx\b|\bwhoop\b|\bzap\b|\bwhoosh\b|\briser\b|\bimpact\b/],
-  ];
-  const toneOf = (c, shelf) => {
-    const hay = `${c?.dataset.name || ""} ${c?.dataset.tags || ""} ${shelf || ""}`.toLowerCase();
-    return TYPE_SHELVES.find(([, , re]) => re.test(hay))?.[1] || "other";
-  };
+  // the types are the head's chips (soundfind.py TYPES): [label, id]
+  const typeShelves = () => [...document.querySelectorAll("#dock-chips [data-label]")].map((b) => [b.dataset.label, b.dataset.dockType]);
   function regroupDock() {
     const list = document.getElementById("preset-list");
     if (!list) return;
-    for (const li of list.querySelectorAll(".sound-cards > li")) {
+    for (const li of list.querySelectorAll(".dock-shelf:not([data-match]) > .sound-cards > li")) {
       if (!li.dataset.originShelf) li.dataset.originShelf = li.closest(".dock-shelf")?.dataset.shelf || "";
-      const c = li.querySelector(".sound-card");
-      if (c && !c.dataset.tone) c.dataset.tone = toneOf(c, li.dataset.originShelf);
     }
-    const origShelves = [...list.querySelectorAll(".dock-shelf[data-shelf]:not([data-temp-group])")];
+    const origShelves = [...list.querySelectorAll(".dock-shelf[data-shelf]:not([data-temp-group], [data-match])")];
     if (dockGroup === "source") {
       if (!list.querySelector("[data-temp-group]")) return;
       for (const sh of origShelves) {
@@ -49,17 +38,13 @@
       list.querySelectorAll(".dock-shelf[data-temp-group]").forEach((s) => s.remove());
       return;
     }
-    const allItems = [...list.querySelectorAll(".sound-cards > li")];
-    const buckets = new Map([...TYPE_SHELVES.map(([k, t]) => [k, { tone: t, items: [] }]), ["Other", { tone: "other", items: [] }]]);
-    for (const li of allItems) {
-      const c = li.querySelector(".sound-card"), hay = `${c?.dataset.name || ""} ${c?.dataset.tags || ""} ${li.dataset.originShelf || ""}`.toLowerCase();
-      const hit = TYPE_SHELVES.find(([, , re]) => re.test(hay));
-      buckets.get(hit ? hit[0] : "Other").items.push(li);
-    }
+    const allItems = [...list.querySelectorAll(".dock-shelf:not([data-match]) > .sound-cards > li")];
+    const buckets = new Map(typeShelves().map(([k, t]) => [t, { label: k, items: [] }]));
+    for (const li of allItems) buckets.get(li.querySelector(".sound-card").dataset.tone)?.items.push(li);
     for (const sh of origShelves) sh.hidden = true;
     list.querySelectorAll(".dock-shelf[data-temp-group]").forEach((s) => s.remove());
     const anchor = list.querySelector(".dock-more");
-    for (const [label, { tone, items }] of buckets) {
+    for (const [tone, { label, items }] of buckets) {
       if (!items.length) continue;
       const sec = document.createElement("section");
       sec.className = "dock-shelf"; sec.dataset.shelf = label; sec.dataset.tempGroup = "1"; sec.dataset.tone = tone;
@@ -90,6 +75,7 @@
       return r.json();
     }).then(data => {
       discovery = {...data, stars:new Set(data.stars)};
+      S.finder.set(data);
       applyDockFilter();
     }).catch(() => {
       loadingIndex = null;
@@ -128,19 +114,20 @@
     star.textContent = "★";
     c.append(star);
   }
-  function expansionCard([name,family,genre,tags]) {
-    const li = document.createElement("li");
-    li.dataset.expansion = "1";
-    li.dataset.originShelf = "Genre packs";
-    li.innerHTML = '<article class="sound-card factory" data-source="library"><button type="button" class="load" hx-post="/fragment/library/load" hx-target="body" hx-swap="innerMorph"><span class="sc-name"></span><span class="tagchips"></span></button><button type="button" class="btn btn-s btn-ghost sc-more" hx-post="/fragment/layer/add" hx-target="body" hx-swap="innerMorph" title="Add as layer" data-menu="Add as layer">+</button></article>';
-    const c = li.firstChild;
-    Object.assign(c.dataset,{ctx:name,name,tags:tags.join(" "),tone:family,genre,
-      auditionUrl:"/library/"+encodeURIComponent(name)+"/audition.wav"});
+  // a card the page draws itself: a pack's sound, or a match's (soundfind.js)
+  const ROUTE = {recipes:"recipe",factory:"factory",instrument:"instrument",library:"library"};
+  function drawCard(source,name,why = "",layered = false) {
+    const li = document.createElement("li"), route = ROUTE[source];
+    li.innerHTML = '<article class="sound-card factory drawn"><button type="button" class="load" hx-post="/fragment/' + route + '/load" hx-target="body" hx-swap="innerMorph"><span class="sc-name"></span><span class="tagchips"></span></button><button type="button" class="btn btn-s btn-ghost sc-more" hx-post="/fragment/layer/add" hx-target="body" hx-swap="innerMorph" title="Add as layer" data-menu="Add as layer">+</button></article>';
+    const c = li.firstChild, [type,genres,traits] = S.finder.fact(source + ":" + name);
+    Object.assign(c.dataset,{source,ctx:name,name,tags:[type,...genres].join(" "),tone:type,
+      auditionUrl:"/"+route+"/"+encodeURIComponent(name)+"/audition.wav"});
+    if (layered) c.dataset.layered = "";
     c.querySelector(".load").setAttribute("hx-vals",JSON.stringify({name}));
-    c.querySelector(".sc-more").setAttribute("hx-vals",JSON.stringify({source:"library",name}));
+    c.querySelector(".sc-more").setAttribute("hx-vals",JSON.stringify({source,name}));
     c.querySelector(".sc-more").setAttribute("aria-label","Add " + name + " as layer");
     c.querySelector(".sc-name").textContent = name;
-    for (const tag of tags) {
+    for (const tag of why ? [why] : [type,...genres.map(S.finder.label),...traits.slice(0,3)]) {
       const chip = document.createElement("i");
       chip.textContent = tag;
       c.querySelector(".tagchips").append(chip);
@@ -148,11 +135,15 @@
     buttonsFor(c);
     return li;
   }
-  const cleanSearch = s => s.toLowerCase().replace(/[-_]+/g," ");
-  function dockMatches(key,hay,tone,tags,genre,q,starred) {
-    return (!recentOnly || recent.includes(key)) && (!genre || tags.includes(genre)) &&
-      (!dockType || (dockType === "starred" ? starred : tone === dockType || tags.includes(dockType))) &&
-      (!q || cleanSearch(hay).includes(q));
+  function expansionCard(name) {
+    const li = drawCard("library",name);
+    li.dataset.expansion = "1";
+    li.dataset.originShelf = "Genre packs";
+    return li;
+  }
+  function dockMatches(key,hay,tone,genre,q,starred) {
+    return (!recentOnly || recent.includes(key)) &&
+      (!dockType || (dockType === "starred" ? starred : tone === dockType)) && S.finder.passes(key,hay,genre,q);
   }
   // the genre being browsed is remembered here, never read back off the
   // menu: a morph (a sound picked) resets the menu to the server's one
@@ -161,15 +152,13 @@
   function showExpansion(list,genre,q) {
     if (!discovery) return;
     const select = document.getElementById("dock-genre");
-    if (select.options.length === 1) for (const g of discovery.genres)
-      select.add(new Option(g.replaceAll("-"," ").toUpperCase(),g));
     if (select.value !== genre) select.value = genre;
-    matching = discovery.entries.filter(([name,family,g,tags]) => {
+    matching = discovery.packs.filter((name) => {
       const key = "library:" + name;
-      return dockMatches(key,name+" "+tags.join(" ")+" genre packs",family,tags,genre,q,discovery.stars.has(key));
+      return dockMatches(key,name+" genre packs",S.finder.fact(key)[0],genre,q,discovery.stars.has(key));
     });
-    if (recentOnly) matching.sort((a,b) => recent.indexOf("library:"+a[0])-recent.indexOf("library:"+b[0]));
-    const sig = JSON.stringify([genre,q,dockType,recentOnly]);
+    if (recentOnly) matching.sort((a,b) => recent.indexOf("library:"+a)-recent.indexOf("library:"+b));
+    const sig = JSON.stringify([genre,q,dockType,recentOnly,S.finder.traits()]);
     if (sig !== signature) { limit = 30; signature = sig; }
     const status = document.getElementById("dock-expansion-status");
     if (!status) return;
@@ -184,9 +173,9 @@
     }
     const shown = matching.slice(0,limit);
     const existing = new Map([...list.querySelectorAll("li[data-expansion]")].map(li => [li.firstChild.dataset.name,li]));
-    for (const entry of shown) {
-      if (existing.delete(entry[0])) continue;
-      const li = expansionCard(entry);
+    for (const name of shown) {
+      if (existing.delete(name)) continue;
+      const li = expansionCard(name);
       section.lastChild.append(li);
       window.htmx?.process(li);
     }
@@ -226,7 +215,7 @@
       const choices = new Map();
       for (const card of document.querySelectorAll("#preset-list li:not([hidden]) .sound-card"))
         choices.set(cardId(card),card.dataset.auditionUrl);
-      for (const [name] of matching) choices.set("library:"+name,"/library/"+encodeURIComponent(name)+"/audition.wav");
+      for (const name of S.finder.matching() ? [] : matching) choices.set("library:"+name,"/library/"+encodeURIComponent(name)+"/audition.wav");
       if (!choices.size) return S.toast?.("No matching sounds.");
       const [key,url] = [...choices][Math.floor(Math.random()*choices.size)];
       try {
@@ -242,15 +231,18 @@
     const list = document.getElementById("preset-list");
     if (!list) return;
     const genre = genreWant;
-    const q = cleanSearch(box.value.trim()), active = !!q || !!dockType || !!genre || recentOnly;
+    const q = S.finder.tokens(box.value), active = !!q.length || !!dockType || !!genre || recentOnly || S.finder.traits().length > 0;
     if (active && !discovery) void indexDock();
     showExpansion(list,genre,q);
+    S.finder.draw(list,drawCard);
     for (const btn of document.querySelectorAll("[data-dock-type]"))
       btn.setAttribute("aria-pressed",String(btn.dataset.dockType === dockType));
     for (const btn of document.querySelectorAll("[data-dock-group]"))
       btn.setAttribute("aria-pressed",String(btn.dataset.dockGroup === dockGroup));
     document.getElementById("dock-recent")?.setAttribute("aria-pressed",String(recentOnly));
     regroupDock();
+    // a sound on two shelves (the Core's and its own) is shown once in an answer
+    const seen = new Set();
     for (const card of list.querySelectorAll(".sound-card")) {
       const hay = `${card.dataset.name} ${card.dataset.tags || ""} ${card.closest("li")?.dataset.originShelf || ""}`.toLowerCase();
       if (discovery) {
@@ -258,13 +250,16 @@
         if (card.dataset.source !== "preset") card.classList.toggle("starred",discovery.stars.has(cardId(card)));
         card.querySelector(".dock-star").setAttribute("aria-pressed",String(card.classList.contains("starred")));
       }
-      card.closest("li").hidden = !dockMatches(cardId(card),hay,card.dataset.tone,
-        (card.dataset.tags || "").toLowerCase().split(" "),genre,q,card.classList.contains("starred"));
+      const id = cardId(card), again = active && !card.closest("[data-match]") && seen.has(id);
+      card.closest("li").hidden = again || !dockMatches(id,hay,card.dataset.tone,genre,q,card.classList.contains("starred"));
+      if (!card.closest("li").hidden && !card.closest("[data-match]")) seen.add(id);
     }
     let any = !active;
+    const pairing = S.finder.matching();
     for (const shelf of document.querySelectorAll("#preset-list .dock-shelf")) {
+      if (pairing && !shelf.dataset.match) { shelf.hidden = true; continue; }
       if (dockGroup === "source" && shelf.dataset.tempGroup) continue;
-      if (dockGroup === "type" && !shelf.dataset.tempGroup) { shelf.hidden = true; continue; }
+      if (dockGroup === "type" && !shelf.dataset.tempGroup && !pairing) { shelf.hidden = true; continue; }
       const all = shelf.querySelectorAll(".sound-cards > li").length;
       const shown = all - shelf.querySelectorAll(".sound-cards > li[hidden]").length, n = shelf.querySelector(".lib-section small");
       const says = active ? `${shown} of ${all}` : String(all);
@@ -280,6 +275,8 @@
     if (none) { none.hidden = any; if (asked.textContent !== box.value.trim()) asked.textContent = box.value.trim(); }
     rove();
   }
+  // (soundfind.js: a type pressed on the folded head, a trait, a match)
+  S.dock = { apply: applyDockFilter, index: indexDock, type(t) { dockType = t; applyDockFilter(); } };
   document.addEventListener("input", (e) => { if (e.target.id === "dock-filter") applyDockFilter(); });
   document.addEventListener("click", (e) => {
     const tp = e.target.closest?.("[data-dock-type]");

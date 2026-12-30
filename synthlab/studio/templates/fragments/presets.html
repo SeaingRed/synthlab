@@ -8,6 +8,10 @@
    A card with a `kind` (the Core shelf's: a recipe, a factory sound or an
    instrument side by side) loads and auditions from its own source. #}
 {% set KIND_ROUTE = {"recipes": "recipe", "factory": "factory", "instrument": "instrument", "library": "library"} %}
+{# what the row says under its name: the type (its icon is the row's own),
+   the genres, then the character — soundfind.py, as sounddock.js draws a
+   pack's #}
+{% macro chips(f) %}<i>{{ soundfind.TYPES[f.type][0] | lower }}</i>{% for g in f.genres %}<i class="g">{{ soundfind.GENRE[g][0] }}</i>{% endfor %}{% for t in f.traits[:3] %}<i>{{ t }}</i>{% endfor %}{% endmacro %}
 {% macro shelf(title, sounds, source, route, family="") %}
   {% if sounds %}
   <section class="dock-shelf" data-shelf="{{ title }}">
@@ -16,9 +20,10 @@
     {% for p in sounds %}
     {% set source = p.kind or source %}
     {% set route = KIND_ROUTE[p.kind] if p.kind else route %}
+    {% set f = soundfind.fact_of(source, p.name, p.tags) %}
     {% set pop_id = "sc-pop-" ~ (title | lower | replace(" ", "-") | replace("·", "")) ~ "-" ~ loop.index %}
     <li>
-      <article class="sound-card factory" data-source="{{ source }}" data-ctx="{{ p.name }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
+      <article class="sound-card factory" data-source="{{ source }}" data-tone="{{ f.type }}" data-ctx="{{ p.name }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
                 data-tags="{{ ((p.tags | list) + ([family] if family and family not in p.tags else [])) | join(' ') }}"
                 data-audition-url="/{{ route }}/{{ p.name | urlencode }}/audition.wav">
         <button type="button" class="load" data-menu="Load into the layer you are editing" title="load “{{ p.name }}” into the layer you are editing" hx-post="/fragment/{{ route }}/load"
@@ -27,7 +32,7 @@
           <svg class="spark sig" viewBox="{{ p.spectrum | sig_box }}" preserveAspectRatio="none" aria-hidden="true">
             <path d="{{ p.spectrum | default([]) | sig_path }}"/>
           </svg>
-          <span class="tagchips">{% for t in p.tags %}<i>{{ t }}</i>{% endfor %}</span>
+          <span class="tagchips">{{ chips(f) }}</span>
         </button>
         <button type="button" class="btn btn-ghost btn-icon btn-s sc-more" popovertarget="{{ pop_id }}"
                 aria-label="actions for {{ p.name }}" title="hear, add as layer… (or right-click)">⋯</button>
@@ -61,9 +66,10 @@
   {% if not presets %}<p class="empty-state">Sounds you save land here: “Save sound…” in the bar. {% include "fragments/empty_play.html" %}</p>{% endif %}
   <ul class="sound-cards">
     {% for p in presets %}
+    {% set f = soundfind.fact_of("preset", p.name, p.tags) %}
     {% set pop_id = "sc-pop-yours-" ~ loop.index %}
     <li>
-      <article data-source="preset" class="sound-card {{ 'starred' if p.starred }}{{ ' just-saved' if just_saved and p.name == just_saved }}" data-ctx="{{ p.name }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
+      <article data-source="preset" data-tone="{{ f.type }}" class="sound-card {{ 'starred' if p.starred }}{{ ' just-saved' if just_saved and p.name == just_saved }}" data-ctx="{{ p.name }}" data-name="{{ p.name }}"{% if p.layered %} data-layered{% endif %}
                 data-tags="{{ p.tags | join(' ') }}"
                 data-audition-url="/preset/{{ p.name | urlencode }}/audition.wav">
         <button type="button" class="load" data-menu="Load into the layer you are editing" title="load “{{ p.name }}” into the layer you are editing" hx-post="/fragment/preset/load"
@@ -72,7 +78,7 @@
           <svg class="spark sig" viewBox="{{ p.spectrum | sig_box }}" preserveAspectRatio="none" aria-hidden="true">
             <path d="{{ p.spectrum | default([]) | sig_path }}"/>
           </svg>
-          <span class="tagchips">{% for t in p.tags %}<i>{{ t }}</i>{% endfor %}</span>
+          <span class="tagchips">{{ chips(f) }}</span>
         </button>
         <button type="button" class="btn btn-ghost btn-icon btn-s sc-more" popovertarget="{{ pop_id }}"
                 aria-label="actions for {{ p.name }}" title="hear, add as layer, star, rename, delete… (or right-click)">⋯</button>

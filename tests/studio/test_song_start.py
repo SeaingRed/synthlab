@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -762,15 +763,21 @@ def test_a_key_is_a_name_and_its_value_the_nearest_root():
         assert len(styles.card(st)["key_names"]) == len(styles.STYLES[st]["keys"])
 
 
-def test_the_song_pages_show_the_songs_tempo_in_the_status_strip(client):
+def test_each_page_says_the_tempo_of_what_it_plays_once(client):
     use_song(client, {**song(client), "bpm": 97.0})
-    for view, bpm in (("song", "97"), ("mixer", "97"), ("library", "124")):
+    for view, bpm in (("mixer", "97"), ("library", "124")):
         html = client.get(f"/view/{view}").text
         strip = html[html.index('id="status-bar"') :][:900]
         assert f"<b>{bpm}</b> bpm" in strip, view
+    # the Song page's own bar holds it, as a field: the strip doesn't repeat it
+    html = client.get("/view/song").text
+    strip = html[html.index('id="status-bar"') :][:900]
+    assert "</b> bpm" not in strip
+    assert re.search(r'<input[^>]*name="bpm"[^>]*value="97(?:\.0)?"', html)
     # a nav swap carries the strip, out of band
     r = client.get("/view/song", headers={"HX-Request": "true"})
     assert 'id="status-bar" hx-swap-oob="outerMorph"' in r.text
+    r = client.get("/view/mixer", headers={"HX-Request": "true"})
     assert "<b>97</b> bpm" in r.text
 
 

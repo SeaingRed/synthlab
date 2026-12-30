@@ -8,7 +8,7 @@ import json
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
-from .. import sounds
+from .. import soundfind, sounds
 from ..factory import FACTORY
 from ..recipes import core_cards
 from ..routing import RawForm, StrForm, Svc, prompt_value, studio_router
@@ -256,19 +256,32 @@ def dock_index(request: Request, svc: Svc) -> Response:
     from fastapi.responses import JSONResponse
 
     from ..library import genre_bank
-    from ..recipes import GENRES
 
-    bank = genre_bank()
     return JSONResponse(
         {
-            "entries": [
-                [e["name"], e["family"], e["tags"][1], list(dict.fromkeys(e["tags"]))]
-                for e in bank.values()
-            ],
-            "genres": sorted(
-                (set(GENRES) - {"core"}) | {e["tags"][1] for e in bank.values()}
-            ),
+            "packs": list(genre_bank()),
+            **soundfind.index(),
             "stars": sorted(sounds.favourites(svc.state.data_dir)),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/fragment/dock-match")
+def dock_match(svc: Svc, how: str = "goes") -> Response:
+    """The Sounds list ranked against the sound on Synths: what goes with it,
+    or what is like it (soundfind.py), each with why."""
+    from fastapi.responses import JSONResponse
+
+    s = svc.state
+    me = soundfind.current(s.patch, s.layers[s.active_layer].get("fx") or [])
+    found = soundfind.match(me, how if how in soundfind.HOW else "goes")
+    return JSONResponse(
+        {
+            "name": me.name,
+            "type": me.type,
+            "traits": me.traits,
+            "sounds": [[f.source, f.name, f.layered, why] for f, why in found],
         },
         headers={"Cache-Control": "no-store"},
     )

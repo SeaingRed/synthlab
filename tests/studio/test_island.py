@@ -304,7 +304,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # voice): song.js owns the clock and is full — 116;
     # songinsp.js is the inspector's tabs and the timeline's optional rows — 117;
     # songbrowse.js is the browser's Sounds tab, over soundmenu.js's list — 118
-    assert len(islands) == 118, [p.name for p in islands]
+    # soundfind.js is what each sound is (type, genre, character), the search's
+    # words and "Goes with": sounddock.js, the list itself, is full — 119
+    assert len(islands) == 119, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -497,6 +499,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songshelf.js",
         "/static/songtake.js",
         "/static/sounddock.js",
+        "/static/soundfind.js",
         "/static/soundkeys.js",
         "/static/soundmenu.js",
         "/static/soundwave.js",

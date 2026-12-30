@@ -20,7 +20,14 @@
     {#- the folded sound list's way back, at the top beside the title (the
         dock's own head holds ‹ and the search while it is open) -#}
     <button type="button" class="btn btn-s dock-toggle dock-expand" aria-label="show sounds"
-            title="show the sound list" data-cmd="Show the sound list" data-cmd-group="View">Sounds ›</button>
+            title="show the sound list" data-cmd="Show the sound list" data-cmd-group="View" data-keys="Alt+B">Sounds ›</button>
+    {#- folded, a type is still one press away: it opens the list at it -#}
+    <div class="dock-quick" role="group" aria-label="Open the sound list at a type">
+      <button type="button" class="btn btn-ghost btn-icon btn-s" data-dock-open="starred" aria-label="Favourites" title="your favourites">★</button>
+      {% for t, (label, _) in soundfind.TYPES.items() %}
+      <button type="button" class="btn btn-ghost btn-icon btn-s" data-dock-open="{{ t }}" data-tone="{{ t }}" aria-label="{{ label }}" title="{{ label }}: open the sound list here"><i class="ti" aria-hidden="true"></i></button>
+      {% endfor %}
+    </div>
     <h1>Synths</h1>
     <p class="view-sub">Find the sound. The pattern lives in Perform.</p>
     <div id="head-how" class="pop head-how" popover><p class="view-how">▶ plays a fixed reference phrase, so changing the sound never changes the notes. Layers stack sounds: the panels edit the ✎ one, ▶ plays every layer with a speaker, and Follow makes a layer play the main lane's notes. The panels follow the signal from Source to FX; the keyboard stays docked at the bottom.</p></div>
@@ -43,30 +50,52 @@
               aria-label="compact sound list" title="compact list: one line a sound, the tags hidden"
               data-cmd="Sounds: compact list on / off" data-cmd-group="View">☰</button>
       <button type="button" class="btn btn-ghost btn-icon btn-s dock-toggle" aria-label="hide sounds"
-              title="hide the sound list" data-cmd="Hide the sound list" data-cmd-group="View">‹</button>
+              title="hide the sound list (Alt+B)" data-cmd="Hide the sound list" data-cmd-group="View" data-keys="Alt+B">‹</button>
       <button type="button" class="btn btn-ghost btn-icon btn-s dock-close" popovertarget="sound-dock" popovertargetaction="hide"
               aria-label="close the sound list">✕</button>
     </h2>
     {#- outside #preset-list, so a refresh of the list keeps what is typed -#}
-    <input type="search" class="field field-s" id="dock-filter" placeholder="Filter sounds…"
-           autocomplete="off" aria-label="filter sounds by name or tag">
+    <input type="search" class="field field-s" id="dock-filter" placeholder="Search: warm dnb pad, piano, 303…"
+           autocomplete="off" aria-label="search sounds by name, type, genre or character">
     <div class="dock-discover">
       {#- data-client: the page's own control (audio.js fills it, no server
           state behind it), so a response's value sync never resets the genre
           you are browsing when you pick a sound -#}
-      <select class="field field-s" id="dock-genre" aria-label="Sound genre" data-client><option value="">All genres</option></select>
+      <select class="field field-s" id="dock-genre" aria-label="Sound genre" data-client><option value="">All genres</option>
+        {%- for gid, label, n, rows in soundfind.genre_menu() %}
+        <optgroup label="{{ label }}"><option value="g:{{ gid }}">All {{ label | lower }} · {{ n }}</option>
+          {%- for g, name, k in rows %}<option value="{{ g }}">{{ name }} · {{ k }}</option>{% endfor %}</optgroup>
+        {%- endfor %}
+      </select>
       <button type="button" class="btn btn-s" id="dock-recent" aria-pressed="false" title="Last 24 sounds heard or selected in this browser">Recent</button>
       <button type="button" class="btn btn-s" id="dock-random" title="Hear a random matching sound without loading it">Shuffle ▶</button>
     </div>
+    {#- a type an icon, the row's own mark in the list -#}
+    <div class="dock-chips" id="dock-chips" role="group" aria-label="Filter sounds by type">
+      <button type="button" class="chip" data-dock-type="" aria-pressed="true" title="every type">All</button>
+      <button type="button" class="chip" data-dock-type="starred" aria-pressed="false" aria-label="Favourites" title="your favourites">★</button>
+      {% for t, (label, _) in soundfind.TYPES.items() %}
+      <button type="button" class="chip" data-dock-type="{{ t }}" data-tone="{{ t }}" data-label="{{ label }}" aria-pressed="false" title="{{ label }}"><i class="ti" aria-hidden="true"></i><span>{{ label.split(" ")[0] }}</span></button>
+      {% endfor %}
+    </div>
+    {#- what it sounds like: one of each row at a time, any rows together -#}
+    <div class="dock-traits" role="group" aria-label="Filter sounds by character">
+      {% for row, traits in soundfind.TRAITS %}
+      <div class="seg" role="group" aria-label="{{ row }}">
+        {% for t in traits %}<button type="button" data-dock-trait="{{ t }}" data-row="{{ row }}" aria-pressed="false" title="{{ row }}: {{ t }} ({{ soundfind.TRAIT_WORDS[t] }})">{{ t }}</button>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
     <div class="dock-tools">
-      <div class="dock-chips" id="dock-chips" role="group" aria-label="Filter sounds by type">
-        {% for val, lbl in [("", "All"), ("starred", "★"), ("bass", "Bass"), ("lead", "Lead"), ("pad", "Pad"), ("keys", "Keys"), ("pluck", "Pluck"), ("fx", "FX")] %}
-        <button type="button" class="chip" data-dock-type="{{ val }}" aria-pressed="{{ 'true' if val == '' else 'false' }}">{{ lbl }}</button>
-        {% endfor %}
+      <div class="seg" role="group" aria-label="Rank by the sound on Synths">
+        <button type="button" data-dock-match="goes" aria-pressed="false" data-cmd="Sounds that go with this one" data-cmd-group="Sound"
+                title="what goes with the sound on Synths: its style first, a register it leaves free, a different shape">Goes with</button>
+        <button type="button" data-dock-match="like" aria-pressed="false" data-cmd="Sounds like this one" data-cmd-group="Sound"
+                title="the sounds nearest to the one on Synths">Like this</button>
       </div>
       <div class="seg dock-group" id="dock-group" role="group" aria-label="Group sounds by">
-        <button type="button" data-dock-group="source" aria-pressed="true" title="group by Yours, Factory, Recipes, Library">Source</button>
-        <button type="button" data-dock-group="type" aria-pressed="false" title="group by sound type (Bass, Lead, Pad, Keys, Pluck, FX)">Type</button>
+        <button type="button" data-dock-group="source" aria-pressed="true" title="group by where they are kept: Yours, Factory, Recipes, Library">Source</button>
+        <button type="button" data-dock-group="type" aria-pressed="false" title="group by type: Bass, Lead, Pad…">Type</button>
       </div>
     </div>
     {% include "fragments/sound_variants.html" %}

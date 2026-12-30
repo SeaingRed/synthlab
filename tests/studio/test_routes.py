@@ -347,6 +347,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/curve-close"),
     (["GET"], "/fragment/curve/{param}"),
     (["GET"], "/fragment/dock-index"),
+    (["GET"], "/fragment/dock-match"),  # the Sounds list ranked (soundfind.py)
     (["GET"], "/fragment/drums/kit/job"),  # the acoustic kit's download line
     (["GET"], "/fragment/free/shaper"),  # free record's shaper (routes/freerec.py)
     # the clip hub (routes/cliphub.py): an item's bench, the filtered list,

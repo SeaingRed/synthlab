@@ -1,7 +1,7 @@
 // synthlab/studio/static/strike.js
 // The light a played note gives off (frontend.md, "The played light").
-//   - A KEY sends a light up from itself, over the panels above the keyboard
-//     dock (`#played-light`, keys_dock.html): where = the note, how bright =
+//   - A KEY glows on the keyboard dock's top edge, over itself, low enough
+//     to cover no control (`#played-light`, keys_dock.html): where = the note, how bright =
 //     its velocity, and its rise, fall and fade = the sound's own amp
 //     envelope (a pad swells, a pluck flicks, a long release lingers). It
 //     follows piano.js's `key-note` event, so it lights for a mouse, typing,

@@ -424,7 +424,7 @@ def test_song_names_every_grid_area_at_both_breakpoints(tmp_path):
     )
     assert narrow, "the narrow Song layout block is missing"
     assert re.search(r"\.song-view\s*\{[^}]*grid-template-areas", css[narrow.start() :])
-    expected = {"head", "top", "pool", "arr", "drawer"}
+    expected = {"top", "pool", "arr", "drawer"}
     for block in areas:
         assert expected <= set(re.findall(r"[a-z]+", block)), block
     for cls, area in (
@@ -432,10 +432,10 @@ def test_song_names_every_grid_area_at_both_breakpoints(tmp_path):
         (".song-side", "pool"),
         (".song-arranger", "arr"),
         (".song-drawer", "drawer"),
-        (".view-head", "head"),
     ):
+        # (the page's head shares the top bar's place: one selector list)
         assert re.search(
-            rf"\.song-view {re.escape(cls)} \{{ grid-area: {area};", css
+            rf"\.song-view [^{{}}]*{re.escape(cls)}[^{{}}]*\{{ grid-area: {area};", css
         ), cls
     html = client.get("/view/song").text
     for cls in (
