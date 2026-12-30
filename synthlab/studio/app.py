@@ -35,6 +35,7 @@ from . import (
     modmixes,
     notefeel,
     oscfaces,
+    projects,
     security,
     workspace,
 )
@@ -252,6 +253,10 @@ def create_app(
     app.state.svc = svc
     # the wavetable picker's own tables (oscfaces.own_faces), this
     # studio's store, drawn wherever param_row.html draws the picker
+    # the open project, for the project button on every page
+    svc.templates.env.globals["open_project"] = lambda: projects.current(
+        svc.state.data_dir
+    )
     svc.templates.env.globals["own_tables"] = lambda: oscfaces.own_faces(
         svc.state.wavetable_dir
     )

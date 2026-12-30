@@ -23,7 +23,7 @@
    macros roll_tools is made of (roll_switch, roll_op, roll_stamp_opts,
    roll_rows, roll_ghosts, roll_zoom). #}
 
-{% macro note_grid(pitch_rows, total_steps, cells, slides, velocities, root_rows=(), steps_per_bar=0, cuts=(), roll=none, zoom="perform", span=0, oct=0, bar_meter="4/4", chords=none, chance=none, nudge=none, feel=none, arp=none, locks=none) -%}
+{% macro note_grid(pitch_rows, total_steps, cells, slides, velocities, root_rows=(), steps_per_bar=0, cuts=(), roll=none, zoom="perform", span=0, oct=0, bar_meter="4/4", chords=none, chance=none, nudge=none, feel=none, arp=none, locks=none, lock_post="/fragment/locks") -%}
 {#- another meter's bar (meter.py): its beats and its groups' heads, from
     `meter.accents`; 4/4 marks every fourth step, as it always did -#}
 {%- set acc = meter.grid_accents(bar_meter, steps_per_bar) if steps_per_bar else none -%}
@@ -51,7 +51,7 @@
           start cell drawn off its step line, by that share of a step -#}
       {%- set fm = fmarks.get((pitch, step)) if fmarks else none -%}
       {%- set nd = nudge.get(step | string) if nudge and not fm and [pitch, step] in cells and ([pitch, step - 1] not in cells or [pitch, step] in cuts) else none -%}
-      <input type="checkbox" name="cell.{{ pitch }}.{{ step }}" class="cell{% if acc is none %}{% if step % 4 == 0 %} beat{% endif %}{% else %}{{ meter.mark(acc, step, ' ') }}{% endif %}{% if steps_per_bar and step and step % steps_per_bar == 0 %} bar{% endif %}{% if (pitch, step) in marks %} {{ marks[(pitch, step)] }}{% endif %}{% if nd %} nudged{% endif %}{% if fm %} {{ fm[0] }}{% endif %}"{% if nd %} style="--nudge: {{ nd }}" title="{{ '%+d' | format((nd * 100) | round | int) }}% of a step {{ 'late' if nd > 0 else 'early' }}: played off the grid"{% endif %}{% if fm %} style="{{ fm[1] }}"{% if fm[2] %} title="{{ fm[2] }}"{% endif %}{% endif %}{% if [pitch, step] in cuts %} value="cut"{% endif %}{% if [pitch, step] in cells %} checked{% endif %} aria-label="{{ pitch }} step {{ step + 1 }}">
+      <input type="checkbox" name="cell.{{ pitch }}.{{ step }}" class="cell{% if acc is none %}{% if step % 4 == 0 %} beat{% endif %}{% else %}{{ meter.mark(acc, step, ' ') }}{% endif %}{% if steps_per_bar and step and step % steps_per_bar == 0 %} bar{% endif %}{% if (pitch, step) in marks %} {{ marks[(pitch, step)] }}{% endif %}{% if nd %} nudged{% endif %}{% if fm %} {{ fm[0] }}{% endif %}"{% if nd %} style="--nudge: {{ nd }}" title="{{ '%+d' | format((nd * 100) | round | int) }}% of a step {{ 'late' if nd > 0 else 'early' }}: played off the grid"{% endif %}{% if fm and feel.get(pitch ~ "." ~ step) %} data-feel="{{ feel[pitch ~ "." ~ step] | join(",") }}"{% endif %}{% if fm %} style="{{ fm[1] }}"{% if fm[2] %} title="{{ fm[2] }}"{% endif %}{% endif %}{% if [pitch, step] in cuts %} value="cut"{% endif %}{% if [pitch, step] in cells %} checked{% endif %} aria-label="{{ pitch }} step {{ step + 1 }}">
       {%- endfor %}
       {#- the grid arp's notes over the chord (`arrange.arp_view`): placed on
           the row's own step columns, the start and length shares of the
@@ -117,7 +117,7 @@
         chosen field's bars from `data-locks` and posts each change on its
         own (`/fragment/locks`): nothing here is named, so the grid's form
         never carries it. In the velocity lane's PLACE, as the chance's. -#}
-    <div class="velrow lockrow" data-lane="lock" role="group" aria-label="lock row" data-locks="{{ locks.used | tojson | forceescape }}" title="Lock: a step's own value of one parameter — a note starting there plays with it, the whole note. Drag a bar; Delete or a double-click clears it">
+    <div class="velrow lockrow" data-lane="lock" role="group" aria-label="lock row" data-post="{{ lock_post }}" data-locks="{{ locks.used | tojson | forceescape }}" title="Lock: a step's own value of one parameter — a note starting there plays with it, the whole note. Drag a bar; Delete or a double-click clears it">
       <div class="lock-head">
         <select class="rowlabel lock-field" aria-label="the locked parameter" title="the parameter this lane locks — or back to the velocities">
           <option value="">vel</option>
@@ -160,6 +160,16 @@
 {%- elif op == "snap" -%}
 <button type="button" class="btn btn-s pt wide" hx-post="{{ tool }}snap" hx-swap="none"
               title="Snap: every note (every selected note) back on the grid — a take's own timing, release and velocity of each press dropped, so it plays as a grid note" aria-label="snap the notes to the grid" data-cmd="Snap the notes to the grid" data-cmd-group="Pattern">snap</button>
+{%- elif op == "feel" -%}
+<span class="note-feel" role="group" aria-label="the selected notes' own timing and level">
+  {% for part, word, lo, hi, hint in (
+    ("start", "starts", -50, 50, "Where the selected notes start: % of a step after their line (below 0: early). It replaces the step's nudge and the swing"),
+    ("end", "ends", -150, 50, "Where the selected notes are let go: % of a step after their last line (below 0: before it)"),
+    ("level", "level", 1, 100, "How hard the selected notes are struck: % of their step's velocity, so one note of a chord can sit under the others")) -%}
+  <label title="{{ hint }}">{{ word }} <input class="field field-s" type="number" data-note-feel="{{ part }}" min="{{ lo }}" max="{{ hi }}" step="1" disabled aria-label="the selected notes: {{ word }}, %"></label>
+  {% endfor -%}
+  <button type="button" hidden hx-post="{{ tool }}feel" hx-swap="none" data-note-feel-post></button>
+</span>
 {%- elif op == "shorten" -%}
 <button type="button" class="btn btn-s btn-icon pt" hx-post="{{ tool }}resize" hx-vals='{"by": "-1"}' hx-swap="none" data-menu
               title="Shorten the selected notes a step (Ctrl+←)" aria-label="shorten the selected notes" data-cmd="Shorten the selected notes" data-cmd-group="Pattern">⇤</button>
@@ -264,6 +274,7 @@
       {{ roll_op(tool, "double") }}
       {{ roll_op(tool, "snap") }}
     </div>
+    <div class="pt-group" role="group" aria-label="the selected notes">{{ roll_op(tool, "feel") }}</div>
     <div class="pt-group roll-sel" role="group" aria-label="the selection">
       {% for op in ("shorten", "lengthen", "dup", "copy", "paste", "move", "remove") %}{{ roll_op(tool, op) }}
       {% endfor %}

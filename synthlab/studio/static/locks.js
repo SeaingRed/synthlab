@@ -1,7 +1,7 @@
 // synthlab/studio/static/locks.js
 // The lock lane (docs/loop-and-perform.md, "The lock lane"; grids.html
 // `.lockrow`, `locks.view`): a step's lock on one parameter, under Perform's
-// roll in the velocity lane's place (html[data-roll-lane="lock"], roll.js's
+// roll and the Song drawer's (`data-post` names the route) in the velocity lane's place (html[data-roll-lane="lock"], roll.js's
 // flip). This island owns
 //   - the field menu (the row's label: its first item flips back to the
 //     velocities; the field is per browser, `synthlab.lockField`);
@@ -17,7 +17,7 @@
 (() => {
   "use strict";
   const root = document.documentElement, S = () => window.synthlab || {};
-  const post = (values) => S().post?.("/fragment/locks", values, { source: document.getElementById("lock-post-from") });
+  const post = (row, values) => S().post?.(row.dataset.post || "/fragment/locks", values, { source: document.getElementById("lock-post-from") });
   const keep = (v) => { try { return v === undefined ? localStorage.getItem("synthlab.lockField") : localStorage.setItem("synthlab.lockField", v); } catch { return null; } };
   const rowOf = (el) => el?.closest?.(".lockrow");
   const locksOf = (row) => { try { return JSON.parse(row.dataset.locks || "{}"); } catch { return {}; } };
@@ -80,7 +80,7 @@
     const d = drag;
     drag = null;
     if (!d || !d.set.size || !field(d.row)) return;
-    post({ field: field(d.row), step: [...d.set.keys()].join(","), x: [...d.set.values()].join(",") });
+    post(d.row, { field: field(d.row), step: [...d.set.keys()].join(","), x: [...d.set.values()].join(",") });
   });
   document.addEventListener("click", (e) => {
     const p = e.target.closest?.(".lock-pill");
@@ -90,7 +90,7 @@
   });
   document.addEventListener("dblclick", (e) => {
     const lane = e.target.closest?.(".lock-lane.locked");
-    if (lane) post({ field: field(rowOf(lane)), step: lane.dataset.step, clear: "1" });
+    if (lane) post(rowOf(lane), { field: field(rowOf(lane)), step: lane.dataset.step, clear: "1" });
   });
   document.addEventListener("keydown", (e) => {
     const lane = e.target.closest?.(".lock-lane");
@@ -100,11 +100,11 @@
     if (k === "ArrowLeft" || k === "ArrowRight") return go(lanes[i + (k === "ArrowLeft" ? -1 : 1)]);
     if (k === "PageUp") { root.dataset.rollLane = "chance"; return go(row.parentElement.querySelectorAll(".chancerow .vel-lane")[i]); }
     if (lane.classList.contains("idle") || !field(row)) return;
-    if (k === "Delete" || k === "Backspace") { e.preventDefault(); return void post({ field: field(row), step: lane.dataset.step, clear: "1" }); }
+    if (k === "Delete" || k === "Backspace") { e.preventDefault(); return void post(row, { field: field(row), step: lane.dataset.step, clear: "1" }); }
     if (k !== "ArrowUp" && k !== "ArrowDown") return;
     e.preventDefault();
     const now = lane.classList.contains("locked") ? Number(lane.getAttribute("aria-valuenow")) : 0.5;
     const x = Math.max(0, Math.min(1, Math.round((now + (k === "ArrowUp" ? 0.05 : -0.05)) * 100) / 100));
-    show(lane, x); post({ field: field(row), step: lane.dataset.step, x: String(x) });
+    show(lane, x); post(row, { field: field(row), step: lane.dataset.step, x: String(x) });
   });
 })();

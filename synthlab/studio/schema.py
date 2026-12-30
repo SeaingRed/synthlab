@@ -825,6 +825,8 @@ take_turns = {
     "fit": Opt(Num(*limits.BPM_RANGE)),
     "turn": Opt(Num(1, limits.MAX_SECTION_BARS, integer=True)),
     "turns": Opt(Num(1, limits.MAX_SECTION_BARS, integer=True)),
+    # beats into its bar the take starts (absent: on the bar line)
+    "beat": Opt(Num(0.0, limits.MAX_TAKE_BEAT, example=1.5)),
 }
 
 

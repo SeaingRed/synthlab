@@ -343,3 +343,30 @@ without it).
 From htmx it answers 200 + `HX-Refresh: true` (a 303 + `HX-Redirect`
 would be followed by fetch itself, so htmx would never see the header and
 the page would keep the old state); a plain form post still gets the 303.
+
+## Projects by name
+
+`studio/projects.py`, `routes/projects.py`, `fragments/project_bar.html` +
+`projects.html`, `static/projects.js` (Ctrl+S);
+`tests/studio/test_projects.py`, `tests/browser/test_projects.py`.
+
+The session (`state.json`) is always written as it changes. A project is a
+copy of it under a name: `<data dir>/projects/<id>.json`, `{"meta": …,
+"project": <project_payload>}` with the meta alone on the first line, so
+the menu reads one line a project. `projects/open.json` names the open one.
+
+- **Nothing is lost by switching.** New, Open and `/project/import` save the
+  session they replace first (`keep`): into its project, or into a new one
+  named for the song when it is in none and holds any work. So the project
+  left holds its latest state, not its last hand-made save. An imported
+  file becomes a project named for the file.
+- **Undo does not cross projects** (`load_project` drops every ring).
+- **Audio is shared, not copied**: a project names clips, samples and Lab
+  sources. A clip's rename is made in every project (`remap_clips`, the
+  deleted ones too); deleting one names the projects that play it
+  (`clip_usage` / `long_usage` `"projects"`), and what deletes unused
+  clips by itself leaves theirs alone. "Export" bundles one with its audio.
+- **Delete** moves the file to `projects/deleted/`; the menu offers the
+  last one back. Those files are never removed.
+- The bank of saved beats is the session's, so each project has its own; a
+  new project starts with the bank of the one before it.

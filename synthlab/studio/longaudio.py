@@ -291,6 +291,9 @@ def delete_note(use: dict | None) -> str:
     if names:
         listed = ", ".join(f"“{n}”" for n in names[:4])
         said.append(f"the song plays it as {listed}, which will go silent")
+    if use.get("projects"):
+        listed = ", ".join(f"“{n}”" for n in use["projects"][:4])
+        said.append(f"these saved projects play it: {listed}")
     if steps:
         said.append(
             f"{steps} of the song's undo steps hold{'s' if steps == 1 else ''} it"

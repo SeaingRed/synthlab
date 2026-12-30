@@ -467,9 +467,14 @@ moved or removed. A take has no id, so it is named as the page draws it —
 takes `to_section` / `to_track` (default: where it is) and `to_bar`
 (0-based; 1-based with `bar_base=1`, the take menu's field), clamped into
 the section, with `place_take`'s rules at the destination (an audio
-track, `MAX_LANE_CLIPS` a section); the gain goes with it. `op=remove`
+track, `MAX_LANE_CLIPS` a section); the gain goes with it. A `beat`
+(1-based, any fraction: the menu's field) starts it inside its bar —
+stored as `beat`, beats after the bar line, at most
+`limits.MAX_TAKE_BEAT`; absent on the line, so no older song or key
+moved, and kept by a drag to another bar. `op=level` sets its own
+level (`gain`, 0-1.5). `op=remove`
 takes the reference off the song; the clip stays in the store. One undo
-step each ("move take" / "remove take").
+step each (`tests/studio/test_take_place.py`).
 
 ### Long audio: a whole stem on the timeline
 
@@ -738,16 +743,22 @@ rack and lanes" below).
   a field lane on drums or audio). Clearing a cell or removing its
   track drops its lanes; duplicating a section copies them.
 - **UI**: `POST /song/cell/auto` (`op` add / set / remove) from the
-  drawer's `.drawer-lanes` — one htmx form a lane (start, optional mid
-  + its position, end; `hx-trigger="change"`), no script; the arranger
-  cell shows `.cell-auto`. The drawer comes back as a morph, so the
-  slider being nudged keeps keyboard focus. A lane on a section too long to render as
+  drawer's `.drawer-lanes`: a form a lane for its start and end values
+  (`op=set`; `keep=1` leaves the points between them), and under it **the
+  lane's graph** (`lanepoints.js`, `tests/browser/test_lane_points.py`),
+  2-16 points over the section's bars. A click adds a point, a drag moves
+  it (on the beat; Alt: free), a double-click removes it; Shift+click
+  picks several, the arrows nudge them, Delete removes, Ctrl+A / C / V
+  (across lanes too), Esc drops the drag. The picked point's bar and value
+  are typed in two fields; "Hard cut" makes a jump at it. Each gesture is
+  one post (`op=points`, the whole list) and one undo step. The arranger
+  cell shows `.cell-auto`. The drawer comes back as a morph, so a
+  control keeps keyboard focus. A lane on a section too long to render as
   one pass (`MAX_SECTION_SECONDS`) is refused. Undo is the song's own
   ring ("Undo and redo" below): a dragged lane slider is one step.
 - **Not automated** (FX-parameter lanes aside, below): master lanes, lanes on long
   audio, lanes across section boundaries, curve
-  shapes other than linear segments, drawing on a canvas (the drawer
-  writes 2-3 points; the model holds 16). "Open in Perform" and the MIDI
+  shapes other than linear segments. "Open in Perform" and the MIDI
   export carry no lanes.
 
 ### FX-parameter lanes
@@ -956,8 +967,8 @@ resonant low-pass swept open over eight bars.
   rack (`MAX_UNITS`), a unit that is gone, a parameter it does not have, a
   value that is not a number. A move carries the unit as it is, id
   included, so a lane follows it. The Mix view's EQ reaches it too (the
-  strip's lo / mid / hi add the track's first `eq` unit, as on a synth);
-  its pan and sends stay off.
+  strip's lo / mid / hi add the track's first `eq` unit, as on a synth),
+  and so do its pan and sends.
 - **Where its lanes live**: under the key every lane has,
   `section["auto"][track_id]` — an audio track has no cell, so the key is
   its **row in the section**. They are read while the section holds a take
@@ -1003,9 +1014,12 @@ resonant low-pass swept open over eight bars.
   without a take of it, a line saying so. The arranger marks an automated
   row with `.cell-auto`, as a cell. The FX badge on the track head
   ("fx N") counts its units, as on the others.
-- **Not built**: pan and sends on an audio track (the Mix view's are off:
-  a return would need its stem split from the shared one as well); FX on
-  long audio; the rack edited from the Mix view's strip; live keys never
+- **Pan and sends**: a track with either has a stem of its own
+  (`sm._own_takes`), as one with a rack does; the mixer pans it and feeds
+  the returns after its chain (`render._cycle_stems`). A centred track
+  with no send, rack or lane stays in the shared takes stem, so its key
+  and its audio are the ones it always had.
+- **Not built**: FX on long audio; the rack edited from the Mix view's strip; live keys never
   play takes, so nothing live changes.
 
 ### The mixer
@@ -1034,8 +1048,8 @@ edit is a `_commit` (one undo step, saved, `song-changed`).
   when the chain holds `MAX_UNITS`), left in place at 0 afterwards. A new
   duck's release is read off the tempo (`mixer.duck_release`: 0.28 s at
   122 bpm, 0.18 s at 138). A drums track does not duck; an audio track
-  has a level and its EQ (its chain runs over its takes: "An audio
-  track's rack and lanes" above) but no pan, sends or duck yet.
+  has all but the duck (its chain runs over its takes: "An audio
+  track's rack and lanes" above).
 - **Returns** (`song["returns"]`, at most `limits.MAX_RETURNS` = 2):
   `{id, name, fx, gain}`. The defaults are `mixer.DEFAULT_RETURNS`: "A
   Reverb" (decay 2.4 s) and "B Delay" (a dotted eighth on the tempo,
@@ -2061,7 +2075,7 @@ sections under it.
   before the selected section, Arrange by energy, Select cells: range
   mode on / off, and Duplicate / Make unique / Vary / Roll again / Clear
   the selection.
-- **Not built**: drawing a lane (the drawer writes 2-3 points); a bar-exact loop without a cut; dragging a
+- **Not built**: a bar-exact loop without a cut; dragging a
   locator; "delete these bars" from the range's menu (the route is
   there: `op=delete`); a long press THEN a drag as a range (range mode is
   the touch path); a cut of an 8-bar pattern that leaves it whole on one

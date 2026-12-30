@@ -35,6 +35,7 @@ from . import (
     pattern,
     perform,
     presets,
+    projects,
     sampler,
     slots,
     song,
@@ -52,6 +53,7 @@ from . import (
 
 ROUTERS: list = [
     views.router,
+    projects.router,
     patch.router,
     drums.router,
     pattern.router,

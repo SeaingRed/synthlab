@@ -881,6 +881,14 @@ def _variant_sound(c) -> None:
     c.app.state.studio.load_sound(*preset_from_json(raw), label="Tine Test")
 
 
+def _projects(c):
+    """Two projects, the second open; the first at an id a case can name."""
+    c.post("/projects/save-as", data={"name": "One"})
+    (one,) = (_st(c).data_dir / "projects").glob("????????.json")
+    one.replace(one.with_stem("0a0b0c0d"))
+    c.post("/projects/save-as", data={"name": "Two"})
+
+
 CASES: list[Case] = [
     # --- Synths ---
     C("/fragment/patch", "editor", {"cutoff": "900"}),
@@ -1165,6 +1173,19 @@ CASES: list[Case] = [
             "file": ("p.zip", c.get("/project.zip").content, "application/zip")
         },
         setup=_sampled,
+    ),
+    # projects by name: a save leaves the page as it is (the menu is the
+    # answer's body), another session is the whole-page reload
+    C("/projects/save", "editor"),
+    C("/projects/save-as", "song", {"name": "Copy"}, _song),
+    C("/projects/new", "editor"),
+    C("/projects/{pid}/open", "editor", setup=_projects, url="/projects/0a0b0c0d/open"),
+    C(
+        "/projects/{pid}/{op}",
+        "editor",
+        {"name": "Other"},
+        _projects,
+        url="/projects/0a0b0c0d/rename",
     ),
     C("/fragment/bass/key", "bass", {"root": "E1"}),
     C("/fragment/bass/phone-audition", "bass"),
@@ -1909,6 +1930,20 @@ CASES: list[Case] = [
         {"sel": "0:63:A2:A1", "dx": "1"},
         setup=_song_drawer,
         url="/song/pattern/p1/tool/move",
+    ),
+    C(
+        "/song/pattern/{pattern_id}/tool/{op}",
+        "song",
+        {"sel": "n:A1@0", "start": "10"},
+        setup=_song_drawer,
+        url="/song/pattern/p1/tool/feel",
+    ),
+    C(
+        "/song/pattern/{pattern_id}/locks",
+        "song",
+        {"step": "0", "field": "cutoff", "x": "0.5"},
+        setup=_song_drawer,
+        url="/song/pattern/p1/locks",
     ),
     C(
         "/song/pattern/{pattern_id}/tool/{op}",

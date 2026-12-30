@@ -295,9 +295,15 @@ def test_every_island_states_a_budget_and_keeps_it():
     # owns the slots, and is full — 110;
     # loopsplit.js is one loop as four parts at once (the slots it fills, its
     # four lanes, joining them again) — 111
-    assert len(islands) == 111, [p.name for p in islands]
+    # lanepoints.js is an automation lane's graph (add, drag, pick, copy its
+    # points): songcell.js, the drawer's own, is nearly full — 112; and
+    # notefeel.js (the selected notes' timing and level): roll.js is full — 113; and
+    # projects.js (Ctrl+S on every page) — 114
+    assert len(islands) == 114, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
+        "notefeel.js": 45,
+        "projects.js": 24,
         "zoom.js": 70,
         "steps.js": 325,  # 270 + Kit's stacked hit lanes + the articulation lane
         "songsel.js": 120,
@@ -433,6 +439,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/lab.js",
         "/static/labchop.js",
         "/static/labview.js",
+        "/static/lanepoints.js",
         "/static/layout.js",
         "/static/letters.js",
         "/static/library.js",
@@ -453,6 +460,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/midilearn.js",
         "/static/mixer.js",
         "/static/motion.js",
+        "/static/notefeel.js",
         "/static/pagefill.js",
         "/static/pagemotion.js",
         "/static/palette.js",
@@ -462,6 +470,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/perform.js",
         "/static/pfx.js",
         "/static/piano.js",
+        "/static/projects.js",
         "/static/roll.js",
         "/static/rowsounds.js",
         "/static/samplerec.js",

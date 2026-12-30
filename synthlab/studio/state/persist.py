@@ -486,6 +486,9 @@ class Persistence:
         self.rename_clip_refs(old, new)
         self.song_undo_remap(lambda c: new if c == old else c)
         labchops.clip_renamed(self.data_dir, old, new)
+        from .. import projects  # lazy: projects reads this package's model
+
+        projects.remap_clips(self.data_dir, lambda c: new if c == old else c)
 
     def rename_clip_everywhere(self, old: str, new: str) -> bool:
         """THE clip rename: the clip itself (`clips.rename_clip`), then
@@ -517,16 +520,17 @@ class Persistence:
         _map_song(self.song, fn)
         _map_baselines(self.baselines, fn)
 
-    def clip_usage(self) -> dict[str, dict[str, int]]:
+    def clip_usage(self) -> dict[str, dict]:
         """Where the session holds each clip, read only: `{name: {"song":
         takes in the song, "lane": places on the clip lane, "drums": drum
         rows (the loop's and the song's drums tracks), "saved": revert
-        points, "undo": steps of the song's undo / redo ring}}`, a key only
+        points, "undo": steps of the song's undo / redo ring, "projects": the
+        names of the saved projects that hold it (`projects.using`)}}`, a key only
         where the count is not 0. What deleting a clip says first: the
         traversal is `remap_clip_refs`'s, plus the ring (`song_undo_clips`)
         — an undo must not be the way a reference to a deleted file comes
         back unannounced."""
-        out: dict[str, dict[str, int]] = {}
+        out: dict[str, dict] = {}
 
         def note(names, where: str, by: int = 1) -> None:
             for c in names:
@@ -550,6 +554,10 @@ class Persistence:
             note(set(held), "saved")
         for c, steps in self.song_undo_clips().items():
             note([c], "undo", steps)
+        from .. import projects  # lazy, as above
+
+        for c, names in projects.using(self.data_dir).items():
+            out.setdefault(c, {})["projects"] = names
         return out
 
     def long_usage(self) -> dict[str, dict]:
@@ -565,4 +573,8 @@ class Persistence:
             )
         for sid, steps in self.song_undo_long().items():
             out.setdefault(sid, {"names": [], "undo": 0})["undo"] = steps
+        from .. import projects  # lazy, as above
+
+        for sid, names in projects.using(self.data_dir, "long").items():
+            out.setdefault(sid, {"names": [], "undo": 0})["projects"] = names
         return out

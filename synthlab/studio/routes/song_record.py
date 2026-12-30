@@ -508,9 +508,11 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
 
     - `op=move`: to `to_section` / `to_track` (default: where it is) at
       `to_bar` (0-based; 1-based with `bar_base=1`, the take menu's field),
-      clamped into the section. The destination follows `place_take`'s
+      clamped into the section, and with `beat` (1-based, 2.5 = halfway
+      through beat 2) that far into its bar. The destination follows `place_take`'s
       rules (an audio track, MAX_LANE_CLIPS a section).
     - `op=remove`: the take leaves the song; its clip stays in the store.
+    - `op=level`: `gain` (0..1.5, 1 = as recorded), this placing's own level.
     - `op=turns`: it plays `turns` times over, end to end (its right edge
       dragged). A take that was no loop goes round in its clip's bars.
     - `op=fit`: `on=1` stretches it to the song's tempo from the one its
@@ -520,7 +522,7 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     One undo step each ("move take" / "remove take"). A take that is no
     longer there, or a refused destination, is a 422 toast."""
     op = form.get("op", "")
-    if op not in ("move", "remove", "turns", "fit"):
+    if op not in ("move", "remove", "level", "turns", "fit"):
         return Response(status_code=422)
     sid, tid, clip = (form.get(k, "") for k in ("section_id", "track_id", "clip"))
     said: dict = {}
@@ -530,6 +532,18 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
         if op == "remove":
             sm.remove_take(song, sid, tid, clip, at)
             said["text"] = f"Removed {clip} from {_section(song, sid)['name']}."
+            return
+        if op == "level":
+            take = _section(song, sid)["audio"]
+            take = take[sm._take_at(_section(song, sid), tid, clip, at)]
+            try:
+                gain = float(form.get("gain", ""))
+            except ValueError:
+                gain = math.nan
+            if not math.isfinite(gain):
+                raise sm.SongError("A level is a number.")
+            take["gain"] = min(1.5, max(0.0, gain))
+            said["text"] = f"{clip} at {take['gain'] * 100:.0f}%."
             return
         if op in ("turns", "fit"):
             sec = _section(song, sid)
@@ -544,11 +558,33 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
             song, sid, tid, clip, at, to["id"], form.get("to_track") or tid, bar
         )
         said["text"] = f"Moved {clip} to {to['name']}, bar {landed + 1}."
+        if form.get("beat", "").strip():
+            said["text"] = said["text"][:-1] + _off_the_bar(
+                song, to, form.get("to_track") or tid, clip, landed, form
+            )
 
     def then():
         return {"studio-toast": {"message": said["text"]}}
 
     return _commit(svc, change, label=f"{op} take", then=then)
+
+
+def _off_the_bar(song: dict, sec: dict, tid, clip: str, at: int, form: dict) -> str:
+    """Set the take's place inside its bar from `beat` (1-based), held
+    short of the next bar line; ", beat N." to say."""
+    try:
+        beat = float(form["beat"]) - 1.0
+    except ValueError:
+        beat = math.nan
+    if not math.isfinite(beat):
+        raise sm.SongError("The beat is a number.")
+    top = min(limits.MAX_TAKE_BEAT, sm.section_clock(song, sec).bar_beats - 0.001)
+    take = sec["audio"][sm._take_at(sec, tid, clip, at)]
+    take["beat"] = round(min(top, max(0.0, beat)), 4)
+    said = f", beat {take['beat'] + 1:g}."
+    if not take["beat"]:
+        del take["beat"]
+    return said
 
 
 def _turned(svc, song: dict, take: dict, form: dict) -> str:

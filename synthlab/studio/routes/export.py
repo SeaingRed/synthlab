@@ -11,6 +11,7 @@ import logging
 import os
 import tempfile
 import zipfile
+from pathlib import Path
 from typing import Annotated
 
 import numpy as np
@@ -21,7 +22,7 @@ from starlette.background import BackgroundTask
 from ... import midifile
 from ...audio import EXPORT_FORMATS, CodecUnavailable, codec, encode
 from ...effects import to_stereo
-from .. import limits, midi_bridge, projectzip, song_play
+from .. import limits, midi_bridge, projects, projectzip, song_play
 from ..files import zip_write
 from ..render import _to_wav_bytes
 from ..routing import (
@@ -80,7 +81,9 @@ def project_bundle(svc: Svc) -> OutsideLock:
 def project_import(request: Request, upload: ProjectUpload, svc: Svc) -> Response:
     """A project.json (the state alone) or a bundle from /project.zip (the
     state and its audio: `projectzip.read` validates the whole bundle and
-    the project loads before any of its audio is written)."""
+    the project loads before any of its audio is written). The session it
+    replaces is kept as a project (`projects.keep`), and it becomes one
+    itself, named for the file."""
     if upload.data is None and not upload.too_large:
         return HTMLResponse("missing file", status_code=422)
     bundle = None
@@ -96,6 +99,7 @@ def project_import(request: Request, upload: ProjectUpload, svc: Svc) -> Respons
             return Response("project file too large", status_code=413)
         else:
             data = json.loads(upload.data.decode("utf-8"))
+        projects.keep(svc.state)  # the one it replaces is a project first
         svc.state.load_project(data)
     except Exception:
         # Exception, not a list of types: whatever a hostile file makes
@@ -116,6 +120,10 @@ def project_import(request: Request, upload: ProjectUpload, svc: Svc) -> Respons
     finally:
         # the session changed whatever became of its audio
         svc.reset_caches()
+    try:
+        projects.adopt(svc.state, Path(upload.name.replace("\\", "/")).stem)
+    except OSError, ValueError:  # the session is in: only its name is missing
+        log.warning("project import: not kept by name", exc_info=True)
     if request.headers.get("HX-Request"):
         # htmx posts with fetch(), which follows a 303 by itself: htmx only
         # saw the redirected page's 200 (no HX-Redirect on it) under

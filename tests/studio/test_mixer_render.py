@@ -436,8 +436,8 @@ def test_duck_and_eq_are_the_tracks_own_units_added_on_first_touch():
     assert mixer.duck_of(lead) == 0.0 and len(lead["fx"]) == 2
     with pytest.raises(sm.SongError, match="synth"):
         mixer.set_strip(s, ids["drums"], {"duck": "0.5"})
-    with pytest.raises(sm.SongError, match="audio"):
-        mixer.set_strip(s, ids["vox"], {"pan": "0.5"})
+    mixer.set_strip(s, ids["vox"], {"pan": "0.5"})  # audio pans as the rest do
+    assert sm._track(s, ids["vox"])["pan"] == 0.5
     lead["fx"] = clean_chain([{"kind": "drive", "params": {}}] * 6)
     with pytest.raises(sm.SongError, match="full"):
         mixer.set_strip(s, ids["lead"], {"duck": "0.5"})
@@ -489,7 +489,6 @@ def test_the_view_context_draws_every_track_and_return():
     ctx = mixer.context(s)
     assert [x["name"] for x in ctx["strips"]] == ["Lead", "Pad", "Drums", "Vox"]
     assert ctx["returns"] == [] and ctx["can_add_return"] and not ctx["metered"]
-    assert [x["chained"] for x in ctx["strips"]] == [True, True, True, False]
     mixer.set_strip(s, ids["pad"], {"send.0": "0.5", "pan": "-0.3"})
     rid = s["returns"][0]["id"]
     ctx = mixer.context(s, {sid: {ids["pad"]: (0.5, 0.25), rid: (0.1, 0.05)}})

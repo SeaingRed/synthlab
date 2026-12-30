@@ -1519,6 +1519,15 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
         out.append((name, stem, ring))
         if own.get("sends"):
             feeds.append((name, key, stem, ring))
+    takes_out = []
+    for name, key, stem, ring in _take_stems(flat, n, cache, clip_root):
+        own = flat.mix.get(name) or {}
+        if own.get("pan"):
+            stem = fx_pan(stem, own["pan"])
+            ring = None if ring is None else fx_pan(ring, own["pan"])
+        takes_out.append((name, stem, ring))
+        if own.get("sends"):
+            feeds.append((name, key, stem, ring))
     if feeds:
         out += _return_stems(flat, feeds, n, cache)
     if flat.arr.clips:
@@ -1527,22 +1536,20 @@ def _cycle_stems(parts, n: int, cache: StemCache | None, clip_root) -> list:
             (name, raw, None)
             for name, _own, raw in render_stems_raw(takes, cache=cache)
         ]
-    if flat.takes:
-        out += _take_stems(flat, n, cache, clip_root)
-    return out
+    return out + takes_out
 
 
 def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
-    """The stems of the audio tracks with a rack or a lane in this section
-    (`flat.takes`, `song_model._own_takes`), `(name, stem, out)` like any
-    other. A track's takes are placed as the shared takes stem places them
-    (`build_clips_song`) and cut at the cycle's end; then its chain runs
-    ONCE over the cycle and one cycle more, so a reverb or a delay rings on
-    into the next pass like any stem's — with its FX-parameter lanes
-    (`flat.fx_auto`, `fxauto.render`: two rings, as a synth stem's). Its
-    level lane (`flat.gains`) scales the finished stem, past the cache.
-    Keyed by the takes' content, the chain and its clock, the cycle and
-    the lanes the chain plays."""
+    """The stems of the audio tracks with a rack, a lane, a pan or a send in
+    this section (`flat.takes`, `song_model._own_takes`), `(name, stem key,
+    stem, out)`: before the pan, which the caller puts on. A track's takes are
+    placed as the shared takes stem places them (`build_clips_song`) and cut at the
+    cycle's end; then its chain runs ONCE over the cycle and one cycle more, so a
+    reverb or a delay rings on into the next pass like any stem's — with its
+    FX-parameter lanes (`flat.fx_auto`, `fxauto.render`: two rings, as a synth
+    stem's). Its level lane (`flat.gains`) scales the finished stem, past the cache.
+    Keyed by the takes' content, the chain and its clock, the cycle and the lanes
+    the chain plays."""
     from . import fxauto
 
     span = 2 * n / SR
@@ -1596,7 +1603,7 @@ def _take_stems(flat, n: int, cache: StemCache | None, clip_root) -> list:
         points = flat.gains.get(name)
         if points and ring is not None:
             ring = _lane_gain(np.concatenate([stem[:n], ring]), points, n)[n:]
-        out.append((name, _lane_gain(stem, points, n), ring))
+        out.append((name, key, _lane_gain(stem, points, n), ring))
     return out
 
 

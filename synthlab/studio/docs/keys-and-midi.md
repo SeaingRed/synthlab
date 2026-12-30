@@ -1700,6 +1700,7 @@ add a row before adding a listener.
 | mixer strip: M, S | click, Space / Enter, a tap | mute, solo | the button (an htmx post) |
 | mixer strip | focus or press anything in it | it is the focused strip (`[data-focus]`): the bar's "M strip" / "S strip" act on it, and in the deck's focus mode its first four controls are the dials | mixer.js marks it; deck.js reads the fieldset |
 | Mix view | Space; L; Ctrl+Z / Ctrl+Shift+Z | play the song / pause it (Space again resumes); loop the section shown; the song's undo / redo | transport.js (Space), song.js (L); mixer.js (the undo keys) |
+| every page | **Ctrl+S** (in a field too) | save the project (`state.md`, "Projects by name") | projects.js (window capture) |
 | the keyboard dock (every page): the keys arp | click; **Alt+A** (not a field) | the keys arp on / off ("The keys arp") | arp.js (window capture) |
 | the keyboard dock (every page), typing → keys \| pads on Perform | click; **Alt+P** | typing plays the dock's keys (the default) or Perform's pads and FX keys | piano.js (window capture; Alt+P only where `#perform-pads` is) |
 | the keyboard dock's typing, any layout | a key a page owns (`#view[data-own-keys]`: L on Song and Mix); a key typed into a focused step grid, the playlist, the jam's grid, a chord tile, the ruler, the Lab's wave or an edge | the page's, never a note | piano.js `typing` — the page's island |

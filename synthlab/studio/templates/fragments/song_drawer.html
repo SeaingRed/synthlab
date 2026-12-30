@@ -317,7 +317,9 @@
       track's sound (an audio track's row: its level and its rack's units).
       Each row is a form posting /song/cell/auto on change;
       the drawer comes back by its region watch, readouts and thumbnail
-      redrawn. No script: the sliders are the editor. -#}
+      redrawn. The sliders are the lane's two ends; the graph under them is
+      every point (lanepoints.js), each a button: drawn here whole, so a
+      redraw is a morph onto what the script drew. -#}
   <div class="drawer-lanes" role="group" aria-label="Automation of {{ d.track.name }} in {{ d.section.name }}">
     <span class="caps label-text" title="Each lane runs once across {{ d.section.name }}, start to end, and again on every repeat">automation</span>
     {% for ln in d.lanes %}
@@ -332,23 +334,14 @@
       <form class="lane-form" hx-post="/song/cell/auto" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
             aria-label="{{ ln.label }} over {{ d.section.name }}">
         <input type="hidden" name="op" value="set">
+        <input type="hidden" name="keep" value="1">
         <input type="hidden" name="section_id" value="{{ d.section.id }}">
         <input type="hidden" name="track_id" value="{{ d.track.id }}">
         <input type="hidden" name="target" value="{{ ln.target }}">
         <span class="lane-name">{{ ln.label }}</span>
-        <svg class="lane-shape" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ ln.shape }}" fill="none"></polyline></svg>
         <label>start <input type="range" class="knob knob-s" name="start" min="0" max="1" step="0.01" value="{{ ln.start }}"
                             aria-label="{{ ln.label }} at the start of {{ d.section.name }}">
           <output data-untyped>{{ ln.start_text }}</output></label>
-        <label class="lane-mid" title="A third point between the start and the end"><input type="checkbox" class="check" name="mid_on" {% if ln.mid %}checked{% endif %}> mid</label>
-        {% if ln.mid %}
-        <label>at <input type="range" class="knob knob-s" name="mid_at" min="0.05" max="0.95" step="0.05" value="{{ ln.mid[0] }}"
-                         aria-label="where the mid point sits in {{ d.section.name }}">
-          <output data-pct>{{ (ln.mid[0] * 100) | round | int }}%</output></label>
-        <label>value <input type="range" class="knob knob-s" name="mid" min="0" max="1" step="0.01" value="{{ ln.mid[1] }}"
-                            aria-label="{{ ln.label }} at the mid point">
-          <output data-untyped>{{ ln.mid_text }}</output></label>
-        {% endif %}
         <label>end <input type="range" class="knob knob-s" name="end" min="0" max="1" step="0.01" value="{{ ln.end }}"
                           aria-label="{{ ln.label }} at the end of {{ d.section.name }}">
           <output data-untyped>{{ ln.end_text }}</output></label>
@@ -357,6 +350,29 @@
       {% set gone = {"op": "remove", "section_id": d.section.id, "track_id": d.track.id, "target": ln.target} %}
       <button type="button" class="btn btn-s btn-icon btn-danger pt danger" hx-post="/song/cell/auto" hx-vals='{{ gone | tojson }}' hx-swap="none"
               title="Remove this lane" aria-label="remove the {{ ln.label }} lane">✕</button>
+      {% if not ln.missing %}
+      <div class="lane-edit" role="group" aria-label="{{ ln.label }}: the lane's points" hx-sync="this:queue last"
+           data-section="{{ d.section.id }}" data-track="{{ d.track.id }}" data-target="{{ ln.target }}"
+           data-bars="{{ d.lane_bars }}" data-beats="{{ d.lane_beats }}"
+           data-lo="{{ ln.scale.lo }}" data-hi="{{ ln.scale.hi }}" data-digits="{{ ln.scale.digits }}" data-unit="{{ ln.scale.unit }}">
+        <div class="lane-graph" style="--bars: {{ d.lane_bars }}" title="Click to add a point · drag to move it (Alt: off the beat) · double-click or Delete removes it · Shift+click picks several · arrows nudge">
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ ln.shape }}" fill="none"></polyline></svg>
+          {% for t, v, text in ln.points %}
+          <button type="button" class="lane-pt" style="--x: {{ (t * 100) | round(3) }}%; --y: {{ ((1 - v) * 100) | round(3) }}%" data-t="{{ t }}" data-v="{{ v }}"
+                  aria-label="{{ ln.label }} point {{ loop.index }}: bar {{ (t * d.lane_bars + 1) | round(2) }}, {{ text }}"></button>
+          {% endfor %}
+        </div>
+        <div class="lane-tools">
+          <label>bar <input class="field field-s" type="number" name="lane-bar" min="1" step="any" disabled aria-label="bar of the picked point"></label>
+          <label>value <input class="field field-s" type="number" name="lane-value" step="any" disabled aria-label="value of the picked point"> {{ ln.scale.unit }}</label>
+          <button type="button" class="btn btn-s" data-lane-do="cut" disabled title="Drop straight to the bottom at the picked point and stay there to the end">Hard cut</button>
+          <button type="button" class="btn btn-s" data-lane-do="all" title="Pick every point (Ctrl+A)">All</button>
+          <button type="button" class="btn btn-s" data-lane-do="copy" title="Copy the picked points, or the whole lane (Ctrl+C)">Copy</button>
+          <button type="button" class="btn btn-s" data-lane-do="paste" title="Paste at the picked point, or where they were copied from (Ctrl+V): any lane, any section">Paste</button>
+          <button type="button" class="btn btn-s" data-lane-do="delete" disabled title="Remove the picked points (Delete)">Remove</button>
+        </div>
+      </div>
+      {% endif %}
     </div>
     {% endfor %}
     {% if d.lane_choices or d.lane_fx_choices %}

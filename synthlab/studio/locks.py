@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 
 from ..params import PARAMS
+from . import limits
 from .curves import CURVABLE
 from .paramui import UI
 
@@ -94,12 +95,51 @@ def set_lock(locks: dict, step: int, field: str, v: float | None) -> dict:
     return out
 
 
+def edit(locks: dict, cells, form: dict) -> dict:
+    """The lock lane's post (`/fragment/locks`, `/song/pattern/{id}/locks`)
+    on `locks`: `step` (one, or several comma-separated: a drag across the
+    lane is one post), `field` and `x` (a share of the field's range a
+    step, `value`), or `clear=1` (those locks gone; with no `field`, every
+    lock on the steps). ValueError for a malformed post, `NoNote` where no
+    note starts to hold the lock."""
+    raw = str(form.get("step", "")).split(",")[: limits.MAX_GRID_STEPS]
+    field = form.get("field", "")
+    if not all(r.isdigit() and len(r) <= 6 for r in raw):
+        raise ValueError("step")
+    if field and field not in RANGES:
+        raise ValueError("field")
+    steps, new = [int(r) for r in raw], locks or {}
+    if field and "clear" not in form:
+        xs = [float(x) for x in str(form.get("x", "")).split(",")]
+        if len(xs) != len(steps) or not all(0.0 <= x <= 1.0 for x in xs):
+            raise ValueError("x")
+        if not set(steps) <= {int(c[1]) for c in cells}:
+            raise NoNote("A lock sits on a note: draw one on that step first.")
+        for st, x in zip(steps, xs, strict=True):
+            new = set_lock(new, st, field, value(field, x))
+        return new
+    for st in steps:
+        if field:
+            new = set_lock(new, st, field, None)
+        else:
+            new = {k: v for k, v in new.items() if k != str(st)}
+    return new
+
+
+class NoNote(Exception):
+    """A lock asked for on a step no note sits on (the message says so)."""
+
+
 def view(arr) -> dict:
     """The lock lane as the roll draws it: the fields (the locked ones
     first, then `FIELDS`) and, per locked field, its steps' shares and
     read-outs. An unlocked step plays the patch's value, which the lane
     does not draw (the patch's panel shows it)."""
-    locks = getattr(arr, "note_locks", None) or {}
+    return view_of(getattr(arr, "note_locks", None) or {})
+
+
+def view_of(locks: dict) -> dict:
+    """`view` of a lane's locks alone (a song pattern's, in the drawer)."""
     used: dict[str, dict] = {}
     for step, fields in sorted(locks.items(), key=lambda kv: int(kv[0])):
         for f, v in fields.items():
