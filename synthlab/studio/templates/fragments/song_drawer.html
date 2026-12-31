@@ -16,7 +16,7 @@
 {% set d = song_drawer %}
 {% set p = d.pattern if d else none %}
 <section id="song-drawer" class="song-drawer module" data-module="song.editor" aria-label="Pattern editor"
-         {% if p %}data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" style="--pattern-color: {{ pattern_colors[p.id] }}"{% elif d and d.audio %}data-kind="audio" data-track-id="{{ d.track.id }}"{% endif %}
+         {% if p %}data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" style="--pattern-color: {{ pattern_colors[p.id] }}"{% elif d and d.audio %}data-kind="audio" data-track-id="{{ d.track.id }}"{% if d.color %} style="--pattern-color: {{ d.color }}"{% endif %}{% endif %}
          {% if d and d.section %}data-section-id="{{ d.section.id }}"{% if not d.audio %} data-track-id="{{ d.track.id }}"{% endif %}{% endif %}
          {#- a trimmed block: where its pattern starts and how long it plays,
              in bars — the two playheads count the pattern from there -#}
@@ -250,9 +250,14 @@
   <div class="drawer-takes">
     <div class="take-list" role="group" aria-label="Takes on {{ d.track.name }}">
       {% for k in d.takes %}
+      <div class="take-item">
+      {% if k.hear %}<button type="button" class="btn btn-icon btn-s btn-ghost btn-toggle take-hear" data-cell-solo="{{ k.hear }}" data-solo-once data-solo-label="{{ k.name }}" aria-pressed="false"
+              aria-label="play {{ k.name }}, {{ k.section }} bar {{ k.bar }}" title="Hear this take alone, through its effects and {{ d.track.name }}'s"><span class="when-off">▶</span><span class="when-on">■</span></button>{% endif %}
       <button type="button" class="take-row" aria-pressed="{{ 'true' if d.take and k.at == d.take.at else 'false' }}"
               hx-post="/song/drawer" hx-vals='{{ k.at | tojson }}' hx-swap="none" title="{{ k.name }}: {{ k.section }}, bar {{ k.bar }}">
-        <b>{{ k.name }}</b><small>{{ k.section }} · bar {{ k.bar }}{% if k.fx %} · {{ k.fx | length }} fx{% endif %}</small></button>
+        <b>{{ k.name }}</b><small>{{ k.section }} · bar {{ k.bar }}{% if k.fx %} · {{ k.fx | length }} fx{% endif %}</small>
+        {%- if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')" aria-hidden="true"></i>{% endif %}</button>
+      </div>
       {% else %}
       <p class="empty-state">No takes on {{ d.track.name }} yet. Arm it with ● and record, or drag a clip or a loop onto its row.</p>
       {% endfor %}
@@ -263,6 +268,16 @@
     {% set turn = k.turn or [once | round(0, "ceil") | int, 1] | max %}
     {% set x = dict(k, most=[(k.bars - k.bar + 1) // turn, 1] | max | int) %}
     <div class="take-edit" role="group" aria-label="{{ k.name }}, {{ k.section }}">
+      {#- the take itself: ▶ loops it, and every edit below is heard as it
+          lands; another take picked while it loops is the one heard -#}
+      {% if k.hear %}
+      <div class="take-stage">
+        <button type="button" class="btn btn-play btn-toggle take-play" data-cmd="Play this take alone" data-cmd-group="Song" aria-pressed="false"
+                data-cell-solo="{{ k.hear }}" data-solo-pattern="take" data-solo-secs="{{ k.secs }}" data-solo-from="{{ k.from }}" data-solo-label="{{ k.name }}"
+                title="Loop {{ k.name }} alone, through its effects and {{ d.track.name }}'s: every edit is heard as it lands"><span class="when-off">▶ Take</span><span class="when-on">■ Stop</span></button>
+        <div class="take-wave" aria-hidden="true">{% if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')"></i>{% endif %}<i class="take-at" hidden></i></div>
+      </div>
+      {% endif %}
       <div class="take-edit-forms take-menu">
         {{ take_forms.rename(x) }}{{ take_forms.place(k.at, x) }}
         <div class="menu-row">{{ take_forms.leave(k.at, x) }}</div>

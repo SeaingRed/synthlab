@@ -410,6 +410,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/song/plan.json"),  # the player's plan
     (["GET"], "/song/section/{section_id}.wav"),
     # the finger drums: a voice of the song drums track's own kit
+    (["GET"], "/song/take/{section_id}/{track_id}.wav"),  # ▶ on one take
     (["GET"], "/song/track/{track_id}/hit/{voice}.wav"),
     (["GET"], "/song/track/{track_id}/lanes"),  # what "automate…" may move
     (["GET"], "/song/versions"),
@@ -841,6 +842,8 @@ RENDER_OUTSIDE_LOCK = {
     "/song/section/{section_id}.wav",
     # the drawer's "solo this cell": a section of the stems render
     "/song/cell/{section_id}/{track_id}.wav",
+    # ... and one take of it
+    "/song/take/{section_id}/{track_id}.wav",
     # ... and on a pool pattern: a section of its own, through a lane
     "/song/pattern/{pattern_id}/play.wav",
     "/fragment/breed/generation",

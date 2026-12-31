@@ -56,13 +56,17 @@ from collections.abc import Callable, Iterable
 from html import escape
 from typing import Annotated
 
+import numpy as np
 from fastapi import Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from ...audio import wav_bytes
+from ...core import SR
 from ...sequencer import SCALES, midi, name_of
 from .. import (
     beatgen,
     beatpick,
+    clips,
     drumops,
     limits,
     locks,
@@ -252,6 +256,50 @@ def song_cell_wav(
             result = svc.section_result(solo, index, loop=True, gain=gain)
         return Response(
             result.wav, media_type="audio/wav", headers={"Cache-Control": "no-cache"}
+        )
+
+    return OutsideLock(run)
+
+
+@router.get("/song/take/{section_id}/{track_id}.wav")
+@render_outside_lock
+def song_take_wav(
+    section_id: str,
+    track_id: str,
+    svc: Svc,
+    clip: str = "",
+    at_bar: int = 0,
+    skip: Annotated[float | None, Query(allow_inf_nan=False)] = None,
+) -> Response | OutsideLock:
+    """▶ on a take: that one placed take alone (`song_play.take_song`)
+    through its own effects, then its track's, at the level it has in the
+    mix, cut to where it plays (`song_play.take_song`). The section's own
+    render, so nothing here is a second render path; it loops, since what
+    rings past the section's end is folded onto its start. 404 for a take
+    that is not there. Renders outside the studio lock, from a snapshot."""
+    song, master = svc.song_snapshot()
+    index = sm.section_index(song, section_id)
+    if index is None:
+        return Response(status_code=404)
+    sec = song["sections"][index]
+    try:
+        at = sm._take_at(sec, track_id, clip, at_bar, skip)
+    except sm.SongError:
+        return Response(status_code=404)
+    secs = clips.seconds(svc.state.data_dir, clip)
+
+    def run() -> Response:
+        solo, start, length = song_play.take_song(song, section_id, track_id, at, secs)
+        gain = svc.heard_gain(song, master, wait=False)
+        audio = svc.live_result(solo, index, loop=True, gain=gain).audio()
+        a, n = round(start * SR), max(1, round(length * SR))
+        out = np.take(audio, np.arange(a, a + n), axis=0, mode="wrap")
+        fade = min(n, SR // 200)
+        out[n - fade :] *= np.linspace(1.0, 0.0, fade)[:, None]
+        return Response(
+            wav_bytes(out),
+            media_type="audio/wav",
+            headers={"Cache-Control": "no-cache"},
         )
 
     return OutsideLock(run)

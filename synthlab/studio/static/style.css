@@ -9169,21 +9169,51 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 /* the inspector on an audio track: Takes shows the takes, FX the track's rack and lanes */
 .song-view[data-insp="fx"] .drawer-takes, .song-view:not([data-insp="fx"]) .song-drawer[data-kind="audio"] > :is(.drawer-fx, .drawer-lanes) { display: none; }
 .song-drawer[data-kind="audio"] > .drawer-head { display: none; } /* (the bar over it has the name) */
-.drawer-takes { display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr); gap: var(--s3); align-items: start; min-height: 0; }
-.take-list { display: grid; gap: 1px; align-content: start; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
-.take-row { all: unset; box-sizing: border-box; display: grid; gap: 1px; padding: var(--s1) var(--s2); border-radius: var(--r-s); cursor: pointer; }
-.take-row > b { font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Takes tab fills its pane, whatever its shape: the pane is a container
+   (`takes`), the list beside the picked take, or over it when it is narrow.
+   The list lends the pane no height of its own (`contain: size`), so the
+   playlist keeps its share; the wave and the words take what is left. */
+#view .song-drawer[data-kind="audio"]:not([hidden]) { container: takes / inline-size; display: flex; flex-flow: column nowrap; }
+#view .song-drawer[data-kind="audio"] > * { flex: none; }
+#view .song-drawer[data-kind="audio"] > .drawer-takes { flex: 1 0 auto; }
+.drawer-takes { display: grid; grid-template-columns: clamp(180px, 26cqi, 340px) minmax(0, 1fr); gap: var(--s3); min-width: 0; }
+.take-list { display: grid; gap: 1px; align-content: start; contain: size; min-height: 190px; overflow-y: auto; scrollbar-width: thin; }
+.take-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.take-hear { color: var(--signal-text); }
+.take-row { all: unset; box-sizing: border-box; position: relative; display: grid; gap: 1px; grid-template-columns: minmax(0, 1fr) minmax(0, 32%); column-gap: var(--s2);
+  padding: var(--s1) var(--s2); border-radius: var(--r-s); cursor: pointer; }
+.take-row > :is(b, small) { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.take-row > b { font-size: var(--fs-s); }
 .take-row > small { font-size: var(--fs-xs); color: var(--text-dim); }
+.take-row > .wave { position: static; grid-area: 1 / 2 / span 2; opacity: .75; }
 .take-row:hover { background: color-mix(in oklch, var(--text), transparent 92%); }
 .take-row[aria-pressed="true"] { background: color-mix(in oklch, var(--accent), transparent 80%); }
 .take-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.take-edit { display: grid; grid-template-columns: minmax(300px, 3fr) minmax(280px, 2fr); gap: var(--s2) var(--s3); min-width: 0; }
-.take-edit > .fx-scope { grid-column: 1 / -1; min-width: 0; }
-.take-edit-forms { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-content: start; align-items: center; }
+.take-edit { display: grid; min-width: 0; gap: var(--s2) var(--s3); grid-template: "stage stage" minmax(64px, 1fr) "forms words" minmax(min-content, 1fr) "rack rack" auto / minmax(0, 3fr) minmax(0, 2fr); }
+.take-stage { grid-area: stage; display: flex; gap: var(--s2); align-items: stretch; min-width: 0; }
+.take-play { align-self: center; min-width: 7.5em; }
+[data-cell-solo][data-busy] { animation: vai-wait .9s ease-in-out infinite alternate; }
+.take-wave { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-s); background: var(--bg-inset); border: 1px solid var(--line); }
+.take-wave > .take-at { position: absolute; inset: 0 auto; width: 2px; margin-left: -1px; background: var(--accent); }
+.take-edit > .fx-scope { grid-area: rack; min-width: 0; }
+.take-edit-forms { grid-area: forms; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-content: start; align-items: center; }
 .take-edit .menu-row { border: 0; padding: 0; }
-.take-edit-words .take-lyrics { display: grid; gap: var(--s15); }
-.take-edit-words label { display: grid; gap: var(--s05, 2px); }
-.take-edit-words textarea { width: 100%; }
+.take-edit-forms > .take-level { flex: 1 1 200px; }
+.take-edit-forms > .take-level > label { flex: 1; }
+.take-edit-forms > .take-level input[type="range"] { flex: 1; width: auto; min-width: 60px; }
+.take-edit-words { grid-area: words; display: grid; min-width: 0; }
+.take-edit-words .take-lyrics { display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; gap: var(--s15); }
+.take-edit-words label { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s05, 2px); }
+.take-edit .take-edit-words textarea { box-sizing: border-box; width: 100%; height: 100%; min-height: 72px; resize: none; }
+@container takes (max-width: 900px) {
+  .take-edit { grid-template: "stage" minmax(64px, 1fr) "forms" auto "words" minmax(120px, 1.4fr) "rack" auto / minmax(0, 1fr); }
+}
+/* (an empty rack's line wraps inside it) */
+.song-drawer[data-kind="audio"] .fx-units > .fx-none { flex: 1 1 0; min-width: 0; flex-wrap: wrap; white-space: normal; }
+@container takes (max-width: 520px) {
+  .drawer-takes { grid-template: minmax(160px, 1fr) auto / minmax(0, 1fr); }
+  .take-stage { min-height: 72px; }
+}
 .take-fx-n { color: var(--signal-text); }
 /* the energy bar's top edge is what a drag moves: a grip says so */
 .energy-grip { position: absolute; left: calc(var(--fill, 0%) - 5px); bottom: 2px; width: 10px; height: 10px; pointer-events: none;
@@ -9274,9 +9304,9 @@ input[type="range"].track-pan.knob { --knob: 16px; flex: none; }
 .song-view .drawer-head { align-items: center; }
 .drawer-head .drawer-title { flex: 0 1 auto; margin-right: auto; }
 /* the Mix tab: strips on their side */
-.song-strip { display: flex; gap: var(--s2); align-items: stretch; min-width: 0; overflow-x: auto; scrollbar-width: thin;
+.song-strip { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: stretch; align-content: start; min-width: 0; overflow: auto; scrollbar-width: thin;
   padding: var(--s2); background: var(--bg-raised); }
-.song-strip .mix-strip { flex: 0 0 auto; width: auto; container-type: normal; display: flex; align-items: center; gap: var(--s3); padding: var(--s15) var(--s3); }
+.song-strip .mix-strip { flex: 0 1 auto; min-width: 0; max-width: 100%; width: auto; container-type: normal; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s15) var(--s3); }
 .song-strip .mix-strip > legend { max-width: none; }
 .song-strip .mix-level { min-height: 104px; align-self: stretch; }
 .song-strip .mix-ms { flex-direction: column; }

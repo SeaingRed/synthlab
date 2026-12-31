@@ -38,9 +38,9 @@
       redraws, plays it again after every edit, and stops it when the
       inspector closes or shows another block. -#}
   {% if i.solo %}
-  <button type="button" class="btn btn-play btn-toggle menu-btn drawer-solo" data-cmd="Play this block alone" data-cmd-group="Song" data-keys="Shift+Space" aria-pressed="false"
+  <button type="button" class="btn btn-play btn-toggle menu-btn drawer-solo" data-cmd="Play this {{ (i.solo.word or 'Block') | lower }} alone" data-cmd-group="Song" data-keys="Shift+Space" aria-pressed="false"
           data-cell-solo="{{ i.solo.url }}" data-cycle-bars="{{ i.solo.bars }}" data-solo-label="{{ i.solo.label }}"{% if i.solo.pattern %} data-solo-pattern="{{ i.solo.pattern }}"{% endif %}
-          title="Loop {{ i.solo.label }} alone, at its level in the mix: every edit is heard as it lands (Shift+Space){% if not i.track %} — the song has no {{ 'drums' if i.kind == 'drums' else 'synth' }} track yet, so it plays through {{ 'the Drum Lab’s kit' if i.kind == 'drums' else 'the sound on Synths' }}{% endif %}"><span class="when-off">▶ Block</span><span class="when-on">■ Stop</span></button>
+          title="Loop {{ i.solo.label }} alone, at its level in the mix: every edit is heard as it lands (Shift+Space){% if not i.track %} — the song has no {{ 'drums' if i.kind == 'drums' else 'synth' }} track yet, so it plays through {{ 'the Drum Lab’s kit' if i.kind == 'drums' else 'the sound on Synths' }}{% endif %}"><span class="when-off">▶ {{ i.solo.word or "Block" }}</span><span class="when-on">■ Stop</span></button>
   {% endif %}
   {#- a pool pattern: the track whose sound it is heard through -#}
   {% if i.pattern and not i.section and i.through | length > 1 %}

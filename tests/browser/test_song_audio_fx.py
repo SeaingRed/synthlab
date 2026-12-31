@@ -110,3 +110,48 @@ def test_a_name_opens_the_tracks_own_editor_voices_too(studio, server):
     page.click('[data-insp-tab="fx"]')
     page.wait_for_selector("#song-drawer .drawer-fx")
     assert not page.locator("#song-drawer .drawer-takes").is_visible()
+
+
+def test_a_take_is_heard_in_its_editor_and_the_editor_fills_its_pane(studio, server):
+    """▶ in a row plays that take once, ▶ Take loops the picked one and
+    follows the pick; beside the playlist nothing is cut off at any width."""
+    rng = np.random.default_rng(3)
+    song = schema.conform(song_dict(), schema.nodes().SONG)
+    for bar, name in enumerate(("vox-a", "vox-b")):
+        save_clip(server.data_dir, name, rng.standard_normal((SR // 2, 2)) * 0.2)
+        sm.place_take(song, "s2", "ta", name, bar)
+    server.state.song = schema.conform(song, schema.nodes().SONG)
+    page = studio.open("song")
+    page.set_viewport_size({"width": 2560, "height": 1290})
+    studio.settle()
+    page.evaluate("synthlab.inspect('ta', 'pattern')")
+    page.wait_for_selector(".take-play")
+    page.click('[data-tab-pick="beside"]')
+
+    page.click(".take-item:nth-child(2) .take-hear")
+    page.wait_for_selector('.take-item:nth-child(2) .take-hear[aria-pressed="true"]')
+    page.wait_for_selector('.take-item:nth-child(2) .take-hear[aria-pressed="false"]')
+    page.click(".take-play")
+    page.wait_for_selector('.take-play[aria-pressed="true"]:not([data-busy])')
+    page.wait_for_selector(".take-at:not([hidden])")
+    with page.expect_response(lambda r: "/song/take/" in r.url and "vox-b" in r.url):
+        page.click(".take-item:nth-child(2) .take-row")
+    page.wait_for_selector('.take-play[aria-pressed="true"][data-cell-solo*="vox-b"]')
+    page.click(".take-play")
+    page.wait_for_selector('.take-play[aria-pressed="false"]')
+
+    for tab, pane in (("pattern", "song-drawer"), ("mix", "song-strip")):
+        page.click(f'[data-insp-tab="{tab}"]')
+        for w in (430, 640, 1000):
+            over, short = page.evaluate(
+                """([w, id]) => {
+                  const view = document.getElementById("view");
+                  view.style.setProperty("--drawer-w", `${w}px`);
+                  const p = document.getElementById(id);
+                  const t = p.querySelector(".drawer-takes");
+                  const r = (e) => e.getBoundingClientRect().bottom;
+                  return [p.scrollWidth - p.clientWidth, t ? r(p) - r(t) : 0];
+                }""",
+                [w, pane],
+            )
+            assert over <= 0 and short < 12, (tab, w, over, short)

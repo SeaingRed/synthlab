@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import math
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from ... import core
 from ...sequencer import midi, name_of
@@ -747,6 +747,7 @@ class SongPage:
                 "bars": sm.cycle_bars(song, sec),
                 "label": f"{track['name']} in {sec['name']}",
                 "pattern": None,
+                "word": "Block",
             }
         elif p:
             by = f"?track={quote(track['id'])}" if track else ""
@@ -755,6 +756,17 @@ class SongPage:
                 "bars": p["bars"],
                 "label": p["name"] + (f" through {track['name']}" if track else ""),
                 "pattern": p["id"],
+                "word": "Block",
+            }
+        elif at := self._where_heard(sec, track):
+            # an audio track, or a track opened by its name: all it plays in
+            # the open section, or in the first where it plays
+            solo = {
+                "url": f"/song/cell/{quote(at['id'])}/{quote(track['id'])}.wav",
+                "bars": sm.cycle_bars(song, at),
+                "label": f"{track['name']} in {at['name']}",
+                "pattern": None,
+                "word": "Track",
             }
         kind = (
             track["kind"] if track else ("drums" if p["kind"] == "drums" else "synth")
@@ -773,6 +785,19 @@ class SongPage:
                 t for t in song["tracks"] if p and not sec and t["kind"] == kind
             ],
         }
+
+    def _where_heard(self, sec, track) -> dict | None:
+        """The section ▶ Track plays: the open one while the track plays in
+        it, else — an audio track, or no section open — the first where it
+        does. An open block that is empty has nothing to play."""
+
+        def plays(s: dict) -> bool:
+            return bool(s["cells"].get(track["id"])) or sm.has_takes(s, track["id"])
+
+        if track is None or (sec and track["kind"] != "audio"):
+            return None
+        here = [sec] if sec else []
+        return next((s for s in here + self.state.song["sections"] if plays(s)), None)
 
     def strip_context(self) -> dict | None:
         """The Mix tab: the inspected track's strip and the returns, as the
@@ -885,6 +910,7 @@ class SongPage:
             # its takes in the song, and the one being edited
             "takes": rows,
             "take": take,
+            "color": track_colors(song)[track["id"]] if audio else None,
             "take_rack": rack_rows(take["fx"]) if take else [],
             "take_full": bool(take) and len(take["fx"]) >= MAX_UNITS,
             "rack_max": MAX_UNITS,
@@ -966,13 +992,13 @@ class SongPage:
         section (it moved), else that section's first."""
         song = self.state.song
         want = (self.state.song_drawer or {}).get("take") or ["", "", ""]
-        clips = {
+        held = {
             a["clip"]
             for s in song["sections"]
             for a in s["audio"]
             if a["track_id"] == track["id"]
         }
-        names = self.take_names(clips) if clips else {}
+        names = self.take_names(held) if held else {}
         rows, here = [], []
         for s in song["sections"]:
             clock = sm.section_clock(song, s)
@@ -1003,6 +1029,11 @@ class SongPage:
                     "piece": bool(skip or a.get("span")),
                     "fit": a.get("fit"),
                     "fx": clean_chain(a.get("fx")),
+                    "wave": songshelf.wave_url(self.state.data_dir, a["clip"]),
+                    "hear": f"/song/take/{quote(s['id'])}/{quote(track['id'])}.wav?"
+                    + urlencode(
+                        {"clip": a["clip"], "at_bar": a["at_bar"], "skip": skip}
+                    ),
                 }
                 rows.append(row)
                 if sec and s["id"] == sec["id"]:
@@ -1014,6 +1045,16 @@ class SongPage:
             if [r["at"].get("at_bar"), r["at"].get("skip", "")] == want[1:]
         ]
         take = next(iter(exact or named or here), None)
+        if take:
+            # its clip's length as heard, and how far in it starts (seconds:
+            # the wave's playhead)
+            own = next(
+                x for x in song["sections"] if x["id"] == take["at"]["section_id"]
+            )
+            bpm = sm.section_clock(song, own).bpm
+            secs = clips.seconds(self.state.data_dir, take["clip"])
+            take["secs"] = round(secs * (take["fit"] or bpm) / bpm, 3)
+            take["from"] = round(float(take["at"].get("skip") or 0) * 60 / bpm, 3)
         return rows, take
 
     def _sound_track(self, p: dict | None, sec, track) -> dict | None:

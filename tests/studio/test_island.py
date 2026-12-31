@@ -1296,8 +1296,8 @@ def test_songedit_island_is_served_budgeted_and_loads_after_song_js(tmp_path):
     js = SONGEDIT.read_text(encoding="utf-8")
     # 110 -> 116: a sound swap (`now`) crossfades the solo
     # where it stands instead of waiting for the loop's next wrap
-    assert len(_code_lines(SONGEDIT)) <= 116
-    assert "Budget: <= 116 code lines" in js
+    assert len(_code_lines(SONGEDIT)) <= 124
+    assert "Budget: <= 124 code lines" in js
     html = client.get("/").text
     # after song.js and songcell.js: its refocus of the arranger runs once
     # song.js's queued sync has made the redrawn grid a tab stop

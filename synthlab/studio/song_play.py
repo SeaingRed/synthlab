@@ -35,6 +35,8 @@ from scipy.signal import lfilter, lfilter_zi
 from ..analysis import integrated_loudness, peak_db, true_peak_db
 from ..core import SR, n_samples, scan
 from . import song_model as sm
+from . import takestack
+from .fxlive import CLOCK, TRANSPORT
 from .render import RenderError
 
 TARGET = 0.89  # normalize_master's: the body of the mix lands here
@@ -225,6 +227,49 @@ def solo_song(song: dict, track_id) -> dict:
         track["mute"] = track["id"] != track_id
         track["solo"] = False
     return solo
+
+
+def take_song(song: dict, section_id, track_id, at: int, secs: float) -> tuple:
+    """What ▶ on a take renders: (song, start, length), the last two the
+    seconds of its section's pass that ▶ loops.
+
+    The song is `solo_song` with one take left on the track in that
+    section, the one at `at` in the section's `audio`: its own effects, the
+    track's and the track's lanes stay; the track's other takes and long
+    stems there do not sound. The window is whole bars from where it starts
+    (`secs`: its clip's length), with a beat at least for what rings on,
+    unless it is a loop itself (`turn`: its own bars).
+
+    The section is cut to that window, so nothing waits for its other bars,
+    unless something in it reads where in the section it is: a lane, a
+    ramp, or an effect on the song's clock."""
+    solo = solo_song(song, track_id)
+    if solo.get("long"):
+        solo["long"] = [x for x in solo["long"] if x["track_id"] != track_id]
+    sec = next(s for s in solo["sections"] if s["id"] == section_id)
+    track = next(t for t in solo["tracks"] if t["id"] == track_id)
+    take = sec["audio"][at]
+    sec["audio"] = [take]
+    clock = sm.section_clock(song, sec)
+    bar, start = clock.bar_beats, takestack.start(take, clock.bar_beats)
+    if take.get("turn"):
+        beats = take["turn"] * (take.get("turns") or 1) * bar
+    else:
+        size = takestack.beats(take, {take["clip"]: secs}, clock.bpm)
+        # (from the bar it starts in, so a take off the beat fits too)
+        beats = math.ceil((start % bar + size + 1.0) / bar - 1e-6) * bar
+    room = (sec["bars"] - take["at_bar"]) * bar
+    beats = max(bar, min(beats, room))
+    clocked = {u["kind"] for u in (track.get("fx") or []) + (take.get("fx") or [])}
+    if not (
+        sec.get("ramp") or sm.cell_lanes(sec, track_id) or clocked & (CLOCK | TRANSPORT)
+    ):
+        take["at_bar"] = 0
+        sec |= {"bars": round(beats / bar), "repeats": 1, "cells": {}}
+        for k in ("spans", "stacks"):
+            sec.pop(k, None)
+        start = takestack.start(take, bar)
+    return solo, clock.at(start), clock.span(start, beats)
 
 
 def stem_songs(song: dict) -> list[tuple[str, dict]]:

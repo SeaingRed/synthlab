@@ -1733,7 +1733,21 @@ swap to `/view/song` cues no loop preview. Its regions build
 
 (A track of takes has **Takes | FX | Mix**: Takes lists every take of the
 track by section, and the open one's level, fades, words and its own
-effects — `fragments/take_forms.html`, `POST /song/take/fx`.)
+effects — `fragments/take_forms.html`, `POST /song/take/fx`. Its pane is a
+container, `takes`: the list stands beside the picked take, over it when
+narrow, and the wave and the words take the height that is left, so
+nothing is cut off under the playlist or beside it.)
+
+**Hearing one thing from the inspector** (`songedit.js`, one player):
+▶ in a take's row plays it once; **▶ Take** loops the picked one, hears
+every edit as it lands and follows the pick; **▶ Track** (an audio track,
+or a track opened with no block) is all the track plays in the open
+section, or in the first where it plays; ▶ Block as before. A take is
+`GET /song/take/{section}/{track}.wav?clip&at_bar&skip`
+(`song_play.take_song`): through its own effects then the track's, at its
+level in the mix, whole bars from where it starts. Its section is cut to
+those bars before it renders (a third of the wait), unless a lane, a ramp
+or an effect on the song's clock reads where in the section it is.
 
 One bar and one pane for whatever is selected (`fragments/song_insp.html`,
 `static/songinsp.js`, `service/songpage.py` `inspected_track`):

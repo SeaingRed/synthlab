@@ -23,7 +23,11 @@
 //     another cell, when the song or a loop preview starts, or on a second
 //     press. It is a claim in the dock's read-out (transport.js): starting
 //     it stops whatever played, and the dock's ■ stops it.
-// Budget: <= 116 code lines.
+//   - A take is heard the same way (song_drawer.html, GET /song/take/…):
+//     ▶ in its row plays it once (`data-solo-once`), ▶ Take loops it, and
+//     whichever take is picked meanwhile is the one that loops.
+// 116 -> 124: takes heard alone, and a render waited for shows on its button.
+// Budget: <= 124 code lines.
 
 (() => {
   "use strict";
@@ -88,11 +92,14 @@
 
   // ---- solo this cell -------------------------------------------------------
   let solo = null; // {url, bus, src, t0, dur, gen}: what loops, and since when
-  const btn = () => document.querySelector("#song-insp:not([hidden]) [data-cell-solo]");
+  const btns = () => [...document.querySelectorAll(":is(#song-insp, #song-drawer):not([hidden]) [data-cell-solo]")];
+  const mark = (s, busy) => btns().forEach((b) => b.toggleAttribute("data-busy", busy && b.dataset.cellSolo === s.url));
   function stopSolo() {
     const s = solo;
     if (!s) return;
     solo = null;
+    mark(s, false);
+    $("song-drawer")?.querySelector(".take-at")?.setAttribute("hidden", "");
     S.transport?.release("solo");
     s.bus.gain.setTargetAtTime(0, S.getCtx().currentTime, 0.01);
     setTimeout(() => { try { s.src?.stop(); } catch {} s.bus.disconnect(); }, 80);
@@ -104,28 +111,37 @@
   // it never restarts the bar. Another lane's sound waits for the wrap
   async function cue(s, now) {
     const my = ++s.gen, c = S.getCtx();
+    mark(s, !s.src);
     try {
       const buf = await S.fetchBuffer(`${s.url}${s.url.includes("?") ? "&" : "?"}quick=1&v=${my}`);
       if (solo !== s || my !== s.gen) return;
+      mark(s, false);
       const t = c.currentTime + 0.05, mid = Boolean(now && s.src && t > s.t0);
       const at = s.src && !mid ? s.t0 + Math.ceil((t - s.t0) / s.dur) * s.dur : t, into = mid ? (at - s.t0) % s.dur : 0;
       const src = c.createBufferSource(), g = c.createGain();
-      src.buffer = buf; src.loop = true; src.connect(g).connect(s.bus); src.start(at, into % buf.duration);
+      src.buffer = buf; src.loop = !s.once; src.connect(g).connect(s.bus); src.start(at, into % buf.duration);
       if (mid) for (const [x, a, b] of [[g, 0, 1], [s.g, 1, 0]]) { x.gain.setValueAtTime(a, at); x.gain.linearRampToValueAtTime(b, at + 0.04); }
+      if (s.once) src.onended = () => { if (solo === s) stopSolo(); };
       try { s.src?.stop(mid ? at + 0.05 : at); } catch {}
       Object.assign(s, { src, g, t0: at - into, dur: buf.duration });
     } catch (err) {
-      if (solo === s && !s.src) { stopSolo(); S.toast?.("Couldn't render that cell on its own."); }
+      if (solo === s && !s.src) { stopSolo(); S.toast?.("Couldn't play that on its own."); }
     }
   }
   function tick() {
-    const s = solo, b = btn();
+    const s = solo, all = btns(), b = s && all.find((x) => (s.pid ? x.dataset.soloPattern === s.pid : x.dataset.cellSolo === s.url));
     if (!s) return;
     // a pool pattern's lane changed ("through"): the same pattern, heard through the new one
-    if (b && b.dataset.cellSolo !== s.url && b.dataset.soloPattern && b.dataset.soloPattern === s.pid) { s.url = b.dataset.cellSolo; cue(s); }
+    if (b && b.dataset.cellSolo !== s.url) { s.url = b.dataset.cellSolo; cue(s); }
     // the drawer closed or moved on; the song or a loop preview started
     if (!b || b.dataset.cellSolo !== s.url || S.songClock?.().playing || S.isPlaying?.()) return stopSolo();
-    if (b.getAttribute("aria-pressed") !== "true") b.setAttribute("aria-pressed", "true"); // a morph reset it
+    for (const x of all) if (x.getAttribute("aria-pressed") !== String(x.dataset.cellSolo === s.url)) x.setAttribute("aria-pressed", String(x.dataset.cellSolo === s.url)); // a morph reset it
+    const at = $("song-drawer").querySelector(".take-at"), pick = at?.closest(".take-stage").querySelector("[data-cell-solo]");
+    if (at) {
+      const x = pick.dataset.cellSolo === s.url && s.src ? (Number(pick.dataset.soloFrom) + (S.getCtx().currentTime - s.t0) % s.dur) / Number(pick.dataset.soloSecs) : -1;
+      at.hidden = !(x >= 0 && x <= 1);
+      at.style.left = `${(x * 100).toFixed(2)}%`;
+    }
     const ph = document.querySelector("#song-drawer .grid .playhead"), t = S.getCtx().currentTime - s.t0;
     if (ph && s.src && t >= 0) {
       const bars = Number(document.querySelector('#drawer-grid [name="bars"]')?.value) || 1;
@@ -135,11 +151,11 @@
     }
     requestAnimationFrame(tick);
   }
-  async function startSolo(url, pid, label) {
+  async function startSolo(url, pid, label, once) {
     S.ensureCtx();
-    const c = S.getCtx(), bus = c.createGain(), s = { url, pid, bus, src: null, t0: 0, dur: 1, gen: 0 };
+    const c = S.getCtx(), bus = c.createGain(), s = { url, pid, once, bus, src: null, t0: 0, dur: 1, gen: 0 };
     // one thing plays: the song, the loop, the jam stop (transport.js), and the dock names this
-    S.transport?.claim("solo", { kind: "Cell", label, stop: stopSolo, pos: () => s.src && { text: "alone, looping", frac: ((c.currentTime - s.t0) % s.dur) / s.dur } });
+    S.transport?.claim("solo", { kind: "Cell", label, stop: stopSolo, pos: () => s.src && { text: once ? "alone" : "alone, looping", frac: ((c.currentTime - s.t0) % s.dur) / s.dur } });
     solo = s;
     bus.connect(S.getMaster());
     await c.resume();
@@ -152,7 +168,7 @@
     if (!b) return;
     const again = solo?.url === b.dataset.cellSolo;
     stopSolo();
-    if (!again) startSolo(b.dataset.cellSolo, b.dataset.soloPattern, b.dataset.soloLabel || "this cell");
+    if (!again) startSolo(b.dataset.cellSolo, b.dataset.soloPattern, b.dataset.soloLabel || "this cell", "soloOnce" in b.dataset);
   });
-  document.addEventListener("song-changed", () => { if (solo) cue(solo, true); });
+  document.addEventListener("song-changed", () => { if (solo && !solo.once) cue(solo, true); });
 })();
