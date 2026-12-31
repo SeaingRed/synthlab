@@ -170,7 +170,8 @@ function Stop-Studio([switch]$FreePort) {
 
 function Start-Studio {
     if (Get-PortPids $Port) { throw "port $Port already in use — run '.\studio.ps1 stop' first" }
-    if ($env:VIRTUAL_ENV) {
+    # (this checkout's own .venv, activated, is what uv uses anyway)
+    if ($env:VIRTUAL_ENV -and $env:VIRTUAL_ENV.TrimEnd('\') -ne (Join-Path $PSScriptRoot '.venv')) {
         Write-Warning "VIRTUAL_ENV=$($env:VIRTUAL_ENV) is set; uv ignores it and uses .venv. Fine."
     }
     # UV_PYTHON (a user-wide pin, e.g. 3.12 for another project) overrides

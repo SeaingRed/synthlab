@@ -468,7 +468,11 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   URL pinned to a commit and hold it to a SHA-256 pinned in code. Two
   models, `stems.MODELS`: `HTDEMUCS` (4 stems) and `HTDEMUCS_6S` (guitar
   and piano as well; same graph interface, each carries its own
-  `sources`). The studio half is in
+  `sources`). `make_separator` runs the graph in process, or — no
+  `onnxruntime` for this Python, as on 3.15 — in a helper
+  (`stemsruntime.py`: a pinned Python 3.14 made with uv in the user's
+  folder; `stemsworker.py` is what runs in it, standard library, NumPy
+  and ONNX Runtime alone). The studio half is in
   `synthlab/studio/docs/sample-lab.md`.
 - **Artifact contract** (`tests/test_artifacts.py`, thresholds measured
   against the broken code): `core.lfo`'s "noise" shape is a seeded

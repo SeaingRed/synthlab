@@ -25,8 +25,11 @@ either. What is left to do around the graph is small and is all here:
   hash, not a moving `main` — and is only ever used after its SHA-256
   matched the one pinned here (`verify`). A file that fails is deleted.
 - **onnxruntime is optional** (the `stems` extra) and imported only inside
-  `OnnxSeparator`. `availability()` says, in a sentence a button can show,
-  what is missing.
+  `runtime`. Where it cannot be — no wheel for this Python — the graph runs
+  in a helper process under one that has it (`stemsruntime.py`, set up on
+  the first use). `make_separator` picks: in process when it can, else the
+  helper. `availability()` says what is missing, in a sentence a button can
+  show, and what would be downloaded.
 
 Nothing here knows about the studio: the Lab's job, its progress and its
 cache of finished stems live in `synthlab/studio/labjobs.py`.
@@ -46,6 +49,7 @@ from pathlib import Path
 import numpy as np
 
 from .core import SR
+from .stemsworker import open_session, run_segment
 
 SOURCES = ("drums", "bass", "other", "vocals")
 SEGMENT = 343_980  # samples the graph takes: 7.8 s at 44.1 kHz
@@ -121,20 +125,24 @@ MODELS: dict[str, Model] = {m.id: m for m in (HTDEMUCS, HTDEMUCS_6S)}
 # --- the model file ----------------------------------------------------------
 
 
-def cache_dir() -> Path:
-    """Where model files live: `SYNTHLAB_MODEL_DIR`, else the user's cache
-    dir (`%LOCALAPPDATA%\\synthlab\\models`, `~/Library/Caches/...`,
-    `$XDG_CACHE_HOME` or `~/.cache`). Never inside a checkout."""
-    env = os.environ.get(MODEL_ENV)
-    if env:
-        return Path(env)
+def user_dir() -> Path:
+    """synthlab's folder in the user's cache (`%LOCALAPPDATA%\\synthlab`,
+    `~/Library/Caches/...`, `$XDG_CACHE_HOME` or `~/.cache`). Never inside
+    a checkout."""
     if sys.platform == "win32":
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
     elif sys.platform == "darwin":
         base = Path.home() / "Library" / "Caches"
     else:
         base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "synthlab" / "models"
+    return base / "synthlab"
+
+
+def cache_dir() -> Path:
+    """Where model files live: `SYNTHLAB_MODEL_DIR`, else `models` in
+    `user_dir`."""
+    env = os.environ.get(MODEL_ENV)
+    return Path(env) if env else user_dir() / "models"
 
 
 def model_path(model: Model = HTDEMUCS, directory: Path | None = None) -> Path:
@@ -252,29 +260,59 @@ def runtime():
         import onnxruntime
     except (ImportError, OSError) as err:  # OSError: its DLL failed to load
         raise StemsError(
-            "Stem separation needs the onnxruntime package, which is not "
-            "installed here (uv sync --all-extras, or --extra stems)."
+            "Stem separation needs the onnxruntime package, which does not "
+            "import in this Python."
         ) from err
     return onnxruntime
 
 
 def availability(model: Model = HTDEMUCS, directory: Path | None = None) -> dict:
-    """What a Separate button needs to know: `runtime` (is onnxruntime
-    importable), `model` (is a verified model file in the cache),
-    `megabytes` to download when it is not, and `reason` — "" when
-    separation can start, else the sentence to show."""
-    megabytes = round(model.size / 1e6)
+    """What a Separate button needs to know: `runtime` (can the graph run
+    here: in this process, or in the helper, set up or to be), `setup` (the
+    megabytes the helper would download first; 0 when nothing is needed),
+    `model` (is a verified model file in the cache), `megabytes` of it to
+    download when it is not, and `reason` — "" when separation can start,
+    else the sentence to show."""
+    from . import stemsruntime
+
+    megabytes, setup = round(model.size / 1e6), 0
     try:
         runtime()
     except StemsError as err:
-        return {
-            "runtime": False,
-            "model": False,
-            "megabytes": megabytes,
-            "reason": str(err),
-        }
+        if not stemsruntime.ready():
+            if stemsruntime.find_uv() is None:
+                return {
+                    "runtime": False,
+                    "setup": 0,
+                    "model": False,
+                    "megabytes": megabytes,
+                    "reason": f"{err} With uv installed (docs.astral.sh/uv) the "
+                    "Lab sets up its own.",
+                }
+            setup = stemsruntime.MEGABYTES
     have = verify(model_path(model, directory), model)
-    return {"runtime": True, "model": have, "megabytes": megabytes, "reason": ""}
+    return {
+        "runtime": True,
+        "setup": setup,
+        "model": have,
+        "megabytes": megabytes,
+        "reason": "",
+    }
+
+
+def make_separator(model: Model = HTDEMUCS, directory: Path | None = None):
+    """The model behind `run / sources / segment`: in this process when
+    onnxruntime imports here (`OnnxSeparator`), else in the helper process
+    (`stemsruntime.RemoteSeparator`, which has a `close` and a `kill`)."""
+    from . import stemsruntime
+
+    try:
+        runtime()
+    except StemsError:
+        if not stemsruntime.ready():
+            raise
+        return stemsruntime.RemoteSeparator(model, directory)
+    return OnnxSeparator(model, directory)
 
 
 def threads() -> int:
@@ -297,21 +335,8 @@ class OnnxSeparator:
         path = model_path(model, directory)
         if not verify(path, model):
             raise StemsError("The separation model is not downloaded yet.")
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = threads()
-        opts.inter_op_num_threads = 1
-        # No graph optimisation. Measured on an i9-14900K: any optimisation
-        # level peaks at 4.7 GB while the session loads (constant folding)
-        # and 5.2 GB running; with none it is 0.6 GB loaded and ~2.2 GB
-        # running, the same output to 3e-7, and a segment takes 1.38 s
-        # instead of 1.17 s. A studio that takes 5 GB to split a song is
-        # not one a 16 GB laptop can keep open. (The memory arena stays on:
-        # without it the job peaked at 1.9 GB but took a third longer.)
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
         try:
-            self.session = ort.InferenceSession(
-                str(path), sess_options=opts, providers=["CPUExecutionProvider"]
-            )
+            self.session = open_session(ort, str(path), threads())
         except Exception as err:  # a corrupt graph, an unsupported opset
             raise StemsError(f"The separation model failed to load: {err}") from err
         self.model = model
@@ -321,7 +346,7 @@ class OnnxSeparator:
 
     def run(self, chunk: np.ndarray) -> np.ndarray:
         """(2, segment) float32 -> (sources, 2, segment) float32."""
-        return self.session.run(["stems"], {"mix": chunk[None]})[0][0]
+        return run_segment(self.session, chunk)
 
 
 # --- chunked inference -------------------------------------------------------
@@ -429,9 +454,11 @@ __all__ = [
     "availability",
     "cache_dir",
     "download",
+    "make_separator",
     "model_path",
     "sdr",
     "separate",
     "threads",
+    "user_dir",
     "verify",
 ]

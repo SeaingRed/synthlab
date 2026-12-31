@@ -106,7 +106,8 @@ def take_art(data_dir: Path, song: dict, take_bars: dict, titles: dict) -> dict:
     out: dict = {}
     for sec in song["sections"]:
         beats = meter_of.bar_beats(sm.section_meter(song, sec))
-        for a in sec["audio"]:
+        piled = [e for st in (sec.get("stacks") or {}).values() for e in st]
+        for a in [*sec["audio"], *piled]:
             clip = a["clip"]
             if clip in out:
                 continue

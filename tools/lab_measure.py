@@ -44,7 +44,7 @@ from pathlib import Path
 
 import numpy as np
 
-from synthlab import Song, Synth, preset, sampler, stems
+from synthlab import Song, Synth, preset, sampler, stems, stemsruntime
 from synthlab.analysis import detect_key, drumhits, tempo
 from synthlab.audio import wav_bytes
 from synthlab.core import SR
@@ -154,9 +154,19 @@ def child(data_dir: str, sid: str, model_id: str) -> None:
         "error": jobs.last["error"] if jobs.last else "never ended",
         "threads": stems.threads(),
         "provider": "CPUExecutionProvider",
-        "available": stems.runtime().get_available_providers(),
+        # the helper's own memory is not in `peak_rss_mb` (this process's)
+        "helper": not in_process(),
     }
     print("RESULT " + json.dumps(out))
+
+
+def in_process() -> bool:
+    """Does the model run here, or in `stemsruntime`'s helper process."""
+    try:
+        stems.runtime()
+    except stems.StemsError:
+        return False
+    return True
 
 
 MODEL = stems.HTDEMUCS  # --model picks
@@ -574,6 +584,9 @@ def main() -> None:
     have = stems.availability(MODEL)
     if have["reason"]:
         raise SystemExit(have["reason"])
+    if have["setup"]:
+        print(f"setting up the separation runtime (about {have['setup']} MB)")
+        stemsruntime.setup()
     if not have["model"]:
         print(f"downloading the model ({have['megabytes']} MB) to {stems.cache_dir()}")
         t = time.perf_counter()

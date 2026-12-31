@@ -12,7 +12,9 @@ and pyproject need not move.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import contextlib
+import logging
 from pathlib import Path
 
 from . import vendor
@@ -132,6 +134,10 @@ def _urls(args: argparse.Namespace, token: str | None) -> tuple[str, str | None]
     return f"{url(here)}/?token={token}", f"{url(there)}/?token={token}"
 
 
+# how long a stop waits for requests still running before it cuts them off
+STOP_SECONDS = 10
+
+
 def make_server(app, **config):
     """The uvicorn server for `app`, which stops when asked to. uvicorn
     waits for every open connection to finish before it runs the app's
@@ -139,7 +145,12 @@ def make_server(app, **config):
     page left open would hold Ctrl+C until a second one. So the signal
     handler closes the event bus first (`EventBus.close`: lock-free, made
     to be called from here), each stream ends, and the usual graceful
-    shutdown goes through."""
+    shutdown goes through.
+
+    A request still rendering is waited for (`STOP_SECONDS`, or a second
+    Ctrl+C). uvicorn then skips the app's shutdown, which is where a pending
+    save is written: here it always runs. What is cut off then is not an
+    error, so its tracebacks stay out of the terminal (`_Quiet`)."""
     import uvicorn
 
     class StudioServer(uvicorn.Server):
@@ -147,7 +158,24 @@ def make_server(app, **config):
             app.state.svc.events.close()
             super().handle_exit(sig, frame)
 
+        async def shutdown(self, sockets=None) -> None:
+            log = logging.getLogger("uvicorn.error")
+            if not any(isinstance(f, _Quiet) for f in log.filters):
+                log.addFilter(_Quiet())
+            await super().shutdown(sockets)
+            if self.force_exit:  # (uvicorn left it out)
+                await self.lifespan.shutdown()
+
+    config.setdefault("timeout_graceful_shutdown", STOP_SECONDS)
     return StudioServer(uvicorn.Config(app, **config))
+
+
+class _Quiet(logging.Filter):
+    """Drops what uvicorn says of a request cut off by the studio stopping."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        err = record.exc_info[1] if record.exc_info else None
+        return not isinstance(err, asyncio.CancelledError | KeyboardInterrupt)
 
 
 def main() -> None:

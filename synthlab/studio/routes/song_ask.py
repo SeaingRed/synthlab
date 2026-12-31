@@ -1,0 +1,109 @@
+"""The Song page's chat bar: `POST /song/ask`, plain words to a part on the
+timeline (`songask`: what the words mean, and Gemini when a key is set)."""
+
+from __future__ import annotations
+
+import random
+
+from fastapi import Request, Response
+
+from .. import limits, songask, takecoach
+from .. import song_model as sm
+from ..agent.client import AgentError
+from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
+from .song import _commit
+
+router = studio_router()
+
+
+@router.post("/song/ask")
+@render_outside_lock
+def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLock:
+    """Do what `q` asks, with `section_id` and `track_id` (what is selected
+    on the page) as "here" and "it". Words the studio is sure of are done at
+    once, with nothing sent anywhere; the rest go to Gemini when a key is set
+    (outside the lock), and are done as well as the words alone allow when
+    none is, or it cannot be reached. One undo step, "ask: …", which plays.
+
+    `again=1`: another go — the last ask is taken back first, if it is still
+    the newest step, and the same words are done with another seed. Answers
+    `song-asked`: {said: [a sentence an action], reply, by: "studio" |
+    "gemini", note, again}."""
+    s = svc.state
+    q = " ".join(form.get("q", "").split())[: songask.MAX_WORDS]
+    if not q:
+        return svc.toast("Say what to add and where: “a rolling bass under Drop 1”.")
+    sid, tid = form.get("section_id", ""), form.get("track_id", "")
+    seed = random.randrange(limits.SEED_MODULO)
+    again = form.get("again") == "1"
+    plan = songask.read(q, s.song, sid, tid)
+    config = takecoach.load_config()
+    why_not = takecoach.available(config)
+    label = f"ask: {q}"[:40]
+    here = (
+        [sid]
+        if sm.section_index(s.song, sid) is not None
+        else [x["id"] for x in s.song["sections"]]
+    )
+
+    def commit(actions: list[dict], reply: str, by: str, note: str = "") -> Response:
+        """Under the lock."""
+        took_back = again and s.song_undo_state()["undo"] == label
+        if took_back:
+            s.song_undo()
+        done: dict = {}
+
+        def change(song):
+            if not actions and plan.missing:
+                raise sm.SongError(f"There is no {plan.missing} in this song.")
+            done["said"], done["heard"] = songask.apply(song, actions, seed, here)
+
+        def then():
+            out: dict = {
+                "song-asked": {
+                    "said": done["said"],
+                    "reply": reply,
+                    "by": by,
+                    "note": note,
+                    "q": q,
+                }
+            }
+            if done["heard"]:
+                out["song-autoplay"] = done["heard"]
+            return out
+
+        resp = _commit(svc, change, label=label, then=then)
+        if took_back and resp.status_code >= 400:
+            s.song_redo()  # nothing came of it: the last one stands
+        return resp
+
+    if plan.missing:
+        plan.actions = []
+    if plan.sure or why_not is not None:
+        note = ""
+        if not plan.sure and plan.actions:
+            note = f"Read without Gemini ({why_not}): check it is what you meant."
+        return commit(plan.actions, "", "studio", note)
+    brief = songask.brief(s.song, q, sid, tid)
+
+    def run() -> Response:
+        try:
+            got = songask.ask(brief, config=config)
+        except AgentError as err:
+            with s.lock:
+                if not plan.actions:
+                    return svc.toast(str(err))
+                return commit(plan.actions, "", "studio", f"{err} Read without it.")
+        with s.lock:
+            if not got["actions"]:  # a question, answered
+                said = {"said": [], "reply": got["reply"], "by": "gemini", "q": q}
+                return _just_said(said | {"note": ""})
+            return commit(got["actions"], got["reply"], "gemini")
+
+    return OutsideLock(run)
+
+
+def _just_said(said: dict) -> Response:
+    from .song import _answer
+
+    return _answer({"song-asked": said})

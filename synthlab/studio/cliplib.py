@@ -74,10 +74,11 @@ def clean_query(q) -> str:
 
 
 def _lab_stems(lab: dict) -> list[str]:
-    stems = lab.get("stems")
-    if not isinstance(stems, list):
-        return []
-    return [s for s in sources.ALL_STEMS if s in stems]
+    stems, parts = lab.get("stems"), lab.get("parts")
+    named = [s for s in sources.ALL_STEMS if isinstance(stems, list) and s in stems]
+    if isinstance(parts, list):  # pulled by name: "kick", "everything but drums"
+        named += [p[:60] for p in parts[:8] if isinstance(p, str) and p]
+    return named
 
 
 def _lab_song(clip: dict) -> str:

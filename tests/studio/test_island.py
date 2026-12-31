@@ -309,7 +309,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # keysetup.js is the typing keys' panel (whole setups, the picture of what
     # each key plays, back to the default): the five islands whose controls it
     # presses each own one, and none owns them all — 120
-    assert len(islands) == 120, [p.name for p in islands]
+    # songask.js is the chat bar (outside the arranger: what is typed outlives
+    # its swaps) and songstack.js the takes stacked under a track — 122
+    assert len(islands) == 122, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -489,6 +491,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/shell.js",
         "/static/slots.js",
         "/static/song.js",
+        "/static/songask.js",
         "/static/songbrowse.js",
         "/static/songcell.js",
         "/static/songdock.js",
@@ -501,6 +504,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songrec.js",
         "/static/songsel.js",
         "/static/songshelf.js",
+        "/static/songstack.js",
         "/static/songtake.js",
         "/static/sounddock.js",
         "/static/soundfind.js",

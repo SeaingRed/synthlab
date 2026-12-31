@@ -46,13 +46,22 @@ def _no_model_download(monkeypatch, tmp_path_factory):
     """No test fetches the separation model or finds one in the user's
     cache: the model dir is an empty temp folder and the downloader's
     opener refuses (tests that exercise a download hand it their own)."""
-    from synthlab import stems
+    from synthlab import stems, stemsruntime
 
     def refuse(url):
         raise OSError("a test tried to download the separation model")
 
+    def no_setup(args, cancel=None):
+        raise AssertionError(f"a test tried to run {args[:3]}")
+
     monkeypatch.setenv(stems.MODEL_ENV, str(tmp_path_factory.getbasetemp() / "models"))
     monkeypatch.setattr(stems, "_open", refuse)
+    # nor sets up (or finds the user's own) helper that runs it: no uv, an
+    # empty folder, and a command runner that refuses
+    helper = str(tmp_path_factory.getbasetemp() / "stems-runtime")
+    monkeypatch.setenv(stemsruntime.RUNTIME_ENV, helper)
+    monkeypatch.setattr(stemsruntime, "find_uv", lambda: None)
+    monkeypatch.setattr(stemsruntime, "_call", no_setup)
 
 
 @pytest.fixture(autouse=True)

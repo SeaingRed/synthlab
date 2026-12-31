@@ -59,7 +59,7 @@
   let from = null, touch = false, shown = "", xy = [16, 16]; // from: what is in hand; shown: the preview drawn; xy: the last press
   const copies = (e) => e.ctrlKey || e.altKey;
   const AUDIO = ["clip", "take", "long", "stem"];
-  const takeOf = (chip, td = chip.closest("td")) => ({ section_id: td.dataset.sectionId, track_id: td.dataset.trackId, clip: chip.dataset.clip, at_bar: chip.dataset.atBar });
+  const takeOf = (chip, td = chip.closest("td")) => ({ section_id: td.dataset.sectionId, track_id: td.dataset.trackId, clip: chip.dataset.clip, at_bar: chip.dataset.atBar, ...(chip.dataset.skip ? { skip: chip.dataset.skip } : {}) });
   // what a dragstart puts in hand: the first selector that matches wins
   const SOURCES = [
     [".pool-pattern", (el) => ({ kind: "pattern", pid: el.dataset.patternId, pkind: el.dataset.kind })],
@@ -108,7 +108,7 @@
     }
     if (f.kind === "clip") return { td, ok: true, copy: true, ...fits, send: () => place };
     if (f.kind === "take") {
-      const move = { op: "move", section_id: f.section_id, track_id: f.track_id, clip: f.clip, at_bar: f.at_bar, to_section: sid, to_track: here.track_id, to_bar: bar };
+      const move = { op: "move", section_id: f.section_id, track_id: f.track_id, clip: f.clip, at_bar: f.at_bar, ...(f.skip ? { skip: f.skip } : {}), to_section: sid, to_track: here.track_id, to_bar: bar };
       return { td, ok: true, copy: copies(e), ask: true, ...fits, send: (copy) => (copy ? place : ["/song/take/edit", move]) };
     }
     if (f.kind === "long") return { td, ok: true, at: abs - start, len: f.bars, send: () => ["/song/long", { op: "set", id: f.id, bar: abs + 1, track_id: here.track_id }] };

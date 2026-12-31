@@ -9,17 +9,18 @@ Proves, in a real Chromium under the shipped CSP: a file *dropped* on the
 import box is uploaded (lab.js moves it into the file input, whose change
 the form posts on); the tempo, the key's confidence and the key override
 draw; Separate runs as a job, the status line polls and the stem lanes
-arrive on their own; a drag across the waveform sets the region; the
-drums go to the drum grid (behind its confirm), to the song's pool and to
-a kit, each leaving what it did on the page; the region is placed on the
-song; the zoom buttons redraw the lanes; "⤷ voice" lands on Synths with
-its toast; a stem's level slider is moved from the keyboard, keeps the
-keyboard, and the audition follows it; a running separation is
-cancelled from the page; and a chop kept in the Lab goes on through the
-clip library (test_clips.py is the drawer alone) to the Voice take, a
-section of the song and back to the Lab. Does not
-prove any of it sounds right, and a synthetic `drop` is not the OS's own
-drag (headless Chromium has none).
+arrive on their own; a drag across the waveform sets the region; the drums
+go to the drum grid (behind its confirm), to the song's pool and to a kit,
+each leaving what it did on the page; the region is placed on the song; the
+zoom buttons redraw the lanes; "⤷ voice" lands on Synths with its toast; a
+stem's level slider is moved from the keyboard, keeps the keyboard, and the
+audition follows it; a running separation is cancelled from the page; "Pull
+out…" typed on a song not yet separated separates it and ends on the part's
+own lane, heard and removable, and a word no stem holds is answered beside
+the field; and a chop kept in the Lab goes on through the clip library
+(test_clips.py is the drawer alone) to the Voice take, a section of the song
+and back to the Lab. Does not prove any of it sounds right, and a synthetic
+`drop` is not the OS's own drag (headless Chromium has none).
 """
 
 from __future__ import annotations
@@ -70,11 +71,17 @@ def lab(studio):
     page.wait_for_selector("#lab-panel .lab-name")
     assert "two bars" in page.inner_text("#lab-panel .lab-name")
     page.fill('#lab-panel form.lab-grid input[name="bpm"]', "120")
-    page.click('#lab-panel form.lab-grid button[type="submit"]')
+    with page.expect_response("**/lab/grid"):
+        page.click('#lab-panel form.lab-grid button[type="submit"]')
     # two bars of drums give the bar line no harmony to go by: it is found
-    # half a beat late, and the quarter-beat nudge is the way to say so
-    for _ in range(2):
-        if "2 bars" in page.inner_text(".lab-readout"):
+    # half a beat late, and the quarter-beat nudge is the way to say so. The
+    # readout is read once each answer is on the page: a nudge too many
+    # leaves one bar
+    bars = """() => / [12] bars/.exec(
+      document.querySelector('.lab-readout')?.textContent)?.[0]"""
+    for _ in range(3):
+        page.wait_for_timeout(400)
+        if page.wait_for_function(bars).json_value() == " 2 bars":
             break
         with page.expect_response("**/lab/grid"):
             page.click(
@@ -141,6 +148,42 @@ def test_a_dropped_song_is_separated_and_its_drums_become_a_pattern(lab):
     page.click('#make-kit button:has-text("→ drum rows")')
     _said(page, "Kit from the drums")
     assert set(state.arrangement.drum_samples) >= {"kick", "snare"}
+    lab.settle()
+
+
+def test_a_part_is_pulled_out_by_typing_its_name(lab):
+    page = lab.page
+    # not separated yet: the words are enough, the rest follows by itself
+    page.fill("#lab-ask-text", "the snair")
+    page.press("#lab-ask-text", "Enter")
+    page.wait_for_function(
+        "() => document.querySelector('.lab-what')?.textContent === 'snare'"
+    )
+    assert "approximate" in _said(page, "Pulled out “snare”")
+    assert page.locator("#lab-wave .lab-lane").count() == 6
+    lane = page.locator("#lab-wave .lab-lane[data-lane^='part-']")
+    assert lane.locator(".lab-about").is_visible()
+    # it is heard: the selection's player plays the part
+    page.click("#lab-play")
+    page.wait_for_function(
+        "() => { const a = document.querySelector('.lab-player audio');"
+        " return a.src.includes('part-') && !a.paused && a.currentTime > 0.1; }"
+    )
+    page.click("#lab-play")
+    # a word no stem holds: said beside the field, the nearest a press away
+    page.fill("#lab-ask-text", "the strings")
+    page.press("#lab-ask-text", "Enter")
+    page.wait_for_selector(".lab-ask-note")
+    assert "No stem holds “strings”" in page.inner_text(".lab-ask-note")
+    page.click('.lab-ask-chips button:has-text("other")')
+    page.wait_for_function(
+        "() => document.querySelector('.lab-what')?.textContent === 'other'"
+    )
+    # and the part goes again
+    lane.locator(".lab-part-x").click()
+    page.wait_for_function(
+        "() => document.querySelectorAll('#lab-wave .lab-lane').length === 5"
+    )
     lab.settle()
 
 
@@ -617,8 +660,9 @@ def test_a_running_separation_is_cancelled_from_the_page(lab):
     page.click("text=Separate into stems")
     page.wait_for_selector("#lab-job progress")
     assert page.locator("#lab-job button").inner_text() == "cancel"
-    page.click("#lab-job button")
-    gate.set()
+    with page.expect_response(lambda r: "/cancel" in r.url):
+        page.click("#lab-job button")
+    gate.set()  # (after the answer: a click returns before its request lands)
     page.wait_for_function(
         "() => document.querySelector('#lab-job')?.textContent.includes('Cancelled')"
     )

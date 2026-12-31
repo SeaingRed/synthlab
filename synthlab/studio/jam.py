@@ -243,15 +243,16 @@ class _Writer:
         """An audio track's takes in a part `bars` long that starts `phase`
         bars into the loop of section `src`."""
         cycle = sm.cycle_bars(self.song, src)
+        bb = sm.section_clock(self.song, src).bar_beats
         out: list[dict] = []
         for start in range(-phase, bars, cycle):  # each pass of the loop
             lo, hi = max(0, -start), min(cycle, bars - start)
             for a in src["audio"]:
                 if a["track_id"] != tid:
                     continue
-                got = sm.cut_take(a, lo, hi - lo)
+                got = sm.cut_take(a, lo, hi - lo, bb)
                 if got is None:
-                    self.loose |= a["at_bar"] < lo
+                    self.loose |= a["at_bar"] < lo and not a.get("span")
                     continue
                 got["at_bar"] += max(0, start)
                 last = next((x for x in reversed(out) if x["clip"] == a["clip"]), None)

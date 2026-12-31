@@ -137,7 +137,9 @@ screen; 1920×1080 and up is where it is designed.
   synthlab.studio.vendor` fetches it later.
 - **The Sample Lab's stem separation** downloads its model (~316 MB) on the
   first Separate, into your user data folder (`%LOCALAPPDATA%\synthlab\models`
-  on Windows, or `SYNTHLAB_MODEL_DIR`), never into the repo.
+  on Windows, or `SYNTHLAB_MODEL_DIR`), never into the repo. On Python 3.15
+  it also makes a small helper runtime there with `uv` (~32 MB), as ONNX
+  Runtime has no build for 3.15 yet.
 - **The optional sound agent** (an assistant that edits a sound from a
   sentence, and the Clips page's ✦ morph) uses Google Gemini with your own
   key: put `GEMINI_API_KEY=...` in a `.env` at the repo root (git-ignored).
@@ -201,7 +203,7 @@ out = ladder(tone, sweep, resonance=0.6)            # the filter follows that
 | `audio` | WAV read / write, playback, mix analysis |
 | `analysis` | Audio features, tempo and key detection, bass checks |
 | `explore` | Evolutionary patch breeding and a 2D map of the sound space |
-| `stems` | Stem separation (ONNX Runtime: none for Python 3.15 yet, so it installs nothing for now) |
+| `stems` | Stem separation (ONNX Runtime; on Python 3.15 in a helper runtime made on first use) |
 
 `examples/` has four short scripts (a first note, designing a sound, a
 live keyboard jam, breeding a bass), and `uv run python demo_track.py`

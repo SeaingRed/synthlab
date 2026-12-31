@@ -196,6 +196,18 @@ and the take's timing figures. It is not logged in `agent_log.json` and
 not counted against the agent's budget. `tests/conftest.py` replaces
 `takecoach.client_for`, so no test reaches Gemini.
 
+## The Song page's chat bar, and a vocal's words
+
+**`POST /song/ask`** (`songask.py`; `song.md`, "Ask for a part") calls
+Gemini only when the words are not understood here: one call with a JSON
+schema, text only — the song's tempo, key and chords, its sections and
+tracks by name, the notes of what plays in the section, and the request.
+**`/song/take/{clip}/hear`** and **`/song/track/{id}/hear`** (`lyrics.py`)
+send **the clip's audio** (16 kHz mono) and get lines with rough times; a
+track's go four at a time, 96 a press. All three use `takecoach`'s
+`load_config` / `client_for` and scrub, and none is logged or counted
+against the agent's budget.
+
 ## The clip hub's morph
 
 **The clip hub's morph** (`studio/clipmorph.py`; the hub is

@@ -42,19 +42,21 @@
   {% for m in lab.models %}
   {% if m.id != src.stems_model %}
   {% set there = m.have or (loop.first and lab.separation.model) %}
+  {% set fetch = ([] if there else ['its model (' ~ m.megabytes ~ ' MB)'])
+     + (['the runtime that runs it (about ' ~ lab.separation.setup ~ ' MB)'] if lab.separation.setup else []) %}
   <button type="button" class="btn btn-s btn-ai{{ ' btn-primary' if loop.first and not src.has_stems }}"
           hx-post="/lab/separate" hx-vals='{"source": "{{ src.id }}", "model": "{{ m.id }}"}'
-          hx-target="#lab-body" hx-swap="outerHTML" title="{{ m.label }}. {{ sep_how }}{% if not there %} The first run downloads its model ({{ m.megabytes }} MB).{% endif %}"
+          hx-target="#lab-body" hx-swap="outerHTML" title="{{ m.label }}. {{ sep_how }}{% if fetch %} The first run downloads {{ fetch | join(' and ') }}.{% endif %}"
           data-cmd="{{ 'Separate into stems' if loop.first else 'Separate into 6 stems' }}" data-cmd-group="AI"
           {% if lab.job %}disabled{% endif %}
-          {% if not there %}hx-confirm="Separating into {{ m.label }} needs a model file: {{ m.megabytes }} MB, downloaded once into your user cache. Download it and separate this song?"{% endif %}
+          {% if fetch %}hx-confirm="Separating into {{ m.label }} first downloads {{ fetch | join(' and ') }}, once, into your user cache. Download and separate this song?"{% endif %}
           >✦ {{ 'Separate into stems' if loop.first else 'Separate into 6 stems' }}</button>
   {% endif %}
   {% endfor %}
   </span>
   {% if primary %}
   {% for m in lab.models %}{% if m.id != src.stems_model and not (m.have or (loop.first and lab.separation.model)) %}
-  <p class="lab-meta">The first “{{ 'Separate into stems' if loop.first else 'Separate into 6 stems' }}” downloads its model ({{ m.megabytes }} MB).</p>
+  <p class="lab-meta">The first “{{ 'Separate into stems' if loop.first else 'Separate into 6 stems' }}” downloads its model ({{ m.megabytes }} MB){% if lab.separation.setup %} and the runtime that runs it (about {{ lab.separation.setup }} MB){% endif %}.</p>
   {% endif %}{% endfor %}
   {% endif %}
   {% endif %}
@@ -149,12 +151,35 @@
     {{ separate_buttons(false) }}
   </div>
   {% endif %}
+  {# ask for a part in words: a lane of its own, separated first if need be
+     (POST /lab/ask); what it answers stays in this row #}
+  <form class="lab-grid lab-ask" id="lab-ask" hx-post="/lab/ask" hx-target="#lab-body" hx-swap="outerHTML"
+        aria-label="Pull a part out by name" role="search">
+    <input type="hidden" name="source" value="{{ src.id }}">
+    <label class="lab-ask-field"><span class="caps">pull out</span>
+      <input type="text" class="field field-s" name="text" id="lab-ask-text" maxlength="120" autocomplete="off" spellcheck="false"
+             value="{{ lab.ask.text or '' }}" placeholder="the vocals · snare · sub bass · everything but the drums"
+             title="name a part and press Enter: it becomes a lane of its own{% if not src.has_stems %} (the song is separated first){% endif %}"></label>
+    <button type="submit" class="btn btn-s" id="lab-ask-go" data-cmd="Pull a part out by name" {% if lab.job %}disabled{% endif %}>Pull</button>
+    {% if lab.ask.need %}
+    <span class="lab-ask-note" role="status">{{ lab.ask.need }}</span>
+    <button type="button" class="btn btn-s" id="lab-ask-ok" hx-post="/lab/ask" hx-target="#lab-body" hx-swap="outerHTML"
+            hx-vals='{{ dict(source=src.id, text=lab.ask.text, ok="1") | tojson }}' data-cmd="Download and pull it out">Download and pull</button>
+    {% else %}
+    {% if lab.ask.problem %}<span class="lab-ask-note" role="alert">{{ lab.ask.problem }}</span>{% endif %}
+    <span class="lab-ask-chips" role="group" aria-label="{{ 'Nearest parts' if lab.ask.problem else 'Suggestions' }}">
+      {% for word in (lab.ask.options or lab.suggestions) %}<button type="button" class="btn btn-s btn-ghost" hx-post="/lab/ask"
+        hx-vals='{{ dict(source=src.id, text=word) | tojson }}' hx-target="#lab-body" hx-swap="outerHTML"
+        data-cmd="Pull out: {{ word }}" title="pull out {{ word }}" {% if lab.job %}disabled{% endif %}>{{ word }}</button>{% endfor %}
+    </span>
+    {% endif %}
+  </form>
   </div>
 
   {% set mix_feeds = not (src.has_stems and src.picked) %}
   {% set off = src.region.too_long %}
   {% set d = src.lanes_data %}
-  {% set sel_lane = src.picked[0] if src.has_stems and src.picked | length == 1 else 'mix' %}
+  {% set sel_lane = src.pick_hue %}
   <form id="lab-region" class="lab-region module" data-module="lab.lanes" hx-post="/lab/region" hx-target="#lab-body"
         hx-swap="outerHTML" aria-label="Pick a sample">
     <input type="hidden" name="source" value="{{ src.id }}">
@@ -332,35 +357,42 @@
       </div>
       {% if src.has_stems %}
       {% for lane in src.lanes %}
-      <div class="lab-lane lane-{{ lane.name }}{{ ' picked feeds' if lane.picked }}" data-lane="{{ lane.name }}" data-ctx="the {{ lane.name }} stem">
+      {% set kind = 'part' if lane.part else 'stem' %}
+      <div class="lab-lane lane-{{ lane.hue }}{{ ' picked feeds' if lane.picked }}" data-lane="{{ lane.name }}" data-ctx="the {{ lane.label }} {{ kind }}"{% if lane.part %} data-part{% endif %}>
         <div class="lab-head">
-          <label class="lab-head-name" title="tick to play and send the {{ lane.name }} stem, untick to mute it (nothing ticked = the mix); a drag on its lane selects it alone">
+          <label class="lab-head-name" title="tick to play and send the {{ lane.label }} {{ kind }}, untick to mute it (nothing ticked = the mix); a drag on its lane selects it alone">
             <input type="checkbox" class="check lab-auto" hx-post="/lab/region" hx-sync="this:queue last" hx-include="closest form" hx-target="#lab-body" hx-swap="outerHTML" name="stem.{{ lane.name }}" {% if lane.picked %}checked{% endif %}
-                   data-menu="Play and send it" aria-label="{{ lane.name }}: in the selection">
-            <i class="lab-swatch" aria-hidden="true"></i><span class="lab-lane-name">{{ lane.name }}</span></label>
+                   data-menu="Play and send it" aria-label="{{ lane.label }}: in the selection">
+            <i class="lab-swatch" aria-hidden="true"></i><span class="lab-lane-name">{{ lane.label }}</span></label>
+          {% if lane.part %}
+          {% if lane.part.about %}<abbr class="lab-about" title="{{ lane.label }} is {{ lane.part.about }}">≈</abbr>{% endif %}
+          <button type="button" class="btn btn-ghost btn-s lab-part-x" hx-post="/lab/part" hx-target="#lab-body" hx-swap="outerHTML"
+                  hx-vals='{"source": "{{ src.id }}", "part": "{{ lane.name }}"}' data-menu="Remove it" data-cmd="Remove the pulled {{ lane.label }}"
+                  aria-label="remove {{ lane.label }}" title="take this part off the song (clips made from it stay; the same words pull it out again)">✕</button>
+          {% endif %}
           <button type="button" class="btn btn-s lab-solo" id="lab-solo-{{ lane.name }}"
                   hx-post="/lab/region" hx-include="closest form" hx-vals='{"solo": "{{ lane.name }}"}'
                   hx-target="#lab-body" hx-swap="outerHTML"
                   aria-pressed="{{ 'true' if lane.solo else 'false' }}"
-                  aria-label="solo {{ lane.name }}" data-menu="Solo" data-cmd="Solo the {{ lane.name }} stem"
-                  title="{{ 'every stem again' if lane.solo else 'play and send the ' ~ lane.name ~ ' stem alone' }}">S</button>
+                  aria-label="solo {{ lane.label }}" data-menu="Solo" data-cmd="Solo the {{ lane.label }} {{ kind }}"
+                  title="{{ 'every stem again' if lane.solo else 'play and send the ' ~ lane.label ~ ' ' ~ kind ~ ' alone' }}">S</button>
           <span class="lab-head-tools">
             <span class="meter{{ ' clipped' if lane.meter.clip }}" style="--level: {{ lane.meter.pct }}%"
-                  title="the {{ lane.name }} stem's peak over the selection at this level: {{ lane.meter.text }}"><i></i><b></b></span>
-            <label class="lab-level" title="the {{ lane.name }} stem's level in what the selection plays and sends (when it is ticked)">
+                  title="the {{ lane.label }} {{ kind }}'s peak over the selection at this level: {{ lane.meter.text }}"><i></i><b></b></span>
+            <label class="lab-level" title="the {{ lane.label }} {{ kind }}'s level in what the selection plays and sends (when it is ticked)">
               <input type="range" class="knob knob-s" id="lab-level-{{ lane.name }}" name="level.{{ lane.name }}"
                      min="{{ src.level_range[0] | int }}" max="{{ src.level_range[1] | int }}" step="0.5" value="{{ '%g' | format(lane.level) }}"
                      data-default="0"
                      style="--fill: {{ ((lane.level - src.level_range[0]) / (src.level_range[1] - src.level_range[0]) * 100) | round(1) }}%"
-                     aria-label="{{ lane.name }} level in dB"
+                     aria-label="{{ lane.label }} level in dB"
                      hx-post="/lab/region" hx-include="closest form" hx-target="#lab-body" hx-swap="outerMorph" hx-trigger="change" hx-sync="this:queue last">
               <output>{{ lane.level_text }}</output></label>
-            <a class="lab-dl" href="/lab/{{ src.id }}/stem/{{ lane.name }}.flac" download data-menu="Download the stem as FLAC"
-               title="download the whole {{ lane.name }} stem as FLAC (as separated: the level is not applied)"
-               aria-label="download the {{ lane.name }} stem as FLAC">⤓</a>
-            <a class="lab-dl" href="/lab/{{ src.id }}/stem/{{ lane.name }}.wav" download data-menu="Download the stem as WAV"
-               title="download the whole {{ lane.name }} stem as WAV"
-               aria-label="download the {{ lane.name }} stem as WAV">wav</a>
+            <a class="lab-dl" href="/lab/{{ src.id }}/stem/{{ lane.name }}.flac" download data-menu="Download the {{ kind }} as FLAC"
+               title="download the whole {{ lane.label }} {{ kind }} as FLAC (as separated: the level is not applied)"
+               aria-label="download the {{ lane.label }} {{ kind }} as FLAC">⤓</a>
+            <a class="lab-dl" href="/lab/{{ src.id }}/stem/{{ lane.name }}.wav" download data-menu="Download the {{ kind }} as WAV"
+               title="download the whole {{ lane.label }} {{ kind }} as WAV"
+               aria-label="download the {{ lane.label }} {{ kind }} as WAV">wav</a>
           </span>
           <span class="lab-grip" data-grip="stem" aria-hidden="true" title="drag to make the stem lanes taller or shorter (double-click: fit; Ctrl + Shift + wheel too)"></span>
         </div>
@@ -512,9 +544,9 @@
       {# the whole song, not the region: long audio (routes/song_long.py) #}
       <div class="lab-card-do lab-whole">
         <button type="button" class="btn btn-ghost btn-s" id="lab-whole" data-cmd="Lay the whole song on a Song track"
-                hx-post="/song/long" hx-swap="none" hx-include="closest form"
+                hx-post="/song/long" hx-swap="none" hx-include="closest form" {% if src.parts_picked %}disabled{% endif %}
                 hx-vals='{"op": "add", "source": "{{ src.id }}", "mix": "lanes", "bar_base": "1"}'
-                title="Or all of it: what is ticked (nothing ticked: the recording), full length and as recorded, on the song's first audio track from the bar above — a repeat of a section plays the next bars. It is not stretched{% if src.grid.set %}: bar 1 at {{ src.offset }} s lands on the bar line{% endif %}.">or the whole song, unstretched</button>
+                title="{% if src.parts_picked %}A pulled part goes on the song as a take: pick bars, then → Song. {% endif %}Or all of it: what is ticked (nothing ticked: the recording), full length and as recorded, on the song's first audio track from the bar above — a repeat of a section plays the next bars. It is not stretched{% if src.grid.set %}: bar 1 at {{ src.offset }} s lands on the bar line{% endif %}.">or the whole song, unstretched</button>
         <label title="A whole stem is never stretched: it is in time only when the Song page's tempo is its own"><input type="checkbox" class="check" name="tempo" checked> the Song page takes {{ 'its ' ~ src.bpm if src.grid.set else 'its' }} bpm</label>
       </div>
     </article>

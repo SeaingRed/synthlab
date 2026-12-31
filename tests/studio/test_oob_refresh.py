@@ -336,6 +336,17 @@ def _song_take(client) -> None:
     )
 
 
+def _song_stacked(client) -> None:
+    """Two takes over each other on "ta" in s1."""
+    _song_take(client)
+    client.post(
+        "/song/take",
+        data={"section_id": "s1", "track_id": "ta", "at_bar": "0", "stack": "1"},
+        files={"file": ("t.wav", _wav(), "audio/wav")},
+        headers=_hx("song"),
+    )
+
+
 def _audio_drawer(client) -> None:
     """A take on the audio track "ta" in s1, and the drawer open on that
     row: its rack and its lanes."""
@@ -1998,6 +2009,23 @@ CASES: list[Case] = [
         _song,
         files=lambda c: {"file": ("t.wav", _wav(), "audio/wav")},
     ),
+    C("/song/ask", "song", {"q": "a warm pad", "section_id": "s1"}, _song),
+    C(
+        "/song/take/stack",
+        "song",
+        {"op": "flatten", "section_id": "s1", "track_id": "ta"},
+        _song_stacked,
+    ),
+    C(
+        "/song/take/{clip}/words",
+        "song",
+        {"text": "no time"},
+        _song_take,
+        url="__words__",
+    ),
+    # (no key here: a toast, and the page as it is)
+    C("/song/take/{clip}/hear", "song", setup=_song, url="/song/take/loop/hear"),
+    C("/song/track/{track_id}/hear", "song", setup=_song, url="/song/track/ta/hear"),
     C(
         "/song/take/{clip}/rename",
         "song",
@@ -2360,6 +2388,8 @@ CASES: list[Case] = [
         url="/lab/undo?what=song",
     ),
     C("/lab/separate", "lab", _lab_source, _lab_song),
+    C("/lab/ask", "lab", lambda c: {**_lab_source(c), "text": "strings"}, _lab_song),
+    C("/lab/part", "lab", lambda c: {**_lab_source(c), "part": "x"}, _lab_song),
     C("/lab/cancel", "lab", _lab_source, _lab_song),
     C("/lab/delete", "lab", _lab_source, _lab_song),
     # the clip hub: its list (region `hub-list`) draws where each clip is
@@ -2429,6 +2459,9 @@ def _url(case: Case, client) -> str:
     if case.url == "__take__":
         clip = _st(client).song["sections"][0]["audio"][0]["clip"]
         return f"/song/take/{clip}/rename"
+    if case.url == "__words__":
+        clip = _st(client).song["sections"][0]["audio"][0]["clip"]
+        return f"/song/take/{clip}/words"
     if case.url:
         return case.url
     if "{pattern_id}" in case.path:  # Perform's beat launcher

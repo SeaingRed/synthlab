@@ -1,8 +1,8 @@
 """The Sample Lab: import a whole song, find its grid and key, separate it
 into stems, and cut regions out as clips and sampler sounds
 (`sources.py` the store, `lab.py` the logic, `labjobs.py` the separation
-job; the engine halves are `analysis.rhythm` / `analysis.key` and
-`synthlab/stems.py`).
+job and a part pulled out by name, whose words `labask.py` reads; the engine
+halves are `analysis.rhythm` / `analysis.key` and `synthlab/stems.py`).
 
 The Lab is a page of its own with no region in `service.REGIONS`: every
 POST answers with `#lab-body` (the status line, the source list and the
@@ -33,8 +33,9 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from ...analysis import drumhits, voiced
 from ...audio import wav_bytes
 from ...core import SR
-from .. import lab, labchops, labclean, labmake, limits, sources
+from .. import lab, labask, labchops, labclean, labmake, limits, sources
 from .. import song_model as sm
+from ..agent.client import AgentError
 from ..clips import clip_dir, clip_safe, delete_clip, free_clip_name, save_clip
 from ..files import safe_name, zip_write
 from ..routing import (
@@ -70,13 +71,17 @@ def body(
     said: str = "",
     rows=(),
     go: dict | None = None,
+    ask: dict | None = None,
 ) -> HTMLResponse:
     """The Lab's body. `said` is what the last action found or did, kept on
     the page (a toast is gone before a pattern can be read); `rows` are a
     transcription's lanes, drawn under it as the drum notation writes them;
     `go` is where the made thing went (`_went`): the page to open it on and
-    the Lab's own undo of it."""
+    the Lab's own undo of it; `ask` is what "Pull out…" answers in its own
+    row: the words (`text`), why not (`problem`) with the nearest parts
+    (`options`), or what it would download first (`need`)."""
     ctx = svc.lab_context(selected)
+    ctx["ask"] = ask or {}
     ctx["said"], ctx["rows"] = said, list(rows)
     ctx["go"] = go or {}
     html = svc.templates.get_template("fragments/lab_body.html").render(lab=ctx)
@@ -149,6 +154,9 @@ def lab_job(request: Request, svc: Svc) -> Response:
     Under the lock: the panel draws the session's tempo and sections too."""
     ctx = svc.lab_context(request.query_params.get("source", ""))
     ended = request.query_params.get("watch") == "1" and ctx["job"] is None
+    last = svc.lab.last or {}
+    if ended and last.get("source") == ctx["selected"]:
+        ctx["said"] = last.get("said", "")  # what a pull made
     html = svc.templates.get_template("fragments/lab_job.html").render(lab=ctx)
     if ended:
         for name in ("fragments/lab_panel.html", "fragments/lab_sources.html"):
@@ -297,7 +305,7 @@ def lab_region(form: StrForm, svc: Svc) -> Response:
 
     def change(m: dict) -> None:
         if form.get("stems") == "1" and m["stems"]["model"]:
-            names = sources.stem_names(m["stems"]["model"])
+            names = sources.lane_names(m)
             m["picked"] = [s for s in names if form.get(f"stem.{s}")]
             for s in names:
                 if f"level.{s}" in form:
@@ -342,9 +350,9 @@ def lab_region_wav(sid: str, request: Request) -> Response:
     comma list) summed, each at its `levels` entry (dB, in step with
     `stems`; missing or unreadable = 0, clamped to
     `limits.LAB_LEVEL_DB_RANGE`), else the mix — as a WAV. The span is
-    clamped into the source and cut at `MAX_CLIP_SECONDS`; at most 8 stems
-    are read. Lock-free: it decodes a few seconds of a FLAC from the
-    source store and touches nothing else."""
+    clamped into the source and cut at `MAX_CLIP_SECONDS`; at most 16 lanes
+    (stems and pulled parts, by id) are read. Lock-free: it decodes a few
+    seconds of a FLAC from the source store and touches nothing else."""
     svc: StudioService = request.app.state.svc
     meta = sources.read_meta(svc.data_dir, sid) if sources.valid_id(sid) else None
     if meta is None:
@@ -353,10 +361,10 @@ def lab_region_wav(sid: str, request: Request) -> Response:
     start, length = _number(q.get("start"), 0.0), _number(q.get("length"), 0.0)
     start = min(max(0.0, start or 0.0), meta["seconds"])
     length = min(max(0.0, length or 0.0), limits.MAX_CLIP_SECONDS)
-    asked = q.get("stems", "")[:200].split(",")[:8]
-    dbs = q.get("levels", "")[:200].split(",")[:8]
+    asked = q.get("stems", "")[:400].split(",")[:16]
+    dbs = q.get("levels", "")[:200].split(",")[:16]
     levels = {s: sources.level_db(db) for s, db in zip(asked, dbs, strict=False)}
-    names = [s for s in asked if s in sources.ALL_STEMS]
+    names = [s for s in asked if s in sources.ALL_STEMS or sources.is_part(s)]
     audio = sources.read_sum(
         svc.data_dir,
         meta,
@@ -659,14 +667,14 @@ def _stem(request: Request, sid: str, name: str):
 @router.get("/lab/{sid}/stem/{name}.flac")
 @lock_free
 def lab_stem_flac(sid: str, name: str, request: Request) -> Response:
-    """A whole stem (`name`: mix, or a stem of the set `?model=` names —
-    default the one the source shows) as the stored FLAC, from disk."""
+    """A whole stem (`name`: mix, a pulled part's id, or a stem of the set
+    `?model=` names — default the one the source shows) as the stored FLAC,
+    from disk."""
     meta, path = _stem(request, sid, name)
     if meta is None or path is None:
         return Response(status_code=404)
-    return FileResponse(
-        path, media_type="audio/flac", headers=_attachment(meta, name, "flac")
-    )
+    named = _attachment(meta, sources.label_of(meta, name), "flac")
+    return FileResponse(path, media_type="audio/flac", headers=named)
 
 
 @router.get("/lab/{sid}/stem/{name}.wav")
@@ -679,7 +687,8 @@ def lab_stem_wav(sid: str, name: str, request: Request) -> Response:
     if meta is None or stream is None:
         return Response(status_code=404)
     size, blocks = stream
-    headers = {**_attachment(meta, name, "wav"), "Content-Length": str(size)}
+    named = _attachment(meta, sources.label_of(meta, name), "wav")
+    headers = {**named, "Content-Length": str(size)}
     return StreamingResponse(blocks, media_type="audio/wav", headers=headers)
 
 
@@ -969,6 +978,81 @@ def lab_separate(form: StrForm, svc: Svc) -> Response:
     if problem:
         return svc.toast(problem)
     return body(svc, sid)
+
+
+def _need(lacks: dict, model: str) -> str:
+    """What a pull would download first, in words ("" when nothing)."""
+    items = []
+    if lacks["model"]:
+        items.append(f"the {model} model ({lacks['model']} MB)")
+    if lacks["setup"]:
+        items.append(f"the runtime that runs it (about {lacks['setup']} MB)")
+    return " and ".join(items)
+
+
+@router.post("/lab/ask")
+@render_outside_lock
+def lab_ask(form: StrForm, svc: Svc) -> Response | OutsideLock:
+    """ "Pull out…": `text` in words becomes a lane of its own
+    (`labask.read` -> `LabJobs.pull`) — or, when it is one whole stem or was
+    pulled before, the lane that is there, selected. A song that is not
+    separated (or whose set has no such stem) is separated first, on the
+    same job; when that needs a download it says what and waits for the
+    same post with `ok=1`. Words outside the vocabulary go to Gemini when
+    there is a key (`labask.ask`: the words alone); what no stem holds is
+    refused beside the field, with the nearest parts.
+
+    Runs with the studio lock released: the call to Gemini, and the source
+    store's files."""
+    sid, text = form.get("source", ""), form.get("text", "")
+    text = " ".join(text.split())[: labask.MAX_CHARS]
+
+    def run() -> Response:
+        if not sources.valid_id(sid) or sources.read_meta(svc.data_dir, sid) is None:
+            return svc.toast("That song is gone.")
+        plan = labask.read(text)
+        if isinstance(plan, labask.Refusal) and plan.words:
+            if labask.available() is None:
+                try:
+                    plan = labask.ask(text)
+                except AgentError as err:
+                    plan = replace(plan, problem=f"{plan.problem} {err}")
+        if isinstance(plan, labask.Refusal):
+            why = {"text": text, "problem": plan.problem, "options": plan.options}
+            return body(svc, sid, ask=why)
+        said = svc.lab.shown(sid, plan)
+        if said:
+            return body(svc, sid, said=said)
+        model_id, here = svc.lab.set_for(sid, plan)
+        if not here and not svc.lab.busy():
+            lacks = svc.lab.lacks(model_id)
+            if lacks["reason"]:
+                return svc.toast(lacks["reason"])
+            need = _need(lacks, "6-stem" if plan.six else "4-stem")
+            if need and form.get("ok") != "1":
+                need = f"The song is separated first. That downloads {need}, once."
+                return body(svc, sid, ask={"text": plan.name, "need": need})
+        problem = svc.lab.pull(sid, plan, text)
+        if problem == "busy":
+            return svc.toast("The Lab is busy with a song: one job at a time.")
+        if problem:
+            return svc.toast(problem)
+        return body(svc, sid)
+
+    return OutsideLock(run)
+
+
+@router.post("/lab/part")
+def lab_part(form: StrForm, svc: Svc) -> Response:
+    """Take a pulled part (`part`, its id) off the song. What was made from
+    it is a copy and stays; the same words pull it out again."""
+    meta = _meta(svc, form)
+    pid = form.get("part", "")
+    part = sources.find_part(meta, pid) if meta else None
+    if meta is None or part is None:
+        return svc.toast("That part is gone.")
+    sources.remove_part(svc.data_dir, meta["id"], pid)
+    return body(svc, meta["id"], said=f"“{part['name']}” is off the song.")
 
 
 @router.post("/lab/cancel")

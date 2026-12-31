@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import copy
 
-from . import limits, notefeel
+from . import limits, notefeel, takestack
 from . import song_model as sm
 from .song_model import SongError
 
@@ -416,6 +416,8 @@ def _split_pass(
         for a in sec["audio"]:
             clip_bars = float((take_bars or {}).get(a["clip"], 0.0))
             own = sm.take_len(a, clip_bars, song["bpm"])
+            if a.get("span") or a["track_id"] in (sec.get("stacks") or {}):
+                continue  # a comp is cut anywhere: its pieces say what they play
             if a.get("turn") and (k - a["at_bar"]) % a["turn"] == 0:
                 continue  # between two turns of a loop: each part keeps its own
             if a["at_bar"] < k < a["at_bar"] + own - EPS:
@@ -427,6 +429,14 @@ def _split_pass(
     forked: dict[str, str] = {}
     clock = sm.section_clock(song, sec)  # the section's own bars
     top = max(1, clock.samples(bars) - 1)
+    # a stacked track's whole takes, as pieces: so the cut can go through one
+    secs = {c: b * 240.0 / song["bpm"] for c, b in (take_bars or {}).items()}
+    whole = [
+        {**a, "span": takestack.beats(a, secs, clock.bpm) or 1.0}
+        if takestack.stack_of(sec, a["track_id"]) and not a.get("turn")
+        else a
+        for a in sec["audio"]
+    ]
 
     def piece(pid: str, phase: int, n: int, room: int, right: bool) -> str:
         p = song["patterns"][pid]
@@ -457,7 +467,7 @@ def _split_pass(
         part = {
             key: copy.deepcopy(v)
             for key, v in sec.items()
-            if key not in ("cells", "audio", "auto", "spans")
+            if key not in ("cells", "audio", "auto", "spans", "stacks")
         }
         # where this part's first and last samples sit on the uncut lane:
         # `curves.lane_array` reads sample i at i / (n - 1)
@@ -503,8 +513,12 @@ def _split_pass(
                 auto[tid] = lanes
         part["cells"] = cells
         part["audio"] = [
-            got for t in sec["audio"] if (got := sm.cut_take(t, a, length)) is not None
+            got
+            for t in whole
+            if (got := sm.cut_take(t, a, length, clock.bar_beats)) is not None
         ]
+        if stacks := takestack.cut(sec, a, length, clock.bar_beats):
+            part["stacks"] = stacks
         # an audio track's lanes sit on its row: cut with it, kept where a
         # take of it lands (the schema drops them on a part without one)
         for tid in {t["track_id"] for t in part["audio"]}:
@@ -931,6 +945,9 @@ def arrange_by_energy(song: dict, seed: int = 0, only=None) -> list[str]:
                 "audio": was["audio"],
             }
         )
+        new.pop("stacks", None)
+        if was.get("stacks"):
+            new["stacks"] = was["stacks"]
         if was.get("chords"):
             new["chords"] = was["chords"]
         old[was["id"]] = new
@@ -997,7 +1014,8 @@ def _state(song: dict, sid: str, tid: str) -> dict:
     kind = sm._track(song, tid)["kind"]
     if kind == "audio":
         takes = [copy.deepcopy(a) for a in sec["audio"] if a["track_id"] == tid]
-        return {"kind": kind, "takes": takes}
+        stack = copy.deepcopy((sec.get("stacks") or {}).get(tid))
+        return {"kind": kind, "takes": takes, "stack": stack}
     return {
         "kind": kind,
         "pid": sec["cells"].get(tid),
@@ -1010,8 +1028,11 @@ def _wipe(song: dict, sid: str, tid: str) -> bool:
     sec = sm._section(song, sid)
     if sm._track(song, tid)["kind"] == "audio":
         n = len(sec["audio"])
+        stacked = bool(takestack.stack_of(sec, tid))
+        if stacked:
+            del sec["stacks"][tid]
         sec["audio"] = [a for a in sec["audio"] if a["track_id"] != tid]
-        return len(sec["audio"]) != n
+        return stacked or len(sec["audio"]) != n
     had = sec["cells"].get(tid) is not None
     sm.set_cell(song, sid, tid, None)
     return had
@@ -1093,6 +1114,8 @@ def paste_cells(
                     a["gain"],
                     **sm.take_turns(a),
                 )
+            if got["stack"]:
+                sec.setdefault("stacks", {})[to_tid] = copy.deepcopy(got["stack"])
             continue
         if got["pid"] is None:
             continue

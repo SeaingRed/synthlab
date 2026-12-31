@@ -318,7 +318,7 @@ def _only(section: dict, tracks: set) -> dict:
     return out
 
 
-_BY_TRACK = ("cells", "auto", "spans")  # a section's fields keyed by track id
+_BY_TRACK = ("cells", "auto", "spans", "stacks")  # a section's fields keyed by track id
 
 
 def _insert(items: list, item: dict, olds: list) -> None:

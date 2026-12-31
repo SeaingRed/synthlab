@@ -178,8 +178,10 @@ def _pattern(song: dict, pattern_id) -> dict:
 
 
 # a loop's audio on the song (`schema`'s `take_turns`; absent on a plain take)
-# and where in its bar a take starts (`beat`, in beats; absent on the bar line)
-TAKE_TURNS = ("fit", "turn", "turns", "beat")
+# and where in its bar a take starts (`beat`, in beats; absent on the bar line);
+# a piece of a take (takestack.py) says how many beats of its clip it leaves
+# out (`skip`) and how many it plays (`span`)
+TAKE_TURNS = ("fit", "turn", "turns", "beat", "skip", "span")
 
 
 def take_turns(take: dict) -> dict:
@@ -195,13 +197,41 @@ def take_len(take: dict, clip_bars: float, bpm: float) -> float:
     `clip_bars`: its clip's length in bars of the song's tempo `bpm`."""
     if take.get("turn"):
         return float(take["turn"] * (take.get("turns") or 1))
+    if take.get("span"):
+        return take["span"] / 4.0
     return clip_bars * take["fit"] / bpm if take.get("fit") else clip_bars
 
 
-def cut_take(take: dict, lo: int, length: int) -> dict | None:
+def window_take(take: dict, lo: float, hi: float, bar_beats: float) -> dict | None:
+    """The part of a placed take with a `span` heard in the beats [lo, hi)
+    of its section: a piece that starts where that part does, further into
+    its clip. None when it plays nothing there."""
+    at = take["at_bar"] * bar_beats + (take.get("beat") or 0.0)
+    a, b = max(at, lo), min(at + (take.get("span") or math.inf), hi)
+    if b - a <= 1e-6:
+        return None
+    out = {k: v for k, v in take.items() if k not in ("beat", "skip")}
+    out["at_bar"] = int((a + 1e-6) // bar_beats)
+    out["span"] = round(b - a, 6)
+    for k, v in (
+        ("beat", a - out["at_bar"] * bar_beats),
+        ("skip", (take.get("skip") or 0.0) + a - at),
+    ):
+        if v > 1e-6:
+            out[k] = round(v, 6)
+    return out
+
+
+def cut_take(
+    take: dict, lo: int, length: int, bar_beats: float | None = None
+) -> dict | None:
     """A take in the bars [lo, lo + length) of its section, as that part
     holds it, or None. A plain take belongs to the part its first bar is
-    in; a loop gives each part the turns that start in it."""
+    in; a loop gives each part the turns that start in it; a piece of a
+    take (`span`) is cut where the part is, given the section's `bar_beats`."""
+    if take.get("span") and bar_beats:
+        got = window_take(take, lo * bar_beats, (lo + length) * bar_beats, bar_beats)
+        return got and {**got, "at_bar": got["at_bar"] - lo}
     at, hi = take["at_bar"], lo + length
     if lo <= at < hi:
         first = at
@@ -254,21 +284,26 @@ def place_take(
     return bar
 
 
-def _take_at(section: dict, track_id, clip: str, at_bar: int) -> int:
+def _take_at(section: dict, track_id, clip: str, at_bar: int, skip=None) -> int:
     """Where in `section["audio"]` the take drawn at (track, clip, bar) is:
     a take has no id, so it is named as the page draws it, and two alike
-    are the same take twice — the first match."""
+    are the same take twice — the first match. Two pieces of one take
+    (takestack.py) can start in one bar: `skip` tells them apart."""
     for i, a in enumerate(section["audio"]):
-        if (a["track_id"], a["clip"], a["at_bar"]) == (track_id, clip, int(at_bar)):
+        if (a["track_id"], a["clip"], a["at_bar"]) != (track_id, clip, int(at_bar)):
+            continue
+        if skip is None or abs((a.get("skip") or 0.0) - skip) < 1e-3:
             return i
     raise SongError("That take is no longer there.")
 
 
-def remove_take(song: dict, section_id, track_id, clip: str, at_bar: int) -> dict:
+def remove_take(
+    song: dict, section_id, track_id, clip: str, at_bar: int, skip=None
+) -> dict:
     """Take a placed take off its section (the clip stays in the store).
     The take that was removed."""
     sec = _section(song, section_id)
-    return sec["audio"].pop(_take_at(sec, track_id, clip, at_bar))
+    return sec["audio"].pop(_take_at(sec, track_id, clip, at_bar, skip))
 
 
 def move_take(
@@ -280,6 +315,7 @@ def move_take(
     to_section,
     to_track,
     to_bar,
+    skip=None,
 ) -> int:
     """Move a placed take to bar `to_bar` (0-based, clamped into the
     section) of `to_section` on audio track `to_track`; its gain goes with
@@ -288,7 +324,7 @@ def move_take(
     section the take keeps its place in the list, so a move onto itself
     changes nothing."""
     src, dst = _section(song, section_id), _section(song, to_section)
-    i = _take_at(src, track_id, clip, at_bar)
+    i = _take_at(src, track_id, clip, at_bar, skip)
     track = _track(song, to_track)
     if track["kind"] != "audio":
         raise SongError("Takes go on an audio track.")
@@ -350,6 +386,7 @@ def remove_track(song: dict, track_id) -> list[str]:
         s["cells"].pop(track_id, None)
         _drop_lanes(s, track_id)
         _drop_span(s, track_id)
+        (s.get("stacks") or {}).pop(track_id, None)
     return []
 
 

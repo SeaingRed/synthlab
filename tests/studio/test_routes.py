@@ -609,6 +609,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/hub/undo"),
     # the Sample Lab: a song in, its grid and region, where the region goes,
     # and the separation job
+    (["POST"], "/lab/ask"),  # "Pull out…": a part named in words
     (["POST"], "/lab/cancel"),
     (["POST"], "/lab/chop"),  # every edit of a source's chops, by `op`
     (["POST"], "/lab/chop/keep"),  # a chop, cleaned, into the clip store
@@ -616,6 +617,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/lab/drums"),  # the drums of a region: drum grid, pool beat, kit
     (["POST"], "/lab/grid"),
     (["POST"], "/lab/key"),  # the key named by hand, or read again from stems
+    (["POST"], "/lab/part"),  # a pulled part taken off the song
     (["POST"], "/lab/place"),  # a region onto a Song audio track
     (["POST"], "/lab/region"),
     (["POST"], "/lab/select"),
@@ -659,6 +661,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/arrange"),
     # the playlist tools (routes/song_arr.py): an edit at a bar of the
     # timeline (cut / insert / delete), a transition on a boundary
+    (["POST"], "/song/ask"),  # the chat bar: a part in plain words
     (["POST"], "/song/bars"),
     (["POST"], "/song/boundary"),
     (["POST"], "/song/calibration"),
@@ -714,11 +717,15 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/take"),  # mic takes
     (["POST"], "/song/take/clean"),  # ✦ Clean up: the last take, + Gemini
     (["POST"], "/song/take/edit"),  # a placed take: op move | remove
+    (["POST"], "/song/take/stack"),  # which of the stacked takes is heard
+    (["POST"], "/song/take/{clip}/hear"),  # Gemini writes its words down
     (["POST"], "/song/take/{clip}/rename"),
+    (["POST"], "/song/take/{clip}/words"),  # its words, typed
     (["POST"], "/song/track/add"),
     (["POST"], "/song/track/{track_id}/delete"),
     (["POST"], "/song/track/{track_id}/edit-sound"),
     (["POST"], "/song/track/{track_id}/fx"),  # an audio track's rack
+    (["POST"], "/song/track/{track_id}/hear"),  # ... a whole track's
     (["POST"], "/song/track/{track_id}/mix"),
     (["POST"], "/song/track/{track_id}/rename"),
     (["POST"], "/song/track/{track_id}/sound"),  # a lane's sound menu
@@ -842,6 +849,10 @@ RENDER_OUTSIDE_LOCK = {
     # ✦ Clean up a take: Gemini's call with the lock released, the cleaned
     # pattern committed under it again
     "/song/take/clean",
+    # the chat bar, and the words of a vocal: Gemini, then the edit under it
+    "/song/ask",
+    "/song/take/{clip}/hear",
+    "/song/track/{track_id}/hear",
     # ... and a keys take's notes (routes/takes.py), the same way
     "/take/keys/clean",
     # the loop coach's talk (routes/coach.py): one Gemini call a message,
@@ -854,6 +865,8 @@ RENDER_OUTSIDE_LOCK = {
     "/lab/upload",
     # its "read again": a song's stems decoded and analysed for their key
     "/lab/key",
+    # a part asked for in words: maybe a call to Gemini, then the source store
+    "/lab/ask",
     # a chop edit: Auto by transients / syllables and a cleaning's notes
     # listen to seconds of the source; all of it is the source store's
     "/lab/chop",

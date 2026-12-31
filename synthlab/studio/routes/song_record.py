@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 
 from ... import transitions
 from ...audio import read_pcm16
-from .. import clips, limits, record, schema, takeclean, takecoach
+from .. import clips, limits, record, schema, takeclean, takecoach, takestack
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..clips import clip_dir, clip_safe, delete_clip, rename_clip, save_clip
@@ -35,6 +35,7 @@ from ..routing import (
 )
 from ..words import plural
 from .song import _commit, _int, _pattern, _section, _track
+from .song_vocal import clip_lengths
 
 router = studio_router()
 
@@ -418,7 +419,10 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
     browser) onto an audio track: saved to the clip store as
     `take-YYYYmmdd-HHMMSS` (cut at MAX_CLIP_SECONDS and kept), then placed
     in `section_id` on `track_id` at `at_bar` (0-based, clamped into the
-    section). BodySizeLimit caps the body first."""
+    section). `stack=1`: over a take that plays there already it goes on the
+    track's pile (`takestack.add`) and is heard in its place — not heard,
+    only piled, with `heard=0` (the other passes of a loop recording, whose
+    posts share `run`: one undo step). BodySizeLimit caps the body first."""
     s = svc.state
     sid, tid = str(form.get("section_id", "")), str(form.get("track_id", ""))
     si, ti = sm.section_index(s.song, sid), sm.track_index(s.song, tid)
@@ -436,6 +440,7 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
         at_bar = int(str(form.get("at_bar", "0")))
     except ValueError:
         at_bar = 0
+    stacked = form.get("stack") == "1"
     base = f"take-{time.strftime('%Y%m%d-%H%M%S')}"
     if form.get("pass_number"):
         try:
@@ -453,22 +458,47 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
     if form.get("library_only") == "1":
         save_clip(s.data_dir, name, audio, sr=sr, meta={"source": "take"})
         return JSONResponse({"clip": clip_safe(name)})
-    if len(s.song["sections"][si]["audio"]) >= limits.MAX_LANE_CLIPS:
+    held = s.song["sections"][si]["audio"]
+    if not stacked and len(held) >= limits.MAX_LANE_CLIPS:
         # refused before anything is written: no orphan clip in the store
         return svc.toast(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
     save_clip(s.data_dir, name, audio, sr=sr, meta={"source": "take"})
     name = clip_safe(name)
 
+    pile = {"n": 1}
+
     def change(song):
-        sm.place_take(song, sid, tid, name, at_bar)
+        if not stacked:
+            sm.place_take(song, sid, tid, name, at_bar)
+            return
+        pile["n"] = takestack.add(
+            song,
+            sid,
+            tid,
+            name,
+            clip_lengths(svc, song, name),
+            at_bar=at_bar,
+            heard=form.get("heard") != "0",
+        )
 
     def then():
         msg = f"Kept {name}"
+        if pile["n"] > 1:
+            msg = f"Take {pile['n']} is on the pile: choose what is heard under it"
         if kept > limits.MAX_CLIP_SECONDS:
             msg += f" — the first {limits.MAX_CLIP_SECONDS:g} s"
         return {"studio-toast": {"message": msg + "."}}
 
-    resp = _commit(svc, change, label="record audio take", then=then)
+    # the passes of one recording are one undo step
+    run = form.get("run", "")[:40]
+    resp = _commit(
+        svc,
+        change,
+        label="record audio take",
+        key=f"mic:{run}" if run else None,
+        window=math.inf if run else None,
+        then=then,
+    )
     if resp.status_code >= 400:
         # the song refused the take (a cap, a length limit): nothing
         # refers to the clip, so it doesn't stay in the store either
@@ -529,13 +559,14 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
 
     def change(song):
         at = _int(form, "at_bar", "The bar")
+        skip = _skip(form)
         if op == "remove":
-            sm.remove_take(song, sid, tid, clip, at)
+            sm.remove_take(song, sid, tid, clip, at, skip)
             said["text"] = f"Removed {clip} from {_section(song, sid)['name']}."
             return
         if op == "level":
             take = _section(song, sid)["audio"]
-            take = take[sm._take_at(_section(song, sid), tid, clip, at)]
+            take = take[sm._take_at(_section(song, sid), tid, clip, at, skip)]
             try:
                 gain = float(form.get("gain", ""))
             except ValueError:
@@ -547,7 +578,7 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
             return
         if op in ("turns", "fit"):
             sec = _section(song, sid)
-            take = sec["audio"][sm._take_at(sec, tid, clip, at)]
+            take = sec["audio"][sm._take_at(sec, tid, clip, at, skip)]
             said["text"] = (_turned if op == "turns" else _fit)(svc, song, take, form)
             return
         to = _section(song, form.get("to_section") or sid)
@@ -555,7 +586,7 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
         if form.get("to_bar", "").strip():
             bar = _int(form, "to_bar", "The bar") - (form.get("bar_base") == "1")
         landed = sm.move_take(
-            song, sid, tid, clip, at, to["id"], form.get("to_track") or tid, bar
+            song, sid, tid, clip, at, to["id"], form.get("to_track") or tid, bar, skip
         )
         said["text"] = f"Moved {clip} to {to['name']}, bar {landed + 1}."
         if form.get("beat", "").strip():
@@ -569,6 +600,15 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     return _commit(svc, change, label=f"{op} take", then=then)
 
 
+def _skip(form: dict) -> float | None:
+    """`skip`: which piece of a take is meant, when it is cut in pieces."""
+    try:
+        v = float(form.get("skip") or "nan")
+    except ValueError:
+        return None
+    return v if math.isfinite(v) else None
+
+
 def _off_the_bar(song: dict, sec: dict, tid, clip: str, at: int, form: dict) -> str:
     """Set the take's place inside its bar from `beat` (1-based), held
     short of the next bar line; ", beat N." to say."""
@@ -579,7 +619,7 @@ def _off_the_bar(song: dict, sec: dict, tid, clip: str, at: int, form: dict) -> 
     if not math.isfinite(beat):
         raise sm.SongError("The beat is a number.")
     top = min(limits.MAX_TAKE_BEAT, sm.section_clock(song, sec).bar_beats - 0.001)
-    take = sec["audio"][sm._take_at(sec, tid, clip, at)]
+    take = sec["audio"][sm._take_at(sec, tid, clip, at, _skip(form))]
     take["beat"] = round(min(top, max(0.0, beat)), 4)
     said = f", beat {take['beat'] + 1:g}."
     if not take["beat"]:
