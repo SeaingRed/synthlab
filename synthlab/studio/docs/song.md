@@ -1752,7 +1752,7 @@ under the top dock and nothing on it scrolls the page:
 - **there is no master strip**: it took a column from the timeline to
   repeat the heads. Levels are the heads' own meters (songlive.js moves
   them while the song is live) and the Mix page's master;
-- **track heads are two rows**: the name, mute / solo / arm and ⋯; under
+- **track heads are two rows**: its number, the name, mute / solo / arm and ⋯; under
   them the fader over its meter, pan, the sound (its menu), "fx N" (the
   inspector's FX) and ∿ (its automation rows). The add-track form is the
   head of the "+ lane" row, which stays at the pane's foot and left edge.
@@ -1866,7 +1866,10 @@ and a quarter of the picture.
   that opens the drawer — sits at `--at` for `--len` bars of the first
   pass (the whole section unless the block is trimmed: "Block spans"),
   with the pattern's name, its shared `×N`, `∿`, and its thumbnail tiled
-  `len / pattern bars` times (cut, not squeezed). Each later pass draws
+  `len / pattern bars` times (cut, not squeezed). A block is a solid clip
+  in its track's colour (`--clip`, `--clip-edge`, `--clip-ink` from
+  `--track-color`) with a white name; the same colour fills the track's
+  fader and meter and tops its strip on the Mix page. Each later pass draws
   an `.echo` (`aria-hidden`, `pointer-events: none`, 45 % opacity): the
   same tiles again (one `<use>` of the block's `<g>`), no text; a click
   on an echo falls through to the cell. `.blk-edge-l` / `.blk-edge-r`

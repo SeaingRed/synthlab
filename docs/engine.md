@@ -291,6 +291,10 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   at `shimmer`; wet x `HALL_GAIN` x 2^(`HALL_DAMP_COMP` damping) x
   sqrt(1 - g^2) / g: on white noise, decay 0.5 -> 20 s moves it
   3.0 dB undamped, 5.3 dB at the default damping).
+  `duck` (0-1, "added", 0 by default: `hall_duck` never runs) turns the
+  hall's wet down by the dry's own level — all the way at -20 dB
+  (`HALL_DUCK_REF`), `duck_release` s back up — so the words stay clear
+  and the room blooms after them (the "Ducked reverb" preset).
   Computed in blocks that read only what earlier blocks wrote (a
   segment's half, a shortest line), so NumPy stays vectorised: 10 s of
   stereo in 0.04 / 0.02 / 0.5 s (i9); live 0.2 / 0.5 / 0.8 % of an

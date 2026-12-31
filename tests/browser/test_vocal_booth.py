@@ -1,4 +1,4 @@
-"""The Voice page's vocal booth (4 · Treat) in a browser: a take dropped
+"""The Voice page's vocal booth (2 · Style) in a browser: a take dropped
 in, a treatment pressed — one press to hearing it — the rack's knob moved
 without losing its place, and the audition kept as a clip. Audio is
 asserted through the master analyser's level; nobody has listened."""
@@ -30,6 +30,29 @@ def test_a_treatment_is_heard_in_one_press(studio):
     assert studio.level() > 1e-3  # the audition plays through the master
     # the rack drew the treatment's unit, its knobs the booth's
     assert page.locator(".vb-rack .fx-unit[data-unit='doubler']").count() == 1
+    studio.settle()
+
+
+def test_a_voice_style_waits_for_the_take_then_is_heard_in_one_press(studio):
+    page = studio.page
+    studio.open("voice")
+    page.click(".vb-style[data-style='robot']")
+    page.wait_for_selector(".vb-style[data-style='robot'][aria-pressed='true']")
+    assert page.locator(".vb-out .audition").count() == 0
+    _take(studio)
+    page.click(".vb-style[data-style='deep_trance']")
+    page.wait_for_selector(".vb-out .audition[data-note^='/preview/booth']")
+    assert studio.level() > 1e-3
+    assert page.locator(".vb-wave").count() == 1
+    # each unit shows what it does and the preset it stands on; ▸ steps it
+    hall = page.locator(".vb-rack .fx-unit[data-unit='hall']")
+    assert hall.locator(".fx-screen path").count() == 1
+    assert hall.locator(".fx-now-name").inner_text() == "Custom"
+    hall.locator(".fx-now > button").last.click()
+    page.wait_for_function(
+        "() => document.querySelector(\"[data-unit='hall'] .fx-now-name\")"
+        ".textContent === 'Plain hall'"
+    )
     studio.settle()
 
 

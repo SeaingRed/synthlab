@@ -1,4 +1,4 @@
-"""The vocal booth (the Voice page's "4 · Treat", `booth.py`): pick a
+"""The vocal booth (the Voice page's "2 · Style", `booth.py`): pick a
 treatment and hear it, edit its rack and its moves, keep the audition as a
 clip or put it on the song. Every answer is the Voice panel, which holds
 the booth; a render is outside the lock, as the vocoder's is."""
@@ -131,6 +131,9 @@ def booth_render(form: StrForm, svc: Svc) -> Response | OutsideLock:
         b = _posted(b, form)
     lab.write_lab(s.data_dir, booth=b)
     audio, why = _source(svc, was, b["source"])
+    if audio is None and name and b["source"] == "take":
+        # picked before there are words: it waits for them
+        return _panel(svc, f"{booth.label(b)} is set. Now record or drop in a take.")
     if audio is None:
         return svc.toast(why)
     which = booth.follows(b, was["take"], s.song, s.song_edit_track is not None)

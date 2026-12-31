@@ -132,7 +132,7 @@ def voice_take_clip(form: StrForm, svc: Svc) -> Response:
         changes["booth"] = {**lab.read_lab(s.data_dir)["booth"], "source": "take"}
     _remember(s, form, **changes)
     said = _toast_header(
-        f"“{clip_safe(name)}” is the Voice take now — treat it in 4 · Treat."
+        f"“{clip_safe(name)}” is the Voice take now — treat it in 2 · Style."
         if form.get("booth")
         else f"“{clip_safe(name)}” is the take now."
     )

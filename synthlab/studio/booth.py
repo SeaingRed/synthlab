@@ -30,6 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import effects as fx
+from ..audio import read_pcm16
 from ..core import SR
 from . import cliphub, limits
 from .clips import clip_dir, list_clips
@@ -62,7 +63,139 @@ _ECHO = {"wow": 0.3, "tone": 0.5, "drive": 0.3, "sync": 0.0}
 
 # A treatment: label, a one-line title naming the technique (never a band),
 # the chain (stored clean: `clean_chain` of it is itself) and the moves.
+# The voice styles come first (`style`: the page's cards, `say` their one
+# line): a whole character in a press, tuned to the key the booth follows.
+_CHEST = {"threshold": -26.0, "ratio": 5.0, "attack": 0.003, "release": 0.08}
+_SNAP = {"kind": "autotune", "params": {"speed": 0.0}}  # its key and scale: auto
+
+
+def _style(label: str, say: str, title: str, *chain: dict) -> dict:
+    return {
+        "label": label,
+        "style": True,
+        "say": say,
+        "title": title,
+        "chain": clean_chain(list(chain)),
+        "moves": {},
+    }
+
+
 TREATMENTS: dict[str, dict] = {
+    "robot": _style(
+        "Robot",
+        "hard-tuned, half machine",
+        "Snapped to the key, then half of it spoken by a synth chord through 32 "
+        "bands: the words stay clear, the person goes",
+        {"kind": "vox_comp", "params": {**_CHEST, "makeup": 9.0}},
+        _SNAP,
+        {"kind": "formant_shift", "params": {"shift": -2.0}},
+        {
+            "kind": "vocoder_fx",
+            "params": {
+                "chord": 2.0,
+                "octave": 2.0,
+                "bands": 32.0,
+                "noise": 0.3,
+                "mix": 0.65,
+            },
+        },
+        {
+            "kind": "eq",
+            "params": {
+                "low": -5.0,
+                "mid_freq": 2400.0,
+                "mid_gain": 5.0,
+                "mid_q": 0.7,
+                "high": -2.0,
+            },
+        },
+    ),
+    "deep_trance": _style(
+        "Deep trance",
+        "dark, tuned, in a wide hall",
+        "A lower, tuned voice with a synth under it, a dotted-eighth echo and a "
+        "long hall that ducks under the words and blooms after them",
+        {"kind": "vox_comp", "params": {**_CHEST, "makeup": 7.0}},
+        _SNAP,
+        {
+            "kind": "vocoder_fx",
+            "params": {
+                "chord": 2.0,
+                "octave": 2.0,
+                "bands": 24.0,
+                "noise": 0.2,
+                "shift": -2.0,
+                "mix": 0.4,
+            },
+        },
+        {
+            "kind": "eq",
+            "params": {"mid_freq": 1800.0, "mid_gain": 2.0, "high": -6.0},
+        },
+        {"kind": "pingpong", "params": {"sync": 3.0, "feedback": 0.4, "mix": 0.22}},
+        {
+            "kind": "hall",
+            "params": {
+                "shimmer": 0.0,
+                "decay": 5.0,
+                "damping": 0.6,
+                "mix": 0.4,
+                "duck": 0.85,
+                "duck_release": 0.35,
+            },
+        },
+    ),
+    "android": _style(
+        "Android",
+        "all synth, no singer",
+        "Nothing of the voice but its words: a synth chord speaks them",
+        {"kind": "vox_comp", "params": {**_CHEST, "makeup": 9.0}},
+        {
+            "kind": "vocoder_fx",
+            "params": {"chord": 1.0, "octave": 3.0, "bands": 32.0, "noise": 0.45},
+        },
+        {"kind": "chorus", "params": {"rate": 0.4, "depth": 2.0, "mix": 0.3}},
+    ),
+    "hard_tune": _style(
+        "Hard tune",
+        "every note snapped, up front",
+        "Every note snapped straight to the key, squeezed and bright, on a short plate",
+        {"kind": "vox_comp", "params": {**_CHEST, "makeup": 6.0}},
+        _SNAP,
+        {"kind": "eq", "params": {"low": -3.0, "high": 3.0}},
+        {"kind": "plate", "params": {"decay": 1.2, "mix": 0.16}},
+    ),
+    "dark_twin": _style(
+        "Dark twin",
+        "a deep double underneath",
+        "The voice with itself an octave down, tuned and dull, close and heavy",
+        {"kind": "vox_comp", "params": {**_CHEST, "makeup": 6.0}},
+        {"kind": "autotune", "params": {"speed": 0.1}},
+        {"kind": "pitch", "params": {"semis": -12.0, "mix": 0.55}},
+        {
+            "kind": "eq",
+            "params": {"mid_freq": 1500.0, "mid_gain": 3.0, "high": -5.0},
+        },
+        {"kind": "plate", "params": {"decay": 2.0, "tone": 0.3, "mix": 0.15}},
+    ),
+    "clear_space": _style(
+        "Clear in space",
+        "a huge room, never over the words",
+        "The voice untouched, a six-second hall ducked under it: quiet while it "
+        "speaks, open when it stops",
+        {"kind": "vox_comp", "params": {"threshold": -22.0}},
+        {
+            "kind": "hall",
+            "params": {
+                "shimmer": 0.15,
+                "decay": 6.0,
+                "damping": 0.4,
+                "mix": 0.5,
+                "duck": 0.9,
+                "duck_release": 0.4,
+            },
+        },
+    ),
     "leslie": {
         "label": "Leslie vocal",
         "title": "Late-'60s psychedelia: the voice sung through a rotating organ "
@@ -356,8 +489,16 @@ def follows(booth: dict, origin: dict, song: dict, song_edit: bool = False) -> s
 
 
 def tempo_arr(arr, song: dict, which: str):
-    """The session's arrangement at the tempo `which` names."""
-    return replace(arr, bpm=float(song["bpm"])) if which == "song" else arr
+    """The session's arrangement at the tempo and in the key `which` names
+    (a tuned voice bound for the song is tuned to the song)."""
+    if which != "song":
+        return arr
+    return replace(
+        arr,
+        bpm=float(song["bpm"]),
+        root=song.get("root") or arr.root,
+        scale_name=song.get("scale_name") or arr.scale_name,
+    )
 
 
 def treat(audio: np.ndarray, units, moves: dict, arr, step=None) -> np.ndarray:
@@ -388,12 +529,13 @@ def treat(audio: np.ndarray, units, moves: dict, arr, step=None) -> np.ndarray:
 
 def audition_key(audio: np.ndarray, booth: dict, arr) -> str:
     """Everything an audition depends on: the source's samples, the chain,
-    the moves, and the tempo and grid a synced unit reads."""
+    the moves, and the tempo, the grid and the key its units read."""
     blob = json.dumps(
         {
             "chain": booth["chain"],
             "moves": booth["moves"],
             "arr": [arr.bpm, arr.bars, arr.drum_bars, arr.drum_steps],
+            "key": [arr.root, arr.scale_name],  # what "auto" tunes to
         },
         sort_keys=True,
     ).encode()
@@ -453,7 +595,12 @@ def label(booth: dict) -> str:
 def tempo_context(booth: dict, origin: dict, song: dict, arr, song_edit: bool) -> dict:
     """The booth's tempo select: its choice, whose tempo that is now, and
     each option labelled with the bpm it means."""
-    loop, at_song = f"{arr.bpm:g} bpm", f"{float(song['bpm']):g} bpm"
+
+    def says(a) -> str:
+        root, scale = a.root.rstrip("-0123456789"), a.scale_name.replace("_", " ")
+        return f"{a.bpm:g} bpm, {root} {scale}"
+
+    loop, at_song = says(arr), says(tempo_arr(arr, song, "song"))
     which = follows({**booth, "tempo": "auto"}, origin, song, song_edit)
     auto = f"the song's, {at_song}" if which == "song" else f"the loop's, {loop}"
     return {
@@ -467,6 +614,13 @@ def tempo_context(booth: dict, origin: dict, song: dict, arr, song_edit: bool) -
     }
 
 
+def heard_wave(wav: bytes) -> str:
+    """The last audition's waveform, as the take's own is drawn."""
+    from .voice import take_wave
+
+    return take_wave(read_pcm16(wav)[0])
+
+
 def panel_context(data_dir: Path, lab: dict, result_there: bool) -> dict:
     """What the booth draws (`voice_panel.html`, `bo`): the treatments, the
     one picked and whether it was edited, the rack's rows and its adder,
@@ -475,7 +629,16 @@ def panel_context(data_dir: Path, lab: dict, result_there: bool) -> dict:
     b = lab["booth"]
     held = RESULTS.get(lab["booth_last"]) if lab["booth_last"] else None
     return {
-        "treatments": [(k, t["label"], t["title"]) for k, t in TREATMENTS.items()],
+        "styles": [
+            (k, t["label"], t["say"], t["title"])
+            for k, t in TREATMENTS.items()
+            if t.get("style")
+        ],
+        "treatments": [
+            (k, t["label"], t["title"])
+            for k, t in TREATMENTS.items()
+            if not t.get("style")
+        ],
         "treatment": b["treatment"],
         "label": label(b),
         "rack": rack_rows(b["chain"]),
@@ -491,6 +654,7 @@ def panel_context(data_dir: Path, lab: dict, result_there: bool) -> dict:
             "key": lab["booth_last"],
             "seconds": held[1]["booth"]["seconds"],
             "label": held[1]["booth"]["treatment"] or "Your chain",
+            "wave": heard_wave(held[0]),
         }
         if held
         else None,

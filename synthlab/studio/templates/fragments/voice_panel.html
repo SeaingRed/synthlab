@@ -4,7 +4,8 @@
    (voice_lab.json beside the take: `voice.panel_context` -> `vl`) rather
    than the browser's memory of what it just sent. No script: the carrier's
    own rows are shown by style.css from the kind the select holds.
-   Four parts — the take, the vocoder's form, the result, the booth — which
+   Four parts — the take, the booth (its styles), the vocoder's form, its
+   result — which
    the Voice page lays out as cells of its own grid (this root is `display: contents`
    there). The take plays in a `.player` (bench.js: a button, a bar and a
    time over a control-less <audio>), not the browser's own slab. #}
@@ -27,7 +28,14 @@
     </div>
     {#- the take itself, filling its well: what the words look
         like (voice.take_wave, the clip hub's path) -#}
-    {% if take_wave %}<svg class="vx-wave" viewBox="0 0 240 2" preserveAspectRatio="none" aria-hidden="true"><path d="{{ take_wave }}"/></svg>{% endif %}
+    {% if take_wave %}
+    <figure class="vx-tuned">
+      <svg class="vx-wave" viewBox="0 0 240 2" preserveAspectRatio="none" aria-hidden="true"><path d="{{ take_wave }}"/>
+        {%- if take_pitch.path %}<path class="vx-pitch" d="{{ take_pitch.path }}"/>{% endif %}</svg>
+      {#- the note it was sung (or said) at: what a tuned style moves -#}
+      {% if take_pitch.note %}<figcaption title="The pitch heard in the take: the line over its waveform. Most of it sits near {{ take_pitch.note }}"><b>{{ take_pitch.note }}</b> {{ take_pitch.low }} to {{ take_pitch.high }}</figcaption>{% endif %}
+    </figure>
+    {% endif %}
     <button type="button" class="btn btn-s" hx-post="/voice/keep" hx-prompt="Clip name"
             hx-swap="none" title="copy the take itself (not the vocoded result) into the clip library"
             data-cmd="Keep the take as a clip" data-cmd-group="Voice"
@@ -39,9 +47,134 @@
     {% endif %}
   </div>
 
+  {#- 2 · Style — the vocal booth (booth.py, routes/booth.py): a treatment
+      is a chain of ordinary FX units plus offline moves; one press loads it
+      and plays it (`/voice/booth/render`). The rack is THE rack
+      (fragments/fx_units.html, as the Song audio track's and Synths':
+      fxrack.rack_rows, edited by fxrack.edit_chain); every answer is this
+      panel, morphed, so a knob keeps its focus. -#}
+  {% set b = bo %}{% set rack = "/voice/booth/fx" %}
+  <div class="voice-booth" data-has-take="{{ 'true' if has_take else 'false' }}">
+    <h2 class="caps voice-step">{{ lead(not has_take) }}2 · Style <small>one press, and you hear it</small></h2>
+    {#- the voice styles: a whole character a card. With no take yet a
+        press picks it, and it waits for the words -#}
+    <div class="vb-styles" role="group" aria-label="Voice styles">
+      {% for key, label, say, title in b.styles %}
+      <button type="button" class="vb-style" data-style="{{ key }}" hx-post="/voice/booth/render" hx-vals='{{ {"treatment": key} | tojson }}'
+              hx-include="#booth-moves" hx-target="#voice-panel" hx-swap="outerMorph"
+              aria-pressed="{{ 'true' if key == b.treatment else 'false' }}"
+              data-cmd="Voice style: {{ label }}" data-cmd-group="Voice" title="{{ title }}"><b>{{ label }}</b><small>{{ say }}</small></button>
+      {% endfor %}
+    </div>
+    <div class="vb-out" role="group" aria-label="Hear and keep the treated take">
+      <button type="button" class="btn vb-go" hx-post="/voice/booth/render" hx-include="#booth-moves"
+              hx-target="#voice-panel" hx-swap="outerMorph" data-cmd="Hear the treated take" data-cmd-group="Voice"
+              title="run {{ 'the vocoded result' if b.source == 'result' else 'the take' }} through the tape moves and the rack, and play it"{{ ' disabled' if not has_take }}>▶ Hear it</button>
+      {% if b.audition %}
+      <button type="button" class="btn btn-icon btn-s audition sc-play" data-note="/preview/{{ b.audition.key | urlencode }}.wav"
+              title="hear the treated take again" aria-label="hear the treated take again"
+              data-cmd="Hear the treated take again" data-cmd-group="Voice">▶</button>
+      <p class="voice-status" role="status">{{ b.audition.label }} — {{ b.audition.seconds }}s</p>
+      <button type="button" class="btn btn-s" hx-post="/voice/booth/keep" hx-prompt="Clip name"
+              hx-vals='{{ {"key": b.audition.key} | tojson }}' hx-swap="none"
+              data-cmd="Keep the treated take as a clip" data-cmd-group="Voice"
+              title="save what you heard to the clip library (group “Voice takes”)">Keep as clip…</button>
+      {% if b.place %}
+      <span class="vb-place">
+        {#- captioned: a bare select of section names read as anything -#}
+        <label class="song-field" title="the section it is placed in, at its first bar, on the song's first audio track">in section
+        <select class="field field-s" name="section_id" id="vb-section" aria-label="the song section it lands in">
+          {% for sec in b.place.sections %}<option value="{{ sec.id }}">{{ sec.name }}</option>{% endfor %}
+        </select></label>
+        <button type="button" class="btn btn-s" hx-post="/voice/booth/song" hx-prompt="Clip name"
+                hx-vals='{{ {"key": b.audition.key} | tojson }}' hx-include="#vb-section" hx-swap="none"
+                data-cmd="Put the treated take on the song" data-cmd-group="Voice"
+                title="keep it as a clip and place it as a take on the song's first audio track (Ctrl+Z on Song undoes the placing)">→ Song</button>
+      </span>
+      {% else %}
+      <span class="voice-status" title="add a section on Song to place takes into it">no song section yet</span>
+      {% endif %}
+      {% else %}
+      <p class="voice-status">{% if has_take %}Pick a treatment, or ▶ Hear it with the rack as it is.{% else %}Pick a style now; it is heard as soon as you have a take.{% endif %}</p>
+      {% endif %}
+    </div>
+    {% if b.audition and b.audition.wave %}<svg class="vx-wave vb-wave" viewBox="0 0 240 2" preserveAspectRatio="none" aria-hidden="true"><path d="{{ b.audition.wave }}"/></svg>{% endif %}
+    <p class="vb-treats" role="group" aria-label="Treatments"><span class="caps">Studio tricks</span>
+      {% for key, label, title in b.treatments %}
+      <button type="button" class="btn btn-s" hx-post="/voice/booth/render" hx-vals='{{ {"treatment": key} | tojson }}'
+              hx-include="#booth-moves" hx-target="#voice-panel" hx-swap="outerMorph"
+              aria-pressed="{{ 'true' if key == b.treatment else 'false' }}"
+              data-cmd="Treat the take: {{ label }}" data-cmd-group="Voice"
+              title="{{ title }}">{{ label }}</button>
+      {% endfor %}
+    </p>
+    <form id="booth-moves" class="vb-moves" aria-label="What is treated, and the tape moves"
+          hx-post="/voice/booth/moves" hx-trigger="change" hx-sync="this:queue last"
+          hx-target="#voice-panel" hx-swap="outerMorph">
+      <label title="what goes through the booth: the take itself, or the vocoder's last result">treat
+        <select class="field field-s" name="source">
+          {% for key, label in b.sources %}
+          <option value="{{ key }}" {% if key == b.source %}selected{% endif %}{% if key == 'result' and not b.result_there %} disabled{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label title="the tape turned over: the take played backwards (before the swell and the chain)">tape runs
+        <select class="field field-s" name="reverse">
+          <option value="forwards" {% if not b.moves.reverse %}selected{% endif %}>forwards</option>
+          <option value="backwards" {% if b.moves.reverse %}selected{% endif %}>backwards</option>
+        </select>
+      </label>
+      <label class="fx-param" title="a backwards reverb swell: the take's own reverb reversed, rising into each phrase (it starts {{ '%g' % b.swell_lead }} s before the voice); 0 is off">swell
+        <input type="range" class="knob" name="swell" min="0" max="1" step="0.05" value="{{ b.moves.swell }}"
+               data-default="0" style="--fill: {{ fill(b.moves.swell, 0, 1) }}" aria-label="backwards swell">
+        <output>{{ '%g' % b.moves.swell }}</output>
+      </label>
+      <label class="fx-param" title="varispeed: the tape run faster (higher and quicker) or slower (lower and longer); 1 is as recorded">tape speed
+        <input type="range" class="knob" name="rate" min="{{ b.rate_range[0] }}" max="{{ b.rate_range[1] }}" step="0.01"
+               value="{{ b.moves.rate }}" data-default="1" style="--fill: {{ fill(b.moves.rate, b.rate_range[0], b.rate_range[1]) }}"
+               aria-label="tape speed">
+        <output>×{{ '%g' % b.moves.rate }}</output>
+      </label>
+      <label title="whose tempo a synced unit reads (a tape echo on the beat, a gate, a pump): auto is the song's for a take the song plays, or while a song track's sound is edited — else the loop's">synced to
+        <select class="field field-s" name="tempo" aria-label="whose tempo the synced effects follow">
+          {% for key, label in b.tempos %}
+          <option value="{{ key }}" {% if key == b.tempo %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </form>
+    <fieldset class="fx-scope vb-rack" aria-label="The booth's effects">
+      <legend><span class="panel-name" title="the take runs through these, in order, after the tape moves">{{ b.label }}</span>
+        <select data-cmd="Add effect to the booth" data-cmd-group="Voice" class="field field-s fx-adder" name="kind"
+                aria-label="add effect to the booth" hx-post="/voice/booth/fx" hx-vals='{"op": "add"}' hx-include="this"
+                hx-trigger="change" hx-sync="this:queue all" hx-target="#voice-panel" hx-swap="outerMorph"{{ ' disabled title="The rack is full"' if b.rack_full }}>
+          <option value="" selected disabled>+ add…</option>
+          {% for kind, label in b.units %}<option value="{{ kind }}">{{ label }}</option>{% endfor %}
+        </select>
+      </legend>
+      {% set r = {"url": rack, "vals": {}, "id": "booth", "title": "the booth", "group": "Voice",
+                  "value": 'hx-target="#voice-panel" hx-swap="outerMorph"',
+                  "shape": 'hx-target="#voice-panel" hx-swap="outerMorph"', "out": "master", "edges": true} %}
+      {% call units(b.rack, r) %}<p class="empty-state fx-none">No effects: the take plays as it is.
+        <button type="button" class="btn btn-s empty-fx" hx-post="/voice/booth/render" hx-vals='{"treatment": "dreamy"}'
+                hx-include="#booth-moves" hx-target="#voice-panel" hx-swap="outerMorph"
+                data-cmd="Treat the take with a plate and hear it" data-cmd-group="Voice"
+                title="Dreamy plate on the booth, and hear the take through it"{{ ' disabled' if not has_take }}>＋ Plate ▶</button></p>{% endcall %}
+    </fieldset>
+    {% if b.talk %}
+    <p class="vb-talk" role="group" aria-label="Talkbox takes"><span class="caps" title="what the live talkbox's ⏺ recorded (newest first): one press makes it the take, to treat or vocode">talkbox takes</span>
+      {% for c in b.talk %}
+      <button type="button" class="btn btn-s btn-ghost" hx-post="/voice/take/clip" hx-vals='{{ {"name": c.name} | tojson }}'
+              hx-include="#voice-render" hx-target="#voice-panel" hx-swap="outerHTML"
+              title="make “{{ c.name }}” ({{ c.seconds }}s) the take" aria-label="use talkbox take {{ c.name }} as the take">{{ c.name }}</button>
+      {% endfor %}
+    </p>
+    {% endif %}
+  </div>
+
   <form id="voice-render" class="vx-form"
         hx-post="/voice/render" hx-target="#voice-panel" hx-swap="outerHTML">
-    <h2 class="caps voice-step">{{ lead(not has_take) }}2 · Vocoder <small>the tone</small></h2>
+    <h2 class="caps voice-step">{{ lead(not has_take) }}3 · Vocoder <small>a synth says the words</small></h2>
     {#- named starting points (voice.PRESETS): the settings, and the carrier
         Sound made for them, in one press — no take needed -#}
     <p class="vc-presets" role="group" aria-label="Vocoder presets"><span class="caps">Preset</span>
@@ -110,16 +243,20 @@
           {% endfor %}
         </select>
       </label>
-      <label title="semitones: a smaller (+) or larger (−) mouth; the pitch stays the carrier's">formant, st
-        <input type="number" class="field field-s" name="shift" value="{{ '%g' % st.shift }}" step="1"
-               min="{{ limits.VOICE_SHIFT_RANGE[0] | int }}" max="{{ limits.VOICE_SHIFT_RANGE[1] | int }}">
+      <label class="fx-param" title="semitones: a smaller (+) or larger (−) mouth; the pitch stays the carrier's">formant
+        <input type="range" class="knob" name="shift" min="{{ limits.VOICE_SHIFT_RANGE[0] | int }}" max="{{ limits.VOICE_SHIFT_RANGE[1] | int }}" step="1" value="{{ '%g' % st.shift }}" data-default="0"
+               style="--fill: {{ fill(st.shift, limits.VOICE_SHIFT_RANGE[0] | int, limits.VOICE_SHIFT_RANGE[1] | int) }}" aria-label="formant">
+        <output>{{ '%g' % st.shift }}</output>
       </label>
-      <label title="how slowly each band lets go: low is crisp, high is smeared">smooth, ms
-        <input type="number" class="field field-s" name="smooth" value="{{ '%g' % st.smooth }}" step="5"
-               min="{{ limits.VOICE_SMOOTH_MS_RANGE[0] | int }}" max="{{ limits.VOICE_SMOOTH_MS_RANGE[1] | int }}">
+      <label class="fx-param" title="how slowly each band lets go: low is crisp, high is smeared">smooth, ms
+        <input type="range" class="knob" name="smooth" min="{{ limits.VOICE_SMOOTH_MS_RANGE[0] | int }}" max="{{ limits.VOICE_SMOOTH_MS_RANGE[1] | int }}" step="5" value="{{ '%g' % st.smooth }}" data-default="40"
+               style="--fill: {{ fill(st.smooth, limits.VOICE_SMOOTH_MS_RANGE[0] | int, limits.VOICE_SMOOTH_MS_RANGE[1] | int) }}" aria-label="smooth, ms">
+        <output>{{ '%g' % st.smooth }}</output>
       </label>
-      <label title="noise for the consonants (s, t, f) a carrier has nothing to say them with; 0 is off">sibilance
-        <input type="number" class="field field-s" name="sibilance" value="{{ '%g' % st.sibilance }}" step="0.05" min="0" max="1">
+      <label class="fx-param" title="noise for the consonants (s, t, f) a carrier has nothing to say them with; 0 is off">s and t
+        <input type="range" class="knob" name="sibilance" min="0" max="1" step="0.05" value="{{ '%g' % st.sibilance }}" data-default="0"
+               style="--fill: {{ fill(st.sibilance, 0, 1) }}" aria-label="s and t">
+        <output>{{ '%g' % st.sibilance }}</output>
       </label>
     </fieldset>
     {#- the bands as a meter: each band where it sits from
@@ -145,7 +282,7 @@
 
   {% if vl.result %}
   <div class="voice-result" data-key="{{ vl.result.key }}">
-    <h2 class="caps voice-step">{{ lead() }}3 · Result</h2>
+    <h2 class="caps voice-step">{{ lead() }}Vocoded</h2>
     <button type="button" class="btn btn-icon btn-s audition sc-play" data-note="/preview/{{ vl.result.key | urlencode }}.wav"
             title="hear the result again" data-cmd="Hear the vocoded result" data-cmd-group="Voice"
             aria-label="hear the result again">▶</button>
@@ -159,122 +296,7 @@
   </div>
   {% else %}
   <div class="voice-none">
-    <h2 class="caps voice-step">{{ lead(true) }}3 · Result</h2>
-    <p class="empty-state">Nothing vocoded yet: take your words, then Vocode it. The result plays here, through the Master FX below.</p>
+    <p class="voice-status">The vocoded voice plays here, through the Master FX below.</p>
   </div>
   {% endif %}
-
-  {#- 4 · Treat — the vocal booth (booth.py, routes/booth.py): a treatment
-      is a chain of ordinary FX units plus offline moves; one press loads it
-      and plays it (`/voice/booth/render`). The rack is THE rack
-      (fragments/fx_units.html, as the Song audio track's and Synths':
-      fxrack.rack_rows, edited by fxrack.edit_chain); every answer is this
-      panel, morphed, so a knob keeps its focus. -#}
-  {% set b = bo %}{% set rack = "/voice/booth/fx" %}
-  <div class="voice-booth" data-has-take="{{ 'true' if has_take else 'false' }}">
-    <h2 class="caps voice-step">{{ lead(not has_take) }}4 · Treat <small>the studio tricks</small></h2>
-    <p class="vb-treats" role="group" aria-label="Treatments">
-      {% for key, label, title in b.treatments %}
-      <button type="button" class="btn btn-s" hx-post="/voice/booth/render" hx-vals='{{ {"treatment": key} | tojson }}'
-              hx-include="#booth-moves" hx-target="#voice-panel" hx-swap="outerMorph"
-              aria-pressed="{{ 'true' if key == b.treatment else 'false' }}"
-              data-cmd="Treat the take: {{ label }}" data-cmd-group="Voice"
-              title="{{ title }}"{{ ' disabled' if not has_take }}>{{ label }}</button>
-      {% endfor %}
-    </p>
-    <form id="booth-moves" class="vb-moves" aria-label="What is treated, and the tape moves"
-          hx-post="/voice/booth/moves" hx-trigger="change" hx-sync="this:queue last"
-          hx-target="#voice-panel" hx-swap="outerMorph">
-      <label title="what goes through the booth: the take itself, or the vocoder's last result">treat
-        <select class="field field-s" name="source">
-          {% for key, label in b.sources %}
-          <option value="{{ key }}" {% if key == b.source %}selected{% endif %}{% if key == 'result' and not b.result_there %} disabled{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label title="the tape turned over: the take played backwards (before the swell and the chain)">tape runs
-        <select class="field field-s" name="reverse">
-          <option value="forwards" {% if not b.moves.reverse %}selected{% endif %}>forwards</option>
-          <option value="backwards" {% if b.moves.reverse %}selected{% endif %}>backwards</option>
-        </select>
-      </label>
-      <label class="fx-param" title="a backwards reverb swell: the take's own reverb reversed, rising into each phrase (it starts {{ '%g' % b.swell_lead }} s before the voice); 0 is off">swell
-        <input type="range" class="knob" name="swell" min="0" max="1" step="0.05" value="{{ b.moves.swell }}"
-               data-default="0" style="--fill: {{ fill(b.moves.swell, 0, 1) }}" aria-label="backwards swell">
-        <output>{{ '%g' % b.moves.swell }}</output>
-      </label>
-      <label class="fx-param" title="varispeed: the tape run faster (higher and quicker) or slower (lower and longer); 1 is as recorded">tape speed
-        <input type="range" class="knob" name="rate" min="{{ b.rate_range[0] }}" max="{{ b.rate_range[1] }}" step="0.01"
-               value="{{ b.moves.rate }}" data-default="1" style="--fill: {{ fill(b.moves.rate, b.rate_range[0], b.rate_range[1]) }}"
-               aria-label="tape speed">
-        <output>×{{ '%g' % b.moves.rate }}</output>
-      </label>
-      <label title="whose tempo a synced unit reads (a tape echo on the beat, a gate, a pump): auto is the song's for a take the song plays, or while a song track's sound is edited — else the loop's">synced to
-        <select class="field field-s" name="tempo" aria-label="whose tempo the synced effects follow">
-          {% for key, label in b.tempos %}
-          <option value="{{ key }}" {% if key == b.tempo %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </form>
-    <fieldset class="fx-scope vb-rack" aria-label="The booth's effects">
-      <legend><span class="panel-name" title="the take runs through these, in order, after the tape moves">{{ b.label }}</span>
-        <select data-cmd="Add effect to the booth" data-cmd-group="Voice" class="field field-s fx-adder" name="kind"
-                aria-label="add effect to the booth" hx-post="/voice/booth/fx" hx-vals='{"op": "add"}' hx-include="this"
-                hx-trigger="change" hx-sync="this:queue all" hx-target="#voice-panel" hx-swap="outerMorph"{{ ' disabled title="The rack is full"' if b.rack_full }}>
-          <option value="" selected disabled>+ add…</option>
-          {% for kind, label in b.units %}<option value="{{ kind }}">{{ label }}</option>{% endfor %}
-        </select>
-      </legend>
-      {% set r = {"url": rack, "vals": {}, "id": "booth", "title": "the booth", "group": "Voice",
-                  "value": 'hx-target="#voice-panel" hx-swap="outerMorph"',
-                  "shape": 'hx-target="#voice-panel" hx-swap="outerMorph"', "out": "master", "edges": true} %}
-      {% call units(b.rack, r) %}<p class="empty-state fx-none">No effects: the take plays as it is.
-        <button type="button" class="btn btn-s empty-fx" hx-post="/voice/booth/render" hx-vals='{"treatment": "dreamy"}'
-                hx-include="#booth-moves" hx-target="#voice-panel" hx-swap="outerMorph"
-                data-cmd="Treat the take with a plate and hear it" data-cmd-group="Voice"
-                title="Dreamy plate on the booth, and hear the take through it"{{ ' disabled' if not has_take }}>＋ Plate ▶</button></p>{% endcall %}
-    </fieldset>
-    <div class="vb-out" role="group" aria-label="Hear and keep the treated take">
-      <button type="button" class="btn vb-go" hx-post="/voice/booth/render" hx-include="#booth-moves"
-              hx-target="#voice-panel" hx-swap="outerMorph" data-cmd="Hear the treated take" data-cmd-group="Voice"
-              title="run {{ 'the vocoded result' if b.source == 'result' else 'the take' }} through the tape moves and the rack, and play it"{{ ' disabled' if not has_take }}>▶ Hear it</button>
-      {% if b.audition %}
-      <button type="button" class="btn btn-icon btn-s audition sc-play" data-note="/preview/{{ b.audition.key | urlencode }}.wav"
-              title="hear the treated take again" aria-label="hear the treated take again"
-              data-cmd="Hear the treated take again" data-cmd-group="Voice">▶</button>
-      <p class="voice-status" role="status">{{ b.audition.label }} — {{ b.audition.seconds }}s</p>
-      <button type="button" class="btn btn-s" hx-post="/voice/booth/keep" hx-prompt="Clip name"
-              hx-vals='{{ {"key": b.audition.key} | tojson }}' hx-swap="none"
-              data-cmd="Keep the treated take as a clip" data-cmd-group="Voice"
-              title="save what you heard to the clip library (group “Voice takes”)">Keep as clip…</button>
-      {% if b.place %}
-      <span class="vb-place">
-        {#- captioned: a bare select of section names read as anything -#}
-        <label class="song-field" title="the section it is placed in, at its first bar, on the song's first audio track">in section
-        <select class="field field-s" name="section_id" id="vb-section" aria-label="the song section it lands in">
-          {% for sec in b.place.sections %}<option value="{{ sec.id }}">{{ sec.name }}</option>{% endfor %}
-        </select></label>
-        <button type="button" class="btn btn-s" hx-post="/voice/booth/song" hx-prompt="Clip name"
-                hx-vals='{{ {"key": b.audition.key} | tojson }}' hx-include="#vb-section" hx-swap="none"
-                data-cmd="Put the treated take on the song" data-cmd-group="Voice"
-                title="keep it as a clip and place it as a take on the song's first audio track (Ctrl+Z on Song undoes the placing)">→ Song</button>
-      </span>
-      {% else %}
-      <span class="voice-status" title="add a section on Song to place takes into it">no song section yet</span>
-      {% endif %}
-      {% else %}
-      <p class="voice-status">{% if has_take %}Pick a treatment, or ▶ Hear it with the rack as it is.{% else %}Take your words first (1).{% endif %}</p>
-      {% endif %}
-    </div>
-    {% if b.talk %}
-    <p class="vb-talk" role="group" aria-label="Talkbox takes"><span class="caps" title="what the live talkbox's ⏺ recorded (newest first): one press makes it the take, to treat or vocode">talkbox takes</span>
-      {% for c in b.talk %}
-      <button type="button" class="btn btn-s btn-ghost" hx-post="/voice/take/clip" hx-vals='{{ {"name": c.name} | tojson }}'
-              hx-include="#voice-render" hx-target="#voice-panel" hx-swap="outerHTML"
-              title="make “{{ c.name }}” ({{ c.seconds }}s) the take" aria-label="use talkbox take {{ c.name }} as the take">{{ c.name }}</button>
-      {% endfor %}
-    </p>
-    {% endif %}
-  </div>
 </section>

@@ -18,6 +18,7 @@ import secrets
 from .. import effects as fx
 from .. import sampler
 from ..sequencer import NOTE_NAMES, SCALES, midi
+from . import fxart
 from . import meter as _meter
 from .curves import UNIT_ID_LEN, unit_id_ok
 from .state import Arrangement, drum_row_sounds
@@ -706,7 +707,9 @@ FX_UNITS: dict[str, dict] = {
         },
     },
     # a shimmer hall the keys play live: an eight-line hall whose own wet,
-    # pitch-shifted by `interval`, is fed back into it at `shimmer`
+    # pitch-shifted by `interval`, is fed back into it at `shimmer`;
+    # `duck` turns that wet down while the dry plays, back up in
+    # `duck_release` s (the room blooms after each word)
     "hall": {
         "label": "Shimmer hall",
         "params": {
@@ -716,7 +719,10 @@ FX_UNITS: dict[str, dict] = {
             "shimmer": (0.0, 1.0, 0.4),
             "interval": (0.0, 4.0, 0.0),
             "mix": (0.0, 1.0, 0.35),
+            "duck": (0.0, 1.0, 0.0),
+            "duck_release": (0.05, 1.5, 0.25),
         },
+        "added": ("duck", "duck_release"),
         "choices": {"interval": fx.HALL_INTERVAL_NAMES},
     },
     # RezSynth: 6-band chordal/harmonic resonator bank (fx3-worklet.js)
@@ -1186,6 +1192,14 @@ FX_PRESETS: dict[str, dict[str, dict[str, float]]] = {
     },
     "hall": {
         "Plain hall": {"shimmer": 0.0, "decay": 3.0, "mix": 0.3},
+        "Ducked reverb": {
+            "shimmer": 0.0,
+            "decay": 4.0,
+            "damping": 0.5,
+            "mix": 0.45,
+            "duck": 0.85,
+            "duck_release": 0.35,
+        },
         "Shimmer": {"shimmer": 0.5, "decay": 6.0, "mix": 0.4},
         "Heaven": {"shimmer": 0.8, "decay": 12.0, "damping": 0.2, "mix": 0.5},
         "Fifths": {"shimmer": 0.6, "interval": 1.0, "decay": 8.0, "mix": 0.4},
@@ -1206,6 +1220,32 @@ def unit_preset(kind: str, name: str) -> dict[str, float] | None:
         return {}
     preset = FX_PRESETS.get(kind, {}).get(name)
     return None if preset is None else dict(preset)
+
+
+def preset_now(kind: str, params: dict) -> dict:
+    """Where a unit's settings stand among its ★ presets: `name` (the
+    preset they are exactly, "Default", or "Custom") and the presets one
+    step either way (`prev`, `next`: what ◂ ▸ recall, going round through
+    the defaults), None for a unit with none."""
+    names = ["defaults", *FX_PRESETS.get(kind, {})]
+    if len(names) == 1:
+        return {"name": "", "prev": None, "next": None}
+    spec = FX_UNITS[kind]["params"]
+    base = {k: d for k, (_lo, _hi, d) in spec.items()}
+    at = next(
+        (
+            i
+            for i, n in enumerate(names)
+            if {**base, **(unit_preset(kind, n) or {})} == params
+        ),
+        None,
+    )
+    here = 0 if at is None else at
+    return {
+        "name": "Custom" if at is None else "Default" if at == 0 else names[at],
+        "prev": names[here - 1],
+        "next": names[(here + 1) % len(names)],
+    }
 
 
 MAX_UNITS = 6  # per chain — enough to stack, hard to melt the CPU with
@@ -3018,8 +3058,9 @@ def rack_rows(units) -> list[dict]:
     that is a choice), its pattern string when it has one, whether it is
     `on` (not bypassed), its band ("" the whole signal) and the bands it
     may take `(key, label)` (none for a `BANDLESS` unit), its ★ presets'
-    names, a gate's rhythms `(key, label, pattern)`, and whether it is the
-    first or the last."""
+    names and where it stands among them (`preset`: `preset_now`), the
+    picture of what it does (`fxart.picture`), a gate's rhythms
+    `(key, label, pattern)`, and whether it is the first or the last."""
     chain = clean_chain(list(units or []))
     count: dict[str, int] = {}
     rows = []
@@ -3055,6 +3096,8 @@ def rack_rows(units) -> list[dict]:
                 "band": u.get("band", ""),
                 "bands": [] if u["kind"] in BANDLESS else list(BAND_LABELS.items()),
                 "presets": list(FX_PRESETS.get(u["kind"], {})),
+                "preset": preset_now(u["kind"], full),
+                "picture": fxart.picture(u["kind"], full),
                 "rhythms": (
                     [(k, g["label"], g["pattern"]) for k, g in GATE_PATTERNS.items()]
                     if u["kind"] == "gate"

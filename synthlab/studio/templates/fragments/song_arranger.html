@@ -398,7 +398,7 @@
               and `data-live*` are what songlive.js moves at once -#}
           <th scope="row" class="track-head" data-strip="{{ t.id }}" data-ctx-pop="trkmenu-{{ t.id }}">
             <div class="track-top">
-              <span class="track-kind track-kind-{{ t.kind }}" aria-hidden="true"></span>
+              <span class="track-kind track-kind-{{ t.kind }}" aria-hidden="true">{{ loop.index }}</span>
               <button type="button" class="track-name" data-insp-open="{{ t.id }}"
                       title="{{ t.name }}: open it below — its pattern in the selected section, its sound, its effects, its mix">{{ t.name }}</button>
               <button type="button" class="btn btn-s btn-icon rowbtn mute" data-mix="mute" data-live-toggle="mute" aria-pressed="{{ 'true' if t.mute else 'false' }}"

@@ -283,6 +283,13 @@ wider margins:
   or round and along the gap to the row below; the inline `lead()` keeps
   the room and is hidden once wired, `tests/browser/test_fx_cables.py`). Only the
   chain bar's leads glow with the level; these are static.
+- **A unit's screen** (`.fx-screen`, first among its knobs): a picture of
+  what it does at its settings (`studio/fxart.py` `picture(kind, params)`:
+  one SVG path drawn by the server — a filter's or EQ's response, a
+  drive's curve, a compressor's law, a room's decay, a delay's echoes; a
+  kind without one shows none) over ◂ the preset it stands on ▸
+  (`fxrack.preset_now`: its name, and the ones either side, the same
+  recall post as ★). A new unit draws a picture if one says something.
 - **One rack everywhere**: every FX rack's units are drawn
   by one macro, `templates/fragments/fx_units.html` `units(rows, r)` —
   the jacks and leads, each unit's header (label, ★ presets, ↺ Defaults,
