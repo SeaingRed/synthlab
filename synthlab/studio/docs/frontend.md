@@ -858,7 +858,12 @@ grid area `keys`) gives its edges (`--keys-l` / `--keys-r` on the dock).
   column — the lane inspector and Play — its handle on the column's left
   seam, `data-edge="left"`),
   read by the grids' own `grid-template-columns`; per browser
-  (localStorage), arrows nudge, double-click resets. The Song page's
+  (localStorage), arrows nudge, double-click resets. A drag sets one width
+  a frame, saves at its end, and must restyle only the panes: the Song
+  page's four variables are `@property … inherits: false` (inherited, a
+  step restyled every element, 0.4 s with a song in it), a lane's `cqh`
+  height sits on its row and not its cells, no class goes on the root, and
+  the fitted zoom waits for the end (`synthlab.sizing`). The Song page's
   editor pane has two (`views/song.html`, outside every region):
   `--drawer-w` from 2200 px, where it stands beside the playlist once
   its ◨ is pressed (under it is the default: `song.md`,

@@ -1167,10 +1167,10 @@ def test_song_island_is_served_budgeted_and_loads_after_the_key_voice(tmp_path):
     # transport's new hooks, and a frame only while the song plays (380); ▶ on a head
     # start from any section, the page's own preparing, and an edit heard in the
     # playing section first (410); live play while the mix renders, and the
-    # plan an edit re-times (475)
-    assert len(_code_lines(SONG)) <= 475
+    # plan an edit re-times (475); +the line down every lane (476)
+    assert len(_code_lines(SONG)) <= 476
     js = SONG.read_text(encoding="utf-8")
-    assert "Budget: <= 475 code lines" in js
+    assert "Budget: <= 476 code lines" in js
     # it reads audio.js's context and master bus, and piano.js's key gate
     html = client.get("/").text
     order = [html.index(f"/static/{n}.js") for n in ("audio", "keys", "piano", "song")]

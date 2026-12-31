@@ -39,9 +39,9 @@
   {#- folded away, its edge stays: a press brings it back (B too) -#}
   <button type="button" class="side-edge" data-song-show="side" aria-pressed="false" title="Show the browser: sounds, beats, loops, patterns (B)"><span>Browser</span></button>
   <aside class="song-side" data-tab="loops" aria-label="Browser">
-    <div class="splitter" data-var="--pool-w" data-scope=".song-view" data-min="180" data-max="640" role="separator" aria-orientation="vertical" aria-label="resize the browser" title="drag to resize · double-click resets" tabindex="0"></div>
+    <div class="splitter" data-var="--pool-w" data-scope=".song-view" data-min="180" data-max="640" aria-valuemin="180" aria-valuemax="640" aria-valuenow="260" role="separator" aria-orientation="vertical" aria-label="resize the browser" title="drag to resize · double-click resets" tabindex="0"></div>
     <header class="side-head">
-      <div class="side-tabs" role="tablist" aria-label="Browse">
+      <div class="side-tabs"><div class="side-list" role="tablist" aria-label="Browse">
         <button type="button" role="tab" class="side-tab" data-shelf-tab="sounds" aria-selected="false" data-cmd="Browser: sounds" data-cmd-group="Song"
                 title="Every sound: click or ↑ ↓ to hear it on the selected track, drag it onto a track">Sounds</button>
         <button type="button" role="tab" class="side-tab" data-shelf-tab="beats" aria-selected="false" data-cmd="Browser: beats" data-cmd-group="Song"
@@ -49,7 +49,7 @@
         <button type="button" role="tab" class="side-tab" data-shelf-tab="loops" aria-selected="true" data-cmd="Browser: loops" data-cmd-group="Song"
                 title="Every loop you have kept: drag one onto the timeline">Loops <small id="shelf-n">{{ song_shelf | length }}</small></button>
         <button type="button" role="tab" class="side-tab" data-shelf-tab="patterns" aria-selected="false" data-cmd="Browser: the song's patterns" data-cmd-group="Song"
-                title="The patterns this song's blocks play">Patterns</button>
+                title="The patterns this song's blocks play">Patterns</button></div>
         {#- where the browser stands (songside.js): this side or that, out of
             the page as a window of its own, or folded away -#}
         <span class="side-place">
@@ -91,8 +91,8 @@
      the playlist (from 2200 px), its height while it sits under it (and a
      cell is open). Dense tier only; outside every region, so no swap
      takes a handle mid-drag. #}
-  <div class="splitter drawer-splitter drawer-splitter-x" data-var="--drawer-w" data-scope=".song-view" data-pane=".insp-room" data-edge="left" data-min="420" data-max="1800" role="separator" aria-orientation="vertical" aria-label="resize the inspector" title="drag to resize · double-click resets" tabindex="0"></div>
-  <div class="splitter drawer-splitter drawer-splitter-y" data-var="--drawer-h" data-scope=".song-view" data-pane=".insp-room" data-axis="y" data-edge="top" data-min="140" data-max="1400" role="separator" aria-orientation="horizontal" aria-label="resize the inspector" title="drag to resize · double-click resets" tabindex="0"></div>
+  <div class="splitter drawer-splitter drawer-splitter-x" data-var="--drawer-w" data-scope=".song-view" data-pane=".insp-room" data-edge="left" data-min="420" data-max="1800" aria-valuemin="420" aria-valuemax="1800" aria-valuenow="560" role="separator" aria-orientation="vertical" aria-label="resize the inspector" title="drag to resize · double-click resets" tabindex="0"></div>
+  <div class="splitter drawer-splitter drawer-splitter-y" data-var="--drawer-h" data-scope=".song-view" data-pane=".insp-room" data-axis="y" data-edge="top" data-min="140" data-max="1400" aria-valuemin="140" aria-valuemax="1400" aria-valuenow="480" role="separator" aria-orientation="horizontal" aria-label="resize the inspector" title="drag to resize · double-click resets" tabindex="0"></div>
   {% include "fragments/song_thumbs.html" %}
   {# Recording (static/songrec.js): arming a cell whose pattern other sections share asks
      first. Outside the OOB regions, so a swap never closes it. #}

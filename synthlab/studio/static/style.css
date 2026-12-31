@@ -447,6 +447,13 @@ html[data-look="brushed-metal"], .look-sw[data-look="brushed-metal"] {
 /* --ignite: 0..1, a module lighting up as it lands on a page change
    (pagemotion.js; section 48). Non-inherited: a panel's glow layer takes it
    (`inherit` there), its controls never restyle */
+/* the Song page's splitters (layout.js): read by #view's own grid alone, so
+   never inherited — inherited, one step of a drag restyled every element on
+   the page (0.4 s with a song in it) */
+@property --drawer-h { syntax: "*"; inherits: false; }
+@property --drawer-w { syntax: "*"; inherits: false; }
+@property --pool-w { syntax: "*"; inherits: false; }
+@property --side-col { syntax: "*"; inherits: false; }
 @property --ignite { syntax: "<number>"; inherits: false; initial-value: 0; }
 
 /* ---------- 2. Base ---------- */
@@ -2865,6 +2872,7 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
   max-height: calc(100dvh - 120px); background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--r-m); }
 .side-head { flex: none; display: grid; gap: var(--s15); padding: var(--s15) var(--s2); border-bottom: 1px solid var(--line); }
 .side-tabs { display: flex; gap: var(--s1); }
+.side-list { display: contents; } /* the tabs alone are the tablist: the buttons after them are not tabs */
 .side-tab { all: unset; box-sizing: border-box; flex: 1; padding: var(--s1) var(--s2); text-align: center; cursor: pointer;
   font-size: var(--fs-s); font-weight: var(--fw-b); color: var(--text-dim); border-bottom: 2px solid transparent;
   transition: color var(--t-fast), border-color var(--t-fast); }
@@ -3202,7 +3210,9 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
    the selected one, the grid's roving cursor (the grid is the one tab stop,
    so the cursor cell carries its focus ring), and a pool pattern's drop
    target while it is dragged */
-.song-playhead { position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; width: 2px;
+/* (`height`: song.js, the lanes' whole height — top and bottom are only the
+   pane's, and the line stopped there once the lanes scrolled) */
+.song-playhead { position: absolute; top: 0; height: 100%; left: 0; z-index: 2; width: 2px;
   pointer-events: none; background: var(--signal); box-shadow: 0 0 8px var(--signal);
   will-change: translate; } /* its own layer: a move never repaints the arranger it sits in */
 .arr-section.playing .sec-block { box-shadow: inset 0 -3px 0 var(--signal); }
@@ -3301,7 +3311,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
 @media (pointer: coarse) { html:not([data-pen]) { .cell-add { color: var(--text-faint); } } }
 /* a shared pattern: in how many sections it plays */
 .cell-shared { flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-b); padding: 0 5px; border-radius: var(--r-pill);
-  padding: 0; font-weight: var(--fw-n, 400); opacity: 0.6; font-variant-numeric: tabular-nums; }
+  padding: 0; font-weight: var(--fw-n, 400); font-variant-numeric: tabular-nums; }
 .cell-thumb { flex: 1 1 0; min-height: 10px; width: 100%; display: block; border-radius: var(--r-xs);
   fill: var(--clip-ink, color-mix(in oklab, var(--pattern-color) 70%, var(--text))); }
 /* songcell.js: the cells (and the pool entry) playing the same pattern as
@@ -9137,6 +9147,21 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .arr-auto { display: none; }
 .song-view[data-show~="auto"] .arr-auto, .arr-auto[data-shown] { display: table-row; }
 .song-view > .song-side, .song-view > .side-edge { grid-area: pool; }
+/* compact lanes: one line a track, its blocks under their names */
+.song-view[data-show~="compact"] {
+  .arr-track:not(.arr-new-audio) { height: 26px; }
+  .arr-track:not(.arr-new-audio) > .arr-cell { height: 26px; }
+  .track-head { padding-block: 0; }
+  .track-mix { display: none; }
+  .cell-btn.blk { padding-block: 0 1px; }
+  .cell-top { font-size: var(--fs-2xs); line-height: 11px; }
+  .cell-thumb { min-height: 8px; }
+  .take-chip { top: 1px; bottom: 1px; }
+  .take-name { line-height: 11px; font-size: var(--fs-2xs); }
+  :is(.take-chip, .take-echo) .wave { inset: 10px 0 1px; }
+  .arr-auto:not(.arr-auto-new) > :is(.auto-head, .auto-cell) { height: 28px; }
+  .arr-auto-new > :is(.auto-head, .auto-cell) { height: 20px; }
+}
 .song-view[data-side="off"] { --side-col: 20px; }
 .song-view[data-side="off"] > .song-side, .song-view:not([data-side="off"]) > .side-edge { display: none; }
 /* folded away, its edge: a press brings it back */

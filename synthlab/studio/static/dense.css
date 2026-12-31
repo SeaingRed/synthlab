@@ -326,8 +326,10 @@ body { line-height: 1.35; }
   .song-view { --over-e: 0px; --over-c: 0px; }
   .song-view[data-show~="energy"] { --over-e: 24px; }
   .song-view[data-show~="chords"] { --over-c: 24px; }
-  .arr-cell {
+  /* (on the row, never its cells: a cq unit restyles whatever holds it at every step of a seam's drag) */
+  .arr-track:not(.arr-new-audio) {
     height: clamp(44px, calc((100cqh - 96px - var(--over-e) - var(--over-c)) / var(--tracks, 4) - var(--arr-gap)), 120px); }
+  .arr-track > .arr-cell { height: auto; }
   /* the time axis runs on to the pane's edge: an empty timeline, not a void */
   .arranger-grid {
     width: max(100%, calc(var(--arr-head-w) + var(--song-bars, 0) * var(--bar-w) + var(--arr-add-w))); }

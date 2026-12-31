@@ -6,7 +6,7 @@
 //   data-insp    the tab: pattern | sound | fx | mix (songlive.js plays a
 //                track live while its Sound or FX is the one)
 //   data-pane    what the tab shows: the drawer, the sound dock, the strip
-//   data-show    the timeline's optional rows: energy chords auto
+//   data-show    the timeline's optional rows, energy chords auto, and `compact` lanes
 //   data-side    "off": the browser is folded away
 // - A tab that needs something opened asks for it: Sound and FX the track's
 //   page in the dock, Pattern the block of the selected section.
@@ -16,7 +16,7 @@
 //   page with it).
 // - A take double-clicked, or "Edit this take…" in its menu, is the one the
 //   Takes tab edits.
-// - B, A and K on the timeline: browser, automation, keyboard. A letter
+// - B, A, C and K on the timeline: browser, automation, compact lanes, keyboard. A letter
 //   anywhere else is a note.
 // - A track's ∿ shows its automation alone; "automate…" adds the picked
 //   parameter in the selected section.
@@ -130,7 +130,7 @@
   // letters: the timeline's while it holds the keyboard, and the page's when
   // nothing does and the piano is folded away (open, they are its notes)
   const ours = (el) => el.closest?.("#song-arranger") || (el === document.body && document.querySelector(".keys-fold")?.getAttribute("aria-expanded") === "false");
-  const KEYS = { b: () => toggle("side"), a: () => toggle("auto"), k: () => document.querySelector(".keys-fold")?.click() };
+  const KEYS = { b: () => toggle("side"), a: () => toggle("auto"), c: () => toggle("compact"), k: () => document.querySelector(".keys-fold")?.click() };
   window.addEventListener("keydown", (e) => {
     const go = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && KEYS[e.key.toLowerCase()];
     if (!go || !view() || S.isTypingTarget?.(e.target) || !ours(e.target)) return;

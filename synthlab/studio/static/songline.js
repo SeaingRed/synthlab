@@ -157,7 +157,7 @@
     try { localStorage.setItem(KEY, fitted ? "fit" : String(w)); } catch {}
   }
   function refit(room) {
-    if (!fitted || !view()?.dataset.barW || !$("arr-scroll")) return;
+    if (!fitted || S.sizing || !view()?.dataset.barW || !$("arr-scroll")) return;
     const w = room > 0 ? fit(room, bars(), coarse()) : fitW(); // (an event calls it too)
     if (Math.abs(w - barW()) >= 0.25) setZoom(w);
   }

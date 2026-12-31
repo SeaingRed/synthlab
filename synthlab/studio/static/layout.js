@@ -20,16 +20,17 @@
 //     waveform (or nudged from the keyboard) — a resize-by-drag gesture
 //     like the splitters, so it lives here rather than in a new island.
 // Each is re-applied after every swap: a view swap brings new panes.
-// Budget: <= 180 code lines (110 -> 150 for the slice markers: pointer drag,
+// Budget: <= 188 code lines (110 -> 150 for the slice markers: pointer drag,
 // keyboard nudge with one debounced post, focus kept across the OOB swap;
 // 150 -> 156 for a splitter that drags a height: the Song page's editor;
 // 156 -> 158 for a fold that starts folded by a media query: the keys dock;
 // 158 -> 172 for the tabs: the Loops page's Play module, a
 // fold's sibling, re-applied after a swap as a fold is; 172 -> 180 for
-// Tools ▾ kept open through its region's redraw).
+// Tools ▾ kept open through its region's redraw; 180 -> 188 for one width a frame).
 
 (() => {
   "use strict";
+  const S = (window.synthlab ??= {});
   const store = {
     get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
@@ -79,21 +80,27 @@
     const pane = paneOf(sp).getBoundingClientRect();
     const y = vert(sp), flip = far(sp);
     drag = { sp, y, flip, from: y ? (flip ? pane.bottom : pane.top) : flip ? pane.right : pane.left };
-    sp.setPointerCapture(e.pointerId);
-    document.documentElement.classList.add("resizing");
-    document.documentElement.classList.toggle("resizing-y", y);
+    sp.setPointerCapture(e.pointerId); // (the handle keeps its cursor: a class on the root for it restyled the whole page)
+    S.sizing = true; // songline.js: the zoom fits again once, at the end
   });
+  // one width a frame however often the pointer reports; kept once, at the end
+  const place = (save) => {
+    cancelAnimationFrame(drag.raf); drag.raf = 0;
+    if (drag.at != null) setWidth(drag.sp, drag.flip ? drag.from - drag.at : drag.at - drag.from, save);
+  };
   document.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    const at = drag.y ? e.clientY : e.clientX;
-    setWidth(drag.sp, drag.flip ? drag.from - at : at - drag.from);
+    drag.at = drag.y ? e.clientY : e.clientX;
+    drag.raf ||= requestAnimationFrame(() => place(false));
   });
   const endDrag = () => {
     if (!drag) return;
+    place(true);
     drag = null;
-    document.documentElement.classList.remove("resizing", "resizing-y");
+    S.sizing = false;
     window.dispatchEvent(new Event("synthlab-geometry"));
   };
+  document.addEventListener("selectstart", (e) => { if (drag) e.preventDefault(); });
   document.addEventListener("pointerup", endDrag);
   document.addEventListener("pointercancel", endDrag);
   document.addEventListener("dblclick", (e) => {

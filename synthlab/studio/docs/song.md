@@ -1723,7 +1723,8 @@ inspector's bar (`song_insp`) and its pane — the pattern editor
 (`song_drawer`), the framed sound (`song_dock`) or the mix strip
 (`song_strip`). What shows is an attribute on `#view`, kept by
 songinsp.js across a refresh: `data-insp` (the tab), `data-pane` (what it
-shows), `data-show` (the timeline's optional rows), `data-side` (the
+shows), `data-show` (the timeline's optional rows, and `compact`: 26 px
+lanes with no fader line, C on the timeline), `data-side` (the
 browser). None is on the server; the last two are `localStorage`. The htmx
 swap to `/view/song` cues no loop preview. Its regions build
 `song_context` only when a context names the `"song"` section
@@ -2028,7 +2029,9 @@ runs under node in `test_song_playlist.py`):
   / 128 · Verse B") is the marker's; playing, the playhead writes it.
 - **The playhead** (song.js): `songSchedule.locate` also returns `at`,
   bars into the section across ALL its passes, so it sweeps a repeated
-  section once. **Follow**: an
+  section once. Its height is the grid's, set with the section's geometry
+  (`bottom: 0` is only the pane's: the line stopped there once the lanes
+  scrolled). **Follow**: an
   `IntersectionObserver` on `.song-playhead`; when it leaves the
   scroller on the right the scroller pages on by 80 %, and when it is
   behind (a loop wrapped) the scroller goes to it. **A scroll holds it

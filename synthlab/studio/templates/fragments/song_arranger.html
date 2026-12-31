@@ -57,7 +57,8 @@
       {% for key, glyph, word, tip in [
         ("chords", "♪", "Chords", "The chord track: what the generators follow"),
         ("auto", "∿", "Automation", "Every track's automation, under it, on the timeline (A)"),
-        ("energy", "▂▅", "Energy", "The energy lane: how full each section is meant to be")] %}
+        ("energy", "▂▅", "Energy", "The energy lane: how full each section is meant to be"),
+        ("compact", "≡", "Compact", "Compact lanes: one thin row a track, so more of them fit; levels and pan are in Mix (C on the timeline)")] %}
       <button type="button" class="btn btn-s btn-toggle" data-song-show="{{ key }}" aria-pressed="false" data-cmd="Timeline: {{ word | lower }} on / off" data-cmd-group="Song"
               title="{{ tip }}">{{ glyph }}<span class="tool-word"> {{ word }}</span></button>
       {% endfor %}
@@ -524,7 +525,7 @@
               {% if tfx %}
               <button type="button" class="track-fx-n" data-insp-open="{{ t.id }}" data-insp-to="fx"
                       title="{{ t.name }} → {% for u in tfx %}{{ u.kind | replace('_', ' ') }} → {% endfor %}master"
-                      aria-label="{{ t.name }}: {{ tfx | length }} effect{{ '' if tfx | length == 1 else 's' }}">fx{{ tfx | length }}</button>
+                      aria-label="fx{{ tfx | length }}, {{ t.name }}: {{ tfx | length }} effect{{ '' if tfx | length == 1 else 's' }}">fx{{ tfx | length }}</button>
               {% endif %}
               <button type="button" class="track-auto{% if song_auto.get(t.id) %} has{% endif %}" data-auto-of="{{ t.id }}" aria-pressed="false"
                       aria-label="{{ t.name }}: automation on the timeline" title="Its automation, under it on the timeline{% if song_auto.get(t.id) %} ({{ song_auto[t.id] | length }}){% endif %}">∿</button>
@@ -631,7 +632,7 @@
                     aria-label="{{ sec.name }}, {{ t.name }}: {{ p.name if p else 'empty' }}{% if p and blk.len < sec.bars %}, bars {{ blk.at + 1 }} to {{ blk.at + blk.len }}{% endif %}{{ ', automated' if lanes else '' }}{% if used > 1 %}, shared by {{ used }} sections{% endif %}">
               {%- if p -%}
               <span class="cell-top"><span class="cell-name">{{ p.name }}</span>
-                {%- if used > 1 %}<span class="cell-shared" title="Shared: {{ used }} sections play this pattern, an edit changes them all">×{{ used }}</span>{% endif %}</span>
+                {%- if used > 1 %}<span class="cell-shared" aria-hidden="true" title="Shared: {{ used }} sections play this pattern, an edit changes them all">×{{ used }}</span>{% endif %}</span>
               {#- the pattern's thumbnail (song_thumbs.html), once per time
                   it plays across the block's bars; none past the
                   fragment's tile bound (limits.MAX_PLAYLIST_TILES) -#}

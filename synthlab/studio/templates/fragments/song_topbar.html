@@ -96,7 +96,7 @@
       changes only what is posted). What is set once a song is behind
       "Song ▾": its bar and tuning, whether a key change carries the notes,
       its length, another song. -#}
-  <form class="song-meta" role="group" aria-label="The song" hx-post="/song/meta" hx-trigger="change, submit" hx-include="#song-move" hx-sync="this:queue last" hx-swap="none">
+  <form class="song-meta" aria-label="The song" hx-post="/song/meta" hx-trigger="change, submit" hx-include="#song-move" hx-sync="this:queue last" hx-swap="none">
     <label class="song-field song-name" title="The song's name: the export is named for it"><span class="visually-hidden">title</span>
       <input class="field field-s song-title" name="title" value="{{ song.get("title", "") }}" maxlength="{{ limits.MAX_TITLE_CHARS }}"
              placeholder="Untitled" autocomplete="off" aria-label="song title"></label>

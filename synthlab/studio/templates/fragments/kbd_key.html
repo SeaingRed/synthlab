@@ -3,7 +3,7 @@
    the loop's, and on Song and Mix the song's (`keys_key`). A region
    (service.REGIONS "kbd-key"), morphed so the select in hand keeps focus.
    Its post carries the key alone; the merge keeps the rest. #}
-<form class="kbd-key" id="kbd-key" role="group" aria-label="Key" title="The key of the {{ keys_key.of }}: the keys, the chord pads and its notes work in it"
+<form class="kbd-key" id="kbd-key" aria-label="Key" title="The key of the {{ keys_key.of }}: the keys, the chord pads and its notes work in it"
       hx-post="{{ keys_key.post }}" data-of="{{ keys_key.of }}" hx-trigger="input" hx-sync="this:queue last" hx-swap="none"
       {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
   <span class="caps">key</span>

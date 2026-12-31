@@ -11,7 +11,8 @@
   <svg width="0" height="0" focusable="false">
     {% for pid, th in song_thumbs.items() %}
     <symbol id="thumb-{{ pid }}" viewBox="0 0 {{ th.w }} {{ th.h }}" preserveAspectRatio="none">
-      {%- for x, y in th.marks %}<rect x="{{ x }}" y="{{ y }}" width="1" height="1"/>{% endfor -%}
+      {#- one path, a unit square a mark: a rect each was up to 640 elements, cloned into every block that plays it -#}
+      {%- if th.marks %}<path d="{% for x, y in th.marks %}M{{ x }} {{ y }}h1v1h-1z{% endfor %}"/>{% endif -%}
     </symbol>
     {% endfor %}
   </svg>

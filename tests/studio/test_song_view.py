@@ -274,11 +274,12 @@ def test_every_pattern_has_one_thumbnail_symbol(client):
     for pid in ("pd", "p1", "p2", "p3"):
         assert thumbs.count(f'<symbol id="thumb-{pid}"') == 1, pid
     pd = thumbs[thumbs.index('id="thumb-pd"') :].split("</symbol>")[0]
-    assert 'viewBox="0 0 16 8"' in pd and pd.count("<rect") == 2
-    assert '<rect x="0" y="0" width="1" height="1"/>' in pd  # kick, step 0
-    assert '<rect x="8" y="1" width="1" height="1"/>' in pd  # snare, step 8
+    assert 'viewBox="0 0 16 8"' in pd and pd.count("<path") == 1
+    assert "M0 0h1v1h-1z" in pd  # kick, step 0
+    assert "M8 1h1v1h-1z" in pd  # snare, step 8
+    assert "<rect" not in thumbs  # an element a hit is 640 of them, in every block
     p3 = thumbs[thumbs.index('id="thumb-p3"') :].split("</symbol>")[0]
-    assert "<rect" not in p3  # Spare is empty
+    assert "<path" not in p3  # Spare is empty
     assert 'aria-hidden="true"' in thumbs.split(">")[0]
 
 
@@ -415,7 +416,7 @@ def test_a_step_edit_resends_the_thumbnails_not_the_arranger(client):
     assert r.status_code == 200
     ids = set(re.findall(r'id="(song-[a-z]+)"[^>]*hx-swap-oob', r.text))
     assert "song-thumbs" in ids and "song-arranger" not in ids
-    assert '<rect x="6" y="2" width="1" height="1"/>' in _region(r.text, "song-thumbs")
+    assert "M6 2h1v1h-1z" in _region(r.text, "song-thumbs")
 
 
 def test_user_text_is_escaped_everywhere(client):

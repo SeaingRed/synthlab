@@ -51,7 +51,7 @@
 // edit is heard where the song stands, its section first (`playingNow`).
 // 410 -> 450: a pass is its live tracks once something is touched (songlive.js):
 // `relive` crosses every pass over where it stands, `unlive` back.
-// Budget: <= 475 code lines.
+// Budget: <= 476 code lines.
 
 (() => {
   "use strict";
@@ -491,6 +491,7 @@
     if (sc && th) {
       const ph = sc.querySelector(".song-playhead") || Object.assign(sc.appendChild(document.createElement("i")), { className: "song-playhead" });
       if (geo?.th !== th) {
+        ph.style.height = `${sc.querySelector(".arranger-grid").offsetHeight}px`; // every lane, scrolled to or not
         const r = th.getBoundingClientRect(), box = sc.getBoundingClientRect();
         geo = { th, x: r.left - box.left + sc.scrollLeft, per: r.width / ((+th.dataset.bars || 1) * (+th.dataset.repeats || 1)) };
         document.querySelectorAll(".arr-section.playing").forEach((x) => x.classList.toggle("playing", x === th));

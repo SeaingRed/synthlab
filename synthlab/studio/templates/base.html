@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
+  <meta name="description" content="synthlab studio: synths, drums, loops and whole songs, made in the browser.">
   {# each AudioWorklet module's own rev, for `synthlab.worklet(name)`: addModule takes no <script>, so asset() cannot reach it #}
   <meta name="worklets" content="{% for n, h in static_hashes | dictsort if n.endswith('-worklet.js') %}{{ n }}={{ h }} {% endfor %}">
   <title>{{ view_title or "synthlab studio" }}</title>

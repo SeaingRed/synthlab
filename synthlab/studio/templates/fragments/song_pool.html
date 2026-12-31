@@ -25,7 +25,7 @@
               hx-vals='{"pattern_id": "{{ p.id }}"}' hx-swap="none">
         <svg class="pool-thumb pool-thumb-{{ p.kind }}" viewBox="0 0 {{ th.w }} {{ th.h }}"
              preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          {% for x, y in th.marks %}<rect x="{{ x }}" y="{{ y }}" width="1" height="1"/>{% endfor %}
+          {% if th.marks %}<path d="{% for x, y in th.marks %}M{{ x }} {{ y }}h1v1h-1z{% endfor %}"/>{% endif %}
         </svg>
         <span class="pool-name">{{ p.name }}</span>
         <span class="pool-meta">{{ p.bars }} bar{{ "" if p.bars == 1 else "s" }}
