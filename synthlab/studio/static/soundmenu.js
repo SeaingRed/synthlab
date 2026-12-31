@@ -22,11 +22,12 @@
 // - a Song track's sound (`[data-track-sound]`: the pill on its head and in the
 //   inspector's bar) opens the same menu for that TRACK —
 //   POST /song/track/<id>/sound, nothing asked (a track holds one sound).
-//   It browses: ↑ ↓ in the menu, or ↑ ↓ / the wheel on the closed button,
+//   It browses: ↑ ↓ in the menu, or ↑ ↓ on the closed button (never the
+//   wheel: the lanes scroll under it, and a scroll swapped sounds unasked),
 //   swap the sound as they go (debounced), so a playing ▶ Play or song is
 //   heard through each (`song-changed` {now}: where it stands). One open,
 //   or one run of steps on the button, is one `browse` token: ONE undo step.
-// Budget: <= 218 code lines.
+// Budget: <= 211 code lines.
 
 (() => {
   "use strict";
@@ -93,7 +94,7 @@
     }
   }
 
-  // a track's sound, swapped: the post waits for the keys or the wheel to rest
+  // a track's sound, swapped: the post waits for the keys to rest
   function swap(track, value, soon = 160) {
     clearTimeout(wait?.t);
     const token = (browse ??= Math.random().toString(36).slice(2, 12));
@@ -107,7 +108,7 @@
   const flush = () => { if (wait) { clearTimeout(wait.t); wait.go(); } };
   const endBrowse = () => { flush(); browse = pos = null; sent = ""; };
 
-  // ↑ ↓ / the wheel on the drawer's closed button: the next sound in the menu's order
+  // ↑ ↓ on the drawer's closed button: the next sound in the menu's order
   const sounds = () => [...($("lane-sounds")?.content.querySelectorAll("option") || [])];
   function step(btn, by) {
     const all = sounds(), cur = pos?.track === btn.dataset.trackSound ? pos.value : null;
@@ -225,13 +226,6 @@
       if (b && !$("sound-pick").matches(":popover-open")) endBrowse();
     }, true);
   }
-  document.addEventListener("wheel", (e) => {
-    const b = e.target.closest?.("[data-track-sound]");
-    if (!b || !e.deltaY || e.ctrlKey) return;
-    e.preventDefault();
-    if (performance.now() - (b.wheelAt || 0) > 90) step(b, Math.sign(e.deltaY));
-    b.wheelAt = performance.now();
-  }, { passive: false });
   document.addEventListener("keydown", (e) => {
     const b = e.target.closest?.("[data-track-sound]");
     if (b && (e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey && !e.ctrlKey && !e.metaKey) {

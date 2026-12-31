@@ -57,7 +57,7 @@
 // silent and settled, a timer listens for sound, and `synthlab.wake` /
 // `onWake` start every resting loop again (frontend.md, "At rest, nothing
 // draws").
-// Budget: <= 340 code lines.
+// Budget: <= 341 code lines.
 
 (() => {
   "use strict";
@@ -77,7 +77,9 @@
   // layout early, ~100 ms a view switch flagged as a forced reflow
   const boxes = new WeakMap(); // canvas -> [w, h] (CSS px), the observer's
   function fit(c) {
-    const [cw, ch] = boxes.get(c) ?? [c.clientWidth, c.clientHeight];
+    const box = boxes.get(c);
+    if (!box) return; // (not laid out yet: the observer's first call fits it, before it is painted)
+    const [cw, ch] = box;
     const w = Math.max(1, Math.round(cw * devicePixelRatio)), h = Math.max(1, Math.round(ch * devicePixelRatio));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; dirty = true; }
   }

@@ -28,6 +28,7 @@ import numpy as np
 from scipy import signal
 
 from ..core import SR
+from ..sampler import time_stretch
 from . import lyrics, takecoach
 from .agent.client import AgentError
 from .agent.config import scrub
@@ -288,6 +289,19 @@ def say(ask: dict, *, config=None, client=None) -> tuple[np.ndarray, list[list]]
     x = _trim(audio_of(_ask(go, config, client))[0])
     words = lyrics.align(spoken(ask["text"]), lyrics.spans_of(x), len(x) / SR)
     return x, words
+
+
+FIT_RANGE = (0.8, 1.25)  # how far a new line is stretched to an old one's length
+
+
+def fitted(x: np.ndarray, words: list[list], seconds: float):
+    """A new line as long as the one it takes over from, its pitch kept, as
+    far as `FIT_RANGE` lets it: (the take, its words)."""
+    lo, hi = FIT_RANGE
+    by = min(hi, max(lo, seconds / max(len(x) / SR, 0.05)))
+    if abs(by - 1.0) < 0.02:
+        return x, words
+    return time_stretch(x, by), [[w[0], w[1] * by, w[2] * by, *w[3:]] for w in words]
 
 
 _TIMED = re.compile(r"\[\s*([\d.]+)\s*:\s*([\d.]+)\s*\]\s*(.+)")

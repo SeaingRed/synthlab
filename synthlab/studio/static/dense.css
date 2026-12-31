@@ -334,6 +334,7 @@ body { line-height: 1.35; }
   .arranger-grid {
     width: max(100%, calc(var(--arr-head-w) + var(--song-bars, 0) * var(--bar-w) + var(--arr-add-w))); }
   .col-add { width: auto; }
+  .arranger-grid > tbody, .arr-track, .arr-track > .arr-add-col { --bar-w: inherit; }
   .arr-track > .arr-add-col {
     background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(4 * var(--bar-w))); }
   .arr-add-section { height: 34px; }

@@ -249,6 +249,9 @@
       alone before the track's (POST /song/take/fx) -#}
   <div class="drawer-takes">
     <div class="take-list" role="group" aria-label="Takes on {{ d.track.name }}">
+      {% set dumb = d.takes | rejectattr("clip", "in", take_words[none]) | map(attribute="clip") | unique | list | length %}
+      {% if dumb %}<button type="button" class="btn btn-s btn-ai take-hear-all" hx-post="/song/track/{{ d.track.id }}/hear" hx-swap="none" hx-disable="this" {% if not gemini %}disabled{% endif %}
+              title="{{ "Gemini listens to every take here that has no words yet (their audio is sent) and writes them down" if gemini else "Needs a Gemini key (GEMINI_API_KEY in .env)" }}">✦ Write down the words of {{ dumb }}</button>{% endif %}
       {% for k in d.takes %}
       <div class="take-item">
       {% if k.hear %}<button type="button" class="btn btn-icon btn-s btn-ghost btn-toggle take-hear" data-cell-solo="{{ k.hear }}" data-solo-once data-solo-label="{{ k.name }}" aria-pressed="false"
@@ -256,6 +259,7 @@
       <button type="button" class="take-row" aria-pressed="{{ 'true' if d.take and k.at == d.take.at else 'false' }}"
               hx-post="/song/drawer" hx-vals='{{ k.at | tojson }}' hx-swap="none" title="{{ k.name }}: {{ k.section }}, bar {{ k.bar }}">
         <b>{{ k.name }}</b><small>{{ k.section }} · bar {{ k.bar }}{% if k.fx %} · {{ k.fx | length }} fx{% endif %}</small>
+        {%- set said = take_words[none].get(k.clip) %}{% if said %}<span class="take-said" title="{{ said }}">{{ said | replace("\n", " / ") }}</span>{% endif %}
         {%- if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')" aria-hidden="true"></i>{% endif %}</button>
       </div>
       {% else %}
@@ -275,14 +279,25 @@
         <button type="button" class="btn btn-play btn-toggle take-play" data-cmd="Play this take alone" data-cmd-group="Song" aria-pressed="false"
                 data-cell-solo="{{ k.hear }}" data-solo-pattern="take" data-solo-secs="{{ k.secs }}" data-solo-from="{{ k.from }}" data-solo-label="{{ k.name }}"
                 title="Loop {{ k.name }} alone, through its effects and {{ d.track.name }}'s: every edit is heard as it lands"><span class="when-off">▶ Take</span><span class="when-on">■ Stop</span></button>
-        <div class="take-wave" aria-hidden="true">{% if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')"></i>{% endif %}<i class="take-at" hidden></i></div>
+        {#- the whole clip; what is outside the two handles is not played
+            (songtrim.js, POST /song/take/trim) -#}
+        {% set secs_of = 60 / (k.fit or k.bpm) %}
+        <div class="take-wave"{% if not k.turn and k.own %} data-own="{{ k.own }}" data-lo="{{ k.lo }}" data-hi="{{ k.hi }}" data-secs="{{ secs_of }}" data-take='{{ k.at | tojson }}' style="--lo: {{ (k.lo / k.own * 100) | round(3) }}%; --hi: {{ (k.hi / k.own * 100) | round(3) }}%"{% endif %}>
+          {% if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')" aria-hidden="true"></i>{% endif %}<i class="take-at" aria-hidden="true" hidden></i>
+          {% if not k.turn and k.own %}<i class="take-off take-off-l" aria-hidden="true"></i><i class="take-off take-off-r" aria-hidden="true"></i>
+          {% for side, v, name in [("l", k.lo, "starts"), ("r", k.hi, "stops")] %}<span class="take-trim take-trim-{{ side }}" role="slider" tabindex="0" aria-label="where {{ k.name }} {{ name }}" aria-valuemin="0" aria-valuemax="{{ (k.own * secs_of) | round(2) }}" aria-valuenow="{{ (v * secs_of) | round(2) }}" aria-valuetext="{{ (v * secs_of) | round(2) }} seconds"
+                title="Drag: where the take {{ name }} (← → by 0.02 s, Shift by 0.2). The recording is never cut"></span>{% endfor %}{% endif %}</div>
       </div>
       {% endif %}
       <div class="take-edit-forms take-menu">
         {{ take_forms.rename(x) }}{{ take_forms.place(k.at, x) }}
+        {% if not k.turn %}<div class="menu-row" role="group" aria-label="trim">
+          <button type="button" class="btn btn-s menu-btn" hx-post="/song/take/trim" hx-vals='{{ dict(k.at, op="silence") | tojson }}' hx-swap="none" title="Take the quiet off both ends of {{ k.name }}. What is sung stays where it is in the song">Trim the silence</button>
+          <button type="button" class="btn btn-s menu-btn" hx-post="/song/take/trim" hx-vals='{{ dict(k.at, op="whole") | tojson }}' hx-swap="none" {{ "disabled" if not k.piece }} title="Play all of the clip again, ends and all">Whole clip</button>
+        </div>{% endif %}
         <div class="menu-row">{{ take_forms.leave(k.at, x) }}</div>
       </div>
-      <div class="take-edit-words take-menu">{{ take_forms.words(x, take_words[none].get(k.clip, ""), gemini) }}</div>
+      <div class="take-edit-words take-menu">{{ take_forms.words(x, take_words[none].get(k.clip, ""), gemini) }}{{ take_forms.sing(k.at, x, d.ai, gemini) }}</div>
       <fieldset class="fx-scope take-rack" aria-label="{{ k.name }}'s own effects">
         <legend><span class="panel-name" title="On this take alone, before {{ d.track.name }}'s effects">{{ k.name }} FX</span>
           {{ adder("/song/take/fx", k.at, "this take", d.rack_units, d.take_rack | length, d.rack_max) }}

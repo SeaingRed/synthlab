@@ -57,7 +57,7 @@
           data-track-sound="{{ i.track.id }}" data-track-name="{{ i.track.name }}" data-sound-name="{{ i.sound }}"
           aria-label="sound: {{ i.sound or 'unnamed' }} — pick another for {{ i.track.name }}"
           data-cmd="Pick this track's sound" data-cmd-group="Pattern" data-keys="Alt+S"
-          title="{{ i.track.name }}'s sound in every section: {{ i.sound or 'unnamed' }} · click to search them all (Alt+S), ↑ ↓ or the wheel steps through them, each heard as you go · Ctrl+Z puts back the one before"><span class="ds-name">{{ i.sound or "unnamed" }}</span> ▾</button>
+          title="{{ i.track.name }}'s sound in every section: {{ i.sound or 'unnamed' }} · click to search them all (Alt+S), ↑ ↓ steps through them, each heard as you go · Ctrl+Z puts back the one before"><span class="ds-name">{{ i.sound or "unnamed" }}</span> ▾</button>
   {% endif %}
   <output id="insp-live" class="insp-live" aria-live="off"></output>
   <span class="insp-acts">

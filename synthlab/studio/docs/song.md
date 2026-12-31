@@ -514,6 +514,39 @@ The chip draws each line where it is sung (`lyrics.lines`, only the words
 whose middle a piece plays) and lights it as it plays; under 44 px wide they
 are in its tooltip.
 
+**A take's menu is fetched as it opens** (`GET /fragment/song/take/menu`,
+`fragments/take_menu.html`, songstack.js), and again after an edit while it
+is open; the playlist holds an empty shell (`data-menu`,
+`hx-morph-skip-children`). A song with a hundred takes carried a hundred
+menus: 3,700 elements and 0.6 MB on every visit.
+
+**In the inspector** (`fragments/song_drawer.html`) each take of the list
+shows its words on a line, and "Write down the words of N" is
+`/song/track/{id}/hear`.
+
+### Trimming a take, and singing it again
+
+**The start and the end of a take are dragged** (`takestack.trim`, `POST
+/song/take/trim`, `static/songtrim.js`; `tests/studio/test_take_trim.py`,
+`tests/browser/test_take_trim.py`): the two edges of its block
+(`.take-trim-l` / `-r`) and of the editor's waveform, where what is left out
+is grey. `from` / `to` are beats of the clip; the piece's `at_bar`, `beat`,
+`skip` and `span` are set so that **what still plays stays where it was**.
+The recording is never cut: "Whole clip" (`op=whole`) brings it all back,
+"Trim the silence" (`op=silence`) keeps what is heard. A loop is refused —
+its edge sets its turns. `schema.py`'s arrangement `clips` must know `skip`
+and `span`: while it dropped them, every piece (a stacked take's too) was
+rendered from its clip's first sample.
+
+**New words, then a new take** (`fragments/take_forms.html` `sing`):
+`POST /song/take/{clip}/rewrite` (`lyrics.rewrite`; `PROMPTS` are its
+buttons) puts Gemini's words in the box and saves nothing. `POST
+/song/take/sing` says or sings the box (`aivoice.say` / `sing`), stretches
+it to the old take's length when asked and within `aivoice.FIT_RANGE`, and
+puts the new clip in the old one's place with its level and effects: one
+undo step, the old clip still in Clips. Another track made from the old
+recording (an octave, a reverb print) is its own audio and does not follow.
+
 ### Ask for a part
 
 **The chat bar** (`fragments/song_ask.html`, `static/songask.js`, `POST
@@ -1474,12 +1507,14 @@ open; this is the same swap from where the hands are.
   `POST /song/track/{id}/sound`: it changes that track's sound in every
   section, as the tooltip says.
 - **It browses**: ↑ ↓ in the open menu swap the sound as they move (the
-  row marked "now" follows), and on the closed button ↑ ↓ or the wheel
-  step through the menu's order — each swap posted once the keys or the
-  wheel rest (160 / 220 ms), so the drawer's ▶ Play, or the song, is
+  row marked "now" follows), and on the closed button ↑ ↓
+  step through the menu's order — each swap posted once the keys
+  rest (160 / 220 ms), so the drawer's ▶ Play, or the song, is
   heard through sound after sound (`now`, above: where it stands). The
   button's name changes at once; the drawer's redraw follows. Nothing
-  starts playing by itself.
+  starts playing by itself. **The wheel never swaps a sound**: every lane's
+  head has this button, so scrolling the lanes ran over them and changed
+  the sounds of a song without a click.
 - **Undo: one browse is one step.** Every swap of one browse carries the
   same `browse` token (one open of the menu; one run of steps on the
   button, ended by focus or the pointer leaving it), and the route makes
@@ -1918,7 +1953,7 @@ tempo with its pitch kept, one turn at a time, on the bar lines
   section that holds nothing else; one with parts in it keeps its length
   and cuts the loop. In a section with another bar it plays once.
 - **On the block**: its waveform drawn once a turn (`--turn`) with a line
-  where each starts; its right edge (`.take-edge`, songline.js) sets the
+  where each starts; its right edge (`.take-edge`, loops only, songline.js) sets the
   turns, by whole ones (`POST /song/take/edit` `op=turns`); its menu has
   "goes round" and "follows the tempo" (`op=fit`).
 - **A cut** at a bar gives each side the turns that start in it
@@ -1939,6 +1974,13 @@ and a quarter of the picture.
 - **One variable.** `--bar-w` (px a bar) on `.song-view` — which no
   region swap replaces — `24px` in CSS so the first paint is right
   without script. Every x on the page is bars × `--bar-w`.
+  **It does not inherit** (`@property`, style.css): the ruler, the section
+  heads and the columns take it by an explicit `inherit` chain, and
+  everything in a cell is laid out as shares of the cell (`--bw`, 100 % over
+  its bars and passes; a take's waves as percentages of its chip). So a zoom
+  step restyles the frame alone, not every block and note: 167 -> 19 ms of
+  styling and layout on a 14,000-element song. A rule inside a cell must use
+  `--bw`, never `--bar-w`.
 - **Columns.** One `<col>` a section, `bars × repeats × --bar-w` wide
   (its `--bars` / `--reps`); the table is `table-layout: fixed` with no
   horizontal `border-spacing`, so a bar is the same width everywhere and
@@ -1973,7 +2015,7 @@ and a quarter of the picture.
 - **The drawing bound.** A legal song is at most 200 bars (240 s at
   200 bpm), so a lane is at most 200 thumbnail tiles; an over-cap import
   can be far longer, so `songpage.blocks` counts tiles and stops at
-  `limits.MAX_PLAYLIST_TILES` (2048): blocks past it are plain colour.
+  `limits.MAX_PLAYLIST_TILES` (10,000): blocks past it are plain colour.
   Nothing is ever drawn per step.
 - **Takes.** `.take-chip` at its bar, `take_bars` wide — its clip's
   seconds × bpm / 240, two decimals, from the WAV's header — cut at the

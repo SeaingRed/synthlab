@@ -199,10 +199,11 @@ def test_a_section_head_marks_each_repeat(client):
     assert "sec-start" not in html  # the corner bar number: the ruler has it
 
 
-def test_the_fragment_stops_drawing_thumbnails_at_the_tile_bound():
+def test_the_fragment_stops_drawing_thumbnails_at_the_tile_bound(monkeypatch):
     """A legal song is at most 400 bars a lane; an over-cap import can be
     far longer, so the fragment counts tiles and the blocks past the bound
     are plain colour."""
+    monkeypatch.setattr(limits, "MAX_PLAYLIST_TILES", 6000)
     raw = _long_song(64, repeats=16, sections=32)
     for sec in raw["sections"]:  # a third lane: 3 x 32 x (64 + 15) tiles
         sec["cells"]["t2"] = "p1"
@@ -318,8 +319,11 @@ def test_the_take_menu_is_a_popover_not_a_panel_the_scroller_clips(client):
     cell = _cell(_arranger(client), "s1", "ta")
     assert 'popovertarget="takemenu-s1-ta-0"' in cell
     assert 'id="takemenu-s1-ta-0" class="pop menu-pop take-menu" popover' in cell
-    assert 'hx-post="/song/take/hit/rename"' in cell
-    assert 'hx-post="/fragment/sampler/clip"' in cell
+    # what is in it is fetched as it opens
+    at = {"section_id": "s1", "track_id": "ta", "clip": "hit", "at_bar": 0}
+    menu = client.get("/fragment/song/take/menu", params=at).text
+    assert 'hx-post="/song/take/hit/rename"' in menu and "take/hit/rename" not in cell
+    assert 'hx-post="/fragment/sampler/clip"' in menu
 
 
 # -- songline.js's pure half, under node ---------------------------------------------

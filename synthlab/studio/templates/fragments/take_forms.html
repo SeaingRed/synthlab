@@ -54,6 +54,38 @@
 </form>
 {% endmacro %}
 
+{% macro sing(at, x, ai, gemini) %}
+{#- its words changed, then said or sung again: a new clip in this one's
+    place (POST /song/take/sing). Both read the box above, saved or not -#}
+{% set box = ".take-edit-words .take-lyrics textarea" %}
+{% set why = "" if gemini else "Needs a Gemini key (GEMINI_API_KEY in .env)" %}
+<div class="take-sing" role="group" aria-label="New words and a new voice for {{ x.clip }}">
+  <form class="take-ask" hx-post="/song/take/{{ x.clip | urlencode }}/rewrite" hx-vals='{{ {"track_id": at.track_id} | tojson }}' hx-include="{{ box }}" hx-swap="none" hx-disable="find button">
+    <label>change the words <input class="field field-s" name="how" maxlength="300" autocomplete="off" placeholder="colder, about waiting for a train" aria-label="how the words should change"></label>
+    <button type="submit" class="btn btn-s btn-ai" {{ "disabled" if why }} title="{{ why or "Gemini writes other words into the box (the song's words are sent, no audio). Nothing is sung or saved yet" }}">✦ Rewrite</button>
+  </form>
+  <p class="take-chips" role="group" aria-label="Ways to change the words">{% for name, how in ai.prompts %}<button type="button" class="btn btn-ghost btn-s" hx-post="/song/take/{{ x.clip | urlencode }}/rewrite" hx-vals='{{ {"how": how, "track_id": at.track_id} | tojson }}' hx-include="{{ box }}" hx-swap="none" hx-disable="this" {{ "disabled" if why }} title="Rewrite: {{ how }}">{{ name }}</button>{% endfor %}</p>
+  <form class="take-voice" hx-post="/song/take/sing" hx-vals='{{ at | tojson }}' hx-include="{{ box }}" hx-swap="none" hx-disable="find .take-sing-go" hx-sync="this:drop">
+    <span class="take-voice-row">
+      <span class="seg" role="radiogroup" aria-label="Said or sung">
+        <label><input type="radio" name="mode" value="say" {{ "checked" if ai.ask.mode == "say" }}> Say it</label>
+        <label title="One voice with no instruments, in the song's key and tempo"><input type="radio" name="mode" value="sing" {{ "checked" if ai.ask.mode == "sing" }}> Sing it</label>
+      </span>
+      <label class="on-say">voice <select class="field field-s" name="voice">{% for v in ai.voices %}<option value="{{ v.id }}" {{ "selected" if v.id == ai.ask.voice }}>{{ v.name }}{% if v.about %} · {{ v.about | lower | truncate(28) | trim(".") }}{% endif %}</option>{% endfor %}</select></label>
+      <label class="on-sing">singer <select class="field field-s" name="singer">{% for k in ai.singers %}<option {{ "selected" if k == ai.ask.singer }}>{{ k }}</option>{% endfor %}</select></label>
+    </span>
+    <label class="take-how">style <input class="field field-s" name="style" maxlength="{{ ai.most_style }}" value="{{ ai.ask.style }}" placeholder="how: robotic, whispered, slow…" autocomplete="off"></label>
+    <p class="take-chips" role="group" aria-label="Styles">{% for name, how in ai.styles %}<button type="button" class="btn btn-ghost btn-s" data-sing-style="{{ how }}" title="{{ how }}">{{ name }}</button>{% endfor %}</p>
+    <p class="take-chips on-say" role="group" aria-label="Put into the words"><span class="caps">add</span>{% for g in ai.tags %}<button type="button" class="btn btn-ghost btn-s" data-sing-tag="{{ g }}" title="Put {{ g }} where the cursor is in the words">{{ g.strip("<>") }}</button>{% endfor %}</p>
+    <span class="take-voice-row">
+      <button type="submit" class="btn btn-ai take-sing-go" {{ "disabled" if why or x.turn }} data-cmd="Sing this take's words again" data-cmd-group="Song"
+              title="{{ why or "Sends the words and the style to Google, on your own key. The new clip takes this one's place; the old one stays in Clips, and Ctrl+Z puts it back" }}">✦ Make the new take</button>
+      <label title="Stretch it (its pitch kept, by a quarter at most) to the length of the take it replaces"><input type="checkbox" class="check" name="fit" value="1" checked> as long as this one</label>
+    </span>
+  </form>
+</div>
+{% endmacro %}
+
 {% macro leave(at, x) %}
 <button type="button" class="btn btn-s menu-btn take-sample" hx-post="/fragment/sampler/clip"
         hx-vals='{{ {"name": x.clip} | tojson }}' hx-target="body" hx-swap="innerMorph"

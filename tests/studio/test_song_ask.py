@@ -113,7 +113,10 @@ def test_a_full_song_puts_the_part_on_the_track_that_sounds_like_it(trance):
     plan = songask.read("another rolling bassline", s, s["sections"][0]["id"])
     said, _heard = songask.apply(s, plan.actions, 1, [s["sections"][0]["id"]])
     assert len(s["tracks"]) == n
-    assert "Rolling Sub" in said[0] and "8 synth tracks" in said[0]
+    assert (
+        "Rolling Sub" in said[0]
+        and f"{limits.MAX_SYNTH_TRACKS} synth tracks" in said[0]
+    )
 
 
 @pytest.mark.parametrize(
@@ -249,6 +252,29 @@ def test_the_comp_is_what_the_song_plays(pile):
         np.abs(x[int(a * SR) : int(b * SR)]).mean() for a, b in ((0.5, 1.5), (2.5, 3.5))
     ]
     assert level[0] / level[1] == pytest.approx(1.5, rel=0.05)  # 0.3, then 0.2
+
+
+def test_a_piece_plays_its_own_part_of_its_take(client):
+    """A piece from the middle of a take is the middle of its audio (it was
+    the take's start: level alone could not tell)."""
+    x = np.r_[np.full(SR * 2, 0.1), np.full(SR * 2, 0.4)]
+    at = {"section_id": "s2", "track_id": "ta", "at_bar": "0", "stack": "1"}
+    _take(client, at, _wav(np.zeros(SR * 4)))
+    _take(client, at, _wav(x))
+    a, b = (e["clip"] for e in _stack(client))
+    where = {"section_id": "s2", "track_id": "ta", "op": "pick"}
+    post(client, "/song/take/stack", {**where, "clip": a})
+    post(client, "/song/take/stack", {**where, "clip": b, "from": "5", "to": "6"})
+    r = client.get("/song/cell/s2/ta.wav")
+    y = np.frombuffer(r.content[44:], "<i2").reshape(-1, 2)[:, 0].astype(float)
+    level = [np.abs(y[int(s * SR) : int(e * SR)]).mean() for s, e in _WINDOWS]
+    assert level[0] < 1 and level[2] < 1
+    assert level[1] == pytest.approx(max(abs(y)), rel=0.02)
+    parts = sm.section_arrangement(song(client), song(client)["sections"][1])
+    assert {"skip": 5.0, "span": 1.0}.items() <= parts.arr.clips[1].items()
+
+
+_WINDOWS = ((0.1, 2.4), (2.55, 2.95), (3.1, 3.9))
 
 
 def test_discard_and_keep(pile):

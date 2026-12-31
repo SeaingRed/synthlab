@@ -782,7 +782,7 @@ def track_sound(request: Request, track_id: str, form: StrForm, svc: Svc):
     (`state.follow_track_edit`, after every Song page request).
 
     `browse` (the drawer's sound picker, soundmenu.js: a token for one
-    open of the menu, or one run of ↑ ↓ / the wheel on its button): every
+    open of the menu, or one run of ↑ ↓ on its button): every
     sound auditioned under the same token is ONE undo step — Ctrl+Z gives
     back the sound from before the browse. The answer's `song-changed`
     says `now`: the drawer's ▶ Play takes the new sound mid-pass."""

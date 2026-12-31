@@ -224,6 +224,33 @@ def flatten(song, section_id, track_id) -> int:
     return len(gone)
 
 
+LEAST = 0.05  # beats a trimmed take keeps
+
+
+def trim(take: dict, lo: float, hi: float | None, own: float, bb: float, end: float):
+    """Play a placed take's clip from its beat `lo` to its beat `hi` (None:
+    to its end). What still plays stays where it is in the song: the take
+    starts later (or earlier) by what its start moved. `own`: the clip's
+    beats, `bb` the bar's, `end` the section's. The clip is not touched."""
+    if take.get("turn"):
+        raise sm.SongError("A loop goes round: pull its right edge instead.")
+    zero = start(take, bb) - (take.get("skip") or 0.0)  # where its beat 0 sits
+    lo = max(lo, 0.0, -zero)  # (never before its section)
+    hi = own if hi is None else min(hi, own)
+    if hi - lo < LEAST or zero + lo > end - LEAST:
+        raise sm.SongError("That leaves nothing of the take to hear.")
+    at = zero + lo
+    take["at_bar"] = int((at + EPS) // bb)
+    for k, v in (
+        ("beat", at - take["at_bar"] * bb),
+        ("skip", lo),
+        ("span", hi - lo if hi < own - EPS else 0.0),
+    ):
+        take.pop(k, None)
+        if v > EPS:
+            take[k] = round(v, 6)
+
+
 def cut(section: dict, lo: int, length: int, bar_beats: float) -> dict:
     """The stacks of the bars [lo, lo + length) of a section being cut in
     two: each take from where that part starts."""

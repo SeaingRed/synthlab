@@ -228,6 +228,15 @@ def _wav(audio: np.ndarray, sr: int) -> bytes:
 
 def hear(audio: np.ndarray, sr: int, *, config=None, client=None) -> list[list]:
     """What is sung in the clip, timed. AgentError when Gemini cannot say."""
+    said = [(_wav(audio, sr), "audio/wav"), "Write down the words of this recording."]
+    data = _ask(SYSTEM, said, SCHEMA, 0.0, config, client)
+    if not isinstance(data, dict) or not isinstance(data.get("lines"), list):
+        raise AgentError("Gemini's answer was not the shape asked for.")
+    return timed(data["lines"], spans_of(audio, sr), len(audio) / sr)
+
+
+def _ask(system: str, said: list, schema: dict, temperature: float, config, client):
+    """Gemini's answer in `schema`. `said`: texts, and (bytes, mime) pairs."""
     config = config or takecoach.load_config()
     secrets = (config.api_key,) if config.api_key else ()
     try:
@@ -237,30 +246,73 @@ def hear(audio: np.ndarray, sr: int, *, config=None, client=None) -> list[list]:
         reply = client.models.generate_content(
             model=config.model,
             contents=[
-                types.Part.from_bytes(data=_wav(audio, sr), mime_type="audio/wav"),
-                types.Part.from_text(text="Write down the words of this recording."),
+                types.Part.from_text(text=x)
+                if isinstance(x, str)
+                else types.Part.from_bytes(data=x[0], mime_type=x[1])
+                for x in said
             ],
             config=types.GenerateContentConfig(
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(
                     disable=True
                 ),
                 thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=SYSTEM,
+                system_instruction=system,
                 response_mime_type="application/json",
-                response_json_schema=SCHEMA,
-                temperature=0.0,
+                response_json_schema=schema,
+                temperature=temperature,
             ),
         )
-        data = json_answer(reply)
+        return json_answer(reply)
     except AgentError:
         raise
     except Exception as err:  # the network, the SDK, the JSON: one message
         raise AgentError(
             scrub(f"Gemini could not be reached: {err}", secrets)
         ) from None
-    if not isinstance(data, dict) or not isinstance(data.get("lines"), list):
-        raise AgentError("Gemini's answer was not the shape asked for.")
-    return timed(data["lines"], spans_of(audio, sr), len(audio) / sr)
+
+
+# what "Change the words" offers: (its button, what is asked)
+PROMPTS = (
+    ("Shorter", "say it in half the words"),
+    ("Darker", "darker and colder"),
+    ("Simpler", "plainer, everyday words"),
+    ("Hypnotic", "a short phrase that repeats, like deep trance"),
+    ("Robotic", "clipped and mechanical, almost no feeling"),
+    ("Rhyme", "make the lines rhyme"),
+    ("Same rhythm", "new words with the same syllables in each line"),
+)
+
+WRITE = """You write the words of a vocal for a singer. You get the words it has \
+now (perhaps none), what is wanted, how long the clip is, and the other lines of \
+the song. Return `lines`: only what is sung, a line a line, no headings, no \
+notes, no quotation marks. Keep to what fits the time: about two and a half \
+words a second at most, fewer when it is slow. Match the song's voice and its \
+person; repeat its hook only when asked. Do not quote any existing song."""
+
+LINES = {
+    "type": "object",
+    "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
+    "required": ["lines"],
+}
+
+
+def rewrite(
+    text: str, how: str, seconds: float, others=(), *, config=None, client=None
+) -> str:
+    """New words for a clip `seconds` long: `text` changed as `how` asks
+    (only words are sent, no audio)."""
+    brief = [
+        f"The words now:\n{text.strip() or '(none yet)'}",
+        f"Wanted: {how.strip() or 'another way to say it'}",
+        f"The clip is {seconds:.1f} seconds long.",
+        "The other lines of the song:\n" + ("\n".join(others)[:3000] or "(none)"),
+    ]
+    data = _ask(WRITE, ["\n\n".join(brief)], LINES, 0.9, config, client)
+    rows = data.get("lines") if isinstance(data, dict) else None
+    rows = [" ".join(x.split()) for x in rows or () if isinstance(x, str) and x.strip()]
+    if not rows:
+        raise AgentError("Gemini wrote no words. Ask another way.")
+    return "\n".join(rows[: limits.MAX_LYRIC_LINES])
 
 
 def timed(got: list, spans, length: float) -> list[list]:

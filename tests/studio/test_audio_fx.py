@@ -398,7 +398,7 @@ def test_a_cutoff_lane_from_the_drawer_on_the_audio_row(studio):
 def test_the_arranger_opens_an_audio_tracks_rack_and_marks_its_lanes(studio):
     page = studio.get("/view/song").text
     assert 'class="btn btn-s menu-btn track-fx"' in page  # the ⋯ menu
-    assert 'class="btn btn-s menu-btn take-fx"' in page  # a take's menu
+    assert 'data-menu="/fragment/song/take/menu?' in page  # a take's menu
     sm.set_lane(song(studio), "s1", "ta", "gain", [[0, 0.2], [1, 0.6]])
     page = studio.get("/view/song").text
     cell = page.split('id="cell-s1-ta"')[1].split("</td>")[0]

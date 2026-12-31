@@ -3,7 +3,7 @@ sound it uses can be changed on the fly), in a real Chromium at 1920 and
 2560, night and dense: the drawer's head
 names the sound the pattern plays with — its TRACK's — as a picker over the
 one sound menu; while the drawer's ▶ Play loops the cell, a pick from the
-menu, ↑ ↓ on the button and the wheel each swap the track's sound and the
+menu and ↑ ↓ on the button each swap the track's sound and the
 playing loop takes the new render where it stands (a source started part
 way into its buffer), signal on the master all along; Ctrl+Z gives back the
 sound before each browse; Alt+S opens the menu from the drawer.
@@ -38,6 +38,11 @@ _PROBE = """() => {
     return start.apply(this, arguments);
   };
 }"""
+
+
+def _sounds(server):
+    tracks = server.state.song["tracks"]
+    return [(t.get("patch") or {}).get("name") for t in tracks]
 
 
 def _sound(server, tid: str) -> str:
@@ -131,22 +136,21 @@ def test_swap_the_patterns_sound_while_it_plays_undo_and_alt_s(studio, server, s
     page.keyboard.press("ArrowDown")
     _wait(page, lambda: _sound(server, tid) != name, "↓ on the button swapped nothing")
     _heard_anew(studio, *marks)
-    stepped = _sound(server, tid)
     page.locator("#song-drawer .drawer-pattern").click()  # the browse ends
 
-    # 3: the wheel over the button — another browse
-    marks = _marks(page)
+    # 3: the wheel over the button, or over a lane's: a scroll, never a sound
+    before = _sounds(server)
     box = pick.bounding_box()
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     page.mouse.wheel(0, 120)
-    _wait(page, lambda: _sound(server, tid) != stepped, "the wheel swapped nothing")
-    _heard_anew(studio, *marks)
-    page.mouse.move(5, 5)  # (and the pointer leaving ends it)
+    page.locator(".sound-pill[data-track-sound]").first.hover()
+    page.mouse.wheel(0, 120)
+    page.wait_for_timeout(600)  # (a swap was posted 220 ms after the wheel)
+    assert _sounds(server) == before
+    page.mouse.move(5, 5)
 
     # Ctrl+Z: one browse at a time, the playing loop following
     page.locator("#song-drawer .drawer-pattern").click()
-    page.keyboard.press("Control+z")
-    _wait(page, lambda: _sound(server, tid) == stepped, "Ctrl+Z: not the arrows' sound")
     page.keyboard.press("Control+z")
     _wait(page, lambda: _sound(server, tid) == name, "Ctrl+Z: not the menu's sound")
     page.keyboard.press("Control+z")

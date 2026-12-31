@@ -5,6 +5,7 @@ take plays in the song export at its offset, rename, and calibration."""
 import io
 import json
 import wave
+from html import unescape
 
 import numpy as np
 import pytest
@@ -346,8 +347,13 @@ def test_a_full_section_refuses_a_seventeenth_take_moved_in(client):
 def test_the_take_menu_has_a_bar_field_and_remove(client):
     _place(client)
     html = client.get("/view/song").text
-    menu = html[html.index('id="takemenu-s1-ta-0"') :]
-    menu = menu[: menu.index("</td>")]
+    # the page holds an empty menu and where to fetch it: 124 of them written
+    # out were a quarter of a real song's page
+    shell = html[html.index('id="takemenu-s1-ta-0"') :].split("</div>")[0]
+    assert "hx-morph-skip-children" in shell and "<form" not in shell
+    menu = client.get(unescape(shell.split('data-menu="')[1].split('"')[0])).text
+    gone = {"section_id": "s1", "track_id": "ta", "clip": "nope", "at_bar": 0}
+    assert client.get("/fragment/song/take/menu", params=gone).status_code == 404
     assert 'hx-post="/song/take/edit" hx-trigger="change"' in menu
     assert 'name="to_bar" min="1" max="2" step="1" value="1"' in menu
     assert '"bar_base": "1"' in menu and '"op": "move"' in menu

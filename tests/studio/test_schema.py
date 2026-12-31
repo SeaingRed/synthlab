@@ -140,12 +140,22 @@ def _song_example():
     return song
 
 
+def _loops_go_round_whole(x) -> None:
+    """A clip is a loop (`turn`) or a piece of one (`skip`, `span`), never
+    both: an example with every field at once is no fixed point."""
+    if isinstance(x, dict) and "turn" in x:
+        x.pop("skip", None), x.pop("span", None)
+    for v in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
+        _loops_go_round_whole(v)
+
+
 def _payload_example() -> dict:
     """`_example(PAYLOAD)`, with a real song: a generic song example is not
     a fixed point (its one id names a drums track, a drums pattern *and* a
     take's audio track, so the SONG post-hook drops the take)."""
     ex = _example(N.PAYLOAD)
     ex["song"] = _song_example()
+    _loops_go_round_whole(ex)
     ex["baselines"]["song"]["data"]["state.song"] = _song_example()
     return ex
 
@@ -562,7 +572,8 @@ def test_song_caps_tracks_per_kind_and_ids_are_unique():
     synth = next(t for t in ex["tracks"] if t["kind"] == "synth")
     drums = next(t for t in ex["tracks"] if t["kind"] == "drums")
     bad = copy.deepcopy(ex)
-    bad["tracks"] += [dict(synth, id=f"s{i:07d}") for i in range(10)]
+    extra = limits.MAX_SYNTH_TRACKS + 2
+    bad["tracks"] += [dict(synth, id=f"s{i:07d}") for i in range(extra)]
     bad["tracks"] += [dict(drums, id="d0000001"), dict(synth)]  # dup id
     out = schema.conform(bad, N.SONG)
     kinds = [t["kind"] for t in out["tracks"]]

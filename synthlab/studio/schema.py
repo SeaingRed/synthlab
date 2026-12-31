@@ -846,8 +846,6 @@ take_turns = {
 }
 
 
-# ... and a clip of the working loop, which is never a piece of one
-loop_turns = {k: v for k, v in take_turns.items() if k not in ("skip", "span")}
 _NOT_STACKED = ("track_id", "turn", "turns", "span", "fx")
 
 
@@ -1266,7 +1264,9 @@ def nodes() -> SimpleNamespace:
                     "clip": Leaf(_clip_name, "clip", example="take"),
                     "at_bar": Num(0, 100_000, 0, integer=True),
                     "gain": Num(0.0, 1.5, 1.0),
-                    **loop_turns,
+                    # a section's takes reach the render as these, pieces too:
+                    # without `skip` and `span` each played its clip from the top
+                    **take_turns,
                 },
                 post=take_post,
             ),

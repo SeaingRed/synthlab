@@ -18,6 +18,7 @@ from urllib.parse import quote, urlencode
 from ... import core
 from ...sequencer import midi, name_of
 from .. import (
+    aivoice,
     clips,
     limits,
     locks,
@@ -39,6 +40,7 @@ from ..fxrack import FX_UNITS, MAX_UNITS, clean_chain, rack_rows
 from ..gen import chordtrack
 from ..paramui import spec_of
 from ..state import ROOTS, SCALE_CHOICES, StudioState, held_rows
+from ..voice import read_lab
 
 # what an FX parameter's readout says after its number (the rack itself
 # shows bare numbers); a share (mix, feedback) reads as a percentage
@@ -910,6 +912,8 @@ class SongPage:
             # its takes in the song, and the one being edited
             "takes": rows,
             "take": take,
+            # what sings it again (POST /song/take/sing)
+            "ai": self._sing_context() if take else None,
             "color": track_colors(song)[track["id"]] if audio else None,
             "take_rack": rack_rows(take["fx"]) if take else [],
             "take_full": bool(take) and len(take["fx"]) >= MAX_UNITS,
@@ -984,6 +988,22 @@ class SongPage:
             "sound_track": self._sound_track(p, sec, track),
         }
 
+    def _sing_context(self) -> dict:
+        """The voices, styles and prompts of the Takes tab's "Sing it again"."""
+        ask = read_lab(self.state.data_dir)["ai"]
+        rows, _every = aivoice.voices(self.state.data_dir)
+        few = {n for n, _g, _l in aivoice.BUILT_IN} | {ask["voice"]}
+        return {
+            "ask": ask,
+            "voices": [v for v in rows if v["own"] or v["id"] in few],
+            "singers": tuple(aivoice.SINGERS),
+            "styles": aivoice.STYLES,
+            "tags": aivoice.TAGS,
+            "prompts": lyrics.PROMPTS,
+            "most": aivoice.MAX_TEXT,
+            "most_style": aivoice.MAX_STYLE,
+        }
+
     def _drawer_takes(self, sec, track) -> tuple[list[dict], dict | None]:
         """An audio track's takes in song order — each its section, how it
         is named (`at`: what every route takes to find it), what it is
@@ -1020,7 +1040,7 @@ class SongPage:
                     "clip": a["clip"],
                     "name": names.get(a["clip"], (a["clip"], ""))[0],
                     "bar": a["at_bar"] + 1,
-                    "beat": (a.get("beat") or 0) + 1,
+                    "beat": round((a.get("beat") or 0) + 1, 3),
                     "bars": s["bars"],
                     "beats": clock.bar_beats,
                     "gain": a["gain"],
@@ -1028,6 +1048,7 @@ class SongPage:
                     "turns": a.get("turns") or 1,
                     "piece": bool(skip or a.get("span")),
                     "fit": a.get("fit"),
+                    "span": a.get("span"),
                     "fx": clean_chain(a.get("fx")),
                     "wave": songshelf.wave_url(self.state.data_dir, a["clip"]),
                     "hear": f"/song/take/{quote(s['id'])}/{quote(track['id'])}.wav?"
@@ -1055,6 +1076,15 @@ class SongPage:
             secs = clips.seconds(self.state.data_dir, take["clip"])
             take["secs"] = round(secs * (take["fit"] or bpm) / bpm, 3)
             take["from"] = round(float(take["at"].get("skip") or 0) * 60 / bpm, 3)
+            # its ends, in beats of the clip (songtrim.js; /song/take/trim)
+            whole = secs * (take["fit"] or bpm) / 60
+            lo = float(take["at"].get("skip") or 0)
+            take |= {
+                "own": round(whole, 4),
+                "lo": lo,
+                "hi": round(min(whole, lo + (take["span"] or whole)), 4),
+                "bpm": bpm,
+            }
         return rows, take
 
     def _sound_track(self, p: dict | None, sec, track) -> dict | None:

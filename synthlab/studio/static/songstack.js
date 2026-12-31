@@ -8,6 +8,7 @@
 // - ☰ on the track's head hides the lines, per track, until the page goes.
 // - The words of a sung line light while it sounds (`.take-line`): looked at
 //   four times a second and only while the song plays.
+// - A take's menu is fetched when it opens.
 // Budget: <= 75 code lines.
 (() => {
   "use strict";
@@ -31,6 +32,18 @@
     if (!id) return;
     shut.delete(id) || shut.add(id);
     sync();
+  });
+
+  // a take's menu is fetched as it opens, and again after an edit while it
+  // is open: morphed, so the focus and what is typed stay. The playlist's own
+  // swaps leave what is in it alone (hx-morph-skip-children)
+  const MENU = "/fragment/song/take/menu", fill = (m) => htmx.ajax("GET", m.dataset.menu, { target: m, swap: "innerMorph" });
+  document.addEventListener("beforetoggle", (e) => {
+    if (e.newState === "open" && e.target.matches?.("[data-menu]")) fill(e.target);
+  }, true);
+  document.addEventListener("htmx:after:swap", (e) => {
+    const m = document.querySelector("[data-menu]:popover-open");
+    if (m && !String(e.detail?.ctx?.request?.action).startsWith(MENU)) fill(m);
   });
 
   function show(x, alt) {

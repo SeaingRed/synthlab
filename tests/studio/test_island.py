@@ -316,7 +316,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # — 124
     # voicelab.js (the Voice page's take, picked and edited; the AI voice's
     # box): voice.js, which records it, has no room — 125
-    assert len(islands) == 125, [p.name for p in islands]
+    # songtrim.js (a take's two ends, on its waveform and on its block; the
+    # Takes tab's words): songline.js and songedit.js are full — 126
+    assert len(islands) == 126, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -513,6 +515,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songside.js",
         "/static/songstack.js",
         "/static/songtake.js",
+        "/static/songtrim.js",
         "/static/sounddock.js",
         "/static/soundfind.js",
         "/static/soundkeys.js",

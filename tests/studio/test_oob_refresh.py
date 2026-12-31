@@ -2027,6 +2027,20 @@ CASES: list[Case] = [
         url="__words__",
     ),
     # (no key here: a toast, and the page as it is)
+    C(
+        "/song/take/trim",
+        "song",
+        {"section_id": "s1", "track_id": "ta", "clip": "loop", "at_bar": "0"}
+        | {"from": "0.25"},
+        _song,
+    ),
+    C("/song/take/sing", "song", {"text": ""}, _song),
+    C(
+        "/song/take/{clip}/rewrite",
+        "song",
+        setup=_song,
+        url="/song/take/loop/rewrite",
+    ),
     C("/song/take/{clip}/hear", "song", setup=_song, url="/song/take/loop/hear"),
     C("/song/track/{track_id}/hear", "song", setup=_song, url="/song/track/ta/hear"),
     C(

@@ -256,12 +256,15 @@ MAX_SECTIONS = 32
 # A trance arrangement wants a kick bus, a sub, a
 # mid bass, a pad, a pluck, a lead, a gated pad and an FX lane: 8 synths at
 # 420 s cost what 5 at 480 s do (measured: 7.3 s cold, 1.23 GB).
+# Twenty-four since 2026-12-31: layers of voices, choirs and drones run past
+# eight. 20 synths at 480 s (the pattern pool holds no more variety than
+# that) peak at 2.6 GB and export in 7 s (tools/song_measure.py).
 # Audio tracks are cheap (a take is a clip read, no render): twelve, so a
 # live looper set's twelve lanes (studio/looperset.py, A-L) fit beside the
 # song's own.
-MAX_TRACKS = 21  # = the three per-kind caps below
+MAX_TRACKS = 37  # = the three per-kind caps below
 MAX_DRUM_TRACKS = 1
-MAX_SYNTH_TRACKS = 8
+MAX_SYNTH_TRACKS = 24
 MAX_AUDIO_TRACKS = 12
 MAX_SECTION_BARS = 64
 MAX_TAKE_SPAN = MAX_SECTION_BARS * MAX_TAKE_BEAT  # a piece of a take, in beats
@@ -274,10 +277,10 @@ MAX_PATTERNS = 128  # the shared pattern pool
 PATTERN_BAR_CHOICES = LOOP_BAR_CHOICES
 # the Song page's playlist (fragments/song_arranger.html): pattern
 # thumbnails one arranger fragment draws (a legal song is at most 400 bars
-# — 480 s at 200 bpm — so 400 a lane and 4800 for twelve; an over-cap
+# — 480 s at 200 bpm — so 400 a lane and 10000 for the drums and 24 synths; an over-cap
 # import past this is drawn as plain colour), and the numbers on its bar
 # ruler (every 4th bar, the step doubled)
-MAX_PLAYLIST_TILES = 6000
+MAX_PLAYLIST_TILES = 10_000
 MAX_RULER_NUMBERS = 256
 # --- song creation (studio docs/songcraft.md) ----------------------------------
 # the chord track (studio/gen/chordtrack.py): slots in one progression

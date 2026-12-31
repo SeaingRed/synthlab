@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from synthlab.studio import schema, song_bridge
+from synthlab.studio import limits, schema, song_bridge
 from synthlab.studio import song_model as sm
 from synthlab.studio.render import RenderInputs
 from synthlab.studio.server import create_app
@@ -823,10 +823,14 @@ def test_add_loop_to_a_full_song_is_a_toast(tmp_path):
         assert s.song == before
 
 
-def test_scenes_past_the_synth_track_cap_are_named_in_the_note(tmp_path, caplog):
-    """Eight scenes, eight sounds, five synth tracks: the migration keeps
+def test_scenes_past_the_synth_track_cap_are_named_in_the_note(
+    tmp_path, caplog, monkeypatch
+):
+    """Eight scenes, eight sounds, fewer synth tracks: the migration keeps
     every scene, but the last ones play a track that exists. They are named
     in the one-time note (it used to be empty) and logged."""
+    monkeypatch.setattr(limits, "MAX_SYNTH_TRACKS", 5)
+    monkeypatch.setitem(sm.TRACK_KINDS, "synth", 5)
     legacy = _legacy("with_scenes")
     sc = legacy["scenes"][0]
     legacy["scenes"] = [

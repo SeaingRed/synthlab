@@ -253,7 +253,9 @@ def create_app(
     # ponytail: the editor page is ~266KB of HTML (509 chord pads, 456 SVG
     # rects) and compresses 11.7x. minimum_size skips the small fragment
     # responses, where the round-trip already dominates.
-    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    # The fastest level: at the default 9 the Song page's 2.5 MB held every
+    # visit up 130 ms to save 130 KB on a connection that never leaves the PC.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=1)
     app.state.data_dir = Path(data_dir) if data_dir else default_data_dir()
     svc = StudioService(app.state.data_dir, make_templates())
     app.state.svc = svc

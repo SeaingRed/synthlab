@@ -452,6 +452,8 @@ html[data-look="brushed-metal"], .look-sw[data-look="brushed-metal"] {
    the page (0.4 s with a song in it) */
 @property --drawer-h { syntax: "*"; inherits: false; }
 @property --drawer-w { syntax: "*"; inherits: false; }
+@property --bar-w { syntax: "*"; inherits: false; }
+@property --bar-w-base { syntax: "*"; inherits: false; }
 @property --pool-w { syntax: "*"; inherits: false; }
 @property --side-col { syntax: "*"; inherits: false; }
 @property --ignite { syntax: "<number>"; inherits: false; initial-value: 0; }
@@ -2988,7 +2990,14 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
    are `--bar-w-base` x that wide; the ruler draws each section's ticks
    on their own run (`.ruler-seg`) in place of one gradient */
 .song-view { --bar-w-base: var(--bar-w); --arr-add-w: 84px; }
-.song-view [style*="--bs:"] { --bar-w: calc(var(--bar-w-base) * var(--bs)); }
+/* --bar-w is NOT inherited: a zoom step restyled all ~3,200 elements of the
+   playlist. What stands on the whole song's axis asks for it down one chain
+   (the table's columns, the ruler); what is in a section's cell is a share
+   of the cell (--bw: one bar of it), so only the columns move */
+.song-view :is(.song-arranger, .arr-scroll, .arranger-grid, colgroup, thead, .arr-ruler, .ruler-cell, .song-ruler, .song-ruler > i, .song-ruler > span, .col-sec) { --bar-w: inherit; --bar-w-base: inherit; }
+.song-view :is(.col-sec, .ruler-seg)[style*="--bs:"] { --bar-w: calc(var(--bar-w-base) * var(--bs)); }
+.arranger-grid :is(td, th)[style*="--bars:"] { --bw: calc(100% / (var(--bars) * var(--reps, 1))); }
+.arranger-grid .sec-block { --bw: calc((100% + 1px) / (var(--bars) * var(--reps, 1))); } /* (its margin: a pixel short of its cell) */
 .song-ruler[data-timed], .song-view:is([data-bar-w="48"], [data-bar-w="64"], [data-bar-w="96"]) .song-ruler[data-timed] { background: none; }
 .ruler-seg { position: absolute; bottom: 0; height: 9px; pointer-events: none;
   left: calc(var(--x) * var(--bar-w-base)); width: calc(var(--n) * var(--bar-w-base));
@@ -3019,11 +3028,11 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
    later pass paler with its number; the grip on its right edge */
 .sec-block { position: relative; height: 40px; margin-right: 1px; border-radius: var(--r-s); overflow: clip;
   color: var(--sec-ink); box-shadow: inset 0 -2px 0 oklch(from var(--black) l c h / 0.18);
-  background: linear-gradient(90deg, var(--section-color) 0 calc(var(--bars) * var(--bar-w)),
+  background: linear-gradient(90deg, var(--section-color) 0 calc(var(--bars) * var(--bw)),
     color-mix(in oklab, var(--section-color) 58%, var(--bg-raised)) 0); }
 .arr-section:hover .sec-block { filter: brightness(1.06); }
 .sec-main { container: sec / inline-size; box-sizing: border-box; display: flex; align-items: center;
-  height: 100%; width: calc(var(--bars) * var(--bar-w) - 1px); max-width: 100%; }
+  height: 100%; width: calc(var(--bars) * var(--bw) - 1px); max-width: 100%; }
 .sec-text { flex: 1 1 0; min-width: 0; display: grid; padding-left: 7px; }
 .section-name { font-weight: 650; font-size: var(--fs-s); overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
@@ -3041,7 +3050,7 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
   .sec-menu-btn { position: absolute; right: 8px; opacity: 0; background: var(--bg-raised); }
   .sec-main:hover > .sec-menu-btn, .sec-menu-btn:is(:focus-visible, :has(+ :popover-open)) { opacity: 1; } }
 @container sec (max-width: 28px) { .sec-text { display: none; } .sec-menu-btn { position: static; margin-inline: auto; opacity: 1; } }
-.sec-pass { position: absolute; top: 0; bottom: 0; left: calc(var(--pass) * var(--bars) * var(--bar-w));
+.sec-pass { position: absolute; top: 0; bottom: 0; left: calc(var(--pass) * var(--bars) * var(--bw));
   padding: 2px 0 0 4px; border-left: 1px dashed oklch(from var(--black) l c h / 0.4); font-size: var(--fs-2xs); font-style: normal;
   font-weight: 700; opacity: 0.7; pointer-events: none; }
 .sec-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 8px; cursor: ew-resize; touch-action: none; }
@@ -3103,19 +3112,19 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
    one; an empty cell offers + across the first pass */
 .arr-cell { position: relative; height: 64px;
   /* a block's side padding gives way before a short block's width does */
-  --blk-pad: min(5px, calc(var(--len, var(--bars)) * var(--bar-w) / 8));
-  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--bars) * var(--bar-w) - 1px),
-    var(--line) 0 calc(var(--bars) * var(--bar-w))); }
+  --blk-pad: min(5px, calc(var(--len, var(--bars)) * var(--bw) / 8));
+  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--bars) * var(--bw) - 1px),
+    var(--line) 0 calc(var(--bars) * var(--bw))); }
 .cell-btn { all: unset; box-sizing: border-box; position: absolute; top: 0; bottom: 0; left: 0;
-  width: calc(var(--bars) * var(--bar-w) - 1px); display: flex; align-items: center; justify-content: center;
+  width: calc(var(--bars) * var(--bw) - 1px); display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-m); cursor: pointer;
   font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--text-dim); border: 1px solid transparent;
   transition: border-color var(--t-med), background-color var(--t-med); }
 .cell-btn:hover { border-color: var(--text-dim); }
 .cell-btn:active { background: color-mix(in oklab, var(--text), transparent 94%); }
-.cell-btn.blk { container: blk / inline-size; left: calc(var(--at, 0) * var(--bar-w));
-  width: calc(var(--len, var(--bars)) * var(--bar-w) - 1px); }
+.cell-btn.blk { container: blk / inline-size; left: calc(var(--at, 0) * var(--bw));
+  width: calc(var(--len, var(--bars)) * var(--bw) - 1px); }
 /* a clip is a solid block of its lane's colour, the same in both themes: its
    name in white across the top, what it plays drawn light under it */
 :is(.arr-cell.filled, .take-chip, .take-echo) { --clip: oklch(from var(--pattern-color) 0.5 calc(c * 1.15) h);
@@ -3126,8 +3135,8 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .cell-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .arr-cell.open .cell-btn { box-shadow: 0 0 0 2px var(--accent), 0 0 14px -4px var(--accent); z-index: 1; }
 .echo { position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; padding: 3px var(--blk-pad) 4px;
-  left: calc((var(--pass) * var(--bars) + var(--at, 0)) * var(--bar-w));
-  width: calc(var(--len, var(--bars)) * var(--bar-w) - 1px);
+  left: calc((var(--pass) * var(--bars) + var(--at, 0)) * var(--bw));
+  width: calc(var(--len, var(--bars)) * var(--bw) - 1px);
   border-radius: var(--r-m); opacity: 0.5; pointer-events: none; border: 1px solid var(--clip-edge); background: var(--clip); }
 @container blk (max-width: 72px) { .cell-shared { display: none; } }
 @container blk (max-width: 40px) { .cell-top { display: none; } }
@@ -3137,10 +3146,10 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 /* a block's two edges (songline.js): thin handles over its ends, never more
    than a quarter of a short block each, so its middle still opens it */
 .blk-edge { position: absolute; top: 0; bottom: 0; z-index: 2; cursor: ew-resize; touch-action: none;
-  width: min(7px, calc(var(--len, var(--bars)) * var(--bar-w) / 4)); }
-.blk-edge-l { left: calc(var(--at, 0) * var(--bar-w)); }
-.blk-edge-r { left: calc((var(--at, 0) + var(--len, var(--bars))) * var(--bar-w) - 1px
-  - min(7px, calc(var(--len, var(--bars)) * var(--bar-w) / 4))); }
+  width: min(7px, calc(var(--len, var(--bars)) * var(--bw) / 4)); }
+.blk-edge-l { left: calc(var(--at, 0) * var(--bw)); }
+.blk-edge-r { left: calc((var(--at, 0) + var(--len, var(--bars))) * var(--bw) - 1px
+  - min(7px, calc(var(--len, var(--bars)) * var(--bw) / 4))); }
 .arr-cell.filled:hover .blk-edge { background: color-mix(in oklch, var(--pattern-color) 60%, transparent); }
 .blk-edge[data-tag]::before { top: auto; bottom: 100%; right: auto; left: 0; }
 /* a trimmed block: both ends are its own (a full one runs edge to edge) */
@@ -3149,20 +3158,22 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .arr-takes { overflow: hidden; }
 .cell-empty { opacity: 0; display: flex; align-items: center; height: 100%; padding: 0 9px;
   font-size: var(--fs-xs); color: var(--text-dim); }
-.take-chip { position: absolute; top: 6px; bottom: 6px; left: calc(var(--at, 0) * var(--bar-w));
-  width: calc(var(--len, 1) * var(--bar-w) - 1px); box-sizing: border-box; z-index: 1;
+.take-chip { position: absolute; top: 6px; bottom: 6px; left: calc(var(--at, 0) * var(--bw));
+  width: calc(var(--len, 1) * var(--bw) - 1px); box-sizing: border-box; z-index: 1;
   display: flex; align-items: flex-start; border-radius: var(--r-m); font-size: var(--fs-xs); overflow: clip;
   background: var(--clip); border: 1px solid var(--clip-edge); color: var(--white); }
 .take-chip:hover { border-color: var(--white); }
 /* its waveform, drawn once every `--turn` bars: a loop pulled longer shows
    each time round; a line where one starts */
-:is(.take-chip, .take-echo) .wave { inset: 15px 0 2px; background: var(--clip-ink); mask-size: calc(var(--turn) * var(--bar-w)) 100%; opacity: 0.85; }
+:is(.take-chip, .take-echo) .wave { inset: 15px 0 2px; background: var(--clip-ink); opacity: 0.85; }
 .take-chip.is-loop .wave { mask-repeat: repeat-x; }
 .take-chip.is-loop::after { content: ""; position: absolute; inset: 0 0 0 -3px; pointer-events: none;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--turn) * var(--bar-w) - 1px),
-    color-mix(in oklab, var(--pattern-color) 70%, var(--text)) 0 calc(var(--turn) * var(--bar-w))); opacity: 0.5; }
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% * var(--turn) / var(--len) - 1px),
+    color-mix(in oklab, var(--pattern-color) 70%, var(--text)) 0 calc(100% * var(--turn) / var(--len))); opacity: 0.5; }
 .take-edge { position: absolute; top: 0; bottom: 0; right: 0; width: min(8px, 25%); z-index: 2; cursor: ew-resize; touch-action: none; }
-.take-chip:hover .take-edge { background: color-mix(in oklch, var(--pattern-color) 60%, transparent); }
+.take-trim { position: absolute; top: 0; bottom: 0; right: 0; width: min(7px, 25%); z-index: 2; cursor: ew-resize; touch-action: none; outline: none; }
+.take-trim-l { right: auto; left: 0; }
+.take-chip:hover :is(.take-edge, .take-trim) { background: color-mix(in oklch, var(--pattern-color) 60%, transparent); }
 /* longer than the room its section leaves: the render cuts it there */
 .take-chip.take-cut { border-right: 2px dashed var(--danger); border-radius: var(--r-s) 0 0 var(--r-s); }
 .take-name { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-start; gap: var(--s1); padding: 0 6px; position: relative; cursor: pointer;
@@ -3227,7 +3238,7 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .arr-cell.drop-copy .cell-btn { border-style: dashed; }
 .arr-cell.drop-no { cursor: no-drop; outline: 1px solid var(--danger); outline-offset: -1px; }
 .drop-at { position: absolute; top: 1px; bottom: 1px; z-index: 4; box-sizing: border-box; pointer-events: none;
-  left: calc(var(--at, 0) * var(--bar-w)); width: calc(var(--len, 1) * var(--bar-w) - 1px);
+  left: calc(var(--at, 0) * var(--bw)); width: calc(var(--len, 1) * var(--bw) - 1px);
   border: 2px solid var(--accent); border-radius: var(--r-s);
   background: color-mix(in oklch, var(--accent) 16%, transparent); }
 .drop-copy > .drop-at { border-style: dashed; }
@@ -3289,7 +3300,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
 .lane-missing .lane-name { color: var(--text-dim); text-decoration: line-through; }
 .lane-gone { flex: 1; font-size: var(--fs-xs); color: var(--warn, var(--text-dim)); }
 /* ... and the mark on an arranger cell that carries any */
-.cell-auto { position: absolute; top: 2px; left: calc((var(--at, 0) + var(--len, var(--bars))) * var(--bar-w) - 16px);
+.cell-auto { position: absolute; top: 2px; left: calc((var(--at, 0) + var(--len, var(--bars))) * var(--bw) - 16px);
   font-size: var(--fs-xs); line-height: 1; color: var(--accent-text); pointer-events: none; }
 .drawer-notes { display: grid; gap: var(--s2); min-width: 0; }
 .drawer-grid-wrap { min-width: 0; }
@@ -3432,9 +3443,9 @@ html[data-motion="calm"] .song-playhead { display: none; }
   .sec-block { height: 48px; }
   /* an edge is a 28px target under a finger */
   .sec-resize, .long-edge { width: 28px; }
-  .blk-edge { width: min(22px, calc(var(--len, var(--bars)) * var(--bar-w) / 3)); }
-  .blk-edge-r { left: calc((var(--at, 0) + var(--len, var(--bars))) * var(--bar-w) - 1px
-    - min(22px, calc(var(--len, var(--bars)) * var(--bar-w) / 3))); }
+  .blk-edge { width: min(22px, calc(var(--len, var(--bars)) * var(--bw) / 3)); }
+  .blk-edge-r { left: calc((var(--at, 0) + var(--len, var(--bars))) * var(--bw) - 1px
+    - min(22px, calc(var(--len, var(--bars)) * var(--bw) / 3))); }
   .sec-resize::after { inset: 10px 4px 10px 20px; opacity: 1; }
   .song-ruler { height: 30px; }
 } }
@@ -6701,8 +6712,8 @@ input[type="range"].energy:focus-visible { outline: 2px solid var(--focus); outl
   font-variant-numeric: tabular-nums; cursor: text; }
 .energy-cell.unset .energy-val { color: var(--text-faint); }
 /* the chord track on the time axis: a tile a chord, at its bars */
-.ctile { position: absolute; top: 1px; bottom: 1px; left: calc(var(--at) * var(--bar-w)); box-sizing: border-box;
-  width: calc(var(--len) * var(--bar-w) - 1px); display: flex; align-items: baseline; gap: var(--s1); padding: 0 var(--s1);
+.ctile { position: absolute; top: 1px; bottom: 1px; left: calc(var(--at) * var(--bw)); box-sizing: border-box;
+  width: calc(var(--len) * var(--bw) - 1px); display: flex; align-items: baseline; gap: var(--s1); padding: 0 var(--s1);
   overflow: hidden; white-space: nowrap; font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-b); line-height: 18px;
   color: var(--text); text-align: left; cursor: pointer; border: 0;
   border-radius: var(--r-xs); background: color-mix(in oklab, var(--accent), var(--bg-raised) 80%); }
@@ -6718,14 +6729,14 @@ input[type="range"].energy:focus-visible { outline: 2px solid var(--focus); outl
 .chord-cell.own .ctile { border-left-color: var(--signal); background: color-mix(in oklab, var(--signal), var(--bg-raised) 82%); }
 .ctile:hover { filter: brightness(1.14); }
 .ctile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ctile-edge { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * var(--bar-w) - 3px); width: 7px; z-index: 1;
+.ctile-edge { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * var(--bw) - 3px); width: 7px; z-index: 1;
   cursor: ew-resize; touch-action: none; }
 .ctile-edge[data-tag]::after { content: attr(data-tag); position: absolute; top: 100%; left: 0; z-index: 5; padding: 0 var(--s1);
   font-size: var(--fs-2xs); white-space: nowrap; color: var(--text); background: var(--bg-over); border-radius: var(--r-xs); }
 .ctile-echo, .ctile-line { display: block; overflow: hidden; padding: 0 var(--s1); font-style: normal; font-size: var(--fs-2xs);
   line-height: 22px; white-space: nowrap; color: var(--text-dim); }
-.ctile-echo { position: absolute; top: 0; bottom: 0; left: calc(var(--pass) * var(--bars) * var(--bar-w));
-  width: calc(var(--bars) * var(--bar-w)); border: 0; opacity: 1; color: var(--text-faint); }
+.ctile-echo { position: absolute; top: 0; bottom: 0; left: calc(var(--pass) * var(--bars) * var(--bw));
+  width: calc(var(--bars) * var(--bw)); border: 0; opacity: 1; color: var(--text-faint); }
 .chord-degs .btn { min-width: 28px; padding-inline: var(--s1); }
 /* the + on a section's boundary (its head's left end), and a section that shares every block */
 .sec-plus { flex: none; align-self: stretch; width: 16px; padding: 0; border: 0; font: inherit; font-weight: var(--fw-b);
@@ -6751,7 +6762,7 @@ input[type="range"].energy:focus-visible { outline: 2px solid var(--focus); outl
   /* under a finger: a 40 px lane row, tile and +, and tools at the tier's own height */
   .energy-cell, .chord-cell { height: 40px; }
   .ctile { top: 0; bottom: 0; line-height: 38px; }
-  .ctile-edge { left: calc(var(--at) * var(--bar-w) - 14px); width: 28px; }
+  .ctile-edge { left: calc(var(--at) * var(--bw) - 14px); width: 28px; }
   .sec-plus { width: 40px; }
   .ctile-echo, .ctile-line { line-height: 40px; }
   .arr-tools :is(.btn, .field) { min-width: 44px; min-height: 44px; }
@@ -7335,7 +7346,7 @@ input[type="range"].knob.fader {
 .song-export-acts { display: flex; flex-wrap: wrap; gap: var(--s15); }
 /* the section heads are the page's own surface under a line of their colour: the lanes carry the colour */
 .sec-block { color: var(--text); box-shadow: none; border-top: 2px solid oklch(from var(--section-color) l calc(c * 0.8) h);
-  background: linear-gradient(90deg, var(--bg-over) 0 calc(var(--bars) * var(--bar-w)), color-mix(in oklab, var(--bg-over) 45%, var(--bg-raised)) 0); }
+  background: linear-gradient(90deg, var(--bg-over) 0 calc(var(--bars) * var(--bw)), color-mix(in oklab, var(--bg-over) 45%, var(--bg-raised)) 0); }
 .arr-section.selected .sec-block { outline: none; background: color-mix(in oklab, var(--accent) 22%, var(--bg-over)); }
 .drawer-tools { column-gap: var(--s3); }
 
@@ -9211,6 +9222,8 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .take-row > b { font-size: var(--fs-s); }
 .take-row > small { font-size: var(--fs-xs); color: var(--text-dim); }
 .take-row > .wave { position: static; grid-area: 1 / 2 / span 2; opacity: .75; }
+.take-row > .take-said { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--signal-text); }
+.take-hear-all { justify-self: start; margin: var(--s1) var(--s2); }
 .take-row:hover { background: color-mix(in oklch, var(--text), transparent 92%); }
 .take-row[aria-pressed="true"] { background: color-mix(in oklch, var(--accent), transparent 80%); }
 .take-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -9219,6 +9232,17 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .take-play { align-self: center; min-width: 7.5em; }
 [data-cell-solo][data-busy] { animation: vai-wait .9s ease-in-out infinite alternate; }
 .take-wave { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-s); background: var(--bg-inset); border: 1px solid var(--line); }
+/* what is off either end of it, and the two handles */
+.take-off { position: absolute; inset: 0; background: color-mix(in oklch, var(--bg-inset), transparent 22%); pointer-events: none; }
+.take-off-l { right: auto; width: var(--lo, 0%); }
+.take-off-r { left: var(--hi, 100%); }
+.take-wave > .take-trim { width: 14px; margin-left: -7px; }
+.take-wave > .take-trim::after { content: ""; position: absolute; inset: 0 6px; background: var(--signal); }
+.take-wave > .take-trim-l { left: clamp(7px, var(--lo, 0%), 100% - 7px); right: auto; }
+.take-wave > .take-trim-r { left: clamp(7px, var(--hi, 100%), 100% - 7px); right: auto; }
+.take-wave > .take-trim:is(:hover, :focus-visible)::after { inset: 0 5px; }
+.take-wave > .take-trim:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.take-wave > .take-trim-l[data-tag]::before { right: auto; left: 100%; }
 .take-wave > .take-at { position: absolute; inset: 0 auto; width: 2px; margin-left: -1px; background: var(--accent); }
 .take-edit > .fx-scope { grid-area: rack; min-width: 0; }
 .take-edit-forms { grid-area: forms; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-content: start; align-items: center; }
@@ -9226,12 +9250,21 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .take-edit-forms > .take-level { flex: 1 1 200px; }
 .take-edit-forms > .take-level > label { flex: 1; }
 .take-edit-forms > .take-level input[type="range"] { flex: 1; width: auto; min-width: 60px; }
-.take-edit-words { grid-area: words; display: grid; min-width: 0; }
+.take-edit-words { grid-area: words; display: grid; grid-template-rows: minmax(110px, 1fr) auto; gap: var(--s2); min-width: 0; }
+.take-sing { display: grid; gap: var(--s15); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.take-voice { display: grid; gap: var(--s15); padding-top: var(--s15); }
+.take-ask, .take-voice-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.take-edit-words .take-sing label { display: flex; align-items: center; gap: var(--s15); font-size: var(--fs-xs); color: var(--text-dim); }
+.take-edit-words :is(.take-ask > label, .take-how) { flex: 1 1 22ch; white-space: nowrap; }
+.take-edit-words :is(.take-ask > label, .take-how) > input { flex: 1; min-width: 0; width: auto; }
+.take-voice select { max-width: 24ch; }
+.take-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin: 0; }
+.take-voice:has([value="sing"]:checked) .on-say, .take-voice:has([value="say"]:checked) .on-sing { display: none !important; }
 .take-edit-words .take-lyrics { display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; gap: var(--s15); }
 .take-edit-words label { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s05, 2px); }
 .take-edit .take-edit-words textarea { box-sizing: border-box; width: 100%; height: 100%; min-height: 72px; resize: none; }
 @container takes (max-width: 900px) {
-  .take-edit { grid-template: "stage" minmax(64px, 1fr) "forms" auto "words" minmax(120px, 1.4fr) "rack" auto / minmax(0, 1fr); }
+  .take-edit { grid-template: "stage" minmax(64px, 280px) "forms" auto "words" minmax(min-content, 1fr) "rack" auto / minmax(0, 1fr); }
 }
 /* (an empty rack's line wraps inside it) */
 .song-drawer[data-kind="audio"] .fx-units > .fx-none { flex: 1 1 0; min-width: 0; flex-wrap: wrap; white-space: normal; }
@@ -9287,10 +9320,10 @@ input[type="range"].track-pan.knob { --knob: 16px; flex: none; }
 .auto-head { height: 52px; font-size: var(--fs-xs); color: var(--text-dim); }
 .auto-head > span { display: block; padding-left: var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auto-cell { position: relative; height: 52px; background: color-mix(in oklab, var(--bg-inset) 70%, transparent); box-shadow: inset -1px 0 0 var(--line); }
-.auto-cell > .lane-edit { position: absolute; inset: 0 auto 0 0; display: block; width: calc(var(--bars) * var(--bar-w) - 1px); }
+.auto-cell > .lane-edit { position: absolute; inset: 0 auto 0 0; display: block; width: calc(var(--bars) * var(--bw) - 1px); }
 .auto-cell .lane-graph { height: 100%; margin: 0; border-radius: 0; }
 .auto-cell .lane-pt { width: 11px; height: 11px; margin: -6px 0 0 -6px; z-index: 1; }
-.auto-echo { position: absolute; top: 0; height: 100%; left: calc(var(--pass) * var(--bars) * var(--bar-w)); width: calc(var(--bars) * var(--bar-w));
+.auto-echo { position: absolute; top: 0; height: 100%; left: calc(var(--pass) * var(--bars) * var(--bw)); width: calc(var(--bars) * var(--bw));
   opacity: 0.35; pointer-events: none; }
 .auto-echo polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .auto-plus { all: unset; position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; color: var(--text-faint); }
@@ -9426,7 +9459,8 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
 }
 
 /* a piece of a take: the part of its recording it plays */
-:is(.take-chip, .take-echo, .comp-take) .wave { mask-position: calc(var(--into, 0) * var(--bar-w) * -1) 0; }
+:is(.take-chip, .take-echo, .comp-take) .wave { --run: calc(var(--into, 0) + var(--len)); /* (its box runs from the clip's start, cut to the chip) */
+  left: calc(-100% * var(--into, 0) / var(--len)); width: calc(100% * var(--run) / var(--len)); mask-size: calc(100% * var(--turn) / var(--run)) 100%; }
 .take-piece { border-radius: var(--r-s); }
 /* the words, each line where it is sung */
 .take-words { position: absolute; inset: auto 0 1px; height: 14px; pointer-events: none; }
@@ -9447,13 +9481,12 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
 .stack-cell { position: relative; padding: 2px 0; vertical-align: top; background: color-mix(in oklab, var(--bg-inset) 70%, transparent); box-shadow: inset -1px 0 0 var(--line);
   --clip: oklch(from var(--pattern-color) 0.5 calc(c * 1.15) h); }
 .comp-lines { position: relative; height: calc(var(--rows) * 26px); }
-.comp-take { container: comp / inline-size; position: absolute; top: calc(var(--row) * 26px); height: 24px; left: calc(var(--at) * var(--bar-w)); width: calc(var(--len) * var(--bar-w) - 1px); box-sizing: border-box;
+.comp-take { container: comp / inline-size; position: absolute; top: calc(var(--row) * 26px); height: 24px; left: calc(var(--at) * var(--bw)); width: calc(var(--len) * var(--bw) - 1px); box-sizing: border-box;
   border: 1px solid color-mix(in oklab, var(--clip) 45%, var(--line)); border-radius: var(--r-s); overflow: clip; cursor: text; touch-action: none; user-select: none; -webkit-user-select: none; }
 .comp-take:hover { border-color: var(--text-dim); }
-.comp-take > .wave { inset: 2px 0; mask-size: calc(var(--turn) * var(--bar-w)) 100%; background: var(--text-dim); opacity: 0.6; }
-.comp-on { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * var(--bar-w)); width: calc(var(--w) * var(--bar-w)); overflow: clip; background: var(--clip); }
-.comp-on > .wave { inset: 2px 0; mask-size: calc(var(--turn) * var(--bar-w)) 100%; opacity: 0.9; background: oklch(from var(--pattern-color) 0.9 calc(c * 0.55) h);
-  mask-position: calc(var(--into, 0) * var(--bar-w) * -1) 0; }
+.comp-take > .wave { inset-block: 2px; background: var(--text-dim); opacity: 0.6; }
+.comp-on { position: absolute; top: 0; bottom: 0; left: calc(100% * var(--x) / var(--len)); width: calc(100% * var(--w) / var(--len)); overflow: clip; background: var(--clip); }
+.comp-on > .wave { --len: var(--w); inset-block: 2px; opacity: 0.9; background: oklch(from var(--pattern-color) 0.9 calc(c * 0.55) h); }
 .comp-take > button { all: unset; position: absolute; top: 2px; box-sizing: border-box; min-width: 17px; height: 18px; padding: 0 var(--s1); text-align: center; cursor: pointer;
   font-size: var(--fs-xs); line-height: 18px; border-radius: var(--r-s); background: var(--bg-raised); color: var(--text); }
 .comp-take > .comp-name { left: 2px; font-variant-numeric: tabular-nums; font-weight: var(--fw-b); }
@@ -9463,7 +9496,7 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
 .comp-take > button:focus-visible { outline: 2px solid var(--focus); }
 .comp-sel { position: absolute; z-index: 2; box-sizing: border-box; pointer-events: none; border: 2px solid var(--white); border-radius: var(--r-s);
   background: color-mix(in oklab, var(--clip) 55%, transparent); }
-.comp-keep { all: unset; display: block; max-width: calc(var(--bars) * var(--bar-w)); box-sizing: border-box; padding: 0 var(--s1); height: 16px; line-height: 16px; cursor: pointer;
+.comp-keep { all: unset; display: block; max-width: calc(var(--bars) * var(--bw)); box-sizing: border-box; padding: 0 var(--s1); height: 16px; line-height: 16px; cursor: pointer;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
 .comp-keep:is(:hover, :focus-visible) { color: var(--text); text-decoration: underline; }
 .takes-pill[aria-pressed="false"] { opacity: 0.65; }

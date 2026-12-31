@@ -92,7 +92,7 @@ def test_typing_rows_read_on_the_dock_and_their_panel_opens_beside_them(studio):
     assert _near(page, ".kbd-rows-btn", "#kbd-rows") < 40
     # "Row by row" unfolds the rows; typing is the toolbar's own, one click
     page.click("#ks-more > summary")
-    assert page.locator("#kbd-rows #rows-toggle").is_visible()
+    page.wait_for_selector("#kbd-rows #rows-toggle")  # (it opens over a moment)
     assert page.locator("#kbd-rows #keys-toggle").count() == 0
     names = page.locator("#kbd-rows .kr-name").all_inner_texts()
     assert names == ["Keys & MIDI", "1 – =", "Q – ]", "A – '", "Z – /"]

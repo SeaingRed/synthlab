@@ -28,7 +28,8 @@ from .lru import LRU
 
 def clip_dir(data_dir: Path) -> Path:
     d = Path(data_dir) / "clips"
-    d.mkdir(parents=True, exist_ok=True)
+    if not d.is_dir():  # (asked hundreds of times a page)
+        d.mkdir(parents=True, exist_ok=True)
     return d
 
 
@@ -295,7 +296,21 @@ def seconds(data_dir: Path, name: str) -> float:
     return _seconds(clip_dir(data_dir) / f"{clip_safe(name)}.wav")
 
 
+# (path) -> its length, by (mtime_ns, size): the Song page asks for each
+# take's on every visit, and opened 116 WAVs for it
+_LENGTHS: LRU[float] = LRU(1024)
+
+
 def _seconds(path: Path) -> float:
+    try:
+        st = path.stat()
+    except OSError:
+        return 0.0
+    sig = (st.st_mtime_ns, st.st_size)
+    return _LENGTHS.by_sig(str(path), sig, lambda: _read_seconds(path))
+
+
+def _read_seconds(path: Path) -> float:
     import wave
 
     try:

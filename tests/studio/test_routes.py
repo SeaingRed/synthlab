@@ -369,6 +369,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/projects"),  # the projects menu
     # song creation: the checklist, and the chord strip for one scope
     (["GET"], "/fragment/song/check"),
+    (["GET"], "/fragment/song/take/menu"),  # a placed take's menu, as it opens
     (["GET"], "/fragment/sound-menu"),  # the one sound menu, again (soundmenu.js)
     (["GET"], "/fragment/vocal"),  # the live vocal chain's panel, when it opens
     (["GET"], "/fragment/voice/voices"),  # the AI voices a search finds
@@ -723,9 +724,12 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/take/clean"),  # ✦ Clean up: the last take, + Gemini
     (["POST"], "/song/take/edit"),  # a placed take: op move | remove
     (["POST"], "/song/take/fx"),  # one placed take's own rack
+    (["POST"], "/song/take/sing"),  # its words sung again, in its place
     (["POST"], "/song/take/stack"),  # which of the stacked takes is heard
+    (["POST"], "/song/take/trim"),  # where it starts and stops in its clip
     (["POST"], "/song/take/{clip}/hear"),  # Gemini writes its words down
     (["POST"], "/song/take/{clip}/rename"),
+    (["POST"], "/song/take/{clip}/rewrite"),  # other words, by Gemini
     (["POST"], "/song/take/{clip}/words"),  # its words, typed
     (["POST"], "/song/track/add"),
     (["POST"], "/song/track/{track_id}/delete"),
@@ -869,6 +873,8 @@ RENDER_OUTSIDE_LOCK = {
     # the chat bar, and the words of a vocal: Gemini, then the edit under it
     "/song/ask",
     "/song/take/{clip}/hear",
+    "/song/take/{clip}/rewrite",
+    "/song/take/sing",
     "/song/track/{track_id}/hear",
     # ... and a keys take's notes (routes/takes.py), the same way
     "/take/keys/clean",

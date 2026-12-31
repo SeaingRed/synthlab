@@ -204,7 +204,9 @@ schema, text only — the song's tempo, key and chords, its sections and
 tracks by name, the notes of what plays in the section, and the request.
 **`/song/take/{clip}/hear`** and **`/song/track/{id}/hear`** (`lyrics.py`)
 send **the clip's audio** (16 kHz mono) and get lines with rough times; a
-track's go four at a time, 96 a press. All three use `takecoach`'s
+track's go four at a time, 96 a press. **`/song/take/{clip}/rewrite`**
+sends words only: the take's, the track's other lines, its length and what
+was asked. All four use `takecoach`'s
 `load_config` / `client_for` and scrub, and none is logged or counted
 against the agent's budget.
 
@@ -220,7 +222,9 @@ its last — it likes to count itself in. **`/voice/hear`** ("From my
 take") does send the take's audio, and its title says so.
 `/voice/ai/voices` lists Google's voices (two pages, over 2,000),
 `/voice/ai/design` makes one from a description, which Google keeps under
-the key's project until `/voice/ai/forget` deletes it. All run outside the
+the key's project until `/voice/ai/forget` deletes it. **`/song/take/sing`**
+(`song.md`, "Trimming a take, and singing it again") is the same `say` and
+`sing` from a take on the Song page: words and style, no audio. All run outside the
 lock and use `takecoach.load_config` and its scrub; none is logged or
 counted against the agent's budget.
 

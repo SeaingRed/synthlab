@@ -1554,7 +1554,7 @@ edits it.
   its first bar on an audio track (`add_audio_section`); a loop with no
   audio is rendered first (the bounce below) and that clip is its audio
   from then on. A beat → Song is a section holding it on the drums track. Asked, not refused (`tosong.py`, a
-  `song-ask` popover): past the song's 8 synth tracks, which track takes
+  `song-ask` popover): past the song's 24 synth tracks, which track takes
   a lane — its sound replaced, or kept — and a plain → Song the song
   already holds (`tosong.already`: another section holds all it would),
   "Place it again?". On the Song page a row drags out of the drawer
@@ -2072,7 +2072,7 @@ one working loop.
   an empty song gives the song its tempo and key, and a later one at
   another tempo keeps it as the section's own (the toast says so). A
   slot's loop in another meter is left out (the toast names it). One
-  song undo step (Ctrl+Z on Song). Past 8 synth tracks it asks which
+  song undo step (Ctrl+Z on Song). Past 24 synth tracks it asks which
   track takes each lane that needs one; a scene the song holds already
   asks whether to place it again.
 - **Scene → Song** (the launcher's head — not "⟲ Capture", which is the
@@ -2091,7 +2091,7 @@ one working loop.
   drops the log (a refusal keeps it). **Only scene launches**: a slot
   launched alone or a lane stopped in between is not captured. No server
   state: the log ends with the page.
-  Past 8 synth tracks Capture refuses — → Song a scene first to choose.
+  Past 24 synth tracks Capture refuses — → Song a scene first to choose.
 
 Routes (`routes/slots.py`): `/fragment/perform/slot/place | keep | clear
 | move | launch | stop | select | hear`, `/fragment/perform/scene/launch | keep | idea |

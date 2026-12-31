@@ -90,7 +90,9 @@ def test_the_take_menu_sets_its_level_and_its_beat(studio):  # noqa: F811
     assert _take(studio)["beat"] == 1.5
     _edit(studio, op="move", to_bar="0", beat="1")
     assert "beat" not in _take(studio)
-    html = studio.get("/view/song").text
+    a = _take(studio)
+    at = {"section_id": "s1", "track_id": "ta"} | {k: a[k] for k in ("clip", "at_bar")}
+    html = studio.get("/fragment/song/take/menu", params=at).text
     assert 'class="menu-row take-level"' in html and 'name="beat"' in html
 
 

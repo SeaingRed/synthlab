@@ -186,7 +186,8 @@
     if (e.shiftKey || document.querySelector(".song-view.selecting")) return void e.preventDefault(); // a range is being made: songsel.js's
     from = hit[1](el);
     // a take or a strip keeps the bar it was grabbed by
-    const barW = parseFloat(getComputedStyle(el).getPropertyValue("--bar-w")) || 24;
+    const td = el.closest("td"), css = td && getComputedStyle(td), of = (k) => Number(css.getPropertyValue(k)) || 1;
+    const barW = td ? td.clientWidth / of("--bars") / of("--reps") : 24;
     from.grab = Math.max(0, Math.floor((e.clientX - el.getBoundingClientRect().left) / barW)) + (from.skip || 0);
     e.dataTransfer.setData("text/plain", from.pid || from.clip || from.id || from.stem || "");
     e.dataTransfer.effectAllowed = "all"; // Alt asks the OS for a link: allow it, the drop decides

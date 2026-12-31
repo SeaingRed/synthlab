@@ -111,5 +111,6 @@
   // scale moves the plugs and no box resizes) is drawn again when it ends
   for (const t of ["animationend", "transitionend"]) document.addEventListener(t, (e) => e.target.querySelectorAll?.(".fx-units").forEach(soon));
   document.addEventListener("DOMContentLoaded", () => scan());
-  document.fonts?.ready.then(() => scan());
+  // (asked once the page has loaded: reading `fonts.ready` lays the page out, 90 ms of the Song page's arrival)
+  addEventListener("load", () => document.fonts?.ready.then(() => scan()));
 })();

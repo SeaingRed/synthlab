@@ -35,7 +35,6 @@
     "Page weight") -#}
 {% set pads = namespace(n=0) %}
 {% for sec in song.sections %}{% for pid in sec.cells.values() if pid and pid in song.patterns %}{% set pads.n = pads.n + 1 %}{% endfor %}{% set pads.n = pads.n + sec.audio | length %}{% endfor %}
-{% import "fragments/take_forms.html" as take_forms %}
 <section id="song-arranger" class="song-arranger module{% if pads.n %} has-jam{% endif %}" data-module="song.playlist" aria-label="Arranger"
          data-sections="{{ nsec }}" data-song-bars="{{ song_ruler.width if song_time else song_bars }}" data-max-range="{{ limits.MAX_RANGE_CELLS }}"
          style="--tracks: {{ [song.tracks | length, 1] | max }}"
@@ -506,7 +505,7 @@
                   it goes; the FX count is in its corner -#}
               <button type="button" class="sound-pill" aria-haspopup="dialog" data-track-sound="{{ t.id }}" data-track-name="{{ t.name }}" data-sound-name="{{ t.patch.name }}"
                       aria-label="sound of {{ t.name }}: {{ t.patch.name or 'unnamed' }} — pick another"
-                      title="{{ t.name }} plays {{ t.patch.name or 'an unnamed sound' }} · click to search every sound · ↑ ↓ or the wheel steps through them, heard as you go"><span class="ds-name">{{ t.patch.name or "unnamed" }}</span></button>
+                      title="{{ t.name }} plays {{ t.patch.name or 'an unnamed sound' }} · click to search every sound · ↑ ↓ steps through them, heard as you go"><span class="ds-name">{{ t.patch.name or "unnamed" }}</span></button>
               {% elif t.kind == "drums" %}
               <button type="button" class="sound-pill" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
                       data-cmd="Edit {{ t.name }}'s kit" data-cmd-group="Song"
@@ -580,29 +579,20 @@
             {% set take = {"section_id": sec.id, "track_id": t.id, "clip": a.clip, "at_bar": a.at_bar | string} %}
             {% if a.span or a.skip %}{% set take = dict(take, skip=(a.skip or 0) | string) %}{% endif %}
             <div class="take-chip{% if a.fx %} has-fx{% endif %}{% if a.span or a.skip %} take-piece{% endif %}{% if sung %} has-words{% endif %}{% if own > room %} take-cut{% endif %}{% if a.turn %} is-loop{% endif %}" draggable="true" data-turn="{{ turn }}" data-turns="{{ a.turns or 1 }}" data-at-bar="{{ a.at_bar }}" data-clip="{{ a.clip }}"{% if a.span or a.skip %} data-skip="{{ a.skip or 0 }}"{% endif %}
-                 data-bars="{{ own }}" style="--at: {{ a.at_bar + off }}; --len: {{ tlen }}; --turn: {{ a.turn or once }};{% if into %} --into: {{ into | round(4) }};{% endif %} --pattern-color: {{ track_colors[t.id] }}">
+                 data-bars="{{ own }}"{% if not a.turn %} data-own="{{ (once * per_bar) | round(4) }}" data-lo="{{ a.skip or 0 }}" data-hi="{{ ((a.skip or 0) + a.span) if a.span else (once * per_bar) | round(4) }}" data-per="{{ per_bar }}" data-off="{{ a.at_bar + off }}"{% endif %} style="--at: {{ a.at_bar + off }}; --len: {{ tlen }}; --turn: {{ a.turn or once }};{% if into %} --into: {{ into | round(4) }};{% endif %} --pattern-color: {{ track_colors[t.id] }}">
               {% if art.wave %}<i class="wave" style="--wave: url('{{ art.wave }}')" aria-hidden="true"></i>{% endif %}
               <button type="button" class="take-name" popovertarget="takemenu-{{ sec.id }}-{{ t.id }}-{{ loop.index0 }}"
                       title="{% if sung %}“{{ sung | map(attribute='text') | join(' / ') }}” · {% endif %}{{ art.name }}{% if art.name != a.clip %} ({{ a.clip }}){% endif %} · bar {{ a.at_bar + 1 }} of {{ sec.name }}{% if own > room %} · cut at the section's end{% endif %} · drag to move it (Ctrl: copy), Delete removes it"
                       aria-label="take {{ a.clip }}, bar {{ a.at_bar + 1 }} of {{ sec.name }}: options">{{ art.name }}{% if art.tag %} <small>{{ art.tag }}</small>{% endif %}{% if (a.turns or 1) > 1 %} <small>×{{ a.turns }}</small>{% endif %}{% if a.fx %} <small class="take-fx-n" title="{{ a.fx | length }} effects of its own">fx {{ a.fx | length }}</small>{% endif %}</button>
               {#- the words sung on it, a line where it is sung -#}
               {% if sung %}<span class="take-words" aria-label="Words">{% for ln in sung %}<span class="take-line" data-at="{{ ln.at | round(4) }}" data-len="{{ ln.len | round(4) }}" style="--x: {{ (ln.at * 100) | round(2) }}%; --w: {{ (ln.room * 100) | round(2) }}%" title="{{ ln.text }}">{{ ln.text }}</span>{% endfor %}</span>{% endif %}
-              {% if not (a.span or a.skip) %}<span class="take-edge" aria-hidden="true" title="Pull: go round more times (or fewer)"></span>{% endif %}
+              {% if a.turn %}<span class="take-edge" aria-hidden="true" title="Pull: go round more times (or fewer)"></span>
+              {%- else %}<span class="take-trim take-trim-l" aria-hidden="true" title="Drag: where it starts (Alt: off the grid). The recording is never cut"></span><span class="take-trim take-trim-r" aria-hidden="true" title="Drag: where it stops (Alt: off the grid). Past its end: it goes round again"></span>{% endif %}
+              {#- its menu is fetched as it opens (fragments/take_menu.html, songstack.js):
+                  written here, 124 takes' were a quarter of the page -#}
               <div id="takemenu-{{ sec.id }}-{{ t.id }}-{{ loop.index0 }}" class="pop menu-pop take-menu" popover role="group"
-                   aria-label="take {{ a.clip }} options">
-                {% set x = {"clip": a.clip, "section": sec.name, "bars": sec.bars, "bar": a.at_bar + 1, "beat": (a.beat or 0) + 1, "gain": a.gain,
-                            "piece": a.span or a.skip, "turns": a.turns or 1, "most": [room // turn, 1] | max | int, "fit": a.fit} %}
-                {{ take_forms.rename(x) }}{{ take_forms.place(take, x) }}{{ take_forms.words(x, take_words[none].get(a.clip, ""), gemini) }}
-                <div class="menu-row">
-                  <button type="button" class="btn btn-s menu-btn take-fx" data-take-open="fx" hx-post="/song/drawer"
-                          hx-vals='{{ {"section_id": sec.id, "track_id": t.id} | tojson }}' hx-swap="none"
-                          title="{{ t.name }}'s rack (every take on it plays through it) and its lanes in {{ sec.name }}, in the inspector"
-                          aria-label="effects and lanes of {{ t.name }} in {{ sec.name }}">Effects and lanes</button>
-                  <button type="button" class="btn btn-s menu-btn" data-take-open="pattern" hx-post="/song/drawer" hx-vals='{{ take | tojson }}' hx-swap="none"
-                          title="This take alone: its level, its words and its own effects (or double-click it)">Edit this take…</button>
-                </div>
-                <div class="menu-row">{{ take_forms.leave(take, x) }}</div>
-              </div>
+                   aria-label="take {{ a.clip }} options" hx-morph-skip-children
+                   data-menu="/fragment/song/take/menu?{{ take | urlencode }}"></div>
             </div>
             {% for k in range(1, sec.repeats) %}<i class="echo take-echo" style="--at: {{ a.at_bar + off }}; --len: {{ tlen }}; --turn: {{ a.turn or once }};{% if into %} --into: {{ into | round(4) }};{% endif %} --pass: {{ k }}; --pattern-color: {{ track_colors[t.id] }}" aria-hidden="true">{% if art.wave %}<i class="wave" style="--wave: url('{{ art.wave }}')"></i>{% endif %}</i>{% endfor %}
             {% else %}<span class="cell-empty" aria-label="{{ sec.name }}, {{ t.name }}: no takes">—</span>{% endfor %}
