@@ -255,7 +255,7 @@ body { line-height: 1.35; }
    panels flow in CSS columns, which a grid gap cannot seam. */
 @media (min-width: 901px) {
   #view:is(.song-view, .perform-view, .drums-view) { padding: 0; gap: 1px; background: var(--line); }
-  #view:is(.song-view, .perform-view, .drums-view) > :not([popover], dialog) { border: 0; border-radius: 0; }
+  #view:is(.song-view, .perform-view, .drums-view) > :not([popover], dialog, .ask-bar) { border: 0; border-radius: 0; }
   #view:is(.song-view, .perform-view, .drums-view) > .view-head { padding: 0 var(--s2); background: var(--bg-raised); }
   /* a laid-out page's sashes are its seams (workspace.js, style.css 38) */
   #view:is(.song-view, .perform-view, .drums-view) { --ws-gap: 1px; }

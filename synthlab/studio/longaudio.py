@@ -145,6 +145,10 @@ def from_source(data_dir, sid: str, model: str, stems, levels: dict | None) -> d
     meta = sources.read_meta(Path(data_dir), sid)
     if meta is None:
         raise sm.SongError("That song is not in the Lab any more.")
+    if any(sources.is_part(s) for s in stems or ()):
+        raise sm.SongError(
+            "A pulled part goes on the song as a take: pick bars, then → Song."
+        )
     names = [s for s in sources.stem_names(model) if s in stems] if model else []
     if (stems and not names) or not _files(Path(data_dir), sid, model, names):
         raise sm.SongError("Those stems are not on disk — separate the song first.")

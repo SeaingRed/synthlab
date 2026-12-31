@@ -13,6 +13,7 @@ session and the per-area contexts through it.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
@@ -48,7 +49,7 @@ from .page import (
     TAKES_NEEDS,
     song_sections,
 )
-from .songpage import _thumb, pattern_colors
+from .songpage import _thumb, pattern_colors, stacked
 
 if TYPE_CHECKING:
     from . import StudioService
@@ -549,7 +550,9 @@ def _w_song_arranger(svc: StudioService, view: str) -> str:
     # tempo; a take is as wide as its clip is long ("Update clip" can
     # change that), so the files of the clips the song holds — and only
     # those — are in the watch
-    takes = sorted({a["clip"] for sec in song["sections"] for a in sec["audio"]})
+    names = {a["clip"] for sec in song["sections"] for a in sec["audio"]}
+    names |= {e["clip"] for _sec, _tid, e in stacked(song)}
+    takes = sorted(names)
     listed = _take_files(svc.state.data_dir, takes) if takes else ()
     return _sig(
         song["sections"],
@@ -604,10 +607,14 @@ def _take_files(data_dir, names: list[str]) -> tuple:
     out = []
     for name in names:
         try:
-            st = (clips.clip_dir(data_dir) / f"{clips.clip_safe(name)}.wav").stat()
+            path = clips.clip_dir(data_dir) / f"{clips.clip_safe(name)}.wav"
+            st = path.stat()
             out.append((name, st.st_mtime_ns, st.st_size))
         except OSError:
             out.append((name, None, None))
+            continue
+        with contextlib.suppress(OSError):  # its words are in its meta
+            out.append((name, path.with_suffix(".meta.json").stat().st_mtime_ns, 0))
     return tuple(out)
 
 

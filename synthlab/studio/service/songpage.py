@@ -23,12 +23,15 @@ from .. import (
     locks,
     longaudio,
     looplib,
+    lyrics,
     mixer,
     rollview,
     schema,
     song_bridge,
     song_play,
     songshelf,
+    takecoach,
+    takestack,
 )
 from .. import song_model as sm
 from ..curves import GAIN, LANE_TARGETS, lane_range, parse_fx
@@ -254,11 +257,58 @@ def ruler(song: dict) -> dict:
     return out
 
 
+def stacked(song: dict):
+    """(section, track id, take) for every take on a pile (`takestack`)."""
+    for sec in song["sections"]:
+        for tid, stack in (sec.get("stacks") or {}).items():
+            for e in stack:
+                yield sec, tid, e
+
+
+def take_stacks(song: dict, held: dict) -> dict:
+    """{(section id, track id): the pile's rows} (`takestack.lanes`)."""
+    secs = {n: b * 240.0 / song["bpm"] for n, b in held.items()}
+    return {
+        (sec["id"], tid): rows
+        for sec in song["sections"]
+        if sec.get("stacks")
+        for tid, rows in takestack.lanes(song, sec, secs).items()
+    }
+
+
+def take_words(data_dir, song: dict, held: dict) -> dict:
+    """The lines sung on the song's takes: {(section id, clip, bar, skip):
+    lines} of each placed one, as its chip draws them (`lyrics.lines`), and
+    under `None` each clip's words as text, for the take's menu."""
+    if not held:
+        return {None: {}}
+    words = {
+        c["name"]: got
+        for c in clips.list_clips(data_dir)
+        if c["name"] in held and (got := lyrics.clean(c.get("words")))
+    }
+    out: dict = {None: {n: lyrics.text_of(w) for n, w in words.items()}}
+    secs = {n: held[n] * 240.0 / song["bpm"] for n in words}
+    for sec in song["sections"] if words else ():
+        clock = sm.section_clock(song, sec)
+        for a in sec["audio"]:
+            if a["clip"] not in words or a.get("turn"):
+                continue
+            pace = 60.0 / (a.get("fit") or clock.bpm)  # the clip's s a beat
+            room = sec["bars"] * clock.bar_beats - takestack.start(a, clock.bar_beats)
+            size = min(room, takestack.beats(a, secs, clock.bpm))
+            lo = (a.get("skip") or 0.0) * pace
+            key = (sec["id"], a["clip"], a["at_bar"], a.get("skip") or 0)
+            out[key] = lyrics.lines(words[a["clip"]], lo, lo + size * pace)
+    return out
+
+
 def take_bars(data_dir, song: dict) -> dict[str, float]:
     """{clip name: its length in song bars} for every take the song holds:
     seconds x bpm / 240, two decimals — what a take's chip is as wide as.
     A header read a clip (`clips.seconds`); a missing clip is 0."""
     names = {a["clip"] for sec in song["sections"] for a in sec["audio"]}
+    names |= {e["clip"] for _sec, _tid, e in stacked(song)}
     bpm = song["bpm"]
     return {n: round(clips.seconds(data_dir, n) * bpm / 240.0, 2) for n in names}
 
@@ -564,6 +614,9 @@ class SongPage:
         - `take_bars`: {clip: bars} for the song's takes (`take_bars`).
         - `take_art`: {clip: {name, tag, color, wave}}, what a take's chip
           and its pad draw (`songshelf.take_art`).
+        - `take_stacks`: the takes stacked on a track, a row each
+          (`take_stacks`), and `take_words`, the lines sung on each
+          (`take_words`); `gemini`: whether it can be asked.
 
         Only in contexts that name the "song" section (`SONG_NEEDS`)."""
         s = self.state
@@ -611,6 +664,9 @@ class SongPage:
             "song_blocks": blocks(song),
             "take_bars": (held := take_bars(self.state.data_dir, song)),
             "take_art": self._take_art(song, held),
+            "take_stacks": take_stacks(song, held),
+            "take_words": take_words(self.state.data_dir, song, held),
+            "gemini": takecoach.available() is None,
             # song creation: the starter sheet, the chord strip, the
             # checklist, the song's own key choices (`songcraft_context`)
             **songcraft_context(song, self.state.arrangement, self.state.layers),

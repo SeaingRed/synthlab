@@ -1689,6 +1689,8 @@ def build_clips_song(
             audio = _fitted(clip_root, str(c["clip"]), audio, c["fit"] / arr.bpm)
         turn = int(c.get("turn") or 0)
         beat = float(c.get("beat") or 0.0)  # into its bar
+        if c.get("skip") or c.get("span"):
+            audio = _piece(song, audio, at * bar_beats(arr) + beat, c)
         if not turn:
             song.play("clips", audio, at * bar_beats(arr) + beat, gain)
             continue
@@ -1699,6 +1701,8 @@ def build_clips_song(
             song.play("clips", audio, k * bar_beats(arr) + beat, gain)
     return song
 
+
+PIECE_FADE = 0.008  # s: how long two pieces of a comp cross over
 
 # (clip hash, factor) -> a loop's stretched audio
 _FITTED: LRU[np.ndarray] = LRU(24, 192 * 1024 * 1024, lambda a: a.nbytes)
@@ -1719,6 +1723,28 @@ def _fitted(clip_root, name: str, audio: np.ndarray, factor: float) -> np.ndarra
     if out is None:
         out = time_stretch(audio, factor)
         _FITTED.put(key, out)
+    return out
+
+
+def _piece(song: Song, audio: np.ndarray, start: float, take: dict) -> np.ndarray:
+    """The part of a take a piece of it plays (`takestack`): `skip` beats
+    into its clip, `span` beats long, from beat `start` of the loop. Cut
+    edges cross over `PIECE_FADE`: a piece rings that long past its end while
+    the next one rises, so two takes that meet on a bar never click or dip."""
+    skip, span = float(take.get("skip") or 0.0), take.get("span")
+    fade = int(PIECE_FADE * SR)
+    a = int(round(_secs(song, max(0.0, start - skip), skip) * SR))
+    out = np.array(audio[a:], dtype=np.float64)
+    if span:
+        n = int(round(_secs(song, start, float(span)) * SR))
+        if len(out) > n:
+            out = out[: n + fade]
+            k = len(out) - n
+            ramp = np.linspace(1.0, 0.0, fade)[:k]
+            out[n:] *= ramp[:, None] if out.ndim == 2 else ramp
+    if a and len(out):
+        ramp = np.linspace(0.0, 1.0, fade)[: len(out)]
+        out[: len(ramp)] *= ramp[:, None] if out.ndim == 2 else ramp
     return out
 
 

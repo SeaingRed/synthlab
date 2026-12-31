@@ -24,7 +24,9 @@
 //   line — shifted earlier by the browser's input + output latency, or by
 //   this machine's calibration (#song-latency) when it reports none — and
 //   capped at MAX_CLIP_SECONDS (the take auto-stops there and is kept),
-//   then posted to /song/take, which places it at bar 1 of the section.
+//   then posted to /song/take, which stacks it at bar 1 of the section
+//   (takestack.py). With "every loop pass is a take" (#rec-passes) each
+//   time round is a take of its own on the pile; the last full one is heard.
 //   The first time an audio track is armed, a hint suggests headphones.
 // Budget: <= 200 code lines.
 
@@ -152,20 +154,24 @@
   async function keepPasses(r, buf, from, n, sr) {
     const count = Math.ceil(n / (sr * r.dur)), complete = Math.floor(n / (sr * r.dur));
     const pick = Math.max(0, complete - 1);
-    let saved = 0;
+    const run = r.take; // one undo step for the whole recording
+    let saved = 0, sent = 0;
     for (let i = 0; i < count; i++) {
       const a = Math.round(i * sr * r.dur), b = Math.min(n, Math.round((i + 1) * sr * r.dur));
-      if (b <= a) continue;
+      if (b - a < (i ? sr / 2 : 1)) continue; // the breath before Stop is no take
+      sent++;
       const cut = S.getCtx().createBuffer(1, b - a, sr);
       cut.copyToChannel(buf.getChannelData(0).subarray(from + a, from + b), 0);
       const body = new FormData();
       body.append("section_id", r.sid); body.append("track_id", r.tid);
       body.append("pass_number", String(i + 1));
-      if (i !== pick) body.append("library_only", "1");
+      body.append("at_bar", "0"); body.append("stack", "1"); body.append("run", run);
+      if (i !== pick) body.append("heard", "0");
       body.append("file", S.voice.toWav(cut, 1, capSec()), "pass.wav");
       if (await S.send("/song/take", body)) saved++;
     }
-    toast("Saved " + saved + " of " + count + " passes in Clips.", saved === count ? "done" : "error");
+    if (saved < sent) toast(`Saved ${saved} of ${sent} takes.`, "error");
+    else if (sent > 1) toast(`${sent} takes on the pile. The last full one is heard: drag along another to hear it there.`, "done");
   }
   S.songMic = {
     get cap() { return capSec(); },
@@ -187,7 +193,7 @@
         const cut = c.createBuffer(1, n, sr);
         cut.copyToChannel(buf.getChannelData(0).subarray(from, from + n), 0);
         const body = new FormData();
-        for (const [k, v] of [["section_id", r.sid], ["track_id", r.tid], ["at_bar", "0"]]) body.append(k, v);
+        for (const [k, v] of [["section_id", r.sid], ["track_id", r.tid], ["at_bar", "0"], ["stack", "1"]]) body.append(k, v);
         body.append("file", S.voice.toWav(cut, 1, capSec()), "take.wav");
         await S.send("/song/take", body, { refused: "The take was refused." }); // (its song-changed and toast: what the answer triggers)
       } catch (err) { toast(String(err?.message || err), "error"); }

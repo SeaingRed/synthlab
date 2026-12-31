@@ -9,7 +9,8 @@ from __future__ import annotations
 
 MAX_NOTATION_NODES = 4096  # visited nodes, rests and groups included
 MAX_NOTATION_DEPTH = 4
-MAX_LANE_CLIPS = 16
+MAX_LANE_CLIPS = 64  # takes, and pieces of stacked ones, in a section
+MAX_STACK_TAKES = 32  # takes on one pile (takestack.py): as many as loop passes
 MAX_TAKE_BEAT = 8.0  # how far into its bar a placed take may start, in beats
 MAX_SCENES = 16  # a v2 file's scenes, as the v2 -> v3 migration reads them
 MAX_STARRED = 64
@@ -99,6 +100,8 @@ LAB_STRETCH_RANGE = (0.5, 2.0)  # a clip stretched to the session tempo
 LAB_BPM_RANGE = (30.0, 300.0)  # a typed tempo (the detector answers 60..200)
 LAB_LEVEL_DB_RANGE = (-24.0, 6.0)  # a stem's level in the region's mix, dB
 # chops (studio/labchops.py): named spans of a source, kept in its meta
+# parts pulled out by name (labask.py), each a whole song long: a source
+MAX_LAB_PARTS = 8
 MAX_LAB_CHOPS = 64  # a source; Auto past it keeps the first ones
 MIN_CHOP_SECONDS = 0.05  # a chop's length, and how close two edges may come
 MAX_CHOP_NAME_CHARS = 60
@@ -261,6 +264,7 @@ MAX_DRUM_TRACKS = 1
 MAX_SYNTH_TRACKS = 8
 MAX_AUDIO_TRACKS = 12
 MAX_SECTION_BARS = 64
+MAX_TAKE_SPAN = MAX_SECTION_BARS * MAX_TAKE_BEAT  # a piece of a take, in beats
 MAX_SECTION_REPEATS = 16
 MAX_PATTERNS = 128  # the shared pattern pool
 # A pool pattern's bars (schema.SONG_PATTERN): the loop's own choices
@@ -383,3 +387,4 @@ MAX_COACH_SAY = 400  # one message typed to the coach, characters
 # made, refused past this (10 s of 48 kHz mono is ~0.96 MB); what is sent is
 # its first 8 s from the first sound at 16 kHz (`clipmorph.audio_wav`)
 MAX_COACH_TALK_BYTES = 2 * 1024 * 1024
+MAX_LYRIC_LINES = 200  # lines of one clip's words (lyrics.py)

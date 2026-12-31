@@ -10,7 +10,7 @@
   <span class="led" data-on="armed" aria-hidden="true"></span>
   <progress value="{{ lab.job.done }}" max="{{ lab.job.total }}"
             aria-label="separation progress"></progress>
-  <span>{{ lab.job.label }} — {{ lab.job.done }}/{{ lab.job.total }}</span>
+  <span>{{ lab.job.label }} — {{ lab.job.done }}/{{ lab.job.total }}{% if lab.job.then %}, then “{{ lab.job.then }}”{% endif %}</span>
   <button type="button" class="btn btn-s" hx-post="/lab/cancel" hx-vals='{"source": "{{ lab.selected }}"}'
           data-cmd="Cancel the separation"
           hx-target="#lab-body" hx-swap="outerHTML">cancel</button>

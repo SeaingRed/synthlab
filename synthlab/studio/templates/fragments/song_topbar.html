@@ -80,7 +80,7 @@
       <button type="button" class="btn btn-ai stbtn" data-song-action="clean" data-cmd="Clean up the last take" data-cmd-group="AI"
               {% if not song_takes %}disabled{% endif %}
               title="Clean up the last take now: snap its timing (a steady lean and latency taken out first), merge double hits, even the velocities, move wrong notes into the key — then Gemini's feedback and a few edits. One undo step">✦ Clean up</button>
-      <label class="song-field" title="Record up to 32 passes or 5 minutes. Each cycle must fit one clip. Keep every pass in Clips and place the last complete pass."><input type="checkbox" id="rec-passes" class="check"> keep every loop pass</label>
+      <label class="song-field" title="Singing while the section loops: each time round is a take of its own on the track's pile, and the last full one is heard. Up to 32 passes or 5 minutes. Off: one long take"><input type="checkbox" id="rec-passes" class="check" checked> every loop pass is a take</label>
       <label class="song-field" title="Mic latency for this machine, used when the browser reports none">mic latency
         <input type="number" id="song-latency" name="latency_ms" min="0" max="{{ limits.MAX_LATENCY_MS | int }}" step="1"
                value="{{ song_latency_ms | round | int }}" hx-post="/song/calibration" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"

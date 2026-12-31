@@ -1,0 +1,370 @@
+"""The Song page's three asks: a part in plain words (`/song/ask`,
+songask.py), takes stacked on one track (`/song/take/stack`, takestack.py)
+and the words on a vocal clip (`/song/take/{clip}/words`, lyrics.py)."""
+
+import copy
+import io
+import json
+import types
+import wave
+
+import numpy as np
+import pytest
+
+from synthlab.studio import clips, limits, lyrics, schema, songask, takecoach, takestack
+from synthlab.studio import song_model as sm
+from synthlab.studio.clips import save_clip
+from synthlab.studio.gen import build
+from tests.studio import test_song_routes as sr
+from tests.studio.test_song_routes import post, refused, song, trigger
+from tests.studio.test_song_take import _take, _takes, _wav
+
+client = sr.client
+SR = 44100
+
+
+@pytest.fixture(scope="module")
+def trance():
+    return build.start("trance", 1).song
+
+
+def _one(text, s, **kw):
+    plan = songask.read(text, s, **kw)
+    assert len(plan.actions) == 1, plan
+    return plan, plan.actions[0]
+
+
+# --- what the words mean -----------------------------------------------------------
+
+
+def _named(*names):
+    s = sr.song_dict()
+    first = s["sections"][0]
+    s["sections"] = [
+        {**copy.deepcopy(first), "id": f"n{i}", "name": n} for i, n in enumerate(names)
+    ]
+    return s
+
+
+@pytest.mark.parametrize(
+    ("words", "want"),
+    [
+        ("a pad in drop 1", ["n1", "n2"]),
+        ("a pad in the first drop", ["n1", "n2"]),
+        ("a pad in the second drop", ["n3"]),
+        ("a pad in the last drop", ["n3"]),
+        ("a pad in drop 1b", ["n2"]),
+        ("a pad in the drops", ["n1", "n2", "n3"]),
+        ("a pad in the whole song", ["n0", "n1", "n2", "n3"]),
+        ("a pad", ["n0"]),
+    ],
+)
+def test_the_section_the_words_name(words, want):
+    s = _named("Intro", "Drop 1a", "Drop 1b", "Drop 2")
+    plan, a = _one(words, s, section_id="n0")
+    assert a["sections"] == want and a["kind"] == "pad"
+    assert plan.sure
+
+
+def test_nth_of_sections_without_numbers():
+    # one the song has not got is said, never "all of them"
+    s = _named("Drop 1", "Drop 2")
+    assert songask.read("a pad in drop 5", s).missing == "drop 5"
+    s = _named("Chorus", "Verse", "Chorus")
+    assert _one("a pad in the last chorus", s)[1]["sections"] == ["n2"]
+    assert _one("a pad in the first chorus", s)[1]["sections"] == ["n0"]
+
+
+def test_a_place_the_song_lacks_is_said_not_guessed(client):
+    before = copy.deepcopy(song(client))
+    r = post(client, "/song/ask", {"q": "a bassline in the outro"})
+    refused(r, "outro")
+    assert song(client) == before
+
+
+# --- doing it ----------------------------------------------------------------------
+
+
+def test_a_part_is_written_played_and_is_one_undo_step(client):
+    before = copy.deepcopy(song(client))
+    r = post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2"})
+    assert r.status_code == 200, r.text[:300]
+    t = trigger(r)
+    assert t["song-asked"]["by"] == "studio" and t["song-asked"]["said"]
+    assert t["song-autoplay"] == {"section": "s2"}
+    new = [x for x in song(client)["tracks"] if x["id"] not in {"td", "t1", "t2", "ta"}]
+    assert len(new) == 1
+    sec = song(client)["sections"][1]
+    assert song(client)["patterns"][sec["cells"][new[0]["id"]]]["cells"]
+    # another go takes the last one back first: still one new track
+    r = post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2", "again": "1"})
+    assert r.status_code == 200 and len(song(client)["tracks"]) == 5
+    post(client, "/song/undo")
+    assert song(client) == before
+
+
+def test_a_full_song_puts_the_part_on_the_track_that_sounds_like_it(trance):
+    s = copy.deepcopy(trance)
+    while sum(t["kind"] == "synth" for t in s["tracks"]) < limits.MAX_SYNTH_TRACKS:
+        n = len(s["tracks"])
+        sm.add_track(s, "synth", f"T{n}", role="bass")
+        s["tracks"][-1]["name"] = "Rolling Sub"
+    n = len(s["tracks"])
+    plan = songask.read("another rolling bassline", s, s["sections"][0]["id"])
+    said, _heard = songask.apply(s, plan.actions, 1, [s["sections"][0]["id"]])
+    assert len(s["tracks"]) == n
+    assert "Rolling Sub" in said[0] and "8 synth tracks" in said[0]
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "a rolling bassline",
+        "warm chords in the breakdown",
+        "an arp, brighter",
+        "a two step beat",
+        "make the bass darker",
+    ],
+)
+def test_what_is_written_is_a_song_the_store_keeps_whole(trance, words):
+    s = copy.deepcopy(trance)
+    here = s["sections"][2]["id"]
+    songask.apply(s, songask.read(words, s, here).actions, 3, [here])
+    stored = json.loads(json.dumps(s))
+    assert schema.conform(copy.deepcopy(stored), schema.nodes().SONG) == stored
+
+
+def _gemini(monkeypatch, answer):
+    """A key, and a client that answers `answer` to anything."""
+    sent = []
+
+    def generate_content(**kw):
+        sent.append(kw)
+        return types.SimpleNamespace(text=json.dumps(answer), candidates=[])
+
+    fake = types.SimpleNamespace(
+        models=types.SimpleNamespace(generate_content=generate_content)
+    )
+    monkeypatch.setattr(takecoach, "client_for", lambda *a, **k: fake)
+    monkeypatch.setattr(takecoach, "available", lambda *a, **k: None)
+    return sent
+
+
+def test_what_the_studio_is_not_sure_of_goes_to_gemini(client, monkeypatch):
+    sent = _gemini(
+        monkeypatch,
+        {
+            "reply": "A line that answers the bass.",
+            "actions": [
+                {
+                    "op": "notes",
+                    "role": "lead",
+                    "name": "answer",
+                    "bars": 1,
+                    "track": "Lead",
+                    "notes": [{"at": 1, "beats": 0.5, "pitch": "C4", "velocity": 0.7}],
+                }
+            ],
+        },
+    )
+    # sure of it: nothing is sent
+    post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2"})
+    assert not sent
+    q = "a line that answers the bass on beat 2"
+    r = post(client, "/song/ask", {"q": q, "section_id": "s2"})
+    said = trigger(r)["song-asked"]
+    assert len(sent) == 1 and said["by"] == "gemini" and "answers" in said["reply"]
+    pid = song(client)["sections"][1]["cells"]["t2"]
+    assert song(client)["patterns"][pid]["cells"]
+
+
+def test_gemini_asked_for_the_impossible_changes_nothing(client, monkeypatch):
+    _gemini(monkeypatch, {"reply": "", "actions": [{"op": "tone", "track": "Nobody"}]})
+    before = copy.deepcopy(song(client))
+    refused(post(client, "/song/ask", {"q": "why does it sound off?"}))
+    assert song(client) == before
+
+
+# --- stacked takes -----------------------------------------------------------------
+
+
+@pytest.fixture
+def pile(client):
+    """Three takes over s2 of Vox (120 bpm, 4/4): 4 s, 4 s and 2 s."""
+    for level, secs in ((0.1, 4), (0.2, 4), (0.3, 2)):
+        r = _take(
+            client,
+            {"section_id": "s2", "track_id": "ta", "at_bar": "0", "stack": "1"},
+            _wav([level] * int(SR * secs)),
+        )
+        assert r.status_code == 200, r.text[:200]
+    return client
+
+
+def _stack(client):
+    return (song(client)["sections"][1].get("stacks") or {}).get("ta") or []
+
+
+def _heard(client):
+    root = client.app.state.studio.data_dir
+    s = song(client)
+    lengths = {e["clip"]: clips.seconds(root, e["clip"]) for e in _stack(client)}
+    lengths |= {a["clip"]: clips.seconds(root, a["clip"]) for a in _takes(client, "s2")}
+    names = [e["clip"] for e in _stack(client)]
+    out = []
+    for a in _takes(client, "s2"):
+        at = takestack.start(a, 4)
+        out.append(
+            (names.index(a["clip"]), at, at + takestack.beats(a, lengths, s["bpm"]))
+        )
+    return out
+
+
+def test_a_take_over_another_stacks_and_the_new_one_is_heard(pile):
+    assert len(_stack(pile)) == 3
+    assert _heard(pile) == [(2, 0, 4), (1, 4, 8)]
+
+
+def test_picking_beats_keeps_the_rest_and_undoes(pile):
+    clip = _stack(pile)[0]["clip"]
+    where = {"section_id": "s2", "track_id": "ta", "clip": clip, "op": "pick"}
+    was = _heard(pile)
+    assert post(pile, "/song/take/stack", {**where, "from": "2", "to": "6"}).is_success
+    assert _heard(pile) == [(2, 0, 2), (0, 2, 6), (1, 6, 8)]
+    # all of it again is the plain take it was
+    post(pile, "/song/take/stack", where)
+    (a,) = _takes(pile, "s2")
+    assert a["clip"] == clip and "span" not in a and "skip" not in a
+    post(pile, "/song/undo")
+    assert _heard(pile) == was
+
+
+def test_the_comp_is_what_the_song_plays(pile):
+    """The render: each piece is its own take's audio, where it was sung."""
+    r = pile.get("/song/cell/s2/ta.wav")
+    assert r.status_code == 200
+    with wave.open(io.BytesIO(r.content)) as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2)[:, 0]
+    level = [
+        np.abs(x[int(a * SR) : int(b * SR)]).mean() for a, b in ((0.5, 1.5), (2.5, 3.5))
+    ]
+    assert level[0] / level[1] == pytest.approx(1.5, rel=0.05)  # 0.3, then 0.2
+
+
+def test_discard_and_keep(pile):
+    a, b, c = (e["clip"] for e in _stack(pile))
+    where = {"section_id": "s2", "track_id": "ta"}
+    post(pile, "/song/take/stack", {**where, "op": "discard", "clip": c})
+    assert [e["clip"] for e in _stack(pile)] == [a, b]
+    root = pile.app.state.studio.data_dir
+    assert (clips.clip_dir(root) / f"{c}.wav").exists()
+    post(pile, "/song/take/stack", {**where, "op": "flatten"})
+    assert not _stack(pile) and "stacks" not in song(pile)["sections"][1]
+    assert _takes(pile, "s2")
+    refused(post(pile, "/song/take/stack", {**where, "op": "flatten"}))
+
+
+@pytest.mark.parametrize("bad", [{"op": "x"}, {}])
+def test_an_unknown_op_is_refused(pile, bad):
+    assert post(pile, "/song/take/stack", bad).status_code == 422
+
+
+def test_hostile_places_are_refused(pile):
+    where = {"section_id": "s2", "track_id": "ta", "clip": _stack(pile)[0]["clip"]}
+    was = copy.deepcopy(song(pile))
+    for lo, hi in (("nan", "4"), ("x", "4"), ("6", "2"), ("99", "120")):
+        refused(
+            post(
+                pile, "/song/take/stack", {**where, "op": "pick", "from": lo, "to": hi}
+            )
+        )
+    assert song(pile) == was
+
+
+def test_loop_passes_stack_as_one_undo_step(client):
+    """A looped recording: every pass a take, the last full one heard."""
+    before = copy.deepcopy(song(client))
+    for i in range(3):
+        data = {"section_id": "s2", "track_id": "ta", "stack": "1", "run": "abc123"}
+        if i != 2:
+            data["heard"] = "0"
+        assert _take(client, data, _wav([0.1 * (i + 1)] * SR * 4)).is_success
+    assert len(_stack(client)) == 3
+    assert _heard(client) == [(2, 0, 8)]
+    post(client, "/song/undo")
+    assert song(client) == before
+
+
+def test_a_song_without_stacks_stores_none(client):
+    _take(
+        client, {"section_id": "s2", "track_id": "ta", "stack": "1"}, _wav([0.1] * SR)
+    )
+    assert "stacks" not in song(client)["sections"][1]
+    (a,) = _takes(client, "s2")
+    assert "skip" not in a and "span" not in a
+
+
+# --- words -------------------------------------------------------------------------
+
+
+def _sung(*spans, length=4.0):
+    t = np.arange(int(length * SR)) / SR
+    on = np.zeros_like(t)
+    for a, b in spans:
+        on[(t >= a) & (t < b)] = 1.0
+    x = sum(np.sin(2 * np.pi * 220 * k * t) / k for k in range(1, 8))
+    return 0.2 * x * on
+
+
+def test_a_line_a_phrase_lands_on_its_phrase():
+    spans = [(0.5, 1.5), (2.5, 3.5)]
+    got = lyrics.align("hold the line\nno time", spans, 4.0)
+    assert [w[0] for w in got] == ["hold", "the", "line", "no", "time"]
+    assert got[2][2] <= 1.5 and got[3][1] >= 2.5
+    rows = lyrics.lines(got, 0.0, 4.0)
+    assert [r["text"] for r in rows] == ["hold the line", "no time"]
+    assert all(type(r["at"]) is float for r in rows)
+    # the part of the clip a piece plays shows only what it sings
+    assert [r["text"] for r in lyrics.lines(got, 2.0, 4.0)] == ["no time"]
+
+
+def test_editing_a_word_leaves_the_others_where_they_were():
+    spans = [(0.0, 4.0)]
+    was = lyrics.align("one two three four", spans, 4.0)
+    now = lyrics.align("one two seven four", spans, 4.0, was)
+    assert [w[0] for w in now] == ["one", "two", "seven", "four"]
+    assert now[0] == was[0] and now[1] == was[1] and now[3] == was[3]
+
+
+def test_words_typed_on_a_take_show_on_the_timeline(client):
+    root = client.app.state.studio.data_dir
+    save_clip(root, "vox", _sung((0.2, 1.2), (2.0, 3.2)))
+    post(client, "/song/section/s2/clip", {"clip": "vox", "track_id": "ta"})
+    r = post(client, "/song/take/vox/words", {"text": "hold the <b>line\nno time"})
+    assert r.status_code == 200, r.text[:300]
+    html = client.get("/view/song").text
+    assert html.count('class="take-line"') == 2
+    assert "hold the &lt;b&gt;line" in html and "the <b>line" not in html
+    assert clips.read_meta(root, "vox")["words"][-1][0] == "time"
+    post(client, "/song/take/vox/words", {"text": ""})
+    assert "words" not in (clips.read_meta(root, "vox") or {})
+    refused(post(client, "/song/take/nobody/words", {"text": "la"}))
+
+
+def test_gemini_writes_a_tracks_words_down_once(client, monkeypatch):
+    root = client.app.state.studio.data_dir
+    for i, name in enumerate(("v1", "v2")):
+        save_clip(root, name, _sung((0.2, 1.2), length=2.0))
+        data = {"clip": name, "track_id": "ta", "at_bar": str(i)}
+        post(client, "/song/section/s2/clip", data)
+    # no key: said, nothing sent
+    monkeypatch.setattr(takecoach, "available", lambda *a, **k: "no key")
+    refused(post(client, "/song/track/ta/hear"))
+    line = {"text": "no time", "start": 0.2, "end": 1.2}
+    sent = _gemini(monkeypatch, {"lines": [line]})
+    r = post(client, "/song/track/ta/hear")
+    assert r.status_code == 200 and len(sent) == 2
+    assert "4 words on 2 takes" in trigger(r)["studio-toast"]["message"]
+    refused(post(client, "/song/track/ta/hear"))
+    assert len(sent) == 2  # they have their words: nothing is sent again
+    assert post(client, "/song/take/v1/hear").status_code == 200 and len(sent) == 3

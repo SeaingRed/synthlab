@@ -7147,6 +7147,14 @@ input[type="range"]:is(:hover, :focus-visible, :active) {
 .lab-cta > .lab-meta { flex-basis: 100%; }
 .lab-skel-note { position: absolute; left: var(--s3); top: 50%; translate: 0 -50%; }
 .lab-stems-tools .btn { min-height: var(--h-s); }
+/* "Pull out…": a row of the song's bar, the field and what it offers */
+.lab-ask { flex: 1 1 100%; }
+.lab-ask-field { flex: 0 1 34em; }
+.lab-ask-field .field { flex: 1; min-width: 0; width: 100%; }
+.lab-ask-note { color: var(--text); font-size: var(--fs-s); }
+.lab-ask-chips { display: inline-flex; flex-wrap: wrap; gap: var(--s0); }
+.lab-about { color: var(--lane); font-weight: var(--fw-b); text-decoration: none; cursor: help; }
+.lab-head .lab-part-x { color: var(--text-dim); }
 .lab-lengths > button { min-width: 2.2em; justify-content: center; }
 .lab-lengths > button[aria-pressed="true"] { color: var(--accent-text); }
 .player-loop[aria-pressed="true"] { color: var(--signal-text); border-color: var(--signal); }
@@ -9197,3 +9205,80 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
   .track-level > input.track-gain::-webkit-slider-runnable-track { height: 100%; }
   .track-level > input.track-gain::-webkit-slider-thumb { margin-top: 2px; }
 } }
+
+/* ---------- 53. Ask for a part; stacked takes; words on a take ---------- */
+/* the chat bar: the empty end of the playlist's tool row (views/song.html,
+   outside the arranger, which is swapped whole) */
+#song-ask.ask-bar { position: relative; display: flex; align-items: center; gap: var(--s15); min-width: 0; height: 24px; box-sizing: border-box;
+  padding: 0 2px 0 var(--s2); border: 1px solid color-mix(in oklab, var(--accent) 34%, var(--line-ctl)); border-radius: var(--r-pill);
+  background: var(--bg-inset); transition: border-color var(--t-fast); }
+#song-ask.ask-bar[hidden] { display: none; }
+#song-ask.ask-bar:focus-within { border-color: var(--accent); }
+.ask-mark { all: unset; cursor: pointer; color: var(--accent-text); font-size: var(--fs-s); }
+.ask-at { flex: 0 1 auto; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs);
+  color: var(--text-dim); padding-right: var(--s15); border-right: 1px solid var(--line); }
+.ask-at:empty { display: none; }
+.ask-bar .ask-q { all: unset; flex: 1; min-width: 0; height: 100%; font-size: var(--fs-s); color: var(--text); }
+.ask-bar .ask-q::placeholder { color: var(--text-dim); }
+.ask-bar .ask-go { flex: none; height: 18px; min-height: 0; padding: 0 var(--s2); border-radius: var(--r-pill); }
+.ask-bar.htmx-request .ask-go { color: transparent; position: relative; }
+.ask-bar.htmx-request .ask-go::after { content: ""; position: absolute; inset: 3px calc(50% - 6px); border-radius: var(--r-round);
+  border: 2px solid var(--accent); border-right-color: transparent; animation: ask-spin 0.7s linear infinite; }
+@keyframes ask-spin { to { rotate: 1turn; } }
+.ask-said { position: absolute; top: calc(100% + var(--s1)); right: 0; z-index: 1; box-sizing: border-box; width: min(440px, 100%);
+  display: grid; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: var(--r-l);
+  background: var(--bg-raised); box-shadow: var(--e3); font-size: var(--fs-s); }
+.ask-said[hidden] { display: none; }
+.ask-said p { margin: 0; text-wrap: pretty; }
+.ask-did::before { content: "✓ "; color: var(--signal-text); }
+.ask-note { color: var(--text-dim); font-size: var(--fs-xs); }
+.ask-do { display: flex; gap: var(--s15); align-items: center; padding-top: var(--s1); }
+.ask-do > :last-child { margin-left: auto; }
+@media (min-width: 901px) {
+  .song-view > .ask-bar { grid-area: arr; align-self: start; justify-self: end; z-index: 5; margin: var(--s1) var(--s15) 0 0;
+    width: clamp(260px, calc(100% - 800px), 760px); }
+}
+
+/* a piece of a take: the part of its recording it plays */
+:is(.take-chip, .take-echo, .comp-take) .wave { mask-position: calc(var(--into, 0) * var(--bar-w) * -1) 0; }
+.take-piece { border-radius: var(--r-s); }
+/* the words, each line where it is sung */
+.take-words { position: absolute; inset: auto 0 1px; height: 14px; pointer-events: none; }
+.take-line { position: absolute; left: var(--x); max-width: calc(var(--w) - 3px); box-sizing: border-box; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-xs); line-height: 14px; color: var(--white); background: oklch(from var(--pattern-color) 0.3 calc(c * 0.6) h / 0.86); border-radius: var(--r-s);
+  transition: background-color var(--t-fast), color var(--t-fast); }
+.take-line.is-now { background: var(--white); color: oklch(from var(--pattern-color) 0.28 c h); }
+.take-chip.has-words .wave { bottom: 16px; }
+.take-lyrics textarea { width: 30ch; max-width: 100%; resize: vertical; }
+.take-lyrics label { display: grid; gap: 2px; }
+.take-lyrics-do { display: flex; gap: var(--s15); flex-wrap: wrap; }
+
+/* the takes on a track's pile: a line each, bright where it is heard */
+.arr-stack > .stack-head { font-size: var(--fs-xs); color: var(--text-dim); vertical-align: top !important; }
+/* a short take is all handle: its number narrows, and zoom in to take it off the pile */
+@container comp (max-width: 40px) { .comp-take > .comp-x { display: none; } .comp-take > .comp-name { min-width: 0; padding: 0 2px; } }
+.stack-head > span { display: block; padding: 6px 0 0 var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stack-cell { position: relative; padding: 2px 0; vertical-align: top; background: color-mix(in oklab, var(--bg-inset) 70%, transparent); box-shadow: inset -1px 0 0 var(--line);
+  --clip: oklch(from var(--pattern-color) 0.5 calc(c * 1.15) h); }
+.comp-lines { position: relative; height: calc(var(--rows) * 26px); }
+.comp-take { container: comp / inline-size; position: absolute; top: calc(var(--row) * 26px); height: 24px; left: calc(var(--at) * var(--bar-w)); width: calc(var(--len) * var(--bar-w) - 1px); box-sizing: border-box;
+  border: 1px solid color-mix(in oklab, var(--clip) 45%, var(--line)); border-radius: var(--r-s); overflow: clip; cursor: text; touch-action: none; user-select: none; -webkit-user-select: none; }
+.comp-take:hover { border-color: var(--text-dim); }
+.comp-take > .wave { inset: 2px 0; mask-size: calc(var(--turn) * var(--bar-w)) 100%; background: var(--text-dim); opacity: 0.6; }
+.comp-on { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * var(--bar-w)); width: calc(var(--w) * var(--bar-w)); overflow: clip; background: var(--clip); }
+.comp-on > .wave { inset: 2px 0; mask-size: calc(var(--turn) * var(--bar-w)) 100%; opacity: 0.9; background: oklch(from var(--pattern-color) 0.9 calc(c * 0.55) h);
+  mask-position: calc(var(--into, 0) * var(--bar-w) * -1) 0; }
+.comp-take > button { all: unset; position: absolute; top: 2px; box-sizing: border-box; min-width: 17px; height: 18px; padding: 0 var(--s1); text-align: center; cursor: pointer;
+  font-size: var(--fs-xs); line-height: 18px; border-radius: var(--r-s); background: var(--bg-raised); color: var(--text); }
+.comp-take > .comp-name { left: 2px; font-variant-numeric: tabular-nums; font-weight: var(--fw-b); }
+.comp-take.is-heard > .comp-name { background: var(--white); color: oklch(from var(--pattern-color) 0.35 c h); }
+.comp-take > .comp-x { right: 2px; opacity: 0; }
+.comp-take:hover > .comp-x, .comp-x:focus-visible { opacity: 1; }
+.comp-take > button:focus-visible { outline: 2px solid var(--focus); }
+.comp-sel { position: absolute; z-index: 2; box-sizing: border-box; pointer-events: none; border: 2px solid var(--white); border-radius: var(--r-s);
+  background: color-mix(in oklab, var(--clip) 55%, transparent); }
+.comp-keep { all: unset; display: block; max-width: calc(var(--bars) * var(--bar-w)); box-sizing: border-box; padding: 0 var(--s1); height: 16px; line-height: 16px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
+.comp-keep:is(:hover, :focus-visible) { color: var(--text); text-decoration: underline; }
+.takes-pill[aria-pressed="false"] { opacity: 0.65; }
+@container take (max-width: 44px) { .take-words { display: none; } }

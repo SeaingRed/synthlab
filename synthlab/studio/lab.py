@@ -234,10 +234,9 @@ def drag_region(meta: dict, a: float, b: float, free: bool = False) -> None:
 
 def pick_lane(meta: dict, lane: str, add: bool = False) -> None:
     """A drag on a lane picks what the region plays: the mix lane is the
-    recording (no stem ticked), a stem's lane that stem alone — or, with
-    `add` (Shift held), that stem beside the ones already ticked."""
-    model = meta["stems"]["model"]
-    names = sources.stem_names(model) if model else ()
+    recording (no stem ticked), a stem's (or a pulled part's) lane that one
+    alone — or, with `add` (Shift held), beside the ones already ticked."""
+    names = sources.lane_names(meta)
     if lane == sources.MIX and not add:
         meta["picked"] = []
     elif lane in names:
@@ -374,7 +373,7 @@ def mix_levels(meta: dict) -> dict[str, float]:
     """The picked stems whose level is not 0 dB: what a clip's meta says
     about the mix beyond the stems' names."""
     lv = sources.levels(meta)
-    return {s: lv[s] for s in meta["picked"] if lv.get(s)}
+    return {sources.label_of(meta, s): lv[s] for s in meta["picked"] if lv.get(s)}
 
 
 def db_text(db: float) -> str:
@@ -386,10 +385,9 @@ def solo(meta: dict, stem: str) -> None:
     """The quick solo: that stem alone — or, pressed on the stem that
     already plays alone, every stem again (the stems' mix at their levels;
     the untouched recording is no box ticked)."""
-    model = meta["stems"]["model"]
-    names = sources.stem_names(model) if model else ()
-    if stem in names:
-        meta["picked"] = list(names) if meta["picked"] == [stem] else [stem]
+    if stem in sources.lane_names(meta):
+        every = list(sources.stem_names(meta["stems"]["model"]))
+        meta["picked"] = every if meta["picked"] == [stem] else [stem]
 
 
 def selected_chop(meta: dict) -> str:
@@ -410,6 +408,7 @@ def too_long(meta: dict) -> bool:
 def what(meta: dict) -> str:
     """The region's material in words: "mix", "vocals", "drums + bass"."""
     picked = meta["picked"] if meta["stems"]["model"] else []
+    picked = [sources.label_of(meta, s) for s in picked]
     return " + ".join(picked) if picked else "mix"
 
 
@@ -492,12 +491,15 @@ def clip_audio(data_dir, meta: dict, session_bpm: float, fit: bool):
             "source": meta["id"],
             "start": round(start, 4),
             "seconds": round(length, 4),
-            "stems": list(meta["picked"]),
+            "stems": [s for s in meta["picked"] if not sources.is_part(s)],
             "source_bpm": round(g["bpm"], 3),
             "fitted": fitted,
             "key": key_in_force(meta),
         },
     }
+    parts = [sources.label_of(meta, s) for s in meta["picked"] if sources.is_part(s)]
+    if parts:  # named, not by id: the part may be removed, the clip stays
+        info["lab"]["parts"] = parts
     if mix_levels(meta):  # the stems' levels (dB), when any is not 0
         info["lab"]["levels"] = mix_levels(meta)
     if g["set"]:
@@ -743,6 +745,34 @@ def stem_url(meta: dict, stem: str = "") -> str:
     )
 
 
+def lane_hue(meta: dict, name: str) -> str:
+    """Whose colour a lane wears (`.lane-<hue>`): its own stem's; a part's
+    the stem it was taken out of, or the mix's when it is of several."""
+    part = sources.find_part(meta, name)
+    if part is None:
+        return name
+    return part["stems"][0] if len(part["stems"]) == 1 else "mix"
+
+
+def frame_heard(data_dir, meta: dict, stem: str) -> None:
+    """Move the region to where `stem` sounds when it is silent under it —
+    the same length, on its loudest bar (a pulled vocal is not in the
+    intro): what is heard with ▶ is what was asked for."""
+    pk, rms = sources.overview(data_dir, meta, stem)
+    now = region_meter(pk, meta)["db"]
+    if (now is not None and now > -45.0) or not rms.any():
+        return
+    start, length = span(meta)
+    width = max(1, round(length / max(meta["seconds"], 1e-9) * len(rms)))
+    energy = np.convolve(rms.astype(np.float64) ** 2, np.ones(width), "valid")
+    at = float(np.argmax(energy)) / len(rms) * meta["seconds"]
+    g, r = grid(meta), meta["region"]
+    if r["mode"] == "bars" and g["set"]:
+        set_region(meta, "bars", (at - g["offset"]) / g["bar"], r["length"])
+    else:
+        set_region(meta, "seconds", at, length)
+
+
 METER_FLOOR_DB = -48.0  # the left end of a lane's meter
 
 
@@ -792,12 +822,21 @@ def source_context(data_dir, meta: dict, session_bpm: float) -> dict:
     lanes = [
         {
             "name": name,
+            # a pulled part: what it is called, of which stem's colour, what
+            # was asked for and what is approximate about it (None: a stem)
+            "part": sources.find_part(meta, name),
+            "label": sources.label_of(meta, name),
+            "hue": lane_hue(meta, name),
             "picked": name in meta["picked"],
             "level": db,
             "level_text": db_text(db),
             "solo": meta["picked"] == [name],
             "svg": wave_svg(
-                lane_cols(name), meta, f"{name} stem", display_gain(pk[name])
+                lane_cols(name),
+                meta,
+                f"{sources.label_of(meta, name)} "
+                + ("part" if sources.is_part(name) else "stem"),
+                display_gain(pk[name]),
             ),
             # the lane's meter: the stem's peak over the region, at its level
             "meter": region_meter(pk[name], meta, db),
@@ -913,6 +952,9 @@ def source_context(data_dir, meta: dict, session_bpm: float) -> dict:
         "chop_rows": [],  # `labchops.rows`, filled by the service's lab_context
         "lanes": lanes,
         "picked": meta["picked"],
+        # the colour of what plays: its one lane's, else the mix's
+        "pick_hue": lane_hue(meta, picked[0]) if len(picked) == 1 else "mix",
+        "parts_picked": any(sources.is_part(s) for s in picked),
         "session_bpm": round(session_bpm, 1),
         "stretch": plan,
         "fitted_seconds": round(fitted, 2),

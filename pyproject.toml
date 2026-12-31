@@ -49,10 +49,11 @@ agent = [
 # graph on ONNX Runtime's CPU provider. Not PyTorch: its Windows-on-ARM wheels
 # stop at cp312. ONNX Runtime has no cp315 wheel yet (1.32, 2026-12: cp311 to
 # cp314), and the project is on 3.15, so the marker keeps it out of every
-# install until one ships: then drop the marker and re-lock. Imported lazily:
-# without it (or without the model, downloaded on the first Separate) the Lab
-# still imports, analyses and cuts, and the Separate button says what is
-# missing.
+# install until one ships: then drop the marker and re-lock. Until then the
+# model runs in a helper Python 3.14 made on the first Separate
+# (synthlab/stemsruntime.py, with its own pins). Imported lazily: without
+# either (or the model, downloaded on the first Separate) the Lab still
+# imports, analyses and cuts, and the Separate button says what is missing.
 stems = [
     "onnxruntime>=1.32; python_version < '3.15'",
 ]

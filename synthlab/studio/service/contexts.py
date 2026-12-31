@@ -38,6 +38,7 @@ from .. import (
     cliplib,
     kitjobs,
     lab,
+    labask,
     labchops,
     labmake,
     limits,
@@ -589,6 +590,8 @@ class Contexts:
         return {
             "said": "",  # what the last action found (routes/lab.py `body`)
             "rows": [],
+            "ask": {},  # what "Pull out…" answered (`body`'s `ask`)
+            "suggestions": labask.SUGGESTIONS,
             "go": {},  # where what it made went, and its undo (`body`'s `go`)
             "song": {
                 "bpm": round(float(song["bpm"]), 1),

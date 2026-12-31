@@ -259,14 +259,15 @@ def select(meta: dict, cid: str, have=()):
     if not c["stems"]:
         meta["picked"] = []
         return c
-    if c["model"] != meta["stems"]["model"]:
+    if any(sources.is_part(s) and not sources.find_part(meta, s) for s in c["stems"]):
+        return c  # what it played is gone: its row says so
+    if c["model"] != meta["stems"]["model"] and not _only_parts(c):
         if c["model"] not in have:
             return c
         meta["stems"]["model"] = c["model"]
     meta["picked"] = list(c["stems"])
-    mine = meta.setdefault("levels", {}).setdefault(c["model"], {})
     for s in c["stems"]:
-        mine[s] = c["levels"].get(s, 0.0)
+        sources.set_level(meta, s, c["levels"].get(s, 0.0))
     return c
 
 
@@ -385,11 +386,19 @@ def seconds(chop: dict) -> float:
     return chop["end"] - chop["start"]
 
 
-def needs(models, chop: dict) -> str:
+def _only_parts(chop: dict) -> bool:
+    return bool(chop["stems"]) and all(sources.is_part(s) for s in chop["stems"])
+
+
+def needs(models, chop: dict, meta: dict) -> str:
     """ "" when the chop can be played — it is the recording, or its stem
-    set is on disk (`models`: `sources.models_on_disk`) — else what is
-    missing: "needs the 6-stem separation". Never played from another set."""
-    if not chop["stems"] or chop["model"] in models:
+    set is on disk (`models`: `sources.models_on_disk`) and so are the
+    pulled parts it plays — else what is missing: "needs the 6-stem
+    separation". Never played from another set."""
+    for s in chop["stems"]:
+        if sources.is_part(s) and sources.find_part(meta, s) is None:
+            return "needs a pulled part that was removed"
+    if not chop["stems"] or chop["model"] in models or _only_parts(chop):
         return ""
     known = stem_models.MODELS.get(chop["model"])
     count = len(known.sources) if known else len(sources.STEM_NAMES)
@@ -433,7 +442,7 @@ def fit_plan(meta: dict, chop: dict, session_bpm: float, song_bpm: float):
 def render(data_dir, meta: dict, chop: dict, session_bpm: float, song_bpm: float):
     """(audio, notes, plan, "" or why not): the chop as it is played and
     kept — its own mix, cleaned with its own settings."""
-    why = needs(sources.models_on_disk(data_dir, meta["id"]), chop)
+    why = needs(sources.models_on_disk(data_dir, meta["id"]), chop, meta)
     if why:
         return None, [], None, f"That chop {why}."
     raw = audio(data_dir, meta, chop)
@@ -458,15 +467,20 @@ def clip_info(meta: dict, chop: dict, out: np.ndarray, plan: dict | None) -> dic
             "chop": chop["id"],
             "start": round(chop["start"], 4),
             "seconds": round(seconds(chop), 4),
-            "stems": list(chop["stems"]),
+            "stems": [s for s in chop["stems"] if not sources.is_part(s)],
             "model": chop["model"],
-            "levels": dict(chop["levels"]),
+            "levels": {
+                sources.label_of(meta, s): db for s, db in chop["levels"].items()
+            },
             "source_bpm": round(g["bpm"], 3),
             "fitted": bool(plan and fits and abs(plan["factor"] - 1.0) > 1e-3),
             "key": lab.key_in_force(meta),
             "clean": dict(chop["clean"]),
         },
     }
+    parts = [sources.label_of(meta, s) for s in chop["stems"] if sources.is_part(s)]
+    if parts:
+        info["lab"]["parts"] = parts
     if g["set"]:
         bpm = plan["bpm"] if plan and fits else g["bpm"]
         info["bpm"] = round(bpm, 3)
@@ -591,13 +605,17 @@ def rows(data_dir, meta: dict, session_bpm: float, song_bpm: float, uses=None):
                 "seconds": round(length, 2),
                 "from": lab.clock(c["start"]),
                 "bars": _bars_text(length, g),
-                "what": " + ".join(c["stems"]) or "mix",
+                "what": " + ".join(sources.label_of(meta, s) for s in c["stems"])
+                or "mix",
                 "levels": ", ".join(
-                    f"{s} {lab.db_text(db)}" for s, db in c["levels"].items()
+                    f"{sources.label_of(meta, s)} {lab.db_text(db)}"
+                    for s, db in c["levels"].items()
                 ),
                 # named when it is not the set the lanes show
-                "set": known.label if known and c["model"] != current else "",
-                "needs": needs(models, c),
+                "set": known.label
+                if known and c["model"] != current and not _only_parts(c)
+                else "",
+                "needs": needs(models, c, meta),
                 "selected": c["id"] == chosen,
                 "too_long": length > limits.MAX_CLIP_SECONDS + 1e-6,
                 "clean": c["clean"],

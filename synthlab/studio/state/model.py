@@ -934,6 +934,8 @@ def _map_song(sg, fn) -> None:
     for sec in sg.get("sections") or []:
         if isinstance(sec, dict) and isinstance(sec.get("audio"), list):
             sec["audio"] = _map_lane(sec["audio"], fn)
+        if isinstance(sec, dict) and isinstance(sec.get("stacks"), dict):
+            sec["stacks"] = {t: _map_lane(v, fn) for t, v in sec["stacks"].items()}
 
 
 def _map_baselines(baselines, fn) -> None:
@@ -1000,6 +1002,9 @@ def song_clip_names(sg) -> tuple[list[str], list[str]]:
     for sec in sg.get("sections") or []:
         if isinstance(sec, dict):
             takes += _lane_names(sec.get("audio"))
+            stacks = sec.get("stacks")
+            for held in stacks.values() if isinstance(stacks, dict) else ():
+                takes += _lane_names(held)
     return takes, shots
 
 

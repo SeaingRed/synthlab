@@ -1,6 +1,7 @@
-# Sample Lab (`routes/lab.py`, `sources.py`, `lab.py`, `labchops.py`, `labclean.py`, `labmake.py`, `labjobs.py`)
+# Sample Lab (`routes/lab.py`, `sources.py`, `lab.py`, `labchops.py`, `labclean.py`, `labmake.py`, `labjobs.py`, `labask.py`, `labpull.py`)
 
-The Lab view: whole-song import, tempo / bars / key, stem separation,
+The Lab view: whole-song import, tempo / bars / key, stem separation, a
+part pulled out by typing its name,
 chops (cut, cleaned, kept as clips), whole stems out, and what a region
 or a stem's region becomes. Index: `README.md`.
 
@@ -10,7 +11,7 @@ sounds — and, from a stem, a playable voice, vocal chops, a drum pattern,
 a kit, or a take on the song. Engine halves: `synthlab/analysis/rhythm.py`
 + `key.py` + `voiced.py` + `drumhits.py` (the root `docs/engine.md`) and
 `synthlab/stems.py`. Tests: `tests/studio/test_lab.py`,
-`test_lab_stems.py`, `test_lab_make.py`, `test_lab_chops.py`, `test_lab_clean.py`, `tests/test_stems.py`,
+`test_lab_stems.py`, `test_lab_make.py`, `test_lab_chops.py`, `test_lab_clean.py`, `test_lab_ask.py`, `tests/test_stems.py`, `tests/test_stems_runtime.py`,
 `tests/test_song_analysis.py`, `tests/test_voiced.py`,
 `tests/test_drumhits.py`, the journey `tests/browser/test_lab.py`; the
 audio they use is rendered by the engine (`tests/songs.py`). Opt-in, with
@@ -65,7 +66,8 @@ an audition is cut to 30 s instead. Chops and cleaning: `MAX_LAB_CHOPS`
 64 a source, `MIN_CHOP_SECONDS` 0.05, `MAX_CHOP_NAME_CHARS` 60,
 `MAX_LAB_AUTO_SECONDS` 120 (what Auto by transients / syllables listens
 to), `LAB_CLEAN_DB_RANGE` -60..-20 (gate and trim), `LAB_FADE_MS_RANGE`
-0..500, `LAB_GAIN_DB_RANGE` -24..+24. A whole stem is only ever
+0..500, `LAB_GAIN_DB_RANGE` -24..+24; `MAX_LAB_PARTS` 8 pulled parts a
+source (their files count in `MAX_SOURCES_BYTES`). A whole stem is only ever
 downloaded, so it is bounded by `MAX_SOURCE_SECONDS` alone.
 
 ## A meter guess
@@ -599,6 +601,56 @@ it was measured on its own, see "Separation": runs differ by ~10 s). On
 the one real song its guitar stem came out silent (-66 dB) and its
 piano stem 19 dB under the mix: upstream calls the model experimental.
 
+## Pull out…
+
+**Type which part you want** (`#lab-ask`, a row of the song's bar; `POST
+/lab/ask` `text`): "the vocals", "snare", "sub bass", "everything but the
+drums". Enter runs it, whether or not the song is separated: when it is
+not (or its set lacks what was asked: only the 6-stem model makes guitar
+and piano), it is separated first and the request finishes by itself (the
+job's `then`, in the status line). The answer is **a lane of its own**,
+named after the plan, picked, so ▶, Keep clip, ⤷ Sampler, ✂ Chop, → Song
+and the FLAC / WAV links act on it as on any stem's; its region moves to
+where the part sounds. ✕ on its head removes it (`POST /lab/part`).
+
+- **Words → plan** (`labask.read`, pure, offline): a closed vocabulary
+  (`PARTS`: the stems, and kick / snare / clap / hats / cymbals, sub,
+  lead / backing), synonyms, typos (never on a short word: "bus" is not
+  bass), "X and Y", "X without Y", "everything but X", "instrumental",
+  "acapella". A plan's name reads back to the same plan. What no stem
+  holds on its own (strings, a shaker) and words it does not know are a
+  `Refusal` with the nearest parts, as chips beside the field — never the
+  nearest thing passed off as what was asked. Unknown words go to Gemini
+  first when there is a key (`labask.ask`, text only, on `takecoach`'s
+  client): it may only answer from `PARTS`, held to it here.
+- **A plan → audio** (`labpull.take`): a whole stem that was asked for is
+  its own lane, nothing copied. Several, or everything less one, is the
+  sum of the stems. A part *inside* a stem is an approximation with no
+  second model, and says so (the lane's **≈**, the said line):
+  **drums** by hits and spectra (`drum_masks`: the hits
+  `analysis.drumhits` finds, a non-negative factorisation whose
+  activations may only start on them, soft masks that sum to one, what no
+  hit explains kept apart as `rest`), **sub** the bass under 90 Hz, zero
+  phase, **lead / backing** by stereo width. Measured on engine-rendered
+  drums (kick on every beat, snare on 2 and 4 *over* a kick, eighth hats;
+  each drum's own track projected on the result): the pulled kick keeps
+  the kick at -0.9 dB with the hats at -64 and the snare at -33; the hats
+  -0.7 (kick -85, snare -27); the snare, never once alone, -3.7 (kick -34,
+  hats -23). On a real mix's drums stem the kick lane is the stem less 2 dB
+  under 120 Hz and less 22 above 1 kHz. A drum with no hit, a silent stem, or
+  backing vocals out of a mono one is an error in words
+  (`PullError`), and the stems stay.
+- **Kept** as `<source>/parts/part-<10 hex>.flac` with an entry in the
+  meta's `parts` (`sources.save_part`; the id is a hash of the plan, the
+  stem set and `labjobs.PULL_REV`, so asking again finds the lane that is
+  there: bump the rev when `labpull` changes what it makes). An entry
+  with no file is dropped by `clean_meta`. A chop cut from a removed part
+  says it needs it.
+- **Not**: a part is no row of the clip library's Stems group and cannot
+  be laid on the song whole (`longaudio` refuses it: a long item names a
+  stem of a model) — keep up to 30 s of it as a clip or a take, or
+  download it.
+
 ## Separation
 
 **Separation** (`synthlab/stems.py`, optional extra `stems` =
@@ -634,11 +686,35 @@ on an i9-14900K and peaks at 2.7 GB, same output to 3e-7. Don't turn it
 back on without measuring (`tools/lab_measure.py`). The model's stems
 are four predictions, not a partition: they sum to the mix closely, not
 exactly. A synth "voice" lands in `other`, not `vocals`. After a
-separation the key is read again from the stems (above, "Key"). Without
-the extra or the model the Lab still
+separation the key is read again from the stems (above, "Key").
+
+**Where the graph runs** (`stems.make_separator`): in process when
+`onnxruntime` imports, else **in a helper** (`synthlab/stemsruntime.py`)
+— ONNX Runtime has no wheel for Python 3.15, so on 3.15 it is always the
+helper: a Python 3.14 with ONNX Runtime 1.32, NumPy and three small
+packages, made once with **uv** in `%LOCALAPPDATA%\synthlab\stems-runtime`
+(`SYNTHLAB_STEMS_RUNTIME` overrides; never in the repo), about 32 MB to
+download and 22 more when uv has no 3.14 yet, 102 MB on disk. The wheels
+are pinned and `--require-hashes`, for x64 and ARM64; the Python is asked
+for by architecture; `UV_PYTHON` and any venv are cleared from uv's
+environment; it is built under a temp name and renamed when its own
+check has run, so a folder that is there works. A changed pin is a new
+folder (`REV`). `stemsworker.py` runs in it: one segment out over stdin,
+its stems back over stdout, the same session options and threads as in
+process. It is killed on cancel (in the middle of a segment), closed when
+the job ends, and leaves by itself when the studio's end of its stdin
+closes, so a crash leaves no orphan. `availability()` answers `setup`,
+the MB still to fetch, which the `hx-confirm` names beside the model's;
+without uv it says so. Measured (i9-14900K, E-cores only): made in 2.9 s
+with the wheels cached, the model loaded in 2.6 s, 2.7 s a segment, a
+35 s song separated in 22 s.
+
+Without the runtime or the model the Lab still
 imports, analyses and cuts; the button says what is missing. No test
-needs the model or the network (`tests/conftest.py` points the model
-dir at an empty temp and makes the downloader's opener refuse); the two
+needs the model, the helper or the network (`tests/conftest.py` points the
+model and runtime dirs at an empty temp, hides uv and makes the
+downloader's opener refuse; `tests/test_stems_runtime.py` runs the real
+worker loop with a stand-in graph); the two
 that run the real model are opt-in (`SYNTHLAB_STEMS_MODEL_DIR`,
 `SYNTHLAB_TEST_AUDIO`). `tools/lab_measure.py` measures time, memory
 and stem content on a machine.
@@ -824,6 +900,7 @@ right to sample or separate a recording is the user's job.
 
 ## Not built
 
-**Not built**: a clip picker on the Song page itself (the route is there);
+**Not built**: a pulled part laid whole on the song ("Pull out…"); a
+clip picker on the Song page itself (the route is there);
 hats under snares, toms and claps in the drum reading; the formant
 voice on the live worklet.

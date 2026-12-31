@@ -44,6 +44,10 @@ lifespan's shutdown, so the lifespan alone cannot end a stream.
 `EventBus.close()` (lock-free: it runs in the signal handler) first.
 The lifespan closes it too (TestClient, other servers). Launch through
 `make_server`, never bare `uvicorn.run`, or one open tab holds Ctrl+C.
+A request still rendering is waited for, `server.STOP_SECONDS` at most or
+until a second Ctrl+C; uvicorn then skips the lifespan's shutdown, where
+a pending save is flushed, so `StudioServer.shutdown` runs it itself, and
+what was cut off prints no traceback (`_Quiet`).
 
 ## Progress
 

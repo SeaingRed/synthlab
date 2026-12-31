@@ -827,12 +827,23 @@ take_turns = {
     "turns": Opt(Num(1, limits.MAX_SECTION_BARS, integer=True)),
     # beats into its bar the take starts (absent: on the bar line)
     "beat": Opt(Num(0.0, limits.MAX_TAKE_BEAT, example=1.5)),
+    # a piece of a take (takestack.py): the beats of its clip it leaves out,
+    # and the beats it plays (absent: from its start, to its end)
+    "skip": Opt(Num(0.0, limits.MAX_TAKE_SPAN, example=4.0)),
+    "span": Opt(Num(0.0, limits.MAX_TAKE_SPAN, example=8.0)),
 }
+
+
+# ... and a clip of the working loop, which is never a piece of one
+loop_turns = {k: v for k, v in take_turns.items() if k not in ("skip", "span")}
+_NOT_STACKED = ("track_id", "turn", "turns", "span")
 
 
 def take_post(out: dict, raw: dict) -> dict:
     if not out.get("turn"):
         out["turns"] = None
+    else:  # a loop goes round whole
+        out["skip"] = out["span"] = None
     for k in take_turns:
         if not out.get(k):
             out.pop(k, None)
@@ -1240,7 +1251,7 @@ def nodes() -> SimpleNamespace:
                     "clip": Leaf(_clip_name, "clip", example="take"),
                     "at_bar": Num(0, 100_000, 0, integer=True),
                     "gain": Num(0.0, 1.5, 1.0),
-                    **take_turns,
+                    **loop_turns,
                 },
                 post=take_post,
             ),
@@ -1846,6 +1857,13 @@ def nodes() -> SimpleNamespace:
         post=take_post,
     )
 
+    # a take on the pile (takestack.py): whole, never a loop
+    stacked = Record(
+        {k: v for k, v in take.fields.items() if k not in _NOT_STACKED},
+        key=("clip",),
+        post=take_post,
+    )
+
     def lane_post(out: dict, raw: dict) -> dict:
         out["points"] = sorted(out["points"], key=lambda p: p[0])
         return out
@@ -1881,6 +1899,9 @@ def nodes() -> SimpleNamespace:
         # its section and its cell)
         if not out.get("spans"):
             out.pop("spans", None)
+        # ... nor unless takes are stacked in it (takestack.py)
+        if not out.get("stacks"):
+            out.pop("stacks", None)
         # ... nor unless it has an energy or a chord track of its own
         if out.get("energy") is None:
             out.pop("energy", None)
@@ -1922,6 +1943,17 @@ def nodes() -> SimpleNamespace:
             ),
             # {track id: [at, len]}: absent for a track = the whole section
             "spans": MapOf(sid, span, max_len=limits.MAX_TRACKS),
+            # {track id: every take recorded there}; the heard ones are `audio`
+            "stacks": MapOf(
+                sid,
+                ListOf(
+                    stacked,
+                    max_len=limits.MAX_STACK_TAKES,
+                    unique=lambda e: e["clip"],
+                ),
+                max_len=limits.MAX_TRACKS,
+                drop_empty=True,
+            ),
             # song creation: how full the section is meant to be (0..1, the
             # arranger's energy lane), and a chord track that overrides the
             # song's for this section
@@ -2064,6 +2096,13 @@ def nodes() -> SimpleNamespace:
                 a for a in sec["audio"] if kinds.get(a["track_id"]) == "audio"
             ]
             sec["bars"] = min(limits.MAX_SECTION_BARS, max(sec["bars"], longest))
+            stacks = {
+                tid: st
+                for tid, st in (sec.pop("stacks", None) or {}).items()
+                if kinds.get(tid) == "audio"
+            }
+            if stacks:
+                sec["stacks"] = stacks
             # an audio track's lanes sit on its row, while it has a take here
             taking = {a["track_id"] for a in sec["audio"]}
             auto = {

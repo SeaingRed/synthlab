@@ -471,6 +471,67 @@ level (`gain`, 0-1.5). `op=remove`
 takes the reference off the song; the clip stays in the store. One undo
 step each (`tests/studio/test_take_place.py`).
 
+### Stacked takes
+
+**A mic take over another stacks; which is heard is chosen bar by bar**
+(`studio/takestack.py`, `POST /song/take` with `stack=1`, `POST
+/song/take/stack`, `static/songstack.js`; `tests/studio/test_song_ask.py`,
+`tests/browser/test_song_ask.py`). `section["stacks"] = {track id: [{clip,
+at_bar, gain, …}]}` holds the whole takes and is **absent until two takes
+overlap** (so no older song or key moved); what is heard stays in
+`section["audio"]`, as pieces: a take with a `skip` (beats of its clip it
+leaves out) and a `span` (beats it plays). **The stack is never rendered**:
+the render, a move, a level and the undo ring see placed takes. Two pieces
+that meet cross over 8 ms (`arrange._piece`, `PIECE_FADE`); a piece that is
+the whole of its take again is the plain take it was.
+
+- Recording: with "every loop pass is a take" (`#rec-passes`, on) each time
+  round posts with `stack=1` and one `run` id (one undo step), `heard=0` for
+  all but the last full pass; a scrap under half a second is dropped.
+- The page: a line a take under the track (`.arr-stack`; takes that do not
+  overlap share a line, `takestack.lanes` `row`), ☰ on the head hides them.
+  A drag along a take is `op=pick` with `from` / `to` in beats: whole bars,
+  beats from 48 px a bar or with Alt. Its number takes all of it; ✕ is
+  `discard` (the clip stays in Clips); "Keep what is heard" is `flatten`.
+- Cutting a section cuts its stacks (`takestack.cut`), a copied range or a
+  jam's capture carries them, a deleted track drops them, `state.model`'s
+  `song_clip_names` counts them (a project file holds every take).
+- At most `MAX_STACK_TAKES` (32) a pile, `MAX_LANE_CLIPS` (64) takes and
+  pieces a section.
+
+### Words on a take
+
+**A vocal clip's words** (`studio/lyrics.py`) live in the clip's meta —
+`"words": [[text, start, end(, true ends a line)]]`, seconds — so they go
+where the recording goes and are no part of the song or its undo. Typed in
+the take's menu (`POST /song/take/{clip}/words`) or written down by Gemini
+(`POST /song/take/{clip}/hear`; `/song/track/{id}/hear` for every take of a
+track without words: the audio is sent, `agent.md`). **The times are an
+estimate**: the words are shared over where the clip sings
+(`analysis.voiced.syllables`) by their syllables, a line a phrase when there
+are as many of each; an edited text keeps the times of the words it kept.
+The chip draws each line where it is sung (`lyrics.lines`, only the words
+whose middle a piece plays) and lights it as it plays; under 44 px wide they
+are in its tooltip.
+
+### Ask for a part
+
+**The chat bar** (`fragments/song_ask.html`, `static/songask.js`, `POST
+/song/ask`, `studio/songask.py`): plain words to a part on the timeline, one
+undo step, which then plays. `read` turns the words into actions (`OPS`:
+part, busier / sparser / again, tone, level, clear) over the generators in
+`gen/`; it is `sure` when every word that asks for something was understood,
+and then **nothing is sent anywhere**. Otherwise Gemini answers with the same
+actions, or notes it writes out (`notes`, `hits`: held to the key and the
+grid) — with no key the words are done as read, and a note says so. The
+section is the one named ("drop 1" is Drop 1a and 1b, "the last chorus"),
+else the selected one; one the song has not got is refused, never guessed. A
+part goes on a track of its role that is silent there, else a new one; with
+all `MAX_SYNTH_TRACKS` taken, on the track of that role whose name fits
+best, and the answer says what it replaced. `again=1` takes the last answer
+back first. The bar stands outside `#song-arranger`, whose swaps would wipe
+what is typed.
+
 ### Long audio: a whole stem on the timeline
 
 **Long audio** (`song_model.py`

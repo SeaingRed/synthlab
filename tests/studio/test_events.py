@@ -773,3 +773,33 @@ def test_a_long_origin_id_is_cut(tmp_path):
         "/fragment/fx/add", data={"scope": "layer", "kind": "reverb"}, headers=headers
     )
     assert _changes(sub)[0]["origin"] == "x" * 64
+
+
+def test_a_second_ctrl_c_during_a_render_saves_and_prints_no_traceback(tmp_path, capfd):
+    """One request still running, two interrupts: the server goes as soon as
+    it can, a save still pending is written, and nothing cut off is told as
+    an error."""
+    with serving(tmp_path) as (app, server, thread, port):
+        inside = threading.Event()
+
+        @app.get("/slow-for-the-test")
+        def slow():
+            inside.set()
+            time.sleep(0.6)
+            return "late"
+
+        app.router.routes.insert(0, app.router.routes.pop())
+        call = threading.Thread(
+            target=lambda: Stream(port, path="/slow-for-the-test"), daemon=True
+        )
+        call.start()
+        assert inside.wait(TIMEOUT)
+        app.state.studio.save_soon(delay=60.0)
+        server.handle_exit(signal.SIGINT, None)
+        time.sleep(0.2)
+        server.handle_exit(signal.SIGINT, None)
+        thread.join(TIMEOUT)
+        assert not thread.is_alive()
+        assert (tmp_path / "state.json").exists()
+    said = capfd.readouterr()
+    assert "Traceback" not in said.err + said.out

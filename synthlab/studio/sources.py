@@ -12,6 +12,7 @@ travel as they always did.
                            /mix.peaks.npy        the waveform overview (peak)
                            /mix.rms.npy          ... and its body (RMS)
                            /stems-<model>/<stem>.flac   once separated
+                           /parts/<id>.flac      pulled out by name (labask.py)
 
 - **Content-addressed** like the sampler: the id is the first 16 hex of the
   SHA-1 of the decoded 16-bit PCM, so the same song uploaded twice is one
@@ -67,6 +68,9 @@ ALL_STEMS = tuple(dict.fromkeys(s for m in stems.MODELS.values() for s in m.sour
 KEY_NAMES = tuple(f"{n} {m}" for m in MODES for n in NOTE_NAMES)
 
 
+_PART_ID = re.compile(r"part-[0-9a-f]{10}")
+
+
 class SourceError(ValueError):
     """An upload or a store operation refused; str(err) is the toast."""
 
@@ -80,6 +84,32 @@ def stem_names(model: str) -> tuple[str, ...]:
     folder from another version is still four files if it is anything)."""
     known = stems.MODELS.get(model)
     return known.sources if known else STEM_NAMES
+
+
+def is_part(name) -> bool:
+    """Is a lane's name the id of a pulled part (`meta["parts"]`), not a
+    stem's. Its shape alone: safe to join into a path."""
+    return isinstance(name, str) and _PART_ID.fullmatch(name) is not None
+
+
+def lane_names(meta: dict) -> tuple[str, ...]:
+    """Every lane under the mix, in the page's order: the stems of the set
+    the source shows, then its pulled parts. () with no stems. What
+    `picked`, `read_sum` and the levels may name."""
+    model = meta["stems"]["model"]
+    if not model:
+        return ()
+    return (*stem_names(model), *(p["id"] for p in meta.get("parts", ())))
+
+
+def find_part(meta: dict, pid: str) -> dict | None:
+    return next((p for p in meta.get("parts", ()) if p["id"] == pid), None)
+
+
+def label_of(meta: dict, name: str) -> str:
+    """A lane in words: a stem's own name, a part's ("kick")."""
+    part = find_part(meta, name) if is_part(name) else None
+    return part["name"] if part else "a removed part" if is_part(name) else name
 
 
 def _sf():
@@ -244,20 +274,53 @@ def _clean_levels(raw) -> dict:
 
 
 def levels(meta: dict) -> dict[str, float]:
-    """The level (dB) of every stem of the set the source shows; {} with
-    no stems. A stem never moved is 0."""
+    """The level (dB) of every lane (`lane_names`): the stems of the set
+    the source shows and the pulled parts; {} with no stems. One never
+    moved is 0."""
     model = meta["stems"]["model"]
     if not model:
         return {}
     mine = meta.get("levels", {}).get(model, {})
-    return {s: mine.get(s, 0.0) for s in stem_names(model)}
+    parts = {p["id"]: p["level"] for p in meta.get("parts", ())}
+    return {s: mine.get(s, 0.0) for s in stem_names(model)} | parts
 
 
 def set_level(meta: dict, stem: str, db) -> None:
-    """Set one stem's level in the set the source shows (clamped)."""
+    """Set one lane's level (clamped): a stem's in the set the source
+    shows, a part's on the part."""
     model = meta["stems"]["model"]
+    part = find_part(meta, stem)
+    if part is not None:
+        part["level"] = level_db(db)
     if model and stem in stem_names(model):
         meta.setdefault("levels", {}).setdefault(model, {})[stem] = level_db(db)
+
+
+def _clean_parts(raw) -> list[dict]:
+    """A source's pulled parts, each held to type and range: an id, a name
+    in a clip name's characters, what it was asked as and is made of, what
+    is approximate about it, its lane's level."""
+    raw = raw if isinstance(raw, list) else []
+    out: list[dict] = []
+    for p in raw[: limits.MAX_LAB_PARTS * 4]:
+        if not isinstance(p, dict) or not is_part(p.get("id")):
+            continue
+        if any(p["id"] == q["id"] for q in out):
+            continue
+        given = p.get("stems") if isinstance(p.get("stems"), list) else []
+        name = " ".join(_text(p.get("name"), 200).split())
+        name = re.sub(r"[^\w +().-]", "", name)[: limits.MAX_CHOP_NAME_CHARS].strip()
+        out.append(
+            {
+                "id": p["id"],
+                "name": name or "part",
+                "ask": " ".join(_text(p.get("ask"), 120).split()),
+                "stems": [s for s in ALL_STEMS if s in given],
+                "about": _text(p.get("about"), 300),
+                "level": level_db(p.get("level")),
+            }
+        )
+    return out[: limits.MAX_LAB_PARTS]
 
 
 _CHOP_ID = re.compile(r"[0-9a-f]{4,12}")
@@ -280,6 +343,9 @@ def _clean_chop(c, seconds: float) -> dict | None:
     given = c.get("stems") if isinstance(c.get("stems"), list) else []
     names = stem_names(model) if model in stems.MODELS else ()
     picked = [s for s in names if s in given]
+    if model in stems.MODELS:  # a pulled part that was removed is kept named:
+        ids = dict.fromkeys(s for s in given[:32] if is_part(s))  # the row says so
+        picked += list(ids)[: limits.MAX_LAB_PARTS]
     lv = c.get("levels") if isinstance(c.get("levels"), dict) else {}
     lv = {s: level_db(lv.get(s)) for s in picked if s in lv}
     clip = c.get("clip") if isinstance(c.get("clip"), str) else ""
@@ -335,6 +401,7 @@ def clean_meta(raw, sid: str) -> dict:
     scores = an.get("key_scores") if isinstance(an.get("key_scores"), list) else []
     picked = raw.get("picked") if isinstance(raw.get("picked"), list) else []
     chops = _clean_chops(raw.get("chops"), seconds)
+    parts = _clean_parts(raw.get("parts"))
     return {
         "id": sid,
         "name": safe_name(_text(raw.get("name"), 200), "song")[
@@ -382,7 +449,9 @@ def clean_meta(raw, sid: str) -> dict:
             "length": _num(view.get("length"), 0.0, limits.MAX_SOURCE_SECONDS, 0.0),
         },
         # the stems the region plays and sends ([] = the mix)
-        "picked": [s for s in ALL_STEMS if s in picked],
+        "picked": [s for s in (*ALL_STEMS, *(p["id"] for p in parts)) if s in picked],
+        # what "Pull out…" made from the stems (labask.py, labpull.py)
+        "parts": parts,
         # each stem's level in what the region plays and sends, in dB, per
         # stem set (0 dB is not stored): never a render input
         "levels": _clean_levels(raw.get("levels")),
@@ -412,7 +481,8 @@ def read_meta(data_dir: Path, sid: str) -> dict | None:
     meta = clean_meta(raw, sid)
     if not stem_dir_ok(d, meta["stems"]["model"]):
         meta["stems"] = {"model": "", "seconds": 0.0}
-    have = stem_names(meta["stems"]["model"]) if meta["stems"]["model"] else ()
+    meta["parts"] = [p for p in meta["parts"] if _part_file(d, p["id"]).is_file()]
+    have = lane_names(meta)
     meta["picked"] = [s for s in meta["picked"] if s in have]
     return meta
 
@@ -468,7 +538,7 @@ def sweep(data_dir: Path) -> int:
         for d in list(root.iterdir()):
             if not d.is_dir():
                 continue
-            for p in list(d.iterdir()):
+            for p in [*d.iterdir(), *(d / "parts").glob("*")]:
                 if ".tmp" in p.name:
                     shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(
                         missing_ok=True
@@ -583,6 +653,67 @@ def save_stems(data_dir: Path, sid: str, model: str, stems: dict, seconds: float
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _part_file(d: Path, pid: str) -> Path:
+    return d / "parts" / f"{pid}.flac"
+
+
+def save_part(data_dir: Path, sid: str, part: dict, audio: np.ndarray) -> dict | None:
+    """Keep a pulled part (n, 2) with its source and make it what the region
+    plays: the audio and its outline first, then the meta. `part` is its
+    meta (`_clean_parts`); one of the same id is replaced. The source's new
+    meta; `SourceError` when there is no room."""
+    d = source_dir(data_dir, sid)
+    if d is None or not d.is_dir() or not is_part(part["id"]):
+        raise SourceError("That song is gone.")
+    room_for_part(data_dir, sid, part["id"])
+    if store_bytes(data_dir) + len(audio) * 2 > limits.MAX_SOURCES_BYTES:
+        raise SourceError("The Lab's disk budget is full: delete a song first.")
+    path = _part_file(d, part["id"])
+    path.parent.mkdir(exist_ok=True)
+    peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
+    # a sum of stems may pass full scale where the mix did not
+    _write_flac(path, audio / max(peak, 1.0))
+    _save_peaks(path.parent, part["id"], audio / max(peak, 1.0))
+
+    def change(m: dict) -> None:
+        m["parts"] = [*(p for p in m["parts"] if p["id"] != part["id"]), part]
+        m["picked"] = [part["id"]]
+
+    return update_meta(data_dir, sid, change)
+
+
+def room_for_part(data_dir: Path, sid: str, pid: str) -> None:
+    """`SourceError` when the source holds as many parts as it may."""
+    meta = read_meta(data_dir, sid)
+    if meta is None:
+        raise SourceError("That song is gone.")
+    if find_part(meta, pid) is None and len(meta["parts"]) >= limits.MAX_LAB_PARTS:
+        raise SourceError(
+            f"A song holds {limits.MAX_LAB_PARTS} pulled parts: remove one first."
+        )
+
+
+def remove_part(data_dir: Path, sid: str, pid: str) -> dict | None:
+    """Take a pulled part off its source. Clips made from it are copies and
+    stay; None when there is no such part."""
+    meta, d = read_meta(data_dir, sid), source_dir(data_dir, sid)
+    if meta is None or d is None or find_part(meta, pid) is None:
+        return None
+
+    def change(m: dict) -> None:
+        m["parts"] = [p for p in m["parts"] if p["id"] != pid]
+        m["picked"] = [s for s in m["picked"] if s != pid]
+
+    out = update_meta(data_dir, sid, change)
+    path = _part_file(d, pid)
+    for p in (path, *(path.with_name(f"{pid}.{k}.npy") for k in ("peaks", "rms"))):
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass  # something plays it: the id is free, the next pull replaces it
+    return out
+
+
 def models_on_disk(data_dir: Path, sid: str) -> tuple[str, ...]:
     """The ids of the stem sets a source holds, finished, in `stems.MODELS`
     order (a source keeps the 4-stem and the 6-stem set once both are made)."""
@@ -602,8 +733,9 @@ def with_model(meta: dict, model: str) -> dict:
 
 
 def stem_path(data_dir: Path, sid: str, name: str, model: str = "") -> Path | None:
-    """The stored FLAC of a source's mix (`name` "mix") or of one stem of
-    `model`'s set (default: the set the source shows) — None for a bad id,
+    """The stored FLAC of a source's mix (`name` "mix"), of a pulled part
+    (its id) or of one stem of `model`'s set (default: the set the source
+    shows) — None for a bad id,
     a set that is not on disk, or a stem that set does not have. The one
     way a download reaches a path."""
     meta = read_meta(data_dir, sid)
@@ -612,6 +744,8 @@ def stem_path(data_dir: Path, sid: str, name: str, model: str = "") -> Path | No
         return None
     if name == MIX:
         return d / f"{MIX}.flac"
+    if find_part(meta, name) is not None:
+        return _part_file(d, name)
     model = model or meta["stems"]["model"]
     # a model this build knows, or the one the (cleaned) meta itself names:
     # nothing else is ever joined into a path
@@ -706,6 +840,8 @@ def _path(data_dir: Path, meta: dict, stem: str) -> Path | None:
         return None
     if stem == MIX:
         return d / f"{MIX}.flac"
+    if is_part(stem):
+        return _part_file(d, stem) if find_part(meta, stem) else None
     if meta["stems"]["model"] and stem in stem_names(meta["stems"]["model"]):
         return _stem_dir(d, meta["stems"]["model"]) / f"{stem}.flac"
     return None
@@ -746,8 +882,7 @@ def read_sum(
     the sum is the plain one, bit for bit. A boosted sum that passes full
     scale is scaled down to it, not clipped (the store's rule for a decode
     that does: a clip is 16-bit)."""
-    model = meta["stems"]["model"]
-    names = [s for s in stem_names(model) if s in stems] if model else []
+    names = [s for s in lane_names(meta) if s in stems]
     if not names:
         return read(data_dir, meta, MIX, start, frames)
     parts = [read(data_dir, meta, s, start, frames) for s in names]
