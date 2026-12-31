@@ -55,7 +55,7 @@ PER_ITEM = {
     "hit-pad",
     "fold",
     "load",  # a saved beat's card (B1's sound-card)
-    "fxc-row",  # a chain in the chain browser (its opener is the command)
+    "fxb-row",  # a row of the effects browser (its opener is the command)
 }
 
 

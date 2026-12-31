@@ -57,6 +57,7 @@ _TRACK_SOUND = (
     "drum_mix",
     "drum_samples",
     "drum_chokes",
+    "drum_fx",
 )
 
 
@@ -662,6 +663,7 @@ class History:
             chain = self.fx_chain(step[_FX_STEP])
             if chain is not None and step["track"] == self.song_edit_track:
                 chain[:] = copy.deepcopy(step["chain"])
+                self.tidy_drum_fx()
                 self._put_knob_targets(step.get("knob_targets"))
                 return True
         return False

@@ -23,11 +23,11 @@
   </span>
   <div class="insp-tabs" role="tablist" aria-label="Inspector">
     {% for key, word, tip in [
-      ("pattern", "Pattern", "The block's notes or steps, its length and its automation"),
+      ("pattern", "Takes" if i.kind == "audio" else "Pattern", "Every recording on this track: where each sits, its words, its own effects" if i.kind == "audio" else "The block's notes or steps, its length and its automation"),
       ("sound", "Kit" if i.kind == "drums" else "Sound", "Its kit, every voice of it" if i.kind == "drums" else "Its synth: every knob, heard as it turns while the song plays"),
       ("fx", "FX", "Its effects, in order"),
       ("mix", "Mix", "Its level, pan, sends, duck and EQ, and the returns")] %}
-    {% if (key == "pattern" and i.kind != "audio") or (key == "sound" and i.track and i.kind != "audio") or (key in ("fx", "mix") and i.track) %}
+    {% if key == "pattern" or (key == "sound" and i.track and i.kind != "audio") or (key in ("fx", "mix") and i.track) %}
     <button type="button" role="tab" class="insp-tab" data-insp-tab="{{ key }}" aria-selected="false" aria-controls="view"
             data-cmd="Inspector: {{ word }}" data-cmd-group="Song" title="{{ tip }}">{{ word }}</button>
     {% endif %}

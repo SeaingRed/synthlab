@@ -996,6 +996,16 @@ with one is the section with that lane drawn by hand.
 
 ### An audio track's rack and lanes
 
+**Effects go on anything that sounds**: a layer, one drum
+(`Arrangement.drum_fx`, absent when unset), the drum bus, an audio track,
+one take (`fx` on the take, before the track's), a mixer return, the live
+vocal chain, the booth, the master. Each rack's "+ add…" opens the one
+**effects browser** (`fxcatalog.py`, `fragments/fx_browser.html`,
+`static/fxbrowse.js`): every unit with a line saying what it does, grouped,
+searchable, what suits this rack first, and the chains on their own tab.
+The rack's `<select class="fx-adder">` stays the control it drives. A rack
+holds 12 (`fxrack.MAX_UNITS`), a cell 8 lanes (`limits.MAX_CELL_LANES`).
+
 **An audio track's rack and lanes** (`mixer.edit_rack`,
 `routes/mixer.py` `track_rack`, `song_model._own_takes`,
 `render._take_stems`; `tests/studio/test_audio_fx.py`,
@@ -1721,6 +1731,10 @@ swap to `/view/song` cues no loop preview. Its regions build
 
 ### The inspector
 
+(A track of takes has **Takes | FX | Mix**: Takes lists every take of the
+track by section, and the open one's level, fades, words and its own
+effects — `fragments/take_forms.html`, `POST /song/take/fx`.)
+
 One bar and one pane for whatever is selected (`fragments/song_insp.html`,
 `static/songinsp.js`, `service/songpage.py` `inspected_track`):
 **Pattern** (the block's editor; none for an audio track, whose FX tab is
@@ -1739,6 +1753,12 @@ every sound, over the page's one list; a click puts it on the selected
 synth track and ↑ ↓ step through them, one visit = one undo step; ▷ plays
 its phrase and changes nothing; a row drags onto a synth lane), **Beats**
 and **Loops** (the loop shelf), **Patterns** (the pool).
+
+**It stands where it is put** (`static/songside.js`; `data-side-at` left |
+right | float, this browser's own, "synthlab.songSideAt"): drag its bar to
+take it out and to either edge to dock it, double-click the bar or press ⧉
+to pop it out or back, ✕ or **B** to fold it — folded, an edge button
+brings it back.
 
 ### What the timeline shows
 

@@ -145,6 +145,13 @@
                           style="--fill: 50.0%"
                           title="Grid strum: a chord's notes in the note grid start this many ms apart, low to high (negative: high to low) — in the loop and the song. 0 = together. An arp plays one note a step, so it has nothing to strum. The live keys have their own: “keys strum”, on the keyboard dock"></label>
       <output for="t-strum" data-unit="ms">0 ms</output>
+      <label>guitar <select class="field field-s" name="guitar" title="Guitar: the grid's chords strummed or picked in this pattern, in the loop and the song. Grid strum is then the pick's speed across the strings (0: 5 ms a string). An arp wins over it">
+        <option value="">off</option>
+        <option value="drawn" >as drawn</option><option value="campfire" >campfire</option><option value="ballad" >ballad</option><option value="folk" >folk (bass, strum)</option><option value="fingerpick" >fingerpicked</option><option value="travis" >travis picking</option><option value="pop" >pop sixteenths</option><option value="funk" >funk</option><option value="reggae" >reggae skank</option><option value="rock" >rock eighths</option><option value="chug" >metal chug</option><option value="gallop" >metal gallop</option><option value="tremolo" >tremolo picking</option><option value="waltz" >waltz (3/4)</option><option value="sixeight" >six-eight</option>
+      </select></label>
+      <label>shape <select class="field field-s" name="guitar_shape" title="The grip the guitar's hand takes for each chord">
+        <option value="open" title="low on the neck, open strings ringing (campfire)" >open chords</option><option value="barre" title="a movable shape, no open strings" >barre chords</option><option value="power" title="root, fifth and octave from the low E" >power chords</option><option value="low" title="root, fifth and octave from a low B (down-tuned)" >low power</option><option value="played" title="the notes themselves, one a string" >as played</option>
+      </select></label>
     </fieldset>
   </div><input type="hidden" name="span" value="1">
   <input type="hidden" name="oct" value="0">
@@ -284,11 +291,11 @@
                     data-anim="down" title="Every note down an octave" aria-label="transpose down an octave" data-cmd="Transpose down an octave" data-cmd-group="Pattern">−8va</button>
             <span class="ptm-sep" aria-hidden="true"></span>
             <span class="roll-stamp">
-            <select class="field field-s" data-roll-opt="q" aria-label="chord the stamp writes" title="The chord a stamp writes, in the key, from the row you click" data-cmd="Stamp chord" data-cmd-group="Pattern">
+            <select class="field field-s" id="roll-opt-q" data-roll-opt="q" aria-label="chord the stamp writes" title="The chord a stamp writes, in the key, from the row you click" data-cmd="Stamp chord" data-cmd-group="Pattern">
         
         <option value="triad">triad</option><option value="7th">7th</option><option value="9th">9th</option><option value="sus2">sus2</option><option value="sus4">sus4</option><option value="power">power</option>
       </select>
-      <select class="field field-s" data-roll-opt="len" aria-label="length of a stamped chord" title="How long a stamped chord is" data-cmd="Stamp length" data-cmd-group="Pattern">
+      <select class="field field-s" id="roll-opt-len" data-roll-opt="len" aria-label="length of a stamped chord" title="How long a stamped chord is" data-cmd="Stamp length" data-cmd-group="Pattern">
         
         <option value="1">1 step</option>
         
@@ -325,6 +332,15 @@
               title="Shorten the selected notes a step (Ctrl+←)" aria-label="shorten the selected notes" data-cmd="Shorten the selected notes" data-cmd-group="Pattern">⇤</button>
             <button type="button" class="btn btn-s btn-icon pt" hx-post="/fragment/pattern/notes/resize" hx-vals='{"by": "1"}' hx-swap="none" data-roll-op="len" data-menu
               title="Lengthen the selected notes a step (Ctrl+→)" aria-label="lengthen the selected notes" data-cmd="Lengthen the selected notes" data-cmd-group="Pattern">⇥</button>
+          </div>
+          <div class="ptm-row" role="group" aria-label="the selected notes">
+            <span class="caps ptm-cap">notes</span>
+            <span class="note-feel" role="group" aria-label="the selected notes' own timing and level">
+  <label title="Where the selected notes start: % of a step after their line (below 0: early). It replaces the step&#39;s nudge and the swing">starts <input class="field field-s" type="number" id="note-feel-start" data-note-feel="start" min="-50" max="50" step="1" disabled aria-label="the selected notes: starts, %"></label>
+  <label title="Where the selected notes are let go: % of a step after their last line (below 0: before it)">ends <input class="field field-s" type="number" id="note-feel-end" data-note-feel="end" min="-150" max="50" step="1" disabled aria-label="the selected notes: ends, %"></label>
+  <label title="How hard the selected notes are struck: % of their step&#39;s velocity, so one note of a chord can sit under the others">level <input class="field field-s" type="number" id="note-feel-level" data-note-feel="level" min="1" max="100" step="1" disabled aria-label="the selected notes: level, %"></label>
+  <button type="button" hidden hx-post="/fragment/pattern/notes/feel" hx-swap="none" data-note-feel-post></button>
+</span>
           </div>
           <div class="ptm-row" role="group" aria-label="velocity">
             <span class="caps ptm-cap">velocity</span>
@@ -598,9 +614,9 @@
       <div class="vel-lane" data-step="0" role="slider" tabindex="-1" aria-label="chance step 1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.0" value="1"></div><div class="vel-lane idle" data-step="1" role="slider" tabindex="-1" aria-label="chance step 2" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.1" value="1"></div><div class="vel-lane idle" data-step="2" role="slider" tabindex="-1" aria-label="chance step 3" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.2" value="1"></div><div class="vel-lane" data-step="3" role="slider" tabindex="-1" aria-label="chance step 4" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.3" value="1"></div><div class="vel-lane idle" data-step="4" role="slider" tabindex="-1" aria-label="chance step 5" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.4" value="1"></div><div class="vel-lane idle" data-step="5" role="slider" tabindex="-1" aria-label="chance step 6" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.5" value="1"></div><div class="vel-lane idle" data-step="6" role="slider" tabindex="-1" aria-label="chance step 7" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.6" value="1"></div><div class="vel-lane idle" data-step="7" role="slider" tabindex="-1" aria-label="chance step 8" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.7" value="1"></div><div class="vel-lane idle" data-step="8" role="slider" tabindex="-1" aria-label="chance step 9" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.8" value="1"></div><div class="vel-lane" data-step="9" role="slider" tabindex="-1" aria-label="chance step 10" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.9" value="1"></div><div class="vel-lane idle" data-step="10" role="slider" tabindex="-1" aria-label="chance step 11" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.10" value="1"></div><div class="vel-lane idle" data-step="11" role="slider" tabindex="-1" aria-label="chance step 12" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.11" value="1"></div><div class="vel-lane idle" data-step="12" role="slider" tabindex="-1" aria-label="chance step 13" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.12" value="1"></div><div class="vel-lane idle" data-step="13" role="slider" tabindex="-1" aria-label="chance step 14" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.13" value="1"></div><div class="vel-lane idle" data-step="14" role="slider" tabindex="-1" aria-label="chance step 15" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.14" value="1"></div><div class="vel-lane idle" data-step="15" role="slider" tabindex="-1" aria-label="chance step 16" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"><div class="vel-bar" style="--v: 1"></div><input type="hidden" name="nchance.15" value="1"></div>
     </div>
     
-    <div class="velrow lockrow" data-lane="lock" role="group" aria-label="lock row" data-locks="{}" title="Lock: a step's own value of one parameter — a note starting there plays with it, the whole note. Drag a bar; Delete or a double-click clears it">
+    <div class="velrow lockrow" data-lane="lock" role="group" aria-label="lock row" data-post="/fragment/locks" data-locks="{}" title="Lock: a step's own value of one parameter — a note starting there plays with it, the whole note. Drag a bar; Delete or a double-click clears it">
       <div class="lock-head">
-        <select class="rowlabel lock-field" aria-label="the locked parameter" title="the parameter this lane locks — or back to the velocities">
+        <select class="rowlabel lock-field" id="lock-field" aria-label="the locked parameter" title="the parameter this lane locks — or back to the velocities">
           <option value="">vel</option>
           <option value="cutoff" selected>Cutoff</option>
           <option value="resonance">Resonance</option>

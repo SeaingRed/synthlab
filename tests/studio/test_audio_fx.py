@@ -389,7 +389,7 @@ def test_a_cutoff_lane_from_the_drawer_on_the_audio_row(studio):
     post(studio, "/song/undo")
     assert "auto" not in song(studio)["sections"][0]
     assert "id" not in _chain(studio)[0]
-    # Verse has no take of Vox: its row offers no lane
+    # Verse has no take of Vox: a lane there would move nothing, so none is offered
     r = post(studio, "/song/drawer", {"section_id": "s2", "track_id": "ta"})
     drawer = r.text.split('id="song-drawer"')[1].split("</section>")[0]
     assert "lane-add" not in drawer and "no take of Vox" in drawer

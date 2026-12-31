@@ -36,6 +36,8 @@
       patterns. B, or the playlist's ◧, folds it. The tabs, the search and
       the filters are the page's, outside every region, so no redraw resets
       them -#}
+  {#- folded away, its edge stays: a press brings it back (B too) -#}
+  <button type="button" class="side-edge" data-song-show="side" aria-pressed="false" title="Show the browser: sounds, beats, loops, patterns (B)"><span>Browser</span></button>
   <aside class="song-side" data-tab="loops" aria-label="Browser">
     <div class="splitter" data-var="--pool-w" data-scope=".song-view" data-min="180" data-max="640" role="separator" aria-orientation="vertical" aria-label="resize the browser" title="drag to resize · double-click resets" tabindex="0"></div>
     <header class="side-head">
@@ -48,6 +50,16 @@
                 title="Every loop you have kept: drag one onto the timeline">Loops <small id="shelf-n">{{ song_shelf | length }}</small></button>
         <button type="button" role="tab" class="side-tab" data-shelf-tab="patterns" aria-selected="false" data-cmd="Browser: the song's patterns" data-cmd-group="Song"
                 title="The patterns this song's blocks play">Patterns</button>
+        {#- where the browser stands (songside.js): this side or that, out of
+            the page as a window of its own, or folded away -#}
+        <span class="side-place">
+          <button type="button" class="btn btn-ghost btn-icon btn-s" data-side-do="flip" data-cmd="Browser: move to the other side" data-cmd-group="Song"
+                  aria-label="Move the browser to the other side" title="Move it to the other side (or drag this bar there)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4 2 7l3 3M2 7h12M11 6l3 3-3 3"/></svg></button>
+          <button type="button" class="btn btn-ghost btn-icon btn-s" data-side-do="float" aria-pressed="false" data-cmd="Browser: pop out / dock" data-cmd-group="Song"
+                  aria-label="Pop the browser out" title="Pop it out as its own window, or dock it again (double-click this bar)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5"/></svg></button>
+          <button type="button" class="btn btn-ghost btn-icon btn-s" data-song-show="side" aria-pressed="true"
+                  aria-label="Fold the browser away" title="Fold it away (B): its edge stays to bring it back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+        </span>
       </div>
       <div class="shelf-tools">
         <input type="search" id="shelf-q" class="field field-s" placeholder="Find…" autocomplete="off" spellcheck="false"

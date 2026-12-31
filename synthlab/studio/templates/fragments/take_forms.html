@@ -1,0 +1,67 @@
+{# synthlab/studio/templates/fragments/take_forms.html #}
+{# What can be done to one placed take, once: its menu on the timeline
+   (song_arranger.html) and the inspector's Takes tab (song_drawer.html)
+   draw the same forms. `at` names the take as every route finds it
+   (section_id, track_id, clip, at_bar, skip); `x` is what it says now:
+   clip, section, bars (the section's), bar, beat, gain, piece, turns,
+   most (times it can go round), fit. #}
+{% macro rename(x) %}
+<form class="menu-row take-rename" hx-post="/song/take/{{ x.clip | urlencode }}/rename" hx-swap="none">
+  <label>name <input class="field field-s" name="name" value="{{ x.clip }}" maxlength="60" autocomplete="off" spellcheck="false"
+         aria-label="new name for take {{ x.clip }}"></label>
+  <button type="submit" class="btn btn-s menu-btn">Rename</button>
+</form>
+{% endmacro %}
+
+{% macro place(at, x) %}
+{#- the form path for the take's drag: its bar -#}
+<form class="menu-row take-move" hx-post="/song/take/edit" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
+      hx-vals='{{ dict(at, op="move", bar_base="1") | tojson }}'>
+  <label>starts at bar <input class="field field-s" type="number" name="to_bar" min="1" max="{{ x.bars }}" step="1" value="{{ x.bar }}"
+         aria-label="bar of {{ x.section }} the take {{ x.clip }} starts at"></label>
+  <label title="Where in that bar: 1 is the bar line, 2.5 halfway through beat 2">beat <input class="field field-s" type="number" name="beat" min="1" step="any" value="{{ x.beat }}"
+         aria-label="beat of that bar the take {{ x.clip }} starts on"></label>
+</form>
+<form class="menu-row take-level" hx-post="/song/take/edit" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
+      hx-vals='{{ dict(at, op="level") | tojson }}'>
+  <label title="This clip's own level here, before the track's effects and fader (1 = as recorded)">level <input type="range" name="gain" min="0" max="1.5" step="0.01" value="{{ x.gain }}"
+         aria-label="level of {{ x.clip }}, bar {{ x.bar }} of {{ x.section }}"> <output>{{ "%.2f" | format(x.gain) }}</output></label>
+</form>
+<div class="menu-row">
+  {% if not x.piece %}
+  <form hx-post="/song/take/edit" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" hx-vals='{{ dict(at, op="turns") | tojson }}'>
+    <label title="How many times it goes round (or pull its right edge)">goes round <input class="field field-s" type="number" name="turns" min="1" max="{{ x.most }}" step="1" value="{{ x.turns }}"
+           aria-label="how many times {{ x.clip }} goes round"> ×</label>
+  </form>
+  {% endif %}
+  <button type="button" class="btn btn-s menu-btn btn-toggle" aria-pressed="{{ 'true' if x.fit else 'false' }}" hx-post="/song/take/edit" hx-swap="none"
+          hx-vals='{{ dict(at, op="fit", on="0" if x.fit else "1") | tojson }}'
+          title="{% if x.fit %}Made at {{ '%g' | format(x.fit) }} bpm: stretched to the song's tempo, its pitch kept. Press to play it at its own speed{% else %}It plays at its own speed. Press to stretch it to the song's tempo, its pitch kept{% endif %}">follows the tempo</button>
+</div>
+{% endmacro %}
+
+{% macro words(x, said, gemini) %}
+{#- its words: typed, or written down by Gemini; kept with the clip -#}
+<form class="menu-row take-lyrics" hx-post="/song/take/{{ x.clip | urlencode }}/words" hx-swap="none">
+  <label>words <textarea class="field field-s" name="text" rows="4" maxlength="4000" spellcheck="false" placeholder="Type what is sung, a line a line"
+         aria-label="words of the take {{ x.clip }}">{{ said }}</textarea></label>
+  <span class="take-lyrics-do">
+    <button type="submit" class="btn btn-s menu-btn" title="Put the words on the singing: placed where the voice sounds, by their syllables. Change a word and the others stay where they are">Save words</button>
+    <button type="button" class="btn btn-s btn-ai menu-btn" hx-post="/song/take/{{ x.clip | urlencode }}/hear" hx-swap="none" hx-disable="this" {% if not gemini %}disabled{% endif %}
+            {% if said %}hx-confirm="Write the words of {{ x.clip }} down again? The ones it has are replaced."{% endif %}
+            title="{{ 'Gemini listens to this recording (its audio is sent) and writes the words down' if gemini else 'Needs a Gemini key (GEMINI_API_KEY in .env)' }}">✦ Write them down</button>
+  </span>
+</form>
+{% endmacro %}
+
+{% macro leave(at, x) %}
+<button type="button" class="btn btn-s menu-btn take-sample" hx-post="/fragment/sampler/clip"
+        hx-vals='{{ {"name": x.clip} | tojson }}' hx-target="body" hx-swap="innerMorph"
+        title="play this take from the keys: a sampler sound on Synths"
+        aria-label="use take {{ x.clip }} as a sampler">Use as sampler</button>
+{{ caller() if caller }}
+<button type="button" class="btn btn-s btn-danger menu-btn danger take-remove" hx-post="/song/take/edit" hx-swap="none"
+        hx-vals='{{ dict(at, op="remove") | tojson }}'
+        title="Take it off the song (Ctrl+Z brings it back; the clip stays in the library)"
+        aria-label="remove take {{ x.clip }} from {{ x.section }}">Remove</button>
+{% endmacro %}

@@ -1,8 +1,7 @@
 // synthlab/studio/static/panelfaces.js
-// The drawn controls on the Synths page and the FX racks' chain
-// browser (docs/sounds-and-breeding.md, "Oscillator panels",
-// and "Chain presets"). The markup is the server's (param_row.html,
-// fragments/fm4_panel.html, fragments/fx_rack.html); this keeps what it
+// The drawn controls on the Synths page (docs/sounds-and-breeding.md,
+// "Oscillator panels"). The markup is the server's (param_row.html,
+// fragments/fm4_panel.html); this keeps what it
 // cannot, and writes every value through tweak.js:
 // 1. The FM4 algorithm's drawings pick through the select: a click is
 //    `synthlab.tweak` onto `#p-fm4_algo` (the select stays the control the
@@ -12,19 +11,15 @@
 //    stored value outside the spec).
 // 3. The wavetable drawings' `--wt-pos`, from the position slider as it
 //    moves and after a swap (an OOB row, an A/B morph, a curve).
-// 4. The chain browser: the search (every word in a row's text or group),
-//    purpose / genre (the rows moved under the other headings; per browser,
-//    "synthlab.fxChainsBy"), focus to the search on open, ↓ / ↑ / Home /
-//    End across the rows shown, Enter in the search adds the first.
-// 70 -> 120: 5. the drawn LFO shapes (fragments/lfo_draw.html):
+// 4. The drawn LFO shapes (fragments/lfo_draw.html):
 //    the drawing on LFO 1, 2 and 3's rows, edited here and written to its
 //    hidden field (the panels' live parts are this file's).
-// 120 -> 125: the visual pass's faceplates.
-// Budget: <= 125 code lines.
+// (The FX racks' browser is fxbrowse.js.)
+// Budget: <= 80 code lines.
 
 (() => {
   "use strict";
-  const S = (window.synthlab ||= {}), KEY = "synthlab.fxChainsBy";
+  const S = (window.synthlab ||= {});
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
   // ---- 1, 2: the FM4 panel ---------------------------------------------------
@@ -52,45 +47,7 @@
   document.addEventListener("input", (e) => { if (e.target.id === "p-wt_pos") wtPos(); });
   document.addEventListener("htmx:after:settle", wtPos);
 
-  // ---- 4: the chain browser --------------------------------------------------
-  const rowsOf = (pop) => $$(".fxc-row", pop);
-  function regroup(pop, by) {
-    pop.dataset.by = by;
-    for (const b of $$(".fxc-mode", pop)) b.setAttribute("aria-pressed", String(b.dataset.by === by));
-    for (const r of rowsOf(pop).sort((a, b) => a.dataset.i - b.dataset.i)) {
-      pop.querySelector(`.fxc-sec[data-by="${by}"][data-key="${r.dataset[by]}"]`)?.append(r);
-    }
-  }
-  function filter(pop) {
-    const words = (pop.querySelector(".fxc-q")?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
-    for (const r of rowsOf(pop)) {
-      const hay = `${r.textContent} ${r.dataset.group}`.toLowerCase();
-      r.hidden = !words.every((w) => hay.includes(w));
-    }
-  }
-  document.addEventListener("toggle", (e) => { // (toggle does not bubble: caught on its way down)
-    const pop = e.target;
-    if (!pop.matches?.(".fx-chains") || e.newState !== "open") return;
-    let by = "group";
-    try { if (localStorage.getItem(KEY) === "pack") by = "pack"; } catch { /* storage refused: by purpose */ }
-    regroup(pop, by);
-    filter(pop);
-    const field = pop.querySelector(".fxc-q");
-    field?.focus();
-    requestAnimationFrame(() => {
-      if (pop.matches(":popover-open") && document.activeElement?.getAttribute("popovertarget") === pop.id) field?.focus();
-    });
-  }, true);
-  document.addEventListener("click", (e) => {
-    const mode = e.target.closest?.(".fx-chains .fxc-mode");
-    if (!mode) return;
-    regroup(mode.closest(".fx-chains"), mode.dataset.by);
-    try { localStorage.setItem(KEY, mode.dataset.by); } catch { /* this page only */ }
-    mode.closest(".fx-chains").querySelector(".fxc-q")?.focus(); // (a clicked button would let typing play notes)
-  });
-  document.addEventListener("input", (e) => { if (e.target.matches?.(".fxc-q")) filter(e.target.closest(".fx-chains")); });
-
-  // ---- 5: a general LFO's drawing ----------------------------------------------
+  // ---- 4: a general LFO's drawing ----------------------------------------------
   // The hidden `<lfo>_draw` field is the control; this redraws it (as
   // oscfaces.draw_face) and writes it: press adds a point (or takes the one
   // under the pointer) and drags it, double-click removes one, a shape button
@@ -144,16 +101,5 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".lfo-draw [data-draw]");
     if (b) write(b.closest(".lfo-draw"), ptsOf(b.dataset.draw));
-  });
-  document.addEventListener("keydown", (e) => {
-    const pop = e.target.closest?.(".fx-chains"), q = e.target.matches?.(".fxc-q");
-    if (!pop || !["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(e.key)) return;
-    const shown = rowsOf(pop).filter((r) => !r.hidden); // (document order is the order drawn)
-    if (e.key === "Enter") return void (q && shown[0] && (e.preventDefault(), shown[0].click()));
-    if (q && e.key !== "ArrowDown") return; // Home / End / ↑ in the field move its caret
-    const at = q ? -1 : shown.indexOf(e.target);
-    const to = e.key === "Home" ? 0 : e.key === "End" ? shown.length - 1 : at + (e.key === "ArrowDown" ? 1 : -1);
-    e.preventDefault();
-    (to < 0 ? pop.querySelector(".fxc-q") : shown[Math.min(to, shown.length - 1)])?.focus();
   });
 })();

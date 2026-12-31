@@ -11,11 +11,13 @@
    its focus on every step (tests/browser/test_song.py). #}
 {% from "macros.html" import fill %}
 {% from "fragments/fx_units.html" import units %}
+{% from "fragments/fx_adder.html" import adder %}
+{% import "fragments/take_forms.html" as take_forms %}
 {% set d = song_drawer %}
 {% set p = d.pattern if d else none %}
 <section id="song-drawer" class="song-drawer module" data-module="song.editor" aria-label="Pattern editor"
-         {% if p %}data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" style="--pattern-color: {{ pattern_colors[p.id] }}"{% endif %}
-         {% if d and d.section %}data-section-id="{{ d.section.id }}" data-track-id="{{ d.track.id }}"{% endif %}
+         {% if p %}data-pattern-id="{{ p.id }}" data-kind="{{ p.kind }}" style="--pattern-color: {{ pattern_colors[p.id] }}"{% elif d and d.audio %}data-kind="audio" data-track-id="{{ d.track.id }}"{% endif %}
+         {% if d and d.section %}data-section-id="{{ d.section.id }}"{% if not d.audio %} data-track-id="{{ d.track.id }}"{% endif %}{% endif %}
          {#- a trimmed block: where its pattern starts and how long it plays,
              in bars — the two playheads count the pattern from there -#}
          {% if d and d.trimmed %}data-at="{{ d.block[0] }}" data-len="{{ d.block[1] }}"{% endif %}
@@ -32,7 +34,7 @@
       (song_insp.html). -#}
   <header class="drawer-head">
     <div class="drawer-title">
-      <h2 class="drawer-pattern">{{ p.name if p else ("Effects and lanes" if d.audio else "Nothing here yet") }}</h2>
+      <h2 class="drawer-pattern">{{ p.name if p else (d.track.name if d.audio else "Nothing here yet") }}</h2>
       {% if p %}
       {#- a shared pattern says so, and where: an edit here changes every
           section named ("Make unique" gives this block its own) -#}
@@ -233,12 +235,7 @@
   {% set rack = "/song/track/" ~ d.track.id ~ "/fx" %}
   <fieldset class="fx-scope drawer-fx" aria-label="{{ d.track.name }} effects">
     <legend><span class="panel-name" title="Every take on {{ d.track.name }} plays through these, in every section">{{ d.track.name }} FX</span>
-      <select data-cmd="Add effect to {{ d.track.name }}" data-cmd-group="Effects" class="field field-s fx-adder" name="kind"
-              aria-label="add effect to {{ d.track.name }}" hx-post="/song/track/{{ d.track.id }}/fx" hx-vals='{"op": "add"}' hx-include="this"
-              hx-trigger="change" hx-sync="this:queue all" hx-swap="none"{{ ' disabled title="The rack is full"' if d.rack_full }}>
-        <option value="" selected disabled>+ add…</option>
-        {% for kind, label in d.rack_units %}<option value="{{ kind }}">{{ label }}</option>{% endfor %}
-      </select>
+      {{ adder(rack, {}, d.track.name, d.rack_units, d.rack | length, d.rack_max) }}
     </legend>
     {% set r = {"url": rack, "vals": {}, "id": "trk-" ~ d.track.id, "title": d.track.name ~ " FX",
                 "value": 'hx-swap="none"', "shape": 'hx-swap="none"', "out": "mix", "edges": true} %}
@@ -247,6 +244,41 @@
               hx-post="{{ rack }}" hx-vals='{{ {"op": "add", "kind": "reverb"} | tojson }}' hx-swap="none"
               title="Put a reverb on this track (heard when the song plays)">＋ Reverb</button></p>{% endcall %}
   </fieldset>
+  {#- the Takes tab: every take on the track, and the one picked — where it
+      sits, its level, its words, and effects of its own, which run on it
+      alone before the track's (POST /song/take/fx) -#}
+  <div class="drawer-takes">
+    <div class="take-list" role="group" aria-label="Takes on {{ d.track.name }}">
+      {% for k in d.takes %}
+      <button type="button" class="take-row" aria-pressed="{{ 'true' if d.take and k.at == d.take.at else 'false' }}"
+              hx-post="/song/drawer" hx-vals='{{ k.at | tojson }}' hx-swap="none" title="{{ k.name }}: {{ k.section }}, bar {{ k.bar }}">
+        <b>{{ k.name }}</b><small>{{ k.section }} · bar {{ k.bar }}{% if k.fx %} · {{ k.fx | length }} fx{% endif %}</small></button>
+      {% else %}
+      <p class="empty-state">No takes on {{ d.track.name }} yet. Arm it with ● and record, or drag a clip or a loop onto its row.</p>
+      {% endfor %}
+    </div>
+    {% if d.take %}
+    {% set k = d.take %}
+    {% set once = take_bars.get(k.clip, 0) * (k.fit / song.bpm if k.fit else 1) %}
+    {% set turn = k.turn or [once | round(0, "ceil") | int, 1] | max %}
+    {% set x = dict(k, most=[(k.bars - k.bar + 1) // turn, 1] | max | int) %}
+    <div class="take-edit" role="group" aria-label="{{ k.name }}, {{ k.section }}">
+      <div class="take-edit-forms take-menu">
+        {{ take_forms.rename(x) }}{{ take_forms.place(k.at, x) }}
+        <div class="menu-row">{{ take_forms.leave(k.at, x) }}</div>
+      </div>
+      <div class="take-edit-words take-menu">{{ take_forms.words(x, take_words[none].get(k.clip, ""), gemini) }}</div>
+      <fieldset class="fx-scope take-rack" aria-label="{{ k.name }}'s own effects">
+        <legend><span class="panel-name" title="On this take alone, before {{ d.track.name }}'s effects">{{ k.name }} FX</span>
+          {{ adder("/song/take/fx", k.at, "this take", d.rack_units, d.take_rack | length, d.rack_max) }}
+        </legend>
+        {% set r = {"url": "/song/take/fx", "vals": k.at, "id": "take", "title": k.name ~ " FX",
+                    "value": 'hx-swap="none"', "shape": 'hx-swap="none"', "out": d.track.name, "edges": true} %}
+        {% call units(d.take_rack, r) %}<p class="empty-state fx-none">Nothing on this take alone. {{ d.track.name }}'s effects still apply.</p>{% endcall %}
+      </fieldset>
+    </div>
+    {% endif %}
+  </div>
   {% endif %}
 
   {% if cell and (p or d.audio) %}
@@ -329,7 +361,7 @@
       </select></label>
       <button type="submit" class="btn btn-s menu-btn" title="Add a lane: it starts flat, where the sound rests">+ Lane</button>
     </form>
-    {% elif d.audio and not d.takes %}
+    {% elif d.audio and d.section and d.takes | selectattr('section', 'equalto', d.section.name) | list | length == 0 %}
     <span class="drawer-plays" title="An audio track's lanes move its takes in this section">no take of {{ d.track.name }} in {{ d.section.name }} to automate</span>
     {% endif %}
   </div>

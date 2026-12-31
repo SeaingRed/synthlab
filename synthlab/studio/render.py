@@ -766,6 +766,16 @@ def _kit_keyed(arr: Arrangement, ready: bool | None) -> dict:
     return out
 
 
+def _drum_fx_keyed(arr: Arrangement) -> dict:
+    """A drum stem payload's own-effects entry (`Arrangement.drum_fx`), with
+    what the chains read of the clock; absent while no drum has any."""
+    chains = {v: c for v, c in (arr.drum_fx or {}).items() if c}
+    if not chains:
+        return {}
+    clock = _chain_clock([u for c in chains.values() for u in c], arr)
+    return {"drum_fx": chains, **({"drum_fx_clock": clock} if clock else {})}
+
+
 def _drum_timing(arr: Arrangement) -> dict:
     return {
         "bpm": arr.bpm,
@@ -968,6 +978,8 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 **({"row_swing": arr.drum_row_swing} if arr.drum_row_swing else {}),
                 # which rows cut which (`arrange._schedule_drums`): likewise
                 **({"chokes": arr.drum_chokes} if arr.drum_chokes else {}),
+                # each drum's own effects and what their clocks read: likewise
+                **_drum_fx_keyed(fx_arr),
                 # the beat's sound source, whether it is here, and its mics:
                 # absent on the electronic kits, so no stem key moves
                 **_kit_keyed(arr, inp.kit_ready),
@@ -1525,6 +1537,22 @@ def _cycle_stems(
         end = max(o + _events_end(song) for o, song in songs)
         # the length Song.render gives the one-piece render
         dry = np.zeros((end + songs[0][1].beats_to_samples(4.0) + SR, 2))
+        # a drum's own effects run once over its whole stitched row, as the
+        # stem's chain does: per chunk, a compressor would step at a seam
+        own = pieces[-1][1].payload.get("drum_fx") if len(pieces) > 1 else None
+        rows: dict[str, np.ndarray] = {}
+        for o, song in songs if own else ():
+            for voice in own:
+                track = song.tracks.pop(f"drum_{voice}", None)
+                if track is None:
+                    continue
+                track.effects = []
+                row = rows.setdefault(voice, np.zeros_like(dry))
+                r = track.render(len(dry) - o)[: len(dry) - o]
+                row[o : o + len(r)] += r
+        for voice, row in rows.items():
+            chain = build_chain(own[voice], flat.arr, span=len(dry) / SR)
+            dry += np.asarray(fx_chain(row, chain))[: len(dry)]
         for o, song in songs:
             r = song.render(normalize=0)
             dry[o : o + len(r)] += r
@@ -1623,7 +1651,10 @@ def _take_job(flat, take: tuple, n: int, clip_root) -> tuple:
             **_bar_clock(arr),
             "fx": fx_units,
             "n": n,
-            **_chain_clock(fx_units, arr),
+            # (a take's own effects ride in `clips`; their clocks here)
+            **_chain_clock(
+                [*fx_units, *(u for c in clips for u in c.get("fx") or ())], arr
+            ),
             **({"fx_auto": lanes} if lanes else {}),
         },
     )
@@ -1652,9 +1683,22 @@ def _take_stems(
         fx_units, lanes, arr, key = _take_job(flat, take, n, clip_root)
 
         def render() -> np.ndarray | _LaneStem:
-            raw = build_clips_song(arr, clip_root, ("clips",)).render(normalize=0)
             dry = np.zeros((2 * n, 2))
-            dry[:n] = _pad_trim(to_stereo(np.asarray(raw, dtype=np.float64)), n)
+            # the takes with no effects of their own together, then each of
+            # the others through its chain, over the pass and its ring
+            plain = [c for c in arr.clips if not c.get("fx")]
+            own = [c for c in arr.clips if c.get("fx")]
+            for group in ([plain] if plain or not own else []) + [[c] for c in own]:
+                placed = build_clips_song(
+                    dc_replace(arr, clips=group), clip_root, ("clips",)
+                )
+                raw = to_stereo(np.asarray(placed.render(normalize=0), np.float64))
+                part = np.zeros((2 * n, 2))
+                part[:n] = _pad_trim(raw, n)
+                if group and (units := group[0].get("fx")):
+                    chain = build_chain(units, arr, span=span)
+                    part = _pad_trim(np.asarray(fx_chain(part, chain)), 2 * n)
+                dry += part
             ring = None
             if lanes:
                 dry, ring = fxauto.render(dry, fx_units, arr, lanes, n, span=span)

@@ -13,39 +13,90 @@
 {% set st = vl.settings %}
 {% from "fragments/fx_units.html" import lead, units %}
 <section id="voice-panel" aria-label="Voice take and vocoder">
-  <div class="voice-take" data-has-take="{{ 'true' if has_take else 'false' }}">
-    {% if has_take %}
-    <p class="voice-status" role="status">Take ready — {{ take_seconds }}s
-      · {% if vl.take_name %}clip “{{ vl.take_name }}”{% else %}a recording{% endif %}</p>
-    <div class="player">
-      <button type="button" class="btn btn-icon btn-s player-play" aria-pressed="false"
-              aria-label="play your take" title="play / pause the take"
-              data-cmd="Play the take" data-cmd-group="Voice">▶</button>
-      <span class="player-bar" role="slider" tabindex="0" aria-label="position in the take" aria-valuemin="0"
-            aria-valuemax="{{ take_seconds }}" aria-valuenow="0" title="click to seek · ← → step"><i></i></span>
-      <output class="player-time">0:00 / {{ "%d:%02d" | format((take_seconds // 60) | int, (take_seconds % 60) | int) }}</output>
-      <audio preload="none" src="/voice/take.wav" aria-label="your take"></audio>
+  {#- the take, across the page: seen, picked, heard and edited
+      (voicelab.js; voicetake.py; routes/voicelab.py). The form is what every
+      edit posts: the picked part, and where new audio goes. -#}
+  <form class="voice-take" id="ve-form" data-has-take="{{ 'true' if has_take else 'false' }}" data-seconds="{{ ve.seconds }}"
+        hx-post="/voice/edit" hx-target="#voice-panel" hx-swap="outerMorph" hx-sync="this:queue all">
+    <input type="hidden" name="a" id="ve-a" value="0"><input type="hidden" name="b" id="ve-b" value="0">
+    {% macro act(op, label, title, needs=false) %}<button type="submit" name="op" value="{{ op }}" class="btn btn-s"{{ " data-ve-pick" if needs }}
+              {{- "" if has_take else " disabled" }} data-cmd="Voice: {{ title.split(":")[0] }}" data-cmd-group="Voice" title="{{ title }}">{{ label }}</button>{% endmacro %}
+    <div class="ve-bar" role="toolbar" aria-label="Hear and edit the take">
+      <div class="player ve-player">
+        <button type="button" class="btn btn-icon btn-s player-play" aria-pressed="false" {{ "" if has_take else "disabled" }}
+                aria-label="play your take" title="Play from the playhead, or the picked part (Space over the take)"
+                data-cmd="Play the take" data-cmd-group="Voice">▶</button>
+        <span class="player-bar" role="slider" tabindex="0" aria-label="position in the take" aria-valuemin="0"
+              aria-valuemax="{{ take_seconds }}" aria-valuenow="0" title="click to seek · ← → step"><i></i></span>
+        <output class="player-time">0:00 / {{ "%d:%02d" | format((take_seconds // 60) | int, (take_seconds % 60) | int) }}</output>
+        {% if has_take %}<audio preload="none" src="/voice/take.wav?v={{ ve.v }}" aria-label="your take"></audio>{% endif %}
+      </div>
+      <span class="ve-group" role="group" aria-label="History">
+        <button type="button" class="btn btn-icon btn-s" hx-post="/voice/history" hx-target="#voice-panel" hx-swap="outerMorph" hx-sync="#ve-form:queue all" hx-vals='{"to": "undo"}' {{ "" if ve.undo else "disabled" }} data-cmd="Voice: undo" data-cmd-group="Voice"
+                aria-label="undo" title="{{ "Undo: " ~ ve.undo if ve.undo else "Nothing to undo" }}">↶</button>
+        <button type="button" class="btn btn-icon btn-s" hx-post="/voice/history" hx-target="#voice-panel" hx-swap="outerMorph" hx-sync="#ve-form:queue all" hx-vals='{"to": "redo"}' {{ "" if ve.redo else "disabled" }} data-cmd="Voice: redo" data-cmd-group="Voice"
+                aria-label="redo" title="{{ "Redo: " ~ ve.redo if ve.redo else "Nothing to redo" }}">↷</button>
+        <button type="button" class="btn btn-s ve-takes-btn" popovertarget="ve-takes" {{ "" if ve.rows else "disabled" }} data-cmd="Voice: every take" data-cmd-group="Voice"
+                title="Every recording, AI voice and edit so far: go back to any of them">Takes <small>{{ ve.rows | length }}</small></button>
+      </span>
+      <span class="ve-group" role="group" aria-label="The picked part">
+        {{ act("trim", "Trim", "Trim: keep the picked part, drop the rest", true) }}
+        {{ act("cut", "Cut", "Cut: take the picked part out and close the gap (Delete)", true) }}
+        {{ act("silence", "Silence", "Silence the picked part", true) }}
+        {{ act("pause:0.5", "+ Pause", "Add half a second of silence at the playhead") }}
+      </span>
+      <span class="ve-group" role="group" aria-label="Level">
+        {{ act("fade_in", "Fade in", "Fade in: over the picked part, or the start") }}
+        {{ act("fade_out", "Fade out", "Fade out: over the picked part, or the end") }}
+        {{ act("gain:-3", "−3 dB", "Quieter: 3 dB down, the picked part or all") }}
+        {{ act("gain:3", "+3 dB", "Louder: 3 dB up, the picked part or all") }}
+        {{ act("level", "Even out", "Even out the level: loud words down, quiet words up") }}
+        {{ act("normalise", "Normalise", "Normalise: as loud as it goes without clipping") }}
+      </span>
+      <span class="ve-group" role="group" aria-label="Fix">
+        {{ act("clean", "Clean noise", "Clean noise: the room and the hiss turned down, the voice kept") }}
+        {{ act("tighten", "Close gaps", "Close gaps: long pauses made short") }}
+        {{ act("reverse", "Reverse", "Reverse the picked part, or all") }}
+      </span>
+      <span class="ve-group" role="group" aria-label="Pitch and time">
+        {{ act("tune:0.15", "Tune", "Tune to " ~ vl.key ~ ": each note moved onto the key") }}
+        {{ act("tune:0", "Hard tune", "Hard tune to " ~ vl.key ~ ": every note snapped, the robot way") }}
+        <label title="Higher or lower, as long as it was: the picked part or all">pitch <select class="field field-s" name="pitch" data-cmd="Move the take's pitch" data-cmd-group="Voice" {{ "" if has_take else "disabled" }} hx-post="/voice/edit" hx-vals='{"op": "pitch"}' hx-include="#ve-form" hx-target="#voice-panel" hx-swap="outerMorph" hx-trigger="change" hx-sync="#ve-form:queue all">
+          {% for n in range(12, -13, -1) %}<option value="{{ n }}" {{ "selected" if n == 0 }}>{{ "%+d" % n if n else "0" }}</option>{% endfor %}</select></label>
+        <label title="Faster or slower at the same pitch: the picked part or all">speed <select class="field field-s" name="speed" data-cmd="Change the take's speed" data-cmd-group="Voice" {{ "" if has_take else "disabled" }} hx-post="/voice/edit" hx-vals='{"op": "speed"}' hx-include="#ve-form" hx-target="#voice-panel" hx-swap="outerMorph" hx-trigger="change" hx-sync="#ve-form:queue all">
+          {% for n in (0.5, 0.67, 0.75, 0.8, 0.9, 0.95, 1, 1.05, 1.1, 1.25, 1.33, 1.5, 2) %}<option value="{{ n }}" {{ "selected" if n == 1 }}>×{{ n }}</option>{% endfor %}</select></label>
+      </span>
+      <span class="ve-group ve-out" role="group" aria-label="Keep it">
+        <button type="button" class="btn btn-s" hx-post="/voice/keep" hx-prompt="Clip name" {{ "" if has_take else "disabled" }}
+                hx-swap="none" title="Copy the take into the clip library, with its words"
+                data-cmd="Keep the take as a clip" data-cmd-group="Voice" aria-label="keep this take as a clip">Keep take…</button>
+        {% if bo.place %}<label title="The section it starts in">in <select class="field field-s" name="section_id" aria-label="the song section the take lands in">{% for sec in bo.place.sections %}<option value="{{ sec.id }}">{{ sec.name }}</option>{% endfor %}</select></label>
+        <button type="button" class="btn btn-s" hx-post="/voice/take/song" hx-prompt="Clip name" hx-swap="none" {{ "" if has_take else "disabled" }}
+                data-cmd="Put the take on the song" data-cmd-group="Voice" title="Keep it as a clip and place it on the song's first audio track (Ctrl+Z on Song takes it off)">→ Song</button>{% endif %}
+      </span>
     </div>
-    {#- the take itself, filling its well: what the words look
-        like (voice.take_wave, the clip hub's path) -#}
-    {% if take_wave %}
-    <figure class="vx-tuned">
-      <svg class="vx-wave" viewBox="0 0 240 2" preserveAspectRatio="none" aria-hidden="true"><path d="{{ take_wave }}"/>
-        {%- if take_pitch.path %}<path class="vx-pitch" d="{{ take_pitch.path }}"/>{% endif %}</svg>
-      {#- the note it was sung (or said) at: what a tuned style moves -#}
-      {% if take_pitch.note %}<figcaption title="The pitch heard in the take: the line over its waveform. Most of it sits near {{ take_pitch.note }}"><b>{{ take_pitch.note }}</b> {{ take_pitch.low }} to {{ take_pitch.high }}</figcaption>{% endif %}
-    </figure>
-    {% endif %}
-    <button type="button" class="btn btn-s" hx-post="/voice/keep" hx-prompt="Clip name"
-            hx-swap="none" title="copy the take itself (not the vocoded result) into the clip library"
-            data-cmd="Keep the take as a clip" data-cmd-group="Voice"
-            aria-label="keep this take as a clip">Keep take…</button>
-    {% else %}
-    <p class="voice-status empty-state" role="status">
-      No take yet. Record one, drop an audio file, or pick a clip from the library.
-    </p>
-    {% endif %}
-  </div>
+    <div class="ve-stage" id="ve-stage" tabindex="0" role="group" aria-label="The take. Drag to pick a part. Space plays, Delete cuts, Ctrl+Z undoes, Escape picks nothing">
+      {% if has_take %}
+      <svg class="vx-wave" viewBox="0 0 1200 2" preserveAspectRatio="none" aria-hidden="true"><path d="{{ ve.wave }}"/></svg>
+      {% if take_pitch.path %}<svg class="ve-pitch" viewBox="0 0 240 2" preserveAspectRatio="none" aria-hidden="true"><path class="vx-pitch" d="{{ take_pitch.path }}"/></svg>{% endif %}
+      {% if take_pitch.note %}<p class="ve-note" title="The pitch heard in the take: the line over its waveform. Most of it sits near {{ take_pitch.note }}"><b>{{ take_pitch.note }}</b> {{ take_pitch.low }} to {{ take_pitch.high }}</p>{% endif %}
+      <span class="ve-pick" hidden></span><i class="ve-head" aria-hidden="true"></i>
+      {% else %}
+      <p class="voice-status empty-state" role="status">No take yet. Record one, open a file, pick a clip, or write some words for an AI voice.</p>
+      {% endif %}
+    </div>
+    <div class="ve-ruler" aria-hidden="true">{% for t in ve.ticks %}<span style="left: {{ t.x }}%">{{ "%g" | format(t.at) }}</span>{% endfor %}</div>
+    <div class="ve-words" role="group" aria-label="Its words">
+      {% for w in ve.words %}<button type="button" class="ve-word" data-a="{{ w.a }}" data-b="{{ w.b }}" style="left: {{ w.x }}%; width: {{ w.w }}%" title="Pick “{{ w.text }}” (Shift: up to here)">{{ w.text }}</button>{% endfor %}
+    </div>
+    <p class="voice-status ve-said" role="status">{% if has_take %}Take ready — {{ take_seconds }}s
+      · {% if vl.take_name %}clip “{{ vl.take_name }}”{% elif ve.at %}{{ (ve.rows | selectattr("id", "equalto", ve.at) | first).said }}{% else %}a recording{% endif %}{% endif %}
+      <output id="ve-read"></output></p>
+    <div popover id="ve-takes" class="pop ve-takes" role="dialog" aria-label="Every take so far">
+      {% for r in ve.rows %}<button type="button" class="take-row" aria-pressed="{{ 'true' if r.id == ve.at else 'false' }}" hx-post="/voice/history" hx-target="#voice-panel" hx-swap="outerMorph" hx-sync="#ve-form:queue all" hx-vals='{{ {"to": r.id} | tojson }}'>
+        <b>{{ r.said }}</b><small>{{ "%.1f" | format(r.seconds) }} s</small></button>{% endfor %}
+    </div>
+  </form>
 
   {#- 2 · Style — the vocal booth (booth.py, routes/booth.py): a treatment
       is a chain of ordinary FX units plus offline moves; one press loads it
@@ -145,7 +196,7 @@
     </form>
     <fieldset class="fx-scope vb-rack" aria-label="The booth's effects">
       <legend><span class="panel-name" title="the take runs through these, in order, after the tape moves">{{ b.label }}</span>
-        <select data-cmd="Add effect to the booth" data-cmd-group="Voice" class="field field-s fx-adder" name="kind"
+        <select data-cmd="Add effect to the booth" data-cmd-group="Voice" class="field field-s fx-adder" data-for="voice" data-for-name="a voice" data-count="{{ b.rack | length }}" data-max="{{ b.rack_max }}" name="kind"
                 aria-label="add effect to the booth" hx-post="/voice/booth/fx" hx-vals='{"op": "add"}' hx-include="this"
                 hx-trigger="change" hx-sync="this:queue all" hx-target="#voice-panel" hx-swap="outerMorph"{{ ' disabled title="The rack is full"' if b.rack_full }}>
           <option value="" selected disabled>+ add…</option>

@@ -135,6 +135,8 @@
   <script src="{{ asset('/static/decksets.js') }}" defer></script>
   <script src="{{ asset('/static/pen.js') }}" defer></script>
   <script src="{{ asset('/static/voice.js') }}" defer></script>
+  {# the Voice page's take: picking, hearing and editing a part, the AI voice's box #}
+  <script src="{{ asset('/static/voicelab.js') }}" defer></script>
   {# the sampler panel's ● Record sample: a timed mic take through voice.js's capture #}
   <script src="{{ asset('/static/samplerec.js') }}" defer></script>
   <script src="{{ asset('/static/zonemap.js') }}" defer></script>
@@ -166,6 +168,7 @@
   <script src="{{ asset('/static/songedit.js') }}" defer></script>
   {# the inspector's tabs, the timeline's optional rows, the browser's fold #}
   <script src="{{ asset('/static/songinsp.js') }}" defer></script>
+  <script src="{{ asset('/static/songside.js') }}" defer></script>
   <script src="{{ asset('/static/songfocus.js') }}" defer></script>
   <script src="{{ asset('/static/songdrag.js') }}" defer></script>
   <script src="{{ asset('/static/songline.js') }}" defer></script>
@@ -217,6 +220,7 @@
   {# the drawn controls (the FM4 algorithms, ratio presets, the
      wavetables' position) and the racks' chain browser — after tweak.js #}
   <script src="{{ asset('/static/panelfaces.js') }}" defer></script>
+  <script src="{{ asset('/static/fxbrowse.js') }}" defer></script>
   <script src="{{ asset('/static/wtdraw.js') }}" defer></script>
 </head>
 <body>
@@ -382,6 +386,9 @@
       Load open (soundmenu.js) -#}
   {% if sound_menu is defined %}{% include "fragments/sound_menu.html" %}{% endif %}
   {% include "fragments/sound_pick.html" %}
+  {#- the effects browser (fxbrowse.js; fragments/fx_browser.html): every
+      rack's "+ add…" opens this one, fetched the first time -#}
+  <div popover id="fx-browse" class="pop fx-browse" role="dialog" aria-label="Effects"></div>
   {#- the live vocal chain's panel (fragments/vocal_panel.html): drawn by
       vocal.js when it opens; outside #view, so a view swap keeps it -#}
   <div popover id="vox-pop" class="pop vox-pop" aria-label="Live vocal">

@@ -2259,6 +2259,18 @@ def _next_after(beats: list[float], beat: float, loop_beats: float) -> float | N
     return min(beats) + loop_beats if nxt is None else nxt
 
 
+def _drum_chain(arr: Arrangement, voice: str, loop_beats: float) -> list | None:
+    """One drum's own effects (`Arrangement.drum_fx`), built to run over its
+    row before the drum bus's; None without any. Its clocked triggers reach
+    past the longest ring a render keeps."""
+    units = (getattr(arr, "drum_fx", None) or {}).get(voice)
+    if not units:
+        return None
+    from .fxrack import build_chain  # lazy: fxrack imports state
+
+    return build_chain(units, arr, span=loop_beats * 120.0 / arr.bpm + 10.0)
+
+
 def _schedule_drums(
     song: Song, arr: Arrangement, clip_root=None, ready: bool | None = None
 ) -> None:
@@ -2316,7 +2328,7 @@ def _schedule_drums(
         voices: dict[str, tuple] = {}  # an electronic voice: (sample, base, params)
         tuned: dict[tuple, np.ndarray] = {}  # a hit's own pitch (`Hit.tune`)
         track = f"drum_{voice}"
-        song.track(track)
+        song.track(track, effects=_drum_chain(arr, voice, loop_beats))
         for h in hits:
             beat, gain = h
             if h.art == "choke":  # cuts the ring (below), sounds nothing

@@ -57,6 +57,9 @@ EXEMPT = {
     # 2026-12-05: the old "＋ Reverb ▶" started the working loop unasked)
     "fragments/fx_rack.html: No effects": "adding an effect never starts the loop",
     "fragments/song_drawer.html: No effects: th": "an effect never starts the song",
+    "fragments/mixer_return.html: No effects: wh": "its + add is beside it",
+    "fragments/song_drawer.html: Nothing on thi": "its + add is beside it",
+    "fragments/song_drawer.html: No takes on {{": "the next step is a recording",
     "fragments/projects.html: No songs yet.": "a list of saved work: Save fills it",
     "views/library.html: No library yet": (
         "an install fault (presets/library.json is missing), not an empty page"
@@ -71,8 +74,8 @@ EXEMPT = {
     "fragments/hub_bench.html: Select a clip": "the next step is the list beside it",
     "fragments/lab_chops.html: No chops yet": "the next step is a cut",
     "fragments/voice_panel.html: No take yet. R": (
-        "its three sources (● Record, Open a file, From the clips) are the "
-        "buttons right above it"
+        "its sources (● Record, Open, Clips) are the buttons right above it, "
+        "the AI voice's box right under it"
     ),
     # a filter that hides every row offers
     # the way back, Clear filter — not a song

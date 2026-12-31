@@ -1282,10 +1282,15 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
     return _commit(svc, change, label=label, soon=True)
 
 
+_TAKE = ("clip", "at_bar", "skip")  # how a take is named, as it is drawn
+
+
 @router.post("/song/drawer")
 def drawer_open(request: Request, form: StrForm, svc: Svc) -> Response:
     """Open the drawer on a cell (`section_id` + `track_id`: it follows
-    whatever the cell holds) or on a pool pattern (`pattern_id`); neither,
+    whatever the cell holds; with `clip`, `at_bar` and `skip`, on that take
+    of an audio track), on an audio track alone (`track_id`: its rack, while
+    it plays nowhere) or on a pool pattern (`pattern_id`); neither,
     or ids that don't resolve, closes it. Changes no audio, so no
     song-changed."""
     s = svc.state
@@ -1296,7 +1301,13 @@ def drawer_open(request: Request, form: StrForm, svc: Svc) -> Response:
         and sm.track_index(song, tid) is not None
     ):
         s.song_drawer = {"section_id": sid, "track_id": tid}
+        if form.get("clip"):  # an audio track's row: the take it is on
+            s.song_drawer["take"] = [form.get(k, "") for k in _TAKE]
         _dock_follows(s, tid, request)
+    elif (ti := sm.track_index(song, tid)) is not None and song["tracks"][ti][
+        "kind"
+    ] == "audio":
+        s.song_drawer = {"track_id": tid}  # it plays nowhere yet: its rack
     elif pid in song["patterns"]:
         s.song_drawer = {"pattern_id": pid}
         # ▶ Play's lane ("through"): kept while this pattern stays open

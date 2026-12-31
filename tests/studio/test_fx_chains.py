@@ -3,6 +3,8 @@
 on a scope exactly as written, appends all-or-nothing, and does to a signal
 what its name says."""
 
+import html
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -169,20 +171,17 @@ def test_a_chain_with_no_group_falls_under_other(monkeypatch):
     assert list(browser["groups"])[-1] == "other" == list(browser["packs"])[-1]
 
 
-def test_the_browser_lists_every_chain_by_purpose_and_holds_both_headings(tmp_path):
+def test_the_browser_lists_every_chain_by_purpose(tmp_path):
     client = make_client(tmp_path)
-    html = client.get("/view/editor").text
-    pop = html[html.index('id="fx-chains-layer"') :].split('id="fx-chains-master"')[0]
-    assert pop.count('class="fxc-row"') == len(CHAIN_PRESETS)
-    assert 'data-by="pack" data-key="hiphop"' in pop  # (filled by the island)
+    pop = client.get("/fragment/fx/browser").text
+    assert pop.count('data-pick="chain:') == len(CHAIN_PRESETS)
+    said = html.unescape(pop)
     for preset in CHAIN_PRESETS.values():
-        assert preset["blurb"] in pop.replace("&#39;", "'")
-    row = pop[pop.index('data-group="vocal"') :].split("</button>")[0]
-    assert 'hx-post="/fragment/fx/chain"' in row
-    assert '"scope": "layer", "chain": "phone_mic"' in row
-    # the opener is the rack's one command for it (the rows are a list)
-    assert 'popovertarget="fx-chains-layer"' in html
-    assert 'data-cmd="Add effect chain to Layer 1 FX"' in html
+        assert preset["blurb"] in said and preset["label"] in said
+    # one browser for every rack: its opener is each rack's own command
+    page = client.get("/view/editor").text
+    assert 'data-fx-browse="chains"' in page
+    assert 'data-cmd="Add effect chain to Layer 1 FX"' in page
 
 
 @pytest.mark.parametrize("scope", ["layer", "master", "drums"])
@@ -211,7 +210,8 @@ def test_a_chain_appends_after_what_is_there(tmp_path):
 
 def test_a_chain_that_does_not_fit_changes_nothing(tmp_path):
     client = make_client(tmp_path)
-    client.post("/fragment/fx/add", data={"scope": "layer", "kind": "chorus"})
+    for _ in range(MAX_UNITS - 5):
+        client.post("/fragment/fx/add", data={"scope": "layer", "kind": "chorus"})
     s = client.app.state.studio
     before = [dict(u) for u in s.layers[s.active_layer]["fx"]]
     r = client.post("/fragment/fx/chain", data={"scope": "layer", "chain": "phone_mic"})
@@ -231,11 +231,9 @@ def test_bad_chain_or_scope_is_refused(tmp_path):
 def test_every_rack_offers_the_chains(tmp_path):
     client = make_client(tmp_path)
     for view in ("editor", "drums"):
-        html = client.get(f"/view/{view}").text
-        assert 'hx-post="/fragment/fx/chain"' in html
-        assert "+ add chain…" in html
-        for preset in CHAIN_PRESETS.values():
-            assert preset["label"] in html
+        page = client.get(f"/view/{view}").text
+        assert page.count("fx-chain-open") >= 1 == page.count('id="fx-browse"')
+        assert "+ add chain…" in page
 
 
 # ------------------------------------------------------- what each one does

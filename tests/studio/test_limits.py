@@ -102,7 +102,7 @@ def test_the_song_creation_limits():
     assert {"A0", "E1", "A1", "E2", "A2", "E3", "F#1", "C2"} <= set(ROOTS)
     # unchanged, on purpose
     assert limits.MAX_SECTION_SECONDS == 120.0 and limits.LAYER_SLOTS == 4
-    assert (limits.MAX_SECTIONS, limits.MAX_CELL_LANES) == (32, 4)
+    assert (limits.MAX_SECTIONS, limits.MAX_CELL_LANES) == (32, 8)
 
 
 def test_step_choices_and_drum_step_choices_are_named_separately():

@@ -50,7 +50,7 @@ from ..clips import list_clips
 from ..curves import CURVABLE
 from ..drumfactory import DRUM_KITS
 from ..factory import FACTORY
-from ..fxrack import CHAIN_PRESETS, FX_UNITS, clean_chain
+from ..fxrack import CHAIN_PRESETS, FX_UNITS, MAX_UNITS, clean_chain
 from ..library import tags as library_tags
 from ..paramui import PARAM_GROUPS, SHAPE_DEPS, SHAPE_ROWS, idle
 from ..recipes import cards as recipe_cards
@@ -67,7 +67,7 @@ from ..state import (
 from ..state.model import BASS_ROOTS, grid_rows
 from ..views import view_title
 from ..visuals import FAMILIES, VARIATIONS
-from ..voice import BAND_CHOICES, MAX_TAKE_SECONDS
+from ..voice import BAND_CHOICES, MAX_TAKE_SECONDS, ai_context
 
 
 def library_by_family(*args, **kwargs):
@@ -359,6 +359,9 @@ class Page:
             "fx_master": clean_chain(s.fx_master),
             "fx_drums": clean_chain(s.fx_drums),
             "fx_scopes": self.fx_scopes_for(view),
+            "fx_tabs": self.fx_drums_for(view),
+            "fx_drum": self.fx_drum_shown(),
+            "fx_max": MAX_UNITS,
             "perform_parts": list(s.perform_parts),
             # Perform's Beats launcher: the pool's drum patterns (the bank is
             # the pool now) with the one the working loop is playing
@@ -417,6 +420,7 @@ class Page:
             # voice lab: the take lives on disk, so the page reads its state
             # from there rather than from anything cached in the session
             ctx.update(self.voice_context())
+            ctx["va"] = ai_context(self.state.data_dir, self.state.arrangement)
         if "clips" in need:
             ctx["clips"] = list_clips(s.data_dir)
         if "cliplib" in need:

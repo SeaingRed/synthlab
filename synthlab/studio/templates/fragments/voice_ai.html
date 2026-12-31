@@ -1,0 +1,45 @@
+{# synthlab/studio/templates/fragments/voice_ai.html — words said or sung by
+   Google (`aivoice.py`; routes/voicelab.py). `va`: what was asked last, the
+   voices, why it can't be asked. Outside #voice-panel, so what is typed
+   outlives every edit of the take. #}
+<section class="voice-ai module" aria-label="AI voice" data-module="voice.ai">
+  <h2 class="caps voice-step"><i class="jack" data-plugged aria-hidden="true"></i>AI voice <small>Google says or sings your words</small></h2>
+  <form id="vai-form" hx-post="/voice/ai" hx-include="#ve-form" hx-target="#voice-panel" hx-swap="outerMorph" hx-disable="find .vai-go" hx-sync="this:drop">
+    <div class="vai-top">
+      <span class="seg" role="radiogroup" aria-label="Said or sung">
+        <label><input type="radio" name="mode" value="say" {{ 'checked' if va.ask.mode == 'say' }}> Say it</label>
+        <label title="One voice with no instruments, in the song's key and tempo"><input type="radio" name="mode" value="sing" {{ 'checked' if va.ask.mode == 'sing' }}> Sing it</label>
+      </span>
+      <button type="button" class="btn btn-s" hx-post="/voice/hear" hx-target="#voice-panel" hx-swap="outerMorph" hx-disable="this"
+              data-cmd="Write down the words of the take" data-cmd-group="Voice" {{ 'disabled' if va.why }}
+              title="Gemini listens to your take (its audio is sent) and writes the words here, so another voice can say them">From my take</button>
+    </div>
+    <textarea class="field" id="vai-text" name="text" rows="5" maxlength="{{ va.most }}" spellcheck="true"
+              placeholder="Type the words, a line a line" aria-label="what it says or sings">{{ va.ask.text }}</textarea>
+    <p class="vai-chips vai-say" role="group" aria-label="Put into the words"><span class="voice-status">add</span>{% for t in va.tags %}<button type="button" class="btn btn-ghost btn-s" data-vai-tag="{{ t }}">{{ t.strip("<>") }}</button>{% endfor %}</p>
+    <label class="vai-style">style <input class="field field-s" id="vai-style" name="style" maxlength="{{ va.most_style }}" value="{{ va.ask.style }}" placeholder="how: whispered, slow, tired…" autocomplete="off"
+           title="How all of it is said. Start a line with (whispered) to give that line its own"></label>
+    <p class="vai-chips" role="group" aria-label="Styles">{% for name, how in va.styles %}<button type="button" class="btn btn-s" data-vai-style="{{ how }}" title="{{ how }}">{{ name }}</button>{% endfor %}</p>
+
+    <div class="vai-sing">
+      <label>singer <select class="field field-s" name="singer">{% for k in va.singers %}<option value="{{ k }}" {{ 'selected' if k == va.ask.singer }}>{{ k }}</option>{% endfor %}</select></label>
+      <span class="voice-status">in {{ va.key }}, {{ '%g' % va.bpm }} bpm</span>
+    </div>
+    <div class="vai-do">
+      <button type="submit" class="btn btn-ai vai-go" {{ 'disabled' if va.why }} data-cmd="Make the AI voice" data-cmd-group="Voice"
+              title="Sends the words and the style to Google, on your own key">✦ Make it</button>
+      <span class="voice-status">{% if va.why %}Can't be asked: {{ va.why }}.{% else %}It lands in the editor above.{% endif %}</span>
+    </div>
+    {% with vv = va.list %}{% include "fragments/voice_voices.html" %}{% endwith %}
+    <div class="vai-row vai-say">
+      <label title="Two people talking: start a line with B: and this voice says it">second voice <select class="field field-s" name="voice_b"><option value="">none</option>{% for n in va.names %}<option {{ 'selected' if n == va.ask.voice_b }}>{{ n }}</option>{% endfor %}</select></label>
+      <button type="button" class="btn btn-s vai-new-btn" popovertarget="vai-new" data-cmd="Make a new AI voice" data-cmd-group="Voice" title="Describe somebody and Google makes their voice">New voice…</button>
+    </div>
+  </form>
+  <form popover id="vai-new" class="pop vai-new" role="dialog" aria-label="Make a new voice" hx-post="/voice/ai/design" hx-target="#vai-list" hx-swap="outerHTML" hx-disable="find button">
+    <label>name <input class="field field-s" name="new_name" maxlength="40" placeholder="Night driver" autocomplete="off"></label>
+    <label>who it is and how it sounds <textarea class="field" name="about" rows="4" maxlength="400" placeholder="A tired man in his forties, low and gravelly, close to the microphone, almost no emotion"></textarea></label>
+    <div class="vai-do"><button type="submit" class="btn btn-ai" {{ 'disabled' if va.why }}>✦ Make the voice</button>
+      <span class="voice-status">Google keeps it with your key's project until you delete it.</span></div>
+  </form>
+</section>

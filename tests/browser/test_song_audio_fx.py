@@ -37,14 +37,12 @@ def test_a_lowpass_on_an_audio_track_and_a_cutoff_lane_from_the_drawer(studio, s
     page = studio.open("song")
     studio.settle()
 
-    # the track's ⋯ menu: "Effects and lanes…" opens the drawer on its row
+    # the track's ⋯ menu: "Effects and lanes…" opens the inspector on its FX tab
     page.click("#trk-ta .sec-menu-btn")
     page.locator("#trkmenu-ta .track-fx").click()
     page.wait_for_selector("#song-drawer .drawer-fx")
     studio.settle()
-    assert page.locator("#song-drawer .drawer-pattern").inner_text() == (
-        "Effects and lanes"
-    )
+    assert page.locator('[data-insp-tab="fx"][aria-selected="true"]').count() == 1
 
     # + add… Lowpass: the unit is on the track and drawn in the rack
     page.select_option("#song-drawer .drawer-fx .fx-adder", "lowpass")
@@ -95,3 +93,20 @@ def test_a_lowpass_on_an_audio_track_and_a_cutoff_lane_from_the_drawer(studio, s
     # the arranger marks the automated row
     page.wait_for_selector("#cell-s1-ta .cell-auto")
     studio.settle()
+
+
+def test_a_name_opens_the_tracks_own_editor_voices_too(studio, server):
+    """A press on an audio track's name: its takes, each openable; FX: its
+    rack."""
+    save_clip(server.data_dir, "words", np.zeros((SR, 2)) + 0.01)
+    song = schema.conform(song_dict(), schema.nodes().SONG)
+    sm.place_take(song, "s1", "ta", "words", 0)
+    server.state.song = schema.conform(song, schema.nodes().SONG)
+    page = studio.open("song")
+    studio.settle()
+    page.click('#trk-ta [data-insp-open="ta"]')
+    page.wait_for_selector("#song-drawer .drawer-takes")
+    assert "words" in page.locator("#song-drawer .take-list").inner_text()
+    page.click('[data-insp-tab="fx"]')
+    page.wait_for_selector("#song-drawer .drawer-fx")
+    assert not page.locator("#song-drawer .drawer-takes").is_visible()

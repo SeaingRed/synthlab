@@ -51,6 +51,7 @@ from . import (
     views,
     vocal,
     voice,
+    voicelab,
     wavetable,
 )
 
@@ -78,6 +79,7 @@ ROUTERS: list = [
     livetake.router,
     slots.router,
     voice.router,
+    voicelab.router,
     booth.router,
     vocal.router,
     lab.router,

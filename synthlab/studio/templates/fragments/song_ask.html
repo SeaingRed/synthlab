@@ -14,6 +14,6 @@
   <input type="text" name="q" id="ask-q" class="ask-q" maxlength="400" autocomplete="off" enterkeyhint="send"
          placeholder="Ask for a part: a rolling bassline under the drop, darker…" aria-label="Ask for a part, or a change to one"
          title="{{ 'Plain requests are done here, at once. Anything more particular goes to Gemini: the notes and names in this song are sent, never its audio' if gemini else 'Bass, chords, pads, arps, melodies, beats, fills, builds; darker, brighter, busier, simpler, louder. With a Gemini key in .env it also understands anything else' }}">
-  <button type="submit" class="btn btn-s btn-ai ask-go">Ask</button>
+  <button type="submit" class="btn btn-s btn-ai ask-go" data-cmd="Send what is asked for" data-cmd-group="AI">Ask</button>
   <div class="ask-said" id="ask-said" role="status" hidden></div>
 </form>

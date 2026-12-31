@@ -1248,7 +1248,9 @@ def preset_now(kind: str, params: dict) -> dict:
     }
 
 
-MAX_UNITS = 6  # per chain — enough to stack, hard to melt the CPU with
+# per chain. It was 6, which a finished vocal chain fills on its own: the
+# rack then refused every other effect
+MAX_UNITS = 12
 _PATTERN_RE = re.compile(r"^[x.]{1,32}$")
 
 # Rhythms for the trance gate, by name: data a menu can offer
@@ -2918,6 +2920,8 @@ def active(units) -> list[dict]:
 # audio track (`mixer.edit_rack`) and the Voice page's booth (`booth.py`).
 
 RACK_OPS = ("add", "remove", "move", "set")
+# an add's `kind` that names a whole chain preset (`CHAIN_PRESETS`)
+CHAIN_PREFIX = "chain:"
 # a set's names that are a press, not a value dragged: each its own undo
 # step (`mixer.edit_rack` gives them no key to join on)
 RACK_PRESSES = ("recall", "step", "steps", "preset", "on", "band", "ir")
@@ -3003,7 +3007,8 @@ def _set_unit(unit: dict, name: str, value) -> None:
 
 
 def edit_chain(units, op: str, values) -> tuple[list[dict], str, int | None]:
-    """One edit of a stored chain: `op` add (`kind`), remove (`index`), move
+    """One edit of a stored chain: `op` add (`kind`: a unit's, or
+    "chain:<key>", a whole chain preset, all of it or none), remove (`index`), move
     (`index`, `dir` -1 | 1) or set (`index`, `name`, `value`: a parameter,
     the pattern, a step, the steps, a gate rhythm or a recalled preset —
     `_set_unit`; clamped by `clean_chain`). Returns (the clean chain, the
@@ -3014,7 +3019,20 @@ def edit_chain(units, op: str, values) -> tuple[list[dict], str, int | None]:
     the unit as it is, id included, so a lane follows it."""
     chain = copy.deepcopy(clean_chain(units))
     at = None
-    if op == "add":
+    if op == "add" and str(values.get("kind", "")).startswith(CHAIN_PREFIX):
+        name = values["kind"][len(CHAIN_PREFIX) :]
+        units = chain_preset(name)
+        if units is None:
+            raise RackError("No such effects chain.")
+        label, free = CHAIN_PRESETS[name]["label"], MAX_UNITS - len(chain)
+        if len(units) > free:
+            raise RackError(
+                f"{label} needs {len(units)} free units; that rack has {free}."
+            )
+        first = chain_place(name, chain)
+        chain[first:first] = units
+        said = f"add {label}"
+    elif op == "add":
         kind = values.get("kind", "")
         if kind not in FX_UNITS:
             raise RackError("No such effect.")

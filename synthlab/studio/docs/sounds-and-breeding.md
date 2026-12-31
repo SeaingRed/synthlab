@@ -674,14 +674,14 @@ Drive, Leslie Slow, Felt Piano, Lo-fi Keys, Pop Piano, Tine Echo, Ambient
 Keys, Vintage Tine; and Clean Amp, Crunch Amp, High-gain Amp, Acid Box,
 Dub Echo, Warehouse Room, Kick Rumble, Skank Plate): built from existing units only
 and stored already clean. "+ add chain…" in every rack opens **the
-chain browser** (`fragments/fx_rack.html`, a popover a rack):
-every chain listed by purpose (`group`: space, drive & colour, dynamics,
+chains tab of the effects browser** (`fragments/fx_browser.html`, one
+popover for every rack): every chain listed by purpose (`group`: space, drive & colour, dynamics,
 motion, vocal, master) or by genre pack (`pack`: `fxrack.CHAIN_PACKS`),
 each with its one-line `blurb`
 and its units in order ("Reverb → Noise gate"), searchable (every word in
 the row's text or group), one click (or Enter on the first found) to add.
 A row posts `/fragment/fx/chain` (scope + chain), which **appends** the
-whole chain or, if the rack lacks room (`MAX_UNITS` 6), a toast and
+whole chain or, if the rack lacks room (`MAX_UNITS` 12), a toast and
 nothing. **A keys chain goes in before the room** (`"place":
 "before_space"`, `fxrack.chain_place`): before the rack's first space
 unit (`SPACE_KINDS`: the rooms and the echoes), at the end when there is

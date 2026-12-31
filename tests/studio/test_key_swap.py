@@ -130,7 +130,7 @@ def test_swaps_crossfade_and_patch_changes_rewarm_every_key():
     # the warm-up is all visible keys, QWERTY octave (data-rel 0) first,
     # four at a time — the server renders four at once
     piano = PIANO.read_text(encoding="utf-8")
-    assert "sort((a, b) => a.dataset.rel - b.dataset.rel)" in piano
+    assert "sort((a, b) => far(a) - far(b))" in piano
     assert "worker(), worker(), worker(), worker()" in js
     # and it is no longer armed by hovering the keyboard
     assert "pointerover" not in piano.split("function warmKeys")[1].split("\n  }\n")[0]

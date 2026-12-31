@@ -18,8 +18,13 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from ..fxrack import rack_rows
-from ..state import StudioState
+from ..state import StudioState, kit_rows
 from ..views import BENCH_VIEWS, VIEW_PARTS
+
+
+def drum_label(voice: str) -> str:
+    """A drum row as its rack is named: "Kick", "Open hat"."""
+    return "Open hat" if voice == "ohat" else voice.replace("_", " ").capitalize()
 
 
 class Respond:
@@ -28,6 +33,7 @@ class Respond:
     # the service's fields this unit reads (all set in
     # StudioService.__init__; test_service_split.py holds this list to the code)
     state: StudioState
+    fx_drum: str
     templates: Jinja2Templates
 
     # -- responses ---------------------------------------------------------
@@ -77,12 +83,34 @@ class Respond:
             parts = (*parts, "drums")
         return parts
 
+    def fx_drums_for(self, view: str) -> list[tuple[str, str, int]]:
+        """The Kit page's rack tabs: (row, its name, how many effects are on
+        it), the whole kit ("") first; none on any other page."""
+        if view != "drums":
+            return []
+        s = self.state
+        a = s.arrangement
+        rows = [*kit_rows(a.drum_kit, a.drums)]
+        rows += [v for v in a.drum_fx if v not in rows]
+        own = [(v, drum_label(v), len(a.drum_fx.get(v) or ())) for v in rows]
+        return [("", "Whole kit", len(s.fx_drums)), *own]
+
+    def fx_drum_shown(self) -> str:
+        """The drum whose own rack the Kit page shows, "" the whole kit's
+        (and once the kit no longer has the one picked)."""
+        rows = [voice for voice, _name, _n in self.fx_drums_for("drums")]
+        return self.fx_drum if self.fx_drum in rows else ""
+
     def fx_scopes_for(self, view: str) -> list[tuple[str, str, list]]:
         """Which FX racks a view shows: the drum bus in Drums, layer +
         master in the editor; each is (scope, title, the chain's
         `rack_rows`: what fragments/fx_units.html draws)."""
         s = self.state
-        if view == "drums":
+        if view == "drums":  # the whole kit's, or the one drum picked
+            if voice := self.fx_drum_shown():
+                chain = s.arrangement.drum_fx.get(voice)
+                title = f"{drum_label(voice)} FX"
+                return [(f"drum-{voice}", title, rack_rows(chain))]
             return [("drums", "Drum bus FX", rack_rows(s.fx_drums))]
         if view == "mixer":  # the master strip's rack: the song plays through it
             return [("master", "Master FX", rack_rows(s.fx_master))]

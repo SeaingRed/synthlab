@@ -67,6 +67,22 @@ METER_FLOOR_DB = -48.0  # the bottom of a strip's meter
 EQ_FIELDS = {"low": "low", "mid": "mid_gain", "high": "high"}
 
 
+def edit_return(song: dict, rid, op: str, values: dict) -> tuple[str, str | None]:
+    """A return's rack, unit by unit (`fxrack.edit_chain`), as an audio
+    track's (`edit_rack`). Its units' `mix` is not one of its controls: a
+    return is fully wet (`wet_chain`)."""
+    r = _return(song, rid)
+    if op == "set" and values.get("name") == "mix":
+        raise sm.SongError("A return is fully wet: set how much with the sends.")
+    try:
+        r["fx"], said, at = fxrack.edit_chain(r.get("fx") or [], op, values)
+    except fxrack.RackError as err:
+        raise sm.SongError(str(err)) from err
+    name = values.get("name", "")
+    joins = at is not None and name not in fxrack.RACK_PRESSES
+    return said, f"rack:{rid}:{at}:{name}" if joins else None
+
+
 def wet_chain(units) -> list[dict]:
     """A return's chain as it renders: every unit that has a `mix` at 1."""
     out = clean_chain(list(units or []))
@@ -435,6 +451,11 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
                 "unit": FX_UNITS[unit["kind"]]["label"] if unit else "",
                 "params": params[:4],
                 "rack": [FX_UNITS[u["kind"]]["label"] for u in r.get("fx") or []],
+                "units": [
+                    {**u, "params": [p for p in u["params"] if p["name"] != "mix"]}
+                    for u in fxrack.rack_rows(r.get("fx"))
+                ],
+                "full": len(r.get("fx") or ()) >= MAX_UNITS,
                 "feeds": sum(
                     1 for t in song["tracks"] if (t.get("sends") or {}).get(r["id"])
                 ),
@@ -445,6 +466,8 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
     return {
         "strips": strips,
         "returns": outs,
+        "fx_kinds": [(k, spec["label"]) for k, spec in FX_UNITS.items()],
+        "fx_max": MAX_UNITS,
         "slots": list(SLOTS[: limits.MAX_RETURNS]),
         "can_add_return": len(buses) < limits.MAX_RETURNS,
         "sections": [(sec["id"], sec["name"]) for sec in song["sections"]],

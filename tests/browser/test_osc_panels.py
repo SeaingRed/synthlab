@@ -180,74 +180,39 @@ def test_a_wavetable_is_picked_by_click_and_by_the_arrow_keys(studio, server):
     assert float(_var(page, first, "opacity")) < 0.2
 
 
-def test_the_chain_browser_searches_regroups_and_adds(studio, server):
+def test_the_effects_browser_searches_and_adds(studio, server):
+    """One browser for every rack: opened by a rack's "+ add chain…" on the
+    chains and by its "+ add…" on the effects, and it adds to that rack."""
     page = studio.open("editor")
     studio.settle()
-    page.click('button[popovertarget="fx-chains-layer"]')
-    pop = page.locator("#fx-chains-layer")
-    _wait(
-        page,
-        lambda: pop.evaluate("p => p.matches(':popover-open')"),
-        "the browser opens",
-    )
-    page.wait_for_function(
-        "() => document.activeElement.matches('#fx-chains-layer .fxc-q')"
-    )
-    rows = pop.locator(".fxc-row:not([hidden])")
+    pop = page.locator("#fx-browse")
+    rows = pop.locator(".fxb-row:visible")
+    page.locator(".fx-scope").first.locator("[data-fx-browse]").click()
+    page.wait_for_function("() => document.activeElement.id === 'fxb-q'")
     assert rows.count() == len(CHAIN_PRESETS)
-    # by purpose: Space first
-    assert (
-        pop.locator(".fxc-sec:visible .fxc-h").first.inner_text().strip().lower()
-        == "space"
-    )
-
-    page.keyboard.type("gated")
+    page.keyboard.type("gated verb")
     _wait(page, lambda: rows.count() == 1, "one chain found")
-    assert rows.first.locator(".fxc-name").inner_text() == "Gated Verb"
     page.keyboard.press("Enter")
-    _wait(
-        page,
-        lambda: (
-            [u["kind"] for u in server.state.layers[server.state.active_layer]["fx"]]
-            == ["reverb", "vgate"]
-        ),
-        "Gated Verb on the layer",
-    )
-    page.wait_for_selector("#fx-chains-layer:not(:popover-open)", state="attached")
+    layer = lambda: [  # noqa: E731
+        u["kind"] for u in server.state.layers[server.state.active_layer]["fx"]
+    ]
+    _wait(page, lambda: layer() == ["reverb", "vgate"], "Gated Verb on the layer")
+    page.wait_for_selector("#fx-browse:not(:popover-open)", state="attached")
 
-    # by genre, kept for the next open; the arrow keys and Enter
-    page.click('button[popovertarget="fx-chains-master"]')
-    master = page.locator("#fx-chains-master")
-    master.locator('.fxc-mode[data-by="pack"]').click()
-    assert (
-        master.locator('.fxc-mode[data-by="pack"]').get_attribute("aria-pressed")
-        == "true"
-    )
-    heads = master.locator(".fxc-sec:visible .fxc-h")
-    assert heads.first.inner_text().strip().lower() == "melodic techno"
-    packs = {c["pack"] for c in CHAIN_PRESETS.values()}
-    assert heads.count() == len(packs)  # the packs with chains in them (no Other)
-    master.locator(".fxc-q").focus()
+    # the same browser from the master's select: effects, by the arrow keys
+    studio.settle()
+    master = page.locator('select.fx-adder[aria-label*="aster"]')
+    master.click()
+    page.wait_for_function("() => document.activeElement.id === 'fxb-q'")
+    assert "aster" in pop.locator("#fxb-to").inner_text()
+    page.keyboard.type("tape")
     page.keyboard.press("ArrowDown")
-    assert page.evaluate("() => document.activeElement.matches('.fxc-row')")
-    page.keyboard.press("ArrowDown")
-    page.keyboard.press("ArrowUp")
-    first = page.evaluate(
-        "() => document.activeElement.querySelector('.fxc-name').textContent"
-    )
-    assert first == "Sidechain Pump 1/4"
+    kind = page.evaluate("() => document.activeElement.dataset.pick")
     page.keyboard.press("Enter")
     _wait(
         page,
-        lambda: [u["kind"] for u in server.state.fx_master] == ["pump"],
-        "the pump on the master",
-    )
-    assert page.evaluate("() => localStorage.getItem('synthlab.fxChainsBy')") == "pack"
-    page.click('button[popovertarget="fx-chains-master"]')
-    _wait(
-        page,
-        lambda: page.locator("#fx-chains-master[data-by='pack']").count() == 1,
-        "genre again",
+        lambda: [u["kind"] for u in server.state.fx_master][-1:] == [kind],
+        f"{kind} on the master",
     )
 
 
