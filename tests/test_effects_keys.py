@@ -221,6 +221,28 @@ def test_the_hall_is_stable_at_its_extremes():
     assert np.isfinite(y).all() and np.abs(y).max() < 10
 
 
+def test_a_ducked_hall_is_quiet_under_the_words_and_blooms_after_them():
+    n = np.arange(SR)
+    tone = np.concatenate([0.5 * np.sin(2 * np.pi * 330 * n / SR), np.zeros(SR)])
+    x = np.column_stack([tone, tone])
+    kw = {"shimmer": 0.0, "decay": 6.0}
+    plain, ducked = _hall(x, **kw), _hall(x, **kw, duck=0.9, duck_release=0.1)
+    under, after = slice(SR // 2, SR), slice(int(1.6 * SR), 2 * SR)
+
+    def rms(y, s):
+        return np.sqrt(np.mean(y[s] ** 2))
+
+    assert rms(ducked, under) < 0.15 * rms(plain, under)
+    assert rms(ducked, after) > 0.9 * rms(plain, after)
+    # off, the unit is the one it always was; ducked, still causal and silent
+    np.testing.assert_array_equal(plain, _hall(x, **kw, duck=0.0, duck_release=1.0))
+    cut = x.copy()
+    cut[SR // 2 :] = 0.0
+    y = _hall(cut, **kw, duck=0.9)
+    np.testing.assert_array_equal(y[: SR // 2], _hall(x, **kw, duck=0.9)[: SR // 2])
+    assert not _hall(np.zeros((SR, 2)), duck=1.0).any()
+
+
 def test_the_hall_is_causal_and_silent_in_silence():
     rng = np.random.default_rng(11)
     x = rng.standard_normal((SR, 2)) * 0.3

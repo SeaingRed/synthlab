@@ -385,6 +385,9 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
     rows = levels.get(at) or {}
     buses = returns(song)
     solo = any(t["solo"] for t in song["tracks"])
+    from .service.songpage import track_colors
+
+    colors = track_colors(song)
     strips = []
     for t in song["tracks"]:
         peak, rms = rows.get(t["id"], (0.0, 0.0))
@@ -393,6 +396,7 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
             {
                 "id": t["id"],
                 "name": t["name"],
+                "color": colors[t["id"]],  # its lane's on the Song page
                 "kind": t["kind"],
                 "role": t.get("role"),
                 "gain": t["gain"],

@@ -19,7 +19,7 @@
 {% from "macros.html" import fill %}
 {% set post = "/song/mix/strip/" ~ x.id %}
 <fieldset class="panel mix-strip module{{ ' muted' if not x.heard }}" data-strip="{{ x.id }}" data-kind="{{ x.kind }}"
-          data-ctx="{{ x.name }}">
+          data-ctx="{{ x.name }}" style="--track-color: {{ x.color }}">
   <legend class="module-head"><span class="panel-name" title="{{ x.name }}{% if x.role %} · {{ x.role }}{% endif %}">{{ x.name }}</span></legend>
   <div class="mix-level">
     <span class="meter meter-v" data-meter="{{ x.id }}" role="img" aria-label="{{ x.name }} level in the section"

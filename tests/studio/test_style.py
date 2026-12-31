@@ -464,7 +464,7 @@ def test_song_pattern_making_css_markers(tmp_path):
     assert 'id="song-thumbs" class="song-thumbs"' in client.get("/view/song").text
     # a cell stacks its name over its thumbnail, in the pattern's colour
     assert ".arr-cell.filled .cell-btn { flex-direction: column;" in css
-    assert re.search(r"\.cell-thumb \{[^}]*fill: color-mix\([^;]*--pattern-color", css)
+    assert re.search(r"\.cell-thumb \{[^}]*fill: var\(--clip-ink", css)
     # the cells sharing a pattern light up together (songcell.js: .same)
     assert ".arr-cell.same .cell-btn" in css and ".pool-pattern.same" in css
     # length and tools share one wrapping row; the pick list is touch-sized

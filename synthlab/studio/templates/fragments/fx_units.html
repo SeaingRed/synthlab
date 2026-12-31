@@ -114,6 +114,23 @@ hx-post="{{ r.url if one else r.url[op] }}" hx-vals='{{ all | tojson }}'
       </span>
     </header>
     <div class="fx-knobs">
+    {#- its screen: what it does to the sound (fxart.picture), and the ★
+        preset it stands on — the name opens the list, ◂ ▸ step through it -#}
+    {% if u.picture or u.preset.name %}
+    <div class="fx-screen">
+      {% if u.picture %}<svg viewBox="0 0 60 32" preserveAspectRatio="none" aria-hidden="true"><path d="{{ u.picture }}"/></svg>{% endif %}
+      {% if u.preset.name %}
+      <span class="fx-now" role="group" aria-label="{{ u.label }} preset">
+        <button type="button" {{ post(r, "set", {"index": idx | string, "name": "recall", "value": u.preset.prev}) }} {{ r.value | safe }}
+                aria-label="{{ u.label }}: the preset before" title="{{ u.preset.prev | capitalize if u.preset.prev == 'defaults' else u.preset.prev }}">◂</button>
+        <button type="button" class="fx-now-name" popovertarget="{{ pid }}"
+                aria-label="{{ u.label }} preset: {{ u.preset.name }}" title="{{ u.preset.name }} · click for the list">{{ u.preset.name }}</button>
+        <button type="button" {{ post(r, "set", {"index": idx | string, "name": "recall", "value": u.preset.next}) }} {{ r.value | safe }}
+                aria-label="{{ u.label }}: the next preset" title="{{ u.preset.next | capitalize if u.preset.next == 'defaults' else u.preset.next }}">▸</button>
+      </span>
+      {% endif %}
+    </div>
+    {% endif %}
     {% for p in u.params %}
     {% set says = p.name | replace("_", " ") %}
     {% if p.choices %}

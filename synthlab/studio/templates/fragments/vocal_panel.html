@@ -70,7 +70,7 @@
       {% if t.dry %}
       <button type="button" class="btn btn-s btn-ghost" hx-post="/voice/take/clip" hx-vals='{{ {"name": t.dry, "booth": "1"} | tojson }}' hx-swap="none"
               data-cmd="Live vocal: the dry take to the booth" data-cmd-group="Voice"
-              title="make the dry voice (“{{ t.dry }}”) the Voice page's take, to treat again in 4 · Treat">→ booth</button>
+              title="make the dry voice (“{{ t.dry }}”) the Voice page's take, to treat again in 2 · Style">→ booth</button>
       {% endif %}
       {% if vx.sections %}
       <button type="button" class="btn btn-s btn-ghost" hx-post="/take/vocal/song" hx-vals='{{ {"name": t.name} | tojson }}' hx-include="#vox-section" hx-swap="none"

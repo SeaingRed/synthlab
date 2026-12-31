@@ -747,7 +747,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/take/vocal"),
     (["POST"], "/take/vocal/song"),
     (["POST"], "/theme"),
-    # the vocal booth (4 · Treat): its rack, its tape moves, a treatment
+    # the vocal booth (2 · Style): its rack, its tape moves, a treatment
     # heard, the audition kept as a clip or put on the song
     (["POST"], "/voice/booth/fx"),
     (["POST"], "/voice/booth/keep"),

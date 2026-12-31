@@ -3879,6 +3879,8 @@ HALL_DAMP_OCT = 5.5  # ... and how many octaves lower at 1
 HALL_WINDOW = 0.1  # s: the shifter's window
 HALL_GAIN = 0.79  # the wet's level against the input (white noise, undamped: ~0 dB)
 HALL_DAMP_COMP = 1.4  # octaves of level made up at damping 1 (about half what it takes)
+HALL_DUCK_REF = 0.1  # the dry level (-20 dB) that ducks the wet all the way
+HALL_DUCK_ATTACK = 0.005  # s: how fast the wet gets out of the way
 HALL_INTERVALS = (12.0, 7.0, 19.0, 24.0, -12.0)
 HALL_INTERVAL_NAMES = (
     "octave",
@@ -3926,6 +3928,17 @@ def _diffuse(x: np.ndarray, d: int, g: float) -> np.ndarray:
     return y
 
 
+def hall_duck(st: np.ndarray, duck: float, release: float, sr: int = SR):
+    """The gain a ducked hall's wet is played at: 1 in silence, 1 - `duck`
+    while the dry (its louder channel) is at `HALL_DUCK_REF` or over, on
+    the dry's own level (`peak_follow`, `release` s, smoothed over
+    `HALL_DUCK_ATTACK`): the words stay clear, the room blooms after them."""
+    env = peak_follow(np.max(np.abs(st), axis=1), release, sr)
+    near = np.minimum(env / HALL_DUCK_REF, 1.0)
+    near = one_pole(near, float(np.exp(-1.0 / (HALL_DUCK_ATTACK * sr))))
+    return 1.0 - duck * near
+
+
 def _hall(
     x,
     decay=4.0,
@@ -3934,6 +3947,8 @@ def _hall(
     shimmer=0.4,
     interval=12.0,
     mix=0.35,
+    duck=0.0,
+    duck_release=0.25,
     sr=SR,
 ):
     """A shimmer hall, causal so the keys can play it live. Four
@@ -3950,7 +3965,8 @@ def _hall(
     (every pass, the first too, is g down: the passes sum to g^2 / (1 - g^2))
     x 2^(`HALL_DAMP_COMP` x `damping`) (a dark hall loses its top's level).
     Computed a shortest line at a time: each block reads only
-    what the blocks before it wrote. `dry * (1 - mix) + wet * mix`."""
+    what the blocks before it wrote. `duck` turns the wet down under the
+    dry (`hall_duck`; at 0 it never runs). `dry * (1 - mix) + wet * mix`."""
     a = np.asarray(x, dtype=np.float64)
     n = len(a)
     if n == 0:
@@ -3998,11 +4014,22 @@ def _hall(
             ((o[1] + o[3]) + (o[5] + o[7])) * q,
         ]
     )
+    if duck > 0.0:
+        wet *= hall_duck(st, duck, duck_release, sr)[:, None]
     out = _mix_owned(st, wet, mix)
     return out.mean(axis=1) if a.ndim == 1 else out.reshape(a.shape)
 
 
-def hall(decay=4.0, size=1.0, damping=0.4, shimmer=0.4, interval=12.0, mix=0.35):
+def hall(
+    decay=4.0,
+    size=1.0,
+    damping=0.4,
+    shimmer=0.4,
+    interval=12.0,
+    mix=0.35,
+    duck=0.0,
+    duck_release=0.25,
+):
     return partial(
         _hall,
         decay=decay,
@@ -4011,6 +4038,8 @@ def hall(decay=4.0, size=1.0, damping=0.4, shimmer=0.4, interval=12.0, mix=0.35)
         shimmer=shimmer,
         interval=interval,
         mix=mix,
+        duck=duck,
+        duck_release=duck_release,
     )
 
 

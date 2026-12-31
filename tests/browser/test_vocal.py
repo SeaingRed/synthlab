@@ -28,7 +28,6 @@ PEAK = """async () => {
 def test_a_style_loads_the_mic_sings_through_it_and_rec_keeps_both(studio, server):
     page = studio.open("song")
     studio.settle()
-    page.locator(".view-head h1").first.click()  # a gesture: the audio context starts
     page.locator("#vox-open").click()
     page.wait_for_selector("#vox-btn")
     with page.expect_response("**/voice/live/style"):

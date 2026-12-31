@@ -188,9 +188,9 @@ def test_the_panel_keeps_what_was_rendered_across_a_reload(client):
         assert 'value="Am F C G"' in html
         assert '<option value="24" selected>' in html
         assert '<option value="2" selected>' in html
-        assert re.search(r'name="shift" value="5"', html)
-        assert re.search(r'name="smooth" value="120"', html)
-        assert re.search(r'name="sibilance" value="0.4"', html)
+        assert re.search(r'name="shift" [^>]*value="5"', html)
+        assert re.search(r'name="smooth" [^>]*value="120"', html)
+        assert re.search(r'name="sibilance" [^>]*value="0.4"', html)
     assert voice.read_lab(_st(client).data_dir)["settings"]["notes"] == "Am F C G"
 
 
@@ -685,3 +685,15 @@ def test_an_unknown_preset_is_a_toast_and_changes_nothing(client):
     r = client.post("/voice/preset", data={"name": "robot9000"})
     assert r.status_code == 422 and "No such Voice preset" in r.text
     assert voice.read_lab(s.data_dir)["settings"] == was
+
+
+def test_the_take_says_the_note_it_was_sung_at():
+    """`voice.take_pitch`: a held A3 reads A3, noise reads nothing."""
+    n = np.arange(SR)
+    sung = sum(np.sin(2 * np.pi * 220 * k * n / SR) / k for k in range(1, 6)) * 0.2
+    said = voice.take_pitch(sung)
+    assert said["note"] == said["low"] == said["high"] == "A3"
+    assert said["path"].startswith("M") and "L" in said["path"]
+    hiss = np.random.default_rng(0).standard_normal(SR) * 0.2
+    for nothing in (None, hiss, np.zeros(SR)):
+        assert voice.take_pitch(nothing)["path"] == ""

@@ -628,6 +628,8 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
                 "window": fx.HALL_WINDOW,
                 "gain": fx.HALL_GAIN,
                 "damp_comp": fx.HALL_DAMP_COMP,
+                "duck_ref": fx.HALL_DUCK_REF,
+                "duck_attack": fx.HALL_DUCK_ATTACK,
             }
         elif u["kind"] == "freeze":  # fx3-worklet.js: the engine's constants
             unit |= {

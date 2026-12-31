@@ -20,6 +20,7 @@ and file upload accepts any format the browser can read for free.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import math
@@ -34,7 +35,7 @@ from .. import effects as fx
 from ..analysis import voiced
 from ..audio import PCM_DECODE_SCALE, PCM_ENCODE_SCALE, read_pcm16
 from ..core import SR
-from ..sequencer import SCALES, midi
+from ..sequencer import SCALES, midi, name_of
 from ..synth import Patch, Synth
 from . import booth, limits, vocal
 from .clips import clip_dir, clip_hash, clip_safe
@@ -549,6 +550,7 @@ def _result_label(meta: dict) -> str:
     return f"{who} over {over}"
 
 
+_PITCHES: LRU[dict] = LRU(4)  # a take's samples (sha1) -> `take_pitch`'s answer
 TAKE_COLUMNS = 240  # the take's waveform, as the clip hub's bench draws one
 
 
@@ -565,6 +567,51 @@ def take_wave(take: np.ndarray | None) -> str:
     pk = np.array([float(c.max()) for c in cols])
     top = float(pk.max()) or 1.0
     return wave_path(pk / top)
+
+
+def take_pitch(take: np.ndarray | None) -> dict:
+    """The line the take was sung (or said) on: its `path` in the wave's
+    `0 0 240 2` box, the `note` most of it sits near and the range. All ""
+    without a take or with nothing pitched in it. Kept by content: the
+    panel is drawn on every change, the read is ~10 ms a second."""
+    none = {"path": "", "note": "", "low": "", "high": ""}
+    if take is None or len(take) < SR // 10:
+        return none
+    key = hashlib.sha1(np.ascontiguousarray(take).tobytes()).hexdigest()
+    if (held := _PITCHES.get(key)) is None:
+        held = _read_pitch(take) or none
+        _PITCHES.put(key, held)
+    return held
+
+
+def _read_pitch(take: np.ndarray) -> dict | None:
+    track = voiced.pitch_track(take)
+    # a voiced frame counts in a run of three: one alone is a stray read
+    v = track.voiced.astype(int)
+    held = np.convolve(v, np.ones(3, int), "same") == 3
+    held = np.convolve(held.astype(int), np.ones(3, int), "same") > 0
+    if held.sum() < 6:
+        return None
+    sung = track.notes[held]
+    mid = float(np.median(sung))
+    lo, hi = (float(q) for q in np.percentile(sung, (5, 95)))
+    span = max(12.0, hi - lo + 4.0)  # an octave at least: a held note stays flat
+    path, pen = [], "M"
+    step = max(1, len(held) // 480)
+    for i in range(0, len(held), step):
+        if not held[i]:
+            pen = "M"
+            continue
+        x = (i * track.hop + track.span / 2) / len(take) * TAKE_COLUMNS
+        y = min(1.95, max(0.05, 1.0 - (track.notes[i] - (lo + hi) / 2) / span * 2))
+        path.append(f"{pen}{x:.1f} {y:.3f}")
+        pen = "L"
+    return {
+        "path": "".join(path),
+        "note": name_of(round(mid)),
+        "low": name_of(round(lo)),
+        "high": name_of(round(hi)),
+    }
 
 
 def _result_wave(wav: bytes) -> str:
@@ -644,6 +691,7 @@ def panel_context(data_dir: Path, patch: Patch, arr) -> dict:
         "has_take": take is not None,
         "take_seconds": round(len(take) / SR, 2) if take is not None else 0.0,
         "take_wave": take_wave(take),
+        "take_pitch": take_pitch(take),
         "vl": {
             "meter": band_meter(take, st["bands"], st["shift"]),
             "take_name": origin["name"] if origin["kind"] == "clip" else "",

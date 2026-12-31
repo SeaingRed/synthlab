@@ -555,6 +555,12 @@ UNITS: dict[str, list[dict]] = {
             },
         }
     ],
+    "hall_ducked": [
+        {
+            "kind": "hall",
+            "params": {"shimmer": 0.0, "mix": 0.5, "duck": 0.9, "duck_release": 0.1},
+        }
+    ],
     "resonator": [
         {
             "kind": "resonator",

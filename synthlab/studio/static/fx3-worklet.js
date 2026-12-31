@@ -7,7 +7,7 @@
 // `size` s held as a loop, effects.freeze_loop's crossfade baked in) and
 // the shimmer hall (four all-passes a channel, eight lines, a Householder
 // matrix, a one-pole in each loop; its mono wet through a two-head shifter
-// fed back into its input).
+// fed back into its input; its wet ducked under the dry).
 // Loaded into the AudioWorklet scope beside fx-worklet.js (livefx.js adds
 // it; fx-worklet.js and fx2-worklet.js are full): its SynthlabFx calls
 // `synthlabFx3.init` / `.run` / `.quiet` for a unit of one of `kinds`.
@@ -15,7 +15,7 @@
 // them); every head runs on the processor's own sample count, as the
 // engine's on a buffer's. tests/studio/test_live_fx.py runs this under
 // node against effects.py.
-// Budget: <= 145 code lines.
+// Budget: <= 150 code lines.
 
 (() => {
   const kinds = new Set(["reverse", "freeze", "hall", "rezsynth", "harm_bands"]);
@@ -51,6 +51,7 @@
       s.ap.forEach((ch) => ch.forEach((a, k) => { a.g = u.diffuse[k][1]; }));
       const c = Math.exp(-2 * Math.PI * u.top * 2 ** (-u.damp_oct * u.damping) / sr);
       Object.assign(s, { gains, c, b0: 1 - c, W, M: M - 1, ratio: 2 ** (u.interval / 12), q: u.gain * 2 ** (u.damp_comp * u.damping) * Math.sqrt(1 - gbar * gbar) / gbar });
+      Object.assign(s, { e: o.e || 0, near: o.near || 0, er: Math.exp(-1 / (u.duck_release * sr)), ea: Math.exp(-1 / (u.duck_attack * sr)) });
       s.tail = Math.ceil(u.decay * sr * 100 / 60 * (1 + 4 * u.shimmer)) + Math.max(...lens) + 4096;
     } else if (u.kind === "rezsynth" || u.kind === "harm_bands") {
       const bank = u.kind === "rezsynth";
@@ -127,7 +128,12 @@
           const l = ln[k], v = (ch[k % 2] * h + back) + (o[k] - 0.25 * sum);
           l.z = s.b0 * v + s.c * l.z; l.b[l.p] = s.gains[k] * l.z; l.p = (l.p + 1) % l.d;
         }
-        const wl = ((o[0] + o[2]) + (o[4] + o[6])) * s.q, wr = ((o[1] + o[3]) + (o[5] + o[7])) * s.q;
+        let g = s.q;
+        if (u.duck > 0) { // effects.hall_duck
+          s.e = Math.max(Math.abs(L[i]), Math.abs(R[i]), s.e * s.er);
+          s.near = (1 - s.ea) * Math.min(1, s.e / u.duck_ref) + s.ea * s.near; g *= 1 - u.duck * s.near;
+        }
+        const wl = ((o[0] + o[2]) + (o[4] + o[6])) * g, wr = ((o[1] + o[3]) + (o[5] + o[7])) * g;
         L[i] = L[i] * (1 - mix) + wl * mix; R[i] = R[i] * (1 - mix) + wr * mix;
       }
     } else if (u.kind === "rezsynth" || u.kind === "harm_bands") {
@@ -148,7 +154,7 @@
   // Culled (silent in, every tail rung out): the line at rest
   function quiet(s) {
     if (s.u.kind === "reverse") s.y.forEach((v) => v.fill(0));
-    if (s.u.kind === "hall") { s.yr.fill(0); s.ap.forEach((c) => c.forEach((a) => { a.x.fill(0); a.y.fill(0); })); s.ln.forEach((l) => { l.b.fill(0); l.z = 0; }); }
+    if (s.u.kind === "hall") { s.e = s.near = 0; s.yr.fill(0); s.ap.forEach((c) => c.forEach((a) => { a.x.fill(0); a.y.fill(0); })); s.ln.forEach((l) => { l.b.fill(0); l.z = 0; }); }
     if (s.u.kind === "freeze") { s.h.forEach((v) => v.fill(0)); Object.assign(s, { y: 0, on: false, pk: 0, armed: false, B: null, o: -1 }); }
     if (s.bands) s.bands.forEach((b) => b.s.fill(0));
   }

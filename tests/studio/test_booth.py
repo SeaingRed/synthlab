@@ -1,4 +1,4 @@
-"""The vocal booth (the Voice page's "4 · Treat"; `booth.py`,
+"""The vocal booth (the Voice page's "2 · Style"; `booth.py`,
 `routes/booth.py`; `docs/sampler-and-clips.md`, "The vocal booth"):
 treatments as data, the offline moves, a render held to keep, the rack
 edited as the Song audio track's is, and the two ways out — a clip, a take
@@ -11,6 +11,7 @@ import io
 import json
 import re
 import wave
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -197,7 +198,7 @@ def test_keep_holds_a_treated_clip_longer_than_a_clip(tmp_path):
     long = np.zeros(int((limits.MAX_STORED_CLIP_SECONDS + 5) * SR))
     save_clip(tmp_path, "plain", long)
     save_clip(tmp_path, "treated", long, cap=booth.MAX_SECONDS)
-    save_clip(tmp_path, "greedy", long, cap=99.0)
+    save_clip(tmp_path, "greedy", long, cap=999.0)
     lens = {c["name"]: c["seconds"] for c in list_clips(tmp_path)}
     assert lens["plain"] == pytest.approx(limits.MAX_CLIP_SECONDS)
     assert lens["treated"] == pytest.approx(booth.MAX_SECONDS)
@@ -406,8 +407,8 @@ def test_the_tempo_select_is_drawn_kept_and_moves_the_audition(client):
     page = client.get("/view/voice").text
     form = page[page.index('id="booth-moves"') :]
     form = form[: form.index("</form>")]
-    assert 'name="tempo"' in form and "the song&#39;s (97 bpm)" in form
-    assert f"auto (the loop&#39;s, {s.arrangement.bpm:g} bpm)" in form
+    assert 'name="tempo"' in form and "the song&#39;s (97 bpm, A minor)" in form
+    assert f"auto (the loop&#39;s, {s.arrangement.bpm:g} bpm, " in form
     loop = _heard(_treated(client, "psych_wash"))
     r = client.post("/voice/booth/moves", data={"tempo": "song"}, headers=_hx())
     assert _lab(client)["booth"]["tempo"] == "song"
@@ -436,7 +437,7 @@ def test_auto_follows_the_song_for_a_take_the_song_plays(client):
         {"clip": "verse vox", "track_id": s.song["tracks"][0]["id"], "at_bar": 0}
     )
     page = client.get("/view/voice").text
-    assert "auto (the song&#39;s, 97 bpm)" in page
+    assert "auto (the song&#39;s, 97 bpm" in page
     song = _heard(_treated(client, "psych_wash"))
     assert song != loop
 
@@ -458,7 +459,7 @@ def test_the_talkbox_records_straight_into_the_booth(client):
     lab = _lab(client)
     assert lab["take"]["name"] == "talk-0101" and lab["booth"]["source"] == "take"
     said = json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
-    assert "4 · Treat" in said
+    assert "2 · Style" in said
     assert 'class="voice-booth"' in r.text
     keys = client.get("/").text  # the keyboard dock's talkbox panel
     assert 'id="talk-rec-booth"' in keys and "⏺ → booth" in keys
@@ -466,7 +467,7 @@ def test_the_talkbox_records_straight_into_the_booth(client):
 
 def test_the_page_draws_the_booth_with_no_take_and_with_a_hostile_file(client):
     page = client.get("/view/voice").text
-    assert "4 · Treat" in page and 'class="voice-booth"' in page
+    assert "2 · Style" in page and 'class="voice-booth"' in page
     # a press a treatment, ▶ Hear it, and the empty rack's "+ Plate ▶"
     assert page.count('hx-post="/voice/booth/render"') == len(booth.TREATMENTS) + 2
     data_dir = client.app.state.studio.data_dir
@@ -477,5 +478,31 @@ def test_the_page_draws_the_booth_with_no_take_and_with_a_hostile_file(client):
         encoding="utf-8",
     )
     assert client.get("/view/voice").status_code == 200
-    r = client.post("/voice/booth/render", data={"treatment": "adt"}, headers=_hx())
+    r = client.post("/voice/booth/render", data={}, headers=_hx())
     assert r.status_code == 422  # no take
+    # a style picked before there are words waits for them
+    r = client.post("/voice/booth/render", data={"treatment": "robot"}, headers=_hx())
+    assert r.status_code == 200 and "Robot is set" in r.headers["HX-Trigger"]
+    assert "preview-ready" not in r.headers["HX-Trigger"]
+    assert _lab(client)["booth"]["treatment"] == "robot"
+
+
+def test_a_voice_style_is_tuned_to_the_key_it_is_bound_for():
+    """A style's tuned units leave their key to the booth: the loop's, or
+    the song's when the take follows the song — and the audition's key
+    moves with it (it did not: a new key played the old render)."""
+    styles = {k: t for k, t in booth.TREATMENTS.items() if t.get("style")}
+    assert {"robot", "deep_trance"} <= set(styles)
+    for name, t in styles.items():
+        assert t["say"] and len(t["say"]) < 40 and t["chain"], name
+        assert len(t["chain"]) == len(clean_chain(t["chain"])), name
+    song = {"bpm": 96.0, "root": "D2", "scale_name": "minor"}
+    there = booth.tempo_arr(ARR, song, "song")
+    assert (there.root, there.scale_name, there.bpm) == ("D2", "minor", 96.0)
+    x, b = _speech(0.3), booth.clean_booth({"chain": styles["robot"]["chain"]})
+    same_tempo = replace(ARR, root="D2", scale_name="minor")
+    assert booth.audition_key(x, b, ARR) != booth.audition_key(x, b, same_tempo)
+    here = booth.treat(x, b["chain"], booth.MOVES, ARR)
+    moved = booth.treat(x, b["chain"], booth.MOVES, same_tempo)
+    n = min(len(here), len(moved))  # each ends where its tail dies
+    assert not np.allclose(here[:n], moved[:n], atol=1e-3)

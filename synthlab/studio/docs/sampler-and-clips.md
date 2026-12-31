@@ -305,17 +305,18 @@ an export, and **nothing here is session state**.
 **The page is three columns in signal order** (`style.css`
 section 17): 1 the take — where it comes from (`.vx-source`: Record, a
 `.filepick`, "From the clips…") over the take itself (`.voice-take`: its
-`.player`, "Keep take…"); 2 the vocoder's form (`#voice-render.vx-form`:
-Carrier, Bands, the page's one primary button, "Vocode it"); 3 the
-result over the FX racks it runs through; and under the take and the
-vocoder, 4 the booth (`.voice-booth`, "4 · Treat": below). `#voice-panel`
+`.player`, "Keep take…"); 2 the booth (`.voice-booth`, "2 · Style":
+below), its one-press voice styles first; 3 the vocoder's form
+(`#voice-render.vx-form`: Carrier, Bands — knobs —, "Vocode it") over what
+it made; the FX racks in a line across the foot. `#voice-panel`
 — still the one element every render swaps — is `display: contents`
 above 900 px, so its four children are cells of the page's grid; below
 that it is a column of cards. **It fills the window** (style.css 45): the take, the vocoder's bands and the result are wells
-that take the height left — 1 · Take | 2 · Vocoder | 3 · Result across,
-4 · Treat under the first two and the racks (one line each when empty)
-under the result, which runs down to them. The take's well draws **the
-take** (`voice.take_wave`: the clip hub's waveform path, 240 columns),
+that take the height left. The take's well draws **the
+take** (`voice.take_wave`: the clip hub's waveform path, 240 columns)
+under **the line it was sung on** (`voice.take_pitch`: the YIN track of
+`analysis/voiced.py`, voiced runs of three frames or more, kept by the
+take's content) with the note most of it sits near and its range,
 the result's **the result** (`_result_wave`, from the held WAV), both
 in the signal colour over a scope's graticule — an empty take or result
 is the same well with its hint, never a bare panel. The vocoder's form
@@ -486,12 +487,20 @@ work on it.
 **The vocal booth** (`studio/booth.py`, `routes/booth.py`, the
 `.voice-booth` part of `fragments/voice_panel.html`;
 `tests/studio/test_booth.py`, `tests/browser/test_vocal_booth.py`): the
-Voice page's "4 · Treat" — the take, or the vocoder's last result, through
+Voice page's "2 · Style" — the take, or the vocoder's last result, through
 the studio tricks records were made with. Nothing here is session state
 or a render key: what it holds is `voice_lab.json`'s `booth` and
 `booth_last` (above), cleaned by `booth.clean_booth` like the rest of the
 file.
 
+- **The voice styles** are the treatments marked `style`, the page's cards
+  (`.vb-style`: a name and one line, `say`): Robot, Deep trance, Android,
+  Hard tune, Dark twin, Clear in space. Their tuned units keep key and
+  scale on auto, so a style is in the key of what it is bound for:
+  `booth.tempo_arr` hands over the song's key with its tempo, and
+  `audition_key` holds both. With no take yet a press **picks** one (200,
+  a toast, nothing rendered) and it waits for the words. The two rooms are
+  the hall ducked under the voice (`duck`: `docs/engine.md`).
 - **Treatments are data** (`booth.TREATMENTS`): a label, a one-line
   `title` naming the technique — never a band — a chain of ordinary FX
   units, stored clean, and the offline moves. Leslie vocal, ADT double,

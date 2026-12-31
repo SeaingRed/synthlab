@@ -57,7 +57,7 @@ EXEMPT = {
     # 2026-12-05: the old "＋ Reverb ▶" started the working loop unasked)
     "fragments/fx_rack.html: No effects": "adding an effect never starts the loop",
     "fragments/song_drawer.html: No effects: th": "an effect never starts the song",
-    "fragments/projects.html: No projects ye": "a list of saved work: Save fills it",
+    "fragments/projects.html: No songs yet.": "a list of saved work: Save fills it",
     "views/library.html: No library yet": (
         "an install fault (presets/library.json is missing), not an empty page"
     ),
@@ -73,10 +73,6 @@ EXEMPT = {
     "fragments/voice_panel.html: No take yet. R": (
         "its three sources (● Record, Open a file, From the clips) are the "
         "buttons right above it"
-    ),
-    "fragments/voice_panel.html: Nothing vocode": (
-        "the result of the form beside it: Vocode it, the page's primary, is "
-        "the next step"
     ),
     # a filter that hides every row offers
     # the way back, Clear filter — not a song
