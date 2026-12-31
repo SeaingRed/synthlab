@@ -116,12 +116,12 @@ LAB_GAIN_DB_RANGE = (-24.0, 24.0)
 MIN_SR, MAX_SR = 8_000, 192_000
 
 MAX_CLIP_SECONDS = 30.0  # moved here from clips.py; re-exported there
-# A treated clip (the vocal booth's result): a whole clip's worth of take,
+# A treated clip (the vocal booth's result): a whole Voice take (60 s),
 # plus the backwards swell's 1.5 s lead before it and the 4 s its chain may
-# ring into after it (`booth.MAX_SECONDS`), so a 30 s take keeps its tail.
+# ring into after it (`booth.MAX_SECONDS`), so a 60 s take keeps its tail.
 # The one clip that may be longer than MAX_CLIP_SECONDS; what reads clips
 # back (the hub, `cliphub.read`) allows it.
-MAX_TREATED_SECONDS = 35.5
+MAX_TREATED_SECONDS = 65.5
 # A free take (the keys' ⏺ free: free record, `routes/freerec.py`): played
 # from its first note to ■, so a whole idea fits — 60 s (deliberately past
 # the clip cap, 30). Its audio is a clip that long.
@@ -322,7 +322,7 @@ MAX_LATENCY_MS = 500.0
 MAX_TITLE_CHARS = 40  # a track / pattern / section name
 # section automation (song_model.set_lane): lanes on one (section, track)
 # cell, and breakpoints in a lane (the drawer writes two or three)
-MAX_CELL_LANES = 4
+MAX_CELL_LANES = 8
 MAX_LANE_POINTS = 16
 MAX_MIGRATION_NOTE_CHARS = 600  # song.migration_note (v2 -> v3)
 

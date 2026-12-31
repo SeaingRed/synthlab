@@ -769,10 +769,10 @@ def test_a_unit_gets_its_id_when_a_lane_first_targets_it_and_keeps_it():
     s, sid, ids = _song()
     lead = s["tracks"][0]
     lead["fx"] = clean_chain(
-        [{"kind": "width", "params": {}}, {"kind": "delay", "params": {}}]
+        [{"kind": "bitcrush", "params": {}}, {"kind": "delay", "params": {}}]
     )
     saved = json.dumps(schema.conform(s, N.SONG))
-    # the menu: width has nothing a lane can move; the delay is named by place
+    # the menu: the bitcrush has nothing a lane can move; the delay is named by place
     assert sm.fx_lane_menu(lead) == [
         ("Delay", [("fx:@1:delay:feedback", "feedback"), ("fx:@1:delay:mix", "mix")])
     ]
@@ -827,11 +827,12 @@ def test_a_unit_gets_its_id_when_a_lane_first_targets_it_and_keeps_it():
         sm.set_lane(s, sid, ids["lead"], "fx:ffffffff:reverb:mix", RISE)
 
 
-def test_a_cell_still_holds_four_lanes():
+def test_a_cell_holds_eight_lanes():
     s, sid, ids, uid = _fx_song("delay", "mix")
     sm.set_lane(s, sid, ids["lead"], fx_target(uid, "delay", "feedback"), RISE)
     sm.set_lane(s, sid, ids["lead"], "gain", RISE)
-    sm.set_lane(s, sid, ids["lead"], "cutoff", RISE)
+    for target in ("cutoff", "pitch_bend", "drive", "osc1_level", "osc2_level"):
+        sm.set_lane(s, sid, ids["lead"], target, RISE)
     with pytest.raises(sm.SongError, match="at most"):
         sm.set_lane(s, sid, ids["lead"], "resonance", RISE)
     assert len(sm.cell_lanes(_sec(s, sid), ids["lead"])) == limits.MAX_CELL_LANES

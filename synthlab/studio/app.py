@@ -28,6 +28,7 @@ from ..kits.fetch import KitError
 from ..params import taper
 from . import (
     beatgen,
+    fxcatalog,
     guitar,
     irs,
     limits,
@@ -192,7 +193,9 @@ def make_templates() -> Jinja2Templates:
     templates.env.globals["route_fields"] = ROUTE_FIELDS
     # an envelope time's sync division: a select in the time's own row
     templates.env.globals["env_syncs"] = ENV_SYNC_FIELDS
-    # the FX racks' chain browser: every chain preset, grouped (fx_rack.html)
+    # what a rack is on, as the effects browser says it (fxcatalog.py)
+    templates.env.globals["fx_for"] = fxcatalog.FOR
+    # how many effect chains there are ("+ add chain…", fx_rack.html)
     templates.env.globals["chain_browser"] = chain_browser()
     # a drum row's "Percussion" choices (synthlab/percussion.py)
     templates.env.globals["perc_kinds"] = percussion.KINDS

@@ -1,0 +1,36 @@
+{# synthlab/studio/templates/fragments/fx_browser.html #}
+{# The effects browser's list (`fxcatalog.browser` as `fxb`): one for every
+   rack in the studio, fetched into #fx-browse (base.html) the first time a
+   rack's "+ add…" or "+ add chain…" opens it. fxbrowse.js shows what that
+   rack can take, what suits it first, and adds what is pressed through the
+   rack's own select — so this holds no post and no rack's name. #}
+<header class="fxb-head">
+  <strong class="fxb-to" id="fxb-to"></strong><span class="fxb-room" id="fxb-room"></span>
+  <span class="seg fxb-tabs" role="tablist" aria-label="Browse">
+    <button type="button" role="tab" data-fxb-tab="effects" aria-selected="true">Effects <small>{{ fxb.count }}</small></button>
+    <button type="button" role="tab" data-fxb-tab="chains" aria-selected="false" title="Several effects in one press, set to work together">Chains <small>{{ fxb.chains.count }}</small></button>
+  </span>
+  <input type="search" id="fxb-q" class="field field-s" placeholder="Find an effect: echo, warm, robot…" aria-label="find an effect" autocomplete="off" spellcheck="false">
+</header>
+<div class="fxb-list" id="fxb-list">
+  <section class="fxb-sec fxb-suits" data-fxb-suits><h5 class="caps fxb-h" id="fxb-suits"></h5></section>
+  {% for key, head in fxb.groups.items() if fxb.units[key] %}
+  <section class="fxb-sec" data-tab="effects"><h5 class="caps fxb-h">{{ head }}</h5>
+    {% for u in fxb.units[key] %}
+    <button type="button" class="fxb-row" data-pick="{{ u.kind }}" data-kinds="{{ u.kind }}" data-for="{{ u.for }}" data-words="{{ head }}">
+      <svg class="fxb-pic" viewBox="0 0 60 32" preserveAspectRatio="none" aria-hidden="true">{% if u.picture %}<path d="{{ u.picture }}"/>{% endif %}</svg>
+      <b>{{ u.label }}</b><span>{{ u.line }}</span></button>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  {% for key, head in fxb.chains.groups.items() if fxb.chains.by_group[key] %}
+  <section class="fxb-sec" data-tab="chains"><h5 class="caps fxb-h">{{ head }}</h5>
+    {% for r in fxb.chains.by_group[key] %}
+    <button type="button" class="fxb-row fxb-chain" data-pick="chain:{{ r.key }}" data-kinds="{{ r.kinds }}" data-for="{{ r.for }}" data-size="{{ r.path.count('→') + 1 }}" data-words="{{ head }} {{ r.pack_label }}">
+      <b>{{ r.label }}</b><small>{{ r.pack_label }}</small><span>{{ r.blurb }}</span><i>{{ r.path }}</i></button>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <p class="fxb-none">Nothing by that name fits this rack.</p>
+</div>
+<footer class="fxb-foot">Enter adds the first · Ctrl+click adds and stays open</footer>

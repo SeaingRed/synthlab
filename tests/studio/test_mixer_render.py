@@ -438,7 +438,7 @@ def test_duck_and_eq_are_the_tracks_own_units_added_on_first_touch():
         mixer.set_strip(s, ids["drums"], {"duck": "0.5"})
     mixer.set_strip(s, ids["vox"], {"pan": "0.5"})  # audio pans as the rest do
     assert sm._track(s, ids["vox"])["pan"] == 0.5
-    lead["fx"] = clean_chain([{"kind": "drive", "params": {}}] * 6)
+    lead["fx"] = clean_chain([{"kind": "drive", "params": {}}] * mixer.MAX_UNITS)
     with pytest.raises(sm.SongError, match="full"):
         mixer.set_strip(s, ids["lead"], {"duck": "0.5"})
 

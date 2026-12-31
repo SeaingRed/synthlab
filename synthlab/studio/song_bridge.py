@@ -57,7 +57,7 @@ _NOTE_OPTIONAL = (
     "note_locks",
 )
 SONG_WIDE = ("bpm", "root", "scale_name", "swing", "drum_swing", "drum_humanize")
-KIT = ("drum_params", "drum_mix", "drum_samples", "drum_chokes")
+KIT = ("drum_params", "drum_mix", "drum_samples", "drum_chokes", "drum_fx")
 # a lane's own sequencing: velocities, slides, arp (state.LAYER_SEQ_KEYS)
 _SEQ = ("velocities", "slides", "arp_mode", "arp_octaves", "cuts")
 
@@ -912,6 +912,7 @@ def section_loop(song: dict, section: dict) -> dict:
             "at_bar": a["at_bar"],
             "gain": min(1.5, a["gain"] * audio[a["track_id"]]["gain"]),
             **sm.take_turns(a),
+            **({"fx": a["fx"]} if a.get("fx") else {}),
         }
         for a in section["audio"]
         if a["track_id"] in audio and a["track_id"] not in silent

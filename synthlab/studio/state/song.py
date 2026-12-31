@@ -572,8 +572,9 @@ class SongBridge:
             if self._track_kit(track) == sound:
                 return False
             track.update(sound)
-            if not track["drum_chokes"]:  # absent when unset
-                del track["drum_chokes"]
+            for k in ("drum_chokes", "drum_fx"):  # absent when unset
+                if not track[k]:
+                    del track[k]
             return True
         sound = self.working_track_sound()
         if all(track.get(k) == v for k, v in sound.items()):

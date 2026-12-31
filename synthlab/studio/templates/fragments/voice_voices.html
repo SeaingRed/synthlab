@@ -1,0 +1,17 @@
+{# synthlab/studio/templates/fragments/voice_voices.html — the AI voice's
+   picker (`voice.voices_context` as `vv`): the search and its filters over
+   the list. Drawn again whole once Google's list is here: the accents come
+   with it. #}
+<fieldset class="vai-voices vai-say" aria-label="Voices">
+  <div class="vai-find" role="search">
+    <input type="search" class="field field-s" name="vq" placeholder="Find a voice: deep, Irish, storyteller…" aria-label="find a voice" autocomplete="off" spellcheck="false"
+           hx-get="/fragment/voice/voices" hx-include="closest .vai-voices" hx-trigger="input delay:200ms, search" hx-sync="this:queue last" hx-target="#vai-list" hx-swap="outerHTML">
+    <select class="field field-s" name="gender" aria-label="gender" hx-get="/fragment/voice/voices" hx-include="closest .vai-voices" hx-trigger="change" hx-sync="this:queue last" hx-target="#vai-list" hx-swap="outerHTML">
+      <option value="">any</option><option>female</option><option>male</option><option>neutral</option></select>
+    {% if vv.accents %}<select class="field field-s" name="accent" aria-label="accent" hx-get="/fragment/voice/voices" hx-include="closest .vai-voices" hx-trigger="change" hx-sync="this:queue last" hx-target="#vai-list" hx-swap="outerHTML">
+      <option value="">any accent</option>{% for a in vv.accents %}<option>{{ a }}</option>{% endfor %}</select>
+    {% else %}<button type="button" class="btn btn-s" hx-post="/voice/ai/voices" hx-target="closest .vai-voices" hx-swap="outerHTML" hx-disable="this" {{ 'disabled' if vv.why }}
+              data-cmd="Get every Google voice" data-cmd-group="Voice" title="Google's whole list: over a thousand voices, by accent, age and character">Get all voices</button>{% endif %}
+  </div>
+  {% include "fragments/voice_list.html" %}
+</fieldset>

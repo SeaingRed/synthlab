@@ -45,6 +45,12 @@ pieces:
   the bands summed, not its input). Memoryless in the parameters, exact,
   standing still bit for bit. A lane at 1 on every band all through is
   the unit at rest: its input, unsplit.
+- the vocal units' (`vox_comp` threshold / makeup, `deess` and `vgate`
+  threshold / depth, `harmony`'s two levels) and `width`'s amount: each is
+  read against a follower, or scales a voice or the side, that does not
+  depend on it. Memoryless, exact, one code path for a scalar and an
+  array. The resonator's, RezSynth's and Harmonic Bands' `mix` as every
+  other mix.
 - lowpass / highpass `cutoff` and `q`: `core.biquad`'s swept state-variable
   filter, one coefficient set per 64-sample block (1.45 ms) — the engine's
   own swept filter, the one a Patch's cutoff curve runs.

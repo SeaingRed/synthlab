@@ -106,6 +106,18 @@ FX_LANES: dict[str, tuple[str, ...]] = {
     "convolve": ("mix",),
     # the guitar amp's gain, in dB per sample
     "amp": ("gain",),
+    # the vocal units: a level read against a threshold, a depth or a
+    # makeup in dB is memoryless in it (the follower never hears the lane)
+    "autotune": ("mix",),
+    "harmony": ("first_level", "second_level"),
+    "vox_comp": ("threshold", "makeup", "mix"),
+    "deess": ("threshold", "depth"),
+    "vgate": ("threshold", "depth"),
+    # the tuned banks' blends, and the side's share
+    "resonator": ("mix",),
+    "rezsynth": ("mix",),
+    "harm_bands": ("mix",),
+    "width": ("amount",),
 }
 # A lane stores 0..1 of its range, so a slider widened later would rescale
 # every lane drawn on it: such a lane keeps the range it was drawn in. The

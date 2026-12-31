@@ -16,7 +16,7 @@
 
 (() => {
   "use strict";
-  const MAX_SECONDS = 30;
+  const MAX_SECONDS = 60;
   let rec = null, stream = null, chunks = [];
 
   const panel = () => document.getElementById("voice-panel");
@@ -72,10 +72,14 @@
   }
   window.synthlab.voice = { capture, toWav };
 
-  async function upload(blob) {
+  async function upload(blob, said) {
     status("uploading…");
     // the vocoder's form rides along: the panel that comes back keeps it
     const body = new FormData(document.getElementById("voice-render") || undefined);
+    // and where it goes: a new take, after this one, or over the picked part
+    const at = document.getElementById("ve-form");
+    if (at) for (const [k, v] of new FormData(at)) if (["where", "a", "b"].includes(k)) body.append(k, v);
+    body.append("said", said);
     body.append("file", blob, "take.wav");
     // swapped through htmx (synthlab.send), never a bare outerHTML: that left the
     // new panel unprocessed, so "Vocode it" submitted natively and "keep take" was dead
@@ -84,10 +88,10 @@
     status("");
   }
 
-  async function decodeAndUpload(arrayBuffer) {
+  async function decodeAndUpload(arrayBuffer, said) {
     try {
       const ctx = window.synthlab.getCtx() || new AudioContext();
-      await upload(toWav(await ctx.decodeAudioData(arrayBuffer)));
+      await upload(toWav(await ctx.decodeAudioData(arrayBuffer)), said);
     } catch {
       window.synthlab.toast("Could not read that audio.", "error");
       status("");
@@ -96,7 +100,9 @@
 
   async function startRec() {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { // (a voice as it is: the browser's call processing off)
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        deviceId: document.getElementById("mic-in")?.value || undefined } });
     } catch {
       window.synthlab.toast("Microphone permission denied.", "error");
       return;
@@ -110,9 +116,10 @@
       stream = null; rec = null;
       btn()?.setAttribute("aria-pressed", "false");
       if (btn()) btn().textContent = "● Record";
-      if (chunks.length) await decodeAndUpload(await new Blob(chunks).arrayBuffer());
+      if (chunks.length) await decodeAndUpload(await new Blob(chunks).arrayBuffer(), "Recording");
     };
     rec.start();
+    window.synthlab.micShow?.(stream, MAX_SECONDS); // its level and the time (voicelab.js)
     btn()?.setAttribute("aria-pressed", "true");
     if (btn()) btn().textContent = "■ Stop";
     status("recording…");
@@ -131,7 +138,7 @@
     const file = input?.files?.[0];
     if (!file) return;
     status("reading…");
-    await decodeAndUpload(await file.arrayBuffer());
+    await decodeAndUpload(await file.arrayBuffer(), `File ${file.name}`);
     input.value = "";
   });
   // leaving the view mid-record must not leave the microphone live

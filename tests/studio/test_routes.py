@@ -350,6 +350,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/dock-match"),  # the Sounds list ranked (soundfind.py)
     (["GET"], "/fragment/drums/kit/job"),  # the acoustic kit's download line
     (["GET"], "/fragment/free/shaper"),  # free record's shaper (routes/freerec.py)
+    (["GET"], "/fragment/fx/browser"),  # every effect and chain, for any rack
     (["GET"], "/fragment/history/{vid}"),  # a song's version against now
     # the clip hub (routes/cliphub.py): an item's bench, the filtered list,
     # the player for a tune, the send panel for a Place section
@@ -370,6 +371,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/song/check"),
     (["GET"], "/fragment/sound-menu"),  # the one sound menu, again (soundmenu.js)
     (["GET"], "/fragment/vocal"),  # the live vocal chain's panel, when it opens
+    (["GET"], "/fragment/voice/voices"),  # the AI voices a search finds
     (["GET"], "/fragment/wavetable/sources"),  # "+ from clip"'s menu
     (["GET"], "/fx/ir.wav"),  # a reverb's room for the live keys
     (["GET"], "/health"),
@@ -496,6 +498,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/factory/load"),
     (["POST"], "/fragment/fx/add"),
     (["POST"], "/fragment/fx/chain"),  # "+ add chain…" presets
+    (["POST"], "/fragment/fx/drum"),  # which drum's rack the Kit page shows
     (["POST"], "/fragment/fx/move"),
     (["POST"], "/fragment/fx/remove"),
     (["POST"], "/fragment/fx/reset"),
@@ -690,6 +693,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/mix/compare"),
     (["POST"], "/song/mix/overlap"),
     (["POST"], "/song/mix/return/{return_id}"),
+    (["POST"], "/song/mix/return/{return_id}/fx"),  # a return's rack
     (["POST"], "/song/mix/strip/{track_id}"),
     (["POST"], "/song/pattern/add"),
     (["POST"], "/song/pattern/{pattern_id}/delete"),
@@ -717,6 +721,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/take"),  # mic takes
     (["POST"], "/song/take/clean"),  # ✦ Clean up: the last take, + Gemini
     (["POST"], "/song/take/edit"),  # a placed take: op move | remove
+    (["POST"], "/song/take/fx"),  # one placed take's own rack
     (["POST"], "/song/take/stack"),  # which of the stacked takes is heard
     (["POST"], "/song/take/{clip}/hear"),  # Gemini writes its words down
     (["POST"], "/song/take/{clip}/rename"),
@@ -754,6 +759,11 @@ EXPECTED_ROUTES = [
     (["POST"], "/take/vocal"),
     (["POST"], "/take/vocal/song"),
     (["POST"], "/theme"),
+    # the voice lab (routes/voicelab.py): words said or sung by Google
+    (["POST"], "/voice/ai"),
+    (["POST"], "/voice/ai/design"),
+    (["POST"], "/voice/ai/forget"),
+    (["POST"], "/voice/ai/voices"),
     # the vocal booth (2 · Style): its rack, its tape moves, a treatment
     # heard, the audition kept as a clip or put on the song
     (["POST"], "/voice/booth/fx"),
@@ -762,6 +772,9 @@ EXPECTED_ROUTES = [
     (["POST"], "/voice/booth/render"),
     (["POST"], "/voice/booth/song"),
     (["POST"], "/voice/carrier/clip"),  # the clip library's "as carrier"
+    (["POST"], "/voice/edit"),  # the picked part of the take, edited
+    (["POST"], "/voice/hear"),  # its words, written down by Gemini
+    (["POST"], "/voice/history"),
     (["POST"], "/voice/keep"),
     # the live vocal chain (routes/vocal.py): its rack, a vocal style
     (["POST"], "/voice/live/fx"),
@@ -771,6 +784,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/voice/result/keep"),  # the vocoded audition into the clip store
     (["POST"], "/voice/take"),
     (["POST"], "/voice/take/clip"),  # the clip library's "Use as take"
+    (["POST"], "/voice/take/song"),
 ]
 
 # the only routes that never wait on StudioState.lock
@@ -870,6 +884,12 @@ RENDER_OUTSIDE_LOCK = {
     # a chop edit: Auto by transients / syllables and a cleaning's notes
     # listen to seconds of the source; all of it is the source store's
     "/lab/chop",
+    # the voice lab: seconds of waiting for Google
+    "/voice/ai",
+    "/voice/hear",
+    "/voice/ai/voices",
+    "/voice/ai/design",
+    "/voice/ai/forget",
     # the vocal booth: a treatment runs over a take and its ring with the
     # lock released
     "/voice/booth/render",

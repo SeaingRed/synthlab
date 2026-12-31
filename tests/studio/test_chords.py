@@ -179,7 +179,8 @@ def test_key_rows_rendered(tmp_path):
         "altered harmonics off"
     ).split()
     for surface in surfaces:
-        assert html.count(f'<option value="{surface}">') == 4, surface
+        rows = re.findall(r'<select[^>]*name="row-.*?</select>', html, re.S)
+        assert [r.count(f'<option value="{surface}">') for r in rows] == [1] * 4
     assert html.count('class="note-pad harm') == 12
     # every mappable pad has a key-hint slot: notes + key chords + harmonics.
     # the library's own hints arrive with it, on first open.

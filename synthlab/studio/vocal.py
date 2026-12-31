@@ -246,6 +246,7 @@ def panel_context(data_dir: Path, live: dict, song: dict) -> dict:
         "rack": rack_rows(live["chain"]),
         "units": live_units(),
         "rack_full": len(live["chain"]) >= MAX_UNITS,
+        "rack_max": MAX_UNITS,
         "takes": takes(data_dir),
         "sections": [
             {"id": x["id"], "name": x["name"]} for x in song.get("sections", [])

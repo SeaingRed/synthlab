@@ -273,7 +273,7 @@ whose Cancel would discard it. While recording, `#jam-rec[aria-pressed=
 true]` shares `#mic-btn`'s red pulse (dropped under calm motion) and
 reads `⏺ REC m:ss · bar n/N`. The WAV encoder is `window.synthlab.
 wavEncode(buf, channels, maxSeconds)` in voice.js, the codec island, and
-is shared by the voice take (mono, 30 s) and the jam (stereo, also 30 s —
+is shared by the voice take (mono, 60 s) and the jam (stereo, also 30 s —
 `limits.MAX_CLIP_SECONDS`, read off `#jam-rec`'s own
 `data-max-clip-seconds` attribute). The client trims to the cap itself
 and the toast says so: `BodySizeLimit` rejects a `/clip/upload` body over
@@ -302,11 +302,13 @@ supplies the words. Page-only by design — a take is **not** a loop stem,
 so `render.py` and the stem cache are untouched, takes do not appear in
 an export, and **nothing here is session state**.
 
-**The page is three columns in signal order** (`style.css`
-section 17): 1 the take — where it comes from (`.vx-source`: Record, a
-`.filepick`, "From the clips…") over the take itself (`.voice-take`: its
-`.player`, "Keep take…"); 2 the booth (`.voice-booth`, "2 · Style":
-below), its one-press voice styles first; 3 the vocoder's form
+**The page is the take across its whole width, and three columns under
+it** (`style.css` section 17): 1 the take — where it comes from
+(`.vx-source`: Record, a `.filepick`, Clips…, which microphone, where new
+audio goes) over its editor (`.voice-take`: "The take, edited" below);
+then the AI voice (`fragments/voice_ai.html`, outside `#voice-panel`, so
+what is typed outlives every edit), 2 the booth (`.voice-booth`, "2 ·
+Style": below), its one-press voice styles first, and 3 the vocoder's form
 (`#voice-render.vx-form`: Carrier, Bands — knobs —, "Vocode it") over what
 it made; the FX racks in a line across the foot. `#voice-panel`
 — still the one element every render swaps — is `display: contents`
@@ -334,8 +336,9 @@ input.
 
 ### The take
 
-One file, `voice_take.wav`: mono, 30 s at most (`MAX_TAKE_SECONDS`).
-Three ways in: the mic, a dropped file, and the clip library — "Use as
+One file, `voice_take.wav`: mono, 60 s at most (`MAX_TAKE_SECONDS`).
+Four ways in: the mic, a dropped file, an AI voice (below), and the clip
+library — "Use as
 take" on any clip (`POST /voice/take/clip`), reached from the page by
 "from the clip library…" (the drawer's own `popovertarget` + `hx-get`;
 no script). **The browser owns decoding**: MediaRecorder emits webm/opus
@@ -346,9 +349,51 @@ upload accepts any format the browser reads. Mic is opt-in like midi.js
 is stopped on stop *and* on view swap so the recording indicator can't
 outlive the take. A stereo clip is summed: a vocoder reads the
 modulator's level per band, and a second channel would give it nothing
-(the *result* is stereo whenever the carrier is). No trim or region
-control: cutting a phrase out of something long is what Lab chops are
-for, and a kept chop is in the drawer.
+(the *result* is stereo whenever the carrier is). The mic is recorded
+with the browser's call processing off (echo, noise, gain), from the
+microphone picked beside Record (shown once there is more than one), with
+its level and the time while it runs (voicelab.js `micShow`).
+
+### The take, edited
+
+`voicetake.edit(take, op, a, b, amount, arr)` (pure; `POST /voice/edit`,
+`op` or `op:amount`): trim, cut, silence, pause, fade_in / fade_out, gain,
+normalise, level (the vocal compressor), reverse, clean (each frequency's
+quietest tenth of frames is its floor, 24 dB down under it: about 15 dB off
+a hiss, measured), tighten (long pauses to 0.2 s), tune (the `autotune`
+unit in the loop's key), pitch (the length kept) and speed (the pitch
+kept). `a`..`b` is the picked part, in seconds; an op that takes a part
+does the whole take when nothing is picked. **An edit that keeps a part's
+length moves nothing after it**; the others seam over 5 ms (`join`).
+
+- **Where new audio goes** (`voice.land`, the `where` select, in the
+  editor's form): `new` a new take, `after` this one, or `at` the picked
+  part, which it replaces — a punch-in, by mic, file or AI voice alike.
+- **Every step is kept** (`voicetake.History`: `voice_takes/`, an index and
+  a WAV each, the last 40): ↶ ↷ and **Takes**, the list, any of which is
+  one press away. Undo then edit starts a branch; the old one stays listed.
+  `put_take` is the one writer, and a take from before there was a history
+  goes in first. Not the session's undo ring: a take is not session state.
+- **The words** (`[text, start, end]`, as a clip's) lie under the wave,
+  a press picks one, and they follow every edit (`words_after`; a word
+  goes when over half of it is cut). They come with an AI voice, or from
+  "From my take"; Keep take… and → Song (`POST /voice/take/song`: kept as
+  a clip, then placed on the song's first audio track) carry them.
+- **voicelab.js**: a drag picks, a press sets the playhead, Shift extends;
+  with the take focused Space plays the part, Delete cuts it, Ctrl+Z / Y,
+  Ctrl+A, arrows, Home, End, Escape. Another length clears the pick.
+
+### The AI voice
+
+`aivoice.py`, `routes/voicelab.py`: words said (Gemini TTS) or sung (Lyria,
+one voice alone, in the loop's key and tempo) on the user's own key;
+`agent.md`, "The AI voices", has the calls and what is sent. The picker
+lists the thirty voices every key has, or Google's whole list once fetched
+(`ai_voices.json`), searched by what people say ("deep irish":
+`aivoice.SAME`); "New voice…" makes one from a description and only those
+have a ✕. It lands as any new audio does and plays at once.
+`tests/studio/test_voicelab.py` (a stand-in for Google),
+`tests/browser/test_voice.py`.
 
 ### What the page remembers: `voice_lab.json`
 
@@ -548,7 +593,7 @@ file.
   under the lock only to snapshot; the moves, then the chain over the take
   and `TAIL` (4 s) more, cut where the ring falls under -80 dBFS (faded,
   never shorter than the moved take), at most `booth.MAX_SECONDS`
-  (`limits.MAX_TREATED_SECONDS`, 35.5 s: a whole 30 s take, the swell's
+  (`limits.MAX_TREATED_SECONDS`, 65.5 s: a whole 60 s take, the swell's
   1.5 s lead and the 4 s ring — at a clip's 30 s a full take with a
   swell would lose its last 1.5 s), peak 0.89. Keep saves at that cap
   (`save_clip(cap=)`; the hub reads a clip that long whole). A tape run

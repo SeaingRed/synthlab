@@ -47,10 +47,12 @@ ACTIONS = {
     "/fragment/fx/add": "each choice adds a unit",
     # ("/fragment/fx/chain" is not here: the chain browser's rows are
     # buttons, a click a post)
-    # an audio track's rack, in the Song page's drawer (its knobs are values)
-    "/song/track/{{ d.track.id }}/fx": "each choice adds a unit",
+    # a rack the song holds (fx_adder.html: an audio track's, a take's, a
+    # return's; their knobs are values)
+    "{{ url }}": "each choice adds a unit",
     # the Voice page's booth rack, the same (its knobs are values)
     "/voice/booth/fx": "each choice adds a unit",
+    "/voice/edit": "a pitch or a speed is one more edit of the take",
     "/voice/live/fx": "each choice adds a unit",
     "/song/gen": "each choice writes a part",
     "/project/import": "a file chosen",

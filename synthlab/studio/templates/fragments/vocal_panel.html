@@ -33,7 +33,7 @@
   </p>
   <fieldset class="fx-scope vox-rack" aria-label="The live vocal chain">
     <legend><span class="panel-name" title="the mic runs through these, in order, live">{{ vx.label }}</span>
-      <select data-cmd="Add effect to the live vocal chain" data-cmd-group="Voice" class="field field-s fx-adder" name="kind"
+      <select data-cmd="Add effect to the live vocal chain" data-cmd-group="Voice" class="field field-s fx-adder" data-for="voice" data-for-name="a voice" data-count="{{ vx.rack | length }}" data-max="{{ vx.rack_max }}" name="kind"
               aria-label="add effect to the live vocal chain" hx-post="/voice/live/fx" hx-vals='{"op": "add"}' hx-include="this"
               hx-trigger="change" hx-sync="this:queue all" hx-target="#vox-panel" hx-swap="outerMorph"{{ ' disabled title="The rack is full"' if vx.rack_full }}>
         <option value="" selected disabled>+ add…</option>

@@ -14,11 +14,14 @@
 //   `data-insp-to` the tab); whatever else opens the sound dock lands on
 //   Sound, a double-click on a block on Pattern (songfocus.js fills the
 //   page with it).
+// - A take double-clicked, or "Edit this take…" in its menu, is the one the
+//   Takes tab edits.
 // - B, A and K on the timeline: browser, automation, keyboard. A letter
 //   anywhere else is a note.
 // - A track's ∿ shows its automation alone; "automate…" adds the picked
 //   parameter in the selected section.
-// Budget: <= 118 code lines.
+// 118 -> 132: a name opens where its track plays; takes open here.
+// Budget: <= 132 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {}), $ = (id) => document.getElementById(id);
@@ -68,18 +71,24 @@
   const put = (v, k, x) => { if (v.dataset[k] !== x) v.dataset[k] = x; };
   const press = (b, k, on) => { if (b.getAttribute(k) !== String(on)) b.setAttribute(k, String(on)); };
 
-  // the section a track's block is opened in: the selected one, else the first
+  // the section a track is opened in: the selected one, while the track plays
+  // in it, else the first where it does ("" when it plays nowhere)
   const section = () => S.songClock?.().sel || document.querySelector(".arr-section")?.dataset.sectionId || "";
+  function played(tid) {
+    const held = [...document.querySelectorAll(`.arr-cell[data-track-id="${CSS.escape(tid)}"]`)].filter((c) => c.matches(".filled") || c.querySelector(".take-chip, .long-part"));
+    return (held.find((c) => c.dataset.sectionId === section()) || held[0])?.dataset.sectionId || "";
+  }
   function open(tid, to) {
     tab = to;
-    const audio = $(`trk-${tid}`)?.dataset.kind === "audio", d = drawer(), sid = section();
+    const audio = $(`trk-${tid}`)?.dataset.kind === "audio", d = drawer(), sid = played(tid);
+    if (!sid && !audio && to === "pattern") tab = to = "sound"; // no block of it to show: its sound
     const here = insp()?.dataset.track === tid;
     const edit = () => { asked = "dock"; post(`/song/track/${encodeURIComponent(tid)}/edit-sound`, { dock: "1", section_id: here ? "" : sid }); };
     if (!audio && (to === "sound" || to === "fx")) { // its page: asked for unless it is there
       if (dock()?.dataset.track !== tid || !here) edit();
     } else if (!here || (to !== "mix" && !d)) {
-      if (sid) { asked = "drawer"; post("/song/drawer", { section_id: sid, track_id: tid }); }
-      else if (!audio) { tab = "sound"; edit(); }
+      if (sid || audio) { asked = "drawer"; post("/song/drawer", { section_id: sid, track_id: tid }); }
+      else { asked = "drawer"; post("/song/drawer", { section_id: section(), track_id: tid }); }
     }
     sync();
   }
@@ -91,24 +100,32 @@
   };
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest?.("[data-insp-tab], [data-insp-open], [data-song-show], [data-auto-of], [hx-post$='/edit-sound']");
+    const t = e.target.closest?.("[data-insp-tab], [data-insp-open], [data-take-open], [data-song-show], [data-auto-of], [hx-post$='/edit-sound']");
     if (!t || !view()) return;
     const d = t.dataset;
     if (d.inspTab) { const id = insp()?.dataset.track; if (id) open(id, d.inspTab); else { tab = d.inspTab; sync(); } }
-    else if (d.inspOpen) open(d.inspOpen, d.inspTo || (tab === "pattern" && $(`trk-${d.inspOpen}`)?.dataset.kind === "audio" ? "fx" : tab));
+    else if (d.inspOpen) open(d.inspOpen, d.inspTo || tab);
+    else if (d.takeOpen) { tab = d.takeOpen; asked = "drawer"; t.closest("[popover]")?.hidePopover(); }
     else if (d.songShow) toggle(d.songShow);
     else if (d.autoOf) { lanes.delete(d.autoOf) || lanes.add(d.autoOf); sync(); }
     else if (t.getAttribute("hx-vals")?.includes("dock")) { tab = "sound"; asked = "dock"; }
   }, true);
+  document.addEventListener("dblclick", (e) => { // a take: itself, in the inspector
+    const chip = e.target.closest?.(".take-chip"), cell = chip?.closest(".arr-cell");
+    if (!cell || e.target.closest(".take-menu, .take-edge")) return;
+    chip.querySelector(".take-menu:popover-open")?.hidePopover();
+    tab = "pattern"; asked = "drawer";
+    post("/song/drawer", { section_id: cell.dataset.sectionId, track_id: cell.dataset.trackId, clip: chip.dataset.clip, at_bar: chip.dataset.atBar, ...(chip.dataset.skip ? { skip: chip.dataset.skip } : {}) });
+    sync();
+  });
   document.addEventListener("dblclick", (e) => { if (e.target.closest?.(".arr-cell.filled, .pool-pattern")) { tab = "pattern"; sync(); } }, true);
   document.addEventListener("change", (e) => { // "automate…": in the selected section, when the track plays there
     const add = e.target.dataset?.autoAdd;
     if (!add || !e.target.value) return;
-    const held = [...document.querySelectorAll(`.arr-cell[data-track-id="${CSS.escape(add)}"]`)].filter((c) => c.matches(".filled") || c.querySelector(".take-chip, .long-part"));
-    const at = held.find((c) => c.dataset.sectionId === section()) || held[0];
+    const at = played(add);
     if (!at) return S.toast?.("Put a block on this track first: automation belongs to what plays.");
     lanes.add(add);
-    post("/song/cell/auto", { op: "add", section_id: at.dataset.sectionId, track_id: add, target: e.target.value });
+    post("/song/cell/auto", { op: "add", section_id: at, track_id: add, target: e.target.value });
   });
   // letters: the timeline's while it holds the keyboard, and the page's when
   // nothing does and the piano is folded away (open, they are its notes)

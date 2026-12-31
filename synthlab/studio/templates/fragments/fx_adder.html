@@ -1,0 +1,17 @@
+{# synthlab/studio/templates/fragments/fx_adder.html #}
+{# What adds an effect to a rack the song holds (an audio track's, one
+   take's, a return's): the "+ add…" select the effects browser opens over
+   (fxbrowse.js), "+ add chain…", and how full the rack is. `url` takes
+   `op` (fxrack.edit_chain); `vals` is what else each post says. #}
+{% macro adder(url, vals, title, kinds, n, most, suits="voice", said="a voice") %}
+<select data-cmd="Add effect to {{ title }}" data-cmd-group="Effects" class="field field-s fx-adder" name="kind"
+        data-for="{{ suits }}" data-for-name="{{ said }}" data-count="{{ n }}" data-max="{{ most }}"
+        aria-label="add effect to {{ title }}" hx-post="{{ url }}" hx-vals='{{ dict(vals, op="add") | tojson }}' hx-include="this"
+        hx-trigger="change" hx-sync="this:queue all" hx-swap="none"{{ ' disabled title="The rack is full: remove one first"' if n >= most }}>
+  <option value="" selected disabled>+ add…</option>
+  {% for kind, label in kinds %}<option value="{{ kind }}">{{ label }}</option>{% endfor %}
+</select>
+<button type="button" class="btn btn-s fx-chain-open" data-fx-browse="chains" aria-haspopup="dialog"{{ " disabled" if n >= most }}
+        title="Several effects in one press, set to work together">+ add chain…</button>
+<span class="fx-count" title="{{ n }} of the {{ most }} effects a rack holds">{{ n }}/{{ most }}</span>
+{% endmacro %}

@@ -17,6 +17,8 @@ change is heard from the next pass. The regions follow by their watches
   unit's parameters (`p.<name>`).
 - `POST /song/track/{track_id}/fx`: an audio track's rack, unit by unit
   (`mixer.edit_rack`; the Song page's drawer on the track's row draws it).
+- `POST /song/mix/return/{return_id}/fx`: a return's rack, likewise
+  (`mixer.edit_return`).
 - `POST /song/mix`: `op=balance | return-add | return-remove`. Balance
   reads the levels the song's render recorded and renders what is cold,
   so the route is `render_outside_lock`: the song is measured from a
@@ -25,6 +27,8 @@ change is heard from the next pass. The regions follow by their watches
 """
 
 from __future__ import annotations
+
+from functools import partial
 
 from fastapi import Request, Response
 
@@ -37,6 +41,31 @@ router = studio_router()
 
 STRIP_FIELDS = ("gain", "pan", "mute", "solo", "duck")
 STRIP_PREFIXES = ("send.", "eq.")
+
+
+def rack_edit(svc, form, edit) -> Response:
+    """One edit of a rack the song holds — an audio track's, a return's, a
+    take's: `edit(song, op=, values=)` -> (the step's name, the key a
+    slider's posts share)."""
+    op = form.get("op", "")
+    if op not in mixer.RACK_OPS:
+        return svc.toast("No such rack edit.")
+    try:  # a clip picked as a convolution's impulse: its sample (irs.py)
+        form = irs.resolve(svc.state.data_dir, svc.state.sample_dir, form)
+    except irs.IRError as err:
+        return svc.toast(str(err))
+    said: dict = {}
+
+    def change(song: dict) -> None:
+        said["label"], said["key"] = edit(song, op=op, values=form)
+
+    return _commit(
+        svc,
+        change,
+        label=lambda: said.get("label"),
+        key=lambda: said.get("key"),
+        soon=True,
+    )
 
 
 def _posted(form, names: tuple, prefixes: tuple) -> dict:
@@ -73,25 +102,14 @@ def track_rack(request: Request, track_id: str, form: StrForm, svc: Svc) -> Resp
     One undo step each; a slider's posts share a key, so a drag is one.
     A synth or drums track's rack is its sound's (the dock): refused.
     An edit never starts the transport."""
-    op = form.get("op", "")
-    if op not in mixer.RACK_OPS:
-        return svc.toast("No such rack edit.")
-    try:  # a clip picked as a convolution's impulse: its sample (irs.py)
-        form = irs.resolve(svc.state.data_dir, svc.state.sample_dir, form)
-    except irs.IRError as err:
-        return svc.toast(str(err))
-    said: dict = {}
+    return rack_edit(svc, form, partial(mixer.edit_rack, track_id=track_id))
 
-    def change(song: dict) -> None:
-        said["label"], said["key"] = mixer.edit_rack(song, track_id, op, form)
 
-    return _commit(
-        svc,
-        change,
-        label=lambda: said.get("label"),
-        key=lambda: said.get("key"),
-        soon=True,
-    )
+@router.post("/song/mix/return/{return_id}/fx")
+def return_rack(request: Request, return_id: str, form: StrForm, svc: Svc) -> Response:
+    """A return's rack, as an audio track's (`mixer.edit_return`): every
+    track sending to it is heard through all of it."""
+    return rack_edit(svc, form, partial(mixer.edit_return, rid=return_id))
 
 
 @router.post("/song/mix/return/{return_id}")

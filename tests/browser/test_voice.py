@@ -236,3 +236,49 @@ def test_the_voice_form_fits_a_phone(lab):
     assert page.evaluate(
         "() => document.documentElement.scrollWidth <= window.innerWidth + 1"
     )
+
+
+def test_the_take_is_picked_heard_and_edited(studio, server):
+    """The editor: a drag picks a part and the forms' a / b follow, Delete
+    cuts it, Ctrl+Z brings it back, a word picks itself, Space plays."""
+    words = [["one", 0.1, 0.5], ["two", 1.2, 1.7]]
+    tone = np.sin(2 * np.pi * 220 * np.arange(2 * SR) / SR) * 0.4
+    voice.land(server.state.data_dir, tone, "Recording", {}, words=words)
+    page = studio.open("voice")
+    studio.settle()
+    seconds = lambda: float(page.get_attribute("#ve-form", "data-seconds"))  # noqa: E731
+    stage = page.locator("#ve-stage")
+    box = stage.bounding_box()
+    y = box["y"] + box["height"] / 2
+    assert page.locator('#ve-form [value="cut"]').is_disabled()
+    page.mouse.move(box["x"] + box["width"] * 0.25, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.5, y, steps=4)
+    page.mouse.up()
+    assert abs(float(page.input_value("#ve-a")) - 0.5) < 0.02
+    assert abs(float(page.input_value("#ve-b")) - 1.0) < 0.02
+    page.keyboard.press("Delete")
+    page.wait_for_function(
+        "() => +document.querySelector('#ve-form').dataset.seconds < 1.6"
+    )
+    assert (
+        page.locator(".ve-word").count() == 2 and page.locator(".ve-pick").is_hidden()
+    )
+    stage.focus()
+    page.keyboard.press("Control+z")
+    page.wait_for_function(
+        "() => +document.querySelector('#ve-form').dataset.seconds > 1.9"
+    )
+    page.locator(".ve-word").nth(1).click()
+    assert page.input_value("#ve-a") == "1.2000"
+    page.keyboard.press("Space")
+    page.wait_for_function("() => !document.querySelector('#ve-form audio').paused")
+    page.wait_for_function("() => document.querySelector('#ve-form audio').paused")
+    at = page.evaluate("() => document.querySelector('#ve-form audio').currentTime")
+    assert 1.65 < at < 1.95  # it stopped where the word does
+    page.select_option('#ve-form [name="speed"]', "2")
+    page.wait_for_function(
+        "() => +document.querySelector('#ve-form').dataset.seconds < 1.9"
+    )
+    assert page.input_value('#ve-form [name="speed"]') == "1"
+    assert abs(seconds() - 1.75) < 0.06

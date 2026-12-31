@@ -55,7 +55,6 @@ body { line-height: 1.35; }
       2px 0 18px -10px oklch(from var(--black) l c h / var(--night, 0.85) var(--day, 0.2)); }
   /* the brand: "sl" under crisp-horizon sapphire glass over black brushed metal */
   .wordmark { font-size: 0; margin-bottom: 3px; }
-  .wordmark b { filter: none; }
   .wordmark::before { content: "sl"; display: grid; place-items: center; width: 34px; height: 22px;
     font-size: 13px; font-weight: 700; color: color-mix(in oklab, var(--accent-text) 85%, var(--white) 15%); letter-spacing: -0.02em;
     border: 1px solid oklch(from var(--black) l c h / var(--night, 0.92) var(--day, 0.24)); border-radius: 5px;
@@ -1108,7 +1107,8 @@ html:not([data-density="comfy"]) {
       grid-template-columns: var(--side-col) minmax(0, 1fr);
       grid-template-areas: "top top" "pool arr" "pool insp" "pool drawer";
       grid-template-rows: auto minmax(min(300px, 45%), 1fr) auto fit-content(48%); }
-    #view.song-view[data-side="off"] { --side-col: 0px; }
+    #view.song-view[data-side="off"] { --side-col: 20px; }
+    #view.song-view[data-side-at="float"] { --side-col: 0px; }
     #view.song-view > .view-head { padding: 0 var(--s2); background: none; }
     .song-view > :is(.song-drawer, .song-dock, .song-strip) { align-self: stretch; height: auto; }
     .song-insp { padding: 0 var(--s15); min-height: 27px; border: 0; }
@@ -1136,5 +1136,21 @@ html:not([data-density="comfy"]) {
       grid-template-areas: "top top top" "pool arr insp" "pool arr drawer"; }
     .song-view[data-tab="beside"] .drawer-splitter-y { display: none; }
     .song-view[data-tab="beside"] .drawer-splitter-x { display: block; justify-self: start; align-self: stretch; width: 8px; margin-left: -4px; z-index: 5; }
+  }
+}
+/* the browser docked at the right (songside.js): the same tiles, its column last */
+@media (min-width: 901px) {
+  html:not([data-density="comfy"]) {
+    #view.song-view[data-side-at="right"]:not([data-focus]) { grid-template-columns: minmax(0, 1fr) var(--side-col);
+      grid-template-areas: "top top" "arr pool" "insp pool" "drawer pool"; }
+    #view.song-view[data-side-at="right"]:has(> .song-insp[hidden]) { grid-template-areas: "top top" "arr pool"; }
+    .song-view[data-side-at="right"] > .song-side > .splitter { left: -4px; right: auto; }
+  }
+}
+@media (min-width: 2200px) {
+  html:not([data-density="comfy"]) {
+    #view.song-view[data-side-at="right"][data-tab="beside"]:not([data-focus]):has(> .song-insp:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) min(var(--drawer-w, max(560px, 33%)), calc(100% - var(--side-col) - 480px)) var(--side-col);
+      grid-template-areas: "top top top" "arr insp pool" "arr drawer pool"; }
   }
 }

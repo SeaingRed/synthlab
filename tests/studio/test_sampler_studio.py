@@ -87,7 +87,7 @@ def test_the_clip_library_and_song_takes_offer_it(tmp_path):
     assert 'hx-post="/fragment/sampler/clip"' in page
     assert 'hx-post="/fragment/sampler/resample"' in page  # the sound bar
     tpl = (
-        client.app.state.svc.templates.get_template("fragments/song_arranger.html")
+        client.app.state.svc.templates.get_template("fragments/take_forms.html")
     ).filename
     assert "/fragment/sampler/clip" in open(tpl, encoding="utf-8").read()
 

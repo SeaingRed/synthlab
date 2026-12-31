@@ -29,7 +29,9 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
 from .. import irs, soundmacros
+from ..fxcatalog import browser
 from ..fxrack import (
+    CHAIN_PREFIX,
     CHAIN_PRESETS,
     FX_UNITS,
     MAX_UNITS,
@@ -43,7 +45,7 @@ from ..fxrack import (
 from ..render import RenderError
 from ..routing import StrForm, Svc, studio_router
 from ..service import StudioService
-from ..state import StudioState
+from ..state import ALL_DRUM_ROWS, StudioState
 
 router = studio_router()
 
@@ -69,6 +71,9 @@ def fx_rack_fragment(
         fx_units=FX_UNITS,
         chain_presets=CHAIN_PRESETS,
         fx_scopes=svc.fx_scopes_for(view),
+        fx_tabs=svc.fx_drums_for(view),
+        fx_drum=svc.fx_drum_shown(),
+        fx_max=MAX_UNITS,
         active_layer=s.active_layer,
         fx_focus=focus,
         fx_only=only,
@@ -93,6 +98,7 @@ def _fx_response(
     s: StudioState = svc.state
     if undo is not None:
         s.push_fx_undo(*undo)
+    s.tidy_drum_fx()
     s.save_soon()
     view = svc.view_of(request) if request else "editor"
     if view == "mixer":
@@ -123,14 +129,18 @@ def fx_reset(request: Request, form: StrForm, svc: Svc) -> Response:
         return Response(status_code=422)
     before = copy.deepcopy(chain)
     if mode == "sound":
-        base_scope = "fx_drums" if scope == "drums" else "fx"
-        key = {
-            "layer": "layer_fx",
-            "master": "state.fx_master",
-            "drums": "state.fx_drums",
-        }[scope]
-        base = s._baseline_data(base_scope)
-        target = (base or {}).get(key) or []
+        voice = scope.removeprefix("drum-")
+        if voice != scope:  # one drum's own: with the kit that was loaded
+            base = s._baseline_data("kit") or {}
+            target = (base.get("arr.drum_fx") or {}).get(voice) or []
+        else:
+            base = s._baseline_data("fx_drums" if scope == "drums" else "fx")
+            key = {
+                "layer": "layer_fx",
+                "master": "state.fx_master",
+                "drums": "state.fx_drums",
+            }[scope]
+            target = (base or {}).get(key) or []
         chain[:] = clean_chain(copy.deepcopy(target))
     else:
         chain[:] = []
@@ -138,12 +148,38 @@ def fx_reset(request: Request, form: StrForm, svc: Svc) -> Response:
     return _fx_response(svc, request, (scope, 0, "adder"))
 
 
+@router.get("/fragment/fx/browser")
+def fx_browser(request: Request, svc: Svc) -> Response:
+    """The effects browser's list (`fxcatalog.browser`): the same for every
+    rack, fetched once a page (static/fxbrowse.js)."""
+    return HTMLResponse(
+        svc.templates.get_template("fragments/fx_browser.html").render(fxb=browser())
+    )
+
+
+@router.post("/fragment/fx/drum")
+def fx_drum(request: Request, form: StrForm, svc: Svc) -> Response:
+    """Which rack the Kit page shows: the whole kit's (`voice` empty) or one
+    drum's own. A look, not an edit: nothing is saved or rendered."""
+    voice = form.get("voice", "")
+    if voice and voice not in ALL_DRUM_ROWS:
+        return Response(status_code=422)
+    svc.fx_drum = voice
+    return HTMLResponse(fx_rack_fragment(svc, svc.view_of(request)))
+
+
 @router.post("/fragment/fx/add")
 def fx_add(request: Request, form: StrForm, svc: Svc) -> Response:
+    """A unit (`kind`) onto the end of a scope's chain; "chain:<key>" is a
+    whole chain preset, as `/fragment/fx/chain` adds it."""
     s: StudioState = svc.state
-    chain = s.fx_chain(form.get("scope", ""))
     kind = form.get("kind", "")
+    if kind.startswith(CHAIN_PREFIX):
+        chosen = {**form, "chain": kind.removeprefix(CHAIN_PREFIX)}
+        return fx_chain(request, chosen, svc)
+    chain = s.fx_chain(form.get("scope", ""))
     if chain is None or kind not in FX_UNITS:
+        s.tidy_drum_fx()
         return Response(status_code=422)
     if len(chain) >= MAX_UNITS:
         return svc.toast(f"That rack is full ({MAX_UNITS} units).")
@@ -168,6 +204,7 @@ def fx_chain(request: Request, form: StrForm, svc: Svc) -> Response:
     chain = s.fx_chain(form.get("scope", ""))
     units = chain_preset(form.get("chain", ""))
     if chain is None or units is None:
+        s.tidy_drum_fx()
         return Response(status_code=422)
     if len(chain) + len(units) > MAX_UNITS:
         label = CHAIN_PRESETS[form["chain"]]["label"]

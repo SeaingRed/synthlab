@@ -352,12 +352,12 @@ def test_the_take_menu_has_a_bar_field_and_remove(client):
     assert 'name="to_bar" min="1" max="2" step="1" value="1"' in menu
     assert '"bar_base": "1"' in menu and '"op": "move"' in menu
     assert '"op": "remove"' in menu and "take-remove" in menu
-    assert menu.count('"clip": "loop"') == 5
+    assert menu.count('"clip": "loop"') == 6
     # the move, the remove, how often it goes round, whether it follows the
-    # tempo, its level — and "Effects and lanes", the drawer on its row
+    # tempo, its level — and its effects, the inspector on this very take
     for field in ('"section_id": "s1"', '"track_id": "ta"'):
-        assert menu.count(field) == 6, field
-    assert 'class="btn btn-s menu-btn take-fx" hx-post="/song/drawer"' in menu
+        assert menu.count(field) == 7, field
+    assert 'take-fx" data-take-open="fx" hx-post="/song/drawer"' in menu
     assert '"at_bar": "0"' in menu
     # the chip drags (songdrag.js) and says how
     chip = html[html.index('class="take-chip"') :].split(">")[0]

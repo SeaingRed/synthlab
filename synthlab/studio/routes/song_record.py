@@ -13,6 +13,7 @@ import json
 import math
 import time
 import wave
+from functools import partial
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
@@ -34,6 +35,7 @@ from ..routing import (
     studio_router,
 )
 from ..words import plural
+from .mixer import rack_edit
 from .song import _commit, _int, _pattern, _section, _track
 from .song_vocal import clip_lengths
 
@@ -598,6 +600,26 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
         return {"studio-toast": {"message": said["text"]}}
 
     return _commit(svc, change, label=f"{op} take", then=then)
+
+
+@router.post("/song/take/fx")
+def song_take_fx(request: Request, form: StrForm, svc: Svc) -> Response:
+    """One placed take's own rack, named as `/song/take/edit` names it:
+    `op` add / remove / move / set, as an audio track's rack takes them
+    (`POST /song/track/{id}/fx`)."""
+    try:
+        at_bar = int(form.get("at_bar", ""))
+    except ValueError:
+        return Response(status_code=422)
+    edit = partial(
+        sm.edit_take_fx,
+        section_id=form.get("section_id", ""),
+        track_id=form.get("track_id", ""),
+        clip=form.get("clip", ""),
+        at_bar=at_bar,
+        skip=_skip(form),
+    )
+    return rack_edit(svc, form, edit)
 
 
 def _skip(form: dict) -> float | None:

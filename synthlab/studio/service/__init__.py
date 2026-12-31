@@ -285,6 +285,9 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # the mix guide's A/B previews (routes/mixer.py's compare puts them, its
     # .wav serves them): no unit of the service reads them
     "mix_previews": (),
+    # which drum's own rack the Kit page shows ("" the whole kit's): a look
+    # of this run, never saved
+    "fx_drum": ("respond",),
     # the clip hub's runtime (its undo steps), drawn by its context
     "hub": ("hubpage",),
     # whatever renders a template
@@ -325,6 +328,7 @@ class StudioService(
     def __init__(self, data_dir: Path, templates: Jinja2Templates):
         self.data_dir = Path(data_dir)
         self.state = StudioState(self.data_dir)
+        self.fx_drum = ""
         self.mix_previews: LRU[bytes] = LRU(4, 8 << 20, sizeof=len)
         self.cache = RenderCache()  # /preview/{key}.wav: loops only
         self.notes = NoteCache()  # key/pad one-shots, served by their routes

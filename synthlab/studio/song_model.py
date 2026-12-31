@@ -297,6 +297,30 @@ def _take_at(section: dict, track_id, clip: str, at_bar: int, skip=None) -> int:
     raise SongError("That take is no longer there.")
 
 
+def edit_take_fx(
+    song: dict, op: str, values: dict, *, section_id, track_id, clip: str, at_bar, skip
+) -> tuple[str, str | None]:
+    """One placed take's own effects (`fxrack.edit_chain`): they run on it
+    alone, before its track's. Absent when it has none."""
+    from .fxrack import RACK_PRESSES, RackError, edit_chain
+
+    sec = _section(song, section_id)
+    take = sec["audio"][_take_at(sec, track_id, clip, at_bar, skip)]
+    try:
+        chain, said, at = edit_chain(take.get("fx") or [], op, values)
+    except RackError as err:
+        raise SongError(str(err)) from err
+    if chain:
+        take["fx"] = chain
+    else:
+        take.pop("fx", None)
+    name = values.get("name", "")
+    if at is None or name in RACK_PRESSES:
+        return said, None
+    where = f"{section_id}:{track_id}:{clip}:{at_bar}:{skip or 0}"
+    return said, f"take-rack:{where}:{at}:{name}"
+
+
 def remove_take(
     song: dict, section_id, track_id, clip: str, at_bar: int, skip=None
 ) -> dict:
@@ -1972,12 +1996,15 @@ def _own_takes(
         for tid, t in audio.items()
         if tid in whose
     }
+    # ... and one with a take that has effects of its own
+    treated = {a["track_id"] for a in section["audio"] if a.get("fx")}
     split = [
         tid
         for tid, t in audio.items()
         if tid in chains
         and (
             chains[tid]
+            or tid in treated
             or lanes.get(tid)
             or t.get("pan")
             or any(v > 0 for v in (t.get("sends") or {}).values())

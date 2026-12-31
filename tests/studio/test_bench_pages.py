@@ -109,7 +109,7 @@ def test_every_action_on_the_bench_is_a_declared_command():
     per-row tools the palette would drown in (an FX unit's move / remove,
     each parameter's automate, a panel's presets flyout, the A/B slots, an
     empty layer slot; the booth rack's move / remove and its list of
-    talk takes, a list like the sounds; the chain browser's rows, a list
+    talk takes, the voice take's history, lists like the sounds; the chain browser's rows, a list
     behind its own "+ add chain…" command): its unfiltered list shows 80,
     and the navigation must stay on it."""
     listed = (
@@ -134,7 +134,7 @@ def test_every_action_on_the_bench_is_a_declared_command():
                     or "fx/move" in tag or "fx/remove" in tag or "curve-toggle" in tag or "pp-open" in tag
                     or "ab/slot_" in tag or "l-pick" in tag or "dock-" in tag
                     or '"op": "move"' in tag or '"op": "remove"' in tag or "/voice/take/clip" in tag
-                    or 'class="fxc-row"' in tag)  # fmt: skip
+                    or 'class="fx-tab"' in tag or 'class="take-row"' in tag)  # fmt: skip
             if acts and not skip and "data-cmd=" not in tag:
                 missing.append(f"{name}: {' '.join(tag.split())[:110]}")
     assert not missing, "\n".join(missing)
@@ -267,8 +267,8 @@ def test_native_chrome_and_old_states_are_themed(client, tmp_path):
     voice = _view(client, "voice")
     assert (
         "<audio controls" not in voice
-        and 'class="player"' in voice
-        and 'src="/voice/take.wav"' in voice
+        and 'class="player ve-player"' in voice
+        and 'src="/voice/take.wav?v=' in voice
     )
     bass = client.get("/fragment/bass").text
     assert bass.count('class="meter bass-meter"') == 2 and 'class="sub-plot"' in bass

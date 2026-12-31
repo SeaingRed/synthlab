@@ -35,7 +35,7 @@ from .. import (
 )
 from .. import song_model as sm
 from ..curves import GAIN, LANE_TARGETS, lane_range, parse_fx
-from ..fxrack import FX_UNITS, MAX_UNITS, rack_rows
+from ..fxrack import FX_UNITS, MAX_UNITS, clean_chain, rack_rows
 from ..gen import chordtrack
 from ..paramui import spec_of
 from ..state import ROOTS, SCALE_CHOICES, StudioState, held_rows
@@ -719,6 +719,8 @@ class SongPage:
         if si is not None and ti is not None:
             sec, track = song["sections"][si], song["tracks"][ti]
             return sec, track, song["patterns"].get(sec["cells"].get(track["id"]))
+        if ti is not None and song["tracks"][ti]["kind"] == "audio":
+            return None, song["tracks"][ti], None
         pid = want.get("pattern_id")
         p = song["patterns"].get(pid) if isinstance(pid, str) else None
         tid = self._through(p) if p else s.song_edit_track
@@ -796,6 +798,8 @@ class SongPage:
             sec, track = song["sections"][si], song["tracks"][ti]
             p = song["patterns"].get(sec["cells"].get(track["id"]))
             return self._drawer_of(p, sec, track)
+        if ti is not None and song["tracks"][ti]["kind"] == "audio":
+            return self._drawer_of(None, None, song["tracks"][ti])
         pid = want.get("pattern_id")
         p = song["patterns"].get(pid) if isinstance(pid, str) else None
         return self._drawer_of(p, None, None) if p else None
@@ -863,12 +867,13 @@ class SongPage:
             roll = self._drawer_roll(p, sec, track, shown)
         # an audio track's row in a section: its rack and its lanes, which
         # take a take of it in the section as a cell's take a pattern
-        audio = bool(sec and track and track["kind"] == "audio")
+        audio = bool(track and track["kind"] == "audio")
         lanes = (
             sm.cell_lanes(sec, track["id"]) if sec and track and (p or audio) else []
         )
         used = {ln["target"] for ln in lanes}
-        live = bool(p and sec) or (audio and sm.has_takes(sec, track["id"]))
+        live = bool(p and sec) or bool(audio and sec and sm.has_takes(sec, track["id"]))
+        rows, take = self._drawer_takes(sec, track) if audio else ([], None)
         room = live and len(lanes) < limits.MAX_CELL_LANES
         using = set(sm.pattern_usage(song, p["id"])) if p else set()
         return {
@@ -877,7 +882,12 @@ class SongPage:
             "track": track,
             # an audio track's row: no pattern, its rack and its lanes
             "audio": audio,
-            "takes": audio and sm.has_takes(sec, track["id"]),
+            # its takes in the song, and the one being edited
+            "takes": rows,
+            "take": take,
+            "take_rack": rack_rows(take["fx"]) if take else [],
+            "take_full": bool(take) and len(take["fx"]) >= MAX_UNITS,
+            "rack_max": MAX_UNITS,
             "rack": rack_rows(track.get("fx")) if audio else [],
             "rack_units": (
                 [(k, spec["label"]) for k, spec in FX_UNITS.items()] if audio else []
@@ -947,6 +957,64 @@ class SongPage:
             # picker swaps it (POST /song/track/{id}/sound), ✎ docks it
             "sound_track": self._sound_track(p, sec, track),
         }
+
+    def _drawer_takes(self, sec, track) -> tuple[list[dict], dict | None]:
+        """An audio track's takes in song order — each its section, how it
+        is named (`at`: what every route takes to find it), what it is
+        called, where it starts, and its own effects — and the one the
+        drawer edits: the one asked for, else the same clip in the open
+        section (it moved), else that section's first."""
+        song = self.state.song
+        want = (self.state.song_drawer or {}).get("take") or ["", "", ""]
+        clips = {
+            a["clip"]
+            for s in song["sections"]
+            for a in s["audio"]
+            if a["track_id"] == track["id"]
+        }
+        names = self.take_names(clips) if clips else {}
+        rows, here = [], []
+        for s in song["sections"]:
+            clock = sm.section_clock(song, s)
+            for a in s["audio"]:
+                if a["track_id"] != track["id"]:
+                    continue
+                skip = a.get("skip") or 0
+                at = {
+                    "section_id": s["id"],
+                    "track_id": track["id"],
+                    "clip": a["clip"],
+                    "at_bar": str(a["at_bar"]),
+                }
+                if skip or a.get("span"):
+                    at["skip"] = str(skip)
+                row = {
+                    "at": at,
+                    "section": s["name"],
+                    "clip": a["clip"],
+                    "name": names.get(a["clip"], (a["clip"], ""))[0],
+                    "bar": a["at_bar"] + 1,
+                    "beat": (a.get("beat") or 0) + 1,
+                    "bars": s["bars"],
+                    "beats": clock.bar_beats,
+                    "gain": a["gain"],
+                    "turn": a.get("turn"),
+                    "turns": a.get("turns") or 1,
+                    "piece": bool(skip or a.get("span")),
+                    "fit": a.get("fit"),
+                    "fx": clean_chain(a.get("fx")),
+                }
+                rows.append(row)
+                if sec and s["id"] == sec["id"]:
+                    here.append(row)
+        named = [r for r in here if r["clip"] == want[0]]
+        exact = [
+            r
+            for r in named
+            if [r["at"].get("at_bar"), r["at"].get("skip", "")] == want[1:]
+        ]
+        take = next(iter(exact or named or here), None)
+        return rows, take
 
     def _sound_track(self, p: dict | None, sec, track) -> dict | None:
         if p is None or p["kind"] != "notes":

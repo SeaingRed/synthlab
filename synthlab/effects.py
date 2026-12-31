@@ -2352,13 +2352,19 @@ def _harmony(
     out = st.copy()
     voices = ((first, first_level, first_pan), (second, second_level, second_pan))
     for which, level, pos in voices:
-        if int(which) >= HARMONY_OFF or level <= 0:
+        if int(which) >= HARMONY_OFF or not np.any(np.asarray(level) > 0):
             continue
         semis = harmony_semis(f0, key, scale, int(which))
         ratios = 2.0 ** (semis / 12.0)
         voice = _pitch_shift_causal(mono, ratios, sr, PITCH_GRAIN, spliced=True)
         gl, gr = _pan_gains(pos)
-        out += float(level) * voice * np.array([gl, gr])
+        # a level may be a song lane: one value a sample
+        amount = np.asarray(level, dtype=np.float64)
+        out += (
+            (amount[:, None] if amount.ndim else float(level))
+            * voice
+            * np.array([gl, gr])
+        )
     return out if is_stereo(x) else out.mean(axis=1)
 
 

@@ -4,18 +4,20 @@
    Everything that decodes audio happens in the browser (see
    static/voice.js) — the server only ever receives 16-bit PCM WAV.
 
-   Three columns, in signal order: the take (where it comes from, then the
-   take itself), the vocoder (carrier and settings), the result with the FX
-   it runs through. #voice-panel is `display: contents` on a desktop
+   The take across the page: where it comes from, then its editor. Under it
+   the AI voice, the styles and the vocoder with its result, then the FX it
+   runs through. #voice-panel is `display: contents` on a desktop
    window, so its three parts are the page grid's own cells (style.css
    section 17); it is still one element to swap. #}
 <main class="cockpit voice-view" id="view" hx-history-elt data-view="voice">
   <header class="view-head">
     <div>
       <h1>Voice</h1>
-      <p class="view-sub">Make the synth talk — your voice shapes its sound.</p>
-      <div id="head-how" class="pop head-how" popover><p class="view-how">Record a voice, drop one in or take a clip from the
-        library, then Vocode it: the take supplies the words, the carrier —
+      <p class="view-sub">Record a voice, edit it, or have Google say or sing the words.</p>
+      <div id="head-how" class="pop head-how" popover><p class="view-how">Record a voice, open a file, or write words for an AI
+        voice to say or sing. Drag over the take to pick a part, or press
+        its words, then cut, fade, clean, tune or replace it: every step is
+        kept under Takes. A style is one press. To vocode it, the take supplies the words, the carrier —
         your sound, the loop or another clip — supplies the tone. Keep what
         you like as a clip. The Master FX are applied to the result; a
         layer’s FX are part of the loop, so they reach the vocoder only
@@ -35,7 +37,7 @@
       ● Record
     </button>
     <label class="btn filepick" title="any audio file your browser can play: it decodes locally and uploads plain WAV — max {{ max_seconds | int }} s">
-      Open a file…
+      Open…
       <input type="file" id="voice-file" accept="audio/*" aria-label="drop or choose an audio file">
     </label>
     {# the clip library is the third way in: "Use as take" on any clip,
@@ -45,16 +47,23 @@
             hx-include="#clip-q"
             data-cmd="Take from the clip library" data-cmd-group="Voice"
             title="open the clip library: “Use as take” on a clip (a Lab vocal chop, a jam, a bounce)">
-      From the clips…
+      Clips…
     </button>
+    <label class="mic-in" hidden title="Which microphone">mic <select class="field field-s" id="mic-in" aria-label="microphone"></select></label>
+    <meter class="mic-level" id="mic-level" min="0" max="1" low="0.05" high="0.9" optimum="0.5" value="0" hidden aria-label="microphone level"></meter>
     <span id="mic-status" class="voice-status" role="status" aria-live="polite"></span>
     {#- the live vocal chain (vocal.js): sing over the music through a live
         rack and record it — its panel is every page's (#vox-pop, base.html) -#}
     <button type="button" class="btn vox-open" popovertarget="vox-pop" aria-pressed="false" data-cmd="Live vocal…" data-cmd-group="Voice"
-            title="Live vocal: sing over the loop or the song through doubling, auto-tune, compression and the studio tricks — heard as you sing, recorded in time with the dry voice beside it (lit while the mic is on)"><i class="led" aria-hidden="true"></i>🎙 Live vocal…</button>
+            title="Live vocal: sing over the loop or the song through doubling, auto-tune, compression and the studio tricks — heard as you sing, recorded in time with the dry voice beside it (lit while the mic is on)"><i class="led" aria-hidden="true"></i>Live vocal…</button>
+    {#- where a recording, a file or an AI voice lands (`voice.land`) -#}
+    <label class="ve-where" title="Where the next recording, file or AI voice goes. Either way the take before it is kept under Takes">new audio
+      <select class="field field-s" name="where" form="ve-form" aria-label="where new audio goes">
+        <option value="new">is a new take</option><option value="after">goes after this take</option><option value="at">replaces the picked part</option></select></label>
   </section>
 
   {% include "fragments/voice_panel.html" %}
+  {% include "fragments/voice_ai.html" %}
   {% include "fragments/fx_rack.html" %}
   <div id="analysis" class="readouts" hidden></div>
 </main>

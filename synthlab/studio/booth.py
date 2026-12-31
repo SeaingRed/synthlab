@@ -644,6 +644,7 @@ def panel_context(data_dir: Path, lab: dict, result_there: bool) -> dict:
         "rack": rack_rows(b["chain"]),
         "units": [(k, spec["label"]) for k, spec in FX_UNITS.items()],
         "rack_full": len(b["chain"]) >= MAX_UNITS,
+        "rack_max": MAX_UNITS,
         "moves": b["moves"],
         "rate_range": RATE_RANGE,
         "swell_lead": SWELL_LEAD,

@@ -83,7 +83,8 @@
             aria-label="{{ x.name }}'s effects: {{ x.rack | join(', ') if x.rack else 'none' }} — edit on the {{ 'Drum Lab' if x.kind == 'drums' else 'Synths' }} page"
             title="Its effects are its sound's: edit them on the {{ 'Drum Lab' if x.kind == 'drums' else 'Synths' }} page, editing {{ x.name }} ↗">{{ x.rack | join(' · ') if x.rack else 'dry' }} ↗</button>
     {% else %}
-    <span class="mix-chain">{{ x.rack | join(' · ') if x.rack else 'dry' }}</span>
+    <a class="btn btn-s btn-ghost mix-chain" {{ view_link("/view/song") }} data-insp-open="{{ x.id }}" data-insp-to="fx"
+       title="Its effects, on the Song page">{{ x.rack | join(' · ') if x.rack else 'dry' }} ↗</a>
     {% endif %}
   </span>
 </fieldset>

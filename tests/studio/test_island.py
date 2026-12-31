@@ -311,7 +311,12 @@ def test_every_island_states_a_budget_and_keeps_it():
     # presses each own one, and none owns them all — 120
     # songask.js is the chat bar (outside the arranger: what is typed outlives
     # its swaps) and songstack.js the takes stacked under a track — 122
-    assert len(islands) == 122, [p.name for p in islands]
+    # fxbrowse.js is the effects browser, one for every rack in the studio;
+    # songside.js is where the Song page's browser stands (left, right, out)
+    # — 124
+    # voicelab.js (the Voice page's take, picked and edited; the AI voice's
+    # box): voice.js, which records it, has no room — 125
+    assert len(islands) == 125, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -434,6 +439,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/evolvepad.js",
         "/static/flightrec.js",
         "/static/fresh.js",
+        "/static/fxbrowse.js",
         "/static/fxcables.js",
         "/static/grid.js",
         "/static/gsap.min.js",
@@ -504,6 +510,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songrec.js",
         "/static/songsel.js",
         "/static/songshelf.js",
+        "/static/songside.js",
         "/static/songstack.js",
         "/static/songtake.js",
         "/static/sounddock.js",
@@ -523,6 +530,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/visuals2.js",
         "/static/vocal.js",
         "/static/voice.js",
+        "/static/voicelab.js",
         "/static/workspace.js",
         "/static/wtdraw.js",
         "/static/zonemap.js",

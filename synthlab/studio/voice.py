@@ -37,13 +37,13 @@ from ..audio import PCM_DECODE_SCALE, PCM_ENCODE_SCALE, read_pcm16
 from ..core import SR
 from ..sequencer import SCALES, midi, name_of
 from ..synth import Patch, Synth
-from . import booth, limits, vocal
+from . import aivoice, booth, limits, lyrics, takecoach, vocal, voicetake
 from .clips import clip_dir, clip_hash, clip_safe
 from .lru import LRU
 
 TAKE_NAME = "voice_take.wav"
 LAB_NAME = "voice_lab.json"
-MAX_TAKE_SECONDS = 30.0
+MAX_TAKE_SECONDS = 60.0  # a verse and its breath
 
 BAND_CHOICES = (8, 16, 24, 32)
 # what plays under the voice
@@ -263,6 +263,8 @@ def read_lab(data_dir: Path) -> dict:
         "booth_last": booth_last[:80] if isinstance(booth_last, str) else "",
         # the live vocal chain's: its style and its chain (vocal.py)
         "live": vocal.clean_live(raw.get("live")),
+        # what the AI voice was asked last (aivoice.py)
+        "ai": aivoice.clean(raw.get("ai")),
     }
 
 
@@ -283,6 +285,118 @@ def write_lab(data_dir: Path, **changes) -> dict:
         tmp.write_text(json.dumps(lab, indent=2), encoding="utf-8")
         os.replace(tmp, path)
     return lab
+
+
+# --- the take's history, and what lands in it -----------------------------------------
+
+
+def history(data_dir: Path) -> voicetake.History:
+    return voicetake.History(data_dir, take_path(data_dir))
+
+
+def put_take(data_dir, samples, said: str, words=None, origin=None) -> None:
+    """`samples` is the take now: written, and a row of the history. A take
+    the history has not seen is kept in it first, so nothing is lost."""
+    hist = history(data_dir)
+    hist.before(read_lab(data_dir)["take"])
+    samples = np.asarray(samples)[: int(MAX_TAKE_SECONDS * SR)]
+    save_take(data_dir, samples)
+    origin = clean_origin(origin)
+    hist.push(said, len(samples) / SR, words, origin)
+    write_lab(data_dir, take=origin)
+
+
+def land(data_dir, new, said: str, form, words=None, origin=None) -> None:
+    """New audio (a recording, a file, an AI voice) where the editor says it
+    goes (`where`): in place of the take, `after` it, or `at` the picked part
+    `a`..`b`, which it replaces (nothing picked: at the playhead)."""
+    old = load_take(data_dir)
+    where = str(form.get("where") or "new")
+    words = [list(w) for w in words or ()]
+    if old is None or where not in ("after", "at"):
+        return put_take(data_dir, new, said, words, origin)
+    held = history(data_dir).view()["words"]
+    length = len(old) / SR
+    a = _number(form.get("a"), 0.0, length, length) if where == "at" else length
+    b = max(a, _number(form.get("b"), 0.0, length, a)) if where == "at" else length
+    gap = np.zeros(int(0.2 * SR)) if where == "after" else np.zeros(0)
+    head = voicetake.join(old[: int(a * SR)], gap) if len(gap) else old[: int(a * SR)]
+    out = voicetake.join(head, new, old[int(b * SR) :])
+    start, longer = len(head) / SR, len(new) / SR - (b - a)
+    kept = [w for w in held if w[2] <= a]
+    kept += [[w[0], w[1] + start, w[2] + start, *w[3:]] for w in words]
+    kept += [[w[0], w[1] + longer, w[2] + longer, *w[3:]] for w in held if w[1] >= b]
+    put_take(data_dir, out, said, lyrics.clean(kept), read_lab(data_dir)["take"])
+
+
+def take_meta(data_dir: Path) -> dict:
+    """What a clip made of the take says: where it came from, its words."""
+    words = history(data_dir).view()["words"]
+    return {"source": "voice take"} | ({"words": words} if words else {})
+
+
+def editor_context(data_dir: Path, take: np.ndarray | None) -> dict:
+    """What the editor draws over the take: a ruler, the words where they are
+    said, the history."""
+    seconds = len(take) / SR if take is not None else 0.0
+    step = next((s for s in (0.5, 1, 2, 5, 10) if seconds / s <= 24), 10)
+    held = history(data_dir).view()
+    path = take_path(data_dir)
+    return held | {
+        "seconds": seconds,
+        "v": f"{path.stat().st_mtime_ns:x}" if take is not None else "",
+        "wave": take_wave(take, EDITOR_COLUMNS),
+        "ticks": [
+            {"at": i * step, "x": round(i * step / seconds * 100, 3)}
+            for i in range(int(seconds / step) + 1)
+        ]
+        if seconds
+        else [],
+        "words": [
+            {
+                "text": w[0],
+                "a": w[1],
+                "b": w[2],
+                "x": round(w[1] / seconds * 100, 3),
+                "w": round(max(w[2] - w[1], 0.04) / seconds * 100, 3),
+            }
+            for w in held["words"]
+            if w[1] < seconds
+        ],
+    }
+
+
+def voices_context(data_dir, q="", gender="", accent="", pick="") -> dict:
+    """The AI voices a search finds (`fragments/voice_list.html`)."""
+    rows, every = aivoice.voices(data_dir)
+    shown, found = aivoice.find(rows, q[:80], gender, accent, pick)
+    return {
+        "rows": shown,
+        "found": found,
+        "shown": min(found, aivoice.SHOWN),
+        "pick": pick,
+        "all": every,
+        "accents": sorted({r["accent"] for r in rows if r["accent"]}) if every else [],
+        "why": takecoach.available() or "",
+    }
+
+
+def ai_context(data_dir: Path, arr) -> dict:
+    """What `fragments/voice_ai.html` draws."""
+    ask = read_lab(data_dir)["ai"]
+    return {
+        "ask": ask,
+        "why": takecoach.available() or "",
+        "most": aivoice.MAX_TEXT,
+        "most_style": aivoice.MAX_STYLE,
+        "tags": aivoice.TAGS,
+        "styles": aivoice.STYLES,
+        "singers": tuple(aivoice.SINGERS),
+        "names": tuple(n for n, _g, _l in aivoice.BUILT_IN),
+        "list": voices_context(data_dir, pick=ask["voice"]),
+        "key": f"{arr.root[:-1]} {arr.scale_name.replace('_', ' ')}",
+        "bpm": arr.bpm,
+    }
 
 
 def clip_origin(data_dir: Path, name: str) -> dict:
@@ -552,18 +666,19 @@ def _result_label(meta: dict) -> str:
 
 _PITCHES: LRU[dict] = LRU(4)  # a take's samples (sha1) -> `take_pitch`'s answer
 TAKE_COLUMNS = 240  # the take's waveform, as the clip hub's bench draws one
+EDITOR_COLUMNS = 1200  # ... across the whole page, where it is edited
 
 
-def take_wave(take: np.ndarray | None) -> str:
+def take_wave(take: np.ndarray | None, columns: int = TAKE_COLUMNS) -> str:
     """The take's waveform: peak per column, the path the clip
     hub draws (`cliphub.wave_path`, a `0 0 N 2` box), filling the take's
     well. "" without a take."""
     from .cliphub import wave_path
 
-    if take is None or len(take) < TAKE_COLUMNS:
+    if take is None or len(take) < columns:
         return ""
     mono = np.abs(take if take.ndim == 1 else take.max(axis=1))
-    cols = np.array_split(mono, min(TAKE_COLUMNS, len(mono)))
+    cols = np.array_split(mono, min(columns, len(mono)))
     pk = np.array([float(c.max()) for c in cols])
     top = float(pk.max()) or 1.0
     return wave_path(pk / top)
@@ -691,6 +806,7 @@ def panel_context(data_dir: Path, patch: Patch, arr) -> dict:
         "has_take": take is not None,
         "take_seconds": round(len(take) / SR, 2) if take is not None else 0.0,
         "take_wave": take_wave(take),
+        "ve": editor_context(data_dir, take),
         "take_pitch": take_pitch(take),
         "vl": {
             "meter": band_meter(take, st["bands"], st["shift"]),

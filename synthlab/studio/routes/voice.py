@@ -13,10 +13,17 @@ from fastapi.responses import HTMLResponse
 from ...audio import read_pcm16
 from ...core import SR
 from ...synth import at_bpm
-from .. import events, limits, sounds
+from .. import events, limits, lyrics, sounds
 from .. import voice as lab
 from ..chords import CodeError, parse_code
-from ..clips import clip_dir, clip_safe, free_clip_name, list_clips, save_clip
+from ..clips import (
+    clip_dir,
+    clip_safe,
+    free_clip_name,
+    list_clips,
+    read_meta,
+    save_clip,
+)
 from ..fxrack import build_chain, clean_chain
 from ..render import RenderError, RenderResult, _to_wav_bytes, patch_key
 from ..routing import (
@@ -31,7 +38,7 @@ from ..routing import (
 )
 from ..service import StudioService
 from ..state import StudioState
-from ..voice import TakeError, load_take, read_wav, save_take, take_path
+from ..voice import TakeError, load_take, read_wav, take_path
 from .clips import kept_as
 
 router = studio_router()
@@ -78,7 +85,8 @@ def voice_keep(request: Request, form: RawForm, svc: Svc) -> Response:
         return svc.toast("No take yet — record or drop one in first.")
     name = prompt_value(request) or str(form.get("name") or "take")
     kept = free_clip_name(s.data_dir, name)
-    save_clip(s.data_dir, kept, take, meta={"source": "voice take"})
+    meta = lab.take_meta(s.data_dir)
+    save_clip(s.data_dir, kept, take, meta=meta, cap=lab.MAX_TAKE_SECONDS)
     # the button swaps nothing (hx-swap="none"): the clip library comes back
     # out of band, as every region whose state moved does. Answering with
     # the library itself, as this did while the shelf was not on this page,
@@ -100,8 +108,8 @@ def voice_take(upload: TakeUpload, form: RawForm, svc: Svc) -> Response:
         samples = read_wav(upload.data)
     except TakeError as err:
         return svc.toast(str(err).capitalize() + ".")
-    save_take(svc.state.data_dir, samples)
-    _remember(svc.state, form, take=lab.clean_origin(None))
+    _remember(svc.state, form)
+    lab.land(svc.state.data_dir, samples, str(form.get("said") or "Recording"), form)
     return HTMLResponse(voice_panel_fragment(svc))
 
 
@@ -126,8 +134,15 @@ def voice_take_clip(form: StrForm, svc: Svc) -> Response:
         samples = read_wav(path.read_bytes())
     except TakeError as err:
         return svc.toast(str(err).capitalize() + ".")
-    save_take(s.data_dir, samples)
-    changes = {"take": lab.clip_origin(s.data_dir, name)}
+    words = lyrics.clean((read_meta(s.data_dir, name) or {}).get("words"))
+    lab.put_take(
+        s.data_dir,
+        samples,
+        f"Clip {clip_safe(name)}",
+        words=words,
+        origin=lab.clip_origin(s.data_dir, name),
+    )
+    changes = {}
     if form.get("booth"):
         changes["booth"] = {**lab.read_lab(s.data_dir)["booth"], "source": "take"}
     _remember(s, form, **changes)

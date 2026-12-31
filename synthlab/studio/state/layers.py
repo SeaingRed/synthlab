@@ -19,6 +19,7 @@ from dataclasses import replace
 from ...synth import Patch
 from .. import schema
 from .model import (
+    ALL_DRUM_ROWS,
     LAYER_SCOPES,
     Arrangement,
     Lane,
@@ -138,7 +139,17 @@ class Layers:
             return self.layers[self.active_layer].setdefault("fx", [])
         if scope == "drums":
             return self.fx_drums
+        voice = scope.removeprefix("drum-")
+        if voice != scope and voice in ALL_DRUM_ROWS:  # one drum's own
+            return self.arrangement.drum_fx.setdefault(voice, [])
         return None
+
+    def tidy_drum_fx(self) -> None:
+        """Drop the drums whose own chain is empty (`fx_chain` makes one to
+        edit): the table is absent when unset, in every file and key."""
+        table = self.arrangement.drum_fx
+        for voice in [v for v, chain in table.items() if not chain]:
+            del table[voice]
 
     # -- the main lane and the mix ---------------------------------------------
     # The main lane is the slot following layers follow (`main_layer`; None

@@ -105,6 +105,11 @@ def test_every_action_on_the_mix_view_is_a_command(client):
     post(client, "/song/mix", {"op": "return-add"}, MIX)
     html = client.get("/view/mixer").text
     view = html.split('id="view"')[1].split("</main>")[0]
+    # (a return's rack is one command, "Effects of …": its units' own
+    # controls are the rack's, as in every rack)
+    view = re.sub(
+        r"<fieldset class=\"fx-scope\".*?</fieldset>\s*</div>", "", view, flags=re.S
+    )
     for tag in re.findall(r"<button\b[^>]*>", view):
         if "hx-post" in tag or "data-song-action" in tag or "data-mix-focus" in tag:
             assert "data-cmd=" in tag or "data-menu=" in tag, tag

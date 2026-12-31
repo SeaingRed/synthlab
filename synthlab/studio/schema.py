@@ -66,6 +66,7 @@ ARR_OPTIONAL = (
     "drum_kit",
     "drum_mics",
     "drum_chokes",
+    "drum_fx",  # one drum's own effects: absent while no drum has any
     "strum",
     "guitar",  # the guitar hand (guitar.py): absent while off
     "meter",
@@ -180,6 +181,17 @@ def arr_dict(arr) -> dict:
         if arr_unset(k, out.get(k)):
             out.pop(k, None)
     return out
+
+
+def _drum_fx(x, clean) -> dict:
+    """Each drum's own effects (`Arrangement.drum_fx`): {row: chain}, a row
+    with an empty chain left out."""
+    from .state.model import ALL_DRUM_ROWS
+
+    if not isinstance(x, dict):
+        raise Invalid("not a drum effects table")
+    chains = {v: clean(x[v]) for v in ALL_DRUM_ROWS if isinstance(x.get(v), list)}
+    return {v: c for v, c in chains.items() if c}
 
 
 def _ramp(x) -> list:
@@ -836,7 +848,7 @@ take_turns = {
 
 # ... and a clip of the working loop, which is never a piece of one
 loop_turns = {k: v for k, v in take_turns.items() if k not in ("skip", "span")}
-_NOT_STACKED = ("track_id", "turn", "turns", "span")
+_NOT_STACKED = ("track_id", "turn", "turns", "span", "fx")
 
 
 def take_post(out: dict, raw: dict) -> dict:
@@ -844,7 +856,7 @@ def take_post(out: dict, raw: dict) -> dict:
         out["turns"] = None
     else:  # a loop goes round whole
         out["skip"] = out["span"] = None
-    for k in take_turns:
+    for k in (*take_turns, "fx"):
         if not out.get(k):
             out.pop(k, None)
     return out
@@ -1230,6 +1242,9 @@ def nodes() -> SimpleNamespace:
         ),
         "drum_chokes": MapOf(
             drum_voice, Choice(("A", "B", "C", "D"), "A"), max_len=len(ALL_DRUM_ROWS)
+        ),
+        "drum_fx": Leaf(
+            lambda x: _drum_fx(x, _fx), dict, example={"kick": _fx([{"kind": "drive"}])}
         ),
         "drum_mix": MapOf(
             drum_voice,
@@ -1705,7 +1720,7 @@ def nodes() -> SimpleNamespace:
     def track_post(out: dict, raw: dict) -> dict:
         if out.get("sends"):
             out["sends"] = {k: v for k, v in out["sends"].items() if v > 0}
-        return _unset(out, "role", "pan", "sends", "drum_chokes")
+        return _unset(out, "role", "pan", "sends", "drum_chokes", "drum_fx")
 
     def track_kind(kind: str, extra: dict[str, Node]) -> Node:
         rec = Record(
@@ -1736,7 +1751,13 @@ def nodes() -> SimpleNamespace:
         {
             k: arr_fields[k]
             # the choke groups are absent while no row has one (`track_post`)
-            for k in ("drum_params", "drum_mix", "drum_samples", "drum_chokes")
+            for k in (
+                "drum_params",
+                "drum_mix",
+                "drum_samples",
+                "drum_chokes",
+                "drum_fx",
+            )
         },
     )
     track_synth = track_kind("synth", {"patch": patch, "curves": curves})
@@ -1852,6 +1873,8 @@ def nodes() -> SimpleNamespace:
             "at_bar": Num(0, limits.MAX_SECTION_BARS - 1, 0, integer=True),
             "gain": Num(0.0, 1.5, 1.0),
             **take_turns,
+            # this placing's own effects, before the track's (absent: none)
+            "fx": fx,
         },
         key=("track_id",),
         post=take_post,

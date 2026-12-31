@@ -1,0 +1,13 @@
+{# synthlab/studio/templates/fragments/voice_list.html — the voices a search
+   finds (`voice.voices_context` as `vv`), each a radio of the AI voice form:
+   the picked one is always there, first. #}
+<ul class="vai-list" id="vai-list">
+  {% for v in vv.rows %}
+  <li><label class="vai-voice" title="{{ v.about }}"><input type="radio" name="voice" value="{{ v.id }}" {{ 'checked' if v.id == vv.pick }}>
+    <b>{{ v.name }}</b><small>{{ [v.gender, v.pitch and v.pitch ~ " pitch", v.accent] | select | join(" · ") }}</small>
+    <span>{{ v.about }}</span></label>
+    {%- if v.own %}<button type="button" class="btn btn-ghost btn-icon btn-s" hx-post="/voice/ai/forget" hx-vals='{{ {"id": v.id} | tojson }}' hx-target="#vai-list" hx-swap="outerHTML"
+      hx-confirm="Delete the voice {{ v.name }}? Google deletes it too, and it can't be brought back." aria-label="delete the voice {{ v.name }}" title="Delete this voice, here and at Google">✕</button>{% endif %}</li>
+  {% endfor %}
+  <li class="vai-more">{% if vv.found == 0 %}No voice like that. Try fewer words.{% elif vv.found > vv.shown %}{{ vv.shown }} of {{ "{:,}".format(vv.found) }}. Search to narrow them.{% elif vv.all %}{{ vv.found }} voices.{% else %}The {{ vv.found }} every key has.{% endif %}</li>
+</ul>

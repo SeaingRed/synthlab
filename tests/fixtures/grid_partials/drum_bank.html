@@ -3048,7 +3048,7 @@
     </div>
     
     <div id="hitmenu-drum-grid" class="pop menu menu-pop hit-menu" popover role="menu" aria-label="this hit">
-      <input type="hidden" data-from="step" value="">
+      <input type="hidden" id="hit-step-drum-grid" data-from="step" value="">
       <div class="caps ctx-title hit-menu-title" role="presentation">hit</div>
       <button type="button" class="menu-item" role="menuitem" data-hit-set="r=2">ratchet ×2</button>
       <button type="button" class="menu-item" role="menuitem" data-hit-set="r=3">ratchet ×3</button>
@@ -3094,6 +3094,16 @@
       <label>style <select class="field field-s" name="style">
         <optgroup label="House &amp; techno">
           <option value="four-floor" selected>Four on the floor</option><option value="techno" >Techno</option><option value="melodic-techno" >Melodic techno</option><option value="filter-house" >Filter house</option><option value="filter-house-break" >Filter house break</option><option value="hypnotic-perc" >Hypnotic percussion</option>
+        </optgroup><optgroup label="Techno">
+          <option value="acid-techno" >Acid techno</option><option value="dub-techno" >Dub techno</option><option value="detroit" >Detroit techno</option><option value="minimal" >Minimal techno</option><option value="hard-techno" >Hard techno</option><option value="schranz" >Schranz</option><option value="warehouse-break" >Techno breakbeat</option>
+        </optgroup><optgroup label="Rock &amp; disco">
+          <option value="rock" >Rock</option><option value="rock-half" >Rock half-time</option><option value="disco" >Disco</option>
+        </optgroup><optgroup label="Deep house &amp; amapiano">
+          <option value="deep-house" >Deep house</option><option value="amapiano" >Amapiano</option>
+        </optgroup><optgroup label="Reggae &amp; dub">
+          <option value="one-drop" >One drop</option><option value="steppers" >Steppers</option>
+        </optgroup><optgroup label="R&amp;B, drill &amp; afro">
+          <option value="rnb" >R&amp;B</option><option value="drill" >Drill</option><option value="dembow" >Dembow (reggaeton)</option><option value="afrobeats" >Afrobeats</option>
         </optgroup><optgroup label="Breaks &amp; garage">
           <option value="breaks" >Breaks</option><option value="two-step" >2-step</option><option value="garage-rim" >Garage rim</option><option value="garage-4x4" >Garage 4×4</option>
         </optgroup><optgroup label="Trance">
@@ -3135,7 +3145,7 @@
               hx-post="/fragment/drums/kit" hx-trigger="change" hx-vals='{"keep": "pattern"}'
               hx-target="body" hx-swap="innerMorph" hx-sync="this:queue last"
               data-cmd="Pick a genre kit (under the beat)" title="the kit under the beat at once: every drum's settings and level; the beat stays (Load kit brings its beat too)">
-        <option value="Melodic Techno" >Melodic Techno</option><option value="Garage Rim" >Garage Rim</option><option value="Filter House" >Filter House</option><option value="Two-Step" >Two-Step</option><option value="Trance" >Trance</option><option value="Just Ice" >Just Ice</option><option value="Nine Inch Wails" >Nine Inch Wails</option><option value="Psych Haze" >Psych Haze</option><option value="Sixties Studio" >Sixties Studio</option><option value="Hip-Hop 808" >Hip-Hop 808</option><option value="Drum and Bass" >Drum and Bass</option><option value="Dubstep" >Dubstep</option><option value="Synthwave" >Synthwave</option><option value="Future Bass" >Future Bass</option><option value="Lo-Fi" >Lo-Fi</option><option value="Cinematic" >Cinematic</option><option value="Chiptune" >Chiptune</option><option value="Hardstyle" >Hardstyle</option><option value="Phonk" >Phonk</option>
+        <option value="Melodic Techno" >Melodic Techno</option><option value="Garage Rim" >Garage Rim</option><option value="Filter House" >Filter House</option><option value="Two-Step" >Two-Step</option><option value="Trance" >Trance</option><option value="Just Ice" >Just Ice</option><option value="Nine Inch Wails" >Nine Inch Wails</option><option value="Psych Haze" >Psych Haze</option><option value="Sixties Studio" >Sixties Studio</option><option value="Hip-Hop 808" >Hip-Hop 808</option><option value="Drum and Bass" >Drum and Bass</option><option value="Dubstep" >Dubstep</option><option value="Synthwave" >Synthwave</option><option value="Future Bass" >Future Bass</option><option value="Lo-Fi" >Lo-Fi</option><option value="Cinematic" >Cinematic</option><option value="Chiptune" >Chiptune</option><option value="Hardstyle" >Hardstyle</option><option value="Phonk" >Phonk</option><option value="Acid Warehouse" >Acid Warehouse</option><option value="Dub Techno" >Dub Techno</option><option value="Detroit" >Detroit</option><option value="Minimal" >Minimal</option><option value="Hard Techno" >Hard Techno</option><option value="Rock" >Rock</option><option value="Disco" >Disco</option><option value="Deep House" >Deep House</option><option value="Amapiano" >Amapiano</option><option value="Reggae" >Reggae</option><option value="R and B" >R and B</option><option value="Reggaeton" >Reggaeton</option><option value="Drill" >Drill</option><option value="Afrobeats" >Afrobeats</option>
       </select></label>
       <button type="submit" class="btn btn-s" data-cmd="Load the genre kit" title="load the kit's pattern, swing, velocities and voice shaping">Load kit</button>
       <button type="submit" class="btn btn-s" name="keep" value="pattern" data-cmd="Swap the kit, keep the beat" title="only the kit's voices: the beat on the grid, its swing, velocities, hit data and the rows' samples stay">Swap kit, keep beat</button>

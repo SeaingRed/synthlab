@@ -94,6 +94,7 @@ def _save(svc, clip: str, words: list[list]) -> None:
     clips.write_meta(
         svc.state.data_dir, clip, meta | ({"words": words} if words else {})
     )
+    svc.suppress("clip-library")  # its rows say nothing of a clip's words
 
 
 @router.post("/song/take/{clip}/words")

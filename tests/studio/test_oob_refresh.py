@@ -1053,6 +1053,9 @@ CASES: list[Case] = [
     C("/fragment/fx/chain", "editor", {"scope": "layer", "chain": "phone_mic"}),
     C("/fragment/fx/chain", "editor", {"scope": "master", "chain": "washy"}),
     C("/fragment/fx/chain", "drums", {"scope": "drums", "chain": "tape_lofi"}),
+    # one drum's own rack: picked (a look), then given an effect
+    C("/fragment/fx/drum", "drums", {"voice": "kick"}),
+    C("/fragment/fx/add", "drums", {"scope": "drum-kick", "kind": "drive"}),
     C("/fragment/fx/remove", "editor", {"scope": "layer", "index": "0"}, _fx("reverb")),
     C(
         "/fragment/fx/move",
@@ -2063,6 +2066,20 @@ CASES: list[Case] = [
         },
         _song_placed,
     ),
+    # its own rack: the drawer and the take's badge follow
+    C(
+        "/song/take/fx",
+        "song",
+        {
+            "op": "add",
+            "kind": "drive",
+            "section_id": "s1",
+            "track_id": "ta",
+            "clip": "loop",
+            "at_bar": "0",
+        },
+        _song_placed,
+    ),
     # a whole stem moved along the timeline: the arranger draws it
     C("/song/long", "song", {"op": "set", "id": "lg", "bar": "3"}, _song_long),
     # the latency field posted it (JSON answer): it shows what was typed
@@ -2127,6 +2144,13 @@ CASES: list[Case] = [
         {"gain": "0.5", "p.decay": "3.5"},
         _song_mixed,
         url="/song/mix/return/0a0b0c0d",
+    ),
+    C(
+        "/song/mix/return/{return_id}/fx",
+        "mixer",
+        {"op": "add", "kind": "eq"},
+        _song_mixed,
+        url="/song/mix/return/0a0b0c0d/fx",
     ),
     # an audio track's rack: from the Song page's drawer (the drawer and
     # the arranger's fx badge follow), and seen from the Mix view's strip
@@ -2231,6 +2255,16 @@ CASES: list[Case] = [
             "file": ("t.wav", _wav(channels=1, frames=22050), "audio/wav")
         },
     ),
+    # the take's editor, and an AI voice (no key here: toasts)
+    C("/voice/edit", "voice", {"op": "fade_in", "a": "0", "b": "0.2"}, _take),
+    C("/voice/edit", "voice", {"op": "nope"}, _take),
+    C("/voice/history", "voice", {"to": "undo"}, _take),
+    C("/voice/take/song", "voice", {"name": "words"}, _take),
+    C("/voice/ai", "voice", {"text": "hello"}),
+    C("/voice/hear", "voice", {}, _take),
+    C("/voice/ai/voices", "voice", {}),
+    C("/voice/ai/design", "voice", {"new_name": "x", "about": "low"}),
+    C("/voice/ai/forget", "voice", {"id": "nope"}),
     C("/voice/render", "voice", {"bands": "8", "pitch": "A2"}, _take),
     C("/voice/keep", "voice", {"name": "kept"}, _take),
     # a preset: the settings file, and its carrier Sound loaded as Use loads one

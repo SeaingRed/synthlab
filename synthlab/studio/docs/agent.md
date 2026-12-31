@@ -208,6 +208,22 @@ track's go four at a time, 96 a press. All three use `takecoach`'s
 `load_config` / `client_for` and scrub, and none is logged or counted
 against the agent's budget.
 
+## The AI voices
+
+**`POST /voice/ai`** (`aivoice.py`; `sampler-and-clips.md`, "The AI
+voice") sends **the words and the style, never audio**: `say` to
+`gemini-3.8-flash-tts` (its lite twin when that answers 404;
+`SYNTHLAB_TTS_MODEL` overrides), a part a style, a second speaker for the
+lines that start "B:"; `sing` to `lyria-3-clip-preview`
+(`SYNTHLAB_SING_MODEL`), whose answer is cut from its first timed word to
+its last — it likes to count itself in. **`/voice/hear`** ("From my
+take") does send the take's audio, and its title says so.
+`/voice/ai/voices` lists Google's voices (two pages, over 2,000),
+`/voice/ai/design` makes one from a description, which Google keeps under
+the key's project until `/voice/ai/forget` deletes it. All run outside the
+lock and use `takecoach.load_config` and its scrub; none is logged or
+counted against the agent's budget.
+
 ## The clip hub's morph
 
 **The clip hub's morph** (`studio/clipmorph.py`; the hub is

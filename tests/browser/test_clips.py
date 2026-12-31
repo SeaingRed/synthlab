@@ -280,6 +280,7 @@ def test_bounce_and_keep_land_in_the_library(library):
     """What filled the shelf fills the drawer: ⏺ Bounce on Synths (its
     prompt names the clip), "keep take" on Voice."""
     page = library.open("editor")
+    page.click('.sb-send[popovertarget="send-menu"]')  # it is in Send ▾
     page.click("text=⏺ Bounce")
     name_it(page, "my bounce")
     page.wait_for_function(

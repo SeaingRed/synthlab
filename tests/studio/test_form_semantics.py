@@ -155,6 +155,7 @@ _DRUM_AND_CLIP_FIELDS = (
     "drum_kit",
     "drum_mics",
     "drum_chokes",
+    "drum_fx",
 )
 _CELL_FIELDS = (
     "cells",
