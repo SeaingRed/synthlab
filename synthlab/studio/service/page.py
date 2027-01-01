@@ -165,6 +165,19 @@ def pen_of(request: Request) -> bool:
     return request.cookies.get("pen") == "1"
 
 
+def drawer_shut(request: Request) -> bool:
+    """Is the clip drawer shut in the asking tab? shell.js says so on every
+    request (`X-Clip-Drawer`); a page a browser navigates to opens with it
+    shut, unless it is pinned (the `clips` cookie). Anything else asking
+    gets the whole drawer."""
+    if request.headers.get("x-clip-drawer") == "shut":
+        return True
+    return (
+        request.headers.get("sec-fetch-mode") == "navigate"
+        and request.cookies.get("clips") != "pinned"
+    )
+
+
 class Page:
     """`page_context`, the whole-page answers and the shared fragments."""
 
@@ -848,7 +861,12 @@ class Page:
         }
 
     def clip_library_context(
-        self, request: Request, view: str, clips: list[dict] | None = None
+        self,
+        request: Request,
+        view: str,
+        clips: list[dict] | None = None,
+        *,
+        full: bool = False,
     ) -> dict:
         """What the clip library drawer draws on `view`'s page
         (`cliplib.library`): the Loops list at its top (`loops_context`),
@@ -856,7 +874,8 @@ class Page:
         separated songs and — on Song — the "Place into" bar. The search
         (`q`) and the bar's choices are the request's own when its controls
         sent them (`asked`); the bar and track only beside the section,
-        which no other form posts."""
+        which no other form posts. Shut (`drawer_shut`, unless `full`) it
+        is drawn without its list, which opening it asks for."""
         s = self.state
         section = self.asked(request, "place_section")
         if clips is None:
@@ -879,6 +898,7 @@ class Page:
                 at_bar=self.asked(request, "at_bar") if section else "",
                 track=self.asked(request, "track_id") if section else "",
                 clips=clips,
+                shut=not full and drawer_shut(request),
             ),
         }
 
@@ -889,10 +909,13 @@ class Page:
         *,
         part: str = "fragments/clip_library.html",
         oob: bool = False,
+        full: bool = False,
     ) -> str:
         """The drawer (or one `part` of it: its list) for `view`, default
         the page the request came from."""
-        ctx = self.clip_library_context(request, view or self.view_of(request))
+        ctx = self.clip_library_context(
+            request, view or self.view_of(request), full=full
+        )
         return self.templates.get_template(part).render({**ctx, "oob": oob})
 
     def clips_fragment(self, request: Request) -> HTMLResponse:

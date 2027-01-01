@@ -927,6 +927,9 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 /* the sound list: one row a sound — its name over a spectrum spark and its
    tags (click a tag to filter), the row's actions at the right */
 .sound-cards { list-style: none; margin: 0 0 var(--s2); padding: 0; display: grid; }
+/* 485 cards of 18 elements: the ones out of sight are neither styled nor laid
+   out (a switch to Synths, a sound loaded). One height, so the bar holds still */
+#preset-list .sound-cards > li { content-visibility: auto; contain-intrinsic-block-size: auto 31px; }
 .sound-card { position: relative; display: grid; align-items: center; gap: 0 var(--s0);
   grid-template-columns: minmax(0, 1fr) auto; padding: var(--s0) 0 var(--s0) var(--s1);
   justify-items: end;

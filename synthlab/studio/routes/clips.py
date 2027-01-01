@@ -166,7 +166,7 @@ def clips_list(request: Request, svc: Svc) -> Response:
     page's "Place into" section, ask that way."""
     whole = request.query_params.get("whole") == "1"
     part = "fragments/clip_library.html" if whole else "fragments/clip_list.html"
-    return HTMLResponse(svc.clip_library_html(request, part=part))
+    return HTMLResponse(svc.clip_library_html(request, part=part, full=True))
 
 
 def _with_chops(svc, request: Request, resp: HTMLResponse) -> HTMLResponse:

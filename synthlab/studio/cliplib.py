@@ -447,14 +447,21 @@ def library(
     at_bar="",
     track: str = "",
     clips: list[dict] | None = None,
+    shut: bool = False,
 ) -> dict:
-    """Everything `clip_library.html` draws, for `view`'s page."""
+    """Everything `clip_library.html` draws, for `view`'s page. `shut`: the
+    counts and the head alone (700 clips are 10,000 elements, in every page
+    and every page switch)."""
     clips = list_clips(data_dir) if clips is None else clips
     q = clean_query(q)
-    scan = _scan(data_dir, fresh=True)
-    stems = [s for s in stem_sets(data_dir) if q.casefold() in s["name"].casefold()]
-    found = groups(clips, q, usage, {sid for sid, _ in scan})
+    stems, found = [], []
+    if not shut:
+        scan = _scan(data_dir, fresh=True)
+        sets = stem_sets(data_dir)
+        stems = [s for s in sets if q.casefold() in s["name"].casefold()]
+        found = groups(clips, q, usage, {sid for sid, _ in scan})
     return {
+        "shut": shut,
         "count": len(clips),
         # the clips that are not a loop's audio (a keys take is one of the
         # Loops): the rail button's "· clips"

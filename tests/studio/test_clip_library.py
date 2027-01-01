@@ -779,3 +779,34 @@ def test_thirty_clips_stay_light(client):
     assert "<svg" not in html.split('id="clip-list"')[1] and "<canvas" not in html
     assert "<audio" not in html and "<img" not in html
     assert len(html.encode()) < 30 * 2600  # measured: ~2.0 KB a row, uncompressed
+
+
+def test_a_shut_drawer_is_drawn_without_its_list(client):
+    """700 clips were 10,000 elements of every page and page switch: a tab
+    whose drawer is shut gets the counts alone, and opening it the rows."""
+    _clip(client, "hidden_row")
+    shut = {"X-Clip-Drawer": "shut"}
+    row = 'data-name="hidden_row"'
+    swap = {**shut, "HX-Request": "true"}
+    for html in (
+        client.get("/", headers=shut).text,
+        client.get("/view/song", headers=swap).text,
+        client.get("/", headers={"Sec-Fetch-Mode": "navigate"}).text,
+    ):
+        drawer = html[html.index('id="clip-library"') :]
+        assert row not in drawer
+        assert 'hx-get="/fragment/clips" hx-trigger="intersect once"' in drawer
+        assert '<span class="clip-count">1</span>' in drawer
+    # the drawer's own asks always get the rows, whatever the tab said
+    assert row in client.get("/fragment/clips?whole=1", headers=shut).text
+    assert row in client.get("/fragment/clips", headers=shut).text
+    # pinned beside the page, it is open from the first paint
+    pinned = {"Sec-Fetch-Mode": "navigate", "Cookie": "clips=pinned"}
+    assert row in client.get("/", headers=pinned).text
+
+
+def test_no_shut_popover_asks_for_the_focus(client):
+    """htmx focuses the first `autofocus` of a swap, shut or not: the save
+    box's cost every switch to Synths a layout and took the focus."""
+    html = client.get("/view/editor", headers={"HX-Request": "true"}).text
+    assert "autofocus" not in html

@@ -109,6 +109,14 @@ drawer it opens.
   also asks for it again (`hx-get /fragment/clips?whole=1` beside
   `popovertarget`): what changed with no request of this page's — a
   separation that finished in the background — is there when it opens.
+- **Shut, it holds no rows** (`page.drawer_shut`, `cliplib.library(shut=)`):
+  shell.js sends `X-Clip-Drawer: shut` with every request made while it is
+  neither open nor pinned, and a navigation (`Sec-Fetch-Mode`) without the
+  `clips=pinned` cookie counts as shut: the answer has the counts, the head
+  and one line, "Reading the clips…". The button's own click and
+  `GET /fragment/clips` always get the rows; the line asks for them itself
+  should the drawer come into sight any other way. A request with neither
+  header gets the whole drawer.
 - **Loops first**: the drawer is "Loops & clips" (the rail's "Loops ·
   clips"), and its top group is **Loops** — every loop and every keys
   take, one row each (`looplib.py`, `fragments/loop_rows.html`;

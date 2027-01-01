@@ -15,7 +15,7 @@
      tab made, are there the moment it is looked at #}
   <button type="button" class="btn btn-s midi-btn clips-btn" popovertarget="clip-drawer"
           data-cmd="Clips: the loops and clips drawer" data-cmd-group="Go to"
-          hx-get="/fragment/clips?whole=1" hx-target="#clip-library" hx-swap="outerMorph"
+          hx-get="/fragment/clips?whole=1" hx-target="#clip-library" hx-swap="outerMorph" hx-sync="#clip-library:replace"
           hx-include="#clip-q, #clip-place"
           title="Clips: your loops (what ⏺ Rec made: audio and notes; the count) and the clip library — bounces, resamples, Lab chops and stems"
           aria-label="loops and clips: {{ loop_lib.total }} loop{{ '' if loop_lib.total == 1 else 's' }}, {{ lib.clips }} clip{{ '' if lib.clips == 1 else 's' }}">
@@ -75,7 +75,15 @@
     <p class="cd-empty">Add a section to the song to place clips into it.</p>
     {% endif %}
     <div class="cd-list" id="clip-list">
+      {#- shut, the list is not in the page (700 clips were 10,000 elements
+          of every page switch): the button asks for it as it opens, and
+          this line does should the drawer come into sight any other way -#}
+      {% if lib.shut %}
+      <p class="cd-empty" hx-get="/fragment/clips" hx-trigger="intersect once" hx-sync="#clip-library:drop"
+         hx-target="#clip-list" hx-swap="innerHTML" hx-include="#clip-q, #clip-place">Reading the clips…</p>
+      {% else %}
       {% include "fragments/clip_list.html" %}
+      {% endif %}
     </div>
   </aside>
 </div>

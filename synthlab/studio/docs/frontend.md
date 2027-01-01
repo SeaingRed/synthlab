@@ -1199,6 +1199,24 @@ budget).
 the shelf holding the active card, whose detail is placed in the view's
 grid (containment would make the shelf its containing block).
 
+**A page switch: what it may not do** (measured with 722 clips, an i9's
+E-cores: the main thread's freeze on the way to Synths 1230 -> 648 ms, to
+Song 516 -> 174, a sound loaded 1096 -> 450):
+- **The shut clip drawer is drawn without its list** (`page.drawer_shut`;
+  `sampler-and-clips.md`, "The clip library"): its rows were 12,000 of the
+  page's 30,500 elements, parsed and styled at every switch.
+- **No `autofocus` in a popover htmx may swap in**: htmx focuses the first
+  one it finds, shut or not — a layout of the whole page (250-330 ms) and
+  Chrome's "Autofocus processing was blocked". The save box takes the focus
+  as it opens (audio.js).
+- **An island asks its own panel, never the page**, for its fields
+  (bench.js's routes: `#mod-matrix`; `switches` walks the page once for
+  every switch): a page-wide `querySelector` a field was 1 s.
+- **Write a scroll position only to an element the swap replaced**
+  (shell.js `restoreDock`): the write lays the page out.
+- The sound list's cards out of sight are neither styled nor laid out
+  (`content-visibility`, as the Library's shelves below the fold).
+
 **No `:has()` on a big container.** Chromium keeps one invalidation set
 for every `:has()` rule on the page, and a DOM change (a node in or out,
 a text node replaced) under an element some `:has()` rule tests schedules

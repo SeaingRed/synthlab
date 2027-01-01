@@ -51,7 +51,7 @@
 //    weight"). 190 -> 200.
 // 200 -> 210: the mod matrix at rest; nothing measured while nothing moved.
 // 210 -> 229: a big window's spare height opens the sections at rest (`fill`).
-// Budget: <= 236 code lines.
+// Budget: <= 240 code lines.
 
 (() => {
   "use strict";
@@ -61,13 +61,16 @@
 
   // ---- 1. the patch bay ----------------------------------------------------
   const bay = () => document.getElementById("patchbay");
-  const field = (slot, k) => document.querySelector(`:is(#patch, .patch-panel) [name="${slot}_${k}"]`);
-  const routes = () => [...document.querySelectorAll("#mod-matrix .route")].map((r) => {
+  // (asked of the matrix, never of the page: a search of its 20,000 elements
+  // a field was 1 s of every switch to Synths)
+  const rows = () => document.getElementById("mod-matrix");
+  const field = (slot, k) => rows()?.querySelector(`[name="${slot}_${k}"]`);
+  const routes = () => [...(rows()?.querySelectorAll(".route") ?? [])].map((r) => {
     const slot = r.dataset.slot;
     return { slot, src: field(slot, "src")?.value || "none", dst: field(slot, "dst")?.value, amt: +field(slot, "amt")?.value || 0,
-      off: !!document.querySelector(`:is(#patch, .patch-panel) [name="${slot}_on"][value="off"]:checked`) };
+      off: !!r.querySelector(`[name="${slot}_on"][value="off"]:checked`) };
   });
-  const switchOn = (slot) => { const on = document.querySelector(`:is(#patch, .patch-panel) [name="${slot}_on"][value="on"]`); if (on && !on.checked) { on.checked = true; fire(on, "input", "change"); } };
+  const switchOn = (slot) => { const on = rows()?.querySelector(`[name="${slot}_on"][value="on"]`); if (on && !on.checked) { on.checked = true; fire(on, "input", "change"); } };
   const set = (el, v) => { if (el && el.value !== v) { el.value = v; fire(el, "input", "change"); } };
   function lead(a, z, { src, amt = 0, slot = "", off = false }, cls = "") {
     const sag = Math.min(24, 6 + Math.abs(z[0] - a[0]) * 0.12), dx = z[0] - a[0];
@@ -86,6 +89,7 @@
       .filter(([, a, z]) => a && z); // (an unused slot has neither)
     for (const [r, a, z] of plugged) a.dataset.on = z.dataset.on = r.slot;
     drag?.over?.classList.add("aim");
+    if (!plugged.length && !drag) return b.querySelector(".pb-cables").replaceChildren(); // no lead: nothing to measure
     const box = b.getBoundingClientRect(); // (the first read, after every write: one layout, not two)
     if (!box.width) return;
     for (const [r, a, z] of plugged) svg += lead(at(a), at(z), r);
@@ -290,7 +294,8 @@
   for (const t of ["htmx:after:settle", "DOMContentLoaded"]) document.addEventListener(t, restSoon);
   // the room changed (the window, the keyboard folded, a layer or an FX unit in): shared out again
   // (an observer calls once for being attached, after every swap: only a size that differs counts)
-  const roomy = () => [...document.querySelectorAll("body, .topdock, #keys-dock, #view > :is(.sound-strip, .looper, .signal-chain, #fx-rack)")];
+  const roomy = () => [document.body, document.querySelector(".topdock"), document.getElementById("keys-dock"),
+    ...[...(document.getElementById("view")?.children ?? [])].filter((el) => el.matches(".sound-strip, .looper, .signal-chain, #fx-rack"))].filter(Boolean);
   let sized = "";
   const room = new ResizeObserver(() => {
     const now = roomy().map((el) => `${el.clientWidth}x${el.clientHeight}`).join();
@@ -306,9 +311,11 @@
   // as the controls move, in the capture phase so every other island's
   // listener already reads the rows as they now show
   function switches() {
-    const v = document.querySelector("#view[data-switches]");
+    const v = document.querySelector("#view[data-switches]"), on = new Map();
+    // (one walk of the page for them all, the first of a name)
+    for (const c of v ? v.querySelectorAll("select[name], input:checked") : []) if (!on.has(c.name)) on.set(c.name, c);
     for (const n of v ? v.dataset.switches.split(" ") : []) {
-      const c = v.querySelector(`select[name="${n}"], [name="${n}"]:checked`);
+      const c = on.get(n);
       if (c && v.getAttribute(`data-p-${n}`) !== c.value) v.setAttribute(`data-p-${n}`, c.value);
     }
   }

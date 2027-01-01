@@ -96,6 +96,13 @@ def test_the_identity_row_keeps_its_end_in_place(studio):
     assert _ends(page) == before
     with page.expect_response("**/song/from-loop"):
         page.click(".sb-send")
+        # the menu slides in: a click on it while it moves is retried by
+        # Playwright with a scroll of the page, which is not the row moving
+        page.wait_for_function(
+            """() => document.querySelector("#send-menu:popover-open")
+              ?.getAnimations({subtree: true})
+              .every((a) => a.playState !== "running")"""
+        )
         page.click("#sound-bar .to-song")
     note = page.wait_for_selector("#sound-bar .to-song-note:popover-open")
     assert "Open Song" in note.inner_text()

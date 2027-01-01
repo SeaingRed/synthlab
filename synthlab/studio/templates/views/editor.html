@@ -200,11 +200,12 @@
   </div>
   {# one Save for the sound, opened from the sound bar (it used to be in the
      dock AND the bar); a sibling, not inside #sound-bar, which is a form #}
-  {#- the name comes prefilled with the sound's and selected (audio.js, on
-      open): Enter keeps it, typing replaces it -#}
+  {#- the name comes prefilled with the sound's, focused and selected
+      (audio.js, on open): Enter keeps it, typing replaces it. No `autofocus`:
+      htmx focuses the first one in every swap, shut popover or not -#}
   <div popover id="save-dialog" class="dialog pop">
     <form hx-post="/fragment/preset/save" hx-target="#preset-list" hx-swap="outerHTML">
-      <label>Name <input class="field" name="name" required maxlength="40" autocomplete="off" autofocus></label>
+      <label>Name <input class="field" name="name" required maxlength="40" autocomplete="off"></label>
       {#- the whole sound by default (a saved sound is a recipe): every layer, their FX and
           curves — a recipe's format; unticked, the edited layer's patch -#}
       <label class="save-scope" title="Ticked: the whole sound, as the Recipes are — every layer, its FX and curves. Unticked: just the layer you are editing (what the panels show)."><input class="check" type="checkbox" name="include_layers" checked> include layers, FX &amp; curves</label>
@@ -571,7 +572,7 @@
            data-cmd="Go to the Bass check page: audition at low roots" data-cmd-group="Go to"
            title="The Bass check page: the sound at low roots (A0 to E3), the sub spectrum large">Low roots ▸</a></span></h3>
       <section id="bass-panels" aria-label="Bass panels"
-               hx-get="/fragment/bass" hx-trigger="intersect once, preview-ready from:body" hx-swap="outerHTML"><p class="skel" aria-hidden="true">measuring</p></section>
+               hx-get="/fragment/bass" hx-trigger="intersect once, preview-ready from:body" hx-sync="this:drop" hx-swap="outerHTML"><p class="skel" aria-hidden="true">measuring</p></section>
     </section>
     {% include "fragments/bass_sub.html" %}
   </details>

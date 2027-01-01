@@ -741,7 +741,7 @@
   document.addEventListener("beforetoggle", (e) => {
     if (e.target.id !== "save-dialog" || e.newState !== "open") return;
     const box = e.target.querySelector('input[name="name"]'), now = document.querySelector("#sound-id .sid-name")?.textContent.trim();
-    if (box) { box.value = now && now !== "Untitled" ? now : ""; queueMicrotask(() => box.select()); }
+    if (box) { box.value = now && now !== "Untitled" ? now : ""; requestAnimationFrame(() => { box.focus(); box.select(); }); }
   }, true);
   document.addEventListener("htmx:after:swap", (e) => {
     // → Song's answer: its note opens under the button (a popover, so the bar never reflows)

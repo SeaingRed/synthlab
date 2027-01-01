@@ -101,6 +101,10 @@
 
   // ---- the clip library, pinned beside the page ---------------------------
   const root = document.documentElement;
+  // a shut drawer is drawn without its list (page.py, `drawer_shut`): say when it is
+  document.addEventListener("htmx:config:request", (e) => {
+    if (root.dataset.clips !== "pinned" && !document.querySelector("#clip-drawer:popover-open")) e.detail.ctx.request.headers["X-Clip-Drawer"] = "shut";
+  });
   const pinned = () => { const b = document.getElementById("clip-pin"); if (b) b.setAttribute("aria-pressed", String(root.dataset.clips === "pinned")); };
   document.addEventListener("click", (e) => {
     if (!e.target.closest?.("#clip-pin")) return;
@@ -163,13 +167,14 @@
   let dockScroll = null;
   document.addEventListener("htmx:before:swap", () => {
     const d = document.getElementById("sound-dock"), l = document.getElementById("preset-list");
-    dockScroll = d || l ? { d: d?.scrollTop ?? 0, l: l?.scrollTop ?? 0 } : null;
+    dockScroll = d || l ? { d, l, dy: d?.scrollTop ?? 0, ly: l?.scrollTop ?? 0 } : null;
   });
   const restoreDock = () => {
     if (!dockScroll) return;
     const d = document.getElementById("sound-dock"), l = document.getElementById("preset-list");
-    if (d) d.scrollTop = dockScroll.d;
-    if (l) l.scrollTop = dockScroll.l;
+    // (an element the swap kept is where it was: writing it lays out the page)
+    if (d && d !== dockScroll.d) d.scrollTop = dockScroll.dy;
+    if (l && (l !== dockScroll.l || d !== dockScroll.d)) l.scrollTop = dockScroll.ly;
   };
   document.addEventListener("htmx:after:swap", restoreDock);
   document.addEventListener("htmx:after:settle", () => { restoreDock(); dockScroll = null; });
