@@ -83,11 +83,11 @@ def test_a_layer_level_stepped_five_times_lands_on_the_fifth(studio, server):
 def test_a_song_tracks_level_stepped_five_times_lands_on_the_fifth(studio, server):
     use(server, song_dict())
     page = studio.open("song")
-    knob = 'input.track-gain.knob[aria-label="Bass level"]'
+    knob = 'input.track-gain[aria-label="Bass level"]'
     page.wait_for_selector(knob)
     studio.settle()
     shown = _step(page, knob, "ArrowLeft")
-    assert shown == pytest.approx(0.75)
+    assert shown == pytest.approx(0.95)  # a fader: 0.01 a press
     assert _served(studio, "song", knob) == pytest.approx(shown)
     bass = next(t for t in server.state.song["tracks"] if t["id"] == "t1")
     assert bass["gain"] == pytest.approx(shown)

@@ -231,7 +231,7 @@ def _keys_arp(presses, setting, bars, pattern=None, key=None):
         + [(p[0] + p[1], 1, i) for i, p in enumerate(presses)]
     )
     held: list[int] = []  # indexes, in the order struck
-    out, run, count, kept = [], None, 0, None
+    out, run, count, kept, last = [], None, 0, None, -1e9
     times = sorted(
         {e[0] for e in events} | {k * tick for k in range(int(bars * 4 / tick) + 8)}
     )
@@ -242,8 +242,10 @@ def _keys_arp(presses, setting, bars, pattern=None, key=None):
             elif i in held:
                 held.remove(i)
             # changed()
-            if run and len(held) > count:
-                run["struck"] = now
+            if len(held) > count:
+                if run and now - last > 0.1 / BEAT:  # STRIKE: a rolled chord is one
+                    run["struck"] = now
+                last = now
             count = len(held)
             if held and not run:
                 ref = bar_line(now)
@@ -383,6 +385,24 @@ def test_the_keys_i_held_through_a_pattern_render_what_it_played(client, retrig)
     key = arppattern.key_of(s.arrangement.root, s.arrangement.scale_name)
     model = _keys_arp(PRESSES, setting, bars=2, pattern=held, key=key)
     _same(model, got)
+
+
+def test_a_loosely_rolled_chord_is_one_strike_of_a_pattern(client):
+    """Three keys 60 ms apart are one chord: a pattern that starts again at a
+    note walks on as one that never does (it started again at every key more
+    than 30 ms late, so a rolled chord stuttered on the first step)."""
+    gap = 0.06 / BEAT
+    rolled = [[0.004 + k * gap, 3.5, n, 0.8] for k, n in enumerate((60, 64, 67))]
+    setting = {"mode": "pattern", "rate": "1/8", "oct": 1, "gate": 0.5, "swing": 0.0}
+    got = {}
+    for retrig in ("note", "free"):
+        pat = arppattern.default() | {"rate": "1/16", "mode": "up", "retrig": retrig}
+        pat["steps"][0] = dict(pat["steps"][0], tr=2)  # the first step is heard
+        pat["steps"][1] = dict(pat["steps"][1], on=False)
+        arp = setting | {"pattern": pat, "grid": 0.25}
+        _, got[retrig] = _loop_timeline(client, rolled, arp)
+    assert len(got["free"]) > 6
+    _same(got["free"], got["note"])
 
 
 def test_a_held_take_s_arp_is_the_loop_s_alone(client):

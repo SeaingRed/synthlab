@@ -900,17 +900,9 @@ def test_like_for_like_play_edit_and_song_render_the_same_loop(client):
     assert np.abs(played - heard).max() < 1e-3
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a lane's FX ring past its last note + 4 beats + 1 s is cut in a "
-    "loop render (render.stem_fx runs over the dry render, Song.render's "
-    "length) and rings on in a section rendered in chunks (render."
-    "_cycle_stems: to its last chunk's start + 4 beats + 1 s). Either fix "
-    "moves renders of existing keys: RENDER_REV",
-)
-def test_a_lanes_fx_ring_past_its_notes_is_not_yet_like_for_like(client):
-    """Not built: the layer's notes are all in bar 1, its delay rings past
-    bar 3 — cut there in ▶ and Edit, heard in the song's section."""
+def test_a_lanes_fx_ring_past_its_notes_like_for_like(client):
+    """The layer's notes are all in bar 1 and its delay rings past bar 3: to
+    the loop's end in ▶ and Edit, as in the song's section."""
     played, edited, heard = _three_renders(
         client, [["E2", 0], ["E2", 1], ["A2", 6]], follow=False, curve=False
     )

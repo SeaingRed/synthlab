@@ -121,13 +121,13 @@ def _paired(
     meta: dict,
     others: list,
     sound: dict | None = None,
-) -> str:
+) -> tuple[str, str]:
     """The other hand's notes of a take as a loop beside `made`'s, on the
     same grid, in that hand's sound (`sound`: the one that played it, when
     the take kept it), with no audio of its own (the take has both hands);
-    each names the other. What the toast adds, or ""."""
+    each names the other. (What the toast adds, its name), or ("", "")."""
     if not others:
-        return ""
+        return "", ""
     steps = loops.load(s.data_dir, made)["lane"]["steps_per_bar"]
     if sound is None:
         with s.other_hand():
@@ -135,9 +135,10 @@ def _paired(
     try:
         two = _loop_from_take(s, asked, meta, others, sound, steps, clip=False)
     except OSError as err:
-        return f"The other hand's notes were not kept as a loop: {err}"
+        return f"The other hand's notes were not kept as a loop: {err}", ""
     loops.pair_up(s.data_dir, made, two)
-    return f"The other hand's notes are the loop “{_title(s, two)}”: Edit opens both."
+    said = f"The other hand's notes are the loop “{_title(s, two)}”: Edit opens both."
+    return said, two
 
 
 @router.post("/take/keys")
@@ -214,10 +215,13 @@ def take_keys(
         resp.headers["X-Loop-Rate"] = quote(_rate_said(meter, steps))
     except OSError as err:  # the store is full: the take stays, as a take
         return with_toast(resp, f"Kept the take “{name}” — no loop of it: {err}")
-    moved = " ".join(x for x in (moved, _paired(s, made, asked, meta, others)) if x)
+    pair, two = _paired(s, made, asked, meta, others)
+    moved = " ".join(x for x in (moved, pair) if x)
     at = slotrec.target(s, form)
     if at:
-        return _moved_too(_landed(svc, resp, made, at, notes), moved, s, made)
+        return _moved_too(
+            _landed(svc, resp, made, at, notes, two=two, others=others), moved, s, made
+        )
     loop = loops.load(s.data_dir, made)
     if loop is not None and (rest := loops.rest_bars(loop)):
         on = loop["lane"]["bars"]
@@ -469,16 +473,26 @@ def take_capture(request: Request, form: StrForm, svc: Svc) -> Response:
     what = "Printed the keys arp" if form.get("arp") == "1" else "Captured"
     n = plural(len(notes), "note")
     said = f"{what}: “{_title(s, made)}”, {n} — in the Loops panel."
-    if two := _paired(s, made, asked, meta, others):
-        said = f"{said} {two}"
+    pair, two = _paired(s, made, asked, meta, others)
+    if pair:
+        said = f"{said} {pair}"
     at, moved = slotrec.capture_target(s, form)
     resp = with_toast(HTMLResponse(""), f"{said} {moved}" if moved and not at else said)
     resp.headers["X-Loop-Name"] = quote(made)
-    return _landed(svc, resp, made, at, notes, moved) if at else resp
+    if not at:
+        return resp
+    return _landed(svc, resp, made, at, notes, moved, two=two, others=others)
 
 
 def _landed(
-    svc, resp: Response, made: str, at: tuple, notes: list, moved: str = ""
+    svc,
+    resp: Response,
+    made: str,
+    at: tuple,
+    notes: list,
+    moved: str = "",
+    two: str = "",
+    others: list = (),
 ) -> Response:
     """A take's (or a capture's) loop `made` into the launcher's slot `at`
     (`slotrec.land`): `resp` with the preview its launch or overdub cues
@@ -487,7 +501,7 @@ def _landed(
     loop stays in the Loops and the toast says why."""
     s: StudioState = svc.state
     try:
-        said, queue = slotrec.land(s, made, at, notes)
+        said, queue = slotrec.land(s, made, at, notes, two, others)
     except slotrec.Refused as err:
         return with_toast(resp, f"Kept “{_title(s, made)}” — not in the slot: {err}")
     said = f"{moved} {said}" if moved else said

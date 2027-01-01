@@ -267,7 +267,7 @@ def live_cut(request: Request, form: StrForm, svc: Svc) -> Response:
         made = _loop_from_take(s, name, new, notes, sound)
     except OSError as err:  # the store is full: the audio stays, as a take
         return with_toast(resp, f"Kept the cut “{name}” — no loop of it: {err}")
-    pair = _paired(s, made, asked, new, others, sound2)
+    pair, _two = _paired(s, made, asked, new, others, sound2)
     resp.headers["X-Loop-Name"] = quote(made)
     said = (
         f"Made “{_title(s, made)}”: {plural(bars, 'bar')} at {bpm:.4g} bpm, "

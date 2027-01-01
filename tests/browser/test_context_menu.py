@@ -25,6 +25,8 @@ from tests.browser.test_song_playlist import playlist_song, use
 
 STATIC = Path("synthlab/studio/static")
 
+VOICE_MENU = '#view select[name="where"]'  # (the first is the microphones', hidden)
+
 # view -> (what a pointer presses, the control the keyboard is on, the
 # popover / panel that must open, whether a pen's barrel opens it too)
 THINGS = {
@@ -60,7 +62,7 @@ THINGS = {
         "#ctx-menu:popover-open",
         True,
     ),
-    "voice": ("#view select", "#view select", "#ctx-menu:popover-open", True),
+    "voice": (VOICE_MENU, VOICE_MENU, "#ctx-menu:popover-open", True),
     "lab": (
         ".lab-source .lab-meta",
         ".lab-source button",

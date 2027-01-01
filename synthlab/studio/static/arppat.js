@@ -13,9 +13,9 @@
 //   takes none. Its chance rolls on a hash of (the step, the pattern's
 //   pass) — `roll`, core.hash_u's bits, never Math.random; its transpose
 //   counts tones of the loop's key (`shift`); repeats split the step.
-// - When it starts again (`hits`): retrig "note" at a note struck (arp.js
-//   says when: `struck`) — not one joining within 30 ms of where the walk
-//   started, a chord's notes being one strike —, "bar" at every bar line
+// - When it starts again (`hits`): retrig "note" at a chord struck (arp.js
+//   says when: `struck`, a rolled chord's notes being one strike) — not one
+//   within 30 ms of where the walk started —, "bar" at every bar line
 //   (on the loop's while it plays: a run started mid-bar is walked to its
 //   place, and its pass count is the loop's bar's, as the grid counts it),
 //   "free" never: a new chord goes on where the last one left the walk.
@@ -77,7 +77,7 @@
     const first = !run.pat;
     const r = (run.pat ??= pat.retrig === "free" && kept ? kept : { ...fresh(), from: run.t });
     kept = r;
-    const struck = run.struck != null && run.struck > r.from + 0.03; // a chord's notes: one strike
+    const struck = run.struck != null && run.struck > r.from + 0.03; // (one that started the walk)
     run.struck = null;
     const atBar = gridded ? run.k === 0 : run.n % bar === 0;
     if ((pat.retrig === "note" && struck) || (pat.retrig === "bar" && atBar)) {

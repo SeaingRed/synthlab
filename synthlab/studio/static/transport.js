@@ -30,7 +30,7 @@
 // that player plays, its resume while paused; with no ▶ on the page, the
 // player that sounds. Shift+Space = stop everything; on the Song
 // page with a block open, that block alone (its ▶, pressed again its ■). Neither from a
-// field; Space never from a focused button, a step grid, a key or a pad
+// field; Space never from a button the keyboard reached, a step grid, a key or a pad
 // (each keeps its own Space). In the keys' letters layout (letters.js) a
 // held Space is a chord's modifier: a tap with no letter in it calls
 // `space` on its keyup.

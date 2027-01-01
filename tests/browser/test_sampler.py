@@ -60,8 +60,9 @@ def _sampler_from_clip(studio, name: str, stereo: bool) -> dict:
 
 @pytest.mark.parametrize("stereo", [False, True], ids=["mono", "true-stereo"])
 def test_a_clip_becomes_a_sampler_and_plays_live(studio, stereo):
+    page, fetched = studio.page, []
+    page.on("request", lambda r: fetched.append(r.url.replace(studio.url, "")))
     patch = _sampler_from_clip(studio, "wide" if stereo else "tone", stereo)
-    page = studio.page
 
     # what the live voice will read: one channel, or the pair
     header = page.evaluate(
@@ -74,8 +75,6 @@ def test_a_clip_becomes_a_sampler_and_plays_live(studio, stereo):
     )
     assert header["ch"] == (2 if stereo else 1)
 
-    fetched: list[str] = []
-    page.on("request", lambda r: fetched.append(r.url.replace(studio.url, "")))
     studio.start_voice()  # the first press: modules, tables, then the buffers
     studio.wait_silence()
     assert patch["sampler_live"] in fetched  # livefx.js asked for them
@@ -247,7 +246,7 @@ def test_the_spectral_pill_keeps_the_sample_and_draws_the_scan(studio):
     assert page.locator("#sampler-panel .sampler-svg .sw-pos").count() == 1
     patch = page.evaluate("window.synthlab.piano.patch()")
     assert patch["worklet_blockers"][0] == "osc1" and not patch["sampler_live"]
-    studio.settle()
+    studio.quiet(limit=60_000)  # every key's render: a phase vocoder each
     studio.pointer_down('.pkey[data-note="0"][data-rel="0"]')
     studio.wait_sound(floor=0.005)
     studio.pointer_up()

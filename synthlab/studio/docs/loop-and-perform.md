@@ -776,14 +776,11 @@ pitch, a grid step, three finite numbers clamped).
   chunked → Song section as `Song.notes` renders the raw events (each held
   its own length, at its own velocity): ▶ and Edit one render, within one
   16-bit step of it (measured 0 but float rounding); the section within
-  one 16-bit step without a curve, within 2e-3 (measured 1.4e-3) where its
-  chunks read the cropped curves; the knob as turned against the curve
+  one 16-bit step, its curves moving too; the knob as turned against the curve
   kept, within 3e-3 (2.2e-3: the curve's samples sit at i / (n - 1) of the
-  loop). One difference is left, not built (the strict xfail there): the
-  early downbeat, sounding in the chunk before past its last line, reads a
-  drawn curve frozen at that line (0.106 under the moving cutoff) — as any
-  note held over a seam already does; reading cycle-long curves per chunk
-  moves every chunked section with a curve, a `RENDER_REV` call.
+  loop). A chunk reads a drawn curve over the whole cycle, from its own
+  place in it (`RenderInputs.curve_at`, in its key and its stem's): a note
+  sounding over a seam used to hear it frozen at the line (`RENDER_REV` 7).
 
 ### Tools
 
@@ -1107,7 +1104,9 @@ played, random), **oct** (1-4) and **retrig** (note, bar, free).
   reads 40-60 ms ahead), a run's first step the first at or after its first
   press less `HELD_LATE_S` (30 ms) — and a run (a stretch with a key down)
   starts the walk afresh ("plain" never again within it; a ▦ pattern's
-  "note" at the first step read after a strike, "bar" at every bar line,
+  "note" at the first step read after a strike — a note more than
+  `STRIKE_S` (100 ms) after the one before it: closer ones are one chord,
+  however loosely rolled —, "bar" at every bar line,
   "free" goes on from the last run). A hit's velocity is the newest held
   note's times the step's. Held to a model of arp.js's clock (its 20 ms
   pump, `stepAt`, the take's bar lines; arppat.js's `hits`) in every mode
@@ -1603,18 +1602,12 @@ key); the section is the same samples up to the 16-bit WAVs once it is
 normalized as a loop is (a section is raw: the song normalizes once,
 song-wide, `render._normalize`). Not verified: ▶ at the loop's own tempo
 plays the take's recorded audio — the live voice, which nobody has
-compared by ear to the render. **One difference is left, not built**
-(the strict xfail beside it): a lane's FX ring past its last note + 4
-beats + 1 s is cut in a loop render (`render.stem_fx` runs over the dry
-render, `Song.render`'s length) and rings on in a section rendered in
-chunks (`render._cycle_stems`: past `MAX_LOOP_SECONDS`, 10 s — every
-8 or 16-bar loop under 192 bpm — to its last chunk's start + 4 beats +
-1 s). A layer
-whose notes are all early in a long loop, under a delay or a reverb,
-loses its tail in ▶ and Edit and keeps it in the song (measured: a
-delay's ring at -45 dB stopping 3 s after the layer's last note). Either
-fix moves the renders of existing keys, so it waits for a `RENDER_REV`
-bump.
+compared by ear to the render. **A lane's FX ring to the
+loop's end and past it**: `_render_job` runs the chain over the loop's own
+length and 4 beats + 1 s (`Song.render(least=)`), or past the last note when
+that is later, and `_cycle_stems` does the same, so a layer whose notes are
+all early in a long loop keeps its delay in ▶, Edit and the song alike. Each
+used to cut it at its own point (`RENDER_REV` 7).
 
 **The loop holds its level** (`studio/looplevel.py`,
 `tests/studio/test_loop_level.py`): a loop's render is normalised, so a lane
@@ -2160,7 +2153,13 @@ wanted.
   the grid as a launch lays it (what lies past the grid stays hidden), ONE
   whole-loop pattern undo step, and the loop open on the lane saves it
   (`mirror_loop_edit`) at its own length. A refusal (another meter) keeps
-  the take as a loop and says why in the toast. A beat's slot, no slot,
+  the take as a loop and says why in the toast. **A take with both hands
+  lands both**, in the same undo step: the other hand's loop goes to the same
+  lane and scene of its own launcher, launched or merged as the edited one's
+  is. What that slot already holds — the page does not show it — is kept
+  unless the take replaces; the part then plays on its lane from no slot, and
+  the toast says so. An overdub where that hand has no loop launches its part
+  folded onto the loop's bars (`slotrec._other_part`). A beat's slot, no slot,
   or a take a page change ended: a plain take (its loop in the Loops
   panel, in no slot).
 - **⟲ keys capture** (`#key-capture`, Alt+T, the dock on every page) and

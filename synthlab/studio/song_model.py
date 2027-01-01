@@ -1674,6 +1674,9 @@ class SectionParts:
     # render (every chunk and pass, `inputs`) agree. None on an electronic
     # kit. In no key by itself: `RenderInputs.key` carries it
     kit_ready: bool | None = None
+    # a window's (`window`): where its first sample is in the cycle that
+    # `curves` are drawn over, and that cycle's length, in samples
+    curve_at: tuple = ()
 
     def __post_init__(self) -> None:
         if self.kit_ready is None and getattr(self.arr, "drum_kit", ""):
@@ -1721,6 +1724,7 @@ class SectionParts:
             arp=self.arp,
             lead=self.lead,
             auto=self.auto or None,
+            curve_at=self.curve_at,
             kit_ready=self.kit_ready,
         )
 
@@ -1739,8 +1743,10 @@ class SectionParts:
         window's first note glides from the note before the window
         (`lead`), as it does in the cycle rendered whole. Takes are left
         out: a take can cross windows, so the renderer places the takes
-        over the whole cycle instead. An automation lane keeps its whole
-        shape and is read from the window's first sample (`auto["at"]`)."""
+        over the whole cycle instead. An automation lane and a drawn curve
+        keep their whole shape and are read from the window's first sample
+        (`auto["at"]`, `curve_at`) to the cycle's end: a note ringing or held
+        past the window goes on following them."""
         f = self.flatten()
         a, s, ds = f.arr, f.arr.steps_per_bar, f.arr.drum_steps
         lo, hi = b0 * s, b1 * s
@@ -1789,11 +1795,14 @@ class SectionParts:
                 "note_nudge": _crop_nudge(a.note_nudge, lo, hi, whole),
             },
         )
-        c = f.cycle_bars
+        curve_at = f.curve_at
+        if f.curves and not whole:
+            base, n = curve_at or (0, clock.samples(f.cycle_bars))
+            curve_at = (base + at, n)
         return replace(
             f,
             arr=arr,
-            curves={k: _crop_curve(v, b0 / c, b1 / c) for k, v in f.curves.items()},
+            curve_at=curve_at,
             layers=tuple(
                 _crop_layer(lay, lo, hi, at, whole, f.cycle_bars * s)
                 for lay in f.layers

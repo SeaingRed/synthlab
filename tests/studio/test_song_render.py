@@ -585,6 +585,23 @@ def test_a_cycle_stem_is_stored_as_long_as_it_rings():
     assert n < ring < 2 * n and tail == ring - n
 
 
+@pytest.mark.parametrize("fx", [[], REVERB], ids=["dry", "reverb"])
+def test_a_lane_sounding_in_a_late_chunk_alone_is_the_cycle_in_one_piece(
+    monkeypatch, fx
+):
+    """Its one piece starts partway through the cycle: rendered a whole cycle
+    long from there it ran past the stem, and the section failed."""
+    song = _song(120.0)
+    sid, _ = _one(song, notes=_notes(cells=(("A2", 9),), bars=4), bars=4, patch=SHORT)
+    song["tracks"][0]["fx"] = fx
+    parts = sm.section_arrangement(song, _sec(song, sid)).flatten()
+    whole = section_audio(parts)
+    monkeypatch.setattr(render, "MAX_LOOP_SECONDS", 4.0)
+    chunked = section_audio(parts)
+    np.testing.assert_allclose(chunked.base, whole.base, atol=1e-9)
+    np.testing.assert_allclose(chunked.tail, whole.tail, atol=1e-9)
+
+
 # --- review fixes: chunk seams, long cycles, hidden notes -------------------------
 
 

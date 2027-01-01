@@ -2334,8 +2334,9 @@ def nodes() -> SimpleNamespace:
             scopes[k] = arr_fields[name] if kind == "arr" else top_fields[name]
 
     def _no_empty_knobs(out: dict, _raw: dict) -> dict:
-        if not out.get("knobs", True):
-            del out["knobs"]
+        for k in ("knobs", "meter"):
+            if not out.get(k, True):
+                del out[k]
         return out
 
     baseline_knobs = ListOf(
@@ -2357,6 +2358,12 @@ def nodes() -> SimpleNamespace:
                     "data": Record({k: scopes[k] for k in keys}, partial=True),
                     # the sound's: its knobs as it was loaded (Revert)
                     **({"knobs": baseline_knobs} if scope == "sound" else {}),
+                    # a grid's: the meter it is laid out in (`scopes._METERED`)
+                    **(
+                        {"meter": Choice(("", *_meter.METERS), example="3/4")}
+                        if scope in ("sequence", "pattern")
+                        else {}
+                    ),
                 },
                 post=_no_empty_knobs,  # absent while empty: no older file moves
             )

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import time
 
-from synthlab.studio import loops
+from synthlab.studio import limits, loops
 from synthlab.studio import song_model as sm
 from synthlab.studio.state.model import Arrangement
 from synthlab.synth import Patch
@@ -166,7 +166,7 @@ def test_the_track_cap_asks_which_track_takes_it(studio, server):
     s.song = sm.new_song(124.0, "A1", "minor")
     sid = sm.add_section(s.song, "Full", 1)
     ids = []
-    for i in range(8):
+    for i in range(limits.MAX_SYNTH_TRACKS):
         tid = sm.add_track(
             s.song, "synth", f"Synth {i + 1}", patch=Patch(name=f"S{i}").to_json()
         )

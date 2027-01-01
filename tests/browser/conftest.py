@@ -53,7 +53,13 @@ BROWSER_DIR = Path(__file__).parent
 
 # Console/page messages that are known and explained. Empty on purpose:
 # add a pattern only with the reason it is not a bug.
-ALLOWED: tuple[tuple[str, str], ...] = ()
+ALLOWED: tuple[tuple[str, str], ...] = (
+    (
+        r"status of 404 .*/note/[^/]+\.wav\?[^]]*\blayer=",
+        "a key warmed for a lane an undo or a load has just taken away (keys.js "
+        "`warm` catches it)",
+    ),
+)
 
 
 def pytest_collection_modifyitems(items):
@@ -398,14 +404,15 @@ class Studio:
         self.page.mouse.up()
 
     def settle(self) -> None:
-        """Pending htmx requests and the fetches they trigger have landed."""
+        """The page has loaded, and what it or the last edit asked for has
+        landed (`quiet`: "networkidle" alone is the navigation's, and returns
+        at once from then on)."""
         self.page.wait_for_load_state("networkidle")
+        self.quiet()
 
     def quiet(self, still: int = 150, limit: int = 10_000) -> None:
         """No request has been under way for `still` ms: what the last edit
-        asked for, and what its answer fetched, is on the page. `settle`
-        cannot say this after the page's first load: "networkidle" is an
-        event of the navigation, and waiting for it again returns at once."""
+        asked for, and what its answer fetched, is on the page."""
         since = waited = 0
         while since < still:
             if waited >= limit:

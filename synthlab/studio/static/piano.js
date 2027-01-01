@@ -46,7 +46,8 @@
 // recording state for the styles.
 // 775 -> 795: two hands (hands.js) — whose sound a note is, told to
 // livefx.js, and the other hand's lanes while the first is on rendered keys.
-// Budget: <= 800 code lines (795 -> 800: the keys stand still, the typed octave moves along them).
+// 795 -> 800: the keys stand still, the typed octave moves along them.
+// Budget: <= 805 code lines (800 -> 805: the button a pointer pressed is not a keyboard's, `pressed`).
 
 (() => {
   "use strict";
@@ -66,12 +67,17 @@
   // Shared gate for every letter/digit shortcut (piano, chords, perform
   // pads): typing targets never play, and neither does a focused button or
   // link outside a play surface — Tab to "delete preset", press "a", and
-  // nothing should sound. Only a button the KEYBOARD reached (:focus-visible):
-  // one a mouse clicked (a sound in the list, a tab) keeps the keys playing.
+  // nothing should sound. Not a button the pointer pressed (a sound in the
+  // list, a tab, a mute): the keys go on and Space is the page's ▶. Chrome
+  // turns its :focus-visible on as a key goes down, so that alone cannot tell
+  // them apart: `pressed` is the one a pointer pressed, until a key moves the
+  // focus onto it.
   const PLAY_SURFACE = ".piano-wrap, #chord-bar, #perform-pads";
+  let pressed = null;
+  document.addEventListener("pointerdown", (e) => { pressed = e.target.closest?.("button, a, summary"); }, true);
   function keysBlocked(t) {
     if (isTypingTarget(t)) return true;
-    return !!t?.closest && /^(button|a|summary)$/i.test(t.tagName || "") && !t.closest(PLAY_SURFACE) && !!t.matches?.(":focus-visible");
+    return !!t?.closest && /^(button|a|summary)$/i.test(t.tagName || "") && !t.closest(PLAY_SURFACE) && t !== pressed && !!t.matches?.(":focus-visible");
   }
   window.synthlab.isTypingTarget = isTypingTarget;
   window.synthlab.keysBlocked = keysBlocked;
@@ -121,13 +127,16 @@
   // a toolbar's button) or a script focused (the context menu runs a row by
   // focusing and clicking its control; a swap that loads a sound moves the
   // focus) is not, though Chrome turns its :focus-visible on at the first
-  // key typed: it leaves the keys playing (its Space stays its own:
-  // keysBlocked, transport.js). It used to be "the one the pointer pressed",
+  // key typed: it leaves the keys playing (a script-focused one's Space stays
+  // its own, a pressed one's is the page's: keysBlocked). It used to be "the one the pointer pressed",
   // so a sound loaded from the menu left the keys dead until a click.
   const NAV_KEYS = new Set(["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
   let navAt = -Infinity, reached = null; // when a key last moved the focus; where it went
   document.addEventListener("keydown", (e) => { if (NAV_KEYS.has(e.key)) navAt = e.timeStamp; }, true);
-  document.addEventListener("focusin", (e) => { reached = e.timeStamp - navAt < 250 ? e.target : null; }, true);
+  document.addEventListener("focusin", (e) => {
+    reached = e.timeStamp - navAt < 250 ? e.target : null;
+    if (reached) pressed = null; // the keyboard came back to it: its own Space again
+  }, true);
   const lettersBlocked = (e) => keysBlocked(e.target) && (isTypingTarget(e.target) || e.target === reached || e.code === "Space");
   const typing = (e) => keysOn && !lettersBlocked(e) &&
     !e.target.closest?.(KEY_OWNERS) && !ownKey(e.code) && !padsTyping() && window.synthlab.songArmed?.()?.kind !== "drums";

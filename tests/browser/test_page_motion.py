@@ -24,11 +24,13 @@ _WATCH = """() => {
 }"""
 _IDLE = "() => !window.synthlab.pageMotion.busy()"
 # what the motion writes and must take back: a module's inline motion, a
-# value's swept property, a transition's name
+# value's swept property, a transition's name (a loop's progress and a struck
+# key's light are their own)
 _LEFT = """() => [...document.querySelectorAll('[style]')].filter((el) =>
   /opacity|translate|scale|filter|--ignite|will-change|view-transition-name/
     .test(el.getAttribute('style'))
-  && el.closest('#view, .topdock, .keys-dock'))
+  && el.closest('#view, .topdock, .keys-dock')
+  && !el.closest('.looper-prog, #played-light'))
   .map((el) => el.dataset.module || el.id || el.className)"""
 _HERE = """() => document.querySelector('nav.views a[aria-current="page"]')
   ?.getAttribute('href')"""

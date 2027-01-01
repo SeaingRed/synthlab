@@ -186,9 +186,9 @@ def test_a_song_whose_audio_tracks_have_no_rack_keeps_its_keys_and_audio(tmp_pat
         parts = sm.section_arrangement(s, sec)
         assert parts.takes == () and "clips" in parts.tracks
         keys[sec["id"]] = section_key(parts, tmp_path)
-    # RENDER_REV 6 (tunings, chokes, long ducks) moved every key:
+    # RENDER_REV 7 (a section's ring, a curve over its seams) moved every key:
     # these are the keys at that rev
-    assert keys == {"s1": "a96d400ea9403a1c", "s2": "cf45b22cbf7aca40"}
+    assert keys == {"s1": "0282438a9906edd8", "s2": "8874963831a0ed4a"}
     # a stored empty rack saves as the track always did
     assert sm._track(s, "ta")["fx"] == []
 

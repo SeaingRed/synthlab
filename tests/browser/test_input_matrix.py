@@ -879,9 +879,10 @@ def test_a_new_lane_from_perform_sounds_on_its_own_grid(studio, server):
     tally = Tally(page)
     tally.start()
     page.click("#lane-inspector .lane-add")
-    wait(page, lambda: s.active_layer == 1, "the new lane")
+    wait(page, lambda: s.active_layer == 1 and not s.follows(1), "the new lane")
     assert tally.settle() == {"click": 1, "key": 0, "view": 0, "load": 0}
-    assert not s.follows(1) and s.main_index() == 0
+    assert s.main_index() == 0
+    studio.quiet()
     assert page.locator("#transport .lane-follow-note").count() == 0
     page.click(cell("C2", 4))
     wait(page, lambda: sorted(s.lane_arrangement().cells) == [["C2", 4]], "it plays")
@@ -1624,7 +1625,7 @@ def test_a_section_jump_while_playing_lands_on_the_next_pass_start(studio, serve
     page.evaluate("() => window.synthlab.songJump(2)")  # Intro -> Drop
     cur = (
         "() => { const c = window.synthlab.songClock();"
-        " return [c.sel, c.live.at(-1)?.sid]; }"
+        " return [c.sel, c.passes().at(-1)?.sid]; }"
     )
     wait(page, lambda: page.evaluate(cur) == ["s3", "s3"], "the Drop queued next", 8.0)
     page.evaluate("() => window.synthlab.songClock().stop()")

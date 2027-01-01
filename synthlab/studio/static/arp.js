@@ -28,8 +28,9 @@
 //   octaves 1-4 (chord: a stab an octave higher each step).
 // - ▦ pattern: the arp pattern (arppat.js — the grid arp's too, the edited
 //   lane's): its rate, mode, octaves and each step's on / velocity /
-//   transpose / gate / chance / repeats; when a note is struck is `struck`,
-//   for its retrig.
+//   transpose / gate / chance / repeats; when a chord is struck is `struck`,
+//   for its retrig: notes each within 100 ms of the one before are one chord,
+//   however loosely it is played (arrange.py STRIKE_S).
 // - ⫽ strum: the chord on a guitar's strings, a pattern of strokes in
 //   sixteenths (guitar.js); the rate, octaves and gate are not read.
 // Per browser (localStorage synthlab.arp); the deck, the palette and Alt+A
@@ -80,6 +81,7 @@
   try { set = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* blocked */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch { /* private mode */ } };
   const LOOK = 0.06; // posted this far ahead of its time (the worklet holds it to its block)
+  const STRIKE = 0.1; // notes this close to the one before are one chord struck
   const held = () => S.piano?.arpHeld?.() || [];
   const ctx = () => S.getCtx();
   const pattern = () => set.mode === "pattern" && !!S.arpPattern?.hits;
@@ -146,10 +148,14 @@
     return latching || !h.length || h.some((x) => x.key);
   }
   // the held notes moved: start, stop, and the read-out's chord (keysbar.js: chord-on / chord-off)
-  let count = 0;
+  let count = 0, last = -Infinity; // the notes held; when one last joined them
   function changed() {
     const h = held();
-    if (run && h.length > count) run.struck = ctx().currentTime; // a note struck (a pattern's retrig "note": arppat.js)
+    if (h.length > count) {
+      const now = ctx().currentTime;
+      if (run && now - last > STRIKE) run.struck = now; // a chord struck (a pattern's retrig "note": arppat.js)
+      last = now;
+    }
     count = h.length;
     if (h.length && !run) start();
     if (!h.length) stop();

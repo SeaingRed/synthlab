@@ -52,6 +52,7 @@ def test_a_saved_sound_brings_its_keys_settings_back(studio):
         "vel": 0.7,
         "hold": mine["hold"] == "true",
         "plays": "triad",
+        "guitar": "",
     }
     # changed since: the sound puts them back, each kept by its own island
     _set(page, "0", "0", "0", "1", "note")

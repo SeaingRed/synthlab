@@ -21,14 +21,11 @@ event (an event of `length / NOTE_GATE`, gated at NOTE_GATE: its held
 length); the schedule rounds a felt note's start and length to a billionth
 of a beat so a take's own decimals come back as the very floats it posted
 (a gate on a half-sample tie otherwise rounded one ulp the other way: 3e-3).
-The section in its two chunks: the same within one 16-bit step without a
-curve — the downbeat played early onto chunk 2's line plays in chunk 1.
-With the curves, each chunk reads them cropped to its bars and spread over
-its own samples (`song_model._crop_curve`, `curves.curve_array`), which the
-whole loop does not: `SECTION_CURVE_BOUND` (measured 1.4e-3), and the early
-downbeat, sounding in chunk 1 past its last line, reads the curve frozen at
-that line (0.106 under the moving cutoff: the strict xfail; pre-existing
-for any note held over a seam). The knob as turned against the curve the
+The section in its two chunks: the same within one 16-bit step, with the
+curves too — the downbeat played early onto chunk 2's line plays in chunk 1,
+and each chunk reads the curves over the whole cycle from its own place in
+it (`RenderInputs.curve_at`: measured 5e-7 with both moving), so a note
+sounding over the seam goes on along them. The knob as turned against the curve the
 loop keeps: the curve is the moves themselves, spread over the loop's
 samples (`curves.curve_array`: sample i at i / (n - 1) of the loop, not
 i / n), so it runs at most a sample ahead by the loop's end, and the step
@@ -89,7 +86,6 @@ SWEEP = [[1.0 + 0.1 * i, 800.0 + 250.0 * i] for i in range(30)] + [
 MOVES = {"from": {"cutoff": 800.0}, "moves": {"pitch_bend": BEND, "cutoff": SWEEP}}
 
 TURNED_BOUND = 3e-3  # the knob as turned vs the curve kept (measured 2.2e-3)
-SECTION_CURVE_BOUND = 2e-3  # a chunk's cropped curve (measured 1.4e-3)
 
 
 def _wav() -> bytes:
@@ -229,34 +225,11 @@ def test_the_loop_plays_the_notes_as_played(renders):
     assert _diff(renders["played"], ref) < LSB
 
 
-def _seam_note(x: np.ndarray) -> np.ndarray:
-    """`x` with the span of the downbeat played early onto chunk 2's first
-    line (beat 19.94, 0.77 held + its release) zeroed."""
-    out = x.copy()
-    out[int(19.9 * BEAT * SR) : int(20.95 * BEAT * SR)] = 0.0
-    return out
-
-
 def test_the_song_section_plays_the_notes_as_played(renders):
-    """The section in its two chunks: each chunk reads the loop's curves
-    cropped to its bars (`SECTION_CURVE_BOUND`, measured 1.4e-3)."""
+    """The section in its two chunks, under the loop's curves: the downbeat
+    felt early onto chunk 2's first line (beat 19.94) sounds over the seam."""
     ref = _as_played(renders, _the_loops_curve(renders))
-    assert _diff(_seam_note(renders["heard"]), _seam_note(ref)) < SECTION_CURVE_BOUND
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="a chunk reads a drawn curve cropped to its bars and holds its "
-    "value at its last line past it (song_model.SectionParts.window, "
-    "_crop_curve; arrange._curve_slice): a note felt early onto the next "
-    "chunk's line sounds in this chunk and reads the curve frozen there "
-    "(measured 0.106 under the swept cutoff). Pre-existing for any note held "
-    "over a seam; reading a cycle-long curve per chunk moves every chunked "
-    "section with a curve: RENDER_REV",
-)
-def test_a_downbeat_felt_early_onto_a_seam_under_a_curve_is_not_yet_exact(renders):
-    ref = _as_played(renders, _the_loops_curve(renders))
-    assert _diff(renders["heard"], ref) < SECTION_CURVE_BOUND
+    assert _diff(renders["heard"], ref) < LSB
 
 
 def test_the_section_without_curves_is_within_one_16_bit_step(tmp_path):

@@ -29,6 +29,10 @@ equal to them, are gone. The old first saves are kept as
 already have, which must still load and be written conformed by the next
 save (pinned in `test_state_conformed.py`).
 
+**And once more**: the "sequence" and "pattern" revert points (`baselines`)
+carry the meter they were set in, so a Revert after a meter change brings
+it back: one `"meter"` line each, nothing else.
+
 To re-capture the bytes after a deliberate change to what a session
 persists: `uv run python tests/studio/test_state_split.py` (add
 `--surface` to re-capture `surface.json` too, which a change to what is

@@ -26,12 +26,12 @@ A focused range slider is *not* a typing target —
 keys keep playing mid-drag (`isTypingTarget`). A button blocks the keys
 only when the keyboard reached it (`:focus-visible`): one a mouse
 clicked (a sound in the list) keeps them playing. Chrome turns a clicked
-button's `:focus-visible` on at the first key typed, so the dock's typing
-gate (piano.js `typing`) remembers the button or link a
-pointer pressed (`pointed`) and lets the keys play past it — otherwise
-the nav link a page change leaves focused would block every key on the
-new page; its Space stays its own (`keysBlocked` alone still gates the
-transport's).
+button's `:focus-visible` on at the first key typed, so piano.js remembers the
+button or link a pointer pressed (`pressed`) until Tab or an arrow moves
+the focus: `keysBlocked` lets the keys past it and Space is the page's ▶
+(it pressed a mute just clicked again). One a script focused (a page
+change's nav link, a menu's row) keeps its own Space; its letters play
+(`typing`, `reached`).
 
 **The typing gate** (piano.js `typing(e)`, `synthlab.typing`; the dock
 on every page): what the dock's typing — piano.js's keys and
@@ -954,10 +954,9 @@ to a second row at 1920 comfy (`test_the_toolbar_is_one_row_at_1920`).
   is the note grid's step), direction, octaves, and each step's on /
   velocity (times the struck one) / transpose (tones of the loop's key) /
   gate / chance / repeats; the ⚙'s gate and octaves are not read, its
-  swing is. **Retrigger**: "note" starts the walk again when a note is
-  struck (not one joining within 30 ms of where the walk started: a
-  chord's notes, typed or MIDI, arrive a few ms apart and are one
-  strike), "bar" at every bar line (the loop's while it plays: started
+  swing is. **Retrigger**: "note" starts the walk again when a chord is
+  struck (notes each within 100 ms of the one before are one, however
+  loosely it is rolled: arp.js `STRIKE`), "bar" at every bar line (the loop's while it plays: started
   mid-bar it is walked to its place, and its chance counts the loop's
   bar, as the grid's does), "free" never — a new chord goes on where the
   last one left the walk. "▦ pattern…" in the ⚙ opens

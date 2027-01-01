@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Space after clicking a button plays or stops**: with the song playing, a
+  click on a mute and then Space used to press the mute again.
+- **Both hands land in the launcher**: a two-hand take recorded into a slot
+  plays both, each from its own hand's slot, in one undo step. A loop the
+  other hand already had there is kept unless you chose replace.
+- **Revert brings the meter back**: after a change of meter, Revert on the
+  sequence or the pattern returned the notes but not the meter.
+- **A loosely rolled chord is one chord** to an arp pattern that starts again
+  on each note: keys up to a tenth of a second apart no longer restart it.
+- **A delay or reverb rings to the end of a long loop** when its notes stop
+  early, in the loop and in the song alike; it used to be cut a few seconds
+  after the last note.
+- **A note held over ten seconds into a song section follows its drawn
+  curve**: at the point where a long section is split to render, the curve
+  used to stand still for that note. Loops and songs render once more after
+  this update.
 - **Notes keep how they were played when their place changes**: changing the
   meter, growing a loop or cutting a song at a bar used to drop a note's
   timing, chance, locks or feel. A long note on a coarse grid is no longer

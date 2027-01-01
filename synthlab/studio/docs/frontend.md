@@ -2274,7 +2274,8 @@ The rules, one behaviour everywhere:
    [data-player]` button: its ⏸ while that player plays (where the page
    has one), resume while it is paused, else a press. With no ▶ on the
    page, Space pauses (or stops) whatever plays. Never from a field, a
-   focused button, a step grid, a key, a pad, a chord tile or the jam's
+   button the keyboard reached (one the mouse clicked — a mute — is not:
+   piano.js `pressed`), a step grid, a key, a pad, a chord tile or the jam's
    grid: each keeps its own Space. **Shift+Space stops everything**
    (from anywhere but a field) — on the Song page with a block open it
    plays or stops that block alone. The Song page's framed sound

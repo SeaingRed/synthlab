@@ -101,7 +101,8 @@ def test_clips_become_zones_and_each_key_plays_its_own(studio):
     ):
         page.keyboard.press("Escape")
     plane = page.locator("#zone-map .zone-plane")
-    plane.scroll_into_view_if_needed()
+    # (the keyboard dock lies over the page's foot)
+    plane.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
     box = plane.bounding_box()
     edge = page.locator(
         '#zone-map .zone[data-i="4"] .zone-edge[data-edge="vlo"]'

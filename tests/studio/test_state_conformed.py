@@ -336,10 +336,15 @@ def test_a_file_saved_unconformed_loads_and_is_written_conformed_once(tmp_path, 
     defaults, a preset's layers without `silent` / `seq` / `curves`,
     `follow` after them in "before last load"). It loads as it always did;
     the first save after is the conformed form — the bytes a new session's
-    first save is pinned to — and from there nothing moves."""
+    first save is pinned to — and from there nothing moves. Its revert points
+    say no meter, which a new session's do: that stays unsaid (a revert then
+    keeps the loop's), never guessed."""
     suffix = name.removeprefix("rich_state")
     legacy = _lf((FIXTURES / f"legacy_first_save{suffix}.json").read_bytes())
-    conformed = _lf((FIXTURES / f"{name}.json").read_bytes())
+    new = json.loads((FIXTURES / f"{name}.json").read_bytes())
+    metered = [b for b in new["baselines"].values() if b.pop("meter", None)]
+    assert len(metered) == 2  # the sequence's and the pattern's
+    conformed = json.dumps(new, indent=2).encode()
     assert legacy != conformed
     assert _conformed(legacy).encode() == conformed
     (tmp_path / "state.json").write_bytes(legacy)

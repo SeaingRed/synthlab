@@ -279,10 +279,9 @@ drawer's tools and drawn by the drawer's roll. **A note felt early onto a
 chunk's first line** (a section past `MAX_LOOP_SECONDS` renders in chunks)
 plays in the chunk before, one step past its grid
 (`song_model._window_notes`, the drum hit's rule), so the chunks are the
-cycle rendered whole — except that it reads a drawn curve frozen at that
-chunk's last line, as any note held over a seam does (the strict xfail in
-`tests/studio/test_take_exact.py`; a fix moves every chunked section with a
-curve: `RENDER_REV`).
+cycle rendered whole, a drawn curve included: a chunk reads it over the whole
+cycle from its own place (`SectionParts.curve_at`;
+`tests/studio/test_take_exact.py`).
 
 **What "Add loop to song" carries** (the Song page's button, Perform's
 and Synths' **→ Song**, `loop-and-perform.md`): the main lane and every

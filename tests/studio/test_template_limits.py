@@ -38,7 +38,7 @@ def _client(tmp_path: Path) -> TestClient:
 
 DRUM_BPM = (
     '<label>bpm <input class="field field-s" type="number" name="bpm" '
-    'min="40" max="200" value="124">'
+    'min="40" max="200" step="any" value="124">'
 )
 
 _DRUM_POST = 'hx-post="/fragment/drums/transport"'

@@ -23,6 +23,12 @@ _ARR_OPTIONAL = frozenset(f"arr.{k}" for k in schema.ARR_OPTIONAL)
 # every scope key that is absent from a snapshot while unset: those, and
 # Perform's launcher (the session's `perform_slots`, None while empty)
 _OPTIONAL = _ARR_OPTIONAL | {"state.perform_slots"}
+# the scopes holding a grid laid out in the loop's meter. The meter is no key
+# of theirs (the two share it, and every other lane is fitted to it): their
+# baselines carry it beside the data, and a revert moves the whole loop to it
+# first (`StudioState.set_meter`). A baseline from before it was kept has
+# none: its steps alone come back, as they did
+_METERED = ("sequence", "pattern")
 
 
 def _unset(key: str, value) -> bool:
@@ -110,6 +116,8 @@ class Scopes:
             if any(k["owner"] == "sound" for k in knobs):
                 # a sound's own knobs, where it was loaded with them
                 self.baselines[scope]["knobs"] = knobs
+            if scope in _METERED:
+                self.baselines[scope]["meter"] = self.arrangement.meter
 
     def mark_baselines(self, scopes, label: str = "") -> None:
         for scope in scopes:
@@ -127,6 +135,11 @@ class Scopes:
         base = self.baselines.get(scope)
         return str(base.get("label") or "") if isinstance(base, dict) else ""
 
+    def _baseline_meter(self, scope: str) -> str:
+        """The meter this scope's baseline is laid out in: the loop's own
+        when it keeps none (`_METERED`)."""
+        return self.baselines[scope].get("meter") or self.arrangement.meter
+
     def is_dirty(self, scope: str) -> bool:
         """Has this scope moved since its baseline? (False when there is no
         baseline: nothing to compare against.)"""
@@ -134,9 +147,11 @@ class Scopes:
         if memo is not None and scope in memo:
             return memo[scope]
         data = self._baseline_data(scope)
-        dirty = bool(data) and json.dumps(
-            data, sort_keys=True, default=str
-        ) != json.dumps(self.snapshot(scope), sort_keys=True, default=str)
+        dirty = bool(data) and (
+            self._baseline_meter(scope) != self.arrangement.meter
+            or json.dumps(data, sort_keys=True, default=str)
+            != json.dumps(self.snapshot(scope), sort_keys=True, default=str)
+        )
         if memo is not None:
             memo[scope] = dirty
         return dirty
@@ -159,6 +174,9 @@ class Scopes:
         if scope not in RESET_SCOPES or not self.baselines.get(scope):
             return False
         data = self._baseline_data(scope) or {}
+        # the whole loop into its meter (the lanes this scope does not hold
+        # are fitted bar by bar), then its own grid over what that left
+        self.set_meter(self._baseline_meter(scope))
         for key, value in data.items():
             if key in RESET_SCOPES[scope][1]:
                 self._scope_set(key, value)
@@ -171,6 +189,16 @@ class Scopes:
             self.put_knobs_back(self.baselines[scope].get("knobs"))
         return True
 
+    def _fit_defaults(self, scope: str) -> None:
+        """The factory grid just written is 4/4's: fitted to the loop's
+        meter, which its other lanes are in and a reset leaves alone."""
+        from .. import meter, meterops
+
+        a = self.arrangement
+        fit = meterops.fit_arrangement(replace(a, meter=meter.DEFAULT), a.meter)
+        names = [k[4:] for k in RESET_SCOPES[scope][1] if k.startswith("arr.")]
+        self.arrangement = replace(a, **{k: getattr(fit, k) for k in names})
+
     def reset_defaults(self, scope: str) -> bool:
         """Factory values for a scope. The baseline moves with it, so an
         immediate revert doesn't undo the reset behind your back."""
@@ -178,5 +206,7 @@ class Scopes:
             return False
         for key in RESET_SCOPES[scope][1]:
             self._scope_set(key, self._scope_default(key))
+        if scope in _METERED:
+            self._fit_defaults(scope)
         self.mark_baseline(scope, "defaults")
         return True

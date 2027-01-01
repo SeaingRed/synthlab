@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 
+import pytest
+
 from synthlab.studio import arppattern as ap
 from tests.browser.test_keys_arp import HOOK, NOTES, _pitch, _triad_up
 
@@ -25,9 +27,10 @@ STEP = """([i, k, v]) => JSON.parse(
   document.querySelector('#arp-pat').dataset.pattern).steps[i][k] === v"""
 
 
-CHORD_DOWN = """(codes) => { for (const code of codes)
+CHORD_DOWN = """async ([codes, gap]) => { for (const code of codes) {
   document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
-    { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true })); }"""
+    { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true }));
+  if (gap) await new Promise((r) => setTimeout(r, gap)); } }"""
 
 
 def test_the_grid_arps_editor_writes_the_lanes_pattern_and_saves_a_slot(studio, server):
@@ -63,7 +66,8 @@ def test_the_grid_arps_editor_writes_the_lanes_pattern_and_saves_a_slot(studio, 
     assert pop.evaluate("(el) => el.matches(':popover-open')")
 
 
-def test_the_keys_arp_plays_the_pattern_the_server_holds(studio, server):
+@pytest.mark.parametrize("gap", [0, 40])
+def test_the_keys_arp_plays_the_pattern_the_server_holds(studio, server, gap):
     s = server.state
     pat = ap.default()
     pat["steps"] = [
@@ -94,10 +98,9 @@ def test_the_keys_arp_plays_the_pattern_the_server_holds(studio, server):
     page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     page.locator(".view-head h1").click()
-    # one chord: its keys within a few ms, as a hand plays it (three trips
-    # from the test can be over 30 ms apart, which is a new strike: the
-    # pattern's "note" retrig starts again, as it should)
-    page.evaluate(CHORD_DOWN, ["KeyA", "KeyD", "KeyG"])
+    # one chord, struck together or loosely rolled: one strike, so the
+    # pattern's "note" retrig does not start again at its later keys
+    page.evaluate(CHORD_DOWN, [["KeyA", "KeyD", "KeyG"], gap])
     page.wait_for_timeout(1700)
     _triad_up(page)
     page.wait_for_timeout(300)

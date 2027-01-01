@@ -1480,7 +1480,8 @@
         "arr.scale_name": "pentatonic_minor",
         "arr.arp_mode": "off",
         "arr.arp_octaves": 1
-      }
+      },
+      "meter": "4/4"
     },
     "fx": {
       "label": "stack",
@@ -1568,7 +1569,8 @@
         "arr.drum_steps": 16,
         "arr.drum_swing": 0.0,
         "arr.drum_humanize": 0.0
-      }
+      },
+      "meter": "4/4"
     },
     "fx_drums": {
       "label": "as opened",

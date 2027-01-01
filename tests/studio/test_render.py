@@ -17,12 +17,13 @@ from synthlab.synth import Patch, preset
 # First captured from render_key(...) on the unmodified code; moved on
 # purpose when `render.RENDER_REV` joined the key (rev 1) and a drum-less
 # render stopped hashing the drum lane, and with each bump since (rev 3:
-# the pitch unit's splice; rev 6: tunings, chokes, long ducks). Every
+# the pitch unit's splice; rev 6: tunings, chokes, long ducks;
+# rev 7: a lane's ring past its loop, a curve over a chunk's seam). Every
 # existing cache identity must survive the RenderInputs refactor, so these
 # are pinned literals, not recomputed values.
-LEGACY_KEY = "edc597fd45f6"  # default Patch/Arrangement, parts=("synth","drums")
-LEGACY_PERFORM_KEY = "8b31cd2e32cb"  # layers + main/master/drums fx + clip_root
-LEGACY_DRUMS_KEY = "c378018318e2"  # drums-only
+LEGACY_KEY = "5ee8d74d1788"  # default Patch/Arrangement, parts=("synth","drums")
+LEGACY_PERFORM_KEY = "d7face66ea70"  # layers + main/master/drums fx + clip_root
+LEGACY_DRUMS_KEY = "41f341c972f9"  # drums-only
 
 
 def test_render_returns_valid_wav_of_loop_length():

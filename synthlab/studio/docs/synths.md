@@ -509,7 +509,8 @@ notes; ✕ goes back to one and keeps the second.
 - **A take with both hands is two loops** (keyrec.js `oneHand`: `notes` and
   `notes2`; `loops.pair_up`), one a hand, over one recording: Edit opens
   both, → Song puts both in one section. When one hand alone played it is
-  one loop, of that hand's sound.
+  one loop, of that hand's sound. Recorded into a launcher slot, each goes
+  to its own hand's (`loop-and-perform.md`, "Rec into a slot").
 - **Undo is one ring** for both hands' notes, each step tagged with its
   hand; the other hand's step is refused in words until you switch to it.
 - **A scene launches both** (`state/slots.py` `scene_hands`): the edited

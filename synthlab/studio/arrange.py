@@ -1148,6 +1148,9 @@ def arp_view(arr: Arrangement) -> dict | None:
 # ahead, by a pump every 20 ms: 40-60 ms, the middle taken)
 HELD_LATE_S = 0.03
 HELD_READ_S = 0.05
+# notes each this close to the one before are one chord struck, however
+# loosely it was rolled (static/arp.js `STRIKE`)
+STRIKE_S = 0.1
 
 
 def held_notes(by_pitch: dict, arr: Arrangement, step_beats: float, breaks=()):
@@ -1189,9 +1192,9 @@ def _held_timeline(
     ("free": a ▦ pattern goes on where the last run left it). Within one,
     "plain" (the keys arp's up / down / … modes) never starts again; a ▦
     pattern's `retrig` "note" starts again at the first step read after a
-    note is struck (not one joining within `HELD_LATE_S` of where the walk
-    started: a chord's notes), "bar" at every bar line (a run begun
-    mid-bar walked to its place). A hit's velocity is the newest held
+    chord is struck (a note more than `STRIKE_S` after the one before it, and
+    not within `HELD_LATE_S` of where the walk started), "bar" at every bar
+    line (a run begun mid-bar walked to its place). A hit's velocity is the newest held
     note's times the step's `vel`; "played" walks the notes in the order
     they were struck."""
     pat = arppattern.of(arr)
@@ -1200,6 +1203,8 @@ def _held_timeline(
         return []
     bps = float(arr.bpm) / 60.0
     late, read = HELD_LATE_S * bps, HELD_READ_S * bps
+    ons = [x[0] for x in notes]
+    strikes = {b for a, b in zip(ons, ons[1:], strict=False) if b - a > STRIKE_S * bps}
     beats = bar_beats(arr)
     rate = arppattern.rate_beats(pat, step_beats)
     per_bar = arppattern.steps_in(beats, rate)
@@ -1241,7 +1246,10 @@ def _held_timeline(
                 for _ in range(j):  # begun mid-bar: walked to its place
                     arppattern.step(run, [x[2] for x in held], pat, key)
             elif not plain and prev is not None:
-                struck = any(prev < x[0] <= t and x[0] > since + late for x in held)
+                struck = any(
+                    prev < x[0] <= t and x[0] > since + late and x[0] in strikes
+                    for x in held
+                )
                 if (pat["retrig"] == "note" and struck) or (
                     pat["retrig"] == "bar" and j == 0
                 ):
@@ -1478,6 +1486,7 @@ def build_song(
     lead: str | None = None,
     auto: dict | None = None,
     kit_ready: bool | None = None,
+    curve_at: tuple = (),
 ) -> Song:
     """The loop as a Song. `breaks` (steps where a held main-lane note is
     re-attacked) and a layer dict's own `"breaks"` are only ever set by a
@@ -1496,7 +1505,9 @@ def build_song(
     whole. `auto` (a layer dict's own `"auto"`): a song section's
     automation lanes for the lane (`_auto_arrays`); a lane wins over a
     drawn curve on the same field, and is the one automation a layer
-    plays. `kit_ready`: whether the acoustic kit is here, as the render's
+    plays. `curve_at`: a section chunk's first sample in the cycle its
+    `curves` are drawn over, and that cycle's length (a loop draws them over
+    itself). `kit_ready`: whether the acoustic kit is here, as the render's
     key saw it (`RenderInputs.kit_ready`; None asks now)."""
     song = _song(arr)
     # one place: every scheduler below reads `patch`, so synced LFO rates
@@ -1512,18 +1523,21 @@ def build_song(
     # note; each note slices its own segment out of it (see _curve_slice).
     curve_arrays: dict[str, np.ndarray] = {}
     if curves:
-        loop_n = n_samples(loop_seconds(arr, ("synth",)), SR)
+        at, loop_n = curve_at or (0, n_samples(loop_seconds(arr, ("synth",)), SR))
         for param, points in curves.items():
             if param not in CURVABLE:
                 continue
             vals = curve_array(points, param, loop_n)
-            if vals is not None:
-                # drawn over the loop's bars: under a ramp, still its bars
-                curve_arrays[param] = _meter.warp(
-                    vals,
-                    _meter.arr_clock(arr),
-                    loop_bars(arr, ("synth",)) * bar_beats(arr),
-                )
+            if vals is None:
+                continue
+            # drawn over the loop's bars: under a ramp, still its bars (a
+            # ramped section is one cycle, so its ramp starts at bar 1)
+            clock, beats = _meter.arr_clock(arr), loop_bars(arr, ("synth",))
+            beats *= bar_beats(arr)
+            if curve_at and arr.ramp:
+                clock = _meter.Clock(arr.bpm, bar_beats(arr), (*arr.ramp[:2], 0.0))
+                beats = arr.ramp[1]
+            curve_arrays[param] = _meter.warp(vals[at:], clock, beats, at)
     curve_arrays.update(_auto_arrays(auto, arr))  # a section lane wins
 
     # A bar is its meter's beats (4 in 4/4); a step is 1/steps_per_bar of

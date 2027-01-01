@@ -299,7 +299,8 @@ def test_keyboard_focus_follows_fx_add_move_and_remove(studio):
     page.keyboard.press("Enter")
     _until(page, lambda: _units(page) == [first, third], "remove 1")
     _until(page, lambda: _focused(page) == "remove eq@0", "remove 1: focus")
-    page.keyboard.press("Tab")  # its first slider is next in the tab order
+    for _ in range(4):  # its preset's ◂, menu and ▸, then its first slider
+        page.keyboard.press("Tab")
     assert _focused(page) == "EQ low@0"
     page.focus('.fx-unit button[aria-label="remove delay"]')
     page.keyboard.press(

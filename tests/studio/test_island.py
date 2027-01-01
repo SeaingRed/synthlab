@@ -614,7 +614,7 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # 760 -> 775: the key order and the split, the keys' recording state
     # 775 -> 795: two hands (whose sound a note is)
     # 795 -> 800: 88 keys that stand still under a typed octave that moves
-    assert len(_code_lines(PIANO)) <= 800  # +Ctrl+Z undo, slider live-mod bridge
+    assert len(_code_lines(PIANO)) <= 805  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):

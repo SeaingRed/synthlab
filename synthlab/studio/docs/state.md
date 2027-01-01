@@ -304,7 +304,12 @@ main-lane FX — `apply_pattern`, `bank_save`, `section_to_loop`,
 `edit_track`, a first visit to a layer slot) plus every Use
 (`load_sound`, via `svc.adopt`); the `kit` scope owns `arr.drum_samples` with the
 params and mixer; `revert` restores that snapshot, `reset_defaults`
-writes factory values *and* rebaselines. Baselines persist in
+writes factory values *and* rebaselines. The "sequence" and "pattern"
+baselines carry the loop's **meter** (`_METERED`: no scope owns it, since
+setting it refits the beat and every lane): a revert after a meter change
+sets it back first, through `set_meter`, then the snapshot; a baseline
+written before that says none and keeps the loop's. Factory values are fitted
+to the meter the loop is in. Baselines persist in
 `state.json`; a session without them baselines itself as "as opened".
 `POST /fragment/reset` (scope + mode, `all` = every scope the view owns)
 answers with `full_view_page` — never `full_page`, which would bounce you

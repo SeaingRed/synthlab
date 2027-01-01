@@ -535,3 +535,98 @@ def test_one_sound_again_leaves_the_second_launcher_out(c):
     assert row["other"] is None and len(row["slots"]) == 5
     launch(c)
     assert c.s.patch.name == "Own" and not c.s.aside_edits()
+
+
+# --- a take with both hands into a launcher slot -----------------------------------
+
+
+def _cells(c):
+    """(the edited hand's notes, the other's), as (pitch, step)."""
+    with c.s.other_hand():
+        far = {(p, int(st)) for p, st in c.s.arrangement.cells}
+    return {(p, int(st)) for p, st in c.s.arrangement.cells}, far
+
+
+def _said(r):
+    return json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
+
+
+def _into(c, one, two_, how="new", bar="0", row="0", bars="1"):
+    wav = wav_bytes(np.zeros((44100 * 2, 2)))
+    data = {"name": "keys-20261224-101010", "bpm": "120", "bars": bars}
+    data |= {"notes": json.dumps(one), "notes2": json.dumps(two_)}
+    data |= {"lane": "0", "row": row, "how": how, "bar": bar}
+    files = {"file": ("t.wav", wav)}
+    r = c.post("/take/keys", data=data, files=files, headers=PERFORM)
+    assert r.status_code == 200, r.text
+    return r
+
+
+def test_a_two_hand_take_into_a_slot_plays_both_hands(c, tmp_path):
+    two(c)
+    steps = len(c.s._pattern_undo)
+    r = _into(c, ONE, TWO)
+    assert "both hands" in _said(r)
+    near, far = _cells(c)
+    assert ("C4", 0) in near and ("E2", 8) in far
+    made = c.s.slot_at(0, 0)
+    with c.s.other_hand():
+        other = c.s.slot_at(0, 0)
+        assert c.s.slot_playing(0) == 0
+    assert loops.load(tmp_path, made)["pair"] == other
+    # one Ctrl+Z takes both back
+    assert len(c.s._pattern_undo) == steps + 1
+    assert c.s.pop_pattern_undo() is None
+    assert c.s.perform_slots is None and not c.s.other_rows()
+    assert not c.s.aside_edits()
+
+
+def test_the_other_hands_slot_is_kept_unless_the_take_replaces(c):
+    two(c)
+    hand(c, 0)
+    slot_loop(c, "theirs", [("A2", 0)])
+    c.s.set_slot(0, 0, "theirs")
+    hand(c, 1)
+    r = _into(c, ONE, TWO)
+    assert "theirs" in _said(r) and ("E2", 8) in _cells(c)[1]  # heard, no slot
+    with c.s.other_hand():
+        assert c.s.slot_at(0, 0) == "theirs" and c.s.slot_playing(0) is None
+    _into(c, ONE, TWO, how="replace")
+    with c.s.other_hand():
+        assert c.s.slot_at(0, 0) != "theirs" and c.s.slot_playing(0) == 0
+
+
+def test_a_two_hand_overdub_merges_into_both_slots_and_undoes_as_one(c, tmp_path):
+    scene(c)  # "far" (two bars, the edited hand's) beside "own"
+    launch(c)
+    before = _cells(c)
+    steps = len(c.s._pattern_undo)
+    _into(c, ONE, TWO, how="overdub")
+    near, far = _cells(c)
+    assert ("C4", 0) in near and before[0] <= near
+    assert ("E2", 16) in far and before[1] <= far  # beat 3, 32 steps a bar
+    saved = loops.load(tmp_path, "own")["lane"]["cells"]
+    assert "E2" in {p for p, _st in saved}
+    assert len(c.s._pattern_undo) == steps + 1
+    c.post("/fragment/pattern/undo", headers=PERFORM)
+    assert _cells(c) == before
+    for name, gone in (("own", "E2"), ("far", "C4")):
+        saved = loops.load(tmp_path, name)["lane"]["cells"]
+        assert gone not in {p for p, _st in saved}
+
+
+def test_an_overdub_gives_an_empty_other_slot_its_part_where_it_was_played(c, tmp_path):
+    two(c)
+    slot_loop(c, "long", [("G2", 0)], bars=2)
+    c.s.set_slot(0, 0, "long")
+    _into(c, ONE, TWO, how="overdub", bar="1")
+    near, far = _cells(c)
+    assert ("C4", 16) in near and ("G2", 0) in near
+    assert ("E2", 24) in far and ("E2", 8) not in far  # bar 2, as played
+    with c.s.other_hand():
+        other = c.s.slot_at(0, 0)
+    for _ in range(2):  # the merge, then the launch
+        c.post("/fragment/pattern/undo", headers=PERFORM)
+    with c.s.other_hand():
+        assert c.s.slot_at(0, 0) is None
+    assert loops.load(tmp_path, other)["lane"]["cells"]  # its loop keeps its notes

@@ -19,6 +19,13 @@ in the page, per tab; keyrec.js posts it as `lane`, `row`, `how`, `bar`).
   saves it, as any edit there. The take is still kept as its own loop
   (and its audio, for ⏺ Rec).
 
+A take with both hands (`two`: the other hand's loop of it) goes the same way
+in each: into the slot of the same lane and row in the other hand's launcher,
+launched or merged with the edited one's. What that slot already holds is kept
+unless the take replaces (it is not on screen): the part then plays on its
+lane from no slot. An overdub where that hand has no loop launches the part,
+folded onto the loop's bars.
+
 Notes only: a beat's slot (the drums' lane) never takes one — keyrec.js
 posts a free take there, and `target` refuses the lane. Pure but for
 `land`, which moves the session; the routes answer.
@@ -29,6 +36,7 @@ from __future__ import annotations
 import math
 
 from ..sequencer import name_of
+from . import lane as ln
 from . import limits, looplib, loops, record
 from . import meter as _meter
 from .state import StudioState
@@ -144,40 +152,101 @@ def _word(s: StudioState, lane: int, row: int) -> str:
     return f"lane {lane + 1}, scene {row + 1}"
 
 
-def land(s: StudioState, made: str, at: tuple, notes) -> tuple[str, bool]:
+def _other_part(s: StudioState, two: str, at: tuple, others, bars: int) -> dict | None:
+    """The other hand's loop of the take as an overdub of a `bars`-bar loop
+    launches it where that hand has nothing to merge into: as it is when it
+    is that long and began on its own first bar, else written over (in the
+    store too: the slot plays the file) on the loop's bars, or its own when
+    it is longer, where it was played."""
+    lp = loops.load(s.data_dir, two)
+    if lp is None:
+        return None
+    was = lp["lane"]
+    own = was["bars"]
+    if own >= bars and at[3] % own == 0:
+        return lp
+    total, spb = max(own, bars), was["steps_per_bar"]
+    empty = {k: type(v)() if k in ln.PLACED else v for k, v in was.items()}
+    got = fold(others, at[3], s.arrangement.meter, total, spb)
+    loops.update(s.data_dir, two, arr=overdub(empty | {"bars": total}, *got))
+    return loops.load(s.data_dir, two)
+
+
+def land(
+    s: StudioState, made: str, at: tuple, notes, two: str = "", others=()
+) -> tuple[str, bool]:
     """The loop `made` (a take's) into slot `at` = (lane, row, how, bar):
     what it did, in words, and whether the preview waits for the quantise
     point (a launch) or swaps now (an overdub of the slot playing).
-    Refused (nothing moved) when the launch is."""
+    `two`, `others`: the other hand's loop of the take and its notes, which
+    go the same way in that hand's launcher — its slot there, inside the
+    same undo step. Refused (nothing moved) when the launch is."""
     lane, row, how, bar = at
     have = s.slot_at(lane, row)
     held = loops.load(s.data_dir, have) if have else None
+    with s.other_hand() as there:
+        there = there and bool(two)
+        name = s.slot_at(lane, row) if there else None
+        theirs = loops.load(s.data_dir, name) if name else None
+        idle = s.slot_playing(lane) != row or s.lane_stopped(lane)
+
+    def launch(picks: dict, other: dict | None, fill: bool, mine: str = "") -> None:
+        """`picks` and the other hand's loop from the row, `mine` put in the
+        edited hand's slot and (`fill`) the other's in its own."""
+
+        def setup() -> None:
+            if mine:
+                s.set_slot(lane, row, mine, undo=False)
+            with s.other_hand():
+                if other and fill:
+                    s.set_slot(lane, row, other["name"], undo=False)
+
+        for lp in (*picks.values(), other):
+            if lp:
+                lp["title"] = _title(s, lp["name"])
+        refused = s.launch(
+            picks,
+            dict.fromkeys(picks, row),
+            other={lane: other} if other else None,
+            other_rows={lane: row if fill or other is theirs else None},
+            setup=setup,
+        )
+        if refused:
+            raise Refused(refused)
+
     if held is None or held["kind"] != "notes" or how != "overdub":
         lp = loops.load(s.data_dir, made)
         if lp is None:
             raise Refused("its loop is gone.")
-        lp["title"] = _title(s, made)
-
-        def setup() -> None:
-            s.set_slot(lane, row, made, undo=False)
-
-        refused = s.launch({lane: lp}, {lane: row}, setup=setup)
-        if refused:
-            raise Refused(refused)
+        other = loops.load(s.data_dir, two) if there else None
+        # (a loop in the other hand's slot, which this page does not show, is
+        # replaced only when asked to: else the part plays with no slot)
+        fill = theirs is None or how == "replace"
+        launch({lane: lp}, other, fill, made)
         verb = "Replaced" if held is not None else "Recorded"
         said = f"{verb} {_word(s, lane, row)} with “{lp['title']}”"
+        said += ", both hands" if other else ""
+        if other and not fill:
+            kept = _title(s, theirs["name"])
+            said += f" (the other hand's slot there keeps “{kept}”)"
         return f"{said}: it plays from the slot. Ctrl+Z takes it back.", True
-    queue = False
+    picks = {}
     if s.slot_playing(lane) != row or s.lane_stopped(lane):
-        held["title"] = _title(s, held["name"])
-        refused = s.launch({lane: held}, {lane: row})
-        if refused:
-            raise Refused(refused)
-        queue = True
-    n = s.overdub_lane(lane, notes, bar)
+        picks = {lane: held}
+    merge = theirs is not None and theirs["kind"] == "notes"
+    other = None
+    if merge:
+        other = theirs if idle else None
+    elif there:
+        other = _other_part(s, two, at, others, held["lane"]["bars"])
+    queue = bool(picks or other)
+    if queue:
+        launch(picks, other, fill=not merge)
+    n = s.overdub_lane(lane, notes, bar, others if merge else ())
     if not n:
         raise Refused("nothing was played.")
     onto, take = _title(s, held["name"]), _title(s, made)
     said = f"Overdubbed {plural(n, 'note')} onto “{onto}” ({_word(s, lane, row)})"
+    said += ", both hands" if there else ""
     said += f"; the take is kept too, as “{take}”. Ctrl+Z takes it back."
     return said, queue

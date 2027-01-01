@@ -492,11 +492,12 @@ def test_the_mix_view_lights_its_meters_plays_and_a_mute_is_heard(studio, server
         ),
         "the master meter",
     )
-    # Space stops, as on the Song page (from a focused button it is that
-    # button's own: here it would take the mute back)
-    page.evaluate("() => document.activeElement.blur()")
+    # Space stops, as on the Song page, straight after the mouse pressed M
+    # (it used to press M again: the song played on, the mute gone)
     page.keyboard.press("Space")
     page.wait_for_selector('#mix-play[aria-pressed="false"]')
+    studio.quiet()
+    assert track(server, "t1")["mute"]
     # the live mixer gives the meters back: lit again at rest, the mute dark
     _wait(page, lambda: _level(page, "td") > 0, "the meters at rest", timeout=20)
     assert _level(page, "t1") == 0

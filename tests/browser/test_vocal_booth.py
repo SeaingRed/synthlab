@@ -83,6 +83,7 @@ def test_the_audition_is_kept_as_a_clip(studio):
     page.wait_for_selector(".vb-out .audition")
     page.get_by_role("button", name="Keep as clip…").click()
     name_it(page, "phone verse")
+    page.click("#clip-library .clips-btn")  # the drawer lists what it holds when opened
     page.wait_for_function(
         "() => [...document.querySelectorAll('#clip-library [data-name]')]"
         ".some((el) => el.dataset.name === 'phone verse')"

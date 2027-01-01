@@ -178,7 +178,9 @@ a new salt per fix; the per-fix salts that exist (`layer_gain_v`,
 `_cycle_fixes`) stay. Rev 1 is the release rule: a gated
 note's release lasts the patch's release time; rev 4 is float32 stems
 (above); rev 6 is a tuning that reaches every note, a choke group in the
-drum stem's key and a duck as long as its audio. Stem keys, note keys and
+drum stem's key and a duck as long as its audio; rev 7 is a lane's effects
+ringing to its loop's end wherever its notes stop, and a section chunk's
+curve read over its whole cycle. Stem keys, note keys and
 the voice-take key do not carry it: they address in-memory caches and
 `no-store` responses (a voice take rides `/preview` under a key that
 holds the take's own content).

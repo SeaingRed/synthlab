@@ -283,3 +283,70 @@ def test_undo_button_and_ctrl_z_exist(tmp_path):
     assert 'id="undo-btn"' in client_html
     src = Path("synthlab/studio/static/piano.js").read_text(encoding="utf-8")
     assert '"z"' in src and "undo-btn" in src
+
+
+def _meter(client, to: str) -> None:
+    r = client.post("/fragment/meter", data={"meter": to}, headers=_hx("perform"))
+    assert r.status_code == 200, r.text
+
+
+def test_revert_after_a_meter_change_brings_the_meter_back(tmp_path):
+    """Reset > Sequence > Revert gave the 4/4 steps back to a loop still in
+    3/4: 16 steps in a bar of three beats."""
+    client = make_client(tmp_path)
+    s = client.app.state.studio
+    s.arrangement = replace(
+        s.arrangement, steps_per_bar=16, bars=2, cells=[["A1", 0], ["A1", 12]]
+    )
+    s.add_layer(replace(s.patch, name="Pad"), select=False)
+    s.layers[1]["cells"] = [["C3", 4], ["C3", 16]]
+    s.mark_baselines(("sequence", "pattern"), "start")
+    _meter(client, "3/4")
+    assert s.arrangement.steps_per_bar == 12 and s.is_dirty("sequence")
+    r = client.post(
+        "/fragment/reset", data={"scope": "sequence"}, headers=_hx("perform")
+    )
+    assert r.status_code == 200
+    a = s.arrangement
+    assert (a.meter, a.steps_per_bar, a.drum_steps) == ("4/4", 16, 16)
+    assert a.cells == [["A1", 0], ["A1", 12]] and not s.is_dirty("sequence")
+    # the lanes the scope does not hold follow the bar
+    assert [list(x) for x in s.layers[1]["cells"]] == [["C3", 4], ["C3", 16]]
+
+
+def test_an_empty_grid_in_another_meter_is_a_change(tmp_path):
+    s = StudioState(tmp_path)
+    s.arrangement = replace(s.arrangement, cells=[], drums=[])
+    s.mark_baseline("pattern", "start")
+    s.set_meter("3/4")
+    assert s.is_dirty("pattern")
+    assert s.revert("pattern") and s.arrangement.meter == "4/4"
+
+
+def test_a_baseline_without_its_meter_keeps_the_loops(tmp_path):
+    """A session from before baselines kept it."""
+    s = StudioState(tmp_path)
+    s.set_meter("3/4")
+    s.mark_baseline("sequence", "start")
+    del s.baselines["sequence"]["meter"]
+    assert not s.is_dirty("sequence")
+    assert s.revert("sequence") and s.arrangement.meter == "3/4"
+
+
+def test_defaults_keep_the_meter_and_fit_the_grid_to_it(tmp_path):
+    s = StudioState(tmp_path)
+    s.set_meter("3/4")
+    for scope in ("sequence", "pattern"):
+        assert s.reset_defaults(scope) and not s.is_dirty(scope)
+    a = s.arrangement
+    assert (a.meter, a.steps_per_bar, a.drum_steps) == ("3/4", 3, 12)
+
+
+def test_a_baselines_meter_survives_a_restart(tmp_path):
+    s = StudioState(tmp_path)
+    s.set_meter("3/4")
+    s.mark_baseline("sequence", "start")
+    s.set_meter("4/4")
+    s.save()
+    again = StudioState(tmp_path)
+    assert again.revert("sequence") and again.arrangement.meter == "3/4"

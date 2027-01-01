@@ -293,7 +293,13 @@ def test_a_song_is_chopped_cleaned_and_kept_as_a_clip(lab):
     assert _chops(lab)[0]["clean"]["trim_db"] == -30.0
     # its audition is a WAV of its own mix
     url = page.get_attribute(f"#chop-{cid} .audition", "data-note")
-    assert page.evaluate("(u) => fetch(u).then((r) => r.status)", url) == 200
+    assert (
+        page.evaluate(
+            "(u) => fetch(u).then(async (r) => { await r.blob(); return r.status; })",
+            url,
+        )
+        == 200
+    )
     # Keep: a clip in the store that says which chop of which song it is
     page.click(f"#chop-keep-{cid}")
     page.wait_for_selector(f"#chop-update-{cid}")
@@ -318,7 +324,8 @@ def test_a_song_is_chopped_cleaned_and_kept_as_a_clip(lab):
     # a whole stem is one link away
     href = page.get_attribute('#lab-wave a[href$="/stem/drums.flac"]', "href")
     status = (
-        "(u) => fetch(u).then((r) => [r.status, r.headers.get('content-disposition')])"
+        "(u) => fetch(u).then(async (r) => { await r.blob();"
+        " return [r.status, r.headers.get('content-disposition')]; })"
     )
     assert page.evaluate(status, href) == [
         200,

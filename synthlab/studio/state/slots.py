@@ -248,14 +248,34 @@ class Slots:
         if fx_drums is not None:
             self.fx_drums = schema.conform(fx_drums, schema.nodes().FX)
 
-    def overdub_lane(self, lane: int, notes, bar: int) -> int:
+    def overdub_lane(self, lane: int, notes, bar: int, others=()) -> int:
         """A take's notes (`slotrec.fold`: begun on bar `bar` of the loop)
         merged into note lane `lane` — on its open loop's own bars, then
         repeated across the grid as a launch lays it, so the loop is still
         written back at its own length; what lies past the grid stays
         hidden. ONE pattern undo step holding the whole loop (the loop open
-        on the lane saves it, `mirror_loop_edit`). The attacks it merged
-        (0: nothing, and no step)."""
+        on the lane saves it, `mirror_loop_edit`). `others`: the other
+        hand's notes of the take, merged into ITS lane `lane` inside the
+        same step. The attacks it merged (0: nothing, and no step)."""
+        step = self.whole_loop_step()
+        n = 0
+        with self.other_hand() as there:
+            if there:
+                step["hand_whole"] = self._hand_whole()
+                n = self._overdub(lane, others, bar)
+                if n:
+                    self.mirror_loop_edit()  # (no request's end sees that hand)
+        n += self._overdub(lane, notes, bar)
+        if n:
+            self.push_pattern_undo(step)
+        return n
+
+    def _hand_whole(self) -> dict:
+        """This hand as a step that moves both keeps it (`put_hand_whole`)."""
+        return {"layer": self.active_layer, "whole": self._whole_loop()}
+
+    def _overdub(self, lane: int, notes, bar: int) -> int:
+        """`overdub_lane` for this hand alone, no undo step."""
         from .. import slotrec  # lazy: slotrec reads this package
 
         a = self.arrangement
@@ -264,7 +284,6 @@ class Slots:
         attacks, tails = slotrec.fold(notes, bar, a.meter, own, a.steps_per_bar)
         if not attacks:
             return 0
-        step = self.whole_loop_step()
         now = self.lane_state(lane)
         total = a.bars * a.steps_per_bar
         mine = slotrec.overdub(loop_window(now, own), attacks, tails)
@@ -275,7 +294,6 @@ class Slots:
             k: v for k, v in now["velocities"].items() if int(k) >= total
         }
         self._put_lane(lane, merged)
-        self.push_pattern_undo(step)
         return len(attacks)
 
     def lane_stopped(self, lane: int) -> bool:
@@ -462,10 +480,7 @@ class Slots:
         step, other = self.whole_loop_step(), other or {}
         with self.other_hand() as there:
             if there:  # (its lanes share the grid: they move with it)
-                step["hand_whole"] = {
-                    "layer": self.active_layer,
-                    "whole": self._whole_loop(),
-                }
+                step["hand_whole"] = self._hand_whole()
         if setup is not None:
             setup()
         refused = self.launch_refusal(picks, other)
@@ -504,6 +519,7 @@ class Slots:
             if self.active_layer != kept["layer"]:
                 self.select_layer(kept["layer"])
             self.restore_whole_loop(kept["whole"])
+            self.mirror_loop_edit()  # (an overdub undone: no request's end sees it)
 
     def _open_launched(self, opened: list[tuple], rows: dict[int, int | None]) -> None:
         """The loops launched on this hand open on their lanes; the lanes

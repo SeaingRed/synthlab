@@ -169,6 +169,9 @@ class RenderInputs:
     # a song section's automation lanes for the main lane, {curves, at, n}
     # (song_model.SectionParts.auto; a layer's ride its dict as "auto")
     auto: dict | None = None
+    # a section chunk's place in the cycle its `curves` are drawn over, in
+    # samples: [its first, the cycle's length] (song_model.SectionParts)
+    curve_at: tuple = ()
     # passes of the loop's grid these inputs are tiled to (1: the loop as
     # it is). Only a loop whose notes rest by chance has more
     # (`song_model.loop_passes`: each pass rolls afresh)
@@ -278,6 +281,8 @@ class RenderInputs:
                 payload["lead"] = self.lead
             if self.auto:
                 payload["auto"] = self.auto
+            if self.curve_at:
+                payload["curve_at"] = list(self.curve_at)
             # a loop with chance plays several passes, each rolled afresh
             # only its keys gain this, so no loop without a
             # chance lane moved, and one keyed the old way (one pass, the
@@ -327,7 +332,10 @@ class RenderInputs:
 #      and a drum hit lands on silence (`drums._norm`)
 #   6  a pump / sidechain on a stem or the master ducks to the loop's end;
 #      a tuning reaches every note; a choke group reaches a cached beat
-RENDER_REV = 6
+#   7  a lane's effects ring to the loop's end when its notes stop early; a
+#      section rendered in chunks reads a drawn curve over the whole cycle;
+#      a loosely struck chord starts a held arp's pattern once
+RENDER_REV = 7
 
 
 def _layer_gain(lay) -> float:
@@ -937,6 +945,7 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 # parameter locks: absent when none (no older key moves)
                 **({"note_locks": lane.note_locks} if lane.note_locks else {}),
                 "curves": inp.curves or {},
+                **({"curve_at": list(inp.curve_at)} if inp.curve_at else {}),
                 **_timing(lane),
                 **({"breaks": sorted(breaks)} if breaks else {}),
                 **({"gain": inp.main_gain} if inp.main_gain != 1.0 else {}),
@@ -958,6 +967,7 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 memo=NOTE_MEMO,
                 lead=inp.lead,
                 auto=inp.auto,
+                curve_at=inp.curve_at,
             ),
             fx_units=inp.main_fx,
             own_parts=("synth",),
@@ -1039,15 +1049,19 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
     return jobs
 
 
-def _render_job(job: _StemJob) -> np.ndarray:
+def _render_job(job: _StemJob, own: int = 0) -> np.ndarray:
     """A stem's un-tiled render with its FX chain baked in: its own loop
-    plus whatever rings on past it."""
+    (`own` samples) plus whatever rings on past it. The chain runs to the
+    loop's end and 4 beats + 1 s past it, or past the last note when that is
+    later, so a delay under notes that stop early rings on, as it does in a
+    section (`_cycle_stems`)."""
     # normalize=0: stems stay raw so the final sum normalizes once
     # FX first, THEN wrap. Running the chain on the already-tiled stem cut
     # every reverb and delay tail off at the loop point; the un-tiled render
     # still carries its natural tail, so it can be folded onto the start
     # where a looping player expects to hear it.
-    return stem_fx(job.build().render(normalize=0), job.fx_units, job.chain_arr)
+    dry = job.build().render(normalize=0, least=own)
+    return stem_fx(dry, job.fx_units, job.chain_arr)
 
 
 def stem_fx(rendered: np.ndarray, fx_units, arr: Arrangement) -> np.ndarray:
@@ -1218,7 +1232,7 @@ def render_stems(
 
     def render(i: int) -> np.ndarray:
         own = n_samples(loop_seconds(arr, jobs[i].own_parts), SR)
-        stem = _wrap_tile(_render_job(jobs[i]), own, n)
+        stem = _wrap_tile(_render_job(jobs[i], own), own, n)
         _check_finite(stem)
         return stem
 
@@ -1249,7 +1263,7 @@ def render_stems_raw(
 
     def render(i: int) -> np.ndarray:
         keep = owns[i] if jobs[i].kind == "clips" else 2 * owns[i]
-        raw = _pad_trim(_render_job(jobs[i]), keep).copy()
+        raw = _pad_trim(_render_job(jobs[i], owns[i]), keep).copy()
         _check_finite(raw)
         return raw
 
@@ -1562,8 +1576,11 @@ def _cycle_stems(
         pieces = groups_[i]
         fx_units = pieces[-1][1].fx_units
         songs = [(o, j.build()) for o, j in pieces]
+        # the length Song.render gives the one-piece render (`_render_job`):
+        # effects ring to the cycle's end, a dry stem is silent past its notes
         end = max(o + _events_end(song) for o, song in songs)
-        # the length Song.render gives the one-piece render
+        rings = bool(fx_units or pieces[-1][1].payload.get("drum_fx"))
+        end = max(n, end) if rings else end
         dry = np.zeros((end + songs[0][1].beats_to_samples(4.0) + SR, 2))
         # a drum's own effects run once over its whole stitched row, as the
         # stem's chain does: per chunk, a compressor would step at a seam
@@ -1582,7 +1599,10 @@ def _cycle_stems(
             chain = build_chain(own[voice], flat.arr, span=len(dry) / SR)
             dry += np.asarray(fx_chain(row, chain))[: len(dry)]
         for o, song in songs:
-            r = song.render(normalize=0)
+            # (one piece: a drum's own effects run in it, from its place in
+            # the cycle — a lane may sound in a late chunk alone — to the end)
+            least = max(n - o, 0) if rings and len(songs) == 1 else 0
+            r = song.render(normalize=0, least=least)
             dry[o : o + len(r)] += r
         ring = None
         if moving[i]:
@@ -1595,8 +1615,8 @@ def _cycle_stems(
             # span: the clocked triggers (pump, sidechain) must reach the
             # buffer's end, or a pump stops partway through a long cycle
             dry = fx_chain(dry, build_chain(fx_units, flat.arr, span=len(dry) / SR))
-        # kept to its real ring (last note + 4 beats + 1 s, as
-        # Song.render sized it), at least the cycle, at most one cycle
+        # kept to its real ring (the cycle or its last note + 4 beats + 1 s,
+        # as Song.render sized it), at least the cycle, at most one cycle
         # of tail: zero padding to 2n doubled a short stem's footprint
         keep = max(n, min(len(dry), 2 * n))
         stem = _pad_trim(dry, keep).copy()

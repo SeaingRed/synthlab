@@ -128,14 +128,14 @@ def test_a_take_is_heard_in_its_editor_and_the_editor_fills_its_pane(studio, ser
     page.wait_for_selector(".take-play")
     page.click('[data-tab-pick="beside"]')
 
-    page.click(".take-item:nth-child(2) .take-hear")
-    page.wait_for_selector('.take-item:nth-child(2) .take-hear[aria-pressed="true"]')
-    page.wait_for_selector('.take-item:nth-child(2) .take-hear[aria-pressed="false"]')
+    page.click(".take-item + .take-item .take-hear")
+    page.wait_for_selector('.take-item + .take-item .take-hear[aria-pressed="true"]')
+    page.wait_for_selector('.take-item + .take-item .take-hear[aria-pressed="false"]')
     page.click(".take-play")
     page.wait_for_selector('.take-play[aria-pressed="true"]:not([data-busy])')
     page.wait_for_selector(".take-at:not([hidden])")
     with page.expect_response(lambda r: "/song/take/" in r.url and "vox-b" in r.url):
-        page.click(".take-item:nth-child(2) .take-row")
+        page.click(".take-item + .take-item .take-row")
     page.wait_for_selector('.take-play[aria-pressed="true"][data-cell-solo*="vox-b"]')
     page.click(".take-play")
     page.wait_for_selector('.take-play[aria-pressed="false"]')

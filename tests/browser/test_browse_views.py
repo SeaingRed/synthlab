@@ -236,8 +236,8 @@ def test_the_library_docks_the_selected_sound_beside_the_list(chromium, seeded):
             "() => [...document.querySelectorAll('.shelf')]"
             ".map((s) => Math.round(s.getBoundingClientRect().top))"
         )
-        # (the core library's eight, the recipes, the six families)
-        assert len(tops) == 15 and tops == sorted(set(tops))
+        # (the core library's nine, the recipes, the six families)
+        assert len(tops) == 16 and tops == sorted(set(tops))
         across = page.evaluate(
             "() => new Set([...document.querySelectorAll('.shelf-recipes .lib-card')]"
             ".map((c) => Math.round(c.getBoundingClientRect().top))).size"

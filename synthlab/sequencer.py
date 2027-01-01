@@ -644,8 +644,12 @@ class Song:
         master_fx: list | None = None,
         normalize: float = 0.89,
         tail_beats: float = 4.0,
+        least: int = 0,
     ) -> np.ndarray:
-        end = 0
+        """The tracks mixed, as long as their last event, `tail_beats` and a
+        second; `least` samples and the same tail at least (a loop whose
+        notes stop early: what its effects ring is heard to its end)."""
+        end = least
         for t in self.tracks.values():
             for start, audio, _ in t.events:
                 end = max(end, start + len(audio))
