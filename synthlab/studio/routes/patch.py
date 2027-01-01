@@ -1102,6 +1102,7 @@ def layer_add(request: Request, form: StrForm, svc: Svc) -> Response:
     if s.free_slot() is None:
         return svc.toast("Every layer holds a sound — clear one first (✕).")
     made = s.add_layer(patch, fx)
+    svc.land_layer(made)
     own = form.get("own") == "1" and made is not None
     if own:
         s.set_follow(made, None)

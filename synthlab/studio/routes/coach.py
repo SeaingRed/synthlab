@@ -89,6 +89,7 @@ def coach_audition(request: Request, form: StrForm, svc: Svc) -> Response:
     `current`: the loop as it is. The session never holds the proposal."""
     s = svc.state
     if form.get("which") == "current":
+        inp = svc.render_inputs("perform")
         result, plays = svc.render("perform"), ""
     else:
         p = (s.coach or {}).get("proposal")
@@ -100,6 +101,9 @@ def coach_audition(request: Request, form: StrForm, svc: Svc) -> Response:
             inp = svc.render_inputs("perform")
         result, plays = svc.render_preview(inp), PLAYS
     cue = {"url": preview_url(result), "autoplay": True}
+    gain = svc.hold_level(inp, result, keep=not plays)  # heard against the loop
+    if gain is not None:
+        cue["gain"] = gain
     if plays:
         cue["plays"] = plays
     return HTMLResponse("", headers={"HX-Trigger": json.dumps({"preview-ready": cue})})

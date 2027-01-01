@@ -17,6 +17,7 @@ A mixin of `StudioService` (the package docstring says why mixins).
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import logging
@@ -31,9 +32,9 @@ from fastapi.templating import Jinja2Templates
 
 from ...sequencer import midi, name_of
 from ...synth import Patch
-from .. import keylevel, song_bridge
+from .. import keylevel, looplevel, song_bridge
 from .. import song_model as sm
-from ..audition import NO_PHRASE, has_slides, phrase_arrangement
+from ..audition import DEFAULT, NO_PHRASE, has_slides, phrase_arrangement
 from ..bassview import phone_speaker
 from ..lru import LRU
 from ..paramui import idle
@@ -43,12 +44,14 @@ from ..render import (
     NOTE_MEMO,
     NoteCache,
     RenderCache,
+    RenderError,
     RenderInputs,
     RenderResult,
     SectionJob,
     StemCache,
     live_render,
     preview_url,
+    render_stems,
     result_of,
 )
 from ..renderstore import RenderStore
@@ -83,6 +86,7 @@ class LoopRender:
     song_levels: LRU[tuple[float, float]]
     song_memo: LRU[dict]
     stem_levels: LRU[dict]
+    loop_held: looplevel.Held | None
     perf: PerfStats
     templates: Jinja2Templates
 
@@ -102,6 +106,7 @@ class LoopRender:
         self.song_levels = LRU(1024)
         self.song_memo = LRU(16)
         self.stem_levels = LRU(4096)
+        self.loop_held = None
         NOTE_MEMO.clear()
 
     # -- the render path ---------------------------------------------------
@@ -465,11 +470,81 @@ class LoopRender:
         its URL — and on Perform, while a saved loop of notes is open on a
         lane (Edit, a launcher slot playing it), `gain`: the dB that plays
         the mix at the keys' level, where the key bus put the same notes
-        (`keylevel`; loop-and-perform.md, "At the keys' level"). audio.js
-        plays the loop at it."""
+        (`keylevel`; loop-and-perform.md, "At the keys' level"). Any other
+        loop on Perform is played at the gain that keeps its lanes where
+        they were (`hold_level`). audio.js plays the loop at it."""
         detail: dict = {"url": preview_url(result)}
-        if view == "perform" and any(k != DRUM_LANE for k in self.state.loop_edit):
-            gain = keylevel.playback_db(self.render_inputs(view), result)
-            if gain is not None:
-                detail["gain"] = gain
+        if view != "perform":
+            return detail
+        inp, gain = self.render_inputs(view), None
+        if any(k != DRUM_LANE for k in self.state.loop_edit):
+            gain = keylevel.playback_db(inp, result)
+        if gain is None:
+            gain = self.hold_level(inp, result)
+        if gain is not None:
+            detail["gain"] = gain
         return detail
+
+    def hold_level(
+        self, inp: RenderInputs, result: RenderResult, *, keep: bool = True
+    ) -> float | None:
+        """The playback gain (dB) at which Perform's loop keeps the lanes it
+        shares with the last one heard at their level (`looplevel`). `keep`
+        False: a proposal's render, heard against the loop and not it."""
+        norm = getattr(result, "norm_gain_db", None)
+        if norm is None:
+            return None
+        gain, held = looplevel.hold(self.loop_held, looplevel.lanes_of(inp), norm)
+        if keep:
+            self.loop_held = held
+        return gain
+
+    def land_layer(self, index: int | None) -> None:
+        """A layer just added, turned down to the loudest lane it joins when
+        it is louder (`looplevel.landing`): both as the loop plays them, the
+        new one on the main lane's notes — or, where either is silent there
+        (an empty grid), every sound on the reference phrase. The cut is a
+        Utility after the sound's own chain: the lane's level would feed
+        the chain (an amp gives it back, and loses its tone) and outlive
+        the sound. It is the sound's (`sound_fx`): the next one picked on
+        the lane drops it."""
+        s = self.state
+        lay = s.layers[index] if index is not None else None
+        if not lay or not lay.get("patch"):
+            return
+        patch, fx = Patch.from_dict(lay["patch"]), lay.get("fx") or []
+
+        def sound(p: Patch, chain: list, arr: Arrangement, level: float):
+            alone = RenderInputs(p, arr, main_fx=chain, main_gain=level)
+            return [x for _, x in render_stems(alone, cache=self.stems)]
+
+        muted = lay.get("muted", False)
+        try:
+            lay["muted"] = True  # the loop without it
+            try:
+                parts = tuple(dict.fromkeys((*self.view_parts("perform"), "synth")))
+                loop = self.render_inputs("perform", parts=parts)
+            finally:
+                lay["muted"] = muted
+            with live_render():
+                arr = s.main_arrangement()
+                new = sound(patch, fx, arr, 1.0)
+                there = [x for _, x in render_stems(loop, cache=self.stems)]
+                if not looplevel.heard(new) or not looplevel.heard(there):
+                    arr = phrase_arrangement(s.arrangement, DEFAULT)
+                    new = sound(patch, fx, arr, 1.0)
+                    there = []
+                    for i, other in enumerate(s.layers):
+                        if i == index or other.get("muted"):
+                            continue
+                        own = s.patch if i == s.active_layer else other.get("patch")
+                        if own and not isinstance(own, Patch):
+                            own = Patch.from_dict(own)
+                        if own:
+                            level = float(other.get("gain", 1.0))
+                            there += sound(own, other.get("fx") or [], arr, level)
+        except RenderError, ValueError, TypeError:
+            return  # it lands at full, and ▶ says what is wrong
+        cut = looplevel.after(fx, looplevel.landing(new[0], there)) if new else None
+        if cut is not None:
+            lay["fx"], lay["sound_fx"] = cut, copy.deepcopy(cut)

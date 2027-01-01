@@ -119,8 +119,11 @@ def fragment_perform_lane_sound(request: Request, form: StrForm, svc: Svc) -> Re
     sound = sounds.find(svc, source, name)
     if sound is None:
         return svc.toast("That sound is gone.")
+    empty = index != s.active_layer and not s.layers[index].get("patch")
+    added = index if empty else s.free_slot() if how == "add" else None
     if not s.lane_sound(index, sound.patch, sound.chain, how=how, label=sound.label):
         return svc.toast("Every layer holds a sound — clear one first.")
+    svc.land_layer(added)
     return _queued(svc)
 
 

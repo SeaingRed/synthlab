@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from synthlab.studio import keylevel, loops
+from synthlab.studio import keylevel, looplevel, loops
 from synthlab.studio.server import create_app
 from synthlab.studio.state.model import Arrangement
 
@@ -112,10 +112,10 @@ def test_an_open_loop_plays_at_the_keys_level_on_perform_and_only_there(client):
     keys = keylevel.keys_gain(keylevel.held_spans(svc.render_inputs("perform")))
     norm = svc.render("perform").norm_gain_db
     assert gain == pytest.approx(round(20 * math.log10(keys) - norm, 2))
-    # Done: the working loop plays at the mix's level again
+    # Done: the working loop plays at its own level again (looplevel.py)
     r = client.post("/loop/edit/done", headers=PERFORM)
     r = client.post("/fragment/preview", data={"view": "perform"}, headers=PERFORM)
-    assert "gain" not in _trigger(r)["preview-ready"]
+    assert _trigger(r)["preview-ready"]["gain"] == -looplevel.ROOM
     # Synths is never turned
     client.post("/loop/edit", data={"name": "keys-1"}, headers=PERFORM)
     r = client.post("/fragment/preview", data={"view": "editor"}, headers=_hx("editor"))

@@ -1616,6 +1616,31 @@ delay's ring at -45 dB stopping 3 s after the layer's last note). Either
 fix moves the renders of existing keys, so it waits for a `RENDER_REV`
 bump.
 
+**The loop holds its level** (`studio/looplevel.py`,
+`tests/studio/test_loop_level.py`): a loop's render is normalised, so a lane
+added used to turn every other one down (1.3 to 19.5 dB over typical
+three-lane stacks). No render and no key moved; on Perform alone, while no
+saved loop is open:
+- `svc.ready` answers `preview-ready` with the `gain` (dB) that leaves the
+  lanes where they were. A loop sharing a lane's sound (patch and chain, or
+  the kit) with the last one heard is that loop edited, and is **held**
+  (`svc.loop_held`, of this run, never saved); one sharing none starts
+  afresh, `ROOM` (3 dB) under full: the room lanes still to come use. The
+  gain stays within `LEAST`..`OVER` (-9..+2 dB): past that the whole loop
+  gives way by the excess alone, and comes back when the lane goes.
+- **A lane added lands no louder than the loudest one there**
+  (`svc.land_layer`: LUFS of its stem on the main lane's notes, its body
+  at most 3 dB over the tallest: a pluck as loud as a pad is taller; the
+  reference phrase where the grid is empty). A quiet sound is never turned
+  up. The cut is a Utility (its `gain`, -24 dB at most) at the end of the
+  sound's own chain, there to see and turn in its rack: the lane's level
+  feeds the chain, so an amp or a drive gave the cut back and lost its
+  tone. It is the sound's (`sound_fx`): the next sound picked on the lane
+  drops it. + Add layer, Use's "add" and a lane head's ▾ on an empty lane
+  or "add" do it; the sound agent and breeding set their own levels.
+- The Coach's ▶ proposed is played against the held level and does not move
+  it. Exports, bounces, the Song page and Synths' ▶ are as they were.
+
 **At the keys' level** (`studio/keylevel.py`,
 `tests/studio/test_take_length_level.py`, `tests/browser/test_take_level.py`):
 a take's loop plays at the level its take was heard at while it was

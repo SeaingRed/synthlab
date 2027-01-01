@@ -103,10 +103,12 @@ class Browse:
                 return self.toast("No such variant.")
             patch, chain, knobs = turned
             label = f"{label} · {variant}"
+        slot = s.free_slot() if how == "add" else None
         if not s.load_sound_as(
             patch, chain, how=how, label=label, knobs=knobs, preview=match
         ):
             return self.toast("Every layer holds a sound — clear one first (✕).")
+        self.land_layer(slot)
         s.save()
         if sound.home_view and self.view_of(request) == sound.home_view:
             resp = self.full_page_with_preview(

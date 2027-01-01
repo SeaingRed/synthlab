@@ -23,6 +23,7 @@ from urllib.parse import unquote
 import numpy as np
 
 from synthlab.studio import loops
+from tests.browser.test_input_matrix import seed
 from tests.browser.test_key_takes import _bench, _take
 
 QUANTUM = 128  # samples: one render quantum
@@ -225,4 +226,45 @@ def test_a_take_off_the_bar_lines_asks_and_fit_makes_it_whole_bars(studio, serve
     # the take's seconds are the loop's whole bars, at its new tempo
     seconds = took * 4 * 60 / meta["bpm"]
     assert abs(bars * 4 * 60 / bpm - seconds) < 0.01
+    assert studio.unexplained() == []
+
+
+def test_a_lane_added_while_it_plays_leaves_the_others_where_they_were(studio, server):
+    """A loud sound put on an empty lane of a playing loop (looplevel.py): the
+    lanes' level at the master, read as the render's gain and the player's."""
+    s = server.state
+    seed(server, cells=[["A2", 0], ["A2", 4], ["C3", 8], ["E3", 12]])
+    s.layers[s.active_layer]["gain"] = 0.3
+    page = studio.open("perform")
+    page.evaluate(READY)
+    page.click("#play")
+    studio.wait_sound()
+
+    def heard() -> tuple[float, float]:
+        """(a lane's dB at the player's output, how far the master is from the
+        render at its gain)."""
+        page.wait_for_timeout(2500)  # the wrap, and the crossfade
+        cue = page.evaluate("() => window.__ready[window.__ready.length - 1]")
+        render, _ = _wav(page.request.get(f"{studio.url}{cue['url']}").body())
+        key = cue["url"].split("/")[-1].split(".")[0]
+        net = server.app.state.svc.cache.get(key).norm_gain_db + cue["gain"]
+        return net, _master_db(page, 4.0) - (_db(render) + cue["gain"])
+
+    net, off = heard()
+    with page.expect_response("**/fragment/perform/lane/sound"):
+        page.evaluate(
+            """() => htmx.ajax("POST", "/fragment/perform/lane/sound",
+                 { values: { index: 1, sound: "recipes:Hard Offbeat Bass",
+                             as: "layer" }, swap: "none" })"""
+        )
+    s.set_follow(1, 0)  # it plays the line too
+    with page.expect_response("**/fragment/preview"):
+        page.evaluate(
+            """() => htmx.ajax("POST", "/fragment/preview",
+                 { values: { view: "perform" }, swap: "none" })"""
+        )
+    net2, off2 = heard()
+    assert abs(net2 - net) < 0.1, (net, net2)
+    assert abs(off2 - off) < 1.0, (off, off2)  # the player applies it
+    page.click("#play")
     assert studio.unexplained() == []
