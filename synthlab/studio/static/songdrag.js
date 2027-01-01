@@ -223,12 +223,7 @@
     const chip = (e.key === "Delete" || e.key === "Backspace") && e.target.closest?.(".take-name")?.parentElement;
     if (!chip || e.repeat) return;
     e.preventDefault();
-    post("/song/take/edit", { op: "remove", ...takeOf(chip) });
-    // the redraw takes the chip (and the keyboard) with it: back to the
-    // grid, once song.js's queued sync has made the new one a tab stop
-    const regrid = () => { if (document.activeElement === document.body) document.querySelector(".arranger-grid")?.focus({ preventScroll: true }); };
-    const later = () => setTimeout(regrid); // every settle for two seconds: another swap's may land first
-    document.addEventListener("htmx:after:settle", later);
-    setTimeout(() => document.removeEventListener("htmx:after:settle", later), 2000);
+    // (the redraw takes the chip, and the keyboard with it: back to the grid)
+    S().songGrid.post("/song/take/edit", { op: "remove", ...takeOf(chip) }, ".arranger-grid");
   });
 })();

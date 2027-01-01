@@ -23,7 +23,7 @@
   // the parts sounding (or not) from the next bar line, the other loops as they are
   const sound = (some, on) => S.looper.launch({ on: slots().map((x) => (some.includes(x) ? on : x.on)) });
   async function split() {
-    const s = S.looper.slotAt(), { assignClip, advance, busy } = S.looper.own;
+    const s = S.looper.slotAt(), { fill, busy } = S.looper;
     if (!s?.clip || busy()) return S.toast?.(busy() ? "Finish the take first." : "Pick a saved loop first.");
     const room = slots().filter((x) => !x.clip && !x.buf).slice(0, 3);
     if (room.length < 3) return S.toast?.("Split needs three empty slots: clear some first (their takes stay in the Loops list).");
@@ -31,30 +31,27 @@
     room.forEach((x, k) => {
       const { level, shape, fx } = PARTS[k];
       // (no notes of its own: the recording's are the first part's)
-      assignClip(x, { clip: s.clip, bars: s.bars, label: `${s.label || "Loop " + s.letter} · ${k + 2}`, level: level * s.level, shape, fx, tape: s.tape, group: s.group, voice: k + 2, peaks: s.peaks });
-      x.buf = s.buf;
+      fill(x, { clip: s.clip, bars: s.bars, label: `${s.label || "Loop " + s.letter} · ${k + 2}`, level: level * s.level, shape, fx, tape: s.tape, group: s.group, voice: k + 2, peaks: s.peaks, buf: s.buf });
     });
-    advance(slots().indexOf(room[2]));
     S.looper.pick(s);
     if (await sound(members(s), true) != null) S.toast?.(`${s.letter}, ${room.map((x) => x.letter).join(", ")}: four parts of one loop. Drag their areas in Change.`);
   }
   async function join() {
     const all = members(S.looper.slotAt());
     if (all.length < 2 || !(await S.ask(`Join them? ${all.slice(1).map((x) => x.letter).join(", ")} leave their slots, ${all[0].letter} stays.`, $("looper-lanes")))) return;
-    for (const x of all.slice(1)) S.looper.own.clear(x);
+    for (const x of all.slice(1)) S.looper.clear(x);
     all[0].group = ""; all[0].voice = 0;
     S.looper.pick(all[0]);
   }
   // Change, Play: a lane a part, or the one wave
   function paint(s) {
-    const all = members(s), four = all.length > 1, box = $("looper-lanes"), one = $("looper-area"), { drawWave, drawArea } = S.looper.own;
+    const all = members(s), four = all.length > 1, box = $("looper-lanes"), one = $("looper-area"), { draw } = S.looper;
     if (!box) return;
     box.hidden = !four; one.hidden = four;
     const [cut, all4, back] = ["split", "toggle", "join"].map((x) => document.querySelector(`#looper [data-split="${x}"]`));
     cut.hidden = four; cut.disabled = !s?.clip; all4.hidden = back.hidden = !four;
     const say = all.some((x) => x.on) ? "■ All 4" : "▶ All 4";
     if (all4.textContent !== say) all4.textContent = say;
-    const draw = (well, x) => { if (x.view && !x.view[2]) { drawWave(well, well.querySelector("canvas"), x, x.view[0], x.view[1], null); drawArea(well, x); } };
     if (!four) return s && draw(one, s);
     [...box.children].forEach((lane, k) => {
       const x = all.find((y) => y.voice === k + 1), b = lane.querySelector("button");

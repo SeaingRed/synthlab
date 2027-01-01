@@ -21,7 +21,6 @@
   const keep = (v) => { try { return v === undefined ? localStorage.getItem("synthlab.lockField") : localStorage.setItem("synthlab.lockField", v); } catch { return null; } };
   const rowOf = (el) => el?.closest?.(".lockrow");
   const locksOf = (row) => { try { return JSON.parse(row.dataset.locks || "{}"); } catch { return {}; } };
-  let drag = null;
 
   function field(row) {
     const sel = row.querySelector(".lock-field");
@@ -59,29 +58,21 @@
   }, true);
 
   const shareAt = (lane, y) => { const r = lane.getBoundingClientRect(); return Math.max(0, Math.min(1, 1 - (y - r.top) / r.height)); };
-  window.addEventListener("pointerdown", (e) => {
-    const lane = e.target.closest?.(".lock-lane:not(.idle)");
-    if (!lane || e.button !== 0) return;
+  S().drag(".lock-lane:not(.idle)", (lane, e) => {
     e.preventDefault(); e.stopPropagation();
-    drag = { row: rowOf(lane), set: new Map() };
-    lane.setPointerCapture(e.pointerId); lane.focus({ preventScroll: true });
-    paintAt(e);
-  }, true);
-  function paintAt(e) {
-    for (const lane of drag.row.querySelectorAll(".lock-lane:not(.idle)")) {
-      const r = lane.getBoundingClientRect();
-      if (e.clientX < r.left - 1 || e.clientX > r.right + 1) continue;
-      const x = Math.round(shareAt(lane, e.clientY) * 1000) / 1000;
-      drag.set.set(lane.dataset.step, x); show(lane, x);
-    }
-  }
-  window.addEventListener("pointermove", (e) => { if (drag) paintAt(e); });
-  window.addEventListener("pointerup", () => {
-    const d = drag;
-    drag = null;
-    if (!d || !d.set.size || !field(d.row)) return;
-    post(d.row, { field: field(d.row), step: [...d.set.keys()].join(","), x: [...d.set.values()].join(",") });
-  });
+    const row = rowOf(lane), set = new Map(); // step -> value, every lane the stroke crossed
+    const move = (at) => {
+      for (const l of row.querySelectorAll(".lock-lane:not(.idle)")) {
+        const r = l.getBoundingClientRect();
+        if (at.clientX < r.left - 1 || at.clientX > r.right + 1) continue;
+        const x = Math.round(shareAt(l, at.clientY) * 1000) / 1000;
+        set.set(l.dataset.step, x); show(l, x);
+      }
+    };
+    lane.focus({ preventScroll: true });
+    move(e);
+    return { move, cancel: paint, end() { if (set.size && field(row)) post(row, { field: field(row), step: [...set.keys()].join(","), x: [...set.values()].join(",") }); } };
+  }, { first: true });
   document.addEventListener("click", (e) => {
     const p = e.target.closest?.(".lock-pill");
     if (!p) return;

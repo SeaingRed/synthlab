@@ -70,6 +70,15 @@ it. `reset_caches` empties it. The folder can be deleted at any time.
 `once(cache, key, render)` is one render a key at a time, for stems,
 sections, takes and returns alike.
 
+**One list a stem: `STEM_READS`** names the `Arrangement` fields each kind
+of stem (main, layer, drums, clips) reads, and `_stem_jobs` hands the key
+and the build the same arrangement with every other field at its default
+(`_reading`): a field a build reads and the list does not name cannot be
+heard, so it cannot be missing from the key unnoticed.
+`tests/studio/test_stem_reads.py` changes every `Arrangement` field in turn
+and fails when a stem's audio moves and its key does not. A new field that
+a stem reads goes on the list *and* in that stem's key payload.
+
 **A stem key carries everything its render reads**
 (`tests/studio/test_render_cache_keys.py`): a layer's includes the
 main velocity lane (`_row_events` reads it when the layer has none of its

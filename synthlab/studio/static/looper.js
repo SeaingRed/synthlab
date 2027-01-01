@@ -54,21 +54,19 @@
 // - Four slots on one recording (loopsplit.js) are slots like any other: they
 //   share a `group`, each its `voice` (1-4, its colour). A scene
 //   (loopscenes.js) is `mix()` kept and `launch()`ed on a bar line.
-// Budget: <= 1095 code lines (250 -> 286: loop key per take + loop-to-sample;
+// Budget: <= 850 code lines (250 -> 286: loop key per take + loop-to-sample;
 // 286 -> 370: live beat pips, pad reset progress, beats/time left, queued states, fixed bar length;
 // 370 -> 440: 1-bar count-in, slot overdub, mini waveform preview;
-// 440 -> 820: the genre board — saved boards and scenes, browsing saved
-// patterns into slots, the board's effects, note variations, freezing notes
-// to audio, the live audio FX a slot, its own MIDI file (loop-midi.js). The
-// board is threaded through the slots and the set: its own island needs an
-// interface between the two first).
+// 440 -> 820: the genre board, and the live audio FX a slot);
 // 820 -> 950: takes of minutes, the ring and what was just played, half /
 // double / undo, mute, bring back, the panels; the arrays are looptake.js's;
 // 950 -> 958: `put`, a loop cut from a live recording into the next slot;
 // 958 -> 1055: a loop played another way as it sounds, scenes of the whole mix
 // on one bar line, and both in the log (their own halves are loopshape.js's
 // and loopscenes.js's; the slots' sources, gains and log are here);
-// 1055 -> 1095: the tape's start and stop, on the same sources.
+// 1055 -> 1095: the tape's start and stop, on the same sources;
+// 1095 -> 850: the board — saved boards and patterns, live notes — is loopboard.js's,
+// over S.looper as loopscenes.js and loopsplit.js are.
 
 (() => {
   "use strict";
@@ -300,168 +298,8 @@
     return own.t0 + Math.max(0, Math.ceil((now + 0.05 - own.t0) / own.bar)) * own.bar;
   }
   // Shift+Space, the rail's stop: every loop stops, a take is dropped, the set's clock stands at the bar line ahead
-  const playingNotes = new Map();
-  let serial = 0, requestId = 0, noteTimer = null;
-  function silenceNotes(slot) {
-    requestId++;
-    for (const [key, voice] of playingNotes) {
-      if (slot && key !== slot) continue;
-      for (const [id, event] of voice.active) {
-        S.loopVoice.release(id, Math.max(ctx().currentTime, event.at + .005));
-      }
-      playingNotes.delete(key);
-    }
-    if (!playingNotes.size) { clearInterval(noteTimer); noteTimer = null; }
-    paint();
-  }
-  let freezeBusy = false, hotSince = 0, retryAfter = 0;
-  function monitorLoad() {
-    const now = performance.now(), load = S.liveLoad;
-    if (!$("board-auto")?.checked || !playingNotes.size || !load || now - load.at > 1000 ||
-        load.cpu < 80 || now < retryAfter || freezeBusy || !slots.some(s => !filled(s))) {
-      hotSince = 0;
-      return;
-    }
-    hotSince ||= now;
-    if (now - hotSince >= 2000) {
-      const candidate = [...playingNotes.values()].find(a => a.slot.clip && !a.freeze && !a.slot.originalNotes);
-      if (candidate) void freezeNotes(candidate, true);
-      retryAfter = now + 10000;
-      hotSince = 0;
-    }
-  }
-  async function freezeNotes(a, automatic = false) {
-    if (a?.slot.originalNotes) return S.toast?.("Restore original notes before freezing.");
-    if (freezeBusy || !a?.slot.clip || a.freeze) return S.toast?.("Start live notes on a saved slot first.");
-    const dest = slots.find(s => !filled(s));
-    if (!dest) return S.toast?.("Leave a slot empty for the frozen audio.");
-    freezeBusy = true;
-    const form = new FormData(), src = a.slot, clip = src.clip;
-    form.set("take", clip);
-    form.set("bpm", String(60 / a.beat));
-    form.set("current", "1");
-    form.set("meter", root().dataset.meter);
-    try {
-      const result = await S.send("/loop/board-render", form);
-      const encoded = result?.headers.get("X-Clip-Name");
-      if (!encoded) return;
-      const name = decodeURIComponent(encoded);
-      const buf = await S.fetchBuffer("/clip/" + encodeURIComponent(name) + ".wav");
-      if (!buf || playingNotes.get(src) !== a || src.clip !== clip || filled(dest) ||
-          (automatic && !$("board-auto")?.checked)) return S.toast?.("Render kept in Clips.");
-      if (Math.abs(buf.duration - a.length) > .02) return S.toast?.("Render length changed. Audio kept in Clips.");
-      assignClip(dest, {clip:name, bars:src.bars, label:"Frozen " + (src.label || src.letter), level:src.level});
-      dest.buf = buf;
-      const now = ctx().currentTime;
-      const at = a.anchor + Math.max(1, Math.ceil((now + .12 - a.anchor) / a.length)) * a.length;
-      a.freeze = {dest, at, buf};
-      S.toast?.("Slot " + src.letter + " switches to audio in " + dest.letter + " next cycle.");
-    } catch (err) { S.toast?.(String(err), "error"); }
-    finally { freezeBusy = false; }
-  }
-  function pumpNotes() {
-    for (const voice of playingNotes.values()) scheduleSlot(voice);
-  }
-  function scheduleSlot(a) {
-    if (!root() || rec || a.slot.on || a.slot.notes !== a.notes) return silenceNotes(a.slot);
-    const now = ctx().currentTime;
-    if (a.freeze) {
-      const {dest, at, buf} = a.freeze;
-      if (dest.buf !== buf || dest.on) a.freeze = null;
-      else if (now + .075 >= at) {
-        if (!runs()) own = {t0:at, bar:a.bar, bpm:60 / a.beat};
-        if (!set.live) begin(at);
-        else if (set.ref == null) resume(at);
-        set.takes[dest.id] = {clip:dest.clip, bars:dest.bars};
-        dest.on = true;
-        startSrc(dest, at);
-        log("play", dest, at, dest.level);
-        playingNotes.delete(a.slot);
-        if (!playingNotes.size) { clearInterval(noteTimer); noteTimer = null; }
-        return paint();
-      }
-    }
-    for (const [id, event] of a.active) if (event.end <= now) a.active.delete(id);
-    if (a.start + a.length < now) {
-      a.start += Math.floor((now - a.start) / a.length) * a.length;
-      a.index = 0;
-    }
-    for (let i = 0; i < 800; i++) {
-      const [offset, duration, midi, velocity] = a.notes[a.index];
-      const at = a.start + offset * a.beat;
-      if (at > now + .075) break;
-      const end = Math.min(at + duration * a.beat, a.start + a.length);
-      if (at >= now - .02 && end > now && a.slot.level > 0) {
-        const id = "loop-preview-" + (++serial);
-        if (!S.loopVoice.play(id, midi, Math.min(1, velocity * a.slot.level), at, end)) {
-          silenceNotes();
-          return S.toast?.("This patch needs rendered playback.");
-        }
-        a.active.set(id, {at, end});
-      }
-      if (++a.index === a.notes.length) { a.start += a.length; a.index = 0; }
-    }
-  }
-  function varyNotes(s, restore) {
-    if (rec || !s.notes?.length) return S.toast?.("Select a recorded note slot.");
-    const source = s.originalNotes || s.notes;
-    if (restore) {
-      silenceNotes(s);
-      s.notes = source;
-      s.originalNotes = null;
-      return;
-    }
-    const value = (id,lo,hi) => Math.max(lo,Math.min(hi,Math.round(Number($("board-"+id).value) || 0)));
-    const shift = value("shift",-24,24), chance = value("chance",0,100);
-    const repeat = value("repeat",1,8), hits = value("hits",0,16);
-    const rate = Number($("board-speed").value), length = s.bars * bb();
-    const result = [];
-    function add(pos,dur,note,velocity) {
-      if (pos >= length || Math.random()*100 >= chance) return;
-      const step = Math.min(dur,length-pos) / repeat;
-      for (let k=0; k<repeat && result.length<=2400; k++) {
-        result.push([pos + k*step, step*(repeat>1 ? .85 : 1), Math.max(0,Math.min(127,note+shift)),velocity]);
-      }
-    }
-    if (hits) {
-      let i=0;
-      for (let k=0; k<16*s.bars*rate; k++) {
-        if ((k*hits)%16 >= hits) continue;
-        const [,dur,note,vel] = source[i++ % source.length];
-        add(k*bb()/16/rate, Math.min(dur,bb()/hits)/rate, note,vel);
-      }
-    } else {
-      for (let pass=0; pass<rate; pass++) {
-        for (const [pos,dur,note,vel] of source) add((pass*length+pos)/rate,dur/rate,note,vel);
-      }
-    }
-    if (!result.length || result.length>2400) return S.toast?.("Choose settings that give 1 to 2400 notes.");
-    silenceNotes(s);
-    s.originalNotes = source;
-    s.notes = result.sort((a,b) => a[0]-b[0]);
-  }
-  async function listenNotes() {
-    if (playingNotes.has(tgt())) return silenceNotes(tgt());
-    const slot = tgt(), token = ++requestId;
-    if (rec || slot.on || slot.stopAt > (ctx()?.currentTime || 0) || !slot.notes?.length)
-      return S.toast?.("Select a stopped keys recording with captured notes.");
-    if (!await S.loopVoice?.ready()) return S.toast?.("Live playback unavailable. Use Add with current synth.");
-    if (token !== requestId || slot.on || rec || !slot.notes?.length) return;
-    const c = ctx(), first = playingNotes.values().next().value;
-    const bar = first?.bar || activeClk()?.bar || barLen();
-    const start = runs() ? nextBar(c) : first
-      ? first.anchor + Math.max(0, Math.ceil((c.currentTime + .03 - first.anchor) / bar)) * bar
-      : c.currentTime + .05;
-    playingNotes.set(slot, {slot, bar, anchor:start, start, notes:slot.notes,
-      length:slot.bars * bar, beat:bar / bb(), index:0, active:new Map()});
-    noteTimer ??= setInterval(pumpNotes, 20);
-    pumpNotes();
-    paint();
-  }
-  window.addEventListener("pagehide", () => silenceNotes());
-
   function halt() {
-    silenceNotes();
+    S.loopBoard.silence();
     const c = ctx(), t = c?.currentTime ?? 0;
     for (const s of slots) { if (s.src) { stopSrc(s); log("stop", s, t); } s.on = false; s.at = 0; s.stopAt = 0; }
     if (rec) cancel("Stopped, so the take was dropped.");
@@ -491,6 +329,15 @@
     set.takes[s.id] = {clip:s.clip, bars:s.bars};
     s.on = true; stopSrc(s, s.wind ? at : 0); play(s, at); log("play", s, at, s.level, s.tape); paint();
   }
+  // a loop comes in on `at`, where its notes were played live (loopboard.js): on the clock that
+  // runs, else the looper's own, of that bar, from there
+  function enter(s, at, { bar, bpm }) {
+    if (!runs()) own = { t0: at, bar, bpm };
+    if (!set.live) begin(at);
+    else if (set.ref == null) resume(at);
+    set.takes[s.id] = { clip: s.clip, bars: s.bars };
+    s.on = true; startSrc(s, at); log("play", s, at, s.level);
+  }
   // the transport stopped: every loop stops and the set's clock stands at the
   // bar line ahead; it started: the playing ones come back on its first bar
   function poll() {
@@ -508,7 +355,6 @@
     }
     // a take of a set length (or as long as one may be) ends itself: its first pass ready before the line
     if (c && rec && !rec.stopping && !rec.dub && c.currentTime > rec.end - 0.4) close(rec.most);
-    monitorLoad();
     if (c) for (const s of slots) if (!s.on && s.stopAt && c.currentTime >= s.stopAt) { s.src = s.wind = null; s.at = 0; s.stopAt = 0; }
     was = on;
     paint();
@@ -579,7 +425,7 @@
     if (from !== src) { try { from?.disconnect(node); } catch {} src.connect(node); from = src; }
   }
   async function record(i, dub = false) {
-    silenceNotes();
+    S.loopBoard.silence();
     if (rec) return;
     const s = slots[i];
     if (dub && !asPlayed(s)) return;
@@ -731,8 +577,8 @@
     const s = tgt();
     if (rec || !s.clip || !s.history?.length) return S.toast?.("Nothing to undo on this loop.");
     const prior = s.history.pop(), from = typeof prior === "string" ? { clip: prior, notes: [] } : prior;
-    silenceNotes(s); s.originalNotes = null;
-    assignClip(s, { ...s, bars: s.bars, ...from, peaks: null });
+    S.loopBoard.silence(s); s.originalNotes = null;
+    fill(s, { ...pack(s), ...from, peaks: null });
     if (s.on && !(await load(s))) { stopSrc(s); s.on = false; }
     again(s);
   }
@@ -750,7 +596,7 @@
     await S.send("/looper/song", form, { refused: "The set was not kept." });
   }
   function clear(s) {
-    if (filled(s) && s.clip) cleared = { i: slots.indexOf(s), clip: s.clip, bars: s.bars, label: s.label, level: s.level, fx: s.fx, shape: s.shape, tape: s.tape, group: s.group, voice: s.voice, scenes: S.loopScenes.forget(slots.indexOf(s)), notes: s.notes, originalNotes: s.originalNotes, history: s.history, peaks: s.peaks };
+    if (filled(s) && s.clip) cleared = { ...pack(s), i: slots.indexOf(s), scenes: S.loopScenes.forget(slots.indexOf(s)) };
     s.originalNotes = null; s.notes = s.notes2 = []; s.history = []; s.label = "";
     if (rec?.i === LET.indexOf(s.letter)) cancel();
     if ((s.on || s.wind) && runs()) log("stop", s, ctx().currentTime);
@@ -761,11 +607,11 @@
     const c = cleared, s = c && (filled(slots[c.i]) ? slots.find((x) => !filled(x)) : slots[c.i]);
     if (!s) return S.toast?.(c ? "Leave a slot empty first." : "Nothing was cleared.");
     if (s === slots[c.i]) c.scenes?.();
-    cleared = null; assignClip(s, c); last = slots.indexOf(s); if (sel === last) advance(last);
+    cleared = null; fill(s, c); last = slots.indexOf(s); if (sel === last) advance(last);
   }
   function newSet() {
     cleared = null; last = 0;
-    silenceNotes();
+    S.loopBoard.silence();
     S.loopScenes.clear();
     soloSlot = null;
     for (const slot of slots) Object.assign(slot, {fx:{...defaultFx}, shape:{...PLAIN}, cyc:null, tape:0, group:"", voice:0});
@@ -792,64 +638,20 @@
     [...box.children].forEach((p, k) => p.dataset.on = k === idx ? "1" : "0");
     return { idx, left };
   }
-  let rows = [], rendering = false;
-  function filterRows() {
-    const needle = $("board-search").value.toLowerCase();
-    $("board-list").replaceChildren(...rows.flatMap(row => {
-      const label = [row.star ? "★" : "", row.title, row.sound, row.kind, row.root, row.scale,
-        row.bpm + " bpm", row.bars + " bars", ...row.tags].join(" ");
-      return (label + row.name).toLowerCase().includes(needle) ? [new Option(label, row.name)] : [];
-    }));
-  }
-  document.addEventListener("input", e => { if (e.target.id === "board-search") filterRows(); });
-  document.addEventListener("toggle", e => {
-    if (e.target.matches?.("#looper .board-browser[open]")) void browse("browse");
-  }, true);
-  async function browse(cmd) {
-    if (rendering) return;
-    rendering = true;
-    try {
-      const form = new FormData();
-      if (cmd === "browse") {
-        const response = await S.send("/loop/board-list", form);
-        if (response && $("board-list")) { rows = JSON.parse(response.text); filterRows(); }
-        return;
-      }
-      const target = slots.find(x => !filled(x)), subject = tgt();
-      const editing = cmd === "effect";
-      if (editing && !subject.clip) return S.toast?.("Select a saved recording first.");
-      if (!target || rec || (!editing && !$("board-list").value)) return S.toast?.("Select a pattern and leave a slot free after recording.");
-      const board = set, length = barLen();
-      form.set("name", $("board-list").value);
-      form.set("current", cmd === "revoice" ? "1" : "0");
-      form.set("meter", root().dataset.meter);
-      form.set("bpm", String(S.tempo?.() || 120));
-      if (editing) {
-        form.set("effect", $("board-effect").value);
-        form.set("clip", subject.clip);
-        form.set("bars", String(subject.bars));
-      }
-      const response = await S.send(editing ? "/loop/board-effect" : "/loop/board-render", form);
-      const encoded = response?.headers.get("X-Clip-Name");
-      if (!encoded) return;
-      if (filled(target) || rec || set !== board || length !== barLen()) return S.toast?.("Board changed. Render saved in Clips.");
-      assignClip(target, {clip:decodeURIComponent(encoded), bars:Number(response.headers.get("X-Board-Bars")), level:1});
-      last = slots.indexOf(target);
-      if (editing) { target.label = `${subject.label || "Loop " + subject.letter} ${$("board-effect").selectedOptions[0].text.toLowerCase()}`; S.toast?.(`In slot ${target.letter}: ▶ plays it.`); }
-      advance(last);
-      paint();
-    } catch (err) { S.toast?.(String(err), "error"); }
-    finally { rendering = false; }
-  }
-  const boardKey = "synthlab.looper.boards.1";
-  function assignClip(s, data) {
+  // a slot's loop, all of it but the audio: what fill() puts back (Undo clear, a saved board, a copy)
+  const pack = (s) => ({ clip: s.clip, bars: s.bars, label: s.label, level: s.level, fx: s.fx, shape: s.shape, tape: s.tape, group: s.group, voice: s.voice,
+    notes: s.notes, notes2: s.notes2, originalNotes: s.originalNotes, history: s.history, peaks: peaksOf(s) });
+  // a saved loop into a slot, as `data` has it (`buf`: its audio, when in hand): a new loop of the set
+  function fill(s, data) {
     s.n++;
     s.id = s.n === 1 ? s.letter : s.letter + s.n;
     Object.assign(s, {clip:data.clip, bars:data.bars, label:data.label, level:data.level,
-      fx:{...defaultFx,...data.fx}, shape:clean(data.shape), tape:data.tape || 0, group:data.group || "", voice:data.voice || 0, originalNotes:data.originalNotes || null, notes:data.notes || [], notes2:data.notes2 || [], peaks:data.peaks, history:[...(data.history || [])], buf:null});
+      fx:{...defaultFx,...data.fx}, shape:clean(data.shape), tape:data.tape || 0, group:data.group || "", voice:data.voice || 0, originalNotes:data.originalNotes || null, notes:data.notes || [], notes2:data.notes2 || [], peaks:data.peaks, history:[...(data.history || [])], buf:data.buf || null});
     setLevel(s); applyFx(s);
     set.takes[s.id] = {clip:s.clip, bars:s.bars};
   }
+  // the Change panel works on `s` now; `next`: Space's selection goes on to an empty slot
+  function turnTo(s, next) { last = slots.indexOf(s); if (next) advance(last); }
   // the mix as it is: a scene (null: a slot with no loop)
   const mix = () => ({ on: slots.map((s) => s.on), solo: soloSlot?.letter || "",
     slots: slots.map((s) => (filled(s) ? { level: s.level, fx: {...defaultFx, ...s.fx}, shape: s.shape, tape: s.tape } : null)) });
@@ -877,53 +679,6 @@
     await Promise.all(slots.map((x,i) => filled(x) && !!want[i] !== x.on ? toggle(i, at) : null));
     if (set.live && set.ref == null && slots.some((s) => s.on)) resume(at);
     return at;
-  }
-  async function boardAction(cmd) {
-    const s = tgt();
-    if (rec || slots.some(x => x.buf && !x.clip)) return S.toast?.("Wait for recorded takes to save.");
-    try {
-      if (cmd === "rename") {
-        const name = prompt("Slot name", s.label || "");
-        if (name !== null) s.label = name.trim().slice(0,48);
-      } else if (cmd === "copy") {
-        const target = slots.find(x => !filled(x));
-        if (!s.clip || !target) return S.toast?.("Select a saved loop and leave one slot empty.");
-        assignClip(target, {...s, group:"", voice:0});
-        target.buf = s.buf;
-        last = slots.indexOf(target);
-      } else if (cmd === "saveBoard" || cmd === "loadBoard") {
-        const boards = new Map(JSON.parse(localStorage.getItem(boardKey) || "[]"));
-        const name = (cmd === "loadBoard" ? $("board-name").value : prompt("Save the loops and scenes as", $("board-name").value || "Session"))?.trim();
-        if (!name) return;
-        if (cmd === "saveBoard") {
-          if (boards.has(name) && !(await S.ask("Replace the saved board “" + name + "”?", root()))) return;
-          boards.set(name, {bar:barLen(), scenes:S.loopScenes.all(), slots:slots.map(x => ({
-            clip:x.clip, bars:x.bars, label:x.label, level:x.level, fx:x.fx, shape:x.shape, tape:x.tape, group:x.group, voice:x.voice, notes:x.notes, originalNotes:x.originalNotes, history:x.history, peaks:peaksOf(x)
-          }))});
-          localStorage.setItem(boardKey, JSON.stringify([...boards]));
-          S.toast?.("Board saved in this browser."); boardNames(name);
-        } else {
-          const data = boards.get(name);
-          if (!data) return S.toast?.("Board not found.");
-          if (Math.abs(data.bar - barLen()) > .001) return S.toast?.("Match the saved bar length: " + data.bar.toFixed(3) + " seconds.");
-          if ((set.live || slots.some(filled)) && !(await S.ask("Load “" + name + "” and discard the current performance log?", root()))) return;
-          newSet();
-          S.loopScenes.load(data.scenes);
-          data.slots.forEach((d,i) => d.clip ? assignClip(slots[i],d) : null);
-        }
-      }
-      paint();
-    } catch (error) { S.toast?.(String(error), "error"); }
-  }
-  function boardNames(pick) {
-    const el = $("board-name");
-    if (!el) return;
-    let names = [];
-    try { names = JSON.parse(localStorage.getItem(boardKey) || "[]").map(([n]) => n); } catch {}
-    const sig = JSON.stringify(names);
-    if (el.dataset.sig !== sig) { el.replaceChildren(...names.map((n) => new Option(n))); el.dataset.sig = sig; }
-    if (pick) el.value = pick;
-    el.disabled = !names.length;
   }
   function peaksOf(s) {
     if (s.peaks || !s.buf) return s.peaks;
@@ -999,6 +754,12 @@
     }
     g.globalAlpha = 1;
   }
+  // a slot's loop in another well (loopsplit.js's lanes, the one wave of Change), as its own row has it now
+  function draw(well, s) {
+    if (!s.view || s.view[2]) return; // (a take going in: its row alone shows it)
+    drawWave(well, well.querySelector("canvas"), s, s.view[0], s.view[1], null);
+    drawArea(well, s);
+  }
   // the bars a loop takes to come round, as it is played
   const turnBars = (s) => s.bars * (s.shape.b - s.shape.a) / s.shape.speed * (s.shape.dir === "pong" ? 2 : 1);
   function paint() {
@@ -1027,12 +788,10 @@
     for (const b of el.querySelectorAll('[data-looper="way"], [data-looper="speed"]')) { attr(b, "aria-pressed", b.dataset.way ? b.dataset.way === t.shape.dir : +b.dataset.speed === t.shape.speed); b.disabled = !on; }
     value($("looper-tape"), t.tape); if ($("looper-tape")) $("looper-tape").disabled = !on;
     if (does("asRecorded")) does("asRecorded").disabled = !on || isPlain(t.shape);
-    const audition = playingNotes.has(t), notes = does("liveNotes");
-    text(notes, audition ? "Stop live notes" : "Live notes"); attr(notes, "aria-pressed", audition);
     if (does("undoDub")) does("undoDub").disabled = !t.history?.length;
     if (does("unclear")) does("unclear").hidden = !cleared;
     S.loopScenes.paint(now);
-    boardNames();
+    S.loopBoard.paint(t);
     const clk = activeClk(), beatSec = (clk?.bar || barLen()) / (clk?.bb || bb()), { idx: beatIdx, left: beatsLeftBar } = paintBeats(clk, now);
     for (const pad of el.querySelectorAll(".looper-pad")) {
       const i = LET.indexOf(pad.dataset.slot), s = slots[i], mine = rec?.i === i;
@@ -1041,7 +800,7 @@
       attr(pad, "data-state", state); attr(pad, "aria-selected", i === sel); attr(pad, "tabindex", i === sel ? 0 : -1);
       pad.toggleAttribute("data-subject", open === "change" && s === t && on);
       pad.toggleAttribute("data-muted", !!s.fx?.muted || !!(soloSlot && soloSlot !== s && filled(s)));
-      const name = playingNotes.has(s) ? "live notes" : s.label || (filled(s) ? (s.clip ? (s.notes?.length ? plural(s.notes.length, "note") : "audio") : "saving…") : "");
+      const name = S.loopBoard.playing(s) ? "live notes" : s.label || (filled(s) ? (s.clip ? (s.notes?.length ? plural(s.notes.length, "note") : "audio") : "saving…") : "");
       text(pad.querySelector(".looper-name"), name);
       let said = "empty", left = "", prog = 0, place = null;
       if (state === "armed") {
@@ -1099,7 +858,7 @@
     if (does("stopAll")) does("stopAll").disabled = !slots.some((s) => s.on);
     el.toggleAttribute("data-empty", !rec && !slots.some(filled));
     if (does("keep")) does("keep").disabled = !set.live || !slots.some((s) => s.clip);
-    for (const cmd of ["sample", "rename", "copy", "half", "twice", "effect", "liveNotes", "vary", "undoVary", "freezeNotes", "noteSong"]) if (does(cmd)) does(cmd).disabled = !t.clip;
+    for (const cmd of ["sample", "half", "twice"]) if (does(cmd)) does(cmd).disabled = !t.clip;
     const at = setAt(now), out = $("looper-clock");
     const say = set.live
       ? (clk && beatIdx >= 0 ? `bar ${Math.floor(at) + 1} · ${beatIdx + 1}/${clk.bb} · ${beatsLeftBar}b left · ${clockOf(at * set.bar)}` : `bar ${Math.floor(at) + 1} · ${clockOf(at * set.bar)}`)
@@ -1150,7 +909,6 @@
       if (slots.some(filled) && !(await S.ask("Clear the twelve slots and start a new set? Every loop stays in the Loops list.", t.closest("button")))) return;
       newSet();
     })();
-    else if (["browse","original","revoice","effect"].includes(what)) void browse(what);
     else if (what === "way" || what === "speed") { const b = t.closest("button"); reshapeLive(it, what === "way" ? { dir: b.dataset.way } : { speed: +b.dataset.speed }); }
     else if (what === "tapeAll") { for (const s of slots) if (filled(s)) s.tape = it.tape; S.toast?.(it.tape ? "Every loop starts and stops like tape now." : "Every loop starts and stops at once now."); }
     else if (what === "asRecorded") reshapeLive(it, PLAIN);
@@ -1164,18 +922,7 @@
       s.fx = {...defaultFx, ...s.fx, muted:!s.fx?.muted};
       voiced([s]);
     }
-    else if (what === "vary" || what === "undoVary") varyNotes(it,what === "undoVary");
-    else if (what === "freezeNotes") void freezeNotes(playingNotes.get(it));
-    else if (what === "midi") S.exportLoopMidi(slots, root().dataset.meter, bb());
-    else if (what === "stopNotes") silenceNotes();
-    else if (what === "noteSong") {
-      const s = it;
-      if (!s.notes?.length || !s.clip) S.toast?.("Select a saved keys recording.");
-      else globalThis.htmx.ajax("POST", "/loop/song", {values:{take:s.clip, as:"pattern"}, swap:"none"});
-    }
-    else if (what === "liveNotes") void listenNotes();
     else if (what === "wide") S.workspace?.rows(el).find(([l]) => /focus/i.test(l))?.[1]();
-    else if (["rename","copy","saveBoard","loadBoard"].includes(what)) void boardAction(what);
     else if (what === "play") void toggle(i);
     else if (what === "dub") void record(i, true);
     else if (what === "clear") clear(slots[i]);
@@ -1227,13 +974,20 @@
     const i = slots.findIndex((x) => !filled(x));
     if (!clip || i < 0) return S.toast?.("Every looper slot is full: the loop is in the Loops list.");
     S.ensureCtx?.(); ctx().resume?.();
-    assignClip(slots[i], { clip, bars, level: 1 }); last = i; advance(i);
+    fill(slots[i], { clip, bars, level: 1 }); turnTo(slots[i], true);
     if (await load(slots[i])) await toggle(i);
     S.toast?.(`In looper slot ${slots[i].letter}, playing.`);
   }
   // (slotAt: the loop of a row, else the Change panel's; for loopshape.js and loopscenes.js)
   const slotAt = (letter) => { const s = letter ? slots[LET.indexOf(letter)] : tgt(); return s && filled(s) ? s : null; };
-  S.looper = { put, slots: () => slots, set: () => set, space, idle, paint, slotAt, shape: reshapeLive, mix, launch,
-    pick: (s) => { sel = last = slots.indexOf(s); paint(); }, own: { assignClip, clear, drawWave, drawArea, advance, busy: () => !!rec } }; // letters.js, transport.js; tests and the console
+  // What the rest of the looper is built on (letters.js, transport.js, livecut.js, loopshape.js, loopscenes.js,
+  // loopsplit.js, loopboard.js; tests and the console). A slot handed out is the slot itself: read it, and
+  // change it through these.
+  S.looper = { slots: () => slots, slotAt, set: () => set, busy: () => !!rec, paint,
+    pick: (s) => { sel = last = slots.indexOf(s); paint(); }, turnTo, // the selection; the Change panel's loop
+    put, fill, pack, clear, reset: newSet, // what is in the slots
+    shape: reshapeLive, mix, launch, enter, draw, // how they play, and look
+    bar: barLen, clock: activeClk, line: () => (runs() ? nextBar(ctx()) : null), // s a bar; the clock that runs, its bar line ahead (null: none does)
+    space, idle };
   S.looperClock = () => own; // click.js: the metronome ticks the looper's own clock while it runs
 })();

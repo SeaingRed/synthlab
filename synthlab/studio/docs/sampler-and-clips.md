@@ -186,7 +186,7 @@ drawer it opens.
     is the route's *path*, which no form field can change without a
     script: choosing one asks for the drawer again
     (`/fragment/clips?whole=1&place_section=`) so each button's
-    `hx-post` names it. One undo step, like every `_commit` — no
+    `hx-post` names it. One undo step, like every `commit_song` — no
     confirm.
   - **"Open in Lab"** on a clip whose `lab.source` is still in the
     source store: `/view/lab?source=<id>` (`&chop=<id>` for a kept

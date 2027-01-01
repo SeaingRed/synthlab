@@ -18,7 +18,7 @@
 //   One exception, `swapNow`: a track's sound edited in the sound dock
 //   (songdock.js) swaps the playing pass where it stands.
 // - songSchedule is the pure half (start / advance / entry / schedule /
-//   remap / locate), run under node by tests/studio/test_song_schedule.py.
+//   remap / passAt / locate), run under node by tests/studio/test_song_schedule.py.
 //   With no `document` nothing else is wired.
 // - `loop` is false (the song), true (the selected section) or [first id,
 //   last id] — a RANGE of sections (songsel.js's `songRange`, which says
@@ -98,6 +98,9 @@
     if (!s || found < 0) return fresh(plan, i, cur.at);
     return cur.pass < s.passes || loop === true ? { ...cur, i, pass: cur.pass % s.passes } : fresh(plan, i + 1, cur.at);
   }
+  // the pass sounding at `t` in the queue `live`, the first that is when two
+  // overlap; `ahead`: one that starts within that long will do
+  const passAt = (live, t, ahead = 0) => live.find((x) => x.at <= t + ahead && t < x.at + x.dur - x.offset);
   // where time `t` falls inside scheduled pass `e`: 1-based song bar, the
   // section, `at` bars into it across ALL its passes (the playlist's x: one
   // sweep through the echoes) and `pos` / `frac` into one repeat of its bars
@@ -120,8 +123,9 @@
   }
   // bars into a section -> samples into it (a ramp's by its own bar lines)
   const barSamples = (s, bars) => (s.bar_starts ? Math.floor(bars / s.cycle_bars) * s.cycle_samples + s.bar_starts[bars % s.cycle_bars] : Math.round(bars * s.cycle_samples / s.cycle_bars));
-  Object.assign(S, { songSchedule: { start, advance, entry, schedule, remap, locate, barSamples } });
+  Object.assign(S, { songSchedule: { start, advance, entry, schedule, remap, passAt, locate, barSamples } });
   if (typeof document === "undefined") return;
+  const G = S.songGrid;
 
   // ---- the player ----------------------------------------------------------
   // live: the scheduled passes (entry + src); bufs: url -> Promise<AudioBuffer>;
@@ -222,7 +226,7 @@
   // read-out (transport.js) holds it as paused
   function pause() {
     const t = S.heardTime();
-    const e = playing && plan && live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
+    const e = playing && plan && passAt(live, t);
     const loc = e && locate(plan, e, t), was = loop;
     stop();
     if (!loc) return;
@@ -283,14 +287,14 @@
   // to the playlist (sync), not to <body>.
   document.addEventListener("song-autoplay", (e) => {
     const d = e.detail || {};
-    if (d.head) { refocus = true; setTimeout(sync, 120); if (!$("song-topbar")) document.querySelector('a[href="/view/song"]')?.click(); sel = null; loop = false; play(true); }
+    if (d.head) { G.keep(".arranger-grid"); setTimeout(sync, 120); if (!$("song-topbar")) document.querySelector('a[href="/view/song"]')?.click(); sel = null; loop = false; play(true); }
     else if (d.section && !playing) { sel = d.section; loop = true; play(); }
   });
   // loop toggled or another section selected: take over at the next pass
   // start; passes already queued past it are cancelled
   function retime(to) {
     if (!playing || !plan) return;
-    const now = ctx().currentTime, cur = live.find((x) => x.at <= now && now < x.at + x.dur - x.offset);
+    const now = ctx().currentTime, cur = passAt(live, now);
     for (const x of live.filter((y) => y.at > now + 0.02)) { try { x.src.stop(); } catch {} live.splice(live.indexOf(x), 1); }
     const at = cur ? cur.at + cur.dur - cur.offset : now + 0.05, here = cur && remap(plan, cur, false);
     cursor = to ? start(plan, { sid: to, at }) : loop === true ? start(plan, { sid: sel ?? cur?.sid, loop: true, at }) : here ? advance(plan, here, loop) : start(plan, { sid: sel, at });
@@ -328,7 +332,7 @@
   // one plain pass (long audio, a range's wrap, a new length) waits for the
   // plan. False: a later edit took over
   async function playingNow(my) {
-    const t = ctx().currentTime, cur = live.find((x) => x.at <= t && t < x.at + x.dur - x.offset), s = cur && plan?.sections[indexOf(plan, cur.sid)];
+    const t = ctx().currentTime, cur = passAt(live, t), s = cur && plan?.sections[indexOf(plan, cur.sid)];
     if (s && !cur.own && !cur.url.includes("after=")) {
       drop(); // the song's coming passes hold the browser's six connections: the plan asks for them again
       const url = `/song/section/${cur.sid}.wav?live=${plan.gain}&v=${my}${cur.head ? "" : "&loop=1"}`;
@@ -351,7 +355,7 @@
   // 40 ms crossfade (it used to wait for the section's next pass: 35 s away
   // in a 16-bar section)
   async function swapNow(my, again) {
-    const c = ctx(), cur = live.find((x) => x.at <= c.currentTime && c.currentTime < x.at + x.dur - x.offset);
+    const c = ctx(), cur = passAt(live, c.currentTime);
     // (the pass that sounds, even one the plan no longer has: a head start's repeat of its section)
     const i = cur ? indexOf(plan, cur.sid) : -1, here = i < 0 ? null : { ...cur, i }, e = here && entry(plan, here, loop);
     if (!e) { hot = false; return; }
@@ -415,7 +419,7 @@
       const p = await fetchPlan(), t = ctx().currentTime;
       if (my !== planGen || !playing) return;
       keep(p); adopt(p);
-      const cur = live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
+      const cur = passAt(live, t);
       if (cur) await load(entry(p, remap(p, cur, loop), loop).url);
       if (my !== planGen || !playing || S.songLive.pinned) return;
       S.songLive.off(); prefetch(); hot = true;
@@ -434,11 +438,13 @@
   function setLoop(on) { if (loop !== on) { loop = on; render(); retime(); } }
   function select(sid) { if (sid && sel !== sid) { sel = sid; render(); if (loop === true) retime(); } }
   const loopKey = () => { const on = loop ? false : S.songRange?.pick?.(true) || true; setLoop(on); if (on && !playing) play(); };
+  // `at(t)`: the pass sounding then; `first`: the oldest still held (the one
+  // about to start, before any sounds); `passes()`: all of them, a copy
   // songrec.js (recording) reads the clock and drives the transport through this
-  S.songClock = () => ({ plan, live, loop, playing, sel, cur, play, stop, setLoop, select, jump: (sid) => { select(sid); retime(sid); }, relive, unlive, whole });
+  S.songClock = () => ({ plan, at: (t, ahead) => passAt(live, t, ahead), first: live[0], passes: () => [...live], loop, playing, sel, play, stop, setLoop, select, jump: (sid) => { select(sid); retime(sid); }, relive, unlive, whole });
 
   // the section sounding now ("": nothing plays): where a sound tried is matched and heard
-  S.songHere = () => { const t = playing ? ctx().currentTime : 0; return (playing && live.find((x) => x.at <= t && t < x.at + x.dur - x.offset)?.sid) || ""; };
+  S.songHere = () => { const t = playing ? ctx().currentTime : 0; return (playing && passAt(live, t)?.sid) || ""; };
 
   // ---- playhead ------------------------------------------------------------
   // The playing section's column geometry (its left edge and the px a bar)
@@ -484,7 +490,7 @@
     if (c.state !== "running") return stop();
     // what is heard now left the graph an output latency ago
     const t = S.heardTime();
-    const e = live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
+    const e = passAt(live, t);
     if (!e) { if (!cursor && !live.some((x) => x.at > t)) stop(); return; } // the song ended
     const loc = (here = locate(plan, e, t)), out = $("song-position");
     if (!loc) return;
@@ -496,7 +502,7 @@
     if (sc && th) {
       const ph = sc.querySelector(".song-playhead") || Object.assign(sc.appendChild(document.createElement("i")), { className: "song-playhead" });
       if (geo?.th !== th) {
-        ph.style.height = `${sc.querySelector(".arranger-grid").offsetHeight}px`; // every lane, scrolled to or not
+        ph.style.height = `${G.el().offsetHeight}px`; // every lane, scrolled to or not
         const r = th.getBoundingClientRect(), box = sc.getBoundingClientRect();
         geo = { th, x: r.left - box.left + sc.scrollLeft, per: r.width / ((+th.dataset.bars || 1) * (+th.dataset.repeats || 1)) };
         document.querySelectorAll(".arr-section.playing").forEach((x) => x.classList.toggle("playing", x === th));
@@ -529,50 +535,25 @@
     lastSid = null; geo = null;
   }
 
-  // ---- arranger grid: one tab stop, a roving cursor ------------------------
-  let cur = null, refocus = false; // cur: {sid, tid} of the cursor cell
-  const grid = () => document.querySelector(".arranger-grid");
-  const rows = () => [...document.querySelectorAll(".arranger-grid tbody .arr-track")].map((tr) => [...tr.querySelectorAll(".arr-cell")]);
-  function mark(g, cell) {
-    g.querySelector(".arr-cell.cursor")?.classList.remove("cursor");
-    cell.classList.add("cursor");
-    g.setAttribute("aria-activedescendant", cell.id);
-    cur = { sid: cell.dataset.sectionId, tid: cell.dataset.trackId };
-  }
+  // ---- arranger grid (songgrid.js): the cursor takes the selection with it ----
   function setCursor(cell, scroll) {
-    const g = grid(); if (!g || !cell) return;
-    mark(g, cell);
+    if (!G.el() || !cell) return;
+    G.point(cell);
     if (scroll) cell.scrollIntoView({ block: "nearest", inline: "nearest" });
-    select(cur.sid);
-  }
-  function initGrid() {
-    const g = grid(); if (!g || g.hasAttribute("tabindex")) return;
-    g.tabIndex = 0; g.setAttribute("role", "grid");
-    g.setAttribute("aria-label", "Timeline: arrows move, Enter opens a block, Delete clears it, D duplicates its section");
-    g.querySelectorAll(".cell-btn").forEach((b) => { b.tabIndex = -1; });
-    const cell = (cur && $(`cell-${cur.sid}-${cur.tid}`)) || rows().flat()[0];
-    if (cell) mark(g, cell);
-  }
-  // every arranger action is an htmx post, so its OOB regions land.
-  // htmx.ajax posts from <body>: every named input on the page rides along
-  // and only the names in `values` are replaced — hence `#post-from`, an
-  // element with no field round it.
-  function post(path, values = {}) {
-    refocus = document.activeElement === grid();
-    htmx.ajax("POST", path, { values, source: $("post-from"), swap: "none" });
+    select(cell.dataset.sectionId);
   }
   const MOVES = { "ArrowLeft": [0, -1], "ArrowRight": [0, 1], "ArrowUp": [-1, 0], "ArrowDown": [1, 0], "Home": [0, -1e3], "End": [0, 1e3] };
   window.addEventListener("keydown", (e) => {
     if (!($("song-topbar") || $("mixer-head")) || e.ctrlKey || e.metaKey || e.altKey) return; // the Mix view plays the song too
-    const g = grid(), k = e.key, drawer = $("song-drawer");
+    const g = G.el(), k = e.key, drawer = $("song-drawer");
     if (k === "Escape") { // not while typing, nor while a menu or dialog owns Esc
-      if (($("song-insp") && !$("song-insp").hidden) && !S.isTypingTarget?.(e.target) && !document.querySelector(":popover-open, dialog[open]")) post("/song/dock/close", { drawer: "1" });
+      if (($("song-insp") && !$("song-insp").hidden) && !S.isTypingTarget?.(e.target) && !document.querySelector(":popover-open, dialog[open]")) G.post("/song/dock/close", { drawer: "1" });
       return;
     }
     if (S.keysBlocked(e.target)) return;
     if (k.toLowerCase() === "l" && !e.repeat) { loopKey(); return; }
     if (!g || e.target !== g || S.songKeys?.(e, g)) return; // songsel.js: a range's keys first
-    const m = rows(), at = g.querySelector(".arr-cell.cursor");
+    const m = G.rows(), at = G.cursor();
     let r = Math.max(0, m.findIndex((row) => row.includes(at))), c = Math.max(0, m[r]?.indexOf(at) ?? 0);
     if (k in MOVES) {
       e.preventDefault(); if (!m.length) return;
@@ -580,18 +561,18 @@
       setCursor(m[r][Math.min(m[r].length - 1, Math.max(0, c + MOVES[k][1]))], true);
       return;
     }
-    const cell = m[r]?.[c], here = cell && { section_id: cell.dataset.sectionId, track_id: cell.dataset.trackId };
+    const cell = m[r]?.[c], here = cell && G.at(cell);
     if (!cell || e.repeat) return;
     if (k === "Enter") {
       e.preventDefault(); // Enter drops the pool pattern open in the drawer, else opens the cell
       const pid = drawer && !drawer.hidden && !drawer.dataset.sectionId && drawer.dataset.patternId;
-      if (pid && drawer.dataset.kind === cell.dataset.kind) post("/song/cell", { ...here, pattern_id: pid });
-      else if (cell.dataset.kind) post("/song/drawer", here);
+      if (pid && drawer.dataset.kind === cell.dataset.kind) G.post("/song/cell", { ...here, pattern_id: pid });
+      else if (cell.dataset.kind) G.post("/song/drawer", here);
     } else if (k === "Delete" || k === "Backspace") {
-      e.preventDefault(); if (cell.dataset.patternId) post("/song/cell", { ...here, pattern_id: "" });
+      e.preventDefault(); if (cell.dataset.patternId) G.post("/song/cell", { ...here, pattern_id: "" });
     } else if (k.toLowerCase() === "d") {
       e.stopImmediatePropagation(); // not piano.js's E
-      post(`/song/section/${encodeURIComponent(here.section_id)}/duplicate`);
+      G.post(`/song/section/${encodeURIComponent(here.section_id)}/duplicate`);
     }
   }, true);
 
@@ -603,10 +584,9 @@
     else if (a === "pause") pause();
     if (a) return;
     const cell = e.target.closest(".arr-cell"), th = e.target.closest(".arr-section");
-    if (cell) { setCursor(cell, false); grid()?.focus({ preventScroll: true }); }
+    if (cell) { setCursor(cell, false); G.el()?.focus({ preventScroll: true }); }
     else if (th && !e.target.closest("button, .menu-pop")) select(th.dataset.sectionId);
   });
-  document.addEventListener("pointerdown", () => { refocus = false; });
 
   // ---- after any region swap -------------------------------------------------
   // .open marks what the drawer shows; opening a cell selects its section
@@ -614,9 +594,7 @@
   let drawerKey = "", opened = false;
   function syncOpen() {
     const d = $("song-drawer"), open = d && !d.hidden, sid = open && d.dataset.sectionId;
-    document.querySelectorAll(".arr-cell.open, .pool-pattern.open").forEach((x) => x.classList.remove("open"));
-    if (sid) $(`cell-${sid}-${d.dataset.trackId}`)?.classList.add("open");
-    else if (open && d.dataset.patternId) $(`pool-${d.dataset.patternId}`)?.classList.add("open");
+    G.open();
     const key = sid ? `cell:${sid}` : open ? "pool" : "";
     if (key === drawerKey) return;
     if (sid) { select(sid); setLoop(true); } else if (drawerKey.startsWith("cell:")) setLoop(false);
@@ -625,8 +603,7 @@
   function sync() {
     if (!($("song-topbar") || $("mixer-head"))) { if (playing || paused) stop(); drawerKey = ""; opened = false; return; }
     if (!opened) { opened = true; prepare(); } // the page, however it was reached
-    initGrid(); syncOpen(); render();
-    if (refocus && document.activeElement === document.body) grid()?.focus({ preventScroll: true });
+    G.init(); syncOpen(); render(); G.restore();
   }
   // htmx fires after:swap on the request's source, which an OOB swap may
   // have detached (a mute button inside the arranger), so watch the DOM for

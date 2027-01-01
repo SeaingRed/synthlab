@@ -104,7 +104,7 @@ from ..kitjobs import KitJobs
 from ..labjobs import LabJobs
 from ..library import by_family as library_by_family
 from ..library import tags as library_tags
-from ..looplevel import Held
+from ..looplevel import Held, Swap
 from ..lru import LRU
 from ..paramui import CONTINUOUS_CHOICES, PARAM_GROUPS, SHAPE_DEPS, spec_of
 from ..perf import PerfStats
@@ -271,6 +271,7 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "sound_browse": ("song",),
     # the level Perform's loop is held at while lanes come and go (looplevel.py)
     "loop_held": ("loop",),
+    "lane_swaps": ("loop",),
     # progress of the song's renders; the change notice after a request
     "events": ("song", "refresh"),
     # regions this request must not re-send
@@ -352,6 +353,8 @@ class StudioService(
         self.sound_browse: dict[str, list] = {}
         # the last loop heard on Perform: its sounds, and the level they had
         self.loop_held: Held | None = None
+        # each lane's last swap matched in level, by its slot
+        self.lane_swaps: dict[int, Swap] = {}
         self.perf = PerfStats()
         # server push (`events.py`): progress of the long renders, and a
         # notice of every committed change for the pages open elsewhere

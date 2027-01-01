@@ -62,18 +62,12 @@
     paint(cv.closest("form"));
   }
 
-  document.addEventListener("pointerdown", (e) => {
-    const cv = e.target.closest?.(".wt-canvas");
-    if (!cv) return;
+  window.synthlab.drag(".wt-canvas", (cv, e) => {
+    const was = [...frames[drawn]], at = drawn;
     e.preventDefault(); last = null;
-    cv.setPointerCapture(e.pointerId);
     stroke(cv, e);
+    return { move: (to) => stroke(cv, to), cancel() { frames[at] = was; paint(cv.closest("form")); } };
   });
-  document.addEventListener("pointermove", (e) => {
-    const cv = e.target.closest?.(".wt-canvas");
-    if (cv && cv.hasPointerCapture(e.pointerId)) stroke(cv, e);
-  });
-  document.addEventListener("pointerup", () => { last = null; });
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-wt-shape]");
     if (!b || !b.form) return;

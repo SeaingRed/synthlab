@@ -763,6 +763,17 @@ next bar line, and into the log. Cleared slots leave every scene (Undo clear
 puts them back); a saved board holds them, an older board's on/off scenes
 still load. Tests: `tests/browser/test_looper_live.py`.
 
+**The board** (`static/loopboard.js`) is what is done with the loops off the
+clock: saved boards, saved patterns browsed into a slot, a loop's versions,
+live notes (and freezing or varying them), the MIDI file. looper.js owns the
+slots, the clock, the takes and the set. **Everything else is built on
+`S.looper`** (the list is at the foot of looper.js): `fill(slot, data)` puts a
+saved loop in a slot and `pack(slot)` is what it takes back, whole (both
+hands' notes, shape, tape, group, history), so Undo clear, a saved board, a
+copy and Undo change cannot each forget a field; `enter(slot, at, clock)`
+brings a loop in where its live notes were; `draw(well, slot)` is a slot's
+wave as its own row has it now. Tests: `tests/browser/test_genre_board.py`.
+
 Not built: tempo
 changes inside a set, the beat in a loop, the looper on another page,
 MIDI control of the pads.

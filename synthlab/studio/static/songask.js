@@ -18,7 +18,7 @@
   function place() {
     const form = $("song-ask");
     if (!form) return;
-    const k = S.songClock?.(), cur = k?.cur, sid = k?.sel || cur?.sid || "", tid = (cur?.sid === sid && cur?.tid) || "";
+    const td = S.songGrid.cursor(), here = td && S.songGrid.at(td), sid = S.songClock?.().sel || here?.section_id || "", tid = (here?.section_id === sid && here?.track_id) || "";
     if ($("ask-section").value !== sid) $("ask-section").value = sid;
     if ($("ask-track").value !== tid) $("ask-track").value = tid;
     const name = (el, sel) => el?.querySelector(sel)?.textContent.trim() || "";

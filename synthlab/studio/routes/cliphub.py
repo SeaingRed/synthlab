@@ -41,6 +41,7 @@ from fastapi.responses import HTMLResponse
 
 from ... import sampler
 from ...core import SR
+from .. import beat as beats
 from .. import cliphub, clipmake, clipmorph, loops, sounds, sources
 from .. import lab as lab_mod
 from ..agent.client import AgentError
@@ -766,12 +767,7 @@ def _commit(
         s.apply_pattern(
             {
                 "name": f"{job.title} beat",
-                "steps": fields["drums"],
-                "bars": fields["drum_bars"],
-                "steps_per_bar": fields["drum_steps"],
-                "swing": fields["drum_swing"],
-                "hits": fields["drum_hits"],
-                "row_swing": fields["drum_row_swing"],
+                **beats.convert(fields, beats.LOOP, beats.BANK),
             }
         )
         if c.fx is not None:

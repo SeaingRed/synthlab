@@ -10,20 +10,19 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from . import lane as ln
 from . import meter as _meter
 from .song_model import fit_pattern
 
-_NOTE_KEYS = ("cells", "velocities", "slides", "cuts")
 _DRUM_KEYS = ("drums", "drum_vel", "drum_hits")
 
 
 def _fit_notes(lane: dict, spb: int, frm: str, to: str) -> dict:
-    """A note lane's cells / velocities / slides / cuts (what `lane` holds
-    of them) on a `spb`-step grid in `frm`, as the grid of `to`."""
+    """A note lane's placed fields (what `lane` holds of them: `lane.py`)
+    on a `spb`-step grid in `frm`, as the grid of `to`."""
     pat = {"kind": "notes", "meter": frm, "steps_per_bar": spb}
-    pat |= {k: lane.get(k) or ([] if k != "velocities" else {}) for k in _NOTE_KEYS}
-    got = fit_pattern(pat, to)
-    return {k: got[k] for k in _NOTE_KEYS if k in lane} | {
+    got = fit_pattern(pat | ln.placed(lane), to)
+    return {k: got[k] for k in ln.PLACED if k in lane} | {
         "steps_per_bar": got["steps_per_bar"]
     }
 
@@ -59,9 +58,7 @@ def fit_arrangement(arr, to: str):
     to = _meter.clean(to)
     if frm == to:
         return arr
-    notes = _fit_notes(
-        {k: getattr(arr, k) for k in _NOTE_KEYS}, arr.steps_per_bar, frm, to
-    )
+    notes = _fit_notes(ln.placed(arr), arr.steps_per_bar, frm, to)
     drums = fit_drum_lane(
         {
             "drums": arr.drums,
@@ -89,14 +86,11 @@ def fit_layer(lay: dict, spb: int, frm: str, to: str) -> dict:
         return lay
     out = dict(lay)
     seq = dict(lay.get("seq") or {})
-    lane = {"cells": lay.get("cells") or []}
-    lane |= {k: seq[k] for k in ("velocities", "slides", "cuts") if k in seq}
-    got = _fit_notes(lane, spb, frm, to)
+    lane = {k: v for k, v in seq.items() if k in ln.PLACED}
+    got = _fit_notes(lane | {"cells": lay.get("cells") or []}, spb, frm, to)
     out["cells"] = got["cells"]
     if lay.get("seq") is not None:
-        out["seq"] = seq | {
-            k: got[k] for k in ("velocities", "slides", "cuts") if k in seq
-        }
+        out["seq"] = seq | {k: got[k] for k in lane}
     return out
 
 

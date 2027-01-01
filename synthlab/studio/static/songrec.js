@@ -81,8 +81,9 @@
   async function begin() {
     const k = clock();
     if (!k) return;
-    const sid = k.sel || k.cur?.sid || document.querySelector(".arr-section")?.dataset.sectionId;
-    const tid = armed || k.cur?.tid, kind = tid && $(`trk-${tid}`)?.dataset.kind;
+    const at = S.songGrid.cursor()?.dataset;
+    const sid = k.sel || at?.sectionId || document.querySelector(".arr-section")?.dataset.sectionId;
+    const tid = armed || at?.trackId, kind = tid && $(`trk-${tid}`)?.dataset.kind;
     if (!sid || !KINDS[kind]) return toast("Arm a synth track (notes), the drums (hits) or an audio track (mic) first.", "error");
     armed = tid;
     const pid = $(`cell-${sid}-${tid}`)?.dataset.patternId || "";

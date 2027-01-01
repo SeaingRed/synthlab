@@ -5,7 +5,7 @@ The looper itself has no route and no state: it records the key bus in the
 page, keeps each loop as a keys take (`POST /take/keys`, so it is in the
 Loops list too) and keeps its slots and its log in the page
 (`static/looper.js`). Keeping the set is what every Song route is — one
-`_commit`, so ONE undo step ("Undo: keep the looper's set"), the regions by
+`commit_song`, so ONE undo step ("Undo: keep the looper's set"), the regions by
 their watches, a refusal a 422 toast with nothing changed. Each section's
 audio of a slot is written to the clip store by its content as it is made
 (one section's audio in memory at a time; the length caps read the takes),
@@ -27,7 +27,7 @@ from .. import looperset as ls
 from .. import meter as _meter
 from .. import song_model as sm
 from ..routing import StrForm, Svc, studio_router
-from .song import _commit
+from .songedit import commit_song
 
 router = studio_router()
 
@@ -90,7 +90,7 @@ def looper_song(request: Request, form: StrForm, svc: Svc) -> Response:
 
     ok = False
     try:  # a refusal, or anything raised, leaves no clip of ours behind
-        r = _commit(svc, change, label="keep the looper's set", then=then)
+        r = commit_song(svc, change, label="keep the looper's set", then=then)
         ok = r.status_code == 200
         return r
     finally:

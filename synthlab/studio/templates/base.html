@@ -42,6 +42,8 @@
      htmx and before anything that issues a prompted request. #}
   <script src="{{ asset('/static/hx-prompt.min.js') }}" defer></script>
   <script src="{{ asset('/static/audio.js') }}" defer></script>
+  {# one pointer's drag, its click and its cancel: before every island that drags with it #}
+  <script src="{{ asset('/static/drag.js') }}" defer></script>
   <script src="{{ asset('/static/soundfind.js') }}" defer></script>
   <script src="{{ asset('/static/sounddock.js') }}" defer></script>
   {# the transport: every player reports to it; the top dock's "now
@@ -52,6 +54,7 @@
   <script src="{{ asset('/static/loopshape.js') }}" defer></script>
   <script src="{{ asset('/static/loopscenes.js') }}" defer></script>
   <script src="{{ asset('/static/loopsplit.js') }}" defer></script>
+  <script src="{{ asset('/static/loopboard.js') }}" defer></script>
   {# ⏺ 30s (everything heard, like for like) and its cutter, whose keys come before the looper's #}
   <script src="{{ asset('/static/liverec.js') }}" defer></script>
   <script src="{{ asset('/static/livecut.js') }}" defer></script>
@@ -158,6 +161,8 @@
   <script src="{{ asset('/static/coach.js') }}" defer></script>
   {# the live vocal chain: the mic through a live rack (livefx.js's stages), the monitor, ⏺ in time #}
   <script src="{{ asset('/static/vocal.js') }}" defer></script>
+  {# the arranger's grid: its cells, cursor, keyboard and marks; every Song island below uses it #}
+  <script src="{{ asset('/static/songgrid.js') }}" defer></script>
   <script src="{{ asset('/static/song.js') }}" defer></script>
   <script src="{{ asset('/static/songlive.js') }}" defer></script>
   <script src="{{ asset('/static/songrec.js') }}" defer></script>

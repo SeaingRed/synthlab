@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse
 
 from .. import projects, projectzip, songdiff, songhistory
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
-from .song import _commit
+from .songedit import commit_song
 
 log = logging.getLogger("synthlab.studio")
 
@@ -169,7 +169,7 @@ def history_edit(vid: str, op: str, form: StrForm, svc: Svc) -> Response:
             return _reload()
         _now, (_meta, was) = projects.version(s, vid)
         s.end_track_edit()  # (its sound is the track's again before it is replaced)
-        return _commit(
+        return commit_song(
             svc,
             lambda song: songdiff.put_back(song, was["song"], kind, part),
             label="put back from a version",

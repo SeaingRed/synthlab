@@ -11,7 +11,7 @@ from .. import limits, songask, takecoach
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
-from .song import _commit
+from .songedit import commit_song, edit_answer
 
 router = studio_router()
 
@@ -72,7 +72,7 @@ def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
                 out["song-autoplay"] = done["heard"]
             return out
 
-        resp = _commit(svc, change, label=label, then=then)
+        resp = commit_song(svc, change, label=label, then=then)
         if took_back and resp.status_code >= 400:
             s.song_redo()  # nothing came of it: the last one stands
         return resp
@@ -104,6 +104,4 @@ def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
 
 
 def _just_said(said: dict) -> Response:
-    from .song import _answer
-
-    return _answer({"song-asked": said})
+    return edit_answer({"song-asked": said})

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Notes keep how they were played when their place changes**: changing the
+  meter, growing a loop or cutting a song at a bar used to drop a note's
+  timing, chance, locks or feel. A long note on a coarse grid is no longer
+  chopped up on a finer one, and triplet timing lands where it was played.
+- **Two-hand loops keep both hands** when you undo a clear or load a saved
+  board in the looper.
+- **A drag you think better of edits nothing**: Escape, or a second finger,
+  calls off a drag on a song block's edge, the arp's notes, the free shaper,
+  the loop cutter, the locks, the voice take and a drawn wavetable.
+- **More to go back to**: adding the loop to the song, and putting the loop's
+  kit on the song, keep a version like every other edit.
 - **A saved sound remembers how you play it**: Room, strum, human, velocity,
   hold and what each key plays are saved with it and come back when you load
   it. “with the sound”, by the Room slider, turns that off.

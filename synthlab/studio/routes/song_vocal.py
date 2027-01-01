@@ -18,7 +18,7 @@ from ..clips import clip_safe
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
 from ..service.songpage import take_bars
 from ..words import plural
-from .song import _answer, _commit
+from .songedit import commit_song, edit_answer
 
 router = studio_router()
 
@@ -86,7 +86,7 @@ def song_take_stack(request: Request, form: StrForm, svc: Svc) -> Response:
         return {"studio-toast": {"message": said["text"]}} if said else None
 
     key = f"comp:{sid}:{tid}" if op in ("pick", "silence") else None
-    return _commit(svc, change, label=f"{op} take", key=key, then=then)
+    return commit_song(svc, change, label=f"{op} take", key=key, then=then)
 
 
 # --- the words ------------------------------------------------------------------------
@@ -180,7 +180,7 @@ def take_words(request: Request, clip: str, form: StrForm, svc: Svc) -> Response
         words = lyrics.align(text, lyrics.spans_of(audio, sr), length, was)
     _save(svc, clip, words)
     said = f"{plural(len(words), 'word')} on {clip}." if words else "Words cleared."
-    return _answer({"studio-toast": {"message": said}})
+    return edit_answer({"studio-toast": {"message": said}})
 
 
 @router.post("/song/take/{clip}/hear")
@@ -211,7 +211,7 @@ def take_hear(request: Request, clip: str, svc: Svc) -> Response | OutsideLock:
                 return svc.toast("That take is gone.")
             _save(svc, clip, words)
         said = f"{plural(len(words), 'word')} on {clip}: check them."
-        return _answer({"studio-toast": {"message": said}})
+        return edit_answer({"studio-toast": {"message": said}})
 
     return OutsideLock(run)
 
@@ -263,7 +263,7 @@ def track_hear(request: Request, track_id: str, svc: Svc) -> Response | OutsideL
             said += f" {plural(len(wrong), 'take')} failed: {wrong[0]}"
         if len(names) > len(todo):
             said += f" {len(names) - len(todo)} left: press it again."
-        return _answer({"studio-toast": {"message": said}})
+        return edit_answer({"studio-toast": {"message": said}})
 
     return OutsideLock(run)
 
@@ -350,7 +350,7 @@ def take_trim(request: Request, form: StrForm, svc: Svc) -> Response:
         }.get(op, f"{clip} plays {got['secs']:.2f} s.")
         return {"studio-toast": {"message": said}}
 
-    return _commit(svc, change, label="trim take", then=then)
+    return commit_song(svc, change, label="trim take", then=then)
 
 
 def _track_words(svc, track_id: str, but: str) -> list[str]:
@@ -388,7 +388,7 @@ def take_rewrite(
             new = lyrics.rewrite(text, how, seconds, others, config=config)
         except AgentError as err:
             return svc.toast(str(err))
-        return _answer({"take-words": {"text": new}})
+        return edit_answer({"take-words": {"text": new}})
 
     return OutsideLock(run)
 
@@ -460,7 +460,7 @@ def take_sing(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLo
                     "take-sung": {},
                 }
 
-            resp = _commit(svc, change, label="new vocal", then=then)
+            resp = commit_song(svc, change, label="new vocal", then=then)
             if resp.status_code >= 400:
                 clips.delete_clip(s.data_dir, name)  # nothing refers to it
             return resp

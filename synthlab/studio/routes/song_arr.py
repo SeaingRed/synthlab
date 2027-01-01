@@ -4,7 +4,7 @@ deleted at a bar of the timeline, the energy lane and "arrange by energy",
 and a transition on a section boundary.
 
 The edits themselves are `studio/songops.py` (pure, on the song dict). A
-route here is what every Song route is (`routes/song.py`): one `_commit` —
+route here is what every Song route is (`routes/song.py`): one `commit_song` —
 so ONE undo step, named — the regions by their watches, a refusal a 422
 toast and nothing changed, the length caps checked on what the edit made.
 What a route adds is what it says afterwards:
@@ -40,9 +40,9 @@ from ..clips import delete_clip
 from ..gen import notes as nt
 from ..routing import StrForm, Svc, studio_router
 from ..service import songpage
-from .song import _commit, _section
 from .song_record import _transition_clip, _transition_spec
 from .song_start import FOREVER, _gen_params, _seed
+from .songedit import commit_song, the_section
 
 router = studio_router()
 
@@ -193,7 +193,7 @@ def song_cells(request: Request, form: StrForm, svc: Svc) -> Response:
             said["more"] = {"song-autoplay": {"section": cells[0][0]}}
 
     rolls = op in ("again", "fill")
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=f"range: {op}"[:40],
@@ -238,7 +238,7 @@ def section_op(request: Request, section_id: str, form: StrForm, svc: Svc):
     said: dict = {}
 
     def change(song):
-        sec = _section(song, section_id)
+        sec = the_section(song, section_id)
         name = sec["name"]
         if op == "split":
             bar = _bar(form, "bar", "The bar")
@@ -273,7 +273,7 @@ def section_op(request: Request, section_id: str, form: StrForm, svc: Svc):
         else:
             raise sm.SongError("No such section edit.")
 
-    return _commit(svc, change, label=f"{op} section"[:40], then=_toast(said))
+    return commit_song(svc, change, label=f"{op} section"[:40], then=_toast(said))
 
 
 # --- the timeline, by its bars ------------------------------------------------------
@@ -328,7 +328,7 @@ def song_bars(request: Request, form: StrForm, svc: Svc) -> Response:
         else:
             raise sm.SongError("No such edit of the timeline.")
 
-    return _commit(svc, change, label=f"{op} bars"[:40], then=_toast(said))
+    return commit_song(svc, change, label=f"{op} bars"[:40], then=_toast(said))
 
 
 # --- the energy lane ----------------------------------------------------------------
@@ -355,7 +355,7 @@ def song_energy(request: Request, form: StrForm, svc: Svc) -> Response:
                 "by energy: thinned from the fullest section."
             )
 
-        return _commit(
+        return commit_song(
             svc,
             arrange,
             label="arrange by energy",
@@ -377,7 +377,7 @@ def song_energy(request: Request, form: StrForm, svc: Svc) -> Response:
             raise sm.SongError("The energy is a number from 0 to 1.")
         so.set_energy(song, sid, v)
 
-    return _commit(svc, change, label="section energy", key=f"energy:{sid}")
+    return commit_song(svc, change, label="section energy", key=f"energy:{sid}")
 
 
 # --- a transition on a boundary -----------------------------------------------------
@@ -416,7 +416,7 @@ def song_boundary(request: Request, form: StrForm, svc: Svc) -> Response:
         bpm = float(s.song["bpm"])
         specs = []
         for m in picked:
-            sec = _section(s.song, m["section_id"])
+            sec = the_section(s.song, m["section_id"])
             form_ = {"kind": m["kind"], "direction": m["direction"]}
             form_["bars"] = str(form.get("bars") or m["bars"])
             specs.append((m, _transition_spec(form_, sec, bpm)))
@@ -435,7 +435,7 @@ def song_boundary(request: Request, form: StrForm, svc: Svc) -> Response:
     def change(song):
         track = audio[0] if audio else sm.add_track(song, "audio", "FX")
         for (m, spec), name in zip(specs, names, strict=True):
-            sec = _section(song, m["section_id"])
+            sec = the_section(song, m["section_id"])
             if len(sec["audio"]) >= limits.MAX_LANE_CLIPS:
                 raise sm.SongError(
                     f"A section holds at most {limits.MAX_LANE_CLIPS} takes."
@@ -451,7 +451,7 @@ def song_boundary(request: Request, form: StrForm, svc: Svc) -> Response:
             "song-audition": {"bar": max(1, at - 1)},
         }
 
-    resp = _commit(svc, change, label="add transition", then=then)
+    resp = commit_song(svc, change, label="add transition", then=then)
     if resp.status_code >= 400:
         for name in wrote:
             delete_clip(s.data_dir, name)  # nothing refers to them

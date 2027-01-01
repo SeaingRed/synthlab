@@ -11,7 +11,7 @@
 //     nothing (the gesture's own edit has not landed yet). `songEdit.key`
 //     is the pure half, run under node by tests/studio/test_song_undo.py.
 //   - The arranger is replaced by an undo's answer: if the grid had the
-//     keyboard it gets it back (its cursor is song.js's and stays put), and
+//     keyboard it gets it back (songgrid.js), and
 //     the topbar — a morph, so the pressed button keeps focus — gets its
 //     play / loop marks back from the player.
 //   - Solo this cell: the drawer's toggle loops GET /song/cell/<section>/
@@ -49,12 +49,11 @@
 
   const $ = (id) => document.getElementById(id);
   const onSong = () => !!$("song-topbar");
-  const grid = () => document.querySelector(".arranger-grid");
 
   // ---- undo / redo ----------------------------------------------------------
-  let down = false, dnd = false, regrid = false;
+  let down = false, dnd = false;
   const off = (b) => b?.getAttribute("aria-disabled") === "true";
-  window.addEventListener("pointerdown", () => { down = true; regrid = false; }, true);
+  window.addEventListener("pointerdown", () => { down = true; }, true);
   for (const t of ["pointerup", "pointercancel", "blur"]) window.addEventListener(t, () => { down = false; }, true);
   document.addEventListener("dragstart", () => { dnd = true; });
   document.addEventListener("dragend", () => { dnd = false; });
@@ -68,7 +67,7 @@
     const b = $(id); // "wait": ours, but mid-gesture or a held key
     if (!b) return;
     if (off(b)) return void S.toast?.(b.title);
-    regrid = document.activeElement === grid();
+    S.songGrid.keep(); // the answer replaces the arranger
     b.click();
   }, true);
   // nothing to move: the buttons stay focusable (aria-disabled), so their
@@ -83,12 +82,6 @@
     $("song-play")?.setAttribute("aria-pressed", String(k.playing && !k.loop));
     $("song-loop")?.setAttribute("aria-pressed", String(k.loop));
   });
-  // the arranger arrives out of band (watched in the DOM, as song.js does);
-  // refocus after song.js's queued sync has made the new grid a tab stop
-  new MutationObserver((recs) => {
-    if (!regrid || !recs.some((r) => [...r.addedNodes].some((n) => n.id === "song-arranger"))) return;
-    queueMicrotask(() => { if (document.activeElement === document.body) grid()?.focus({ preventScroll: true }); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
 
   // ---- solo this cell -------------------------------------------------------
   let solo = null; // {url, bus, src, t0, dur, gen}: what loops, and since when

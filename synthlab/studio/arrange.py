@@ -36,6 +36,7 @@ from ..sequencer import (
 )
 from ..synth import Patch, Synth, at_bpm
 from . import arppattern, guitar, limits, notefeel
+from . import lane as ln
 from . import meter as _meter
 from .curves import CURVABLE, curve_array, lane_array
 from .drumlab import specs_of
@@ -731,11 +732,11 @@ def _mono_timeline(
     jobs: dict = {}
     placed: list = []
     strike = Strikes(patch)  # each line one strike of its first key
-    for k, ln in enumerate(lines):
-        start, _dur, pitch, vel, _slide, *lk = items[ln.first]
+    for k, line in enumerate(lines):
+        start, _dur, pitch, vel, _slide, *lk = items[line.first]
         rr = strike(pitch)
         locked = _locked(patch, lk)  # the line's first note's step locks
-        span = note_span(ln.dur, locked)
+        span = note_span(line.dur, locked)
         n = n_samples(span, SR)
         at = song.beats_to_samples(start)
         held = dict(lk[0]) if lk else {}
@@ -745,11 +746,11 @@ def _mono_timeline(
             if param not in held
         }
         p = locked.tweak(**tweaks) if tweaks else locked
-        if ln.slide and p.glide <= 0:
+        if line.slide and p.glide <= 0:
             p = p.tweak(glide=0.06)  # a slide must audibly glide
         # the cut in samples between the two starts, as the keys hear it
         cut = None
-        if ln.cut is not None:
+        if line.cut is not None:
             nxt = items[lines[k + 1].first][0]
             cut = (song.beats_to_samples(nxt) - at) / SR
         key = (
@@ -757,12 +758,12 @@ def _mono_timeline(
             if tweaks
             else (
                 pitch,
-                ln.dur,
+                line.dur,
                 vel,
-                ln.from_pitch,
+                line.from_pitch,
                 p.glide,
-                ln.gate,
-                tuple(ln.path),
+                line.gate,
+                tuple(line.path),
                 cut,
                 rr,
             )
@@ -775,9 +776,9 @@ def _mono_timeline(
                     pitch,
                     span,
                     vel,
-                    gate=ln.gate,
-                    from_pitch=ln.from_pitch,
-                    path=ln.path,
+                    gate=line.gate,
+                    from_pitch=line.from_pitch,
+                    path=line.path,
                     rr=rr,
                 ),
                 cut,
@@ -1379,13 +1380,7 @@ def layer_arrangement(arr: Arrangement, lay: dict) -> Arrangement:
         cuts=[list(c) for c in lay.get("cuts") or []],
         arp_mode=str(lay.get("arp_mode", "off")),
         arp_octaves=int(lay.get("arp_octaves", 1)),
-        strum=float(lay.get("strum") or 0.0),
-        guitar=dict(lay.get("guitar") or {}),
-        note_nudge=dict(lay.get("note_nudge") or {}),
-        note_chance=dict(lay.get("note_chance") or {}),
-        arp_pattern=dict(lay.get("arp_pattern") or {}),
-        note_feel=dict(lay.get("note_feel") or {}),
-        note_locks=dict(lay.get("note_locks") or {}),
+        **ln.settled(lay),
     )
 
 

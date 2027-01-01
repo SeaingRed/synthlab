@@ -18,7 +18,8 @@ from pathlib import Path
 
 from ...sequencer import SCALES, midi, name_of, scale
 from ...synth import Patch
-from .. import notefeel, schema, song_bridge
+from .. import lane as ln
+from .. import schema, song_bridge
 from ..views import BENCH_VIEWS
 from ..views import RESET_VIEWS as _VIEW_RESETS
 
@@ -639,19 +640,9 @@ LAYER_SEQ_KEYS: tuple[str, ...] = (
     "arp_octaves",
     "cuts",
 )
-# ... and the part of it that is absent while unset (a slot's `seq` from
-# before it existed reads the same): the strum, 0 when not there, and the
-# steps' chance and the timing inside a step (free record),
-# {} when not there
-LAYER_SEQ_OPTIONAL: tuple[str, ...] = (
-    "strum",
-    "guitar",  # the guitar hand, {} when not there
-    "note_chance",
-    "note_nudge",
-    "arp_pattern",  # the arp pattern, {} when not there
-    "note_feel",  # a note's own feel (notefeel.py), {} when not there
-    "note_locks",  # parameter locks (locks.py), {} when not there
-)
+# ... and the part of it that is absent while unset (`lane.OPTIONAL`: a
+# slot's `seq` from before it existed reads the same)
+LAYER_SEQ_OPTIONAL: tuple[str, ...] = ln.OPTIONAL
 
 
 def seq_of(arr) -> dict:
@@ -665,14 +656,7 @@ def seq_of(arr) -> dict:
 def seq_changes(seq: dict) -> dict:
     """A slot's `seq` as `replace(arrangement, **...)` takes it."""
     out = {k: copy.deepcopy(seq[k]) for k in LAYER_SEQ_KEYS if k in seq}
-    out["strum"] = float(seq.get("strum") or 0.0)
-    out["guitar"] = dict(seq.get("guitar") or {})
-    out["note_chance"] = dict(seq.get("note_chance") or {})
-    out["note_nudge"] = dict(seq.get("note_nudge") or {})
-    out["note_feel"] = copy.deepcopy(seq.get("note_feel") or {})
-    out["arp_pattern"] = copy.deepcopy(seq.get("arp_pattern") or {})
-    out["note_locks"] = copy.deepcopy(seq.get("note_locks") or {})
-    return out
+    return out | ln.settled(seq)
 
 
 # -- a note lane (`NOTE_LANE`'s fields) on another grid: Perform's launcher ----
@@ -680,35 +664,21 @@ def loop_window(lane: dict, bars: int) -> dict:
     """`lane` over `bars` bars: its first bars, or — longer — itself
     repeated (a 1-bar loop on a 4-bar grid plays four times). What lies
     past its own end is not carried (a hidden note is not the loop's)."""
-    from .. import song_model as sm  # lazy: as song_bridge's
-
     spb = int(lane["steps_per_bar"])
     period, total = max(1, int(lane["bars"])) * spb, max(1, int(bars)) * spb
-    slides = [[0, int(x)] for x in lane.get("slides") or ()]
     return {
         "bars": max(1, int(bars)),
         "steps_per_bar": spb,
-        "cells": sm._tile(lane.get("cells") or [], period, total),
-        "cuts": sm._tile(lane.get("cuts") or [], period, total),
-        "velocities": sm._tile_keys(lane.get("velocities") or {}, period, total),
-        "slides": sorted({x for _z, x in sm._tile(slides, period, total)}),
-        "note_nudge": sm._tile_keys(lane.get("note_nudge") or {}, period, total),
-        "note_feel": notefeel.tile(lane.get("note_feel") or {}, period, total),
-        # the chance lane (a lane state carries it, {} when none), as velocities
-        **(
-            {"note_chance": sm._tile_keys(lane["note_chance"] or {}, period, total)}
-            if "note_chance" in lane
-            else {}
-        ),
-        # parameter locks, as velocities (a lane state carries them, {} when none)
-        **(
-            {"note_locks": sm._tile_keys(lane["note_locks"] or {}, period, total)}
-            if "note_locks" in lane
-            else {}
-        ),
+        **ln.tile(_own(lane), period, total),
         # a loop's own grid arp (a take of "the keys I held"), when it has one
         **{k: lane[k] for k in ("arp_mode", "arp_octaves", "arp_pattern") if k in lane},
     }
+
+
+def _own(lane: dict) -> dict:
+    """What `lane`'s notes carry, as a lane state holds it: `NOTE_LANE`'s
+    fields always, any other only when `lane` has it."""
+    return ln.placed(lane, [k for k in ln.PLACED if k in NOTE_LANE or k in lane])
 
 
 def regrid_lane(lane: dict, to: int) -> dict:
@@ -716,63 +686,11 @@ def regrid_lane(lane: dict, to: int) -> dict:
     of its own: one meter's step choices are): a note keeps its length on
     a finer grid (`song_model._regrid`), its velocity, slide and cut stay
     on the step it starts."""
-    from .. import song_bridge as sb  # lazy, as above
-    from .. import song_model as sm
-
     bars, spb = max(1, int(lane["bars"])), int(lane["steps_per_bar"])
     if spb == to:
         return dict(lane)
-
-    def starts(step) -> list[int]:
-        return sb._regrid_steps([step], bars, spb, to)
-
-    vel = lane.get("velocities") or {}
-    return {
-        **lane,
-        "steps_per_bar": to,
-        "cells": sm._regrid(lane.get("cells") or [], bars, spb, to),
-        "cuts": [[c[0], s] for c in lane.get("cuts") or () for s in starts(c[1])],
-        "velocities": {str(s): v for k, v in vel.items() for s in starts(k)},
-        "slides": sorted({s for x in lane.get("slides") or () for s in starts(x)}),
-        # a share of a step: as many of the new grid's steps (`to / spb`
-        # times as fine), held inside one of them
-        "note_nudge": {
-            str(s): max(-0.5, min(0.5, float(v) * to / spb))
-            for k, v in (lane.get("note_nudge") or {}).items()
-            for s in starts(k)[:1]
-        },
-        # a note's own feel: the same time in the finer steps (a coarser
-        # grid drops it: `notefeel.regrid`)
-        "note_feel": notefeel.regrid(
-            lane.get("note_feel") or {},
-            bars,
-            spb,
-            to,
-            lane.get("cells") or [],
-            lane.get("cuts") or (),
-        ),
-        # the working loop's chance lane, when a lane has one: as velocities
-        **(
-            {
-                "note_chance": {
-                    str(s): v for k, v in lane["note_chance"].items() for s in starts(k)
-                }
-            }
-            if lane.get("note_chance")
-            else {}
-        ),
-        **(
-            {
-                "note_locks": {
-                    str(s): v
-                    for k, v in lane["note_locks"].items()
-                    for s in starts(k)[:1]
-                }
-            }
-            if "note_locks" in lane
-            else {}
-        ),
-    }
+    moved = ln.regrid(_own(lane), bars, spb, to, hold=True)
+    return {**lane, "steps_per_bar": to, **moved}
 
 
 # The reset scopes whose values belong to the active slot: each slot keeps
@@ -857,17 +775,9 @@ def materialise(lay: dict, arr: Arrangement) -> dict:
         "cuts": [list(c) for c in plain.get("cuts", [])],
         "arp_mode": arr.arp_mode,
         "arp_octaves": arr.arp_octaves,
-        **({"strum": arr.strum} if arr.strum else {}),
-        **({"guitar": dict(arr.guitar)} if arr.guitar else {}),
-        **({"note_nudge": dict(arr.note_nudge)} if arr.note_nudge else {}),
-        **({"note_chance": dict(arr.note_chance)} if arr.note_chance else {}),
-        **({"note_locks": copy.deepcopy(arr.note_locks)} if arr.note_locks else {}),
-        **(
-            {"note_feel": copy.deepcopy(plain["note_feel"])}
-            if plain.get("note_feel")
-            else {}
-        ),
-        **({"arp_pattern": copy.deepcopy(arr.arp_pattern)} if arr.arp_pattern else {}),
+        **ln.optional(arr, [f for f in ln.OPTIONAL if f != "note_feel"]),
+        # (at its own octave, as its cells are; none under an arp)
+        **ln.optional(plain, ("note_feel",)),
     }
     return out
 

@@ -138,3 +138,79 @@ def test_note_variations(studio):
       return [changed.length, changed[0][2], s.notes, s.clip];
     }""")
     assert result == [10, 72, [[0, 1, 60, 0.75]], "Original"]
+
+
+def test_a_cleared_loop_and_a_saved_board_keep_both_hands_notes(studio):
+    page = studio.open()
+    page.on("dialog", lambda dialog: dialog.accept("Hands"))
+    page.evaluate("""() => {
+      Object.assign(synthlab.looper.slots()[0], {
+        clip:"Two", bars:1, id:"A", n:1, notes:[[0,1,60,.8]], notes2:[[1,1,40,.6]]});
+      synthlab.looper.paint();
+    }""")
+    both = "() => { const s = synthlab.looper.slots()[0]; return [s.notes, s.notes2]; }"
+    want = [[[0, 1, 60, 0.8]], [[1, 1, 40, 0.6]]]
+    press = "(c) => document.querySelector(`#looper [data-looper=${c}]`).click()"
+    page.evaluate(press, "clear")
+    assert page.evaluate("() => synthlab.looper.slots()[0].clip") == ""
+    page.evaluate(press, "unclear")
+    assert page.evaluate(both) == want
+    page.evaluate(press, "saveBoard")
+    page.reload()
+    page.evaluate(press, "loadBoard")
+    assert page.evaluate(both) == want
+
+
+def test_frozen_notes_take_over_in_the_empty_slot(studio):
+    """The live notes rendered (the server and the voice stood in for): the
+    audio comes in on the next cycle, the notes stop, and the set has it."""
+    page = studio.open()
+    page.evaluate("""() => {
+      const s = window.synthlab, bar = 60 / s.tempo() * (s.barBeats?.() || 4);
+      Object.assign(s.looper.slots()[0], {clip:"Keys", bars:1, notes:[[0,.5,60,.8]]});
+      s.looper.paint();
+      s.loopVoice = {
+        ready: async () => { s.ensureCtx(); await s.getCtx().resume(); return true; },
+        play: () => true, release: () => {}
+      };
+      s.send = async (path) => ({ headers: new Headers({"X-Clip-Name": "Froz%20en"}) });
+      s.fetchBuffer = async () => {
+        const c = s.getCtx();
+        return c.createBuffer(2, Math.round(bar * c.sampleRate), c.sampleRate);
+      };
+      document.querySelector("[data-looper=liveNotes]").click();
+    }""")
+    live = '[data-looper=liveNotes][aria-pressed="true"]'
+    page.wait_for_selector(live, state="attached")
+    page.evaluate("() => document.querySelector('[data-looper=freezeNotes]').click()")
+    page.wait_for_function("() => synthlab.looper.slots()[1].on", timeout=8000)
+    assert page.evaluate("""() => {
+      const b = synthlab.looper.slots()[1], log = synthlab.looper.set().log;
+      return [b.clip, b.label, !!b.src, log.map((e) => [e.op, e.slot, e.bar])];
+    }""") == ["Froz en", "Frozen A", True, [["play", "B", 0]]]
+    page.wait_for_selector(live, state="detached")
+
+
+def test_a_version_of_a_loop_goes_into_the_empty_slot(studio):
+    page = studio.open()
+    page.evaluate("""() => {
+      const s = window.synthlab;
+      Object.assign(s.looper.slots()[0], {clip:"Keys", bars:2, label:"Riff"});
+      s.looper.paint();
+      s.send = async (path, form) => {
+        window.sent = [path, form.get("clip"), form.get("bars"), !!form.get("effect")];
+        return { headers: new Headers({"X-Clip-Name": "New", "X-Board-Bars": "4"}) };
+      };
+      document.querySelector("#looper [data-looper=effect]").click();
+    }""")
+    page.wait_for_function("() => synthlab.looper.slots()[1].clip === 'New'")
+    assert page.evaluate("() => window.sent") == [
+        "/loop/board-effect",
+        "Keys",
+        "2",
+        True,
+    ]
+    bars, label = page.evaluate(
+        "() => { const b = synthlab.looper.slots()[1]; return [b.bars, b.label]; }"
+    )
+    assert bars == 4 and label.startswith("Riff ")

@@ -27,6 +27,8 @@ import copy
 import logging
 import math
 
+from . import beat as beats
+from . import lane as ln
 from . import limits, notefeel, schema
 from . import meter as _meter
 from . import song_model as sm
@@ -44,18 +46,9 @@ _NOTE_FIELDS = (
     "arp_mode",
     "arp_octaves",
 )
-# ... and what a pattern holds only when set (`schema` drops it at 0)
-# (timing inside a step and the chance lane too: a song pattern plays
-# exactly what its loop plays)
-_NOTE_OPTIONAL = (
-    "strum",
-    "guitar",
-    "note_nudge",
-    "note_chance",
-    "arp_pattern",
-    "note_feel",
-    "note_locks",
-)
+# ... and what a pattern holds only when set (`schema` drops it at 0): a
+# song pattern plays exactly what its loop plays (`lane.py`)
+_NOTE_OPTIONAL = ln.OPTIONAL
 SONG_WIDE = ("bpm", "root", "scale_name", "swing", "drum_swing", "drum_humanize")
 KIT = ("drum_params", "drum_mix", "drum_samples", "drum_chokes", "drum_fx")
 # a lane's own sequencing: velocities, slides, arp (state.LAYER_SEQ_KEYS)
@@ -338,19 +331,7 @@ def intern_pattern(song: dict, index: dict, kind: str, name: str, data: dict) ->
 def drum_data(arr: dict) -> dict:
     """An arrangement's drum lane as a drums pattern — its clock renamed:
     `drum_bars`/`drum_steps` are the pattern's `bars`/`steps`."""
-    return {
-        "bars": arr["drum_bars"],
-        "steps": arr["drum_steps"],
-        "drums": arr["drums"],
-        "drum_vel": arr["drum_vel"],
-        # per-hit data and the rows' own swing: a pattern's `hits` / `swing`
-        # (absent when the loop has none, so its content hash holds)
-        **({"hits": arr["drum_hits"]} if arr.get("drum_hits") else {}),
-        **({"swing": arr["drum_row_swing"]} if arr.get("drum_row_swing") else {}),
-        # the beat's kit and mics: likewise
-        **({"kit": arr["drum_kit"]} if arr.get("drum_kit") else {}),
-        **({"mics": arr["drum_mics"]} if arr.get("drum_mics") else {}),
-    }
+    return beats.convert(arr, beats.LOOP, beats.PATTERN)
 
 
 def apply_kit(track: dict, arr: dict) -> None:
@@ -360,22 +341,13 @@ def apply_kit(track: dict, arr: dict) -> None:
     track |= kit_of(arr)
 
 
-def beat_lane(beat: dict) -> dict:
+def beat_lane(pattern: dict) -> dict:
     """A drums pattern as the Arrangement fields it plays through — the
     inverse of `drum_data`. `drum_hits` / `drum_row_swing` / `drum_kit` /
     `drum_mics` are always here (empty without any) so a pattern put on a
     loop REPLACES the loop's; `schema.ARRANGEMENT` and `arr_dict` drop the
     empty ones."""
-    return {
-        "drums": copy.deepcopy(beat["drums"]),
-        "drum_vel": copy.deepcopy(beat.get("drum_vel") or {}),
-        "drum_bars": beat["bars"],
-        "drum_steps": beat["steps"],
-        "drum_hits": copy.deepcopy(beat.get("hits") or {}),
-        "drum_row_swing": dict(beat.get("swing") or {}),
-        "drum_kit": beat.get("kit") or "",
-        "drum_mics": copy.deepcopy(beat.get("mics") or {}),
-    }
+    return beats.convert(pattern, beats.PATTERN, beats.LOOP)
 
 
 def bank_data(slot: dict) -> dict:
@@ -502,65 +474,19 @@ def pattern_seq(pat: dict, spb: int) -> dict:
     (one pattern length, as `song_model._regrid` moves its cells), in
     `lane_render`'s form: `velocities` None when the pattern has none of
     its own (it plays the main lane's)."""
-    b, s = pat["bars"], pat["steps_per_bar"]
-    moved: dict = {}
-    for k, v in pat["velocities"].items():
-        for x in _regrid_steps([k], b, s, spb):
-            moved.setdefault(str(x), v)
-    chance: dict = {}
-    for k, v in (pat.get("note_chance") or {}).items():
-        for x in _regrid_steps([k], b, s, spb):
-            chance.setdefault(str(x), v)
-    locks: dict = {}  # a lock stays on the first step its note starts on
-    for k, v in (pat.get("note_locks") or {}).items():
-        for x in _regrid_steps([k], b, s, spb)[:1]:
-            locks.setdefault(str(x), v)
-    nudge = _regrid_nudge(pat, spb)
-    feel = notefeel.regrid(
-        pat.get("note_feel"), b, s, spb, pat.get("cells") or [], pat.get("cuts") or ()
-    )
+    own = ln.placed(pat)
+    del own["cells"]  # the caller's (they place its feel's ends)
+    bars, steps = pat["bars"], pat["steps_per_bar"]
+    moved = ln.regrid(own, bars, steps, spb, pat.get("cells") or [])
     return {
-        "velocities": moved if pat["velocities"] else None,
-        "slides": sorted(set(_regrid_steps(pat["slides"], b, s, spb))),
-        "cuts": sm._regrid(pat.get("cuts") or [], b, s, spb),
+        **{k: moved[k] for k in ln.PLACED if k in moved and k not in ln.OPTIONAL},
+        "velocities": moved["velocities"] if pat["velocities"] else None,
         "arp_mode": pat["arp_mode"],
         "arp_octaves": pat["arp_octaves"],
-        **({"strum": pat["strum"]} if pat.get("strum") else {}),
-        **({"guitar": pat["guitar"]} if pat.get("guitar") else {}),
-        **({"arp_pattern": pat["arp_pattern"]} if pat.get("arp_pattern") else {}),
-        # timing inside a step and a step's chance: absent
-        # when the pattern has none, so no lane's key gains them
-        **({"note_nudge": nudge} if nudge else {}),
-        **({"note_chance": chance} if chance else {}),
-        **({"note_feel": feel} if feel else {}),
-        **({"note_locks": locks} if locks else {}),
+        # absent when the pattern has none, so no lane's key gains them
+        **ln.optional(pat, ln.WHOLE),
+        **ln.optional(moved),
     }
-
-
-def _regrid_nudge(pat: dict, spb: int) -> dict:
-    """A pattern's timing inside a step (`note_nudge`, a share of ITS step)
-    on an `spb` grid: the same time, as a share of the step its note
-    lands on (`_regrid_steps`)."""
-    nudge = pat.get("note_nudge") or {}
-    if not nudge:
-        return {}
-    b, s = max(1, pat["bars"]), pat["steps_per_bar"]
-    if s == spb:
-        return {str(k): float(v) for k, v in nudge.items()}
-    out: dict = {}
-    for k, v in nudge.items():
-        x = int(k)
-        if not 0 <= x < b * s:
-            continue
-        if s <= spb:  # a coarse step is k fine ones: the share grows
-            out.setdefault(str(x * max(1, round(spb / s))), float(v) * spb / s)
-        else:  # a fine step lands in the coarse one it starts in
-            k_ = max(1, round(s / spb))
-            out.setdefault(str(x // k_), ((x % k_) + float(v)) / k_)
-    return {k: v for k, v in out.items() if v}
-
-
-# --- tracks -------------------------------------------------------------------
 
 
 def ensure_drums_track(song: dict, arr: dict, fx_drums) -> str:
@@ -779,18 +705,12 @@ def add_lanes_section(
     return sid
 
 
-def beat_data(beat: dict) -> dict:
+def beat_data(slot: dict) -> dict:
     """A beat loop's PATTERN (the Drums bank's shape: `steps`, `bars`,
     `steps_per_bar`, per-hit `hits`, the rows' `row_swing`) as a drums
-    pattern — `bank_data` and the per-hit data (absent when none, so its
-    content hash is a bank slot's)."""
-    return {
-        **bank_data(beat),
-        **({"hits": copy.deepcopy(beat["hits"])} if beat.get("hits") else {}),
-        **({"swing": dict(beat["row_swing"])} if beat.get("row_swing") else {}),
-        **({"kit": beat["kit"]} if beat.get("kit") else {}),
-        **({"mics": copy.deepcopy(beat["mics"])} if beat.get("mics") else {}),
-    }
+    pattern — `bank_data`, and the per-hit data, kit and mics (absent when none,
+    so its content hash is a bank slot's)."""
+    return beats.convert(slot, beats.BANK, beats.PATTERN)
 
 
 def add_scene_section(
@@ -971,40 +891,11 @@ def _lane_seq(pat: dict, spb: int, period: int, total: int, main_vel: dict) -> d
     always its own, so it gets a copy of the main lane's (`main_vel`, the
     loop's) — what it played in the song."""
     seq = pattern_seq(pat, spb)
-    vel = seq["velocities"]
-    slides = [[0, x] for x in seq["slides"]]
+    own = {k: v for k, v in seq.items() if k in ln.PLACED and v is not None}
     return {
-        "velocities": (
-            sm._tile_keys(vel, period, total) if vel is not None else dict(main_vel)
-        ),
-        "slides": sorted({x for _z, x in sm._tile(slides, period, total)}),
-        "cuts": sm._tile(seq["cuts"], period, total),
-        "arp_mode": seq["arp_mode"],
-        "arp_octaves": seq["arp_octaves"],
-        **({"strum": seq["strum"]} if seq.get("strum") else {}),
-        **({"guitar": seq["guitar"]} if seq.get("guitar") else {}),
-        **({"arp_pattern": seq["arp_pattern"]} if seq.get("arp_pattern") else {}),
-        # a slot's own timing inside a step and chance lane (absent unset)
-        **(
-            {"note_nudge": sm._tile_keys(seq["note_nudge"], period, total)}
-            if seq.get("note_nudge")
-            else {}
-        ),
-        **(
-            {"note_chance": sm._tile_keys(seq["note_chance"], period, total)}
-            if seq.get("note_chance")
-            else {}
-        ),
-        **(
-            {"note_feel": notefeel.tile(seq["note_feel"], period, total)}
-            if seq.get("note_feel")
-            else {}
-        ),
-        **(
-            {"note_locks": sm._tile_keys(seq["note_locks"], period, total)}
-            if seq.get("note_locks")
-            else {}
-        ),
+        **seq,
+        "velocities": dict(main_vel),
+        **ln.tile(own, period, total),
     }
 
 
@@ -1047,17 +938,7 @@ def to_loop(song: dict, p: dict) -> None:
             loop = max(b for b in fits if b <= min(loop, cap))
         total = loop * spb
         period = bars * spb
-        arr["cells"] = sm._tile(arr["cells"], period, total)
-        arr["cuts"] = sm._tile(arr.get("cuts") or [], period, total)
-        arr["velocities"] = sm._tile_keys(arr["velocities"], period, total)
-        arr["slides"] = [
-            x for _z, x in sm._tile([[0, x] for x in arr["slides"]], period, total)
-        ]
-        for k in ("note_nudge", "note_chance", "note_locks"):  # absent when none
-            if arr.get(k):
-                arr[k] = sm._tile_keys(arr[k], period, total)
-        if arr.get("note_feel"):
-            arr["note_feel"] = notefeel.tile(arr["note_feel"], period, total)
+        arr |= ln.tile({k: arr[k] for k in ln.PLACED if k in arr}, period, total)
         arr["bars"] = loop
         if p.get("curves"):
             p["curves"] = {

@@ -63,11 +63,9 @@
   if (typeof document === "undefined") return;
 
   // ---- the range --------------------------------------------------------------
-  const $ = (id) => document.getElementById(id), grid = () => document.querySelector(".arranger-grid");
-  const rows = () => [...document.querySelectorAll(".arranger-grid tbody .arr-track")].map((tr) => [...tr.querySelectorAll(".arr-cell")]);
+  const $ = (id) => document.getElementById(id), { el: grid, rows, cursor, post } = S.songGrid;
   const keyOf = (td) => `${td.dataset.sectionId}:${td.dataset.trackId}`, cellOf = (k) => $(`cell-${k.replace(":", "-")}`);
   const where = (td, m = rows()) => { const r = m.findIndex((row) => row.includes(td)); return [r, r < 0 ? -1 : m[r].indexOf(td)]; };
-  const cursor = () => document.querySelector(".arr-cell.cursor");
   let sel = [], anchor = "", corner = "", clip = "", drag = null; // cell keys ("section:track")
   const menu = (td, id) => { if (td.dataset.kind) td.dataset.ctxPop = id; }; // (an audio cell has no menu to swap)
   function paint() {
@@ -88,7 +86,7 @@
     if (!anchor) anchor = keyOf(td);
     corner = keyOf(td); sel = out; paint();
   }
-  const send = (op, more = {}) => S.songSend("/song/cells", { op, cells: sel.join(","), ...more });
+  const send = (op, more = {}) => post("/song/cells", { op, cells: sel.join(","), ...more });
   // the cell `d` = [rows, columns] away from `td`, or undefined
   const beside = (td, d, m = rows()) => { const [r, c] = where(td, m); return m[r + d[0]]?.[c + d[1]]; };
   const ARROWS = { arrowleft: [0, -1], arrowright: [0, 1], arrowup: [-1, 0], arrowdown: [1, 0] };
@@ -106,7 +104,7 @@
     else if (d) { clear(); return false; }
     else if ((k === "delete" || k === "backspace") && sel.length > 1) send("clear");
     else if (mod && k === "c") { clip = sel.length > 1 ? sel.join(",") : ""; if (!clip) return false; }
-    else if (mod && k === "v" && clip) S.songSend("/song/cells", { op: "copy", cells: clip, to_section: td.dataset.sectionId, to_track: td.dataset.trackId });
+    else if (mod && k === "v" && clip) post("/song/cells", { op: "copy", cells: clip, to_section: td.dataset.sectionId, to_track: td.dataset.trackId });
     else if (mod && k === "d") { if (!sel.length) box(td); send("duplicate"); }
     else if (!mod && !e.shiftKey && KEYS[k]) $(KEYS[k])?.click();
     else return false;

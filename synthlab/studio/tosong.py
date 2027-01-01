@@ -24,7 +24,7 @@ edits in `song_bridge` (`add_lanes_section`, `add_scene_section`,
   song's tempo and repeats to the section's end.
 
 Nothing here holds state; each route runs its change inside one
-`routes.song._commit` (one song undo step) and turns an `Ask` raised from
+`routes.songedit.commit_song` (one song undo step) and turns an `Ask` raised from
 the change into `ask_response`.
 """
 

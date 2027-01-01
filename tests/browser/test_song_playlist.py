@@ -13,6 +13,8 @@ handling, not the browser's).
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from synthlab.studio import schema
@@ -584,6 +586,58 @@ def _drag_edge(page, selector: str, bars: float, *, alt=False, hold=None) -> Non
     page.mouse.up()
     if alt:
         page.keyboard.up("Alt")
+
+
+def test_an_edge_drag_that_becomes_a_pinch_edits_nothing(studio, server):
+    """A second finger makes the drag a pinch (zoom.js sends the first one a
+    `pointercancel`): letting go after it trims nothing. Nor does Escape."""
+    use(server)
+    page = studio.open("song")
+    studio.settle()
+    page.click('[data-zoom-to="fit"]')
+    posts = []
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+    edge = "#cell-s4-t1 .blk-edge-r"
+    was = page.locator("#cell-s4-t1 .blk").bounding_box()["width"]
+
+    def pinch():
+        page.evaluate(
+            "() => document.querySelector('#cell-s4-t1')"
+            ".closest('[data-zoom]').dispatchEvent("
+            "new PointerEvent('pointercancel', { bubbles: true, pointerId: -1 }))"
+        )
+
+    for call_off in (pinch, lambda: page.keyboard.press("Escape")):
+        _drag_edge(page, edge, -2, hold=call_off)
+        page.wait_for_timeout(200)
+        assert posts == []
+        assert _span(server, "s4", "t1") == (0, 8)
+        box = page.locator("#cell-s4-t1 .blk").bounding_box()
+        assert box["width"] == pytest.approx(was, abs=0.5)  # as it was drawn
+    _drag_edge(page, edge, -2)  # and the next drag edits as ever
+    _wait(page, lambda: _span(server, "s4", "t1") == (0, 6), "no trim after")
+
+
+def test_two_edits_from_the_keys_before_a_redraw_keep_the_keyboard(studio, server):
+    """The second Delete goes out while the first one's answer is still
+    coming: the grid has the keyboard after both, so Ctrl+Z works."""
+    use(server)
+    page = studio.open("song")
+    studio.settle()
+    page.locator("#cell-s2-t1").evaluate("(c) => synthlab.songGrid.point(c)")
+    page.locator(".arranger-grid").focus()
+    page.route("**/song/cell", lambda r: (time.sleep(0.3), r.continue_()))
+    page.keyboard.press("Delete")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Delete")
+    both = {"t1": None, "t2": None}
+    _wait(page, lambda: _cells(server, "s2") == {"td": "pd", **both}, "both cleared")
+    studio.settle()
+    page.wait_for_function(
+        "() => document.activeElement === synthlab.songGrid.el()", timeout=3000
+    )
+    page.keyboard.press("Control+z")
+    _wait(page, lambda: _cells(server, "s2")["t2"] == "p2", "undo from the grid")
 
 
 def _refused(st, path: str) -> None:

@@ -448,7 +448,7 @@ clip library"): on this page the drawer has a "Place into" bar (section,
 bar, audio track — "first audio track", or a new one when the song has
 none) and a **Place** button on every clip, posting `POST
 /song/section/{id}/clip` (`clip`, `at_bar` 0-based, `track_id`;
-`song_record.place_clip` -> `sm.place_take`). It is a `_commit`, so one
+`song_record.place_clip` -> `sm.place_take`). It is a `commit_song`, so one
 undo step ("place clip") and no confirm; the take appears on its track
 and the drawer stays open on the section and bar that were chosen. The
 Sample Lab's "→ Song" calls the same `place_clip`. On the playlist a clip
@@ -617,7 +617,7 @@ this is neither.
   reconnects it — same content, same id. The project bundle never
   carries it (`sample-lab.md`, "Project export").
 - **Edits** — `POST /song/long`, `op` add | set | remove | tempo, each a
-  `_commit` (one undo step; a dragged level joins by
+  `commit_song` (one undo step; a dragged level joins by
   `key="long:<id>:gain"`). `set` takes `bar` (1-based), `section_id`
   (start at that section), `start`, `bars` (how many song bars play; 0 /
   empty = all), `gain`, `mute`, `name`, `track_id`, and `trim` (signed
@@ -695,7 +695,7 @@ cell's pattern need not fill its section.
 - **`POST /song/cell/span`** (`routes/song.py`): `section_id`,
   `track_id`, `at`, `len` (a span covering the section clears it: "Fill
   section"); or `base=1` with `from` / `to`, the drawer's 1-based
-  inclusive fields; or a spill, `to_section` + `to_len`. One `_commit`
+  inclusive fields; or a spill, `to_section` + `to_len`. One `commit_song`
   ("trim block" / "extend block" / "slide block"),
   `key="span:<section>:<track>"` so a held Alt+arrow or a stepped field
   is one step (a spill never joins: it is its own).
@@ -1022,7 +1022,7 @@ with one is the section with that lane drawn by hand.
   (`mirror_patch_to_track`), as for any lane's unit id; the song's move
   reloads the dock (`follow_track_edit`), which is not checked here.
 - **Twice is once**: the same move replaces its own lane (one per target)
-  and reuses its unit. The unit and the lane are one `_commit`: one undo
+  and reuses its unit. The unit and the lane are one `commit_song`: one undo
   step, "automation move". The toast says the edit in words.
 - The section's own "move left / right" posts the same path with `delta`;
   a `move` field is what selects an automation move.
@@ -1055,7 +1055,7 @@ resonant low-pass swept open over eight bars.
   (`index`) | move (`index`, `dir` ±1) | set (`index`, `name` a parameter,
   `pattern`, `step`, `steps`, a gate's `preset` or `recall` — a ★ preset
   or "defaults" — `value`: `fxrack.edit_chain`, every rack's). Each is a
-  `_commit`, one undo step; a knob's posts share
+  `commit_song`, one undo step; a knob's posts share
   `key="rack:<track>:<index>:<param>"`, so a drag is one step, and a
   press (`fxrack.RACK_PRESSES`) has no key, so two presets are two
   steps. The drawer draws it with THE rack (`fragments/fx_units.html`:
@@ -1127,7 +1127,7 @@ resonant low-pass swept open over eight bars.
 `studio/mixer.py`, `routes/mixer.py`, `service/mixpage.py`,
 `static/mixer.js`; the render is `song-render-export.md`, "The mixer"). The
 song's tracks as channel strips. It edits the SONG and nothing else: every
-edit is a `_commit` (one undo step, saved, `song-changed`).
+edit is a `commit_song` (one undo step, saved, `song-changed`).
 
 - **One request for the levels at a time** (mixer.js `fetchPlan`):
   `/song/plan.json` can render for many seconds, and asked once a settle it
@@ -1266,7 +1266,7 @@ edit is a `_commit` (one undo step, saved, `song-changed`).
 ### Undo and redo
 
 **Undo and redo** (`state/history.py`, `state/song.py` `edit_song`,
-`routes/song.py` `_commit`, `static/songedit.js`;
+`routes/songedit.py` `commit_song`, `static/songedit.js`;
 `tests/studio/test_song_edit.py`, `tests/studio/test_song_undo.py`,
 `tests/browser/test_song.py`). Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y on the Song
 page, and the topbar's ↶ ↷, whose tooltips name the step ("Undo: clear
@@ -1287,7 +1287,7 @@ cell").
   length, sections, tracks and their mix, lanes, the pool, takes and
   placed clips, the Lab's beat, "Add loop to song"
   (`state.loop_into_song`) and the loop's kit on the drums — and a new
-  one is covered by calling it. The routes call it through `_commit`,
+  one is covered by calling it. The routes call it through `commit_song`,
   which only turns a `SongError` into a 422 toast and answers with the
   regions. Its `label=` is what the buttons say. Never assign
   `state.song` and push by hand. A commit that moved nothing, or was
@@ -1335,15 +1335,15 @@ cell").
   may another section). The "↶ take" button
   (`/song/record/undo`, `state.take_history`) keeps its own, narrower
   job — put back the pattern of the *last take*, even with later edits
-  elsewhere in between — and is itself a `_commit`, so Ctrl+Z after it
+  elsewhere in between — and is itself a `commit_song`, so Ctrl+Z after it
   brings the take back. A take whose step Ctrl+Z has undone loses its
-  entry in `take_history` (`routes/song.py` `_moved`): its pattern is
+  entry in `take_history` (`routes/songedit.py` `song_moved`): its pattern is
   already back, and the button must not offer a second undo of it.
   Redo brings the notes back, not the entry — Ctrl+Z covers it.
 - **The other undo domains.** *A track's sound on Synths*
   (`/song/track/{id}/edit-sound`): Synths has its own ring (the patch's,
   empty at the start of each visit) and writes the track's sound into
-  the song in place, tweak by tweak, outside `_commit`. The route marks
+  the song in place, tweak by tweak, outside `commit_song`. The route marks
   the sound as it was (`song_undo_sound`), and the next time the Song
   page uses the ring, whatever the visit left is ONE step ("sound of
   Bass") — so entering is a boundary and leaving pushes a step, if
@@ -1536,7 +1536,7 @@ open; this is the same swap from where the hands are.
 - **Undo: one browse is one step.** Every swap of one browse carries the
   same `browse` token (one open of the menu; one run of steps on the
   button, ended by focus or the pointer leaving it), and the route makes
-  them one undo step, "sound of <Track>" (`_commit`'s `key` =
+  them one undo step, "sound of <Track>" (`commit_song`'s `key` =
   `sound:<track>:<token>`, `window` = ∞). Ctrl+Z gives back the sound
   from before the browse; another browse is another step. A plain pick
   (a track head's menu) is a step of its own. Esc closes the
@@ -1628,7 +1628,7 @@ empties it.
 **Capture** (`POST /song/jam/commit`: `events` as JSON, `bars` — the
 log's length, the bar in progress counted whole; `replace=1`, "as the
 song": the captured sections are then the whole song) appends the jam to
-the song through one `_commit`: ONE undo step ("capture the jam"), the
+the song through one `commit_song`: ONE undo step ("capture the jam"), the
 regions by their watches, `jam-captured` in the `HX-Trigger` (the page
 drops its log and leaves Jam). A refusal is a 422 toast with no trigger,
 so **the log is kept**. `jam.timeline` reads the log as parts — a new
@@ -1706,7 +1706,7 @@ the looper itself is synths.md, "The looper"). The post: `log` (JSON, at
 most `looperset.MAX_EVENTS`: `{bar, slot, op: play | stop | level | shape | fx, v, shape, fx}`, a
 play naming the loop it started, `loop`: its key, "A" or "A2"…), `slots`
 (`{key: {clip, bars}}`, each a clip the store holds), `bars`,
-`bpm`, `meter`. One `_commit`, so ONE undo step ("keep the looper's
+`bpm`, `meter`. One `commit_song`, so ONE undo step ("keep the looper's
 set"); a refusal is a 422 toast and nothing changed.
 
 - **Sections of 8 bars** (`section_bars`: 4, 2 or 1 where 8 would pass a
@@ -2146,7 +2146,7 @@ runs under node in `test_song_playlist.py`):
 **Playlist tools** (`studio/songops.py`, `routes/song_arr.py`, `static/songsel.js`,
 `songline.js`; `tests/studio/test_song_ops.py`, `test_song_arr.py`,
 `tests/browser/test_input_matrix.py`). Each edit below is
-ONE `_commit` (one undo step), pure in `songops.py`, and refuses with the
+ONE `commit_song` (one undo step), pure in `songops.py`, and refuses with the
 usual toast.
 
 **The tool bar is one line on a laptop** (dense.css D27): from
@@ -2466,7 +2466,7 @@ slot's loop is the drawer's row, a whole scene goes by →§.
   small popover, "Move here / Copy here" (Esc or a tap outside: neither).
 - **A move is one undo step**: `POST /song/cell/move` (`from_section`,
   `from_track` -> `section_id`, `track_id`) points the destination at
-  the pattern and clears the source in one `_commit` ("move cell"). The
+  the pattern and clears the source in one `commit_song` ("move cell"). The
   kinds must match, a longer pattern grows the destination, a move onto
   itself changes nothing, and a drawer open on the source follows the
   pattern. A cell of the other kind takes the drop and answers with a

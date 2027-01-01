@@ -1638,6 +1638,15 @@ saved loop is open:
   tone. It is the sound's (`sound_fx`): the next sound picked on the lane
   drops it. + Add layer, Use's "add" and a lane head's ▾ on an empty lane
   or "add" do it; the sound agent and breeding set their own levels.
+- **A sound swapped on a lane plays as loud as the one it replaced**
+  (`svc.lane_voice` before the load, `svc.match_swap` after it; from a lane
+  head's ▾ or any Use pressed on Perform): both on the lane's own notes, by
+  the Song page's rule (`soundmatch.trim_for`: LUFS, up to 24 dB either way,
+  the peak at most 3 dB over the old one's), kept as the same Utility. Sounds
+  tried one after another are all matched to the first (`svc.lane_swaps`, of
+  this run), so a swap that hit a limit hands nothing on; a chain of yours
+  that stays under a new patch keeps one Utility, not one a swap. Not for a
+  Sound that brings its own layers, nor a loop of one lane.
 - The Coach's ▶ proposed is played against the held level and does not move
   it. Exports, bounces, the Song page and Synths' ▶ are as they were.
 

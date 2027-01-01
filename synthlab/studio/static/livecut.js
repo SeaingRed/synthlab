@@ -137,7 +137,7 @@
 
   // ---- the drawing ---------------------------------------------------------------------
   const H = 168, RULER = 14;
-  let wave = null, drag = null; // the waveform's path for one view and width, reused while an end moves
+  let wave = null; // the waveform's path for one view and width, reused while an end moves
   const width = () => Math.max(320, $("[data-cut-wave]")?.clientWidth || 320);
   const xOf = (t) => ((t - st.view[0]) / (st.view[1] - st.view[0])) * width();
   const tOf = (x) => st.view[0] + (x / width()) * (st.view[1] - st.view[0]);
@@ -269,27 +269,26 @@
     if (st && k === "bpm" && v >= st.data.bpm_range[0] && v <= st.data.bpm_range[1]) edit(() => setLength((st.bars * st.data.bar_beats * 60) / v));
   });
   const inWave = (e) => st && e.target instanceof Element && e.target.closest("[data-cut-wave]");
-  document.addEventListener("pointerdown", (e) => {
-    const box = e.button === 0 && inWave(e);
-    if (!box) return;
+  S.drag("[data-cut-wave]", (box, e) => {
+    if (!st) return null;
     const left = box.getBoundingClientRect().left + box.clientLeft, t = tOf(e.clientX - left), end = e.target.dataset?.end || "";
-    drag = { end, left, x: e.clientX, off: t - (end === "b" ? st.b : st.a), len: st.b - st.a, was: snapshot(), t, moved: false };
+    const off = t - (end === "b" ? st.b : st.a), len = st.b - st.a, was = snapshot();
     if (end && end !== "both") st.end = end;
-    box.setPointerCapture(e.pointerId); box.focus({ preventScroll: true }); e.preventDefault();
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (!drag || !st || (!drag.moved && Math.abs(e.clientX - drag.x) < 3)) return;
-    drag.moved = true;
-    if (!drag.end) return;
-    move(drag.end, snapped(Math.max(0, tOf(e.clientX - drag.left) - drag.off), e.altKey), drag.len);
-    draw(); rehear();
-  });
-  document.addEventListener("pointerup", () => {
-    const d = drag;
-    drag = null;
-    if (!d || !st) return;
-    if (d.moved) { if (d.was !== snapshot()) st.undo.push(d.was); } else if (d.t >= st.a && d.t < st.b && (!d.end || d.end === "both")) hear(d.t);
-    draw();
+    box.focus({ preventScroll: true }); e.preventDefault();
+    return {
+      slop: 3, axis: "x",
+      move(e2) {
+        if (!st || !end) return;
+        move(end, snapped(Math.max(0, tOf(e2.clientX - left) - off), e2.altKey), len);
+        draw(); rehear();
+      },
+      end(_e, moved) {
+        if (!st) return;
+        if (moved) { if (was !== snapshot()) st.undo.push(was); } else if (t >= st.a && t < st.b && (!end || end === "both")) hear(t);
+        draw();
+      },
+      cancel() { if (st) { Object.assign(st, JSON.parse(was)); draw(); rehear(); } },
+    };
   });
   document.addEventListener("wheel", (e) => {
     const box = inWave(e);

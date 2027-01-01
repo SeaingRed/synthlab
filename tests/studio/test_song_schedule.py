@@ -12,6 +12,7 @@ following a plan that changed under it (`remap`).
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -268,3 +269,37 @@ def test_remap_follows_an_edited_plan_by_section_id(tmp_path):
     assert (got["sid"], got["pass"]) == ("c", 0)
     # and an emptied song ends playback
     assert run("remap", _plan(), cur, False, tmp_path=tmp_path) is None
+
+
+def _queued(at, dur, offset=0.0, sid="a"):
+    return {"sid": sid, "at": at, "dur": dur, "offset": offset}
+
+
+def test_the_pass_at_a_time_is_the_one_sounding_then(tmp_path):
+    """Every clock on the page (the playhead, the meters, the metronome, the
+    live mixer) asks this one question of the queue."""
+    live = [_queued(10.0, 2.0, sid="a"), _queued(12.0, 4.0, 1.0, sid="b")]
+
+    def at(t, ahead=0):
+        found = run("passAt", live, t, ahead, tmp_path=tmp_path)
+        return found and found["sid"]
+
+    assert at(9.99) is None  # before the song
+    assert at(10.0) == "a" and at(11.999) == "a"
+    assert at(12.0) == "b"  # a boundary belongs to the pass that starts there
+    assert at(14.999) == "b"
+    assert at(15.0) is None  # started a second in: it ends a second early
+    # looking ahead finds a pass about to start, but never skips the one
+    # that still sounds
+    assert at(9.95, 0.1) == "a" and at(11.95, 0.1) == "a"
+
+
+def test_no_island_reads_the_players_queue():
+    """`songClock()` hands out `at`, `first` and `passes()`: a read of the
+    old `.live` finds nothing and says nothing (`?.`)."""
+    for js in Path("synthlab/studio/static").glob("*.js"):
+        src = js.read_text(encoding="utf-8")
+        if "songClock" in src and js.name != "song.js":
+            assert not re.search(r"\.live\??\.(at|find|findLast|filter|some)\b", src), (
+                js.name
+            )

@@ -1,6 +1,6 @@
 """Undo and redo on the Song page (studio docs/song.md, "Undo and redo").
 
-Every song edit funnels through `routes/song.py`'s `_commit`, which pushes
+Every song edit funnels through `routes/songedit.py`'s `commit_song`, which pushes
 the song it replaced onto `StudioState`'s song ring (`state/history.py`):
 so each kind of edit is one step that undoes and redoes to the same JSON,
 without per-route code. Pinned here: the ring itself (depth, byte bound,
@@ -75,7 +75,7 @@ def _state(tmp_path) -> StudioState:
 
 
 def _edit(s: StudioState, n: int, key=None, window=None) -> None:
-    """One committed edit, as `_commit` makes it: a fresh song, then a push."""
+    """One committed edit, as `commit_song` makes it: a fresh song, then a push."""
     old = s.song
     new = copy.deepcopy(old)
     new["sections"][0]["name"] = f"Intro {n}"

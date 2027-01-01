@@ -15,10 +15,6 @@
 //     region swap keeps keyboard focus on the control that was pressed
 //     (a tool, a lane slider) and the horizontal scroll of the arranger and
 //     of the drawer's grid, instead of dropping both;
-//   - the marks scripts put on the arranger (song.js's cursor, open cell
-//     and selected section, `.same`) after htmx's settle, which resets an
-//     id'd element's class to the response's: a second Delete used to clear
-//     the top-left cell, because the cursor's mark was gone.
 //   - a section's ⋯ menu across its own posts: a control marked
 //     `data-stay` (the repeat ±, a section's own chord tools) keeps the menu
 //     open and the keyboard on it — the arranger's redraw replaces the
@@ -32,8 +28,7 @@
   "use strict";
   const S = () => window.synthlab || {};
   const $ = (id) => document.getElementById(id);
-  const grid = () => document.querySelector(".arranger-grid");
-  const cursor = () => document.querySelector(".arr-cell.cursor");
+  const { el: grid, cursor, at, post } = window.synthlab.songGrid;
   const onSong = () => !!$("song-topbar");
 
   // ---- shared patterns light up together ------------------------------------
@@ -52,18 +47,14 @@
   document.addEventListener("focusin", (e) => { if (onSong() && e.target !== grid()) point(pidOf(e.target)); });
 
   // ---- keys on the arranger grid: N new, Ctrl+C / Ctrl+V copy a pattern -----
-  let clip = null, regrid = false; // clip: {pid, kind} of the copied cell's pattern
-  function post(path, values) {
-    regrid = true;
-    htmx.ajax("POST", path, { values, source: $("post-from"), swap: "none" });
-  }
+  let clip = null; // clip: {pid, kind} of the copied cell's pattern
   window.addEventListener("keydown", (e) => {
     const g = grid();
     if (!onSong() || !g || e.target !== g || e.altKey || e.repeat) return;
     const cell = cursor(), k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod && S().songKeys?.(e, g)) return; // songsel.js: a range's Ctrl+C / V / D first
     if (!cell?.dataset.kind) return; // an audio track's cell holds takes
-    const here = { section_id: cell.dataset.sectionId, track_id: cell.dataset.trackId };
+    const here = at(cell);
     if (!mod && k === "n") post("/song/cell/new", here);
     else if (mod && k === "c" && cell.dataset.patternId) {
       clip = { pid: cell.dataset.patternId, kind: cell.dataset.kind };
@@ -85,7 +76,7 @@
   let focused = "", drawerKey = "";
   const scrolls = new Map(); // "arr" | "grid" -> scrollLeft
   document.addEventListener("focusin", (e) => { focused = e.target.closest?.("#song-drawer") ? sig(e.target) : ""; });
-  document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.("#song-drawer")) focused = ""; regrid = false; });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.("#song-drawer")) focused = ""; });
   document.addEventListener("scroll", (e) => {
     const t = e.target;
     if (t.id === "arr-scroll") scrolls.set("arr", t.scrollLeft);
@@ -97,8 +88,6 @@
     if (ids.has("song-arranger") || ids.has("view")) {
       const sc = $("arr-scroll");
       if (sc && scrolls.get("arr")) sc.scrollLeft = scrolls.get("arr");
-      // after song.js's queued sync has made the new grid a tab stop
-      if (regrid) queueMicrotask(() => { if (document.activeElement === document.body) grid()?.focus({ preventScroll: true }); });
     }
     if (ids.has("song-drawer") || ids.has("view")) {
       if (key !== drawerKey) { // another cell or pattern: its own scroll, and into view
@@ -117,17 +106,8 @@
     drawerKey = key;
     light();
   }
-  // htmx's settle puts every id'd element's class back to what the response
-  // said, which drops the marks scripts add: the cursor (the next Delete then
-  // cleared the top-left cell), the open cell, the selected section, .same
-  document.addEventListener("htmx:after:settle", () => {
-    if (!onSong()) return;
-    const d = $("song-drawer"), open = d && !d.hidden;
-    $(grid()?.getAttribute("aria-activedescendant"))?.classList.add("cursor");
-    if (open) $(d.dataset.sectionId ? `cell-${d.dataset.sectionId}-${d.dataset.trackId}` : `pool-${d.dataset.patternId}`)?.classList.add("open");
-    $(`sec-${S().songClock?.().sel}`)?.classList.add("selected");
-    light();
-  });
+  // (a settle resets an id'd element's class: songgrid.js puts its own marks back)
+  document.addEventListener("htmx:after:settle", () => { if (onSong()) light(); });
   // a section's menu stays open across its own ± posts (`data-stay`): the
   // redraw replaces the popover, so it is shown again from its ⋯ button,
   // with the control that was pressed (or its neighbour) under the keyboard

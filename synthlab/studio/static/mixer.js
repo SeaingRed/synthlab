@@ -175,7 +175,7 @@
     if (!c?.playing && !s.pk[0] && !s.pk[1] && !s.held[0] && !s.held[1] && now - Math.max(...s.clip) > 2000) return rest();
     if (!c?.playing || !c.plan) return;
     if (c.plan !== plan && !c.plan.head) { plan = c.plan; drop(); stale(false); light(); } // the player's newest plan
-    const t = S.getCtx().currentTime, e = c.live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
+    const t = S.getCtx().currentTime, e = c.at(t);
     if (e && e.sid !== shown) show(e.sid);
   }
   let queued = false;

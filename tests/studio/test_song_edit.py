@@ -1,16 +1,21 @@
 """The song edit: `StudioState.edit_song`, the one way the session's song
 changes — copied, changed, conformed, held to the length caps, swapped in,
-one song undo step. The routes' `_commit` and the loop bridges (Add loop
+one song undo step. The routes' `commit_song` and the loop bridges (Add loop
 to song, the loop's kit on the drums) all go through it."""
 
 from __future__ import annotations
 
-import pytest
+import copy
+from dataclasses import replace
 
-from synthlab.studio import limits, schema
+import pytest
+from fastapi.testclient import TestClient
+
+from synthlab.studio import limits, schema, versions
 from synthlab.studio import song_model as sm
+from synthlab.studio.server import create_app
 from synthlab.studio.state import StudioState
-from tests.studio.test_song_routes import song_dict
+from tests.studio.test_song_routes import HX, song_dict, use_song
 
 
 @pytest.fixture
@@ -121,3 +126,31 @@ def test_loop_into_song_past_the_cap_is_all_or_nothing(s, monkeypatch):
         s.loop_into_song("Too long")
     assert s.song is before
     assert _undo_label(s) is None
+
+
+@pytest.mark.parametrize(
+    ("path", "form"),
+    [
+        ("/song/section/add", {"name": "Bridge"}),
+        ("/song/from-loop", {"name": "From the loop"}),
+        ("/song/drums/loop-kit", {}),
+    ],
+)
+def test_every_route_that_edits_the_song_keeps_the_song_it_replaced(
+    tmp_path, path, form
+):
+    """The recovery versions (`versions.checkpoint`): an edit from the loop's
+    side is an edit like any other. Both of those skipped it once."""
+    client = TestClient(create_app(data_dir=tmp_path))
+    use_song(client)
+    state = client.app.state.studio
+    state.arrangement = replace(
+        state.arrangement,
+        drums=[["kick", 0], ["snare", 4]],
+        drum_params={"kick": {"decay": 0.9}},
+    )
+    before = copy.deepcopy(state.song)
+    resp = client.post(path, data=form, headers=HX)
+    assert resp.status_code == 200, resp.text
+    assert state.song != before
+    assert list(versions.read(tmp_path, "song_recovery.json").values()) == [before]

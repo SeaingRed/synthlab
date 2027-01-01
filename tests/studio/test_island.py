@@ -318,7 +318,14 @@ def test_every_island_states_a_budget_and_keeps_it():
     # box): voice.js, which records it, has no room — 125
     # songtrim.js (a take's two ends, on its waveform and on its block; the
     # Takes tab's words): songline.js and songedit.js are full — 126
-    assert len(islands) == 126, [p.name for p in islands]
+    # songgrid.js is the arranger's grid, one place for what six Song islands
+    # each did for themselves (the cells, the cursor, the keyboard, the marks)
+    # — 127; drag.js is one pointer's drag, its click and its cancel, for the
+    # seven islands that each listened for it — 128
+    # loopboard.js is what is done with the looper's loops off its clock (saved
+    # boards, saved patterns, live notes): looper.js was over a thousand lines
+    # — 129
+    assert len(islands) == 129, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -437,6 +444,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/deckhid.js",
         "/static/decksets.js",
         "/static/deckui.js",
+        "/static/drag.js",
         "/static/events.js",
         "/static/evolvepad.js",
         "/static/flightrec.js",
@@ -469,6 +477,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/liverec.js",
         "/static/locks.js",
         "/static/loop-midi.js",
+        "/static/loopboard.js",
         "/static/loopdeck.js",
         "/static/looper.js",
         "/static/loopscenes.js",
@@ -506,6 +515,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/songdrag.js",
         "/static/songedit.js",
         "/static/songfocus.js",
+        "/static/songgrid.js",
         "/static/songinsp.js",
         "/static/songline.js",
         "/static/songlive.js",
@@ -1228,17 +1238,50 @@ def test_song_arranger_keyboard_contract():
     through piano.js's shared gate, and D (piano.js's E key) is claimed in
     window capture only while the arranger grid holds focus."""
     js = SONG.read_text(encoding="utf-8")
-    assert "aria-activedescendant" in js
+    assert "aria-activedescendant" in SONGGRID.read_text(encoding="utf-8")
     assert "S.keysBlocked(" in js
     assert (
         'window.addEventListener("keydown"' in js and "stopImmediatePropagation" in js
     )
     for key in ('"Enter"', '"Delete"', '"Escape"', '"ArrowLeft"', '"ArrowDown"'):
         assert key in js, key
-    # every arranger action posts through htmx so the OOB regions land
-    assert js.count("htmx.ajax(") >= 1 and "/song/cell" in js and "/song/drawer" in js
+    # every arranger action posts through the grid's own post (songgrid.js)
+    assert js.count("G.post(") >= 1 and "/song/cell" in js and "/song/drawer" in js
+    assert "htmx.ajax(" not in js
     # drags onto a lane moved out to songdrag.js (the pool's with them)
     assert "dragstart" not in js
+
+
+SONGGRID = Path("synthlab/studio/static/songgrid.js")
+SONG_ISLANDS = ("song", "songcell", "songedit", "songline", "songsel", "songdrag")
+
+
+def test_songgrid_is_the_one_place_that_gives_the_grid_its_keyboard_back(tmp_path):
+    """An edit's answer replaces the arranger, so the keyboard and the marks
+    scripts put on its cells are lost. Each Song island used to put them back
+    its own way, and they disagreed on when; songgrid.js does it for all."""
+    js = SONGGRID.read_text(encoding="utf-8")
+    assert len(_code_lines(SONGGRID)) <= 60
+    assert "Budget: <= 60 code lines" in js
+    html = TestClient(create_app(data_dir=tmp_path)).get("/").text
+    for name in SONG_ISLANDS:
+        other = Path(f"synthlab/studio/static/{name}.js").read_text(encoding="utf-8")
+        assert html.index("/static/songgrid.js") < html.index(f"/static/{name}.js")
+        assert "songGrid" in other, name
+        # the two halves of a hand-made restore
+        assert "refocus" not in other and "regrid" not in other, name
+        assert 'querySelector(".arranger-grid")' not in other, name
+    # one post: audio.js's, whose source has no field round it
+    assert js.count("S.post(") == 1 and "htmx.ajax(" not in js and "fetch(" not in js
+    # htmx's settle resets an id'd element's class to the response's, which
+    # dropped the cursor's mark: the next Delete then cleared the top-left
+    # cell (browser-found). Re-marked from aria-activedescendant, which lives
+    # on the table (no id, so the settle leaves it alone)
+    settle = js[js.index('"htmx:after:settle"') :].split("});")[0]
+    assert "aria-activedescendant" in settle and '"cursor"' in settle
+    assert "open()" in settle and '"selected"' in settle
+    # a pointer that goes down has somewhere else to be
+    assert '"pointerdown"' in js and "preventScroll" in js
 
 
 SONGCELL = Path("synthlab/studio/static/songcell.js")
@@ -1272,20 +1315,17 @@ def test_songcell_keyboard_and_swap_contract():
     for key in ('"n"', '"c"', '"v"'):
         assert key in handler, key
     assert "/song/cell/new" in js and '"/song/cell"' in js
-    assert js.count("htmx.ajax(") == 1 and "fetch(" not in js
+    assert "htmx.ajax(" not in js and "fetch(" not in js  # songgrid.js's post
     assert "localStorage" not in js
     # the regions arrive OOB: watched in the DOM, as song.js does
     assert "MutationObserver" in js and '"song-drawer"' in js
     assert "scrollLeft" in js and "preventScroll" in js
     # smooth scrolling is motion too: calm (the Motion setting) scrolls at once
     assert 'window.synthlab.calm() ? "auto"' in js
-    # htmx's settle resets an id'd element's class to the response's, which
-    # dropped song.js's cursor mark: the next Delete then cleared the
-    # top-left cell (browser-found). Re-marked from aria-activedescendant,
-    # which lives on the table (no id, so the settle leaves it alone)
+    # htmx's settle resets an id'd element's class: `.same` is put back here,
+    # the cursor, the open cell and the selected section by songgrid.js
     settle = js[js.index('"htmx:after:settle"') :].split("});")[0]
-    assert "aria-activedescendant" in settle and '"cursor"' in settle
-    assert '"open"' in settle and '"selected"' in settle
+    assert "light()" in settle
     # the shared-pattern highlight never follows a touch (no hover there)
     assert 'pointerType !== "touch"' in js
 
@@ -1302,8 +1342,8 @@ def test_songedit_island_is_served_budgeted_and_loads_after_song_js(tmp_path):
     assert len(_code_lines(SONGEDIT)) <= 124
     assert "Budget: <= 124 code lines" in js
     html = client.get("/").text
-    # after song.js and songcell.js: its refocus of the arranger runs once
-    # song.js's queued sync has made the redrawn grid a tab stop
+    # after song.js and songcell.js: it reads the player's clock and
+    # draws in the drawer's grid
     assert html.index("/static/songcell.js") < html.index("/static/songedit.js")
 
 
@@ -1400,12 +1440,9 @@ def test_songline_contract():
     # an edge drag moves CSS only and posts once, on release, through htmx
     # (so the regions land); the pointer is captured on the first move, so a
     # plain click on a handle is still a click
-    assert js.count("S.post(") == 1  # htmx.ajax through audio.js's synthlab.post
-    move = js[js.index('addEventListener("pointermove"') :].split("});")[0]
-    assert "setPointerCapture" in move
-    down = js[js.index('addEventListener("pointerdown"') :].split("});")[0]
-    assert "setPointerCapture" not in down and "preventDefault" in down
-    assert '"pointercancel"' in js and '"Escape"' in js
+    assert "S.post(" not in js and "post: send" in js  # songgrid.js's post
+    edges = js[js.index("of Object.entries(EDGES)) S.drag(") :]
+    assert "late: true" in edges and "preventDefault" in edges
     # three kinds of edge, one table: a section's, a whole stem's, a block's
     for selector in ('".sec-resize"(h)', '".long-edge"(h)', '".blk-edge"(h)'):
         assert selector in js, selector
@@ -1418,7 +1455,6 @@ def test_songline_contract():
     assert "preventDefault" in keys and "stopImmediatePropagation" in keys
     assert "e.shiftKey" in keys and ".arr-cell.cursor.filled" in keys
     # every post leaves from an element with no field under it
-    assert "S.post(path, values)" in js  # synthlab.post: from the empty #post-from
     assert "`/song/section/${encodeURIComponent(sid)}/${to[0]}`" in js
     # song.js starts from the marker
     song = SONG.read_text(encoding="utf-8")

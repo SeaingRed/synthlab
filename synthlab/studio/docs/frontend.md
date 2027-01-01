@@ -447,10 +447,9 @@ is not in the repository (its licence is not open source): the first
 every island runs without the motion. Every tween is
 skipped under calm motion ("Motion: full or calm", below); flashes animate `--flash`, a
 box-shadow ring, never layout. audio.js exposes `getAnalyser`/`lastBuffer`
-for it. The ninth, the Song island, is six
-files (seven with `songsel.js`, above): `song.js` (<= 310, the player
-and the playlist's keyboard grid; 289 used — the range loop and the
-section jump are edits of lines it had, plus two), `songrec.js`
+for it. The ninth, the Song island, is several
+files (with `songsel.js`, above): `song.js` (the player and the playlist's
+keys), `songgrid.js` (the arranger's grid, below), `songrec.js`
 (<= 200, recording), `songcell.js` (<= 110 since a section's menu stays
 open across its own posts — pattern making: see
 "Pattern making" under Song view, `song.md`), `songedit.js` (<= 110,
@@ -471,9 +470,17 @@ runs under node in `test_song_playlist.py`; its budget is raised with
 the code, never the code squeezed), which talk only
 through `window.synthlab`
 (`songClock()` — with `jump(sid)` —, `songFrom()`, `songMark(bar)`,
-`songSend(path, values)`, `songJump(±1)`, `songHeads()`,
+`songGrid`, `songJump(±1)`, `songHeads()`,
 `songKeys(e, grid)`, `songRange`, `songCountIn`, `onNoteOn` — piano.js's
-one-line capture hook — and `voice.capture`). `song.js` is the Song
+one-line capture hook — and `voice.capture`). **`songGrid` is the one way
+to the arranger's grid** (`el`, `rows`, `cursor`, `at(cell)` — the ids a
+post names —, `point`): every redraw replaces the grid, so a cell is asked
+for, never kept, and an edit goes out through `songGrid.post(path, values,
+back)`, which gives the keyboard back to the grid (or to `back`, a
+selector) once the redraw lands. The place stands until a press elsewhere
+or a newer post, and never takes the keyboard from a field that has it.
+**What sounds is `songClock().at(t, ahead)`** (song.js `passAt`, the one
+lookup): the clock hands out no queue, only `first` and `passes()`, a copy. `song.js` is the Song
 page's player: it plays `/song/plan.json` pass by pass
 (`url` once, then `loop_url`) on audio.js's context through `getMaster()`,
 re-fetches the plan on every `song-changed` and swaps an edited pass at
@@ -852,6 +859,17 @@ grid area `keys`) gives its edges (`--keys-l` / `--keys-r` on the dock).
   style.css untouched and touch keeps the coarse tier. In dense, >900px,
   the nav is a side activity bar (`.topbar` fixed left, `--nav-w`, icon +
   label per view: base.html's `icons` table).
+- **A drag with one pointer is `synthlab.drag`** (`static/drag.js`, run
+  under node by `test_drag.py`): `drag(selector, start, { first })`, where
+  `start(el, e)` answers null (not its press) or `{ move, end, cancel, slop,
+  axis, late }`. It holds what every drag must: only the pointer that began
+  it counts, and a `pointercancel` (the browser's own, or zoom.js's with
+  pointer -1 when a second finger makes it a pinch) or Escape calls it off
+  — `cancel` puts back what the drag showed, and nothing is posted. Seven
+  islands use it (the arp's notes and bars, the live cutter's ends, the
+  locks' lane, the free shaper, the Voice take, the wavetable drawing, the
+  playlist's edges); a new one adds no pointer listeners of its own. The
+  knobs, splitters, workspace and grid strokes keep theirs.
 - **Splitters**: `.splitter[data-var]` drags `--dock-w` (Synths dock,
   beside the dock in its grid area because the dock scrolls:
   `data-pane`), `--pool-w` (Song) and `--lane-w` (the Loops page's right

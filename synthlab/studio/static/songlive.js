@@ -24,11 +24,26 @@
 //     frozen track (❄) keep their rendered source.
 // Sources ring past their pass (the tail is in the buffer), so nothing is
 // folded and a pass cut short rings on as a stopped note does.
-// Budget: <= 421 code lines.
+// Budget: <= 430 code lines.
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {}), $ = (id) => document.getElementById(id);
+
+  // ---- the desk's levels (pure) --------------------------------------------------
+  // what each track's nodes are set to: its fader, its pan (effects.pan's
+  // law on a stereo signal, unity at the centre), whether it sounds
+  // (song_model.audible) and its level into each return, past all three
+  function gains(tracks, returns) {
+    const solo = tracks.some((t) => t.solo);
+    return tracks.map((t) => {
+      const a = ((Math.min(1, Math.max(-1, t.pan)) + 1) * Math.PI) / 4;
+      return { id: t.id, fader: t.gain, l: Math.cos(a) * Math.SQRT2, r: Math.sin(a) * Math.SQRT2,
+        out: t.mute || (solo && !t.solo) ? 0 : 1, sends: returns.map((r) => [r.id, t.sends[r.id] ?? 0]) };
+    });
+  }
+  S.songMix = { gains };
+  if (typeof document === "undefined") return;
   if (window.top !== window) return; // the sound dock's own page mixes nothing
   const FADE = 0.04, AHEAD = 0.12, HAND = 1200, START_WAIT = 2500; // s a crossfade, s notes are sent ahead, ms the hand's value wins, ms ▶ waits for every track
   const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
@@ -114,18 +129,17 @@
   let desk = null; // the newest manifest: every strip as the server has it
   function mix() {
     if (!desk || !graph) return;
-    const rows = desk.tracks.map((t) => strip(t, desk.asked)), solo = rows.some((t) => t.solo);
-    for (const t of rows) {
-      const n = track(t.id), a = ((Math.min(1, Math.max(-1, t.pan)) + 1) * Math.PI) / 4;
-      to(n.fader.gain, t.gain); to(n.l.gain, Math.cos(a) * Math.SQRT2); to(n.r.gain, Math.sin(a) * Math.SQRT2);
-      to(n.out.gain, t.mute || (solo && !t.solo) ? 0 : 1);
-      for (const r of desk.returns) {
-        let s = n.sends.get(r.id);
-        if (!s) { s = new GainNode(ctx, { gain: 0 }); n.out.connect(s).connect(ret(r.id).in); n.sends.set(r.id, s); }
-        to(s.gain, t.sends[r.id] ?? 0);
+    const rows = desk.tracks.map((t) => strip(t, desk.asked));
+    for (const g of gains(rows, desk.returns)) {
+      const n = track(g.id);
+      to(n.fader.gain, g.fader); to(n.l.gain, g.l); to(n.r.gain, g.r); to(n.out.gain, g.out);
+      for (const [id, level] of g.sends) {
+        let s = n.sends.get(id);
+        if (!s) { s = new GainNode(ctx, { gain: 0 }); n.out.connect(s).connect(ret(id).in); n.sends.set(id, s); }
+        to(s.gain, level);
       }
-      if (voice?.tid === t.id) voice.level(t.gain, t.trim);
     }
+    for (const t of rows) if (voice?.tid === t.id) voice.level(t.gain, t.trim);
     for (const r of desk.returns) { if (desk.asked > (hand.get(r.id)?.at ?? 1e15) + HAND) hand.delete(r.id); to(ret(r.id).out.gain, hand.get(r.id)?.v.gain ?? r.gain); }
   }
   // the chains are a section's (its kicks duck them): set as its pass starts
@@ -336,7 +350,7 @@
     return (entering = (async () => {
       try {
         await Promise.all([start(), clock().whole()]);
-        const e = clock().live?.find((x) => x.at <= now() && now() < x.at + x.dur - x.offset);
+        const e = clock().at?.(now());
         if (!e) return;
         const m = await manifest(e);
         const solo = m.tracks.some((t) => t.solo);
@@ -481,7 +495,7 @@
   setInterval(() => {
     const c = clock();
     if (on || entering || !c.playing || !c.plan || c.plan.head || document.hidden) return;
-    const t = S.getCtx().currentTime, e = c.live.find((x) => x.at <= t && t < x.at + x.dur - x.offset);
+    const t = S.getCtx().currentTime, e = c.at(t);
     if (!e || known(e)?.rev === rev && warm === rev + e.sid) return;
     warm = rev + e.sid;
     manifest(e).then(async (m) => { for (const x of m.tracks) if (x.url && !on && clock().playing) await load(x.url).catch(() => {}); forget(); }).catch(() => {});

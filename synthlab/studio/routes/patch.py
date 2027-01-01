@@ -16,7 +16,7 @@ from ...params import MOD_SLOTS, blend, clamp, crossfade, pad_weights
 from ...sequencer import midi
 from ...synth import Patch
 from .. import beatpick, chords, modmixes, schema
-from .. import patternops as po
+from .. import lane as ln
 from ..arrange import FOLLOW_OCTAVES, arrangement_from_form
 from ..audition import CHOICES as PHRASE_CHOICES
 from ..breedboard import WILDNESS
@@ -119,15 +119,10 @@ def _merge_arrangement(svc: StudioService, form: dict) -> Arrangement:
     # a cut belongs to a note: none may outlive its cell
     on = {(c[0], int(c[1])) for c in keep["cells"]}
     keep["cuts"] = [c for c in keep["cuts"] if (c[0], int(c[1])) in on]
-    # ... and a step's timing a note on its step (no form carries it)
-    keep["note_nudge"] = schema.clean_nudge(s.arrangement.note_nudge, keep["cells"])
-    # ... and a note's own feel its note's start (no form carries it either:
-    # a note drawn over, erased or merged into another loses it)
-    keep["note_feel"] = schema.clean_feel(
-        s.arrangement.note_feel, keep["cells"], keep["cuts"]
-    )
-    # ... and a step's locks a note on its step (their own route sets them)
-    keep["note_locks"] = schema.clean_locks(s.arrangement.note_locks, keep["cells"])
+    # ... and what a note carries its note (no form carries a nudge, a feel
+    # or locks: a note drawn over, erased or merged into another loses them)
+    carried = ("note_nudge", "note_feel", "note_locks")
+    keep |= ln.clean(keep | {k: getattr(s.arrangement, k) for k in carried})
     if "bpm" not in form:
         keep["bpm"] = s.arrangement.bpm
     if "bars" not in form and "steps" not in form:
@@ -187,15 +182,7 @@ def _grow(
     if new.steps_per_bar != cur.steps_per_bar or total <= old:
         return new
     rows = set(grid_rows(new, span, octave))
-    return replace(
-        new,
-        cells=po.repeat_into(new.cells, old, total, rows),
-        cuts=po.repeat_into(new.cuts, old, total, rows),
-        velocities=po.repeat_lane(new.velocities, old, total),
-        note_chance=po.repeat_lane(new.note_chance, old, total),
-        note_locks=po.repeat_lane(new.note_locks, old, total),
-        slides=po.repeat_steps(new.slides, old, total),
-    )
+    return replace(new, **ln.clean(ln.repeat(ln.placed(new), old, total, rows)))
 
 
 def _carry_over(

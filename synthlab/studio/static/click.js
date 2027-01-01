@@ -61,7 +61,7 @@
     const s = S(), take = s.songTake?.(), song = s.songClock?.(), now = ctx.currentTime;
     if (take) return document.getElementById("rec-click")?.checked ? null : ["take", take.at0, take.bar / 4, ...FOUR, null];
     if (song?.playing && song.plan?.bpm) {
-      const e = song.live.find((x) => x.at <= now + AHEAD && now < x.at + x.dur - x.offset) || song.live[0];
+      const e = song.at(now, AHEAD) || song.first;
       const sec = e && song.plan.sections[e.i], sr = song.plan.sr;
       if (e) return ["song", e.at - e.offset, 60 / (sec?.bpm || song.plan.bpm), ...(sec?.clicks ? [sec.clicks, sec.bar_beats] : FOUR), sec?.bar_starts?.map((x) => x / sr) || null];
     }

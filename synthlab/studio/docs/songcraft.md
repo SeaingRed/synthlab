@@ -15,7 +15,7 @@ certificate that it is music.
 
 - **Generating is committing, and committing plays.** There is no preview
   render: a starter, an auto-arrange and a generator each go through
-  `routes/song.py`'s `_commit` (one undo step, the regions by their
+  `routes/songedit.py`'s `commit_song` (one undo step, the regions by their
   watches) and answer with `song-autoplay` in `HX-Trigger`, which song.js
   plays — a new song from bar 1, one part by looping the first section it
   sounds in.

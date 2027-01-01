@@ -11,11 +11,13 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+from .. import beat as beats
 from ..drumfactory import DRUM_FACTORY, DRUM_KITS, kit_fields
 from ..files import dir_sig, safe_name
 from .model import (
     BANK_SLOTS,
     DRUM_LANE,
+    DRUM_LOOP_FIELDS,
     RESET_SCOPES,
     Arrangement,
     _clean_pattern,
@@ -55,14 +57,8 @@ class DrumBank:
     # mics live on the beat); the electronic kit's shaping, the tempo and
     # the kit's swing are the beat family's, shared
     _VAR_FIELDS = (
-        "drums",
+        *(f for f in DRUM_LOOP_FIELDS if f != "drum_swing"),
         "drum_vel",
-        "drum_bars",
-        "drum_steps",
-        "drum_hits",
-        "drum_row_swing",
-        "drum_kit",
-        "drum_mics",
     )
 
     def _var_lane(self) -> dict:
@@ -128,21 +124,8 @@ class DrumBank:
 
     # -- drum pattern bank ----------------------------------------------------
     def pattern_from_arrangement(self, name: str) -> dict:
-        arr = self.arrangement
-        return _clean_pattern(
-            {
-                "name": name,
-                "steps": [list(d) for d in arr.drums],
-                "bars": arr.drum_bars,
-                "steps_per_bar": arr.drum_steps,
-                "swing": arr.drum_swing,
-                "hits": copy.deepcopy(arr.drum_hits),
-                "row_swing": dict(arr.drum_row_swing),
-                # the kit lives on the beat (absent when unset)
-                "kit": arr.drum_kit,
-                "mics": dict(arr.drum_mics),
-            }
-        )
+        slot = beats.convert(self.arrangement, beats.LOOP, beats.BANK)
+        return _clean_pattern({"name": name, **slot})
 
     @staticmethod
     def pattern_fields(pattern: dict) -> dict:
@@ -152,16 +135,7 @@ class DrumBank:
         puts on the grid, and what a beat loop renders with
         (`routes/takes.py`)."""
         p = _clean_pattern(pattern)
-        return {
-            "drums": [list(d) for d in p["steps"]],
-            "drum_bars": p["bars"],
-            "drum_steps": p["steps_per_bar"],
-            "drum_swing": p["swing"],
-            "drum_hits": copy.deepcopy(p.get("hits") or {}),
-            "drum_row_swing": dict(p.get("row_swing") or {}),
-            "drum_kit": p.get("kit") or "",
-            "drum_mics": dict(p.get("mics") or {}),
-        }
+        return beats.convert(p, beats.BANK, beats.LOOP)
 
     def kit_snapshot(self) -> dict:
         """The kit as a pattern undo step holds it (`apply_kit`): its

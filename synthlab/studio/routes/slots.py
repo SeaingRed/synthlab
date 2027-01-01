@@ -15,6 +15,7 @@ from dataclasses import asdict, replace
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
+from .. import beat as beats
 from .. import jam, limits, looplib, loops, schema, song_bridge, tosong
 from .. import song_model as sm
 from ..render import RenderError, preview_url
@@ -25,7 +26,7 @@ from ..words import plural
 from . import song_jam as jam_routes
 from . import takes as take_routes
 from .pattern import with_toast
-from .song import _commit
+from .songedit import commit_song
 
 router = studio_router()
 
@@ -532,17 +533,7 @@ def _section_loops(s: StudioState, sec: dict) -> tuple[list, dict]:
         word = (sound["patch"] or {}).get("name") or "lane"
         slots[j] = _reuse_or_save(s, f"{sec['name']} · {word}", lane, sound)
     if arr.drums:
-        beat = {
-            "name": sec["name"],
-            "steps": arr.drums,
-            "bars": arr.drum_bars,
-            "steps_per_bar": arr.drum_steps,
-            "swing": arr.drum_swing,
-            "hits": arr.drum_hits,
-            "row_swing": arr.drum_row_swing,
-            "kit": arr.drum_kit,
-            "mics": arr.drum_mics,
-        }
+        beat = {"name": sec["name"], **beats.convert(arr, beats.LOOP, beats.BANK)}
         slots[s.DRUM_LANE] = loops.save_beat(
             s.data_dir, f"{sec['name']} beat", beat, arr
         )
@@ -667,7 +658,7 @@ def scene_song(request: Request, form: StrForm, svc: Svc) -> Response:
         said.append(say + " Ctrl+Z on Song takes it back.")
 
     try:
-        resp = _commit(svc, change, label=f"add “{name}” to the song")
+        resp = commit_song(svc, change, label=f"add “{name}” to the song")
     except tosong.Ask as ask:
         return tosong.ask_response("/fragment/perform/scene/song", ask)
     return with_toast(resp, said[0]) if resp.status_code == 200 and said else resp
@@ -761,4 +752,4 @@ def scene_capture(request: Request, form: StrForm, svc: Svc) -> Response:
             "studio-toast": {"message": say + " Ctrl+Z on Song takes it back."},
         }
 
-    return _commit(svc, change, label="capture the launcher's scenes", then=then)
+    return commit_song(svc, change, label="capture the launcher's scenes", then=then)

@@ -31,6 +31,7 @@ from pathlib import Path
 
 from ...sequencer import midi as midi_of
 from ...synth import Patch
+from .. import lane as ln
 from .. import song_model as sm
 from .model import (
     DRUM_LANE,
@@ -431,24 +432,14 @@ class History:
         if lane == DRUM_LANE:
             return {k: copy.deepcopy(getattr(a, k)) for k in DRUM_LOOP_FIELDS}
         if lane == self.active_layer:
-            out = {k: copy.deepcopy(getattr(a, k)) for k in NOTE_LANE}
-            return out | {
-                "note_chance": dict(a.note_chance),
-                "note_locks": copy.deepcopy(a.note_locks),
-            }
-        lay = self.layers[lane]
-        seq = lay.get("seq") or {}
+            notes = a
+        else:
+            lay = self.layers[lane]
+            notes = (lay.get("seq") or {}) | {"cells": lay.get("cells")}
         return {
             "bars": a.bars,
             "steps_per_bar": a.steps_per_bar,
-            "cells": [list(c) for c in lay.get("cells") or []],
-            "cuts": [list(c) for c in seq.get("cuts") or []],
-            "velocities": dict(seq.get("velocities") or {}),
-            "slides": list(seq.get("slides") or []),
-            "note_nudge": dict(seq.get("note_nudge") or {}),
-            "note_chance": dict(seq.get("note_chance") or {}),
-            "note_feel": copy.deepcopy(seq.get("note_feel") or {}),
-            "note_locks": copy.deepcopy(seq.get("note_locks") or {}),
+            **ln.placed(notes),
         }
 
     def _edit_state(self, e: dict) -> dict:

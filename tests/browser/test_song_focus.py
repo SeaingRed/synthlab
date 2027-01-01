@@ -16,10 +16,13 @@ from tests.browser.test_song import _song_with_a_section
 
 FOCUS = "#view[data-focus]"
 SOUNDING = (  # not only queued: the first pass starts a moment after ▶
-    "() => synthlab.songClock().live.some("
+    "() => synthlab.songClock().passes().some("
     "(x) => x.at + 0.1 < synthlab.getCtx().currentTime)"
 )
-LIVE = "() => synthlab.songLive.on && synthlab.songClock().live.some((x) => x.src.live)"
+LIVE = (
+    "() => synthlab.songLive.on"
+    " && synthlab.songClock().passes().some((x) => x.src.live)"
+)
 
 
 def test_a_block_is_edited_alone_and_esc_gives_the_playlist_back(studio, server):
@@ -90,7 +93,9 @@ def test_a_song_never_rendered_starts_on_what_is_ready(studio, server):
     studio.wait_sound()
     assert len(late) > 1 and not mixes
     tid = late[0].request.url.split("/")[-1].split(".wav")[0]
-    joined = f"() => synthlab.songClock().live.some((x) => x.src.srcs?.has('{tid}'))"
+    joined = (
+        f"() => synthlab.songClock().passes().some((x) => x.src.srcs?.has('{tid}'))"
+    )
     assert not page.evaluate(joined)
     for route in held:
         route.continue_()
@@ -113,7 +118,7 @@ def test_an_edit_lands_in_the_pass_that_is_playing(studio, server):
     page.click("#song-live")  # off: the finished mix takes over, the edit in it
     page.wait_for_function(
         "() => !synthlab.songLive.on"
-        " && synthlab.songClock().live.every((x) => !x.src.live)",
+        " && synthlab.songClock().passes().every((x) => !x.src.live)",
         timeout=30_000,
     )
     assert page.evaluate("() => synthlab.songClock().playing")

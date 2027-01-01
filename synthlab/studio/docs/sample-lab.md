@@ -547,7 +547,7 @@ and then the result says "read from the mix"):
   a whole bpm inside `BPM_RANGE`, else left alone) — a beat is steps on
   a grid, and at the session's tempo it was another beat. The tempo is
   not in the undo step; what was written names the one it replaced. `to=pool`: the same as a beat in the song's pool
-  (`sm.add_pattern` through the song's `_commit`; a pool pattern has no
+  (`sm.add_pattern` through the song's `commit_song`; a pool pattern has no
   swing). `to=kit`: `drumhits.exemplars` — one hit a lane that sounds
   alone — saved as clips and put on the drum rows' **existing** sample
   slots (`Arrangement.drum_samples`: the row's own picker undoes it).

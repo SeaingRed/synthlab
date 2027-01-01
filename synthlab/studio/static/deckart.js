@@ -149,7 +149,7 @@
     const t = S.lineTime?.() ?? S.heardTime();
     let start = S.isPlaying?.() ? S.loopStart?.() : null;
     const song = start == null ? S.songClock?.() : null;
-    if (song?.playing) { const e = song.live?.findLast?.((x) => x.at <= t); if (e) start = e.at - (e.offset || 0); }
+    if (song?.playing) { const e = song.passes().findLast((x) => x.at <= t); if (e) start = e.at - (e.offset || 0); }
     if (start == null || !(bpm >= 20)) return -1;
     const p = (t - start) / (((S.barBeats?.() || 4) * 60) / bpm); // the meter's bar
     return p < 0 ? -1 : p - Math.floor(p);

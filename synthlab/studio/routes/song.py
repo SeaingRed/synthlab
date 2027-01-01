@@ -11,7 +11,7 @@ app's RenderError handler) before anything renders.
 pattern grid, and the two loop bridges. Every edit:
 
 - runs on a copy of the song and is committed only whole and
-  schema-clean (`_commit`, over `state.edit_song`). A refusal
+  schema-clean (`commit_song`, over `state.edit_song`). A refusal
   (`SongError`, the model's own message) is a 422 toast and changes
   nothing. So is an edit that would take the song past its length caps
   (`song_model.length_problem`), unless the song was already past them
@@ -33,7 +33,7 @@ pattern grid, and the two loop bridges. Every edit:
   carry the gain. The list is best-effort: the edit is saved first, and if
   the idents can't be built (an over-long song) the list is empty;
 - announces a section that grew to fit a pattern with a `studio-toast`;
-- is ONE step of the song's undo ring (`_commit` pushes the song it
+- is ONE step of the song's undo ring (`commit_song` pushes the song it
   replaced, under the `label` its route gave it — `state/history.py`,
   studio docs/song.md "Undo and redo"). A route says `key` when its
   control posts many times a gesture (a fader, a lane's slider, a take):
@@ -52,7 +52,7 @@ import math
 import random
 import re
 import secrets
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from html import escape
 from typing import Annotated
 
@@ -78,6 +78,7 @@ from .. import (
     song_play,
     soundmatch,
 )
+from .. import lane as ln
 from .. import patternops as po
 from .. import song_model as sm
 from ..arrange import arrangement_from_form
@@ -95,10 +96,21 @@ from ..routing import (
 from ..service import StudioService
 from ..service.songpage import lane_choices
 from ..state import ALL_DRUM_ROWS, Arrangement, key_ladder, kit_rows
-from ..state.model import NOTE_LANE
-from ..state.song import Said
 from ..words import plural
 from .drums import _extend_hits, _extend_vel
+from .songedit import (
+    clean_title,
+    commit_song,
+    edit_answer,
+    edit_landed,
+    listed,
+    posted_int,
+    posted_name,
+    song_moved,
+    the_pattern,
+    the_section,
+    the_track,
+)
 
 router = studio_router()
 log = logging.getLogger("synthlab.studio")
@@ -354,206 +366,20 @@ def pattern_play_wav(
     return OutsideLock(run)
 
 
-# --- the edit machinery -----------------------------------------------------------
-
-
-def _title(raw) -> str:
-    """A section / track / pattern name from a form: whitespace (newlines
-    included) collapsed, capped. Markup is left as typed; templates
-    autoescape it."""
-    return " ".join(str(raw).split())[: limits.MAX_TITLE_CHARS]
-
-
-def _named(form: dict, what: str) -> str:
-    name = _title(form.get("name", ""))
-    if not name:
-        raise sm.SongError(f"Give the {what} a name.")
-    return name
-
-
-def _int(form: dict, key: str, what: str) -> int:
-    """A whole number from a form field, or a SongError (a toast)."""
-    try:
-        return int(str(form.get(key, "")).strip())
-    except ValueError:
-        raise sm.SongError(f"{what} must be a whole number.") from None
-
-
-def _section(song: dict, section_id) -> dict:
-    i = sm.section_index(song, section_id)
-    if i is None:
-        raise sm.SongError("No such section.")
-    return song["sections"][i]
-
-
-def _track(song: dict, track_id) -> dict:
-    i = sm.track_index(song, track_id)
-    if i is None:
-        raise sm.SongError("No such track.")
-    return song["tracks"][i]
-
-
-def _pattern(song: dict, pattern_id) -> dict:
-    p = song["patterns"].get(pattern_id)
-    if p is None:
-        raise sm.SongError("No such pattern.")
-    return p
-
-
-def _listed(names: Iterable[str]) -> str:
-    names = list(dict.fromkeys(names))
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
-
-
-def _idents(svc: StudioService, song: dict) -> dict[str, tuple]:
-    """{section id: (head ident, loop ident)}: what each section's two WAVs
-    depend on before the song gain, computed without rendering."""
-    entry = svc._song_idents(song, svc.state.fx_master)
-    rows = zip(song["sections"], entry["passes"], strict=True)
-    return {
-        # under long audio, every pass's ident (`each`)
-        sec["id"]: (head[0], loop[0], *(one[0] for one in entry["each"].get(i, ())))
-        for i, (sec, (head, loop)) in enumerate(rows)
-    }
-
-
-def _changed_ids(svc: StudioService, old: dict, new: dict) -> list[str]:
-    """The sections whose audio (before gain) an edit changed, in song
-    order. Best-effort: an edit is already committed and saved when this
-    runs, so a failure is logged and answers [] rather than a 500."""
-    try:
-        before, after = _idents(svc, old), _idents(svc, new)
-    except Exception:  # noqa: BLE001 - never fail a committed edit
-        log.warning("song-changed: idents unavailable", exc_info=True)
-        return []
-    return [i for i in after if before.get(i) != after[i]]
-
-
-def _grown(old: dict, new: dict) -> str | None:
-    """A toast for the sections an edit lengthened to fit a pattern."""
-    was = {sec["id"]: sec["bars"] for sec in old["sections"]}
-    grew = [
-        f"{sec['name']} grew to {sec['bars']} bars"
-        for sec in new["sections"]
-        if sec["id"] in was and sec["bars"] > was[sec["id"]]
-    ]
-    if not grew:
-        return None
-    return _listed(grew) + " to fit the pattern."
-
-
-def _answer(trigger: dict | None = None) -> HTMLResponse:
-    """An edit's answer: no body of its own (the page posts with
-    hx-swap="none"); the route wrapper appends the regions it moved."""
-    headers = {"HX-Trigger": json.dumps(trigger)} if trigger else {}
-    return HTMLResponse("", headers=headers)
-
-
-def _changed(
-    svc: StudioService,
-    old: dict,
-    *,
-    announce: bool = True,
-    soon: bool = False,
-    extra: dict | None = None,
-    at_once: bool = False,
-    sections: list[str] | None = None,
-) -> HTMLResponse:
-    """Answer an edit already committed to `svc.state.song` (`old` is the
-    song before it): save it first, then the song-changed trigger
-    (render-free, best-effort: `_changed_ids`; `now` when the edit may be
-    heard mid-pass, `_commit`'s `at_once`; `sections` when the route knows
-    them without naming every render)."""
-    s = svc.state
-    new = s.song
-    svc.carry_level(old, new)
-    s.save_soon() if soon else s.save()
-    trigger: dict = {
-        "song-changed": {
-            "sections": _changed_ids(svc, old, new) if sections is None else sections
-        }
-    }
-    if at_once:
-        trigger["song-changed"]["now"] = True
-    if announce and (msg := _grown(old, new)):
-        trigger["studio-toast"] = {"message": msg}
-    return _answer(trigger | (extra or {}))
-
-
-def _commit(
-    svc: StudioService,
-    change: Callable[[dict], None],
-    *,
-    label: Said = "song edit",
-    key: Said = None,
-    window: float | None = None,
-    announce: bool = True,
-    soon: bool = False,
-    then: Callable[[], dict | None] | None = None,
-    at_once: bool = False,
-    sections: list[str] | None = None,
-) -> Response:
-    """Run `change` on a copy of the song; commit it only if it is whole,
-    schema-clean and within the length caps. `then` runs after a commit
-    (state beyond the song); a dict it returns joins the HX-Trigger.
-
-    A commit that moved the song is one undo step named `label` ("Undo:
-    <label>" on the Song page). `key` names the control when one gesture
-    posts many times: commits with the same key within `window` seconds
-    (default: the patch ring's `UNDO_COALESCE_S`) are one step. Both may
-    be callables, read after `change` ran (a route that only then knows
-    what it did). `at_once`: the edit keeps the timing (a sound swap), so
-    the drawer's audition may take it mid-pass (`song-changed`'s `now`)."""
-    try:
-        old = svc.state.edit_song(change, label=label, key=key, window=window)
-        from ..versions import checkpoint
-
-        checkpoint(
-            svc.state, old, force=isinstance(label, str) and label.startswith("recall ")
-        )
-    except sm.SongError as err:
-        return svc.toast(str(err))
-    more = then() if then is not None else None
-    return _changed(
-        svc,
-        old,
-        announce=announce,
-        soon=soon,
-        extra=more,
-        at_once=at_once,
-        sections=sections,
-    )
-
-
 # --- undo and redo ----------------------------------------------------------------
-
-
-def _moved(svc: StudioService, old: dict, said: str) -> Response:
-    """Answer an undo or a redo: the song is another one now. A take whose
-    step was undone has no undo of its own left (`state.take_history`
-    restores a pattern by id, from a song the ring just rewound past), and
-    a drawer whose cell or pattern is gone closes for good. Then like any
-    edit: saved, `song-changed`, the regions by their watches."""
-    s = svc.state
-    undone = set(s.song_undo_state()["undone"])
-    s.take_history = [h for h in s.take_history if f"take:{h['take']}" not in undone]
-    if svc._song_drawer() is None:
-        s.song_drawer = None
-    said_it = {"studio-toast": {"message": said}}
-    return _changed(svc, old, announce=False, extra=said_it)
 
 
 @router.post("/song/undo")
 def song_undo(request: Request, svc: Svc) -> Response:
     """Ctrl+Z on the Song page: the song as it was before its newest edit
-    (any `_commit`, "Add loop to song", a track's sound edited on Synths).
+    (any `commit_song`, "Add loop to song", a track's sound edited on Synths).
     Every stroke, tool, cell, section, track, lane and take is one step."""
     s = svc.state
     old = s.song
     label = s.song_undo()
     if label is None:
         return svc.toast("Nothing to undo in the song.")
-    return _moved(svc, old, f"Undid: {label}")
+    return song_moved(svc, old, f"Undid: {label}")
 
 
 @router.post("/song/redo")
@@ -565,7 +391,7 @@ def song_redo(request: Request, svc: Svc) -> Response:
     label = s.song_redo()
     if label is None:
         return svc.toast("Nothing to redo in the song.")
-    return _moved(svc, old, f"Redid: {label}")
+    return song_moved(svc, old, f"Redid: {label}")
 
 
 # --- sections ---------------------------------------------------------------------
@@ -577,20 +403,22 @@ def section_add(request: Request, form: StrForm, svc: Svc) -> Response:
     4, clamped to 1..MAX_SECTION_BARS), `at` (an index; default last)."""
 
     def change(song):
-        name = _title(form.get("name", "")) or f"Section {len(song['sections']) + 1}"
-        bars = _int(form, "bars", "Bars") if form.get("bars") else 4
-        at = _int(form, "at", "The position") if form.get("at") else None
+        name = (
+            clean_title(form.get("name", "")) or f"Section {len(song['sections']) + 1}"
+        )
+        bars = posted_int(form, "bars", "Bars") if form.get("bars") else 4
+        at = posted_int(form, "at", "The position") if form.get("at") else None
         sm.add_section(song, name, bars, at)
 
-    return _commit(svc, change, label="add section")
+    return commit_song(svc, change, label="add section")
 
 
 @router.post("/song/section/{section_id}/rename")
 def section_rename(request: Request, section_id: str, form: StrForm, svc: Svc):
     def change(song):
-        _section(song, section_id)["name"] = _named(form, "section")
+        the_section(song, section_id)["name"] = posted_name(form, "section")
 
-    return _commit(svc, change, label="rename section")
+    return commit_song(svc, change, label="rename section")
 
 
 @router.post("/song/section/{section_id}/bars")
@@ -599,8 +427,8 @@ def section_bars(request: Request, section_id: str, form: StrForm, svc: Svc):
     section's longest pattern (refused, naming it)."""
 
     def change(song):
-        sec = _section(song, section_id)
-        bars = min(limits.MAX_SECTION_BARS, max(1, _int(form, "bars", "Bars")))
+        sec = the_section(song, section_id)
+        bars = min(limits.MAX_SECTION_BARS, max(1, posted_int(form, "bars", "Bars")))
         used = [song["patterns"][p] for p in sec["cells"].values() if p]
         longest = max(used, key=sm.pattern_bars, default=None)
         if longest is not None and bars < sm.pattern_bars(longest):
@@ -630,7 +458,7 @@ def section_bars(request: Request, section_id: str, form: StrForm, svc: Svc):
             )
         sec["bars"] = bars
 
-    return _commit(svc, change, label="section length", announce=False)
+    return commit_song(svc, change, label="section length", announce=False)
 
 
 @router.post("/song/section/{section_id}/repeats")
@@ -639,14 +467,16 @@ def section_repeats(request: Request, section_id: str, form: StrForm, svc: Svc):
     1..MAX_SECTION_REPEATS."""
 
     def change(song):
-        sec = _section(song, section_id)
+        sec = the_section(song, section_id)
         if "delta" in form:
-            n = sec["repeats"] + _int(form, "delta", "Repeats")
+            n = sec["repeats"] + posted_int(form, "delta", "Repeats")
         else:
-            n = _int(form, "repeats", "Repeats")
+            n = posted_int(form, "repeats", "Repeats")
         sec["repeats"] = min(limits.MAX_SECTION_REPEATS, max(1, n))
 
-    return _commit(svc, change, label="section repeats", key=f"repeats:{section_id}")
+    return commit_song(
+        svc, change, label="section repeats", key=f"repeats:{section_id}"
+    )
 
 
 @router.post("/song/section/{section_id}/time")
@@ -676,7 +506,7 @@ def section_time(request: Request, section_id: str, form: StrForm, svc: Svc):
         return round(v, 3)
 
     def change(song):
-        sec = _section(song, section_id)
+        sec = the_section(song, section_id)
         if "meter" in form:
             m = form["meter"]
             if m and m not in meter.METERS:
@@ -693,7 +523,7 @@ def section_time(request: Request, section_id: str, form: StrForm, svc: Svc):
             if sec.get(k) is None:
                 sec.pop(k, None)
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: f"section {did[0]}" if did else "section tempo",
@@ -706,9 +536,9 @@ def section_duplicate(request: Request, section_id: str, svc: Svc) -> Response:
     """A copy right after it: the same patterns by reference, a primed name."""
 
     def change(song):
-        sm.duplicate_section(song, _section(song, section_id)["id"])
+        sm.duplicate_section(song, the_section(song, section_id)["id"])
 
-    return _commit(svc, change, label="duplicate section")
+    return commit_song(svc, change, label="duplicate section")
 
 
 @router.post("/song/section/{section_id}/move")
@@ -728,7 +558,7 @@ def section_move(request: Request, section_id: str, form: StrForm, svc: Svc):
                 moves.apply(song, section_id, form.get("track", ""), form["move"])
             ]
 
-        return _commit(
+        return commit_song(
             svc,
             put,
             label="automation move",
@@ -737,15 +567,15 @@ def section_move(request: Request, section_id: str, form: StrForm, svc: Svc):
         )
 
     def change(song):
-        _section(song, section_id)
+        the_section(song, section_id)
         if "delta" in form:
             here = sm.section_index(song, section_id)
-            to = here + _int(form, "delta", "The move")
+            to = here + posted_int(form, "delta", "The move")
         else:
-            to = _int(form, "to", "The position")
+            to = posted_int(form, "to", "The position")
         sm.move_section(song, section_id, max(0, to))
 
-    return _commit(svc, change, label="move section")
+    return commit_song(svc, change, label="move section")
 
 
 @router.post("/song/section/{section_id}/delete")
@@ -753,9 +583,9 @@ def section_delete(request: Request, section_id: str, svc: Svc) -> Response:
     """Take the section out of the song; its patterns stay in the pool."""
 
     def change(song):
-        sm.remove_section(song, _section(song, section_id)["id"])
+        sm.remove_section(song, the_section(song, section_id)["id"])
 
-    return _commit(svc, change, label="delete section")
+    return commit_song(svc, change, label="delete section")
 
 
 # --- tracks -----------------------------------------------------------------------
@@ -770,17 +600,17 @@ def track_add(request: Request, form: StrForm, svc: Svc) -> Response:
         kind = str(form.get("kind", ""))
         n = sum(t["kind"] == kind for t in song["tracks"]) + 1
         default = "Drums" if kind == "drums" else f"{kind.capitalize()} {n}"
-        sm.add_track(song, kind, _title(form.get("name", "")) or default)
+        sm.add_track(song, kind, clean_title(form.get("name", "")) or default)
 
-    return _commit(svc, change, label="add track")
+    return commit_song(svc, change, label="add track")
 
 
 @router.post("/song/track/{track_id}/rename")
 def track_rename(request: Request, track_id: str, form: StrForm, svc: Svc):
     def change(song):
-        _track(song, track_id)["name"] = _named(form, "track")
+        the_track(song, track_id)["name"] = posted_name(form, "track")
 
-    return _commit(svc, change, label="rename track")
+    return commit_song(svc, change, label="rename track")
 
 
 _TRUE = {"1", "on", "true", "yes"}
@@ -829,7 +659,7 @@ def track_sound(
     n = schema.nodes()
 
     def put(song):
-        t = _track(song, track_id)
+        t = the_track(song, track_id)
         if t["kind"] != "synth":
             raise sm.SongError("Only a synth track has a sound.")
         t["patch"] = schema.conform(sound.patch.to_json(), n.PATCH)
@@ -844,7 +674,7 @@ def track_sound(
         put(new)
     except sm.SongError as err:
         return svc.toast(str(err))
-    named = _track(was, track_id)["name"]
+    named = the_track(was, track_id)["name"]
     seen = svc.browsing(track_id, browse)
     mine = seen[2]
     asked = form.get("at", "")
@@ -854,7 +684,7 @@ def track_sound(
 
         def change(song):
             put(song)
-            t = _track(song, track_id)
+            t = the_track(song, track_id)
             t.pop("trim", None)
             if trim:
                 t["trim"] = trim
@@ -864,7 +694,7 @@ def track_sound(
             if seen[2] != mine:
                 return Response(status_code=204)  # a newer one is on its way
             if browse:
-                resp = _commit(
+                resp = commit_song(
                     svc,
                     change,
                     label=f"sound of {named}"[:40],
@@ -876,7 +706,9 @@ def track_sound(
                 )
             else:
                 label = f"sound: {name}"[:40]
-                resp = _commit(svc, change, label=label, at_once=True, sections=where)
+                resp = commit_song(
+                    svc, change, label=label, at_once=True, sections=where
+                )
             ti = sm.track_index(svc.state.song, track_id)
             if resp.status_code != 200 or ti is None:
                 return resp
@@ -902,7 +734,7 @@ def _matched(svc, was: dict, new: dict, track_id: str, asked: str, seen: list) -
     known = {"stems": svc.stems, "root": svc.state.data_dir}
     try:
         if seen[1] is None:
-            trim = float(_track(was, track_id).get("trim") or 0.0)
+            trim = float(the_track(was, track_id).get("trim") or 0.0)
             old = soundmatch.measure(was, at, track_id, **known)
             seen[1] = soundmatch.raised(old, trim)
         return soundmatch.trim_for(
@@ -920,7 +752,7 @@ def track_mix(request: Request, track_id: str, form: StrForm, svc: Svc):
     posted change. A soloed track silences every unsoloed one."""
 
     def change(song):
-        t = _track(song, track_id)
+        t = the_track(song, track_id)
         for key in ("mute", "solo"):
             if key in form:
                 t[key] = _flag(form, key)
@@ -940,13 +772,13 @@ def track_mix(request: Request, track_id: str, form: StrForm, svc: Svc):
 
     # a fader drag posts all the way: one step a gesture
     if "gain" in form:
-        return _commit(
+        return commit_song(
             svc, change, label="track level", key=f"gain:{track_id}", soon=True
         )
     if "role" in form and not {"mute", "solo"} & set(form):
-        return _commit(svc, change, label="track role", soon=True)
+        return commit_song(svc, change, label="track role", soon=True)
     label = "solo track" if "solo" in form else "mute track"
-    return _commit(svc, change, label=label, soon=True)
+    return commit_song(svc, change, label=label, soon=True)
 
 
 @router.post("/song/track/{track_id}/delete")
@@ -958,17 +790,17 @@ def track_delete(request: Request, track_id: str, svc: Svc) -> Response:
     s = svc.state
 
     def change(song):
-        t = _track(song, track_id)
+        t = the_track(song, track_id)
         if using := sm.remove_track(song, track_id):
             raise sm.SongError(
-                f"{t['name']} is used in {_listed(using)} — clear those cells first."
+                f"{t['name']} is used in {listed(using)} — clear those cells first."
             )
 
     def then():
         if s.song_edit_track == track_id:
             s.end_track_edit()
 
-    return _commit(svc, change, label="delete track", then=then)
+    return commit_song(svc, change, label="delete track", then=then)
 
 
 @router.post("/song/track/{track_id}/edit-sound")
@@ -995,7 +827,7 @@ def track_edit_sound(
             s.song_drawer = {"section_id": at, "track_id": track_id}
         elif svc.inspected_track() != track_id:
             s.song_drawer = None  # a pool pattern heard through another track
-        return _answer()
+        return edit_answer()
     # the page the edit is made from: Synths, or the Drum Lab for the kit
     path = f"/view/{s.track_edit_view()}"
     loc = {"path": path, "target": "#view", "swap": "outerHTML"}
@@ -1006,7 +838,7 @@ def _open_sound(s, track_id, request: Request) -> bool:
     """Start (or keep) the sound edit of `track_id`: a synth track's sound,
     the drums track's kit. False for a track with none (audio, unknown).
     The edit writes the track's sound into the song in place, outside
-    `_commit`: whatever it leaves is one undo step, taken when the Song
+    `commit_song`: whatever it leaves is one undo step, taken when the Song
     page next uses the ring."""
     if s.song_edit_track == track_id:
         return True
@@ -1063,7 +895,7 @@ def dock_close(request: Request, form: StrForm, svc: Svc) -> Response:
     svc.state.end_track_edit()
     if form.get("drawer") == "1":
         svc.state.song_drawer = None
-    return _answer()
+    return edit_answer()
 
 
 # --- the pattern pool -------------------------------------------------------------
@@ -1075,9 +907,11 @@ def pattern_add(request: Request, form: StrForm, svc: Svc) -> Response:
     "Riff N"). Refused past MAX_PATTERNS."""
 
     def change(song):
-        sm.new_pattern(song, str(form.get("kind", "")), _title(form.get("name", "")))
+        sm.new_pattern(
+            song, str(form.get("kind", "")), clean_title(form.get("name", ""))
+        )
 
-    return _commit(svc, change, label="add pattern")
+    return commit_song(svc, change, label="add pattern")
 
 
 @router.post("/song/pattern/{pattern_id}/duplicate")
@@ -1092,15 +926,15 @@ def pattern_duplicate(request: Request, pattern_id: str, svc: Svc) -> Response:
     def then():
         svc.state.song_drawer = {"pattern_id": made[0]}
 
-    return _commit(svc, change, label="duplicate pattern", then=then)
+    return commit_song(svc, change, label="duplicate pattern", then=then)
 
 
 @router.post("/song/pattern/{pattern_id}/rename")
 def pattern_rename(request: Request, pattern_id: str, form: StrForm, svc: Svc):
     def change(song):
-        _pattern(song, pattern_id)["name"] = _named(form, "pattern")
+        the_pattern(song, pattern_id)["name"] = posted_name(form, "pattern")
 
-    return _commit(svc, change, label="rename pattern")
+    return commit_song(svc, change, label="rename pattern")
 
 
 @router.post("/song/pattern/{pattern_id}/delete")
@@ -1108,13 +942,13 @@ def pattern_delete(request: Request, pattern_id: str, svc: Svc) -> Response:
     """Refused, naming the sections, while any cell uses the pattern."""
 
     def change(song):
-        p = _pattern(song, pattern_id)
+        p = the_pattern(song, pattern_id)
         if using := sm.remove_pattern(song, pattern_id):
             raise sm.SongError(
-                f"{p['name']} is used in {_listed(using)} — clear those cells first."
+                f"{p['name']} is used in {listed(using)} — clear those cells first."
             )
 
-    return _commit(svc, change, label="delete pattern")
+    return commit_song(svc, change, label="delete pattern")
 
 
 # --- cells ------------------------------------------------------------------------
@@ -1131,7 +965,7 @@ def cell_set(request: Request, form: StrForm, svc: Svc) -> Response:
         sm.set_cell(song, form.get("section_id"), form.get("track_id"), pid)
 
     label = "set cell" if form.get("pattern_id") else "clear cell"
-    return _commit(svc, change, label=label)
+    return commit_song(svc, change, label=label)
 
 
 @router.post("/song/cell/move")
@@ -1156,7 +990,7 @@ def cell_move(request: Request, form: StrForm, svc: Svc) -> Response:
         if {k: (s.song_drawer or {}).get(k) for k in src} == src:
             s.song_drawer = dst
 
-    return _commit(svc, change, label="move cell", then=then)
+    return commit_song(svc, change, label="move cell", then=then)
 
 
 @router.post("/song/cell/span")
@@ -1183,22 +1017,26 @@ def cell_span(request: Request, form: StrForm, svc: Svc) -> Response:
     said: dict = {}
 
     def change(song):
-        sec = _section(song, sid)
+        sec = the_section(song, sid)
         was = sm.cell_span(sec, tid)
         if form.get("base") == "1":  # the drawer: bars `from`..`to`, 1-based
-            at = _int(form, "from", "The first bar") - 1
-            end = _int(form, "to", "The last bar")
+            at = posted_int(form, "from", "The first bar") - 1
+            end = posted_int(form, "to", "The last bar")
             at = min(max(0, at), sec["bars"] - 1)
             now = sm.set_span(song, sid, tid, at, max(1, end - at))
         elif form.get("to_section"):
-            _track(song, tid)
+            the_track(song, tid)
             reached = sm.spill_span(
-                song, sid, tid, form["to_section"], _int(form, "to_len", "The length")
+                song,
+                sid,
+                tid,
+                form["to_section"],
+                posted_int(form, "to_len", "The length"),
             )
             now = sm.cell_span(sec, tid)
             name = song["patterns"][sec["cells"][tid]]["name"]
             said["text"] = (
-                f"{name} now runs on through {_listed(reached)}."
+                f"{name} now runs on through {listed(reached)}."
                 if reached
                 else f"{name} runs to the end of {sec['name']}: the next section "
                 "plays another pattern on this track, or is too short for it."
@@ -1209,8 +1047,8 @@ def cell_span(request: Request, form: StrForm, svc: Svc) -> Response:
                 song,
                 sid,
                 tid,
-                _int(form, "at", "The bar"),
-                _int(form, "len", "The length"),
+                posted_int(form, "at", "The bar"),
+                posted_int(form, "len", "The length"),
             )
         if "label" not in said:
             said["label"] = (
@@ -1225,7 +1063,7 @@ def cell_span(request: Request, form: StrForm, svc: Svc) -> Response:
         text = said.get("text")
         return {"studio-toast": {"message": text}} if text else None
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: said.get("label", "trim block"),
@@ -1256,7 +1094,7 @@ def cell_new(request: Request, form: StrForm, svc: Svc) -> Response:
     def change(song):
         sm.new_cell_pattern(song, form.get("section_id"), form.get("track_id"))
 
-    return _commit(svc, change, label="new pattern", then=_open_cell(svc, form))
+    return commit_song(svc, change, label="new pattern", then=_open_cell(svc, form))
 
 
 @router.post("/song/cell/unique")
@@ -1267,7 +1105,7 @@ def cell_unique(request: Request, form: StrForm, svc: Svc) -> Response:
     def change(song):
         sm.make_unique(song, form.get("section_id"), form.get("track_id"))
 
-    return _commit(svc, change, label="make unique", then=_open_cell(svc, form))
+    return commit_song(svc, change, label="make unique", then=_open_cell(svc, form))
 
 
 @router.post("/song/cell/variation")
@@ -1285,7 +1123,7 @@ def cell_variation(request: Request, form: StrForm, svc: Svc) -> Response:
 
     def change(song):
         if form.get("seed"):
-            seed = _int(form, "seed", "The seed")
+            seed = posted_int(form, "seed", "The seed")
         else:
             seed = secrets.randbelow(2**31)
         if not var:
@@ -1311,7 +1149,7 @@ def cell_variation(request: Request, form: StrForm, svc: Svc) -> Response:
         made = var == "fill" or (var and not form.get("copy"))
         return {"song-autoplay": {"section": form.get("section_id")}} if made else None
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=f"variation {var}".strip()[:40],
@@ -1376,7 +1214,7 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
     sid, tid = form.get("section_id"), form.get("track_id")
 
     def change(song):
-        sec, track = _section(song, sid), _track(song, tid)
+        sec, track = the_section(song, sid), the_track(song, tid)
         if op == "remove":
             sm.remove_lane(song, sid, tid, posted)
             return
@@ -1417,9 +1255,9 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
 
     if op == "set":  # a lane's sliders post on every change: one step a drag
         lane = f"auto:{sid}:{tid}:{posted}"
-        return _commit(svc, change, label="automation", key=lane, soon=True)
+        return commit_song(svc, change, label="automation", key=lane, soon=True)
     label = "remove automation lane" if op == "remove" else "add automation lane"
-    return _commit(svc, change, label=label, soon=True)
+    return commit_song(svc, change, label=label, soon=True)
 
 
 _TAKE = ("clip", "at_bar", "skip")  # how a take is named, as it is drawn
@@ -1475,8 +1313,8 @@ def drawer_open(request: Request, form: StrForm, svc: Svc) -> Response:
     # (`StudioService.track_heard`), so the frame renders it again
     # (songdock.js); a lane it moved to reloads the frame anyway
     if s.track_edit_view() == "editor":
-        return _answer({"dock-reheard": True})
-    return _answer()
+        return edit_answer({"dock-reheard": True})
+    return edit_answer()
 
 
 @router.post("/song/migration-note/clear")
@@ -1675,7 +1513,7 @@ def pattern_grid(request: Request, pattern_id: str, form: StrForm, svc: Svc):
     did: dict = {}
 
     def change(song):
-        p = _pattern(song, pattern_id)
+        p = the_pattern(song, pattern_id)
         shape = (p["bars"], p.get("steps"), p.get("steps_per_bar"))
         hits = copy.deepcopy((p.get("cells"), p.get("cuts"), p.get("drums")))
         swing = dict(p.get("swing") or {})
@@ -1692,7 +1530,7 @@ def pattern_grid(request: Request, pattern_id: str, form: StrForm, svc: Svc):
         else:
             did["label"] = "pattern length"
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: did.get("label", "edit pattern"),
@@ -1718,9 +1556,11 @@ def _beat_tool(song: dict, p: dict, op: str, form: dict, seed: int) -> dict:
                 k: v for k, v in lane["hits"].items() if not k.startswith(f"{voice}.")
             }
             return {**lane, "hits": kept}
-        n = _int(form, "hits", "Euclid's hits")
-        of = _int(form, "of", "Euclid's steps")
-        rotate = _int(form, "rotate", "Euclid's turn") if form.get("rotate") else 0
+        n = posted_int(form, "hits", "Euclid's hits")
+        of = posted_int(form, "of", "Euclid's steps")
+        rotate = (
+            posted_int(form, "rotate", "Euclid's turn") if form.get("rotate") else 0
+        )
         if not (0 <= n <= of and 1 <= of <= limits.MAX_GRID_STEPS):
             raise sm.SongError("Euclid: 0 to all of the steps, over 1 or more steps.")
         if abs(rotate) > limits.MAX_GRID_STEPS:
@@ -1756,7 +1596,7 @@ def pattern_locks(request: Request, pattern_id: str, form: StrForm, svc: Svc):
     (`locks.edit`), one song undo step."""
 
     def change(song):
-        p = _pattern(song, pattern_id)
+        p = the_pattern(song, pattern_id)
         if p["kind"] != "notes":
             raise sm.SongError("Locks sit on notes.")
         try:
@@ -1766,7 +1606,7 @@ def pattern_locks(request: Request, pattern_id: str, form: StrForm, svc: Svc):
             raise sm.SongError(said) from None
         _set_optional(p, note_locks=new)
 
-    return _commit(svc, change, label="lock")
+    return commit_song(svc, change, label="lock")
 
 
 @router.post("/song/pattern/{pattern_id}/tool/{op}")
@@ -1788,7 +1628,7 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
 
     def change(song):
         nonlocal note, now
-        p = _pattern(song, pattern_id)
+        p = the_pattern(song, pattern_id)
         seed = random.randrange(1 << 30)
         try:
             if p["kind"] == "drums":
@@ -1805,14 +1645,9 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
             key = Arrangement(root=song["root"], scale_name=song["scale_name"])
             # its timing inside a step and its chance lane travel with the
             # notes as the loop's do (`patternops`: in the lane, kept)
-            lane = {
-                k: p.get(k) or ([] if k not in ("velocities", "note_nudge") else {})
-                for k in NOTE_LANE
-            }
-            lane["note_chance"] = dict(p.get("note_chance") or {})
-            lane["note_locks"] = dict(p.get("note_locks") or {})
-            if p.get("note_feel"):  # each note's own feel travels with it
-                lane["note_feel"] = dict(p["note_feel"])
+            lane = ln.placed(p, [k for k in ln.PLACED if k != "note_feel"])
+            lane |= {"bars": p["bars"], "steps_per_bar": p["steps_per_bar"]}
+            lane |= ln.optional(p, ("note_feel",))  # (a tool reads it when there)
             # the window the drawer shows this pattern at (a roll edit
             # posts the one its grid was drawn with)
             octave = _octave(form) if "oct" in form else svc.drawer_octave(p, span)
@@ -1835,20 +1670,11 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
                     seed=seed,
                     arp_on=p.get("arp_mode", "off") != "off",
                 )
-            optional = {
-                k: lane.pop(k, None)
-                for k in ("note_nudge", "note_chance", "note_feel", "note_locks")
-            }
-            p.update(lane)
+            lane = ln.clean(lane)
             _set_optional(
-                p,
-                note_nudge=schema.clean_nudge(optional["note_nudge"], p["cells"]),
-                note_chance=optional["note_chance"],
-                note_feel=schema.clean_feel(
-                    optional["note_feel"], p["cells"], p.get("cuts")
-                ),
-                note_locks=schema.clean_locks(optional["note_locks"], p["cells"]),
+                p, **{k: lane.pop(k, None) for k in ln.OPTIONAL if k in ln.PLACED}
             )
+            p.update(lane)
         except po.ToolRefused as err:
             raise sm.SongError(str(err)) from None
         except KeyError:
@@ -1860,7 +1686,7 @@ def pattern_tool(request: Request, pattern_id: str, op: str, form: StrForm, svc:
         return said | ({"roll-sel": {"sel": now}} if now is not None else {}) or None
 
     label = "clear pattern" if op == "clear" else f"pattern {op.replace('_', ' ')}"
-    return _commit(svc, change, label=label[:40], then=then)
+    return commit_song(svc, change, label=label[:40], then=then)
 
 
 # --- the loop bridges -------------------------------------------------------------
@@ -1886,13 +1712,13 @@ def song_from_loop(request: Request, form: StrForm, svc: Svc) -> Response:
     s.end_track_edit()
     old = s.song
     try:
-        sid, pooled = s.loop_into_song(_title(form.get("name", "")))
+        sid, pooled = s.loop_into_song(clean_title(form.get("name", "")))
     except sm.SongError as err:
         return svc.toast(str(err))
     if svc.view_of(request) == "song":
-        return _changed(svc, old)
+        return edit_landed(svc, old)
     note = _sent_note(svc, old, sid, pooled)
-    resp = _changed(svc, old, extra={"studio-toast": {"message": note["said"]}})
+    resp = edit_landed(svc, old, extra={"studio-toast": {"message": note["said"]}})
     html = svc.templates.get_template("fragments/to_song_note.html").render(**note)
     return HTMLResponse(html, headers={"HX-Trigger": resp.headers["HX-Trigger"]})
 
@@ -1927,8 +1753,8 @@ def _sent_note(svc: StudioService, old: dict, sid: str, pooled: list) -> dict:
         letters = [letter for letter, _ in pooled]
         said += (
             f". It plays beat {s.beat_var}; a section holds one beat, so "
-            f"{_listed(letters)} {'is' if len(letters) == 1 else 'are'} in the "
-            f"song's pool ({_listed([f'“{n}”' for n in names])}) for a cell to take"
+            f"{listed(letters)} {'is' if len(letters) == 1 else 'are'} in the "
+            f"song's pool ({listed([f'“{n}”' for n in names])}) for a cell to take"
         )
     had = _drums_track_index(old)
     track = (
@@ -1970,7 +1796,7 @@ def song_drums_loop_kit(request: Request, form: StrForm, svc: Svc) -> Response:
         f"The song's {name} track plays {beatpick.kit_of(s) or 'the loop’s kit'} "
         "now: every section's beat goes through it (Ctrl+Z on Song takes it back)."
     )
-    resp = _changed(svc, old, extra={"studio-toast": {"message": said}})
+    resp = edit_landed(svc, old, extra={"studio-toast": {"message": said}})
     html = svc.templates.get_template("fragments/to_song_note.html").render(
         said=said, offer=None
     )

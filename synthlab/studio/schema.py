@@ -46,11 +46,13 @@ from ..params import clamp
 from ..sequencer import midi
 from ..synth import Patch
 from . import guitar, limits
+from . import lane as ln
 from . import meter as _meter
 from .clips import clip_safe
 from .curves import CURVABLE, GAIN, LANE_TARGETS, parse_fx
 from .drumlab import DRUM_PARAMS
 from .files import safe_name
+from .lane import clean_feel, clean_locks, clean_nudge  # noqa: F401 - re-exported
 from .paramui import CONTINUOUS_PARAMS, MACRO_PARAMS
 
 # Arrangement fields that are ABSENT when unset wherever an arrangement is
@@ -98,14 +100,6 @@ def arr_unset(key: str, value) -> bool:
     return not value
 
 
-def clean_feel(feel, cells, cuts=()) -> dict:
-    """A note lane's per-note feel (`Arrangement.note_feel`) as it is kept:
-    only on a note's start, every value clamped (`notefeel.clean`)."""
-    from . import notefeel
-
-    return notefeel.clean(feel, cells, cuts)
-
-
 def _feel_key(x) -> str:
     """A feel key: "<pitch>.<step>", a real pitch on a grid step."""
     from . import notefeel
@@ -146,22 +140,6 @@ def _lock_set(x) -> dict:
     if not out:
         raise Invalid("an empty lock set")
     return out
-
-
-def clean_locks(locks, cells) -> dict:
-    """A note lane's parameter locks (`Arrangement.note_locks`) as they are
-    kept: only on a step a note of `cells` starts on or sits on — the
-    nudge's rule — and never an empty set."""
-    on = {str(int(c[1])) for c in cells or ()}
-    return {str(k): dict(v) for k, v in (locks or {}).items() if str(k) in on and v}
-
-
-def clean_nudge(nudge, cells) -> dict:
-    """A note lane's timing inside a step (`Arrangement.note_nudge`) as it
-    is kept: only on a step a note of `cells` sits on, never a 0 — so a
-    note drawn off or moved leaves none behind (the cuts' rule)."""
-    on = {str(int(c[1])) for c in cells or ()}
-    return {str(k): float(v) for k, v in (nudge or {}).items() if str(k) in on and v}
 
 
 # what a hit's data says by not being there: certain, once, on the grid, at
@@ -1305,12 +1283,7 @@ def nodes() -> SimpleNamespace:
         if out.get("drum_hits"):  # a hit's data needs its cell (the cuts rule)
             on = {f"{v}.{int(st)}" for v, st in out["drums"]}
             out["drum_hits"] = {k: v for k, v in out["drum_hits"].items() if k in on}
-        if out.get("note_nudge"):  # a step's timing needs a note on it; 0 is none
-            out["note_nudge"] = clean_nudge(out["note_nudge"], out["cells"])
-        if out.get("note_feel"):  # a note's feel needs its note's start
-            out["note_feel"] = clean_feel(out["note_feel"], out["cells"], out["cuts"])
-        if out.get("note_locks"):  # a lock needs a note on its step
-            out["note_locks"] = clean_locks(out["note_locks"], out["cells"])
+        out |= ln.clean({k: out[k] for k in ln.PLACED if k in out})
         _fit_steps(out, out.get("meter", _meter.DEFAULT))
         # 8 or 16 bars only while bars x steps fits the grid: past it, the
         # longest that does (a 1-4 bar grid always fits: nothing moves)
@@ -1791,14 +1764,8 @@ def nodes() -> SimpleNamespace:
         if out.get("hits"):
             on = {f"{v}.{int(s)}" for v, s in out["drums"]}
             out["hits"] = {k: v for k, v in out["hits"].items() if k in on}
-        if out.get("note_nudge"):  # a step's timing needs a note on it
-            out["note_nudge"] = clean_nudge(out["note_nudge"], out["cells"])
-        if out.get("note_feel"):  # a note's feel needs its note's start
-            out["note_feel"] = clean_feel(
-                out["note_feel"], out["cells"], out.get("cuts")
-            )
-        if out.get("note_locks"):  # a lock needs a note on its step
-            out["note_locks"] = clean_locks(out["note_locks"], out["cells"])
+        if "cells" in out:
+            out |= ln.clean({k: out[k] for k in ln.PLACED if k in out})
         return _unset(
             out,
             *("gen", "fam", "var", "strum", "guitar", "hits", "swing", "kit"),

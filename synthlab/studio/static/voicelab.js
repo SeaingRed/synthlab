@@ -16,7 +16,7 @@
   const $ = (id) => document.getElementById(id);
   const form = () => $("ve-form"), stage = () => $("ve-stage"), len = () => +form()?.dataset.seconds || 0;
   const audio = () => form()?.querySelector("audio");
-  let a = 0, b = 0, was = 0, drag = null, until = 0, raf = 0;
+  let a = 0, b = 0, was = 0, until = 0, raf = 0;
 
   function lay() {
     const s = stage(), el = s?.querySelector(".ve-pick");
@@ -63,19 +63,22 @@
   document.addEventListener("play", (e) => { if (e.target === audio() && !raf) raf = requestAnimationFrame(follow); }, true);
 
   const time = (e) => { const r = stage().getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * len(); };
-  document.addEventListener("pointerdown", (e) => {
-    const s = e.target.closest?.("#ve-stage");
-    if (!s || e.button !== 0 || !len()) return;
-    drag = { from: e.shiftKey ? a : time(e), x: e.clientX, moved: e.shiftKey };
-    s.setPointerCapture(e.pointerId);
-    if (e.shiftKey) pick(a, time(e));
+  window.synthlab.drag("#ve-stage", (_stage, e) => {
+    if (!len()) return null;
+    const had = [a, b], from = e.shiftKey ? a : time(e), grow = e.shiftKey; // Shift: the pick grows to here, at once
+    if (grow) pick(a, time(e));
+    return {
+      slop: grow ? 0 : 4, axis: "x",
+      move: (at) => pick(from, time(at)),
+      end(_e, moved) {
+        if (moved || grow) return;
+        pick(from);
+        const x = audio();
+        if (x && !x.paused) x.currentTime = a;
+      },
+      cancel: () => pick(...had),
+    };
   });
-  document.addEventListener("pointermove", (e) => {
-    if (!drag || (!drag.moved && Math.abs(e.clientX - drag.x) < 4)) return;
-    drag.moved = true;
-    pick(drag.from, time(e));
-  });
-  document.addEventListener("pointerup", () => { if (drag && !drag.moved) { pick(drag.from); const x = audio(); if (x && !x.paused) x.currentTime = a; } drag = null; });
   document.addEventListener("keydown", (e) => {
     if (e.target.id !== "ve-stage" || !len()) return;
     const press = (sel) => form().querySelector(sel)?.click(), step = e.shiftKey ? 0.5 : 0.05;

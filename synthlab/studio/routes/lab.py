@@ -50,8 +50,8 @@ from ..routing import (
 )
 from ..service import StudioService
 from .sampler import adopt_audio
-from .song import _commit, _moved
 from .song_record import place_clip
+from .songedit import commit_song, song_moved
 
 router = studio_router()
 
@@ -815,7 +815,7 @@ def lab_drums(request: Request, form: StrForm, svc: Svc) -> Response:
       lane), through `StudioState.apply_pattern` — the bank's and the kits'
       own path — as one pattern undo step (`@pattern_edit`);
     - pool: the pattern as a new beat in the song's pattern pool, through
-      `song_model.add_pattern` and the song's `_commit`;
+      `song_model.add_pattern` and the song's `commit_song`;
     - kit: one clean hit a lane cut into the clip store and put on that
       drum row's sample slot (`drum_samples`, the row's own picker).
 
@@ -910,7 +910,7 @@ def lab_drums(request: Request, form: StrForm, svc: Svc) -> Response:
         data = {"bars": bars, "steps": pat.steps_per_bar, "drums": pat.steps}
         sm.add_pattern(song, "drums", name, {**data, "drum_vel": dict(pat.vel)})
 
-    resp = _commit(svc, change, label=POOL_LABEL)
+    resp = commit_song(svc, change, label=POOL_LABEL)
     if resp.status_code >= 400:
         return resp
     said = f"“{name}” is a beat in the song's pattern pool{note}, {summary}."
@@ -1114,7 +1114,7 @@ def lab_undo(form: StrForm, svc: Svc) -> Response:
             return svc.toast("The song changed since: undo it on the Song page.")
         old = s.song
         s.song_undo()
-        moved = _moved(svc, old, f"Undid: {label}")
+        moved = song_moved(svc, old, f"Undid: {label}")
         what_it_was = "beat in the song's pool" if label == POOL_LABEL else "take"
         said = f"Undone: the {what_it_was} is off the song."
         # the take's clip stays while the redo step holds it (Song's redo

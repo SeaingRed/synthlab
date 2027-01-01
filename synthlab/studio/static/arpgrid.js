@@ -28,7 +28,7 @@
   const from = (v) => store("synthlab.arpFrom", v);
   const post = (path, values) => { from(null); return send(path, values); };
   const RANGE = { vel: [0, 1], gate: [0.05, 1], chance: [0, 1], rep: [1, 4] };
-  let lane = "vel", drag = null, bar = null;
+  let lane = "vel", held = false; // held: a hit or a bar is being dragged
   const stepEl = (i) => document.querySelector(`.arp-step[data-i="${i}"]`);
   const share = (l, v) => (v - RANGE[l][0]) / (RANGE[l][1] - RANGE[l][0]);
   const valueOf = (l, s) => { const [lo, hi] = RANGE[l], v = lo + Math.max(0, Math.min(1, s)) * (hi - lo); return l === "rep" ? Math.round(v) : Math.round(v * 100) / 100; };
@@ -60,7 +60,7 @@
     stepEl(i)?.classList.add("lit");
   }
   document.addEventListener("pointerover", (e) => { const h = e.target.closest?.(".arp-hit, .arp-step"); if (h) lit(h.dataset.i); });
-  document.addEventListener("pointerout", (e) => { if (!drag && !bar && e.target.closest?.(".arp-hit, .arp-step")) lit(null); });
+  document.addEventListener("pointerout", (e) => { if (!held && e.target.closest?.(".arp-hit, .arp-step")) lit(null); });
 
   document.addEventListener("click", (e) => {
     const sw = e.target.closest?.("button[data-arp-edit]"); // (<html> carries data-arp-edit too)
@@ -92,47 +92,46 @@
     post("/fragment/arp/pattern", { [f.dataset.arpSet]: f.value });
   }, true);
 
-  // a hit dragged (Arp mode: in Chord mode the hits take no pointer)
-  window.addEventListener("pointerdown", (e) => {
-    const h = e.target.closest?.(".arp-hit"), b = !h && e.target.closest?.(".arp-bar");
-    if ((!h && !b) || e.button !== 0) return;
+  // a hit dragged (Arp mode: in Chord mode the hits take no pointer): up or
+  // down to another row, by its end to another gate; a click rests the step
+  S().drag(".arp-hit", (h, e) => {
     e.preventDefault(); e.stopPropagation();
-    if (b) { bar = { b, i: b.closest(".arp-step").dataset.i }; b.setPointerCapture(e.pointerId); return barAt(e); }
-    if (root.dataset.arpEdit !== "arp") return;
-    const r = h.getBoundingClientRect();
-    drag = { h, x: e.clientX, y: e.clientY, w: r.width, end: e.clientX > r.right - 8, moved: false };
-    h.setPointerCapture(e.pointerId); h.classList.add("dragging"); lit(h.dataset.i);
-  }, true);
-  function barAt(e) {
-    const r = bar.b.getBoundingClientRect();
-    bar.v = valueOf(lane, 1 - (e.clientY - r.top) / r.height);
-    showBar(bar.b, bar.v);
-  }
-  window.addEventListener("pointermove", (e) => {
-    if (bar) return barAt(e);
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    if (drag.end) drag.h.style.width = `${Math.max(4, drag.w + dx)}px`;
-    else drag.h.style.translate = `0 ${dy}px`;
-  });
-  window.addEventListener("pointerup", (e) => {
-    if (bar) { const b = bar; bar = null; return post("/fragment/arp/step", { i: b.i, [lane]: b.v }); }
-    const d = drag;
-    if (!d) return;
-    drag = null; d.h.classList.remove("dragging");
-    const i = d.h.dataset.i;
-    if (!d.moved) return post("/fragment/arp/step", { i, on: 0 });
-    if (d.end) {
-      const gate = Number(stepEl(i)?.dataset.gate || 0.9), w = Math.max(4, d.w + e.clientX - d.x);
-      return post("/fragment/arp/step", { i, gate: Math.max(0.05, Math.min(1, (gate * w) / d.w)).toFixed(3) });
-    }
-    d.h.style.visibility = "hidden";
-    const to = document.elementFromPoint(e.clientX, e.clientY)?.closest(".gridrow")?.querySelector(".rowlabel[data-pitch]")?.dataset.pitch;
-    d.h.style.visibility = "";
-    if (to && to !== d.h.dataset.pitch) post("/fragment/arp/step", { i, from: d.h.dataset.pitch, to });
-    else d.h.style.translate = "";
-  });
+    if (root.dataset.arpEdit !== "arp") return null;
+    const r = h.getBoundingClientRect(), end = e.clientX > r.right - 8, i = h.dataset.i, was = h.style.width;
+    const width = (dx) => Math.max(4, r.width + dx), still = () => { held = false; h.classList.remove("dragging"); };
+    held = true; h.classList.add("dragging"); lit(i);
+    return {
+      slop: 3,
+      move(_e, dx, dy) { if (end) h.style.width = `${width(dx)}px`; else h.style.translate = `0 ${dy}px`; },
+      end(e2, moved) {
+        still();
+        if (!moved) return post("/fragment/arp/step", { i, on: 0 });
+        if (end) {
+          const gate = Number(stepEl(i)?.dataset.gate || 0.9);
+          return post("/fragment/arp/step", { i, gate: Math.max(0.05, Math.min(1, (gate * width(e2.clientX - e.clientX)) / r.width)).toFixed(3) });
+        }
+        h.style.visibility = "hidden";
+        const to = document.elementFromPoint(e2.clientX, e2.clientY)?.closest(".gridrow")?.querySelector(".rowlabel[data-pitch]")?.dataset.pitch;
+        h.style.visibility = "";
+        if (to && to !== h.dataset.pitch) post("/fragment/arp/step", { i, from: h.dataset.pitch, to });
+        else h.style.translate = "";
+      },
+      cancel() { still(); h.style.translate = ""; h.style.width = was; },
+    };
+  }, { first: true });
+  // a bar of the strip: the lane's value, where the pointer is
+  S().drag(".arp-bar", (b, e) => {
+    e.preventDefault(); e.stopPropagation();
+    const i = b.closest(".arp-step").dataset.i;
+    let v = 0;
+    const move = (at) => {
+      const r = b.getBoundingClientRect();
+      v = valueOf(lane, 1 - (at.clientY - r.top) / r.height);
+      showBar(b, v);
+    };
+    held = true; move(e);
+    return { move, end() { held = false; post("/fragment/arp/step", { i, [lane]: v }); }, cancel() { held = false; paint(); } };
+  }, { first: true });
   // a bar's keys: ↑ ↓ a step of its value (5 %, a repeat), Home / End its ends
   document.addEventListener("keydown", (e) => {
     const b = e.target.closest?.(".arp-bar");

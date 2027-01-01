@@ -5,7 +5,7 @@ unique, variation, a generator), the energy lane and what reads it.
 
 Pure functions on the song dict, as `song_model` is: no StudioState, no
 I/O. Each mutates the song it is handed — `routes/song_arr.py` runs it on
-the copy `_commit` makes, so one call is one undo step — and refuses with
+the copy `commit_song` makes, so one call is one undo step — and refuses with
 a `SongError` whose message is fit for a toast.
 
 **The timeline** is every bar of every repeat, 0-based (`sm.song_bars`).
@@ -42,7 +42,8 @@ from __future__ import annotations
 
 import copy
 
-from . import limits, notefeel, takestack
+from . import lane as ln
+from . import limits, takestack
 from . import song_model as sm
 from .song_model import SongError
 
@@ -139,61 +140,37 @@ def window(p: dict, phase: int, bars: int) -> dict:
         x = (s - lo) % period
         return x if x < n else None
 
-    def pairs(items) -> list[list]:
-        return [[a, x] for a, s in items if (x := to(s)) is not None]
-
-    def keyed(values: dict) -> dict:
-        return {str(x): v for k, v in values.items() if (x := to(k)) is not None}
-
+    out = {"bars": int(bars), "meter": p.get("meter")}
     if p["kind"] == "drums":
-        out = {
-            "bars": int(bars),
-            "steps": per,
-            "drums": pairs(p["drums"]),
-            "drum_vel": keyed(p.get("drum_vel") or {}),
-        }
-        hits = {}
-        for key, v in (p.get("hits") or {}).items():
+
+        def hit(key: str) -> str | None:
             voice, _dot, step = key.rpartition(".")
-            if step.isdigit() and (x := to(step)) is not None:
-                hits[f"{voice}.{x}"] = copy.deepcopy(v)
-        if hits:
-            out["hits"] = hits
-        if p.get("swing"):
-            out["swing"] = dict(p["swing"])
-        return out
-    cuts = pairs(p.get("cuts") or [])
+            x = to(step) if step.isdigit() else None
+            return None if x is None else f"{voice}.{x}"
+
+        vel, hits = p.get("drum_vel") or {}, p.get("hits") or {}
+        out |= {
+            "steps": per,
+            "drums": [[v, x] for v, s in p["drums"] if (x := to(s)) is not None],
+            "drum_vel": {str(x): v for k, v in vel.items() if (x := to(k)) is not None},
+            "hits": {h: copy.deepcopy(v) for k, v in hits.items() if (h := hit(k))},
+            # the beat's own: its rows' swing, the kit it plays and its mics
+            **{k: copy.deepcopy(p.get(k)) for k in ("swing", "kit", "mics")},
+        }
+        need = ("bars", "steps", "drums", "drum_vel")
+        return {k: v for k, v in out.items() if v or k in need}
     wrap = to(0)
+    again = []
     if wrap:  # the pattern's own start, inside the window: a repeat attacks
         last = {c[0] for c in p["cells"] if int(c[1]) == period - 1}
         first = {c[0] for c in p["cells"] if int(c[1]) == 0}
-        cuts += [[pitch, wrap] for pitch in sorted(last & first)]
-    out = {
-        "bars": int(bars),
-        "steps_per_bar": per,
-        "cells": pairs(p["cells"]),
-        "cuts": [list(c) for c in dict.fromkeys(map(tuple, cuts))],
-        "velocities": keyed(p.get("velocities") or {}),
-        "slides": sorted(x for s in p.get("slides") or [] if (x := to(s)) is not None),
-    }
-    for k in ("arp_mode", "arp_octaves", "strum", "guitar", "arp_pattern"):
-        if k in p:
-            out[k] = p[k]
-    # timing inside a step and the chance lane follow their steps (absent
-    # when none: a window of a pattern without them gains no key)
-    for k in ("note_nudge", "note_chance", "note_locks"):
-        if moved := keyed(p.get(k) or {}):
-            out[k] = moved
-    # each note's own feel follows its start (a note the window cuts into
-    # starts afresh there: none)
-    feel = {}
-    for key, v in (p.get("note_feel") or {}).items():
-        at = notefeel.split(key)
-        if at and (x := to(at[1])) is not None:
-            feel[notefeel.key(at[0], x)] = v
-    if feel := notefeel.clean(feel, out["cells"], out["cuts"]):
-        out["note_feel"] = feel
-    return out
+        again = [[pitch, wrap] for pitch in sorted(last & first)]
+    # every field a note carries follows its step; absent when none: a
+    # window of a pattern without them gains no key (`lane.py`)
+    notes = ln.placed(p, ("cells", "cuts", "velocities", "slides"))
+    moved = ln.clean(ln.refit(notes | ln.optional(p, ln.PLACED), to, 1, again))
+    out |= {"steps_per_bar": per, **{k: p[k] for k in ln.WHOLE if k in p}, **moved}
+    return {k: v for k, v in out.items() if v or k not in ("meter", *ln.OPTIONAL)}
 
 
 def held_across(p: dict, phase: int) -> bool:

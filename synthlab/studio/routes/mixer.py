@@ -1,7 +1,7 @@
 """The Mix view's routes (`studio/mixer.py` is the
 model, `views/mixer.html` the page).
 
-Every edit is a song edit: it goes through `routes.song._commit`, so it is
+Every edit is a song edit: it goes through `routes.songedit.commit_song`, so it is
 schema-clean, one step of the song's undo ring (a control that posts many
 times a gesture names a `key`: a fader drag is one step), saved, and
 answered with `song-changed` — the player re-fetches the plan and the
@@ -35,7 +35,7 @@ from fastapi import Request, Response
 from .. import clips, irs, mixer, takecomp
 from ..render import RenderError
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
-from .song import _commit
+from .songedit import commit_song
 
 router = studio_router()
 
@@ -59,7 +59,7 @@ def rack_edit(svc, form, edit) -> Response:
     def change(song: dict) -> None:
         said["label"], said["key"] = edit(song, op=op, values=form)
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: said.get("label"),
@@ -86,7 +86,7 @@ def mix_strip(request: Request, track_id: str, form: StrForm, svc: Svc) -> Respo
     def change(song: dict) -> None:
         said["label"], said["key"] = mixer.set_strip(song, track_id, values)
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: said.get("label"),
@@ -124,7 +124,7 @@ def mix_return(request: Request, return_id: str, form: StrForm, svc: Svc) -> Res
     def change(song: dict) -> None:
         said["label"] = mixer.set_return(song, return_id, values)
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: said.get("label"),
@@ -147,7 +147,9 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
     toast that lists what moved."""
     op = form.get("op", "")
     if op == "return-add":
-        return _commit(svc, lambda song: mixer.add_return(song), label="add a return")
+        return commit_song(
+            svc, lambda song: mixer.add_return(song), label="add a return"
+        )
     if op == "return-remove":
         rid = form.get("id", "")
         gone: dict = {}
@@ -168,7 +170,7 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
                 }
             }
 
-        return _commit(svc, remove, label="remove a return", then=tell)
+        return commit_song(svc, remove, label="remove a return", then=tell)
     if op not in ("balance", "preview-balance"):
         return svc.toast("No such mix action.")
     st = svc.state
@@ -227,7 +229,7 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
                     text = f"Balanced in {where}: " + ", ".join(rows) + "."
                 return {"studio-toast": {"message": text}}
 
-            return _commit(svc, change, label="balance the mix", then=tell)
+            return commit_song(svc, change, label="balance the mix", then=tell)
 
     return OutsideLock(run)
 
@@ -288,7 +290,7 @@ def version_edit(form: StrForm, svc: Svc) -> Response:
                     raise ValueError
             except ValueError:
                 return svc.toast("Use a seed from 0 to 2147483647.")
-            return _commit(
+            return commit_song(
                 svc,
                 lambda song: versions.regenerate(song, form.get("section"), seed),
                 label="regenerate section",
@@ -311,12 +313,12 @@ def version_edit(form: StrForm, svc: Svc) -> Response:
             p = saved.get("patterns", {}).get(form.get("pattern"))
             if not p:
                 return svc.toast("Choose a saved pattern.")
-            return _commit(
+            return commit_song(
                 svc,
                 lambda song: add_pattern(song, p["kind"], p["name"], p),
                 label="copy saved pattern",
             )
-        return _commit(
+        return commit_song(
             svc,
             lambda song: versions.recall(song, saved, mode, form.get("track")),
             label="recall " + name,

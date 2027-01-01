@@ -3,7 +3,7 @@ the working loop arranged into a song, one part rolled
 again, the song's own title / tempo / key, its chord track, and the
 checklist.
 
-Each is a `_commit` (`routes/song.py`): one undo step, the regions by
+Each is a `commit_song` (`routes/song.py`): one undo step, the regions by
 their watches, a refusal a 422 toast and nothing changed. What makes them
 different from a hand edit:
 
@@ -42,8 +42,8 @@ from ..gen import notes as nt
 from ..routing import StrForm, Svc, studio_router
 from ..service import StudioService
 from ..state import ROOTS, SCALE_CHOICES
-from .song import _commit, _section, _title, _track
 from .song_record import _transition_clip
+from .songedit import clean_title, commit_song, the_section, the_track
 
 router = studio_router()
 
@@ -149,7 +149,7 @@ def _replace(svc: StudioService, built: build.Built, said: str, **commit) -> Res
         note = " ".join([said, *built.notes])
         return {"song-autoplay": {"head": True}, "studio-toast": {"message": note}}
 
-    resp = _commit(svc, change, window=FOREVER, then=then, **commit)
+    resp = commit_song(svc, change, window=FOREVER, then=then, **commit)
     if resp.status_code >= 400:
         for name in wrote:
             delete_clip(s.data_dir, name)
@@ -220,7 +220,7 @@ def song_arrange(request: Request, form: StrForm, svc: Svc) -> Response:
         def edge(song):
             made.append(build.add_edge(song, add, seed))
 
-        return _commit(svc, edge, label=f"add {add}", key=f"arrange:{add}")
+        return commit_song(svc, edge, label=f"add {add}", key=f"arrange:{add}")
     if source == "loop":
         try:
             song, sid = s.loop_as_song()
@@ -233,11 +233,11 @@ def song_arrange(request: Request, form: StrForm, svc: Svc) -> Response:
     done: dict = {}
 
     def change(song):
-        _section(song, source)
+        the_section(song, source)
         built = build.arrange(song, source, seed)
         done["wrote"] = _clips(svc, built)
 
-    resp = _commit(svc, change, label="arrange section", key=f"arrange:{source}")
+    resp = commit_song(svc, change, label="arrange section", key=f"arrange:{source}")
     if resp.status_code >= 400:
         for name in done.get("wrote", ()):
             delete_clip(s.data_dir, name)
@@ -304,7 +304,7 @@ def song_gen(request: Request, form: StrForm, svc: Svc) -> Response:
             done["track"] = build.add_bass(song, seed)
             done["said"] = "Added a bass that follows the chords."
             return
-        track = _track(song, tid)
+        track = the_track(song, tid)
         done["track"] = tid
         if kind == "again":
             names = build.reroll(song, tid, seed)
@@ -336,7 +336,7 @@ def song_gen(request: Request, form: StrForm, svc: Svc) -> Response:
 
     key = f"gen:{form['add']}" if form.get("add") else f"gen:{tid}"
     label = f"add {form['add']}"[:40] if form.get("add") else f"generate: {kind}"[:40]
-    return _commit(svc, change, label=label, key=key, window=FOREVER, then=then)
+    return commit_song(svc, change, label=label, key=key, window=FOREVER, then=then)
 
 
 @router.post("/song/meta")
@@ -353,7 +353,7 @@ def song_meta(request: Request, form: StrForm, svc: Svc) -> Response:
 
     def change(song):
         if "title" in form:
-            song["title"] = _title(form["title"])
+            song["title"] = clean_title(form["title"])
             did.append("title")
         bpm = _number(form, "bpm", "The tempo")
         if bpm is not None:
@@ -388,7 +388,7 @@ def song_meta(request: Request, form: StrForm, svc: Svc) -> Response:
             song["meter"] = form["meter"]  # 4/4 is written down as none
             did.append("meter")
 
-    return _commit(
+    return commit_song(
         svc,
         change,
         label=lambda: f"song {did[0]}" if did else "song settings",
@@ -443,7 +443,7 @@ def song_chords(request: Request, form: StrForm, svc: Svc) -> Response:
     op = str(form.get("op", ""))
 
     def change(song):
-        holder = song if scope == "song" else _section(song, scope)
+        holder = song if scope == "song" else the_section(song, scope)
         track = copy.deepcopy(
             chordtrack.track_of(song, None if scope == "song" else holder)
         )
@@ -465,7 +465,9 @@ def song_chords(request: Request, form: StrForm, svc: Svc) -> Response:
             raise sm.SongError("No such chord edit.")
         holder["chords"] = track
 
-    return _commit(svc, change, label=f"chords: {op}"[:40], key=f"chords:{scope}:{op}")
+    return commit_song(
+        svc, change, label=f"chords: {op}"[:40], key=f"chords:{scope}:{op}"
+    )
 
 
 @router.get("/fragment/song/check")

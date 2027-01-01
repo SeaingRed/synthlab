@@ -829,6 +829,32 @@ def _chain_clock(units: list, arr: Arrangement) -> dict:
     }
 
 
+# What each kind of stem reads off the arrangement. `_stem_jobs` hands the key
+# and the build one arrangement holding these fields alone (`_reading`), so a
+# build cannot hear a field its stem doesn't name; `test_stem_reads.py` holds
+# every named field to the key.
+_CLOCK = lane_fields("shared")
+_GRID = frozenset({"bars", "steps_per_bar", "swing"})
+STEM_READS: dict[str, frozenset[str]] = {
+    "main": _CLOCK | lane_fields("grid") | lane_fields("cell"),
+    # the rest of a layer's sequencing rides in its own dict
+    "layer": _CLOCK | _GRID | {"velocities"},
+    # the grid's bars: a drum's own beat repeat restarts on both clocks'
+    # (`fxrack.repeat_period`)
+    "drums": _CLOCK | lane_fields("drum") | {"bars"},
+    # both clocks' bars: the loop its clips are placed in (`loop_bars`)
+    "clips": _CLOCK | {"clips", "bars", "drum_bars"},
+}
+
+
+def _reading(arr: Arrangement, kind: str) -> Arrangement:
+    """`arr` as a `kind` stem sees it: the fields it reads, every other one
+    empty or at its default."""
+    return Arrangement(
+        **{"cells": [], **{f: getattr(arr, f) for f in STEM_READS[kind]}}
+    )
+
+
 @dataclass(frozen=True)
 class _StemJob:
     """One stem of a render: what it is keyed by and how it is built. Both
@@ -875,43 +901,43 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
         fx = clean_chain(list(fx_units) if fx_units else [])
         jobs.append(_StemJob(kind, name or kind, payload, build, fx, own_parts, fx_arr))
 
-    bare = dc_replace(arr, drums=[])
     synth = "synth" in parts
     arp = inp.arp if inp.arp and arr.arp_mode != "off" else ()
     if synth and not inp.main_muted and (arr.cells or arp):
         breaks = frozenset(inp.breaks)
+        lane = _reading(arr, "main")
         job(
             "main",
             {
                 "patch": patch_json,
-                "cells": arr.cells,
-                "velocities": arr.velocities,
-                "slides": arr.slides,
-                **({"cuts": arr.cuts} if arr.cuts else {}),
-                "arp_mode": arr.arp_mode,
-                "arp_octaves": arr.arp_octaves,
+                "cells": lane.cells,
+                "velocities": lane.velocities,
+                "slides": lane.slides,
+                **({"cuts": lane.cuts} if lane.cuts else {}),
+                "arp_mode": lane.arp_mode,
+                "arp_octaves": lane.arp_octaves,
                 # the pattern it plays, and the key its steps transpose in:
                 # absent unless it plays one
-                **_arp_keyed(arr.arp_mode, arr.arp_pattern, arr),
+                **_arp_keyed(lane.arp_mode, lane.arp_pattern, lane),
                 # absent at 0: every stem key from before the strum holds
-                **({"strum": arr.strum} if strum_beats(arr) else {}),
+                **({"strum": lane.strum} if strum_beats(lane) else {}),
                 # the guitar hand, and the speed the strum gives its strokes
                 **(
-                    {"guitar": hand, "strum": arr.strum}
-                    if (hand := guitar.of(arr))
+                    {"guitar": hand, "strum": lane.strum}
+                    if (hand := guitar.of(lane))
                     else {}
                 ),
                 # timing inside a step: absent when unset (or under an arp)
-                **({"note_nudge": nudge} if (nudge := nudge_of(arr)) else {}),
+                **({"note_nudge": nudge} if (nudge := nudge_of(lane)) else {}),
                 # each note's own feel: absent when unset (or under an arp)
-                **({"note_feel": feel} if (feel := notefeel.of(arr)) else {}),
+                **({"note_feel": feel} if (feel := notefeel.of(lane)) else {}),
                 # absent when no step has a chance: every stem
                 # key from before the chance lane holds
-                **({"note_chance": arr.note_chance} if arr.note_chance else {}),
+                **({"note_chance": lane.note_chance} if lane.note_chance else {}),
                 # parameter locks: absent when none (no older key moves)
-                **({"note_locks": arr.note_locks} if arr.note_locks else {}),
+                **({"note_locks": lane.note_locks} if lane.note_locks else {}),
                 "curves": inp.curves or {},
-                **_timing(arr),
+                **_timing(lane),
                 **({"breaks": sorted(breaks)} if breaks else {}),
                 **({"gain": inp.main_gain} if inp.main_gain != 1.0 else {}),
                 **({"arp": [list(arp[0]), *arp[1:]]} if arp else {}),
@@ -924,7 +950,7 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
             },
             lambda: build_song(
                 inp.patch,
-                bare,
+                lane,
                 inp.curves,
                 breaks=breaks,
                 main_gain=inp.main_gain,
@@ -936,7 +962,7 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
             fx_units=inp.main_fx,
             own_parts=("synth",),
         )
-    empty_main = dc_replace(arr, cells=[], drums=[])
+    under = _reading(arr, "layer")
     for i, lay in enumerate(inp.layers if synth else ()):
         # a following layer plays the main lane's notes: resolved here, so
         # its stem key carries the notes it plays (a main-grid edit moves it)
@@ -948,45 +974,46 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
             # arp ride in `lay` itself
             {
                 "layer": lay,
-                "velocities": arr.velocities,
-                **_timing(arr),
+                "velocities": under.velocities,
+                **_timing(under),
                 # (its pattern rides in `lay`; the key it transposes in here)
-                **_arp_keyed(lay.get("arp_mode"), {}, arr),
+                **_arp_keyed(lay.get("arp_mode"), {}, under),
             },
             lambda lay=lay: build_song(
-                inp.patch, empty_main, None, layers=[lay], memo=NOTE_MEMO
+                inp.patch, under, None, layers=[lay], memo=NOTE_MEMO
             ),
             fx_units=lay.get("fx"),
             own_parts=("synth",),
             name=f"layer{i + 2}",
         )
     if "drums" in parts and arr.drums:
+        beat = _reading(arr, "drums")
         job(
             "drums",
             {
-                "drums": arr.drums,
-                "drum_params": arr.drum_params,
-                "drum_vel": arr.drum_vel,
-                "drum_mix": arr.drum_mix,
-                "drum_humanize": arr.drum_humanize,
-                "drum_samples": arr.drum_samples,
-                "sample_hashes": _sample_hashes(arr, inp.clip_root),
-                **_drum_timing(arr),
+                "drums": beat.drums,
+                "drum_params": beat.drum_params,
+                "drum_vel": beat.drum_vel,
+                "drum_mix": beat.drum_mix,
+                "drum_humanize": beat.drum_humanize,
+                "drum_samples": beat.drum_samples,
+                "sample_hashes": _sample_hashes(beat, inp.clip_root),
+                **_drum_timing(beat),
                 # per-hit data and the rows' own swing: absent when unset,
                 # so every stem key from before them holds
-                **({"drum_hits": arr.drum_hits} if arr.drum_hits else {}),
-                **({"row_swing": arr.drum_row_swing} if arr.drum_row_swing else {}),
+                **({"drum_hits": beat.drum_hits} if beat.drum_hits else {}),
+                **({"row_swing": beat.drum_row_swing} if beat.drum_row_swing else {}),
                 # which rows cut which (`arrange._schedule_drums`): likewise
-                **({"chokes": arr.drum_chokes} if arr.drum_chokes else {}),
+                **({"chokes": beat.drum_chokes} if beat.drum_chokes else {}),
                 # each drum's own effects and what their clocks read: likewise
-                **_drum_fx_keyed(fx_arr),
+                **_drum_fx_keyed(beat),
                 # the beat's sound source, whether it is here, and its mics:
                 # absent on the electronic kits, so no stem key moves
-                **_kit_keyed(arr, inp.kit_ready),
+                **_kit_keyed(beat, inp.kit_ready),
             },
             lambda: build_song(
                 inp.patch,
-                dc_replace(arr, cells=[]),
+                beat,
                 None,
                 clip_root=inp.clip_root,
                 kit_ready=inp.kit_ready,
@@ -995,17 +1022,18 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
             own_parts=("drums",),
         )
     if "clips" in parts and getattr(arr, "clips", None):
+        placed = _reading(arr, "clips")
         job(
             "clips",
             {
-                "clips": arr.clips,
-                "hashes": _lane_hashes(arr, inp.clip_root),
-                "bpm": arr.bpm,
-                **_bar_clock(arr),
+                "clips": placed.clips,
+                "hashes": _lane_hashes(placed, inp.clip_root),
+                "bpm": placed.bpm,
+                **_bar_clock(placed),
             },
             # the bar cap is these parts' loop: the length both stem keys
             # carry (`n` / `own`), so the key holds what the placement reads
-            lambda: build_clips_song(arr, inp.clip_root, parts),
+            lambda: build_clips_song(placed, inp.clip_root, parts),
             own_parts=parts,  # clips place inside the full mixed loop
         )
     return jobs

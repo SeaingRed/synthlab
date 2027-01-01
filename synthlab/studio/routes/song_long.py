@@ -3,7 +3,7 @@ track, under the arrangement (the model is `song_model`'s "long audio",
 the files `longaudio.py`).
 
 One route, `POST /song/long`, whose `op` is one song edit — add, set,
-remove, tempo — through `routes/song.py`'s `_commit`: atomic, schema-clean,
+remove, tempo — through `routes/song.py`'s `commit_song`: atomic, schema-clean,
 one undo step, answered like every other song edit (`song-changed`, the
 regions by their watches, a toast). The clip library's Stems group and the
 Sample Lab's "→ Song track, whole" both post `op=add`."""
@@ -17,7 +17,7 @@ from fastapi import Request, Response
 from .. import limits, longaudio, sources
 from .. import song_model as sm
 from ..routing import StrForm, Svc, studio_router
-from .song import _commit
+from .songedit import commit_song
 
 router = studio_router()
 
@@ -168,7 +168,7 @@ def song_long(request: Request, form: StrForm, svc: Svc) -> Response:
         text = said.get("text")
         return {"studio-toast": {"message": text}} if text else None
 
-    return _commit(
+    return commit_song(
         svc,
         {"add": add, "set": change, "remove": remove, "tempo": tempo}[op],
         label=lambda: said.get("label", "stem"),

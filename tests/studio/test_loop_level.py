@@ -2,6 +2,7 @@
 (studio/looplevel.py; docs/loop-and-perform.md, "The loop holds its level")."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -9,7 +10,10 @@ from fastapi.testclient import TestClient
 
 from synthlab.studio import looplevel
 from synthlab.studio.app import create_app
+from synthlab.studio.fxrack import clean_chain
 from synthlab.studio.looplevel import Held, hold, landing
+from synthlab.studio.render import RenderInputs, render_stems
+from synthlab.studio.soundmatch import Level
 
 HX = {"HX-Request": "true", "HX-Current-URL": "http://testserver/view/perform"}
 A, C, AB = frozenset("a"), frozenset("c"), frozenset("ab")
@@ -127,3 +131,71 @@ def test_an_amp_added_to_a_quiet_line_leaves_the_line_where_it_was(loop):
     assert made["gain"] == 1.0 and _cut(made) < -3
     s.set_follow(1, 0)  # heard
     assert _net(loop, _heard(loop)) == pytest.approx(net, abs=0.5)
+
+
+# --- a sound swapped on a lane ------------------------------------------------
+
+
+def _loudness(client, index: int = 0) -> Level:
+    svc = client.app.state.svc
+    v = svc.lane_voice(index)
+    inp = RenderInputs(v.patch, svc.state.lane_arrangement(), main_fx=v.fx)
+    return looplevel.level([x for _, x in render_stems(inp)])
+
+
+def _swap(client, name: str, index: int = 0) -> None:
+    data = {"sound": f"recipes:{name}", "index": str(index), "as": "layer"}
+    _cue(client.post("/fragment/perform/lane/sound", data=data, headers=HX))
+
+
+def test_sounds_swapped_on_a_lane_play_as_loud_as_the_first(loop):
+    s = loop.app.state.svc.state
+    first, net = _loudness(loop), _net(loop, _heard(loop))
+    want = first.lufs
+    for name in ("Hard Offbeat Bass", "Evolving Pluck", "Upright Bass", "Lead Guitar"):
+        _swap(loop, name)
+        assert s.patch.name == name
+        now = _loudness(loop)
+        got = now.lufs
+        assert got < want + 0.5, name
+        # a short pluck stops where its peak is 3 dB over the first one's
+        assert got > want - 1 or now.peak == pytest.approx(first.peak + 3, abs=0.3)
+        assert sum(u["kind"] == "utility" for u in s.layers[0]["fx"]) <= 1
+        assert _net(loop, _heard(loop)) == pytest.approx(net, abs=0.05)  # the beat's
+    # ... and matched to the first, not to the last one tried
+    _swap(loop, "Hard Offbeat Bass")
+    once = _cut(s.layers[0])
+    _swap(loop, "Evolving Pluck")
+    _swap(loop, "Hard Offbeat Bass")
+    assert _cut(s.layers[0]) == once
+
+
+def test_a_swap_is_one_undo_step_and_not_an_edit(loop):
+    s = loop.app.state.svc.state
+    was, fx = s.patch, list(s.layers[0]["fx"])
+    _swap(loop, "Hard Offbeat Bass")
+    assert not s.is_dirty("fx")
+    loop.post("/fragment/pattern/undo", headers=HX)
+    assert s.patch == was and s.layers[0]["fx"] == fx
+
+
+def test_your_own_chain_stays_under_a_patch_with_one_cut(loop):
+    svc = loop.app.state.svc
+    s = svc.state
+    s.layers[0]["fx"] = clean_chain([{"kind": "reverb"}])
+    s.layers[0].pop("sound_fx", None)
+    first = s.patch
+    for cutoff, level in ((400.0, 0.1), (900.0, 1.0), (500.0, 0.2)):
+        was = svc.lane_voice(0)
+        s.load_sound(replace(first, cutoff=cutoff, osc1_level=level))
+        svc.match_swap(was)
+        kinds = [u["kind"] for u in s.layers[0]["fx"]]
+        assert kinds[0] == "reverb" and kinds.count("utility") <= 1
+        assert s.layers[0].get("sound_fx") is None
+
+
+def test_a_lone_lane_is_swapped_as_made(loop):
+    s = loop.app.state.svc.state
+    s.arrangement.drums = []
+    _swap(loop, "Hard Offbeat Bass")
+    assert _cut(s.layers[0]) == 0.0

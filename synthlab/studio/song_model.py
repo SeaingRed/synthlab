@@ -37,6 +37,7 @@ from typing import Any
 
 from ..core import SR, n_samples
 from ..sequencer import SCALES, midi, name_of
+from . import lane as ln
 from . import limits, notefeel, schema
 from . import meter as _meter
 from .curves import (
@@ -1489,19 +1490,10 @@ def fit_pattern(pattern: dict, to: str) -> dict:
                     hits[f"{voice}.{got}"] = v
             out["hits"] = hits
         return out
-    cells = []
-    for pitch, s in pattern.get("cells", []):
-        got = at(s)
-        if got is not None:
-            cells += [[pitch, got + i] for i in range(k)]
-    out["cells"] = [list(c) for c in dict.fromkeys(map(tuple, cells))]
-    out["velocities"] = keyed(pattern.get("velocities"))
-    out["slides"] = sorted(
-        {x for x in (at(s) for s in pattern.get("slides", [])) if x is not None}
-    )
-    out["cuts"] = [
-        [p, got] for p, s in pattern.get("cuts", []) if (got := at(s)) is not None
-    ]
+    lane = {k: pattern.get(k) or [] for k in ("cells", "cuts", "slides")}
+    lane |= {"velocities": pattern.get("velocities") or {}}
+    lane |= ln.optional(pattern, ln.PLACED)
+    out |= ln.refit(lane, at, k)
     return out
 
 
@@ -1783,19 +1775,19 @@ class SectionParts:
             ramp=list(clock.window(b0).ramp),
             bars=b1 - b0,
             drum_bars=b1 - b0,
-            cells=cells,
             guitar=hand,
-            cuts=[[c[0], int(c[1]) - lo] for c in a.cuts if lo <= int(c[1]) < hi],
-            velocities=vels,
-            slides=[x - b0 * s for x in a.slides if b0 * s <= x < b1 * s],
             drums=drums,
             drum_vel=_crop_keys(a.drum_vel, b0 * ds, b1 * ds),
             drum_hits=hits,
             clips=[],
-            note_nudge=_crop_nudge(a.note_nudge, lo, hi, whole),
-            note_chance=_crop_keys(a.note_chance, lo, hi),
-            note_feel=feel,
-            note_locks=_crop_keys(a.note_locks, lo, hi),
+            # every field its steps' (`lane.crop`); these four read past them
+            **ln.crop(ln.placed(a), lo, hi)
+            | {
+                "cells": cells,
+                "velocities": vels,
+                "note_feel": feel,
+                "note_nudge": _crop_nudge(a.note_nudge, lo, hi, whole),
+            },
         )
         c = f.cycle_bars
         return replace(
@@ -2116,14 +2108,14 @@ def _with_lanes(
         """A track's level and FX lanes into `gains` / `fx_auto` under its
         stem's name; its field lanes come back, as `build_song` takes them."""
         fields: dict = {}
-        for ln in lanes.get(tid, ()):
-            points = [list(pt) for pt in ln["points"]]
-            if ln["target"] == GAIN:
+        for row in lanes.get(tid, ()):
+            points = [list(pt) for pt in row["points"]]
+            if row["target"] == GAIN:
                 gains[stem] = points
-            elif parse_fx(ln["target"]):
-                fx_auto.setdefault(stem, []).append([ln["target"], points])
+            elif parse_fx(row["target"]):
+                fx_auto.setdefault(stem, []).append([row["target"], points])
             else:
-                fields[ln["target"]] = points
+                fields[row["target"]] = points
         return {"curves": fields, "at": 0, "n": n} if fields else {}
 
     auto = split(main_tid, "main")
@@ -2182,12 +2174,9 @@ def _flat(
         a,
         bars=cycle,
         drum_bars=cycle,
-        cells=_tile(a.cells, main_p, cycle * s, lo, hi),
-        cuts=_tile(a.cuts, main_p, cycle * s, lo, hi),
-        velocities=_tile_keys(a.velocities, main_p, cycle * s, lo, hi),
-        slides=[
-            t for _x, t in _tile([[0, x] for x in a.slides], main_p, cycle * s, lo, hi)
-        ],
+        # the notes and all they carry; a step's chance rolls afresh on
+        # every pass (`lane.py`: empty stays empty, so no key gains any)
+        **ln.tile(ln.placed(a), main_p, cycle * s, lo, hi, reroll=True),
         drums=_tile(a.drums, drum_p, cycle * ds, d_lo, d_hi),
         drum_vel=_tile_keys(a.drum_vel, drum_p, cycle * ds, d_lo, d_hi),
         drum_hits=_tile_rr(
@@ -2199,15 +2188,6 @@ def _flat(
             d_hi,
         ),
         clips=[c for c in a.clips if int(c.get("at_bar", 0)) < cycle],
-        # timing inside a step follows its notes; a step's chance rolls
-        # afresh on every pass (`arrange.chance_tile`). Both stay empty
-        # for a lane without them, so no key gains them
-        note_nudge=_tile_keys(a.note_nudge, main_p, cycle * s, lo, hi),
-        note_chance=chance_tile(a.note_chance, main_p, cycle * s, lo, hi),
-        # each note's own feel follows it (empty for a lane without)
-        note_feel=notefeel.tile(a.note_feel, main_p, cycle * s, lo, hi),
-        # parameter locks follow their notes (empty for a lane without)
-        note_locks=_tile_keys(a.note_locks, main_p, cycle * s, lo, hi),
     )
     gate = (lo, hi) if where.get("main") else ()
     return replace(
@@ -2355,24 +2335,11 @@ def _tile_layer(lay: dict, period: int, total: int, block=None) -> dict:
     steps: a trimmed block, tiled from `lo` up to `hi` and silent outside
     (`_flat`)."""
     lo, hi = block or (0, total)
-    out = {**lay, "cells": _tile(lay.get("cells") or [], period, total, lo, hi)}
+    own = {k: lay[k] for k in ln.PLACED if k in lay} | {"cells": lay.get("cells") or []}
+    # (every pass rolls its chances afresh)
+    out = {**lay, **ln.tile(own, period, total, lo, hi, reroll=True)}
     if lo + period < hi:
         out["breaks"] = list(range(lo + period, hi, period))
-    if "velocities" in lay:
-        out["velocities"] = _tile_keys(lay["velocities"], period, total, lo, hi)
-    if "cuts" in lay:
-        out["cuts"] = _tile(lay["cuts"], period, total, lo, hi)
-    if "slides" in lay:
-        slides = [[0, x] for x in lay["slides"]]
-        out["slides"] = [t for _x, t in _tile(slides, period, total, lo, hi)]
-    if lay.get("note_nudge"):
-        out["note_nudge"] = _tile_keys(lay["note_nudge"], period, total, lo, hi)
-    if lay.get("note_feel"):
-        out["note_feel"] = notefeel.tile(lay["note_feel"], period, total, lo, hi)
-    if lay.get("note_chance"):  # every pass rolls afresh (`chance_tile`)
-        out["note_chance"] = chance_tile(lay["note_chance"], period, total, lo, hi)
-    if lay.get("note_locks"):
-        out["note_locks"] = _tile_keys(lay["note_locks"], period, total, lo, hi)
     mode = lay.get("arp_mode", "off")
     if mode != "off" and (
         pitches := _arp_pitches(lay.get("cells") or [], period, mode == "pattern")
@@ -2390,7 +2357,10 @@ def _crop_layer(
     is the whole cycle — `_crop_nudge`; `cycle`: its steps, for a note felt
     early onto the next window's first step — `_window_notes`)."""
     brk = lay.get("breaks", ())
-    out = {**lay, "cells": _crop_runs(lay["cells"], lo, hi, brk, lay.get("cuts"))}
+    # (a chance keeps its pass: the roll holds)
+    own = {k: lay[k] for k in ln.PLACED if k in lay}
+    out = {**lay, **ln.crop(own, lo, hi)}
+    out["cells"] = _crop_runs(lay["cells"], lo, hi, brk, lay.get("cuts"))
     if lay.get("note_feel"):
         vel = lay.get("velocities")
         out["cells"], moved_vel, out["note_feel"] = _window_notes(
@@ -2412,23 +2382,11 @@ def _crop_layer(
         )
     if lay.get("auto"):
         out["auto"] = _auto_from(lay["auto"], at)
-    if "cuts" in lay:
-        out["cuts"] = [
-            [c[0], int(c[1]) - lo] for c in lay["cuts"] if lo <= int(c[1]) < hi
-        ]
     out.pop("breaks", None)
     if moved := [b - lo for b in brk if b > lo]:
         out["breaks"] = moved
-    if "velocities" in lay and not lay.get("note_feel"):
-        out["velocities"] = _crop_keys(lay["velocities"], lo, hi)
-    if "slides" in lay:
-        out["slides"] = [x - lo for x in lay["slides"] if lo <= x < hi]
     if lay.get("note_nudge"):
         out["note_nudge"] = _crop_nudge(lay["note_nudge"], lo, hi, whole)
-    if lay.get("note_chance"):  # its values keep their pass: the roll holds
-        out["note_chance"] = _crop_keys(lay["note_chance"], lo, hi)
-    if lay.get("note_locks"):
-        out["note_locks"] = _crop_keys(lay["note_locks"], lo, hi)
     if lay.get("arp"):
         pitches, start, *rest = lay["arp"]  # rest: the period, a block's gate
         out["arp"] = [pitches, start + lo, *rest]
@@ -2500,31 +2458,7 @@ def _crop_runs(cells, lo: int, hi: int, breaks, cuts=()) -> list[list]:
     return [[c[0], int(c[1]) - lo] for c in cells if (c[0], int(c[1])) in keep]
 
 
-def _tile(cells, period: int, total: int, lo: int = 0, hi: int | None = None):
-    """[x, step] pairs looping every `period` steps, out to `total` steps.
-    A step past the pattern's own grid is never heard, so it is dropped.
-    `lo` / `hi` (a trimmed block): the loop starts at step `lo` — the
-    pattern's first step lands there — and nothing lands at or past `hi`."""
-    hi = total if hi is None else min(hi, total)
-    own = [c for c in cells if 0 <= int(c[1]) < period]
-    return [
-        [c[0], lo + r * period + int(c[1])]
-        for r in range(-(-(hi - lo) // period))
-        for c in own
-        if lo + r * period + int(c[1]) < hi
-    ]
-
-
-def _tile_keys(
-    values: dict, period: int, total: int, lo: int = 0, hi: int | None = None
-) -> dict:
-    """A {str(step): v} lane looping every `period` steps (from `lo` up to
-    `hi`, as `_tile`)."""
-    return {
-        str(t): values[k]
-        for k in values
-        for _x, t in _tile([[0, int(k)]], period, total, lo, hi)
-    }
+_tile, _tile_keys = ln.tile_pairs, ln.tile_keys
 
 
 def _tile_hits(
@@ -2713,34 +2647,7 @@ def _crop(cells, lo: int, hi: int) -> list[list]:
     return [[c[0], int(c[1]) - lo] for c in cells if lo <= int(c[1]) < hi]
 
 
-def _crop_keys(values: dict, lo: int, hi: int) -> dict:
-    return {str(int(k) - lo): v for k, v in values.items() if lo <= int(k) < hi}
-
-
-def _regrid(cells, bars: int, spb: int, to: int) -> list[list]:
-    """A layer's cells on its own `spb` grid, moved onto a `to`-step grid:
-    a coarser step fills every finer step whose start lies in it (so its
-    length is kept), a finer one lands on the step it starts in. A whole
-    multiple is the rule it always was; a triplet grid onto a straight one
-    (12 -> 16) or back takes the same rule step by step
-    (`meter.regrid_start`)."""
-    own = [c for c in cells if 0 <= int(c[1]) < max(1, bars) * spb]
-    if spb == to:
-        return [list(c) for c in own]
-    if spb < to:
-        if to % spb == 0:
-            k = to // spb
-            return [[c[0], int(c[1]) * k + i] for c in own for i in range(k)]
-        return [
-            [c[0], j]
-            for c in own
-            for j in range(
-                _meter.regrid_start(int(c[1]), spb, to),
-                _meter.regrid_start(int(c[1]) + 1, spb, to),
-            )
-        ]
-    seen = dict.fromkeys((c[0], _meter.regrid_start(int(c[1]), spb, to)) for c in own)
-    return [list(c) for c in seen]
+_crop_keys, _regrid = ln.crop_keys, ln.regrid_cells
 
 
 def _tile_curve(points, period: int, total: int, lo: int = 0) -> list[list]:

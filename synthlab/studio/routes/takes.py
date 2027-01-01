@@ -91,7 +91,7 @@ from ..words import plural
 from .clips import kept_as
 from .pattern import with_toast
 from .sampler import use_clip
-from .song import _commit
+from .songedit import commit_song
 
 router = studio_router()
 
@@ -1444,7 +1444,7 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
     try:
         label = f"add loop “{title}” {where} the song"
         then = lambda: {"loop-placed": placed}  # noqa: E731
-        resp = _commit(svc, change, label=label, then=then)
+        resp = commit_song(svc, change, label=label, then=then)
     except tosong.Ask as ask:
         return tosong.ask_response("/loop/song", ask)
     return with_toast(resp, said[0]) if resp.status_code == 200 and said else resp

@@ -13,7 +13,7 @@ time, each launched on a bar line, and keeps a log of what it started:
 `commit` turns that log into sections appended to the song: one where the
 set of sounding cells changed, as long as the bars to the next change.
 Pure functions on the song dict, as `songops` is: no StudioState, no I/O;
-`routes/song_jam.py` runs `commit` inside one `_commit`, so a capture is
+`routes/song_jam.py` runs `commit` inside one `commit_song`, so a capture is
 ONE undo step. A refusal is a `SongError` fit for a toast and leaves the
 song as it was.
 
@@ -325,7 +325,7 @@ def commit(
     left behind.) Refused whole — nothing launched yet, an id the song
     does not have, more parts than `MAX_SECTIONS` has room for, a pool
     that cannot hold the windows — and then the song is as it was only
-    when the caller works on a copy, as `_commit` does."""
+    when the caller works on a copy, as `commit_song` does."""
     parts = timeline(song, events, bars, scenes)
     if not parts:
         raise SongError("Nothing has been launched yet: press a pad, then capture.")

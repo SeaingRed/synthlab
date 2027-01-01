@@ -35,6 +35,13 @@ return partial HTML; audio changes are signaled via an `HX-Trigger:
 preview-ready` header carrying the WAV URL, which `static/audio.js` picks up
 and crossfades.
 
+**An edit of the song goes through `routes/songedit.py`**: `commit_song`
+(one undo step, a version to go back to, saved, `song-changed`, the
+regions), `edit_landed` for an edit the state made itself, and the lookups
+every song route starts with (`the_section`, `the_track`, `the_pattern`,
+`posted_name`, `posted_int`, `listed`). A route that writes the song without one of
+the first two keeps no version (two did).
+
 ## `service/`: the service package
 
 `service/` — `StudioService`, a package. It is the one object on

@@ -3,7 +3,7 @@ pattern, with one undo step per take: the browser (static/songrec.js)
 timestamps, `studio/record.py` quantizes. Mic takes onto an audio track:
 the browser records, shifts by the latency and encodes PCM WAV; the route
 stores the clip (capped at MAX_CLIP_SECONDS, kept) and places it. Edits go
-through `routes/song.py`'s `_commit`, so they are atomic, schema-clean and
+through `routes/song.py`'s `commit_song`, so they are atomic, schema-clean and
 answer `song-changed` like every other song edit."""
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ from ..routing import (
 )
 from ..words import plural
 from .mixer import rack_edit
-from .song import _commit, _int, _pattern, _section, _track
 from .song_vocal import clip_lengths
+from .songedit import commit_song, posted_int, the_pattern, the_section, the_track
 
 router = studio_router()
 
@@ -94,9 +94,9 @@ def _take_target(song: dict, pattern_id: str, form: dict) -> tuple[str, dict]:
     cell's shared pattern first ("make it unique" is the default)."""
     sid, tid = form.get("section_id"), form.get("track_id")
     if pattern_id != "new" and form.get("unique") != "1":
-        before = copy.deepcopy(_pattern(song, pattern_id))
+        before = copy.deepcopy(the_pattern(song, pattern_id))
         return pattern_id, {"before": before}
-    sec, track = _section(song, sid), _track(song, tid)
+    sec, track = the_section(song, sid), the_track(song, tid)
     if track["kind"] not in ("synth", "drums"):
         raise sm.SongError("Notes record onto a synth track, hits onto the drums.")
     prev = sec["cells"].get(tid)
@@ -166,7 +166,7 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
         else:
             pid, first = _take_target(song, pattern_id, form)
             entry.update(first)
-        p = _pattern(song, pid)
+        p = the_pattern(song, pid)
         kind = p["kind"]
         events = _events(form.get("events"), kind)
         t0, t1 = _seconds(form, "t0"), _seconds(form, "t1")
@@ -235,7 +235,7 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
         return said
 
     # a take posts once a loop wrap for as long as it records: one step
-    return _commit(
+    return commit_song(
         svc,
         change,
         label="record take",
@@ -272,7 +272,7 @@ def record_undo(request: Request, svc: Svc) -> Response:
     def then():
         s.take_history.pop()
 
-    return _commit(svc, change, label="undo take", then=then)
+    return commit_song(svc, change, label="undo take", then=then)
 
 
 # --- ✦ Clean up a take -----------------------------------------------------------
@@ -375,7 +375,7 @@ def take_clean(request: Request, form: StrForm, svc: Svc) -> Response | OutsideL
             h["after"] = copy.deepcopy(s.song["patterns"].get(pid))
             return {"take-cleaned": report}
 
-        return _commit(svc, change, label="clean up take", then=then)
+        return commit_song(svc, change, label="clean up take", then=then)
 
     report = {
         "take": h["take"],
@@ -493,7 +493,7 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
 
     # the passes of one recording are one undo step
     run = form.get("run", "")[:40]
-    resp = _commit(
+    resp = commit_song(
         svc,
         change,
         label="record audio take",
@@ -529,7 +529,7 @@ def song_take_rename(request: Request, clip: str, form: StrForm, svc: Svc):
         if new != old:  # every reference, the undo ring's, the Lab chop's
             s.follow_clip_rename(old, new)
 
-    return _commit(svc, change, then=then)
+    return commit_song(svc, change, then=then)
 
 
 @router.post("/song/take/edit")
@@ -560,15 +560,15 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     said: dict = {}
 
     def change(song):
-        at = _int(form, "at_bar", "The bar")
+        at = posted_int(form, "at_bar", "The bar")
         skip = _skip(form)
         if op == "remove":
             sm.remove_take(song, sid, tid, clip, at, skip)
-            said["text"] = f"Removed {clip} from {_section(song, sid)['name']}."
+            said["text"] = f"Removed {clip} from {the_section(song, sid)['name']}."
             return
         if op == "level":
-            take = _section(song, sid)["audio"]
-            take = take[sm._take_at(_section(song, sid), tid, clip, at, skip)]
+            take = the_section(song, sid)["audio"]
+            take = take[sm._take_at(the_section(song, sid), tid, clip, at, skip)]
             try:
                 gain = float(form.get("gain", ""))
             except ValueError:
@@ -579,14 +579,14 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
             said["text"] = f"{clip} at {take['gain'] * 100:.0f}%."
             return
         if op in ("turns", "fit"):
-            sec = _section(song, sid)
+            sec = the_section(song, sid)
             take = sec["audio"][sm._take_at(sec, tid, clip, at, skip)]
             said["text"] = (_turned if op == "turns" else _fit)(svc, song, take, form)
             return
-        to = _section(song, form.get("to_section") or sid)
+        to = the_section(song, form.get("to_section") or sid)
         bar = at
         if form.get("to_bar", "").strip():
-            bar = _int(form, "to_bar", "The bar") - (form.get("bar_base") == "1")
+            bar = posted_int(form, "to_bar", "The bar") - (form.get("bar_base") == "1")
         landed = sm.move_take(
             song, sid, tid, clip, at, to["id"], form.get("to_track") or tid, bar, skip
         )
@@ -599,7 +599,7 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     def then():
         return {"studio-toast": {"message": said["text"]}}
 
-    return _commit(svc, change, label=f"{op} take", then=then)
+    return commit_song(svc, change, label=f"{op} take", then=then)
 
 
 @router.post("/song/take/fx")
@@ -650,7 +650,7 @@ def _off_the_bar(song: dict, sec: dict, tid, clip: str, at: int, form: dict) -> 
 
 
 def _turned(svc, song: dict, take: dict, form: dict) -> str:
-    n = min(limits.MAX_SECTION_BARS, max(1, _int(form, "turns", "Repeats")))
+    n = min(limits.MAX_SECTION_BARS, max(1, posted_int(form, "turns", "Repeats")))
     if not take.get("turn"):
         secs = clips.seconds(svc.state.data_dir, take["clip"])
         own = sm.take_len(take, secs * song["bpm"] / 240.0, song["bpm"])
@@ -812,14 +812,14 @@ def song_transition(request: Request, section_id: str, form: StrForm, svc: Svc):
         track = tid or (audio_tracks[0] if audio_tracks else None)
         if track is None:
             track = sm.add_track(song, "audio", "FX")
-        here = _section(song, section_id)
+        here = the_section(song, section_id)
         bar = max(0, here["bars"] - spec["bars"]) if lead_in else 0
         sm.place_take(song, section_id, track, name, bar)
 
     def then():
         return {"studio-toast": {"message": f"Added {name}."}}
 
-    resp = _commit(svc, change, label=f"add {spec['kind']}", then=then)
+    resp = commit_song(svc, change, label=f"add {spec['kind']}", then=then)
     if resp.status_code >= 400 and wrote:
         delete_clip(s.data_dir, name)  # nothing refers to it
     return resp
@@ -836,7 +836,7 @@ def place_clip(
     first audio track, one named "Audio" being added when it has none, at
     `at_bar`. The half `/song/take` never had (it stores an upload and then
     places it): the Sample Lab's "→ Song" calls this, and so does
-    `/song/section/{id}/clip`. Answers like every song edit (`_commit`); a
+    `/song/section/{id}/clip`. Answers like every song edit (`commit_song`); a
     refusal is a 422 toast and the clip stays in the store, untouched."""
     s = svc.state
     name = clip_safe(clip)
@@ -850,7 +850,7 @@ def place_clip(
             track = next((t["id"] for t in song["tracks"] if t["kind"] == "audio"), "")
         if not track:
             track = sm.add_track(song, "audio", "Audio")
-        sec = _section(song, section_id)
+        sec = the_section(song, section_id)
         landed["bar"] = sm.place_take(song, section_id, track, name, at_bar)
         landed["section"] = sec["name"]
 
@@ -858,7 +858,7 @@ def place_clip(
         where = f"{landed['section']}, bar {landed['bar'] + 1}"
         return {"studio-toast": {"message": say or f"Placed {name} in {where}."}}
 
-    return _commit(svc, change, label="place clip", then=then)
+    return commit_song(svc, change, label="place clip", then=then)
 
 
 @router.post("/song/section/{section_id}/clip")

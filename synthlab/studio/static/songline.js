@@ -255,7 +255,6 @@
   }
   S.songFrom = () => (mark && mark.sid === S.songClock?.().sel ? mark.bar : 0);
   S.songMark = setMark;
-  S.songSend = send;
   // ---- sections: the jump, and the range L loops ------------------------------
   let range = null; // [first id, last id]: the heads Shift+click marked
   S.songHeads = () => { // in song order, and only when it is two sections
@@ -458,56 +457,36 @@
       };
     },
   };
-  const cellOf = (td) => ({ section_id: td.dataset.sectionId, track_id: td.dataset.trackId });
-  // Every post goes out from an element with no field under it: htmx.ajax
-  // sends every named input beneath its source, and /song/long would take
-  // one for the stem's new name. The redraw replaces the grid: when it had
-  // the keyboard it gets it back, once song.js has made the new one a tab stop.
-  let off = () => {};
-  function send(path, values, back) { // back: a selector for what gets the keyboard after the redraw (default: the grid, if it had it)
-    const grid = () => document.querySelector(back || ".arranger-grid"), had = back || document.activeElement === grid();
-    const regrid = () => { if (document.activeElement === document.body) grid()?.focus({ preventScroll: true }); };
-    // (every settle for two seconds, not the next one: another swap's may land first;
-    // a newer post's place is the one that counts, so the one before it lets go)
-    const later = () => setTimeout(regrid), mine = () => document.removeEventListener("htmx:after:settle", later);
-    off();
-    off = mine;
-    if (had) document.addEventListener("htmx:after:settle", later);
-    if (had) setTimeout(mine, 2000);
-    return Promise.resolve(S.post(path, values));
-  }
-  let edge = null; // {h, x, id, on}: the handle in hand, where it was taken
-  document.addEventListener("pointerdown", (e) => {
-    const sel = Object.keys(EDGES).find((s) => e.target.closest?.(s));
-    if (!sel || e.button) return;
+  const { at: cellOf, post: send } = S.songGrid;
+  // (the pointer is captured at the first move, so a plain click on a handle is
+  // still a click: a double one fills the section)
+  for (const [sel, make] of Object.entries(EDGES)) S.drag(sel, (h, e) => {
     e.preventDefault(); // no text selection, no native drag of what is under it
-    edge = { h: e.target.closest(sel), x: e.clientX, id: e.pointerId, on: null, make: EDGES[sel] };
+    let on = null;
+    const over = () => { view()?.classList.remove("edging"); delete h.dataset.tag; };
+    return {
+      late: true,
+      move(at, dx) {
+        if (!on) { on = make(h); view().classList.add("edging"); }
+        h.dataset.tag = on.move(Math.round(dx / barPx(h)), at, dx);
+      },
+      end() {
+        const sent = on?.post();
+        over();
+        // the answer redraws the arranger; a refusal (its toast) gives the edge back
+        if (sent) send(...sent).finally(on.clear);
+        else on?.clear();
+      },
+      cancel() { over(); on?.clear(); },
+    };
   });
-  document.addEventListener("pointermove", (e) => {
-    if (!edge || e.pointerId !== edge.id) return;
-    if (!edge.on) { edge.on = edge.make(edge.h); edge.h.setPointerCapture(edge.id); view().classList.add("edging"); }
-    edge.h.dataset.tag = edge.on.move(Math.round((e.clientX - edge.x) / barPx(edge.h)), e, e.clientX - edge.x);
-  });
-  function drop(e, cancel) {
-    const d = edge, sent = d?.on && !cancel && d.on.post();
-    if (!d || (e.pointerId != null && e.pointerId !== d.id)) return;
-    edge = null;
-    view()?.classList.remove("edging");
-    delete d.h.dataset.tag;
-    // the answer redraws the arranger; a refusal (its toast) gives the edge back
-    if (sent) send(...sent).finally(d.on.clear);
-    else d.on?.clear();
-  }
-  document.addEventListener("pointerup", (e) => drop(e, false));
-  document.addEventListener("pointercancel", (e) => drop(e, true));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && edge) drop({}, true); }, true);
   document.addEventListener("dblclick", (e) => {
     const td = e.target.closest?.(".blk-edge")?.closest("td");
     if (td) send("/song/cell/span", { ...cellOf(td), at: 0, len: +$(`sec-${td.dataset.sectionId}`).dataset.bars });
   });
   // the same edit from the keyboard, on the cursor's block
   window.addEventListener("keydown", (e) => {
-    const g = document.querySelector(".arranger-grid"), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const g = S.songGrid.el(), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     const td = e.altKey && d && !e.ctrlKey && !e.metaKey && e.target === g && g.querySelector(".arr-cell.cursor.filled:not(.sel)"); // (a range's Alt+arrows are songsel.js's)
     if (!td) return;
     e.preventDefault(); // Alt+← is the browser's Back

@@ -104,11 +104,16 @@ class Browse:
             patch, chain, knobs = turned
             label = f"{label} · {variant}"
         slot = s.free_slot() if how == "add" else None
+        brings = how != "layer" and chain is not None and chain["layers"] is not None
+        swap = self.view_of(request) == "perform" and how != "add" and not brings
+        was = self.lane_voice(s.active_layer) if swap else None
         if not s.load_sound_as(
             patch, chain, how=how, label=label, knobs=knobs, preview=match
         ):
             return self.toast("Every layer holds a sound — clear one first (✕).")
         self.land_layer(slot)
+        if swap:
+            self.match_swap(was)
         s.save()
         if sound.home_view and self.view_of(request) == sound.home_view:
             resp = self.full_page_with_preview(

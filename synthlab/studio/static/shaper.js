@@ -176,10 +176,9 @@
 
   // ---- gestures ------------------------------------------------------------------------
   let drag = null;
-  function down(e) {
-    if (!st || !geo || e.button !== 0) return;
-    const svg = e.target.closest("svg"), box = svg?.getBoundingClientRect();
-    if (!box) return;
+  function down(svg, e) {
+    if (!st || !geo) return null;
+    const box = svg.getBoundingClientRect();
     const x = e.clientX - box.left, y = e.clientY - box.top, t = geo.t(x), hit = e.target.dataset;
     st.undo.push(snap());
     if (hit.h) drag = { kind: hit.h, x };
@@ -189,9 +188,9 @@
       ctl("vel").value = String(n.v);
       drag = { kind: e.clientX > r.right - 5 ? "end" : "move", x, y, t, from: [...st.sel].map((k) => ({ ...st.notes[k], k })) };
     } else drag = { kind: "box", x, y, t, add: e.shiftKey };
-    svg.setPointerCapture(e.pointerId);
     e.preventDefault();
     draw();
+    return { move, end: up, cancel: off };
   }
   function move(e) {
     if (!drag || !geo) return;
@@ -218,6 +217,13 @@
       if (!d.add) st.sel.clear();
       st.notes.forEach((n, i) => { if (n.t < tb && n.t + n.d > ta && n.m >= ma && n.m <= mb) st.sel.add(i); });
     } else if (st.undo[st.undo.length - 1] === snap()) st.undo.pop(); // a click on a note: nothing moved
+    draw();
+  }
+  function off() { // called off: as it was at the press
+    const pick = [...st.sel];
+    drag = null;
+    restore(st.undo.pop());
+    st.sel = new Set(pick);
     draw();
   }
 
@@ -314,9 +320,7 @@
     draw();
   });
   document.addEventListener("change", (e) => { if (st && e.target?.dataset?.shp === "steps") { st.steps = Number(e.target.value); draw(); } });
-  document.addEventListener("pointerdown", (e) => { if (e.target instanceof Element && e.target.closest("#free-shaper [data-shp-roll] svg")) down(e); });
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", up);
+  S.drag("#free-shaper [data-shp-roll] svg", down);
   document.addEventListener("keydown", (e) => {
     if (!st || !e.target?.closest?.("#free-shaper") || S.isTypingTarget?.(e.target)) return;
     const k = e.key, mod = e.ctrlKey || e.metaKey;

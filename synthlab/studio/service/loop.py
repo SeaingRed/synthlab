@@ -32,7 +32,7 @@ from fastapi.templating import Jinja2Templates
 
 from ...sequencer import midi, name_of
 from ...synth import Patch
-from .. import keylevel, looplevel, song_bridge
+from .. import keylevel, looplevel, song_bridge, soundmatch
 from .. import song_model as sm
 from ..audition import DEFAULT, NO_PHRASE, has_slides, phrase_arrangement
 from ..bassview import phone_speaker
@@ -87,6 +87,7 @@ class LoopRender:
     song_memo: LRU[dict]
     stem_levels: LRU[dict]
     loop_held: looplevel.Held | None
+    lane_swaps: dict[int, looplevel.Swap]
     perf: PerfStats
     templates: Jinja2Templates
 
@@ -107,6 +108,7 @@ class LoopRender:
         self.song_memo = LRU(16)
         self.stem_levels = LRU(4096)
         self.loop_held = None
+        self.lane_swaps = {}
         NOTE_MEMO.clear()
 
     # -- the render path ---------------------------------------------------
@@ -498,6 +500,71 @@ class LoopRender:
         if keep:
             self.loop_held = held
         return gain
+
+    def lane_voice(self, index: int) -> looplevel.Voice | None:
+        """What lane `index` plays with now, for `match_swap` to hear once
+        another sound has replaced it. None: an empty lane."""
+        s, lay = self.state, self.state.layers[index]
+        if index == s.active_layer:
+            patch, curves = s.patch, s.curves
+        elif lay.get("patch"):
+            patch, curves = Patch.from_dict(lay["patch"]), lay.get("curves") or {}
+        else:
+            return None
+        return looplevel.Voice(
+            patch, copy.deepcopy(lay.get("fx") or []), copy.deepcopy(curves)
+        )
+
+    def match_swap(self, was: looplevel.Voice | None) -> None:
+        """The sound just loaded on the edited lane, played as loud as `was`,
+        the one it replaced (or the one that browse began on): both on the
+        lane's own notes, or on the reference phrase where it has none. The
+        difference is a Utility after the sound's chain, as `land_layer`'s
+        cut. Nothing to do for a loop of one lane: its render's level is
+        its own."""
+        s = self.state
+        i, lay = s.active_layer, s.layers[s.active_layer]
+        last = self.lane_swaps.pop(i, None)
+        if was is None or s.song_edit_track is not None:
+            return
+        fx = lay.get("fx") or []
+        yours = bool(fx) and lay.get("sound_fx") is None
+        ref = was
+        if last is not None and last.left.same(was):
+            ref = last.ref
+            if yours and fx == was.fx:  # your chain stayed: less the last cut
+                fx = copy.deepcopy(last.fx)
+        gain = float(lay.get("gain", 1.0))
+
+        def level(v: looplevel.Voice, arr: Arrangement):
+            alone = RenderInputs(
+                v.patch, arr, curves=v.curves, main_fx=v.fx, main_gain=gain
+            )
+            return looplevel.level(
+                [x for _, x in render_stems(alone, cache=self.stems)]
+            )
+
+        new = looplevel.Voice(s.patch, fx, s.curves)
+        try:
+            if len(looplevel.lanes_of(self.render_inputs("perform"))) < 2:
+                return
+            with live_render():
+                arr = replace(s.lane_arrangement(), drums=[])
+                a, b = level(ref, arr), level(new, arr)
+                if a is None or b is None:
+                    arr = phrase_arrangement(s.arrangement, DEFAULT)
+                    a, b = level(ref, arr), level(new, arr)
+        except RenderError, ValueError, TypeError:
+            return  # it plays as made, and ▶ says what is wrong
+        out = looplevel.after(fx, soundmatch.trim_for(a, b)) or fx
+        clean = "fx" in s.baselines and not s.is_dirty("fx")
+        lay["fx"] = out
+        if not yours:
+            lay["sound_fx"] = copy.deepcopy(out)
+        if clean:  # the sound as it was loaded, its level with it
+            s.mark_baseline("fx", s.baseline_label("fx"))
+        left = looplevel.Voice(s.patch, copy.deepcopy(out), {})
+        self.lane_swaps[i] = looplevel.Swap(ref, left, copy.deepcopy(fx))
 
     def land_layer(self, index: int | None) -> None:
         """A layer just added, turned down to the loudest lane it joins when

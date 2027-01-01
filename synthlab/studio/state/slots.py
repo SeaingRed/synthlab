@@ -37,12 +37,11 @@ import copy
 from dataclasses import replace
 
 from ...synth import Patch
-from .. import limits, notefeel, schema
+from .. import lane as ln
+from .. import limits, schema
 from .. import meter as _meter
-from .. import patternops as po
 from .model import (
     DRUM_LANE,
-    NOTE_LANE,
     SLOT_LANES,
     Arrangement,
     _patch_to_json,
@@ -369,35 +368,24 @@ class Slots:
         into slot `lane`: the arrangement's for the edited slot, its cells
         and `seq` for another. Its chance lane is the fields' own (a loop
         without one plays every note: none is left from what was there)."""
-        chance = dict(fields.get("note_chance") or {})
+        own = ln.placed(fields)
         if lane == self.active_layer:
-            own = {
-                k: copy.deepcopy(fields.get(k) or {})
-                for k in ("note_nudge", "note_feel", "note_locks")
-            }
-            own |= {k: copy.deepcopy(fields[k]) for k in NOTE_LANE[2:] if k not in own}
             own |= _arp_fields(fields, self.arrangement.arp_pattern)
-            self.arrangement = replace(self.arrangement, **own, note_chance=chance)
+            self.arrangement = replace(self.arrangement, **own)
             return
         lay = dict(self.layers[lane])
         seq = dict(lay.get("seq") or {"arp_mode": "off", "arp_octaves": 1})
-        seq |= {k: copy.deepcopy(fields[k]) for k in ("velocities", "slides", "cuts")}
-        seq.pop("note_nudge", None)  # timing inside a step: absent when unset
-        if fields.get("note_nudge"):
-            seq["note_nudge"] = dict(fields["note_nudge"])
-        seq.pop("note_feel", None)  # a note's own feel: likewise
-        if fields.get("note_feel"):
-            seq["note_feel"] = copy.deepcopy(fields["note_feel"])
-        seq.pop("note_chance", None)
-        seq |= {"note_chance": chance} if chance else {}
-        seq.pop("note_locks", None)  # parameter locks: the fields' own
-        if fields.get("note_locks"):
-            seq["note_locks"] = copy.deepcopy(fields["note_locks"])
+        cells = own.pop("cells")
+        for k, v in own.items():
+            if v or k not in ln.OPTIONAL:
+                seq[k] = v
+            else:  # absent when unset, never what was there
+                seq.pop(k, None)
         arp = _arp_fields(fields, seq.get("arp_pattern"))
         seq |= arp
         if not arp.get("arp_pattern", True):
             seq.pop("arp_pattern", None)
-        lay |= {"cells": [list(c) for c in fields["cells"]], "seq": seq}
+        lay |= {"cells": cells, "seq": seq}
         self.layers[lane] = lay
 
     def _fit_lanes(self, picks: dict[int, dict | None], bars: int, spb: int) -> None:
@@ -418,16 +406,7 @@ class Slots:
             if finer:
                 f = regrid_lane(f, spb)
             if grows:
-                f |= {
-                    "cells": po.repeat_into(f["cells"], was, total),
-                    "cuts": po.repeat_into(f["cuts"], was, total),
-                    "velocities": po.repeat_lane(f["velocities"], was, total),
-                    "slides": po.repeat_steps(f["slides"], was, total),
-                    "note_nudge": po.repeat_lane(f.get("note_nudge") or {}, was, total),
-                    "note_feel": notefeel.repeat(f.get("note_feel") or {}, was, total),
-                    "note_chance": po.repeat_lane(f["note_chance"], was, total),
-                    "note_locks": po.repeat_lane(f.get("note_locks") or {}, was, total),
-                }
+                f |= ln.repeat(ln.placed(f), was, total)
             self._put_lane(lane, f)
 
     def _put_sound(self, lane: int, sound, label: str) -> None:

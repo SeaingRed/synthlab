@@ -5,7 +5,7 @@ The launcher itself has no route and no state: it plays the cell loops
 `GET /song/cell/{section}/{track}.wav` already serves (`routes/song.py`)
 and keeps its log in the page (`static/jam.js`). The edit is
 `studio/jam.py` (pure); the route is what every Song route is — one
-`_commit`, so ONE undo step ("Undo: capture the jam"), the regions by
+`commit_song`, so ONE undo step ("Undo: capture the jam"), the regions by
 their watches, a refusal a 422 toast and nothing changed, the length caps
 checked on what it made. It answers `jam-captured` (the new sections'
 ids) beside `song-changed`, which is how the page knows to drop its log;
@@ -28,7 +28,7 @@ from fastapi import Request, Response
 from .. import jam, limits, schema
 from .. import song_model as sm
 from ..routing import StrForm, Svc, studio_router
-from .song import _commit
+from .songedit import commit_song
 
 router = studio_router()
 
@@ -100,4 +100,4 @@ def song_jam_commit(request: Request, form: StrForm, svc: Svc) -> Response:
             "studio-toast": {"message": say + (LOOSE if made["loose"] else "")},
         }
 
-    return _commit(svc, change, label="capture the jam", then=then)
+    return commit_song(svc, change, label="capture the jam", then=then)

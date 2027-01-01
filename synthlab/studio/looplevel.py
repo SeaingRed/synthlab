@@ -14,6 +14,9 @@ in all. Nothing about the renders moves; two things round them do:
 - **A layer lands no louder than the loudest lane there** (`landing`): sounds
   are some 40 dB apart as made, and no room is enough for that. Only ever
   turned down, by a Utility after its chain (`after`).
+- **A sound swapped on a lane plays as loud as the one it replaces**, up or
+  down, by the same Utility and the Song page's rule (`soundmatch.trim_for`).
+  Every sound tried in a row is matched to the first (`Swap`).
 
 An open saved loop keeps the keys' level instead (`keylevel.py`)."""
 
@@ -29,6 +32,7 @@ from ..core import scan
 from ..synth import Patch
 from .fxrack import MAX_UNITS, clean_chain
 from .render import RenderInputs
+from .soundmatch import Level
 
 ROOM = 3.0  # dB under full a loop starts at
 OVER = 2.0  # dB over full it may be played at
@@ -40,6 +44,26 @@ PEAK_OVER = 3.0  # dB its body may stand over the tallest lane's
 class Held(NamedTuple):
     lanes: frozenset[str]  # the sounds heard
     net: float  # dB from a lane's raw stem to the player's output
+
+
+class Voice(NamedTuple):
+    """What a lane plays its notes with."""
+
+    patch: Patch
+    fx: list
+    curves: dict
+
+    def same(self, other: Voice) -> bool:
+        return (_named(self.patch), self.fx) == (_named(other.patch), other.fx)
+
+
+class Swap(NamedTuple):
+    """A lane's last matched swap: the sound a browse began on, what the swap
+    left there, and its chain before the cut."""
+
+    ref: Voice
+    left: Voice
+    fx: list
 
 
 def _named(patch: Patch) -> dict:
@@ -87,6 +111,14 @@ def heard(stems: list) -> bool:
     return any(x.size and float(abs(x).max()) > 1e-6 for x in stems)
 
 
+def level(stems: list) -> Level | None:
+    """A lane's loudness and peak; None when it is silent."""
+    lufs = integrated_loudness(stems[0]) if heard(stems) else -math.inf
+    if not math.isfinite(lufs):
+        return None
+    return Level(lufs, 20 * math.log10(float(abs(stems[0]).max())))
+
+
 def landing(new, others: list) -> float:
     """The dB (0 or under) at which the stem `new` is no louder than the
     loudest of `others`, and pokes at most `PEAK_OVER` dB over the tallest
@@ -104,7 +136,7 @@ def landing(new, others: list) -> float:
 def after(fx: list, gain: float) -> list | None:
     """The chain `fx` with `gain` dB after it, as a Utility of its own. None:
     nothing to do, or a full rack."""
-    if gain > -LEAST_CUT or len(fx) >= MAX_UNITS:
+    if abs(gain) < LEAST_CUT or len(fx) >= MAX_UNITS:
         return None
     return clean_chain([*fx, {"kind": "utility", "params": {"gain": gain}}])
 
