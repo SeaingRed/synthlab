@@ -62,6 +62,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from ...audio import wav_bytes
 from ...core import SR
+from ...kits.fetch import KitError
 from ...sequencer import SCALES, midi, name_of
 from .. import (
     beatgen,
@@ -75,6 +76,7 @@ from .. import (
     schema,
     song_bridge,
     song_play,
+    soundmatch,
 )
 from .. import patternops as po
 from .. import song_model as sm
@@ -82,6 +84,7 @@ from ..arrange import arrangement_from_form
 from ..events import ORIGIN_HEADER
 from ..gen import build, chordtrack
 from ..gen import drums as gd
+from ..render import RenderError
 from ..routing import (
     OutsideLock,
     StrForm,
@@ -454,15 +457,22 @@ def _changed(
     soon: bool = False,
     extra: dict | None = None,
     at_once: bool = False,
+    sections: list[str] | None = None,
 ) -> HTMLResponse:
     """Answer an edit already committed to `svc.state.song` (`old` is the
     song before it): save it first, then the song-changed trigger
     (render-free, best-effort: `_changed_ids`; `now` when the edit may be
-    heard mid-pass, `_commit`'s `at_once`)."""
+    heard mid-pass, `_commit`'s `at_once`; `sections` when the route knows
+    them without naming every render)."""
     s = svc.state
     new = s.song
+    svc.carry_level(old, new)
     s.save_soon() if soon else s.save()
-    trigger: dict = {"song-changed": {"sections": _changed_ids(svc, old, new)}}
+    trigger: dict = {
+        "song-changed": {
+            "sections": _changed_ids(svc, old, new) if sections is None else sections
+        }
+    }
     if at_once:
         trigger["song-changed"]["now"] = True
     if announce and (msg := _grown(old, new)):
@@ -481,6 +491,7 @@ def _commit(
     soon: bool = False,
     then: Callable[[], dict | None] | None = None,
     at_once: bool = False,
+    sections: list[str] | None = None,
 ) -> Response:
     """Run `change` on a copy of the song; commit it only if it is whole,
     schema-clean and within the length caps. `then` runs after a commit
@@ -503,7 +514,15 @@ def _commit(
     except sm.SongError as err:
         return svc.toast(str(err))
     more = then() if then is not None else None
-    return _changed(svc, old, announce=announce, soon=soon, extra=more, at_once=at_once)
+    return _changed(
+        svc,
+        old,
+        announce=announce,
+        soon=soon,
+        extra=more,
+        at_once=at_once,
+        sections=sections,
+    )
 
 
 # --- undo and redo ----------------------------------------------------------------
@@ -776,7 +795,10 @@ def _flag(form: dict, key: str) -> bool:
 
 
 @router.post("/song/track/{track_id}/sound")
-def track_sound(request: Request, track_id: str, form: StrForm, svc: Svc):
+@render_outside_lock
+def track_sound(
+    request: Request, track_id: str, form: StrForm, svc: Svc
+) -> Response | OutsideLock:
     """A synth lane's sound menu: `sound` is "<source>:<name>" as
     `sounds.find` knows it (`preset`, `factory`, `recipes`, `library`).
     The track takes the sound's patch; a Sound that brings its own FX and
@@ -789,7 +811,13 @@ def track_sound(request: Request, track_id: str, form: StrForm, svc: Svc):
     open of the menu, or one run of ↑ ↓ on its button): every
     sound auditioned under the same token is ONE undo step — Ctrl+Z gives
     back the sound from before the browse. The answer's `song-changed`
-    says `now`: the drawer's ▶ Play takes the new sound mid-pass."""
+    says `now`: the drawer's ▶ Play takes the new sound mid-pass.
+
+    The sound is matched in loudness to the one it replaces (the track's
+    `trim`; soundmatch.py), measured with the lock released in the section
+    `at` names (the one that plays), and the answer carries the track's own
+    sound button, never the whole playlist. A swap overtaken by a newer one
+    on the same track while it was measured changes nothing."""
     from ..sounds import SOURCES, find
 
     source, _, name = form.get("sound", "").partition(":")
@@ -800,7 +828,7 @@ def track_sound(request: Request, track_id: str, form: StrForm, svc: Svc):
         return svc.toast("That sound is gone.")
     n = schema.nodes()
 
-    def change(song):
+    def put(song):
         t = _track(song, track_id)
         if t["kind"] != "synth":
             raise sm.SongError("Only a synth track has a sound.")
@@ -810,19 +838,79 @@ def track_sound(request: Request, track_id: str, form: StrForm, svc: Svc):
             t["curves"] = schema.conform(copy.deepcopy(sound.chain["curves"]), n.CURVES)
 
     browse = re.sub(r"[^A-Za-z0-9]", "", form.get("browse", ""))[:16]
-    if browse:
-        ti = sm.track_index(svc.state.song, track_id)
-        named = svc.state.song["tracks"][ti]["name"] if ti is not None else "track"
-        return _commit(
-            svc,
-            change,
-            label=f"sound of {named}"[:40],
-            key=f"sound:{track_id}:{browse}",
-            window=math.inf,
-            soon=True,
-            at_once=True,
+    was, _master = svc.song_snapshot()
+    new = copy.deepcopy(was)
+    try:
+        put(new)
+    except sm.SongError as err:
+        return svc.toast(str(err))
+    named = _track(was, track_id)["name"]
+    seen = svc.browsing(track_id, browse)
+    mine = seen[2]
+    asked = form.get("at", "")
+
+    def run() -> Response:
+        trim = _matched(svc, was, new, track_id, asked, seen)
+
+        def change(song):
+            put(song)
+            t = _track(song, track_id)
+            t.pop("trim", None)
+            if trim:
+                t["trim"] = trim
+
+        where = [s["id"] for s in was["sections"] if s["cells"].get(track_id)]
+        with svc.state.lock:
+            if seen[2] != mine:
+                return Response(status_code=204)  # a newer one is on its way
+            if browse:
+                resp = _commit(
+                    svc,
+                    change,
+                    label=f"sound of {named}"[:40],
+                    key=f"sound:{track_id}:{browse}",
+                    window=math.inf,
+                    soon=True,
+                    at_once=True,
+                    sections=where,
+                )
+            else:
+                label = f"sound: {name}"[:40]
+                resp = _commit(svc, change, label=label, at_once=True, sections=where)
+            ti = sm.track_index(svc.state.song, track_id)
+            if resp.status_code != 200 or ti is None:
+                return resp
+            t = svc.state.song["tracks"][ti]
+            pill = svc.templates.get_template("fragments/song_pill.html")
+            resp.body = pill.render(t=t, oob=True).encode()
+            resp.headers["content-length"] = str(len(resp.body))
+            return resp
+
+    # the playlist shows a track's sound on its button alone, which this
+    # answers; redrawing all of it took longer than rendering the sound
+    svc.suppress("song-arranger", "clip-library")
+    return OutsideLock(run)
+
+
+def _matched(svc, was: dict, new: dict, track_id: str, asked: str, seen: list) -> float:
+    """The trim (dB) the new sound takes (soundmatch.py): 0 when either is
+    silent, or cannot render (the swap itself still goes on: the song says
+    what is wrong when it plays)."""
+    at = soundmatch.section_for(was, track_id, asked)
+    if at is None:
+        return 0.0
+    known = {"stems": svc.stems, "root": svc.state.data_dir}
+    try:
+        if seen[1] is None:
+            trim = float(_track(was, track_id).get("trim") or 0.0)
+            old = soundmatch.measure(was, at, track_id, **known)
+            seen[1] = soundmatch.raised(old, trim)
+        return soundmatch.trim_for(
+            seen[1], soundmatch.measure(new, at, track_id, **known)
         )
-    return _commit(svc, change, label=f"sound: {name}"[:40], at_once=True)
+    except RenderError, KitError:
+        log.info("sound match: not measured", exc_info=True)
+        return 0.0
 
 
 @router.post("/song/track/{track_id}/mix")

@@ -75,6 +75,7 @@ def test_the_mix_view_draws_a_strip_for_every_track(client):
         "eq.low",
         "eq.mid",
         "eq.high",
+        "trim",
     ]
     assert 'class="knob fader"' in one
     # the audio track has no duck or role, but a pan, sends and an EQ (its chain

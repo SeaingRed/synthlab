@@ -68,6 +68,12 @@ def section_master_audio(*args, **kwargs):
     return real(*args, **kwargs)
 
 
+# what a song no section of which has rendered is heard at: where songs made
+# here land (0.76-0.81 measured on full ones), so the level does not step
+# when the real one is known
+FIRST_GAIN = 0.8
+
+
 class SongRender:
     """The song's sections, gain, plan, mixdown and stems."""
 
@@ -77,6 +83,7 @@ class SongRender:
     stems: StemCache
     song_levels: LRU[tuple[float, float]]
     song_memo: LRU[dict]
+    sound_browse: dict[str, list]
     stem_levels: LRU[dict]
     events: EventBus
 
@@ -501,18 +508,39 @@ class SongRender:
         ids += [[s["id"], s["name"]] for s in song["sections"]]
         return "level:" + hashlib.sha1(json.dumps(ids).encode()).hexdigest()[:16]
 
+    def browsing(self, track_id: str, token: str) -> list:
+        """A sound asked for on a track: `[the browse's token, the level its
+        sounds are matched to (None: not measured yet), how many were asked
+        for]`, this one counted. Another token, or none, begins again."""
+        seen = self.sound_browse.setdefault(track_id, ["", None, 0])
+        if not token or seen[0] != token:
+            seen[0], seen[1] = token, None
+        seen[2] += 1
+        return seen
+
+    def carry_level(self, old: dict, new: dict) -> None:
+        """An edit that makes a song another one by `_level_key` (a track or
+        a section added, renamed, gone) keeps the level it was heard at:
+        else the next pass asked for plays at 1 until the whole song has
+        rendered again, and then drops."""
+        was, now = self._level_key(old), self._level_key(new)
+        if was != now and (level := self.song_memo.get(was)):
+            self.song_memo.put(now, level)
+
     def heard_gain(self, song: dict, master_fx=(), *, wait: bool = True) -> float:
         """The level an edit is auditioned at, without rendering the song
         again to find it: its own gain once that is known, else the one it
         had before the edit, else a head start's (`song_head_gain`), or —
-        not to `wait` for one — 1: a song never rendered yet, heard within a
-        few dB of its level until it is."""
+        not to `wait` for one — `FIRST_GAIN`: a song never rendered yet, heard
+        within a few dB of its level until it is."""
+        was = self.song_memo.get(self._level_key(song))
+        if not wait:  # (someone listens: naming every section's render is slow)
+            return was["gain"] if was else FIRST_GAIN
         entry = self._song_idents(song, master_fx)
         if entry["gain"] is not None:
             return entry["gain"]
-        was = self.song_memo.get(self._level_key(song))
-        if was or not wait:
-            return was["gain"] if was else entry.get("head_gain") or 1.0
+        if was:
+            return was["gain"]
         return self.song_head_gain(song, master_fx)
 
     def live_result(
@@ -586,6 +614,8 @@ class SongRender:
             was = entry.get("head_gain")
             gain = song_play.gain_of(found)
             entry["head_gain"] = gain if was is None else min(was, gain)
+            # (an edit before the whole song has rendered plays at this)
+            self.song_memo.put(self._level_key(song), {"gain": entry["head_gain"]})
             entry.setdefault("head_of", set()).add(at)
         return entry["head_gain"]
 

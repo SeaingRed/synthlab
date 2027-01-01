@@ -9,7 +9,7 @@
 //     crossfade where the song stands (`enter`), and stays until ■. The
 //     topbar's ◉ Live turns it on and off, and on, the next ▶ starts in it.
 //     The finished render stays what the export writes.
-//   - Graph, a track: its source (at 1 / the fader it was rendered at) ->
+//   - Graph, a track: its source (at its sound's match / the fader it was rendered at) ->
 //     fader -> pan (effects.pan's law, two channel gains) -> mute -> the
 //     sum -> the master chain -> the song's gain -> song.js's bus; past the
 //     mute, a gain a send into each return's chain. A meter on each track,
@@ -24,7 +24,7 @@
 //     frozen track (❄) keep their rendered source.
 // Sources ring past their pass (the tail is in the buffer), so nothing is
 // folded and a pass cut short rings on as a stopped note does.
-// Budget: <= 419 code lines.
+// Budget: <= 421 code lines.
 
 (() => {
   "use strict";
@@ -32,6 +32,10 @@
   if (window.top !== window) return; // the sound dock's own page mixes nothing
   const FADE = 0.04, AHEAD = 0.12, HAND = 1200, START_WAIT = 2500; // s a crossfade, s notes are sent ahead, ms the hand's value wins, ms ▶ waits for every track
   const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  // `held`: the song's level from the first pass on, until ■. An answer that
+  // knows it better (the whole song has rendered since) waits for the next ▶:
+  // a level that moves as the song plays is heard as a fault
+  let held = 0;
   let on = false, pinned = store("synthlab.songLive") === "1", ctx = null, graph = null, rev = 0, warm = 0;
   const mans = new Map(), bufs = new Map(), ready = new Map(), handles = new Set(), hand = new Map();
   const clock = () => S.songClock?.() ?? {};
@@ -120,7 +124,7 @@
         if (!s) { s = new GainNode(ctx, { gain: 0 }); n.out.connect(s).connect(ret(r.id).in); n.sends.set(r.id, s); }
         to(s.gain, t.sends[r.id] ?? 0);
       }
-      if (voice?.tid === t.id) voice.level(t.gain);
+      if (voice?.tid === t.id) voice.level(t.gain, t.trim);
     }
     for (const r of desk.returns) { if (desk.asked > (hand.get(r.id)?.at ?? 1e15) + HAND) hand.delete(r.id); to(ret(r.id).out.gain, hand.get(r.id)?.v.gain ?? r.gain); }
   }
@@ -133,7 +137,7 @@
       for (const r of m.returns) retChain(ret(r.id), r.fx);
     } catch (e) { console.warn("live mixer: a chain failed", e); }
     for (const c of [graph.chain, ...[...graph.returns.values()].flatMap((r) => r.segs.flatMap((s) => [s.a, s.b]))]) S.live.clocked(c, t0);
-    to(graph.out.gain, m.gain);
+    to(graph.out.gain, (held ||= clock().plan?.gain || m.gain));
     voice?.begin(h);
   }
 
@@ -196,10 +200,11 @@
   }
   // a track's source in a pass: crossed in where the pass stands. A newer
   // key that arrives while one is fetched is fetched next, never beside it
+  const levelOf = (t) => (t.trim || 1) / (t.ref || 1); // its stem's fader undone, its sound's match put on
   async function put(h, t) {
     const had = h.srcs.get(t.id);
     if (!t.url) { if (had) { leave(had); h.srcs.delete(t.id); } return; }
-    if (had?.url === t.url || byVoice(h, t.id) || h.busy.has(t.id)) return;
+    if (had?.url === t.url && had.level === levelOf(t) || byVoice(h, t.id) || h.busy.has(t.id)) return;
     let buf = ready.get(t.url);
     if (!buf) {
       h.busy.add(t.id);
@@ -217,7 +222,7 @@
     if (h.dead || byVoice(h, t.id)) return;
     const old = h.srcs.get(t.id), e = h.e, at = Math.max(e.at, h.from, now() + 0.01), into = e.offset + at - e.at;
     if (into >= buf.duration - 0.01) return;
-    const src = new AudioBufferSourceNode(ctx, { buffer: buf }), level = 1 / (t.ref || 1), g = new GainNode(ctx, { gain: 0 });
+    const src = new AudioBufferSourceNode(ctx, { buffer: buf }), level = levelOf(t), g = new GainNode(ctx, { gain: 0 });
     src.connect(g).connect(track(t.id).in);
     if (old || into > e.offset + 1e-6 || h.from) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level, at + FADE); } else g.gain.setValueAtTime(level, 0);
     src.start(at, into);
@@ -243,7 +248,7 @@
     lane.connect(post).connect(track(tid).in);
     const v = {
       tid, now: null,
-      level(g) { const x = Math.max(g, 1e-3); to(pre.gain, x); to(post.gain, 1 / x); }, // a fader is before its chain
+      level(g, trim = 1) { const x = Math.max(g, 1e-3); to(pre.gain, x); to(post.gain, trim / x); }, // a fader is before its chain
       push(field, value) {
         touched.set(field, performance.now());
         for (const h of handles) if (h.score?.live) h.score.patch[field] = value;
@@ -318,7 +323,7 @@
     const was = voice;
     voice = null;
     if (was) { was.end(); refill(was.tid); }
-    if (tid && ctx) { voice = makeVoice(tid); const t = desk?.tracks.find((x) => x.id === tid); if (t) voice.level(strip(t, desk.asked).gain); for (const h of handles) if (h.m) voice.ask(h); }
+    if (tid && ctx) { voice = makeVoice(tid); const t = desk?.tracks.find((x) => x.id === tid); if (t) voice.level(strip(t, desk.asked).gain, t.trim); for (const h of handles) if (h.m) voice.ask(h); }
     paint();
   }
 
@@ -341,7 +346,7 @@
       } catch (err) { S.toast?.(`The live mixer could not start: ${err?.message || err}`); } finally { entering = null; paint(); }
     })());
   }
-  function off() { on = false; choose(); paint(); }
+  function off() { on = false; held = 0; choose(); paint(); }
   function leaveLive() { if (clock().playing) clock().unlive(); else off(); } // (song.js calls `off` once the mix is here)
   // song.js, before a pass of the song's first ▶ in live mode
   // It waits for its tracks, but not past START_WAIT for the last of them: one
@@ -359,7 +364,7 @@
   }
   function ended() { // ■ or ⏸ (song.js's silence): sources die with their bus
     const old = [...handles];
-    handles.clear(); on = false; choose(); paint();
+    handles.clear(); on = false; held = 0; choose(); paint();
     setTimeout(() => old.forEach((h) => h.stop()), 90); // (song.js fades their bus first)
   }
   // song.js asks before it needs a pass: its sources on their way (none after a ■:

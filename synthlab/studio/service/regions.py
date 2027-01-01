@@ -804,6 +804,7 @@ def _w_mixer(svc: StudioService, view: str) -> str:
             t["gain"],
             t.get("role"),
             t.get("pan"),
+            t.get("trim"),
             t.get("sends"),
             t["fx"],
         )

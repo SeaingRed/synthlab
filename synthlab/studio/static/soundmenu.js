@@ -100,7 +100,7 @@
     const token = (browse ??= Math.random().toString(36).slice(2, 12));
     const go = () => {
       wait = null;
-      if (value !== sent) S().post?.(`/song/track/${encodeURIComponent(track)}/sound`, { sound: value, browse: token });
+      if (value !== sent) S().post?.(`/song/track/${encodeURIComponent(track)}/sound`, { sound: value, browse: token, at: S().songHere?.() ?? "" });
       sent = value;
     };
     wait = { go, t: setTimeout(go, soon) };

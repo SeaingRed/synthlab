@@ -267,6 +267,7 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # each section's stems' levels, as its render recorded them (the
     # mixer's meters and Balance): written and read with the plan
     "stem_levels": ("song", "loop"),
+    "sound_browse": ("song",),
     # progress of the song's renders; the change notice after a request
     "events": ("song", "refresh"),
     # regions this request must not re-send
@@ -343,6 +344,9 @@ class StudioService(
         # {track or return id: (peak, RMS)} of each section's stems at gain
         # 1, by the section's key: what its render saw (`_master_audio`)
         self.stem_levels: LRU[dict] = LRU(4096)
+        # a browse of a track's sounds: {track id: [its token, the level every
+        # one is matched to, the newest swap asked for]} (soundmatch.py)
+        self.sound_browse: dict[str, list] = {}
         self.perf = PerfStats()
         # server push (`events.py`): progress of the long renders, and a
         # notice of every committed change for the pages open elsewhere

@@ -64,6 +64,13 @@
            aria-label="{{ x.name }} EQ {{ label }}">
     <output class="mix-val" for="mix-{{ x.id }}-eq{{ band }}">{{ v | round(1) }}</output></label>
   {% endfor %}
+  {% if x.kind == "synth" %}
+  <label class="mix-ctl" title="Match (dB): a sound put on this track plays as loud as the one before it. This is what that took; the fader stays yours · double-click: off"><span class="caps">match</span>
+    <input type="range" class="knob knob-s" data-bipolar id="mix-{{ x.id }}-trim" name="trim" min="-24" max="24" step="0.1" value="{{ (x.trim or 0) }}" data-default="0"
+           hx-post="{{ post }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none" style="--fill: {{ fill((x.trim or 0), -24, 24) }}"
+           aria-label="{{ x.name }} sound match">
+    <output class="mix-val" for="mix-{{ x.id }}-trim">{{ (x.trim or 0) | round(1) }}</output></label>
+  {% endif %}
   <label class="mix-role" title="What the track is for: Balance sets its level by it"><span class="caps">role</span>
     <select class="field field-s" name="role" aria-label="{{ x.name }} role"
             hx-post="/song/track/{{ x.id }}/mix" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"{{ ' disabled' if x.kind == 'audio' }}>

@@ -1720,7 +1720,7 @@ def nodes() -> SimpleNamespace:
     def track_post(out: dict, raw: dict) -> dict:
         if out.get("sends"):
             out["sends"] = {k: v for k, v in out["sends"].items() if v > 0}
-        return _unset(out, "role", "pan", "sends", "drum_chokes", "drum_fx")
+        return _unset(out, "role", "pan", "sends", "trim", "drum_chokes", "drum_fx")
 
     def track_kind(kind: str, extra: dict[str, Node]) -> Node:
         rec = Record(
@@ -1738,6 +1738,8 @@ def nodes() -> SimpleNamespace:
                 "role": Opt(Choice(TRACK_ROLES)),
                 # the mixer's (render.py renders them on the stems)
                 "pan": Num(-1.0, 1.0, 0.0),
+                # dB a swapped-in sound is matched by (soundmatch.py)
+                "trim": Num(-24.0, 24.0, 0.0),
                 "sends": MapOf(sid, unit, max_len=limits.MAX_RETURNS),
             },
             key=("id", "kind"),

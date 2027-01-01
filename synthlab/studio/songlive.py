@@ -13,8 +13,9 @@ Pure functions over the song and the renderer:
   every pan and send off, since the page applies those. A fader sits before a
   synth's own chain (`arrange.build_song`), so it stays in the stem and the
   manifest says at what (`ref`); the page plays the stem at `gain / ref`,
-  exact again once the stem of the new level lands. The drums' fader is past
-  their bus: theirs are rendered at 1.
+  exact again once the stem of the new level lands. A sound's trim
+  (soundmatch.py) is past its chain: the page's too (`trim`, a factor). The
+  drums' fader is past their bus: theirs are rendered at 1.
 - `parts_of`: one pass of one section of it, as the renderer takes it.
 - `manifest`: every track's source, strip and key, the returns, the master.
 - `voice`: one synth lane as notes and a patch for the live voice, on the
@@ -61,6 +62,7 @@ def song_of(song: dict) -> tuple[dict, dict[str, float]]:
     for t in out["tracks"]:
         t["mute"] = t["solo"] = False
         t["pan"], t["sends"] = 0.0, {}
+        t.pop("trim", None)
         if t["kind"] == "drums" or t["gain"] <= 0:
             t["gain"] = 1.0
         if t["kind"] == "audio":
@@ -152,7 +154,8 @@ def manifest(song: dict, master_fx, index: int, at: int, gain: float, root) -> d
     """`/song/live/{section}.json`: pass `at` of a section as live sources.
 
         {section_id, pass, every (whether passes differ), sr, samples, gain,
-         tracks: [{id, name, kind, gain, pan, mute, solo, sends, ref, url}],
+         tracks: [{id, name, kind, gain, pan, mute, solo, sends, ref,
+                  trim, url}],
          returns: [{id, gain, fx, offline}], master: {fx, offline}}
 
     `gain` is the song's, applied past the master chain as in the finished
@@ -167,6 +170,7 @@ def manifest(song: dict, master_fx, index: int, at: int, gain: float, root) -> d
     for t in song["tracks"]:
         row = {"id": t["id"], "name": t["name"], "kind": t["kind"], **_strip(t)}
         row["ref"] = ref[t["id"]]
+        row["trim"] = 10 ** (float(t.get("trim") or 0.0) / 20)
         if key := keys.get(t["id"]):
             row["url"] = f"/song/live/{sec['id']}/{t['id']}.wav?p={at}&k={key}"
         tracks.append(row)

@@ -1820,6 +1820,7 @@ CASES: list[Case] = [
         {"sound": "factory:" + FACTORY[0]["name"]},
         _song,
         url="/song/track/t1/sound",
+        suppressed={"song-arranger"},  # the answer is its button there
     ),
     C("/song/pattern/add", "song", {"kind": "notes"}, _song),
     C(

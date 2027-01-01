@@ -39,7 +39,7 @@ from .song import _commit
 
 router = studio_router()
 
-STRIP_FIELDS = ("gain", "pan", "mute", "solo", "duck")
+STRIP_FIELDS = ("gain", "pan", "trim", "mute", "solo", "duck")
 STRIP_PREFIXES = ("send.", "eq.")
 
 

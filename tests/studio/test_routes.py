@@ -825,6 +825,8 @@ LOCK_FREE = {
 }
 # the long renders: under the lock only to snapshot (`render_outside_lock`)
 RENDER_OUTSIDE_LOCK = {
+    # a sound put on a lane: matched in level to the old one (soundmatch.py)
+    "/song/track/{track_id}/sound",
     # the project's audio read into a zip, from a copy of the session
     "/project.zip",
     "/projects/{pid}/project.zip",

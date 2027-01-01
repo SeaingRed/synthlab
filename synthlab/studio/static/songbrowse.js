@@ -81,8 +81,9 @@
     const { token } = browse;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (row.dataset.value !== sent) S.post(`/song/track/${encodeURIComponent(t.id)}/sound`, { sound: sent = row.dataset.value, browse: token });
-      if (!S.transport?.list().some((e) => !e.layer && e.state === "playing")) hear(row);
+      if (row.dataset.value !== sent) S.post(`/song/track/${encodeURIComponent(t.id)}/sound`, { sound: sent = row.dataset.value, browse: token, at: S.songHere?.() ?? "" });
+      // nothing plays it now: its own phrase, over the song where the lane rests
+      if (!S.transport?.list().some((e) => !e.layer && e.state === "playing") || S.songHere?.() && !$(`cell-${S.songHere()}-${t.id}`)?.classList.contains("filled")) hear(row);
     }, soon);
   }
   // which track, and the row it holds now

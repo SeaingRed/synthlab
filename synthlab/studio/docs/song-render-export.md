@@ -139,7 +139,8 @@ note and no chain.
 - **Absent means absent.** `SectionParts.mix` is `{stem name: {"pan",
   "sends": {return id: level}, "gain"}}` and holds only what is set: a
   pan off 0, a send above 0 to a return the song has (and whose fader is
-  up), the drums' level off 1 — and only for a track that sounds.
+  up), the drums' level off 1, a swapped sound's `trim` (soundmatch.py) — and
+  only for a track that sounds.
   `SectionParts.returns` holds only the returns such a track feeds.
   `section_key` adds `"mix"` / `"returns"` only when they are not empty,
   so a song that sets none (an older saved song included) keys and

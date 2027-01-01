@@ -437,6 +437,9 @@
   // songrec.js (recording) reads the clock and drives the transport through this
   S.songClock = () => ({ plan, live, loop, playing, sel, cur, play, stop, setLoop, select, jump: (sid) => { select(sid); retime(sid); }, relive, unlive, whole });
 
+  // the section sounding now ("": nothing plays): where a sound tried is matched and heard
+  S.songHere = () => { const t = playing ? ctx().currentTime : 0; return (playing && live.find((x) => x.at <= t && t < x.at + x.dur - x.offset)?.sid) || ""; };
+
   // ---- playhead ------------------------------------------------------------
   // The playing section's column geometry (its left edge and the px a bar)
   // is measured once (and again after a resize, a zoom or a swap), not with

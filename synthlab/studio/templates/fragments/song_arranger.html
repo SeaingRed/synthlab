@@ -501,11 +501,7 @@
                      style="--fill: {{ ((pan + 1) * 50) | round(1) }}%"
                      aria-label="{{ t.name }} pan" title="Pan {{ 'centre' if not pan else ((pan | abs * 100) | round | int ~ '% ' ~ ('left' if pan < 0 else 'right')) }} · double-click: centre">
               {% if t.kind == "synth" %}
-              {#- its sound: the one searchable list (soundmenu.js), heard as
-                  it goes; the FX count is in its corner -#}
-              <button type="button" class="sound-pill" aria-haspopup="dialog" data-track-sound="{{ t.id }}" data-track-name="{{ t.name }}" data-sound-name="{{ t.patch.name }}"
-                      aria-label="sound of {{ t.name }}: {{ t.patch.name or 'unnamed' }} — pick another"
-                      title="{{ t.name }} plays {{ t.patch.name or 'an unnamed sound' }} · click to search every sound · ↑ ↓ steps through them, heard as you go"><span class="ds-name">{{ t.patch.name or "unnamed" }}</span></button>
+              {% with oob = false %}{% include "fragments/song_pill.html" %}{% endwith %}
               {% elif t.kind == "drums" %}
               <button type="button" class="sound-pill" hx-post="/song/track/{{ t.id }}/edit-sound" hx-vals='{"dock": "1"}' hx-swap="none"
                       data-cmd="Edit {{ t.name }}'s kit" data-cmd-group="Song"
@@ -521,7 +517,7 @@
               {% else %}<span class="track-gap"></span>{% endif %}
               {% endif %}
               {#- "fx N": to its effects, in the inspector's FX tab -#}
-              {% if tfx %}
+              {% if tfx and t.kind != "synth" %}
               <button type="button" class="track-fx-n" data-insp-open="{{ t.id }}" data-insp-to="fx"
                       title="{{ t.name }} → {% for u in tfx %}{{ u.kind | replace('_', ' ') }} → {% endfor %}master"
                       aria-label="fx{{ tfx | length }}, {{ t.name }}: {{ tfx | length }} effect{{ '' if tfx | length == 1 else 's' }}">fx{{ tfx | length }}</button>

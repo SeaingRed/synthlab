@@ -403,11 +403,12 @@ def test_a_lanes_sound_menu_swaps_the_sound_and_nothing_else(client):
     assert 'class="sound-pill" aria-haspopup="dialog" data-track-sound="t1"' in page
     before = copy.deepcopy(s.song["tracks"][1])
     r = post(client, "/song/track/t1/sound", {"sound": f"factory:{name}"})
-    assert r.status_code == 200 and changed(r) and "song-arranger" in oob_ids(r.text)
+    assert r.status_code == 200 and changed(r) and "pill-t1" in oob_ids(r.text)
     t = s.song["tracks"][1]
     assert t["patch"]["name"] == name and t["patch"] != before["patch"]
-    # a plain patch: the lane's FX, level, cells and mix are its own
-    assert {k: v for k, v in t.items() if k != "patch"} == {
+    # a plain patch: the lane's FX, level, cells and mix are its own (`trim`
+    # is the sound's match in loudness: test_sound_match.py)
+    assert {k: v for k, v in t.items() if k not in ("patch", "trim")} == {
         k: v for k, v in before.items() if k != "patch"
     }
     # a recipe is a whole Sound: its FX come with it

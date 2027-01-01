@@ -2030,7 +2030,7 @@ def _with_mix(
     """`parts` carrying the mixer's pan and sends (`stems`: {stem name:
     track id}, the names `render._stem_jobs` gives the main lane, layer i
     and the drums). Only a track that sounds and has a pan, a send above
-    0 or (the drums) a level off 1 gets an entry, and only a return such
+    0, a trim or (the drums) a level off 1 gets an entry, and only a return such
     a track feeds is carried — its chain fully wet (`mixer.wet_chain`).
     Nothing is flattened here: the renderer takes the cycle-stems path for
     a section with an entry."""
@@ -2049,6 +2049,10 @@ def _with_mix(
             # drums' had no reader at all until the mixer: it is a fader
             # past the drum bus
             own["gain"] = float(t["gain"])
+        elif t["kind"] == "synth" and t.get("trim"):
+            # a sound matched to the one it replaced (soundmatch.py): past
+            # its chain, so no drive or compressor hears it
+            own["gain"] = 10 ** (float(t["trim"]) / 20)
         if t.get("pan"):
             own["pan"] = float(t["pan"])
         sends = {

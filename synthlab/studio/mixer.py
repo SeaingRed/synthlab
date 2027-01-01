@@ -241,7 +241,7 @@ def eq_of(track: dict) -> dict:
 
 
 def set_strip(song: dict, track_id, values: dict) -> tuple[str, str | None]:
-    """Any of a strip's controls, only those posted: `gain`, `pan`,
+    """Any of a strip's controls, only those posted: `gain`, `pan`, `trim`,
     `mute`, `solo`, `send.<slot>` (0 = A, 1 = B; the first one turned up
     makes the default returns), `duck`, `eq.low` / `eq.mid` / `eq.high`.
     Returns (the undo step's name, the key one gesture's posts share — None
@@ -261,6 +261,9 @@ def set_strip(song: dict, track_id, values: dict) -> tuple[str, str | None]:
         elif name == "pan":
             t["pan"] = min(1.0, max(-1.0, _num(raw, "Pan")))
             said, key = "track pan", f"pan:{track_id}"
+        elif name == "trim":  # a sound's match (soundmatch.py), 0 takes it off
+            t["trim"] = min(24.0, max(-24.0, _num(raw, "Match")))
+            said, key = "sound match", f"trim:{track_id}"
         elif name.startswith("send."):
             slot = name[5:]
             if slot not in ("0", "1"):
@@ -420,6 +423,7 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
                 "solo": t["solo"],
                 "heard": sm.audible(song, t),
                 "pan": float(t.get("pan") or 0.0),
+                "trim": float(t.get("trim") or 0.0),
                 "sends": [
                     float(sends.get(buses[i]["id"], 0.0)) if i < len(buses) else 0.0
                     for i in range(limits.MAX_RETURNS)

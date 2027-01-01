@@ -1455,12 +1455,20 @@ and returns, the master chain.
 - `GET /song/live/{section}.json?p=` is a pass's manifest: every track's
   source, strip, sends and duck, the returns, the master, the level the song
   is heard at (`heard_gain`). `/song/live/{section}/{track}.wav?k=` is a
-  track's stem as 32-bit float (409 when the song has moved on).
+  track's stem as 32-bit float (204 when the song has moved on).
 - **An edit costs one stem.** `edited()` asks for the manifest again and
   fetches only the sources whose key moved, crossing each over 40 ms.
 - A fader sits before a synth's own chain, so it is in the stem: the
   manifest says at what level (`ref`), the page plays `gain / ref`, and it
   is exact again once the stem of the new level lands.
+- **The level stands still while the song plays.** The page keeps the gain of
+  its first pass until ■ (`held`): one learnt later, once the whole song has
+  rendered, waits for the next ▶. `heard_gain` answers the level the song had
+  before the edit; `carry_level` hands it on when an edit adds, renames or
+  removes a track or a section, and a song with nothing rendered starts at
+  `FIRST_GAIN` (0.8), near where full songs land. It used to start at 1 in
+  all three cases, and drop (1.9 dB on the song measured) when the real
+  level came.
 - **The track whose Sound or FX tab is open plays on the live voice**
   (`/song/live/{section}/{track}/voice.json`: its notes on the engine's own
   schedule, `arrange.note_schedule`), so a knob is heard as it turns. A
@@ -1819,6 +1827,25 @@ right | float, this browser's own, "synthlab.songSideAt"): drag its bar to
 take it out and to either edge to dock it, double-click the bar or press ⧉
 to pop it out or back, ✕ or **B** to fold it — folded, an edge button
 brings it back.
+
+### A sound tried on a lane
+
+`POST /song/track/{id}/sound` (the browser, the sound menu, a drop) puts a
+sound on a track **as loud as the one it replaces** (`soundmatch.py`). Both
+are measured on the lane's own notes, in the section that plays (`at`), as
+BS.1770 loudness of the stem the page fetches next, so the measuring is the
+render. The difference is the track's `trim` (dB, ±24, absent at 0): past its
+chain in the mix, in the manifest live, never in the fader or the patch. A
+short sound is not pushed past the old one's peak by more than 3 dB. Every
+sound of one browse is matched to the one it began on. The strip's **match**
+knob (the Mix view, the inspector's Mix tab) shows it; double-click: off.
+Measured on one bass lane, five sounds: -33 to -12 dB RMS before, -15 to -12
+after.
+
+The answer is the track's own button (`fragments/song_pill.html`), not the
+playlist (900 KB, redrawn for a name). A swap overtaken by a newer one while
+it was measured answers 204 and changes nothing. Where the lane has no block
+in the section that plays, the sound's own phrase is heard over the song.
 
 ### What the timeline shows
 
