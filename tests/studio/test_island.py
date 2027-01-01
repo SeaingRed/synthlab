@@ -325,7 +325,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # loopboard.js is what is done with the looper's loops off its clock (saved
     # boards, saved patterns, live notes): looper.js was over a thousand lines
     # — 129
-    assert len(islands) == 129, [p.name for p in islands]
+    # chordkeys.js is which chord a key plays, how its notes are laid out and the
+    # rows with no pads on the page: chords.js is full and plays them — 132
+    assert len(islands) == 132, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -430,8 +432,10 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/arp.js",
         "/static/arpgrid.js",
         "/static/arppat.js",
+        "/static/assistant.js",
         "/static/audio.js",
         "/static/bench.js",
+        "/static/chordkeys.js",
         "/static/chords.js",
         "/static/click.js",
         "/static/cliphub.js",
@@ -486,6 +490,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/loopsplit.js",
         "/static/looptake.js",
         "/static/menu.js",
+        "/static/menus.js",
         "/static/midi.js",
         "/static/midilearn.js",
         "/static/mixer.js",
@@ -500,6 +505,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/perform.js",
         "/static/pfx.js",
         "/static/piano.js",
+        "/static/playdeck.js",
         "/static/projects.js",
         "/static/roll.js",
         "/static/rowsounds.js",
@@ -508,7 +514,6 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/shell.js",
         "/static/slots.js",
         "/static/song.js",
-        "/static/songask.js",
         "/static/songbrowse.js",
         "/static/songcell.js",
         "/static/songdock.js",
@@ -614,7 +619,7 @@ def test_piano_island_served_and_within_budget(tmp_path):
     # 760 -> 775: the key order and the split, the keys' recording state
     # 775 -> 795: two hands (whose sound a note is)
     # 795 -> 800: 88 keys that stand still under a typed octave that moves
-    assert len(_code_lines(PIANO)) <= 805  # +Ctrl+Z undo, slider live-mod bridge
+    assert len(_code_lines(PIANO)) <= 812  # +Ctrl+Z undo, slider live-mod bridge
 
 
 def test_piano_glide_markers(tmp_path):
@@ -698,7 +703,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1367 -> 1390: chord_min, chord_maj, chord_7th, filter_table live filters
     # 1390 -> 1393: bent(), a decay and release that leave their level smoothly
     # 1393 -> 1400: a hand on the strings (feel.muted: rls, dcs, pluckInit's mute)
-    assert len(_code_lines(WORKLET)) <= 1400
+    # 1400 -> 1402: a note that knows its end, and one let go before it is due
+    assert len(_code_lines(WORKLET)) <= 1402
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)

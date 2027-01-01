@@ -221,7 +221,8 @@ def test_the_maps_rack_says_the_plot_in_words(tmp_path):
 
 # the keyboard dock, on every page: 68.9 KB raw since the looper, the
 # Perform FX strip and the key order joined it (it was 50.7 KB)
-DOCK_RAW, DOCK_GZ = 70_000, 9_000
+# + 13.5 KB / 1.9 KB: the chord keys, their shapes and the saved key setups
+DOCK_RAW, DOCK_GZ = 84_000, 11_000
 # the arp pattern's editor (fragments/arp_pattern.html): a popover on every
 # page (both arps open it), 16.3 KB raw: 16 steps x 6 fields and 12 slots
 ARP_RAW, ARP_GZ = 17_000, 2_000
@@ -247,9 +248,10 @@ def test_page_weight_did_not_grow_with_the_denser_library(tmp_path):
     # + a ★ a card (fragments/sound_star.html, ~250 bytes / ~30 gzipped)
     # + 60: the core library's longer descriptions, in the detail once (the
     # play button's copy of each as a title went: ~35 KB over 321 rows)
+    # + 2,000: the Assistant's panel and the menus' icons and lines (base.html)
     assert (
         len(html.encode())
-        < rows * (354_645 // 108 + 260 + 60) + DOCK_RAW + MENU_RAW + ARP_RAW
+        < rows * (354_645 // 108 + 260 + 60) + DOCK_RAW + MENU_RAW + ARP_RAW + 2_000
     )
     # 32,400 a row: what the shell every page carries adds, not a row —
     # the islands' script tags, the rail, the Colours popover (its early
@@ -262,7 +264,7 @@ def test_page_weight_did_not_grow_with_the_denser_library(tmp_path):
     # with longer fx chains and `how` notes; 100,264 against 99,962 at 290
     # rows
     gz = len(gzip.compress(html.encode()))
-    assert gz < rows * (32_400 // 108 + 30) + DOCK_GZ + MENU_GZ + ARP_GZ
+    assert gz < rows * (32_400 // 108 + 30) + DOCK_GZ + MENU_GZ + ARP_GZ + 1_500
 
 
 def test_the_shelves_render_rows_with_nothing_measured(tmp_path):

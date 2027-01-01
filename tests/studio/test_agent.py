@@ -395,7 +395,7 @@ def test_a_turn_is_one_undo_step_and_before_last_load(tmp_path):
     original = s.patch
     depth = len(s._history)
     r = turn(client)
-    assert r.status_code == 200 and 'id="agent-drawer"' in r.text
+    assert r.status_code == 200 and 'id="assistant-log"' in r.text
     assert "Closed the filter" in r.text and "Cutoff" in r.text
     assert (s.patch.cutoff, s.patch.resonance, s.patch.drive) == (500, 0.3, 1.5)
     assert len(s._history) == depth + 1  # two rounds, one step
@@ -571,7 +571,7 @@ def test_no_key_is_a_friendly_setup_message(tmp_path):
     r = turn(client)
     assert r.status_code == 422 and "GEMINI_API_KEY" in r.text and ".env" in r.text
     page = client.get("/view/editor").text
-    assert "Sound agent unavailable" in page and 'id="agent-drawer"' in page
+    assert "GEMINI_API_KEY" in page and 'id="assistant"' in page
     assert not svc.agent.turns and svc.agent.turns_used == 0
 
 
@@ -584,13 +584,13 @@ def test_no_sdk_names_the_extra(tmp_path, monkeypatch):
     assert r.status_code == 422 and "uv sync --all-extras" in r.text
 
 
-def test_the_page_renders_the_drawer_with_its_budget(tmp_path):
+def test_the_page_renders_the_assistant_with_its_budget(tmp_path):
     client, svc, _ = agent_client(tmp_path, [Reply("Nothing to do.", tokens=42)])
     turn(client, "make it wider")
     page = client.get("/view/editor").text
     assert "42 / 250,000 tokens" in page and "1/40 turns" in page
     assert "No changes." in page
-    assert 'popovertarget="agent-drawer"' in page  # the sound bar opens it
+    assert "data-ai-toggle" in page  # the status strip opens it
 
 
 # --- config and secrets ---------------------------------------------------
@@ -799,13 +799,13 @@ def test_the_log_is_capped_and_a_hostile_file_is_an_empty_log(tmp_path):
     from synthlab.studio.agent.service import AgentService
 
     path = tmp_path / "agent_log.json"
-    turns = [{"id": i, "request": f"r{i}", "tokens": 5} for i in range(1, 81)]
+    turns = [{"id": i, "request": f"r{i}", "tokens": 5} for i in range(1, 241)]
     path.write_text(
         json.dumps({"v": 1, "tokens_used": 400, "turns": turns}), encoding="utf-8"
     )
     agent = AgentService(log_path=path)
     assert len(agent.turns) == limits.MAX_AGENT_LOG_TURNS
-    assert agent.turns[-1].request == "r80" and agent.tokens_used == 400
+    assert agent.turns[-1].request == "r240" and agent.tokens_used == 400
     for junk in ("not json", "[]", '{"turns": "x", "tokens_used": -5}', "{}"):
         path.write_text(junk, encoding="utf-8")
         agent = AgentService(log_path=path)
@@ -834,7 +834,7 @@ def test_new_budget_zeroes_the_budget_and_keeps_the_log(tmp_path):
     svc.agent.tokens_used = svc.agent.config.token_budget
     assert turn(client).status_code == 422  # spent: a toast that says what to do
     r = client.post("/fragment/agent/budget", headers=EDITOR)
-    assert r.status_code == 200 and 'id="agent-drawer"' in r.text
+    assert r.status_code == 200 and 'id="assistant-log"' in r.text
     assert svc.agent.tokens_used == 0 and svc.agent.turns_used == 0
     assert len(svc.agent.turns) == 1
     again = TestClient(create_app(data_dir=tmp_path)).app.state.svc.agent
@@ -1138,3 +1138,28 @@ def test_an_empty_structured_answer_is_an_error_not_no_changes(text):
     with pytest.raises(AgentError, match="cut short"):
         json_answer(SimpleNamespace(text='{"edits": [{"a"'))
     assert json_answer(SimpleNamespace(text='{"edits": []}')) == {"edits": []}
+
+
+# --- chats -----------------------------------------------------------------------
+
+
+def test_a_new_chat_is_empty_and_the_old_one_opens_again(tmp_path):
+    client, svc, _ = agent_client(tmp_path, [Reply("Done."), Reply("Done again.")])
+    turn(client, "make it wider")
+    assert client.post("/fragment/agent/new", headers=EDITOR).status_code == 200
+    assert svc.agent.chat_turns() == [] and len(svc.agent.turns) == 1
+    client.post("/fragment/agent/new", headers=EDITOR)  # twice makes no blank one
+    turn(client, "make it darker")
+    assert [t.request for t in svc.agent.chat_turns()] == ["make it darker"]
+    first, second = (str(t.chat) for t in svc.agent.turns)
+    assert first != second and [c["title"] for c in svc.agent.chats()] == [
+        "make it darker",
+        "make it wider",
+    ]
+    client.post("/fragment/agent/chat", data={"chat": first}, headers=EDITOR)
+    assert [t.request for t in svc.agent.chat_turns()] == ["make it wider"]
+    # kept: the same chat is on the panel after a restart
+    again = TestClient(create_app(data_dir=tmp_path)).app.state.svc.agent
+    assert [t.request for t in again.chat_turns()] == ["make it wider"]
+    r = client.post("/fragment/agent/chat", data={"chat": "999"}, headers=EDITOR)
+    assert r.status_code == 422

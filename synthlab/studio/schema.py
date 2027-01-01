@@ -2464,6 +2464,10 @@ def nodes() -> SimpleNamespace:
                 "hold": Bool(),
                 "plays": Str("note", max_len=24, nonempty=True),
                 "guitar": Choice(("", *guitar.SHAPES), ""),
+                # how chords are laid out (static/chordkeys.js `voiced`)
+                "voicing": Choice(
+                    ("", "inv1", "inv2", "open", "drop2", "bass", "smooth"), ""
+                ),
             }
         ),
         AGENT_LOG=_agent_log(),
@@ -2581,6 +2585,12 @@ def _agent_log() -> Record:
             "undone": Bool(),
             "model": Str(max_len=80),
             "cost_usd": Opt(Num(0.0, 1e6)),
+            # the page it was asked on, what it was about there, the chat it
+            # is a line of and when (seconds since 1970; 0 before these were)
+            "where": Choice(("sound", "song")),
+            "about": Str(max_len=limits.MAX_AGENT_LINE_CHARS),
+            "chat": Num(1, 1e12, 1, integer=True),
+            "at": Num(0.0, 1e12, 0.0),
         },
         key=("id",),
     )
@@ -2592,6 +2602,7 @@ def _agent_log() -> Record:
             "cost_usd": Num(0.0, 1e9, 0.0),
             "unpriced_turns": count,
             "next_id": Num(1, 1e12, 1, integer=True),
+            "chat": Num(1, 1e12, 1, integer=True),  # the one on the panel
             "turns": ListOf(turn, max_len=limits.MAX_AGENT_LOG_TURNS, keep="last"),
         }
     )

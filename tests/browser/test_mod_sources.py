@@ -222,7 +222,7 @@ def test_routes_five_to_twelve_open_one_by_one(studio, server):
     # its lead is in the bay (bench.js draws every active route)
     page.wait_for_selector('#patchbay .cable[data-slot="mod7"]')
     # the Modulators panel holds LFO 2's controls
-    assert page.locator("#panel-modulators #row-lfo2_rate").is_visible()
+    page.wait_for_selector("#panel-modulators #row-lfo2_rate")  # opens with the answer
 
 
 def test_a_mod_wheel_route_from_a_midi_port(studio, server):

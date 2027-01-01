@@ -393,7 +393,11 @@ BEAT = {
 }
 
 
-def _section(bars=4, lane=False):
+# the same beat with no hit that rolls: one pass, the same every time round
+CERTAIN = {k: {n: v for n, v in h.items() if n != "p"} for k, h in BEAT["hits"].items()}
+
+
+def _section(bars=4, lane=False, hits=None):
     song = sm.new_song(120.0, "A1", "minor")
     tid = sm.add_track(song, "drums", "Drums")
     sid = sm.add_section(song, "S", bars)
@@ -401,7 +405,7 @@ def _section(bars=4, lane=False):
         "drums": BEAT["drums"],
         "bars": 1,
         "steps": 16,
-        "hits": BEAT["hits"],
+        "hits": BEAT["hits"] if hits is None else hits,
         "kit": "naked",
     }
     sm.set_cell(song, sid, tid, sm.add_pattern(song, "drums", "beat", data))
@@ -428,7 +432,7 @@ def _windows(parts) -> list:
 
 
 def test_loop_section_and_chunks_agree(kit, monkeypatch):
-    loop = _arr(BEAT["drums"], BEAT["hits"])
+    loop = _arr(BEAT["drums"], CERTAIN)
     want = _placed(loop, reps=4)
     assert {(v, a) for v, a, _r, _n, _b in want} >= {
         ("hat", "open"),
@@ -438,10 +442,10 @@ def test_loop_section_and_chunks_agree(kit, monkeypatch):
         ("snare", "side"),
     }
     assert max(r for _v, _a, r, _n, _b in want) >= 5
-    native = _section()
+    native = _section(hits=CERTAIN)
     assert not native.flat and native.arr.drum_kit == "naked"
     assert _placed(native.arr, reps=4) == want
-    flat = _section(lane=True)
+    flat = _section(lane=True, hits=CERTAIN)
     assert flat.flat and flat.arr.drum_bars == 4
     assert _placed(flat.arr) == want
     for cap in (2.0, 6.0):

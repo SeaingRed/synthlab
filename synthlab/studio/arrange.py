@@ -13,6 +13,7 @@ import zlib
 from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -1849,15 +1850,74 @@ def chance_seed(voice: str, steps) -> int:
     return zlib.crc32(f"{voice}:{cells}".encode())
 
 
-def hit_roll(seed: int, step: int) -> float:
+def hit_roll(seed: int, step: int, at: int = 0) -> float:
     """The roll of one hit's chance, 0 <= x < 1: a hash of (the row's seed,
-    the hit's step in its PATTERN) — never an rng stream, so it is the same
-    in every process, for the loop, for a section's native cycle and for
-    each chunk of a tiled one (`song_model._flat` hands the pattern's seed
-    and step down as the hit's `k`). The hit plays when the roll is under
-    its chance."""
-    digest = hashlib.sha1(f"{int(seed)}:{int(step)}".encode()).digest()
+    the hit's step in its PATTERN, `at`: where this pass of the pattern
+    starts, in steps) — never an rng stream, so it is the same in every
+    process and for each chunk of a tiled cycle (`song_model._flat` hands
+    all three down as the hit's `k`). The first pass (`at` 0) rolls what
+    the pattern rolls on its own; every later one afresh. The hit plays
+    when the roll is under its chance."""
+    text = f"{int(seed)}:{int(step)}" + (f"@{int(at)}" if at else "")
+    digest = hashlib.sha1(text.encode()).digest()
     return int.from_bytes(digest[:8], "big") / 2.0**64
+
+
+def rolls_drums(cells, hits, mix, total: int) -> bool:
+    """Does a beat rest any hit by chance: a cell inside its `total` steps
+    whose own chance (`hits`' `p`), or whose row's (`mix`'s `prob`), is
+    between never and always? A muted row, or one soloed out, rolls
+    nothing anybody hears."""
+    hits, mix = hits or {}, mix or {}
+
+    def odds(x) -> bool:
+        return 0.0 < float(x) < 1.0
+
+    rows = {v for v, m in mix.items() if odds((m or {}).get("prob", 1.0))}
+    if not rows and not any(odds(h.get("p", 1.0)) for h in hits.values()):
+        return False
+    lane = SimpleNamespace(drum_mix=mix)
+    return any(
+        v in ALL_DRUM_ROWS
+        and 0 <= int(s) < total
+        and (v in rows or odds((hits.get(f"{v}.{int(s)}") or {}).get("p", 1.0)))
+        and drum_row_sounds(lane, v)
+        for v, s in cells
+    )
+
+
+def drum_chance(arr: Arrangement) -> bool:
+    """`rolls_drums` of an arrangement's own beat."""
+    hits, mix = getattr(arr, "drum_hits", None), getattr(arr, "drum_mix", None)
+    return rolls_drums(arr.drums, hits, mix, arr.drum_bars * arr.drum_steps)
+
+
+def drum_rests(arr: Arrangement) -> dict[str, str]:
+    """The hits `arr`'s chances rest, {"<voice>.<step>": "row" (its row's
+    `prob`) or "hit" (its own `p`)} — read off `drum_hits` itself, so
+    nothing that asks (the sidechain's kicks) can roll otherwise."""
+    rests: dict[str, str] = {}
+    drum_hits(arr, rests)
+    return rests
+
+
+def drum_passes(hits: Mapping, at: int) -> dict:
+    """A tiled beat's per-hit table `at` steps further on (a later pass of
+    a section's cycle: `song_model.repass`), as `chance_passes` moves the
+    note grid's: every hit that rolls has its pass start moved by `at`."""
+    if not at:
+        return hits
+    out = {}
+    for key, h in hits.items():
+        h = dict(h)
+        if "k" in h:
+            seed, step, *was = h["k"]
+            h["k"] = [seed, step, (was[0] if was else 0) + int(at)]
+        if "kr" in h:
+            seed, step, was, first = h["kr"]
+            h["kr"] = [seed, step, was + int(at), first]
+        out[key] = h
+    return out
 
 
 def clean_hits(hits, drums, total: int | None = None) -> dict:
@@ -1873,7 +1933,9 @@ def clean_hits(hits, drums, total: int | None = None) -> dict:
     return {k: v for k, v in out.items() if k in on}
 
 
-def drum_hits(arr: Arrangement) -> list[tuple[str, list[Hit]]]:
+def drum_hits(
+    arr: Arrangement, rests: dict[str, str] | None = None
+) -> list[tuple[str, list[Hit]]]:
     """The drum machine's schedule, as facts: per sounding voice (sorted, so
     "hat" comes before "ohat"), its hits as (beat, gain) — after the grid's
     clip (a hit past a shrunk grid is hidden and does not play), mute and
@@ -1900,7 +1962,12 @@ def drum_hits(arr: Arrangement) -> list[tuple[str, list[Hit]]]:
     - `t`: semitones on that hit (`Hit.tune`).
     A window of a tiled section (`SectionParts.window`) marks the next
     window's early first hit `pk` and keeps it one step past its own grid,
-    so a chunked cycle is the cycle rendered whole."""
+    so a chunked cycle is the cycle rendered whole.
+
+    A tiled beat's hits say which pass of their pattern they are in: `k`
+    (the hit's own chance) and `kr` (its row's) are what they roll from, so
+    each pass rolls afresh, the same in every chunk. `rests`, when given,
+    takes every hit a chance rested (`drum_rests`)."""
     steps_per_bar = max(1, int(getattr(arr, "drum_steps", arr.steps_per_bar)))
     total = max(1, int(getattr(arr, "drum_bars", arr.bars))) * steps_per_bar
     step_beats = bar_beats(arr) / steps_per_bar
@@ -1950,9 +2017,17 @@ def drum_hits(arr: Arrangement) -> list[tuple[str, list[Hit]]]:
         own_seed: int | None = None
         hits: list[Hit] = []
         for s in sorted(set(steps)):
-            if prob < 1.0 and rng.random() > prob:
-                continue
             h = data.get(f"{voice}.{s}") if data else None
+            if prob < 1.0:
+                if h and "kr" in h:  # a tiled pattern's: see `_tile_probs`
+                    row_seed, row_step, at, first = h["kr"]
+                    plays = hit_roll(row_seed, row_step, at) < prob if at else first
+                else:
+                    plays = rng.random() <= prob
+                if not plays:
+                    if rests is not None:
+                        rests[f"{voice}.{s}"] = "row"
+                    continue
             beat = s * step_beats + (sw * step_beats if s % 2 == 1 else 0.0)
             if human > 0:
                 beat += float(rng.normal(0.0, 0.04 * human)) * step_beats
@@ -1986,13 +2061,17 @@ def drum_hits(arr: Arrangement) -> list[tuple[str, list[Hit]]]:
             # one hit never re-humanises the hits after it
             p = float(h.get("p", 1.0))
             if p < 1.0:
+                at = 0
                 if h.get("k"):
-                    roll_seed, roll_step = h["k"]
+                    roll_seed, roll_step, *later = h["k"]
+                    at = later[0] if later else 0
                 else:
                     if own_seed is None:
                         own_seed = chance_seed(voice, (x for x in steps if x < total))
                     roll_seed, roll_step = own_seed, s
-                if hit_roll(roll_seed, roll_step) >= p:
+                if hit_roll(roll_seed, roll_step, at) >= p:
+                    if rests is not None:
+                        rests[f"{voice}.{s}"] = "hit"
                     continue
             n = float(h.get("n", 0.0))
             beat += n * step_beats

@@ -11,26 +11,26 @@
         aria-label="Layout: presets, reset, add a module" title="Layout: drag a module by its head to move it; presets, reset, + a module">⊞ Layout</button>
 <div popover id="ws-menu" class="pop menu ws-menu" aria-label="Layout">
   {% for name, spec in ws.presets %}
-  <button type="button" class="menu-item" data-ws="preset" data-ws-preset='{{ spec | tojson }}'
+  <button type="button" class="menu-item" data-i="grid" data-ws="preset" data-ws-preset='{{ spec | tojson }}'
           data-cmd="Layout: {{ name }}" data-cmd-group="View" title="lay this page out for {{ name | lower }}">{{ name }}</button>
   {% endfor %}
-  <button type="button" class="menu-item" data-ws="reset" data-cmd="Reset the layout" data-cmd-group="View"
-          title="back to the page as the studio draws it: every module home, none folded, floating or added">↺ Reset layout</button>
+  <button type="button" class="menu-item" data-i="undo" data-d="Every module home, none folded" data-ws="reset" data-cmd="Reset the layout" data-cmd-group="View"
+          title="back to the page as the studio draws it: every module home, none folded, floating or added">Reset layout</button>
   {#- everything, not this page's layout alone (POST /session/reset, fresh.js) -#}
-  <button type="button" class="menu-item" hx-post="/session/reset" hx-swap="none"
+  <button type="button" class="menu-item" data-i="trash" data-d="The whole studio as new. Your song is kept" hx-post="/session/reset" hx-swap="none"
           hx-confirm="Reset everything to the default state? The sound, both hands, layers, effects, macros, the loop and its beat, A/B, and every setting: layouts, theme, keys, typing, arp, room, recording, decks, MIDI map. Your song, saved sounds, loops, clips and beats are kept. “Undo reset everything” in this menu takes it back."
           data-cmd="Reset everything to the default state" data-cmd-group="Reset"
-          title="the whole studio as new: the sound, the keys, the loop, every layout and every setting (your song and everything saved are kept)">↺ Reset everything…</button>
-  <button type="button" class="menu-item ws-undo-reset" hx-post="/session/reset" hx-vals='{"undo": "1"}' hx-swap="none"
+          title="the whole studio as new: the sound, the keys, the loop, every layout and every setting (your song and everything saved are kept)">Reset everything…</button>
+  <button type="button" class="menu-item ws-undo-reset" data-i="undo" hx-post="/session/reset" hx-vals='{"undo": "1"}' hx-swap="none"
           hx-confirm="Put back the sound, loop and settings from before “Reset everything”? They replace what is there now."
           data-cmd="Undo “Reset everything”" data-cmd-group="Reset"
-          title="the sound, the loop and every setting as they were before Reset everything">↶ Undo reset everything</button>
+          title="the sound, the loop and every setting as they were before Reset everything">Undo reset everything</button>
   {% if ws.add %}
   <hr class="menu-sep">
   {% for a in ws.add %}
-  <button type="button" class="menu-item" data-ws="{{ 'pin' if a.pin else 'add' }}" data-ws-add="{{ a.id }}" data-ws-name="{{ a.label.split(',')[0] }}"
+  <button type="button" class="menu-item" data-i="plus" data-ws="{{ 'pin' if a.pin else 'add' }}" data-ws-add="{{ a.id }}" data-ws-name="{{ a.label.split(',')[0] }}"
           {% if a.vis %}data-ws-vis="{{ a.vis }}"{% endif %}{% if a.url %} data-ws-url="{{ a.url }}" data-ws-el="{{ a.el }}"{% endif %}
-          data-cmd="Add module: {{ a.label }}" data-cmd-group="View">+ {{ a.label }}</button>
+          data-cmd="Add module: {{ a.label }}" data-cmd-group="View">{{ a.label }}</button>
   {% endfor %}
   {% endif %}
   <hr class="menu-sep">

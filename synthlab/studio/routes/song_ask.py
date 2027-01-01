@@ -19,6 +19,19 @@ router = studio_router()
 @router.post("/song/ask")
 @render_outside_lock
 def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLock:
+    """`ask_song`, by its own address."""
+    return ask_song(form, svc)
+
+
+def _about(song: dict, sid: str, tid: str) -> str:
+    """What was selected when it was asked, in words: "Drop 1 · Bass"."""
+    i, j = sm.section_index(song, sid), sm.track_index(song, tid)
+    names = [song["sections"][i]["name"]] if i is not None else []
+    names += [song["tracks"][j]["name"]] if j is not None else []
+    return " · ".join(names) or "Whole song"
+
+
+def ask_song(form: dict, svc: Svc) -> Response | OutsideLock:
     """Do what `q` asks, with `section_id` and `track_id` (what is selected
     on the page) as "here" and "it". Words the studio is sure of are done at
     once, with nothing sent anywhere; the rest go to Gemini when a key is set
@@ -28,7 +41,8 @@ def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
     `again=1`: another go — the last ask is taken back first, if it is still
     the newest step, and the same words are done with another seed. Answers
     `song-asked`: {said: [a sentence an action], reply, by: "studio" |
-    "gemini", note, again}."""
+    "gemini", note, again}, and is a turn of the Assistant's chat
+    (`AgentService.log_song`)."""
     s = svc.state
     q = " ".join(form.get("q", "").split())[: songask.MAX_WORDS]
     if not q:
@@ -40,6 +54,7 @@ def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
     config = takecoach.load_config()
     why_not = takecoach.available(config)
     label = f"ask: {q}"[:40]
+    about = _about(s.song, sid, tid)
     here = (
         [sid]
         if sm.section_index(s.song, sid) is not None
@@ -73,6 +88,9 @@ def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
             return out
 
         resp = commit_song(svc, change, label=label, then=then)
+        if resp.status_code < 400:
+            said = {"said": done["said"], "reply": reply, "by": by, "note": note}
+            svc.agent.log_song(q, about, said, label, again=took_back)
         if took_back and resp.status_code >= 400:
             s.song_redo()  # nothing came of it: the last one stands
         return resp
@@ -97,6 +115,7 @@ def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
         with s.lock:
             if not got["actions"]:  # a question, answered
                 said = {"said": [], "reply": got["reply"], "by": "gemini", "q": q}
+                svc.agent.log_song(q, about, said)
                 return _just_said(said | {"note": ""})
             return commit(got["actions"], got["reply"], "gemini")
 

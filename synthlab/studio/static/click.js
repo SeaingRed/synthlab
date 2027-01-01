@@ -7,7 +7,7 @@
 //     with nothing playing it runs on its own at the page's tempo, bar 1
 //     where it was switched on, not only under the loop.
 //   - Whose beat it ticks, the first that holds: a Song take running
-//     (songrec.js `songTake`: its at0 and bar) — unless the take's own
+//     (songrec.js `songTake`: its grid) — unless the take's own
 //     metronome (#rec-click) is on, which already ticks it; the Song
 //     playing (song.js `songClock`: the pass sounding now, whose buffer
 //     starts on a bar line, and the plan's bpm); the loop (audio.js
@@ -26,12 +26,36 @@
 //     100 ms, reading the grid and the bpm again on every pass.
 // It does not follow Perform's tape-stop / half / double (they bend the
 // loop's playback rate, which this does not read).
-// Budget: <= 82 code lines (45 -> 70: heard with nothing playing, the
-// Song and a take's beat; 70 -> 82: the meter's clicks, a ramp's bars).
+// Budget: <= 86 code lines (45 -> 70: heard with nothing playing, the
+// Song and a take's beat; 70 -> 82: the meter's clicks, a ramp's bars;
+// 82 -> 86: a take's count-in and metronome read its clicks).
 
 (() => {
   "use strict";
   const KEY = "synthlab-click", AHEAD = 0.1, S = () => window.synthlab;
+  // the loop's and a 4/4 section's bar: [clicks [[beats into the bar, level]], a bar in beats]
+  const FOUR = [[[0, 2], [1, 0], [2, 0], [3, 0]], 4];
+  // bar k's [start, length] from t0: even bars, or a ramp's own bar lines (one pass, then round again)
+  const barOf = (k, beat, bb, st) => {
+    if (!st) return [k * bb * beat, bb * beat];
+    const n = st.length - 1, pass = Math.floor(k / n), i = k - pass * n;
+    return [pass * st[n] + st[i], st[i + 1] - st[i]];
+  };
+  // every click [time, level] from `from` to `to` (s) of a grid whose bar 1 is at t0; a share of the bar each
+  function clicksIn([t0, beat, clicks, bb, st], from, to) {
+    const out = [], longest = st ? Math.max(...st.slice(1).map((x, i) => x - st[i])) : bb * beat;
+    for (let k = Math.max(0, Math.floor((from - t0) / longest) - 1); ; k++) {
+      const [b0, len] = barOf(k, beat, bb, st);
+      if (t0 + b0 > to) return out;
+      for (const [q, lvl] of clicks) {
+        const at = t0 + b0 + (q / bb) * len;
+        if (at >= from && at <= to) out.push([at, lvl]);
+      }
+    }
+  }
+  window.synthlab ??= {};
+  window.synthlab.clicks = { FOUR, clicksIn }; // songrec.js and songtake.js: a take's count-in and its metronome
+  if (typeof document === "undefined") return;
   let on = false, last = -1, own = null; // last: the context time of the last tick; own: the free grid {t0, bpm}
   let was = ""; // the grid's source the last pass ("take" | "song" | "loop" | "own")
   try { on = localStorage.getItem(KEY) === "1"; } catch { /* private mode */ }
@@ -49,8 +73,7 @@
   };
   // the page's tempo: its transport's field, else the status strip's "109 bpm"
   const pageBpm = () => Number(document.querySelector('input[name="bpm"]')?.value) || parseFloat(document.querySelector(".st-tempo")?.textContent || "");
-  // the loop's meter (fragments/meter_pick.html): [clicks [[beats into the bar, level]], a bar in beats]
-  const FOUR = [[[0, 2], [1, 0], [2, 0], [3, 0]], 4];
+  // the loop's meter (fragments/meter_pick.html), as FOUR
   function loopMeter() {
     const el = document.querySelector("select[data-clicks]");
     if (!el) return FOUR;
@@ -59,7 +82,7 @@
   // [source, the time of a bar line, the beat in seconds, clicks, a bar in beats, bar starts (s) or null], or null: the take's own click ticks it
   function grid(ctx) {
     const s = S(), take = s.songTake?.(), song = s.songClock?.(), now = ctx.currentTime;
-    if (take) return document.getElementById("rec-click")?.checked ? null : ["take", take.at0, take.bar / 4, ...FOUR, null];
+    if (take) return document.getElementById("rec-click")?.checked ? null : ["take", ...take.grid];
     if (song?.playing && song.plan?.bpm) {
       const e = song.at(now, AHEAD) || song.first;
       const sec = e && song.plan.sections[e.i], sr = song.plan.sr;
@@ -74,28 +97,15 @@
     if (!own || was !== "own" || own.bpm !== bpm) own = { t0: was === "own" && last > 0 ? last + 60 / (own?.bpm || bpm) : now + 0.05, bpm };
     return ["own", own.t0, 60 / bpm, ...loopMeter(), null];
   }
-  // bar k's [start, length] from t0: even bars, or a ramp's own bar lines (one pass, then round again)
-  const barOf = (k, beat, bb, st) => {
-    if (!st) return [k * bb * beat, bb * beat];
-    const n = st.length - 1, pass = Math.floor(k / n), i = k - pass * n;
-    return [pass * st[n] + st[i], st[i + 1] - st[i]];
-  };
   const pass = () => {
     const ctx = on && S()?.getCtx?.();
     const g = ctx && ctx.state === "running" ? grid(ctx) : null;
     if (!g) { last = -1; was = ""; return; }
-    const [from, t0, beat, clicks, bb, st] = g, now = ctx.currentTime;
+    const [from, ...bars] = g, beat = bars[1], now = ctx.currentTime;
     if (from !== was && from !== "own") last = -1;
     was = from;
-    // from the bar before now's: each bar's clicks, a share of the bar each
-    for (let k = Math.max(0, Math.floor((now - t0) / (bb * beat)) - 1); ; k++) {
-      const [b0, len] = barOf(k, beat, bb, st);
-      if (t0 + b0 > now + AHEAD) break;
-      for (const [q, lvl] of clicks) {
-        const at = t0 + b0 + (q / bb) * len;
-        if (at > now + AHEAD) break;
-        if (at >= now - 1e-3 && at > last + beat / 4) { tick(ctx, Math.max(at, now), lvl); last = at; }
-      }
+    for (const [at, lvl] of clicksIn(bars, now - 1e-3, now + AHEAD)) {
+      if (at > last + beat / 4) { tick(ctx, Math.max(at, now), lvl); last = at; }
     }
   };
   document.addEventListener("click", (ev) => {

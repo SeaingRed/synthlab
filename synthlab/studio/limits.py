@@ -330,7 +330,7 @@ MAX_LANE_POINTS = 16
 MAX_MIGRATION_NOTE_CHARS = 600  # song.migration_note (v2 -> v3)
 
 # --- the sound agent's log (studio_data/agent_log.json, schema.AGENT_LOG) ----
-MAX_AGENT_LOG_TURNS = 50  # the newest kept; the drawer shows 12
+MAX_AGENT_LOG_TURNS = 200  # the newest kept, of every chat
 MAX_AGENT_REQUEST_CHARS = 400  # agent/service.MAX_MESSAGE
 MAX_AGENT_REPLY_CHARS = 1200
 MAX_AGENT_LINE_CHARS = 300  # one change / note / error line

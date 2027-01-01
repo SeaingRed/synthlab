@@ -119,22 +119,34 @@ def _w_track_edit(svc: StudioService, view: str) -> str:
     return _sig(tid, s.song["tracks"][i]["name"] if i is not None else None)
 
 
-def _w_sound_bar(svc: StudioService, view: str) -> str:
-    # everything sound_bar.html draws outside its #sound-id
-    s, arr = svc.state, svc.state.arrangement
+def _w_play_bar(svc: StudioService, view: str) -> str:
+    # everything play_bar.html draws outside its #hands
+    s = svc.state
     return _sig(
-        arr.bpm,
+        s.arrangement.bpm,
         s.audition,
         s.vs_beat,
         # Beat ▾, its kit, ▶ beat's cue and the phrase's length over the beat
         beatpick.watch(s),
         # ▶ beat's data-beat-key: the beat as the Drums view renders it
         svc.beat_key(),
+        # a song track's edit: ▶'s "in the mix / alone" and the song's key
+        svc.track_hear(),
+    )
+
+
+def _w_sound_bar(svc: StudioService, view: str) -> str:
+    # everything sound_bar.html draws outside its #sound-id: ▶'s cue (the
+    # phrase, or the beat alone and its length) and the two slots
+    s = svc.state
+    return _sig(
+        s.audition,
+        s.vs_beat,
+        beatpick.watch(s),
         s.slot_a.name if s.slot_a is not None else None,
         s.slot_b.name if s.slot_b is not None else None,
         s.ab_live,
         s.ab_x if s.ab_live == "mix" else None,
-        # a song track's edit: ▶'s "in the mix / alone" and the song's key
         svc.track_hear(),
     )
 
@@ -168,6 +180,20 @@ def _w_hands(svc: StudioService, view: str) -> str:
 
 def _ctx_hands(svc: StudioService, request: Request, view: str) -> dict:
     return svc.hands_context()
+
+
+def _w_assistant(svc: StudioService, view: str) -> str:
+    # the chat on the panel; on the Song page also what it offers to ask for
+    # and whether its newest answer can still be taken back: what is drawn of
+    # the song, never the song (every edit of it would send the chat again)
+    if view != "song":
+        return _sig(svc.agent.rev)
+    a = svc.agent_context("song")
+    return _sig(svc.agent.rev, a["undo"] and a["undo"].id, a["chips"], a["empty"])
+
+
+def _ctx_assistant(svc: StudioService, request: Request, view: str) -> dict:
+    return {"agent": svc.agent_context(view)}
 
 
 def _w_kbd_key(svc: StudioService, view: str) -> str:
@@ -858,6 +884,18 @@ REGIONS: dict[str, Region] = {
         "fragments/song_dock.html", SONG_NEEDS, frozenset({"song"}), _w_track_edit
     ),
     "sound-bar": Region("fragments/sound_bar.html", BAR_NEEDS, _EDITOR, _w_sound_bar),
+    # what the sound is heard with, in the keyboard dock's head (base.html's,
+    # outside #view): it rides the view swaps too (routes/views.py)
+    "play-bar": Region("fragments/play_bar.html", BAR_NEEDS, _EDITOR, _w_play_bar),
+    # the Assistant's chat (base.html's panel, outside #view): it rides the
+    # view swaps too, since what it offers is the page's
+    "assistant-log": Region(
+        "fragments/assistant_log.html",
+        frozenset(),
+        frozenset({"editor", "song"}),
+        _w_assistant,
+        _ctx_assistant,
+    ),
     "sound-id": Region(
         "fragments/sound_id.html",
         frozenset(),
@@ -873,7 +911,7 @@ REGIONS: dict[str, Region] = {
         frozenset({"editor", "perform"}),
         _w_hands,
         _ctx_hands,
-        inside="sound-bar",
+        inside="play-bar",
     ),
     # the dock's variant chips: the loaded sound's named knob positions
     "sound-variants": Region(

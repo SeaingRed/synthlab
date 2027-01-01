@@ -1032,7 +1032,9 @@ def playlist(studio, server, song=None):
 
 def show_energy(page) -> None:
     """The energy lane is off until its switch shows it."""
+    page.click("[popovertarget=song-view-pop]")
     page.click('[data-song-show="energy"][aria-pressed="false"]')
+    page.keyboard.press("Escape")
     page.wait_for_selector("#arr-scroll .energy-cell .energy")
 
 
@@ -1183,6 +1185,7 @@ def test_playlist_mouse_split_insert_and_a_transition_on_a_boundary(studio, serv
     box = page.locator("#song-ruler").bounding_box()
     page.mouse.click(box["x"] + 2.5 * bar_w, box["y"] + 8)  # bar 3, inside the Intro
     assert page.input_value("#mark-bar") == "3"
+    page.click("[popovertarget=arr-add-pop]")
     page.click("#arr-split")
     wait(page, lambda: len(song_of(server)["sections"]) == 5, "the split")
     secs = song_of(server)["sections"]
@@ -1431,6 +1434,8 @@ def test_playlist_keyboard_moves_a_range_and_reaches_the_energy_and_the_chords(
     studio.page.add_init_script(COUNT_POINTERS)
     page = playlist(studio, server)
     k = Keys(page)
+    tab_to(page, k, "a?.getAttribute('popovertarget') === 'song-view-pop'", "View")
+    k.press("Enter")
     tab_to(page, k, "a?.dataset.songShow === 'energy'", "the energy switch")
     k.press("Enter")
     tab_to(page, k, "a?.classList.contains('arranger-grid')", "the playlist")
@@ -1488,6 +1493,7 @@ def test_playlist_pen_range_mode_hover_and_the_barrels_menu(studio, server):
     pen.hover(pcell("s1", "td") + " .cell-btn")
     assert page.locator(".arr-cell.same").count() == 3  # Intro, Verse, Drop
     # range mode: the pen's tap is a one-cell range, its stroke a box
+    pen.tap("[popovertarget=song-view-pop]")
     pen.tap("#arr-select")
     assert page.get_attribute("#arr-select", "aria-pressed") == "true"
     page.evaluate(PEN_STROKE, [pcell("s1", "td"), pcell("s2", "t1")])
@@ -1513,8 +1519,9 @@ def test_playlist_touch_range_mode_two_fingers_and_targets(touch_studio, server)
     # every tool, bar, tile and + is a finger's size
     small = page.evaluate(SMALL)
     assert not small, small
-    x, y = _mid(page, "#arr-select")
-    t.tap(x, y)
+    for to in ("[popovertarget=song-view-pop]", "#arr-select"):
+        t.tap(*_mid(page, to))
+        page.wait_for_timeout(250)  # (the menu's entry)
     assert page.get_attribute("#arr-select", "aria-pressed") == "true"
     # the cells in plain sight, as a finger finds them: the top dock's status
     # row puts the target cell's foot past the window, where a
@@ -1681,8 +1688,9 @@ def test_e9_the_arranging_rows_of_journey_1_by_hand(studio, server):
         m.drag(a, b, fx=0.6)
         n["click"] += 1
 
+    page.click("[popovertarget=song-view-pop]")
     page.click("#arr-select")  # range mode: a drag is a box of cells
-    n["click"] += 1
+    n["click"] += 2
     # six sections: the loop's column, duplicated five times (Ctrl held, D x5)
     box(pcell("s1", "td"), pcell("s1", "t2"))
     assert len(selected(page)) == 3
@@ -1749,8 +1757,8 @@ def test_e9_the_arranging_rows_of_journey_1_by_hand(studio, server):
     ]
     assert sum(len(x["audio"]) for x in s["sections"]) >= 1
     assert seen["view"] == 0 and seen["load"] == 0 and seen["click"] <= n["click"]
-    # the journey log's rows 7 + 8: 57 clicks, 45 keys
-    assert n == {"click": 10, "key": 9}, n
+    # the journey log's rows 7 + 8: 57 clicks, 45 keys (range mode is in View)
+    assert n == {"click": 11, "key": 9}, n
 
 
 ON_GRID = "() => document.activeElement?.classList.contains('arranger-grid')"

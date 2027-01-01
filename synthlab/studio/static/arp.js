@@ -126,7 +126,7 @@
       run.n++;
       for (const [off, m, scale, g] of hits) {
         const id = `arp:${++seq}`, t0 = at + off * step, end = t0 + g * step;
-        S.piano.noteOn(id, m, vel * scale, t0);
+        S.piano.noteOn(id, m, vel * scale, t0, 0, end);
         setTimeout(() => S.piano.noteOff(id, end), Math.max(0, (end - ctx().currentTime - LOOK) * 1000));
       }
       // the next step: from the loop's latest bar line while it plays (a
@@ -169,7 +169,10 @@
     $("arp-btn")?.setAttribute("aria-pressed", String(set.on));
     const face = $("arp-face");
     // (the octaves are the panel's: "×2" did not fit the toolbar's room at 1920 px)
-    if (face) { face.textContent = `${GLYPH[set.mode]} ${strumming() ? "1/16" : set.rate}`; face.title = `${set.mode} · ${set.rate} · ${set.oct} octave${set.oct > 1 ? "s" : ""}`; }
+    if (face) { const own = strumming() || pattern(), rate = strumming() ? "1/16" : !own ? set.rate : Object.keys(RATES).find((r) => Math.abs(RATES[r] - S.arpPattern.beats()) < 1e-6) || "grid"; face.textContent = `${GLYPH[set.mode]} ${rate}`; face.title = `${set.mode} · ${rate}${own ? "" : ` · ${set.oct} octave${set.oct > 1 ? "s" : ""}`}`; }
+    // only what the mode reads is shown (`data-for`: the modes that read it), and the mode in words
+    document.querySelectorAll("#arp-pop [data-for]").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(set.mode); });
+    if ($("arp-say")) $("arp-say").textContent = document.querySelector(`#arp-pop [data-arp-mode="${set.mode}"]`)?.dataset.say || "";
     for (const [k, v] of Object.entries(set)) {
       document.querySelectorAll(`#arp-pop [data-arp-${k}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[`arp${k[0].toUpperCase()}${k.slice(1)}`] === String(v))));
       const el = $(`arp-${k}`);

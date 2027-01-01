@@ -1,6 +1,6 @@
 {# synthlab/studio/templates/base.html #}
 <!doctype html>
-<html lang="en" data-theme="{{ theme }}" data-density="{{ density | default('compact') }}"{% if pen %} data-pen{% endif %}{% if embed %} data-embed{% endif %}{% if clips_pinned %} data-clips="pinned"{% endif %}>
+<html lang="en" data-page="{{ current_view }}" data-theme="{{ theme }}" data-density="{{ density | default('compact') }}"{% if pen %} data-pen{% endif %}{% if embed %} data-embed{% endif %}{% if clips_pinned %} data-clips="pinned"{% endif %}{% if ai_open and not embed %} data-ai="open"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,6 +11,8 @@
   <title>{{ view_title or "synthlab studio" }}</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%8E%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ asset('/static/style.css') }}">
+  <link rel="stylesheet" href="{{ asset('/static/menus.css') }}">
+  <link rel="stylesheet" href="{{ asset('/static/assistant.css') }}">
   {# the dense tier (the desktop density): for a fine pointer, and for
      anyone who has used a pen here — on a Surface the primary pointer can
      report coarse while the hand holds a pen (tweak.js sets the `pen`
@@ -112,6 +114,8 @@
   <script src="{{ asset('/static/soundkeys.js') }}" defer></script>
   <script src="{{ asset('/static/layout.js') }}" defer></script>
   <script src="{{ asset('/static/midi.js') }}" defer></script>
+  {# which chord a key plays and how it is laid out: before chords.js, which asks it #}
+  <script src="{{ asset('/static/chordkeys.js') }}" defer></script>
   <script src="{{ asset('/static/chords.js') }}" defer></script>
   <script src="{{ asset('/static/rowsounds.js') }}" defer></script>
   <script src="{{ asset('/static/crossfade.js') }}" defer></script>
@@ -169,7 +173,7 @@
   <script src="{{ asset('/static/songtake.js') }}" defer></script>
   <script src="{{ asset('/static/songstack.js') }}" defer></script>
   <script src="{{ asset('/static/songtrim.js') }}" defer></script>
-  <script src="{{ asset('/static/songask.js') }}" defer></script>
+  <script src="{{ asset('/static/assistant.js') }}" defer></script>
   <script src="{{ asset('/static/songcell.js') }}" defer></script>
   <script src="{{ asset('/static/lanepoints.js') }}" defer></script>
   <script src="{{ asset('/static/songedit.js') }}" defer></script>
@@ -229,6 +233,8 @@
   <script src="{{ asset('/static/panelfaces.js') }}" defer></script>
   <script src="{{ asset('/static/fxbrowse.js') }}" defer></script>
   <script src="{{ asset('/static/wtdraw.js') }}" defer></script>
+  <script src="{{ asset('/static/menus.js') }}" defer></script>
+  <script src="{{ asset('/static/playdeck.js') }}" defer></script>
 </head>
 <body>
   {#- the first Tab stop: past the rail (19 stops) and the top dock to the
@@ -374,6 +380,9 @@
     <output id="cpu-meter" class="cpu-meter st" hidden
             title="live keys' CPU: the key engine's share of the audio thread's realtime budget (red over 80%) and its sounding voices"></output>
     <span class="st st-task" id="st-task"></span>
+    {#- the Assistant's panel (fragments/assistant.html), on the two pages it works on -#}
+    <button type="button" class="ai-open" data-i="spark" data-ai-toggle aria-pressed="{{ 'true' if ai_open else 'false' }}" aria-controls="assistant"
+            data-cmd="Assistant: show / hide" data-cmd-group="AI" title="Ask for a change in your own words">Assistant</button>
   </div>
   </div>
   <div id="toasts" role="status" aria-live="polite"></div>
@@ -385,6 +394,8 @@
       swap never redraws it — the keys, their layout and settings, a held
       note, carry from page to page (fragments/keys_dock.html) -#}
   {% include "fragments/keys_dock.html" %}
+  {#- the Assistant: one chat beside Synths and Song, kept across a page change -#}
+  {% if agent is defined and not embed %}{% include "fragments/assistant.html" %}{% endif %}
   {#- the arp pattern's editor (region arp-pattern): a popover the grid arp's ▦ and the keys arp's ⚙ open -#}
   {% with oob = false %}{% include "fragments/arp_pattern.html" %}{% endwith %}
   {% include "fragments/shortcuts.html" %}

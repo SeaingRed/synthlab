@@ -45,14 +45,17 @@
   // the side rail (dense, a column): the tooltip stands to its icons' right
   const railSide = (el) => { const rail = el.closest(".topbar"); return !!rail && getComputedStyle(rail).flexDirection === "column"; };
   function show(el, byFocus = false) {
-    const t = tip(), text = el.getAttribute("title");
-    if (!t?.showPopover || !text || !el.isConnected) return;
+    const t = tip(), text = el.getAttribute("title"), card = el.dataset.i && el.dataset.t; // (a choice's picture and hint: optart.py)
+    if (!t?.showPopover || !(text || card) || !el.isConnected) return;
     shut();
     host = el; focused = byFocus;
     // a hover lends the title (the browser's own tooltip would show too); the
     // keyboard's focus keeps it: what the control is called stays on it
-    if (!byFocus) { el.dataset.tip = text; el.removeAttribute("title"); }
-    t.textContent = text;
+    if (!byFocus && text) { el.dataset.tip = text; el.removeAttribute("title"); }
+    t.textContent = card ? "" : text;
+    t.toggleAttribute("data-card", !!card);
+    if (card) { t.dataset.i = el.dataset.i; for (const [tag, said] of [["b", el.text || el.textContent.trim()], ["span", card]]) t.appendChild(document.createElement(tag)).textContent = said; }
+    else delete t.dataset.i;
     t.toggleAttribute("data-at-rail", railSide(el));
     try { t.showPopover({ source: el }); } catch { return void hide(); } // its anchor: placed by CSS
   }
@@ -69,7 +72,7 @@
     delete host.dataset.tip;
     host = null;
   }
-  const titled = (n) => n?.closest?.("[title], [data-tip]");
+  const titled = (n) => n?.closest?.("option[data-t], .pick-row, [title], [data-tip]");
 
   document.addEventListener("pointerover", (e) => {
     const el = titled(e.target);

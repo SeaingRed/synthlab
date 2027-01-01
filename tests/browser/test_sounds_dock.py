@@ -137,9 +137,9 @@ def test_genre_discovery(studio, server):
     studio.settle()
     page.set_default_timeout(5000)
     page.wait_for_selector("#dock-genre option[value=ambient]", state="attached")
-    assert page.locator("li[data-expansion]").count() == 30
-    page.click("#dock-next")
     assert page.locator("li[data-expansion]").count() == 60
+    page.click("#dock-next")
+    assert page.locator("li[data-expansion]").count() == 120
     page.select_option("#dock-genre", "ambient")
     page.click("[data-dock-type=pad]")
     card = page.locator("li[data-expansion] .sound-card").first
@@ -227,3 +227,32 @@ def test_words_and_traits_narrow_and_a_match_holds(studio, server):
     assert page.evaluate(_SHOWN) == want
     page.click("[data-dock-unmatch]")
     assert len(page.evaluate(_SHOWN)) > 40
+
+
+def test_both_sound_lists_stand_in_columns_and_the_arrows_follow_them(studio):
+    """Two sounds a line on Synths and on Song; ↓ keeps the column, → is the
+    neighbour."""
+    page = studio.page
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    where = (
+        "(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetWidth)"
+        ".slice(0, 4).map((e) => { const r = e.getBoundingClientRect();"
+        " return [Math.round(r.left), Math.round(r.top)]; })"
+    )
+    for view, sel in (("editor", "#preset-list .sound-card"), ("song", ".snd-row")):
+        studio.open(view)
+        studio.settle()
+        if view == "song":
+            page.click("[data-shelf-tab=sounds]")
+        page.wait_for_function("(s) => document.querySelector(s)?.offsetWidth", arg=sel)
+        (x0, y0), (x1, y1), (x2, y2), _ = page.evaluate(where, sel)
+        assert y0 == y1 and x1 > x0 and x2 == x0 and y2 > y0, view
+        step = page.evaluate(
+            "(sel) => { const r = [...document.querySelectorAll(sel)]"
+            ".filter((e) => e.offsetWidth);"
+            " const go = (i, k) => r.indexOf(window.synthlab.listStep(r, i, k));"
+            " return [go(0, 'ArrowDown'), go(0, 'ArrowRight'),"
+            " go(3, 'ArrowUp'), go(1, 'ArrowDown')]; }",
+            sel,
+        )
+        assert step == [2, 1, 1, 3], view

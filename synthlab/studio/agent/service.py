@@ -30,7 +30,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields
 from pathlib import Path
-from time import monotonic
+from time import localtime, monotonic, strftime, time
 
 from ...synth import Patch
 from .. import limits
@@ -51,7 +51,8 @@ log = logging.getLogger("synthlab.studio.agent")
 
 MAX_MESSAGE = limits.MAX_AGENT_REQUEST_CHARS
 MAX_CALLS_PER_ROUND = 12
-MAX_TURNS_SHOWN = 12
+MAX_TURNS_SHOWN = 30
+MAX_CHATS_SHOWN = 20
 UNDO_DEPTH = 8
 
 CHIPS = (
@@ -82,19 +83,43 @@ class Turn:
     undone: bool = False
     model: str = ""  # the model that answered (the last reply's)
     cost_usd: float | None = None  # None: some reply had no known price
+    where: str = "sound"  # the page it was asked on: "sound" (Synths) | "song"
+    about: str = ""  # what it was about there: the sound's name, "Drop 1 · Bass"
+    chat: int = 1  # the chat it is a line of
+    at: float = 0.0  # when, in seconds since 1970
     # runtime: what `undo`, A/B and "apply to layer" need
     snap: dict | None = None
     patch_after: dict | None = None
     active_layer: int = 0
     track: str | None = None  # the song track whose sound was being edited
+    step: str = ""  # a song turn's undo step, by its label
 
     @property
     def undoable(self) -> bool:
         return self.snap is not None and bool(self.changes) and not self.undone
 
+    @property
+    def measured(self) -> list[tuple[str, str, str]]:
+        """What the loop measures as, before and after: (what, was, is), the
+        ones that moved."""
+        if not (self.before and self.after and self.changes):
+            return []
+        rows = (
+            ("Brightness", "centroid_hz", "{:,.0f} Hz"),
+            ("Width", "width", "{:.2f}"),
+            ("Movement", "movement", "{:.2f}"),
+            ("Sub", "sub_pct", "{:.0f}%"),
+        )
+        said = [
+            (name, form.format(self.before[k]), form.format(self.after[k]))
+            for name, k, form in rows
+            if k in self.before and k in self.after
+        ]
+        return [(name, was, now) for name, was, now in said if was != now]
+
 
 # what `agent_log.json` leaves out of a turn: the runtime snapshots
-_RUNTIME = ("snap", "patch_after", "active_layer", "track")
+_RUNTIME = ("snap", "patch_after", "active_layer", "track", "step")
 
 
 def clean_message(raw: str) -> str:
@@ -130,6 +155,8 @@ class AgentService:
         self.unpriced_turns = 0  # turns that spent tokens at no known price
         self.busy = False
         self._next_id = 1
+        self.chat = 1  # the chat on the panel; every turn keeps its own
+        self.rev = 0  # moves with anything the panel draws (its region's watch)
         self._guard = threading.Lock()  # `busy` across the unlocked half
         self.log_path = log_path  # None: nothing persisted (a bare service)
         self._load_log()
@@ -153,12 +180,14 @@ class AgentService:
         self.unpriced_turns = data["unpriced_turns"]
         self.turns = [Turn(**t) for t in data["turns"]]
         self._next_id = max([data["next_id"], *(t.id + 1 for t in self.turns)])
+        self.chat = data["chat"]
 
     def _save_log(self) -> None:
         """Write the log (tempfile + replace, capped, scrubbed). A failure
         is a log line: the turn itself already happened."""
         from .. import schema
 
+        self.rev += 1
         if self.log_path is None:
             return
         secrets = self.config.secrets()
@@ -185,6 +214,7 @@ class AgentService:
                     "cost_usd": self.cost_usd,
                     "unpriced_turns": self.unpriced_turns,
                     "next_id": self._next_id,
+                    "chat": self.chat,
                     "turns": turns,
                 }
             ),
@@ -207,6 +237,68 @@ class AgentService:
         """Zero the budget (tokens, turns, money); the log stays."""
         self.tokens_used = self.turns_used = self.unpriced_turns = 0
         self.cost_usd = 0.0
+        self._save_log()
+
+    # -- the chats ------------------------------------------------------------
+    def chat_turns(self) -> list[Turn]:
+        return [t for t in self.turns if t.chat == self.chat]
+
+    def new_chat(self) -> None:
+        """An empty panel. The one it replaces stays among the past chats; an
+        empty one is used again, so pressing twice makes no blank chat."""
+        if self.chat_turns():
+            self.chat = max(self.chat, *(t.chat for t in self.turns)) + 1
+        self._save_log()
+
+    def open_chat(self, chat: str) -> str | None:
+        """Back to a past chat. An error message, or None."""
+        if not any(str(t.chat) == chat for t in self.turns):
+            return "That chat is no longer kept."
+        self.chat = int(chat)
+        self._save_log()
+        return None
+
+    def chats(self) -> list[dict]:
+        """The kept chats, the newest first: what each opened with and when."""
+        out: dict[int, dict] = {}
+        for t in self.turns:
+            row = out.setdefault(
+                t.chat, {"id": t.chat, "title": t.request, "where": t.where, "n": 0}
+            )
+            row["n"] += 1
+            row["last"] = t.id
+            row["at"] = strftime("%d %b %H:%M", localtime(t.at)) if t.at else ""
+        rows = sorted(out.values(), key=lambda r: -r["last"])
+        return rows[:MAX_CHATS_SHOWN]
+
+    def log_song(
+        self, q: str, about: str, said: dict, step: str = "", again: bool = False
+    ) -> None:
+        """A request on the Song page and what came of it (`routes/song_ask`),
+        under the lock: a turn of the chat on the panel. `step` is the label
+        of the song's undo step, `again` a go that took the last one back."""
+        if again:
+            for t in reversed(self.turns):
+                if t.step == step:
+                    t.undone = True
+                    break
+        self.turns.append(
+            Turn(
+                self._next_id,
+                clean_message(q),
+                reply=str(said.get("reply") or "")[: limits.MAX_AGENT_REPLY_CHARS],
+                changes=[str(x) for x in said.get("said") or []],
+                notes=[said["note"]] if said.get("note") else [],
+                model="gemini" if said.get("by") == "gemini" else "",
+                where="song",
+                about=about,
+                chat=self.chat,
+                at=time(),
+                step=step if said.get("said") else "",
+            )
+        )
+        self._next_id += 1
+        del self.turns[: -limits.MAX_AGENT_LOG_TURNS]
         self._save_log()
 
     # -- availability ------------------------------------------------------
@@ -239,11 +331,19 @@ class AgentService:
             self._client = factory(self.config)
         return self._client
 
-    def view(self) -> dict:
-        """The drawer's context: cheap, no I/O beyond the .env read."""
+    def view(self, page: str = "editor", song_step: str | None = None) -> dict:
+        """The panel's context on `page`: cheap, no I/O beyond the .env read.
+        `song_step` is the song's newest undo step: a song turn can be taken
+        back from here while it is that one."""
         self._refresh_config()
         reason = self.unavailable_reason()
-        last = next((t for t in reversed(self.turns) if not t.error or t.changes), None)
+        turns = self.chat_turns()[-MAX_TURNS_SHOWN:]
+        undo = self.last_turn() if page == "editor" else None
+        if page == "song" and song_step:
+            undo = next(
+                (t for t in reversed(turns) if t.step == song_step and not t.undone),
+                None,
+            )
         # the budget's money: its priced turns, "+" when some had no price,
         # nothing at all when none had one (no estimate beats a wrong one)
         cost = money(self.cost_usd) if self.tokens_used else ""
@@ -260,8 +360,11 @@ class AgentService:
             "turns_used": self.turns_used,
             "turn_budget": self.config.turn_budget,
             "busy": self.busy,
-            "turns": self.turns[-MAX_TURNS_SHOWN:],
-            "last": last,
+            "page": page,
+            "turns": turns,
+            "undo": undo if undo in turns else None,
+            "chat": self.chat,
+            "chats": self.chats(),
             "chips": CHIPS,
             "audio": self.config.audio,
         }
@@ -318,6 +421,9 @@ class AgentService:
             before=before,
             active_layer=s.active_layer,
             track=s.song_edit_track,
+            about=s.patch.name or "Untitled",
+            chat=self.chat,
+            at=time(),
         )
         self._next_id += 1
         expect = ctx.expectations(text)

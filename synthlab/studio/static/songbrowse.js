@@ -2,12 +2,12 @@
 // The Song page's browser, its Sounds tab (views/song.html #song-sounds;
 // song.md, "The browser"): every sound there is, from the page's one list
 // (#lane-sounds, fragments/sound_menu.html), heard where it will be used.
-// - A click, or ↑ ↓ in the list, puts the sound on the selected synth track
+// - A click, or an arrow key in the list, puts the sound on the selected synth track
 //   (the inspector's, else the timeline cursor's, else the first one:
 //   #browse-to names it) — so a song or a block that plays is heard with
 //   it. With nothing playing its own phrase sounds. One visit to the list
 //   is one `browse` token: ONE undo step gives back the sound from before.
-// - ▷ (or →) plays its phrase alone and changes nothing.
+// - ▷ (or Enter) plays its phrase alone and changes nothing.
 // - A row dragged onto a synth lane goes on that track (songdrag.js).
 // - #shelf-q searches it (every word, name or group), the ★ filter keeps
 //   your favourites. The list is built the first time the tab shows, and
@@ -107,8 +107,8 @@
   window.addEventListener("keydown", (e) => {
     if (e.target !== list() || e.ctrlKey || e.metaKey || e.altKey) return;
     const rows = [...list().querySelectorAll(".snd-row:not([hidden])")], i = rows.findIndex((r) => r.getAttribute("aria-selected") === "true");
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { const r = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; if (r) put(r, 160); }
-    else if ((e.key === "ArrowRight" || e.key === "Enter") && rows[i]) hear(rows[i]);
+    if (/^Arrow/.test(e.key)) { const r = S.listStep(rows, i, e.key); if (r) put(r, 160); }
+    else if (e.key === "Enter" && rows[i]) hear(rows[i]);
     else return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);

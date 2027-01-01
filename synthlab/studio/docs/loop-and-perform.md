@@ -644,7 +644,7 @@ and a second move selects exactly the notes the first one moved.
 `Arrangement.guitar` ({"pattern", "shape"}, in `schema.ARR_OPTIONAL`:
 absent when off) turns a lane's chords into strokes. At each stroke the
 notes the grid sounds there are put on six strings (`voice`: `SHAPES`
-open, barre, power, low, as played), and the pattern — a bar of
+open, barre, power, low, up the neck, as played), and the pattern — a bar of
 sixteenths as text, `PATTERNS` — says what the picking hand does: down,
 up, short, muted ("chk"), palm-muted, bass, one string. "As drawn"
 strikes where the notes start.
@@ -995,7 +995,7 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
   ONE WAV, so a loop rendered as one pass would rest the same notes every
   time round. A loop whose lanes hold any chance (`song_model.
   loop_chance`: the main lane's, a layer's; a follower rolls its main
-  lane's) renders `LOOP_CHANCE_PASSES` (4) passes of its grid as its
+  lane's; the beat's hits, `drums.md`, "Chance: a hash") renders `LOOP_CHANCE_PASSES` (4) passes of its grid as its
   cycle (`song_model.loop_passes`, applied at the end of
   `svc.render_inputs`: every lane, the beat, the curves, the arp and the
   takes tiled as a section's flat cycle is; fewer passes when four would

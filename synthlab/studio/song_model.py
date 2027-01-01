@@ -1280,12 +1280,13 @@ def bar_choices(steps_per_bar: int) -> tuple[int, ...]:
 
 
 def has_chance(song: dict, section: dict) -> bool:
-    """Does a notes pattern the section plays rest notes by chance (a
-    pattern's `note_chance`)? Such a section is one cycle (see
-    `cycle_bars`) and always tiled (`section_arrangement`), so every pass
-    of each pattern rolls afresh; no section without one changes."""
+    """Does a pattern the section plays rest anything by chance: a notes
+    pattern's `note_chance`, or its beat (`beat_rolls`)? Such a section is
+    one cycle (see `cycle_bars`) and always tiled (`section_arrangement`),
+    so every pass of each pattern rolls afresh; no section without one
+    changes."""
     pool = song["patterns"]
-    return any(
+    return beat_rolls(song, section) or any(
         (p := pool.get(pid)) is not None
         and p["kind"] == "notes"
         and p.get("note_chance")
@@ -1294,10 +1295,27 @@ def has_chance(song: dict, section: dict) -> bool:
     )
 
 
+def beat_rolls(song: dict, section: dict) -> bool:
+    """Does the section's beat rest hits by chance (a hit's own, its row's
+    `prob` on the drums track's kit: `arrange.rolls_drums`)?"""
+    from .arrange import rolls_drums  # lazy: arrange imports state
+
+    t = next((t for t in song["tracks"] if t["kind"] == "drums"), None)
+    p = song["patterns"].get(section["cells"].get(t["id"])) if t else None
+    return p is not None and rolls_drums(
+        p["drums"], p.get("hits"), t.get("drum_mix"), p["bars"] * p["steps"]
+    )
+
+
 def parts_chance(parts: SectionParts) -> bool:
-    """Do these parts roll any chance (the main lane's, a layer's)?"""
-    return bool(parts.arr.note_chance) or any(
-        lay.get("note_chance") for lay in parts.layers
+    """Do these parts roll any chance (the main lane's, a layer's, the
+    beat's)?"""
+    from .arrange import drum_chance
+
+    return (
+        bool(parts.arr.note_chance)
+        or any(lay.get("note_chance") for lay in parts.layers)
+        or drum_chance(parts.arr)
     )
 
 
@@ -1308,10 +1326,15 @@ def repass(parts: SectionParts, j: int) -> SectionParts:
     `parts` itself; so is every pass of parts without chance."""
     if not j or not parts_chance(parts):
         return parts
-    from .arrange import chance_passes
+    from .arrange import chance_passes, drum_passes
 
-    at = int(j) * parts.cycle_bars * parts.arr.steps_per_bar
-    arr = replace(parts.arr, note_chance=chance_passes(parts.arr.note_chance, at))
+    bars = int(j) * parts.cycle_bars
+    at = bars * parts.arr.steps_per_bar
+    arr = replace(
+        parts.arr,
+        note_chance=chance_passes(parts.arr.note_chance, at),
+        drum_hits=drum_passes(parts.arr.drum_hits, bars * parts.arr.drum_steps),
+    )
     layers = tuple(
         {**lay, "note_chance": chance_passes(lay["note_chance"], at)}
         if lay.get("note_chance")
@@ -1331,7 +1354,7 @@ def cycle_bars(song: dict, section: dict) -> int:
     is one with an automation lane (`section_lanes`): a lane runs across
     the whole pass, so no shorter piece of it repeats. And so is one with
     a trimmed block (`spans`): a block sits at its own bars of the pass.
-    And so is one whose notes rest by chance (`has_chance`): each pass of
+    And so is one whose notes or hits rest by chance (`has_chance`): each pass of
     a pattern rolls afresh, so no shorter piece of the section repeats."""
     bars = max(1, int(section["bars"]))
     if (
@@ -1922,11 +1945,13 @@ def section_arrangement(song: dict, section: dict) -> SectionParts:
         (pat["bars"], pat["steps_per_bar"]) == (arr.bars, s) for _l, pat in sounding
     )
     native = cycle == math.lcm(max(1, arr.bars), max(1, arr.drum_bars))
-    # a lane resting notes by chance is always tiled: each pass of its
+    # a lane resting notes (or hits) by chance is always tiled: each pass of its
     # pattern rolls afresh (`arrange.chance_tile`), where a native cycle
     # repeats a lane's one render
-    chance = bool(arr.note_chance) or any(
-        pat.get("note_chance") for _l, pat in sounding
+    chance = (
+        bool(arr.note_chance)
+        or any(pat.get("note_chance") for _l, pat in sounding)
+        or beat_rolls(song, section)
     )
     if same_grid and native and not spans and not chance:
         # each layer plays its own pattern's velocities, slides and arp
@@ -2190,7 +2215,14 @@ def _flat(
         drum_vel=_tile_keys(a.drum_vel, drum_p, cycle * ds, d_lo, d_hi),
         drum_hits=_tile_rr(
             a,
-            _tile_hits(a.drum_hits, a.drums, drum_p, cycle * ds, d_lo, d_hi),
+            _tile_probs(
+                a,
+                _tile_hits(a.drum_hits, a.drums, drum_p, cycle * ds, d_lo, d_hi),
+                drum_p,
+                cycle * ds,
+                d_lo,
+                d_hi,
+            ),
             drum_p,
             cycle * ds,
             d_lo,
@@ -2231,10 +2263,15 @@ LOOP_CHANCE_PASSES = 4
 
 
 def loop_chance(inp) -> bool:
-    """Does a loop's `RenderInputs` rest any note by chance — its main
+    """Does a loop's `RenderInputs` rest anything by chance — its main
     lane's `note_chance` or a layer's (a following layer rolls its main
-    lane's), or a step of the arp pattern a grid arp plays — in a render
-    that plays the synth?"""
+    lane's), or a step of the arp pattern a grid arp plays, in a render
+    that plays the synth; a hit of its beat (`arrange.drum_chance`) in one
+    that plays the drums?"""
+    from .arrange import drum_chance
+
+    if "drums" in inp.parts and drum_chance(inp.arr):
+        return True
     if "synth" not in inp.parts:
         return False
     from .arppattern import rests_by_chance  # lazy: as the others here
@@ -2256,12 +2293,12 @@ def loop_chance(inp) -> bool:
 
 def loop_passes(inp, cap_seconds: float):
     """A loop's `RenderInputs` as `LOOP_CHANCE_PASSES` passes of itself when
-    its notes rest by chance (`loop_chance`), else `inp` itself: the
-    browser loops one WAV, so a loop that rolled one pass would rest the
-    same notes every time round. Every lane is tiled as a section's flat
+    its notes or its beat's hits rest by chance (`loop_chance`), else `inp`
+    itself: the browser loops one WAV, so a loop that rolled one pass would
+    rest the same ones every time round. Every lane is tiled as a section's flat
     cycle is (`_flat`: the main lane, each layer, the beat, the curves,
     the arp), each pass of the grid rolling its chance afresh
-    (`arrange.chance_tile`) — the first pass is the grid's own roll — and
+    (`arrange.chance_tile`, `_tile_hits`) — the first pass is the grid's own roll — and
     the loop's takes (`arr.clips`) start again on each pass. `passes`
     says how many (in the key, and on the URL the player reads:
     `render.preview_url`). Fewer passes when that many would pass
@@ -2475,9 +2512,10 @@ def _tile_hits(
 ) -> dict:
     """A beat's per-hit table following its cells through `_tile`. A hit
     with a chance keeps what it is rolled from as `k` — the seed of its row
-    IN THE PATTERN and its step there (`arrange.hit_roll`) — so every
-    repeat of the pattern, and every chunk a cycle is rendered in, rolls
-    what the pattern rolls looping on its own."""
+    IN THE PATTERN, its step there and, past the first repeat, where its
+    repeat starts (`arrange.hit_roll`) — so the first repeat rolls what the
+    pattern rolls on its own, each later one afresh, and a chunk of the
+    cycle rolls what the whole cycle does."""
     if not hits:
         return {}
     from .arrange import chance_seed  # lazy: arrange imports state
@@ -2495,7 +2533,49 @@ def _tile_hits(
         if float(h.get("p", 1.0)) < 1.0 and "k" not in h:
             h = {**h, "k": [chance_seed(voice, rows[voice]), step]}
         for _x, t in _tile([[voice, step]], period, total, lo, hi):
-            out[f"{voice}.{t}"] = h
+            out[f"{voice}.{t}"] = _roll_at(h, t - lo - step)
+    return out
+
+
+def _roll_at(h: dict, at: int) -> dict:
+    """A tiled hit's `k` with its repeat's start in it (`h` itself for the
+    first repeat, and for a hit with no chance)."""
+    if not at or float(h.get("p", 1.0)) >= 1.0:
+        return h
+    seed, step, *was = h["k"]
+    return {**h, "k": [seed, step, (was[0] if was else 0) + at]}
+
+
+def _tile_probs(
+    a, tiled: dict, period: int, total: int, lo: int = 0, hi: int | None = None
+) -> dict:
+    """What each tiled hit of a row with a chance of its own (`drum_mix`'s
+    `prob`) rolls from, as `kr`: [the row's seed, the hit's step in the
+    pattern, where its repeat starts, whether the pattern on its own plays
+    it]. The first repeat plays what the pattern plays looping on its own
+    (the kit's seeded draw, `arrange.drum_rests`), each later one rolls
+    afresh — in the loop's passes, a section's repeats and every chunk of
+    them. `tiled` itself for a beat whose rows have none."""
+    from .arrange import chance_seed, drum_chance, drum_rests
+
+    odd = {
+        v for v, m in a.drum_mix.items() if 0.0 < float((m or {}).get("prob", 1.0)) < 1
+    }
+    if not odd or not drum_chance(a):
+        return tiled
+    rests = drum_rests(a)
+    out = dict(tiled)
+    for voice in odd:
+        steps = sorted({int(s) for v, s in a.drums if v == voice and 0 <= s < period})
+        seed = chance_seed(f"row:{voice}", steps)
+        for step in steps:
+            first = rests.get(f"{voice}.{step}") != "row"
+            for _x, t in _tile([[voice, step]], period, total, lo, hi):
+                key = f"{voice}.{t}"
+                out[key] = {
+                    **out.get(key, {}),
+                    "kr": [seed, step, t - lo - step, first],
+                }
     return out
 
 

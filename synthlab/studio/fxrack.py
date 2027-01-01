@@ -15,8 +15,11 @@ import math
 import re
 import secrets
 
+import numpy as np
+
 from .. import effects as fx
 from .. import sampler
+from ..core import n_samples
 from ..sequencer import NOTE_NAMES, SCALES, midi
 from . import fxart
 from . import meter as _meter
@@ -3089,6 +3092,7 @@ def rack_rows(units) -> list[dict]:
         if sum(x["kind"] == u["kind"] for x in chain) > 1:
             label = f"{label} {count[u['kind']]}"
         choices = spec.get("choices") or {}
+        quiet = unread(u["kind"], full)
         rows.append(
             {
                 "index": i,
@@ -3104,6 +3108,7 @@ def rack_rows(units) -> list[dict]:
                         "value": full[name],
                         "choices": choices.get(name),
                         "whole": name in spec.get("whole", ()),
+                        "unread": name in quiet,
                     }
                     for name, (lo, hi, default) in spec.get("params", {}).items()
                 ],
@@ -3128,6 +3133,21 @@ def rack_rows(units) -> list[dict]:
     return rows
 
 
+def unread(kind: str, p: dict) -> frozenset[str]:
+    """The parameters a choice on this unit leaves unread, so its rack does
+    not draw them: the rate or the time while `sync` takes it from the tempo,
+    how much of an insert there is with none picked, and a key with every
+    semitone in the scale. An amount at 0 hides nothing."""
+    out = set()
+    if int(p.get("sync", 0)) > 0:
+        out |= {"rate", "time"}
+    if "insert" in p and int(p["insert"]) == 0:
+        out.add("insert_amt")
+    if kind == "autotune" and TUNE_SCALES[int(p["scale"])] == "chromatic":
+        out.add("key")
+    return frozenset(out & set(p))
+
+
 def unit_id(chain: list[dict], index: int) -> str:
     """The id of the unit at `index` of a clean chain, given one now if it
     had none. Units are otherwise anonymous (a chain is a list of `{kind,
@@ -3143,10 +3163,94 @@ def unit_id(chain: list[dict], index: int) -> str:
     return unit["id"]
 
 
+class RampClock:
+    """A ramped section's beats, for the units that keep time (the `clock`
+    of `effects.Synced`, the gate, the beat repeat and the tape stop). A
+    ramped section is one cycle and its chain runs over that cycle and what
+    rings past it, which is the next pass: there the ramp starts again, as
+    the sidechain's kicks (`_kick_times`) and the lanes do."""
+
+    STRETCHES = 16  # the most echo times a cycle has (`echoes`)
+
+    def __init__(self, arr: Arrangement):
+        self.clock = _meter.arr_clock(arr)
+        to, over, at = self.clock.ramp
+        self.total = float(over) - float(at)  # beats in the cycle
+        self.slowest = min(float(arr.bpm), float(to))
+
+    def _pass(self, sr: int) -> int:
+        return n_samples(self.clock.at(self.total), sr)
+
+    def beats(self, n: int, sr: int) -> np.ndarray:
+        """Beats since the cycle's start, at each of `n` samples."""
+        count, i = np.divmod(np.arange(n), self._pass(sr))
+        return count * self.total + _meter.beats_at(self.clock, i / sr)
+
+    def when(self, beat: float) -> float:
+        """The seconds at which `beat` falls, counted as `beats` counts."""
+        count, b = divmod(float(beat), self.total)
+        return count * self.clock.at(self.total) + self.clock.at(b)
+
+    def echoes(self, n: int, sr: int, beats: float) -> list[tuple[int, float]]:
+        """(first sample, echo time in seconds) for each stretch of the
+        cycle — a beat, or more in a long one — the time `beats` last from
+        its middle. What rings past the cycle stays with the last stretch."""
+        step = max(1, math.ceil(self.total / self.STRETCHES))
+        at = self.clock.at
+        out, b = [], 0.0
+        while b < self.total - 1e-9:
+            mid = min(b + step / 2.0, self.total)
+            out.append((int(round(at(b) * sr)), at(mid + beats) - at(mid)))
+            b += step
+        return out
+
+
+_RAMP_LFOS = frozenset({"chorus", "phaser", "flanger", "autofilter", "tremolo"})
+_RAMP_ECHOES = frozenset({"delay", "tape_echo", "pingpong"})
+_RAMP_CLOCKED = frozenset({"gate", "beat_repeat", "stop"})
+
+
+def _synced_beats(u: dict) -> float:
+    """The note length, in beats, a clean unit's `sync` names (0: none)."""
+    sync = int(unit_params(u).get("sync", 0))
+    if u["kind"] in _RAMP_LFOS:
+        return LFO_BEATS[sync]
+    return _DELAY_BEATS.get(sync, 0.0) if u["kind"] in _RAMP_ECHOES else 0.0
+
+
+def follows_ramp(units: list[dict]) -> bool:
+    """Does a clean chain hold a unit that plays a section's tempo ramp
+    (and played its opening tempo before it could)? In its key: a kick
+    sidechain always followed it, a free-running unit has no tempo."""
+    return any(
+        u["kind"] in _RAMP_CLOCKED or u["kind"] == "pump" or _synced_beats(u) > 0
+        for u in units
+    )
+
+
+def _on_ramp(u: dict, kw: dict, arr: Arrangement) -> dict:
+    """What a unit is called with under a ramp: a synced rate or time
+    in beats of the ramp, the steps' clock."""
+    clock = RampClock(arr)
+    if u["kind"] in _RAMP_CLOCKED:
+        return kw | {"clock": clock}
+    beats = _synced_beats(u)
+    if not beats:
+        return kw
+    name = "rate" if u["kind"] in _RAMP_LFOS else "time"
+    return kw | {name: fx.Synced(clock, beats)}
+
+
 def _beat_times(arr: Arrangement, beats: float, span: float = 0.0) -> list[float]:
     """Trigger times on the clock rather than on the kit. Generated well past
     any loop (and past `span` seconds, for a chain run over a whole song or
-    a long section) — _sidechain drops the ones that land past the buffer."""
+    a long section) — _sidechain drops the ones that land past the buffer.
+    Under a ramp, where each beat falls."""
+    if getattr(arr, "ramp", None):
+        clock, step = RampClock(arr), max(0.25, float(beats))
+        passes = int(span / clock.when(clock.total)) + 2
+        count = max(256, int(passes * clock.total / step))
+        return [clock.when(i * step) for i in range(count)]
     period = max(0.25, float(beats)) * 60.0 / arr.bpm
     return [i * period for i in range(max(256, int(span / period) + 2))]
 
@@ -3171,7 +3275,7 @@ def _kick_times(arr: Arrangement, span: float = 0.0) -> list[float]:
     return [t + r * loop for r in range(reps) for t in hits]
 
 
-def kick_steps(arr: Arrangement) -> list[int]:
+def kick_steps(arr: Arrangement, rolled: bool = True) -> list[int]:
     """The kick steps a sidechain ducks on: the ones the drum machine plays,
     inside its own grid (`arrange._schedule_drums` drops the rest). A hit
     kept, hidden, past a shrunk grid used to duck where no kick sounds, and
@@ -3181,19 +3285,17 @@ def kick_steps(arr: Arrangement) -> list[int]:
     reach it as the hits they leave, and a session with neither keeps its
     key.
 
-    Probability is not followed, except 0 (the row never plays): the duck
-    is on every programmed step of a sounding kick row, on the grid (no
-    swing, no humanise — as before). `arrange.drum_hits`' roll is seeded
-    from the arrangement it is handed, and a song section renders its
-    drums in chunks, each rolled from its own window, while its chains
-    run once over the whole cycle: there is no one roll to follow. For a
-    duck with no audible kick, use the `pump` unit.
+    Chance is followed, a hit's own and its row's: a kick the roll rests
+    (`arrange.drum_rests`, the schedule's own answer) ducks nothing. A
+    loop's passes and a section's repeats each roll afresh, and a chunk of
+    a cycle rolls what the cycle does, so the chain and the drums agree.
+    `rolled` False (the live keys, which know one pass of a loop that plays
+    several: `fxlive`): every kick that may play, as if all did. The duck
+    is on the grid: no swing, no humanise. For a duck with no audible
+    kick, use the `pump` unit.
 
-    Per-hit data (`arr.drum_hits`) follows the same rule, hit by hit: a
-    kick whose own chance is 0 never plays and never ducks, and any other
-    chance is not followed. What a hit's data says about WHEN is followed,
-    because it is a fact of the pattern and not a roll: a **nudged** kick
-    ducks where it lands (a step number with a fraction; one nudged to
+    What a hit's data (`arr.drum_hits`) says about WHEN is followed too: a
+    **nudged** kick ducks where it lands (a step number with a fraction; one nudged to
     before step 0 lands at the loop's end, as it sounds), and a
     **ratcheted** kick ducks on every retrigger. Swing — the pattern's or
     the row's own — is still not followed. A pattern with no per-hit data
@@ -3207,6 +3309,11 @@ def kick_steps(arr: Arrangement) -> list[int]:
         for name, step in arr.drums
         if name == "kick" and 0 <= int(step) < total
     ]
+    from .arrange import drum_chance, drum_rests  # lazy: arrange imports state
+
+    if rolled and steps and drum_chance(arr):
+        rests = drum_rests(arr)
+        steps = [s for s in steps if f"kick.{s}" not in rests]
     data = getattr(arr, "drum_hits", None)
     if not data:
         return steps
@@ -3252,7 +3359,8 @@ def build_chain(
 def unit_args(u: dict, arr: Arrangement, span: float = 0.0) -> tuple[str, dict]:
     """A clean unit -> (effects factory name, everything it is called
     with): `resolve_unit` plus the trigger times a sidechain or a pump
-    ducks on, reaching `span` seconds. `build_chain` calls the factory with
+    ducks on, reaching `span` seconds, and under a section's tempo ramp the
+    clock a synced unit follows (`RampClock`). `build_chain` calls the factory with
     these; `fxauto` swaps a parameter for a per-sample array first."""
     name, kw = resolve_unit(u, arr)
     if name == "sidechain":  # a clock: the trigger times it ducks on
@@ -3260,6 +3368,8 @@ def unit_args(u: dict, arr: Arrangement, span: float = 0.0) -> tuple[str, dict]:
         kw["trigger_times"] = (
             _kick_times(arr, span) if beats is None else _beat_times(arr, beats, span)
         )
+    elif getattr(arr, "ramp", None):
+        kw = _on_ramp(u, kw, arr)
     return name, kw
 
 

@@ -593,7 +593,8 @@ def test_the_fuzz_really_uses_every_hostile_container(tmp_path):
     persisted key must be walked."""
     proj = _seed_project(make_client(tmp_path).get("/project.json").json())
     fresh = StudioState(tmp_path / "fresh")._payload()
-    assert set(_fuzzed_keys(proj)) == set(fresh) - {"v"}
+    # (the Voice page's is the project's alone: the page is files)
+    assert set(_fuzzed_keys(proj)) == set(fresh) - {"v"} | {"voice"}
     used: set = set()
     for offset in range(4):
         counter = itertools.count(offset)

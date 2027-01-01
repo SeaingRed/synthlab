@@ -22,8 +22,9 @@
 //     (`roll-press`) instead of erasing: this stays the grids' one
 //     `contextmenu` listener;
 //   - the rack's focus on Perform: Notes | Drums | Both (Alt+G).
-// 170 -> 200: cuts, the step keys and the stroke/tool ordering.
-// Budget: <= 200 code lines.
+// 170 -> 200: cuts, the step keys and the stroke/tool ordering; -> 212: the
+// drawer's line (`gridLine`) and its paging.
+// Budget: <= 212 code lines.
 
 (() => {
   "use strict";
@@ -106,6 +107,20 @@
   document.addEventListener("loop-switched", wake);
   document.addEventListener("click", (e) => { if (e.target.closest?.("#play, .play, .launch")) setTimeout(wake, 60); });
   setInterval(() => { if (S().isPlaying?.()) wake(); }, 500); // a start from anywhere (Space, MIDI)
+
+  // The Song drawer's line (song.js, songedit.js): `phase` of the pattern. A
+  // pattern wider than its box is paged to keep the line in sight, as the
+  // arranger is (songline.js), and never within 4 s of a hand on the grid.
+  let handled = -4000, looks = 0;
+  for (const t of ["wheel", "pointerdown"]) document.addEventListener(t, (e) => { if (e.target.closest?.("#song-drawer .grid")) handled = performance.now(); }, { passive: true, capture: true });
+  S().gridLine = (ph, phase) => {
+    const sc = ph.parentElement;
+    if (!ph.hidden && !(looks++ % 12) && performance.now() - handled > 4000) { // read before the write, five times a second
+      const head = ph.offsetLeft, x = phase * ph.clientWidth - sc.scrollLeft, room = sc.clientWidth - head;
+      if (ph.clientWidth > room + 2 && (x < 0 || x > room)) sc.scrollLeft += x - 24;
+    }
+    ph.style.setProperty("--phase", phase.toFixed(4));
+  };
 
   // ---- playable row labels ----------------------------------------------------
   let held = null;

@@ -41,6 +41,7 @@ SESSION = (
     ("master", "Master effects", ("fx_master",)),
     ("drumfx", "The loop's drum effects", ("fx_drums",)),
     ("beats", "Saved beats", ("drum_bank",)),
+    ("voice", "The Voice page", ("voice",)),
 )
 SESSION_KEYS = {sid: keys for sid, _name, keys in SESSION}
 
@@ -269,7 +270,7 @@ def changes(old: dict, new: dict) -> list[dict]:
     elif old.get("song") != new.get("song"):
         out = [_row("session", "song", "The song", "changed", can=False)]
     for sid, name, keys in SESSION:
-        if any(old.get(k) != new.get(k) for k in keys):
+        if any((old.get(k) or None) != (new.get(k) or None) for k in keys):
             out.append(_row("session", sid, name, "changed"))
     return out
 

@@ -72,7 +72,7 @@ def test_the_dock_hears_the_track_in_the_mix_or_alone(studio, server):
     page.click('[data-insp-tab="sound"]')
     page.wait_for_selector("#song-dock:not([hidden]) iframe")
     frame = page.frame_locator("#song-dock iframe")
-    bar = frame.locator("#sound-bar")
+    bar = frame.locator("#play-bar")
     bar.locator('input[name="edit_hear"][value="alone"]').wait_for(state="attached")
     assert bar.locator('input[name="edit_hear"][value="alone"]').is_checked()
     song = server.state.song
@@ -125,3 +125,38 @@ def test_a_pool_pattern_plays_through_a_lane_and_keeps_playing_across_lanes(
         page.wait_for_selector('.drawer-solo[aria-pressed="true"]')
     play.click()
     page.wait_for_selector('.drawer-solo[aria-pressed="false"]')
+
+
+def test_a_note_is_recorded_into_a_section_in_three_four(studio, server):
+    """The count-in is the section's own bar, and the take reaches the server
+    with the grid that was set (the metronome's beats are another thing)."""
+    page = _song_with_a_section(studio, server)
+    sec = server.state.song["sections"][0]
+    page.evaluate(
+        """(id) => window.synthlab.send(`/song/section/${id}/time`,
+             new URLSearchParams({ meter: "3/4" }))""",
+        sec["id"],
+    )
+    _wait(
+        page,
+        lambda: server.state.song["sections"][0].get("meter") == "3/4",
+        "the section in 3/4",
+    )
+    studio.settle()
+    synth = next(t for t in server.state.song["tracks"] if t["kind"] == "synth")
+    page.click(f'.rowbtn.arm[data-arm="{synth["id"]}"]')
+    page.click("#song-rec")
+    page.wait_for_function(
+        "() => { const t = window.synthlab.songTake?.();"
+        " return !!t && window.synthlab.getCtx().currentTime > t.at0 + 0.1; }",
+        timeout=30_000,
+    )
+    assert page.evaluate("() => window.synthlab.songTake().grid[3]") == 3
+    page.evaluate("() => window.synthlab.onNoteOn(60, 0.9)")
+    page.click("#song-rec")
+    _wait(page, lambda: server.state.take_history, "the take on the server")
+    take = server.state.take_history[-1]
+    assert take["meta"]["meter"] == "3/4" and take["meta"]["grid"] == "1/16"
+    assert [e["midi"] for e in take["raw"]] == [60]
+    page.click("#song-stop")
+    studio.settle()

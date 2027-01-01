@@ -257,11 +257,15 @@ once a note is latched) are one click each.
 
 **The guitar hand** (`static/guitar.js`, per browser: `synthlab.guitar`;
 its pure half is `studio/guitar.py` line for line). **guitar shape**
-(`#kbd-guitar`, in the keys arp's ⚙): with one picked, every chord the
+(`#kbd-guitar`, in the keys arp's ⚙ under ⫽ strum, and the typing keys'
+chord shape): with one picked, every chord the
 keys or the pads play is that grip, strummed once at the keys strum's
 speed, and it stops the chord before it; two within a third of a second
 make the second an up stroke. **⫽ strum**, a mode of the keys arp, strums
-the chord you hold by a pattern (`#arp-strum`) of sixteenths on the
+the chord you hold by a pattern (`#arp-strum`); with no shape picked the grip is
+*up the neck*, which follows the keys: a higher key is a higher chord. The
+other shapes fold every root into one place on the neck, so there a chord
+may sit lower than the key's left neighbour. The patterns are of sixteenths on the
 tempo; the arp's rate, octaves and gate are not read. A stroke's mute
 rides the note-on (`S.piano.noteOn(…, mute)`).
 
@@ -301,9 +305,15 @@ works them, so it cannot disagree with them):
 - **the layout** (rows | letters | columns, `#kbd-layout`, also Alt+L:
   "Letters" and "Columns" below), with the columns layout's **number row**
   (`#kbd-colnum`) shown in that layout alone.
-- **six setups** (`SETUPS`): Piano (the default), Notes in key, Notes
-  snake, Chords in key, Chords + notes, Drums + notes. One is lit while the
+- **twelve setups** (`SETUPS`): Piano (the default), Notes in key, Notes
+  snake, Chords in key, Chords + notes, Drums + notes; *Harmony* (a column is
+  one chord: bass, triad, 7th, sus4 going up), *Jazz* (bass, 7ths, 9ths, and
+  the number row leads into each), *Cinematic* (bass, triads, borrowed
+  chords, sus2), *Fourths* (a guitar's strings), *Fourths in key*, *Chords +
+  solo* (left hand triads, right hand pentatonic). One is lit while the
   settings are exactly it; otherwise the sentence says "your own mix".
+- **chord shape** (`#chord-shape`): how every chord is laid out ("The chord
+  a key plays" below).
 - **Row by row** (`#ks-more`, a `<details>`): the settings those are made
   of — order and halves (below), **all rows** (`[data-rows-all]`: every row
   piano · notes · chords · off in one click), **rows → sounds**
@@ -609,9 +619,17 @@ real interface are unchecked.
 **Typing rows** (`chords.js` `ROWS`): the number, Q, A and Z rows are
 each mapped (the typing rows' panel, its strip in the dock's QWERTY
 group; localStorage `synthlab.rows`) to
-one surface — piano (both Q+A = classic split layout owned by piano.js;
-otherwise a chromatic run from C), notes, chords (key I–VII), major /
-minor / diminished (the 36-pad library), harmonics, or off. Matching is
+one surface (`piano.html` `SURFACES`, grouped): **notes** — piano (both
+Q+A = classic split layout owned by piano.js; otherwise a chromatic run
+from C), notes in key, pentatonic, blues, bass notes, harmonics —,
+**chords in key**, I to VII — triads, 7ths, 9ths, 6ths, add9, sus2, sus4,
+stacked fourths, power —, **colour around the key** — borrowed from the
+parallel key, each degree's dominant, its tritone sub, its passing
+diminished —, **one type** from C to B (the chord poster's), or nothing.
+The rows with no pads on the page are `deg:<set>` (`chords.key_chords`, a
+chord a degree) and `run:<set>` (`chords.key_runs`, single notes), sent on
+the chord bar (`data-sets`, `data-runs`) and read by `chordkeys.js`
+`pads`. Matching is
 by physical `e.code`; chords.js claims mapped keys in window capture so
 piano.js's map (and Z/X octave) never double-fire. Pads show the driving
 key in a `.khint`.
@@ -656,6 +674,35 @@ every typing key in five layouts and holds "the keys that light are
 exactly the visible keys that carry its letter" (in `data-typed`; the
 key shows one).
 
+### The chord a key plays
+
+`static/chordkeys.js` (its pure half under node:
+`tests/studio/test_chord_keys.py`; pressed in a page:
+`tests/browser/test_keys_climb.py`).
+
+- **Going right never goes down** (`place`). In a seven-tone key each white
+  key is one degree, C the lowest tone of the key from C up, so A S D F G H
+  J climb the chords of any key. It was the scale tone nearest the key: in D
+  major C played Bm, under the key to its left, and two keys side by side
+  could play one chord. A key of five or six tones runs on through them from
+  the dock's C. A black key in the key plays its own chord; another plays
+  the chord of the white key under it one step richer (a triad's 7th, a
+  7th's 9th): always in key.
+- **The nearest tone** is still right where the key pressed names the note:
+  the letters layout, a row of notes in key, and MIDI in a key that has not
+  seven tones.
+- **The chord shape** (`voiced`, `synthlab.chordShape`, kept with a sound's
+  keys as `voicing`): as built, 1st / 2nd inversion, open, drop 2, with a
+  bass note, *smooth* (the inversion that moves least from the chord before
+  — so the bass need not rise with the keys), or a guitar's grip. One menu
+  for both: a chord is laid out by hand or by a neck. Chords typed as a
+  code are played as written.
+- **A menu in the toolbar gives the keyboard back.** A dropdown picked with
+  the pointer and shut stops being a place to type (piano.js `picked`):
+  with the key menu still focused, every letter both played a note and
+  jumped the menu to another key. Opened with Tab and the arrows it keeps
+  the keyboard, as a form control should.
+
 ### Stacked typing rows lift by an octave
 
 **Stacked typing rows lift by an octave** (`chords.js` `ROW_ORDER`/
@@ -681,7 +728,9 @@ letters and columns are their own, and both choices are dimmed there:
 
 - **order**: *straight* — every row left to right, as above —, *level* —
   no row carries on, each starts on the same note (with rows → sounds, the
-  same notes under four sounds) — or
+  same notes under four sounds) —, *fourths* — each row a fourth over the one
+  under it: five semitones on rows of piano keys, three notes on rows of
+  notes in key, so one hand shape is one chord anywhere — or
   ***snake***: of the rows that carry on from each other (the same choice,
   ranked bottom-up), every other one turns back, so the run goes Z → /,
   then ' → A, then Q → ], each row starting above where the one below it
@@ -938,7 +987,10 @@ to a second row at 1920 comfy (`test_the_toolbar_is_one_row_at_1920`).
   voice-worklet.js `process`; `live-voice.md`), so the grid is the audio
   thread's, not the main thread's timers (Chrome's `currentTime` moves in
   10 ms callbacks here: a note sent "now" lands anywhere in one). Its end
-  is due `gate` (10-100 %) of a step on. A WAV key (the fallback) waits
+  is due `gate` (10-100 %) of a step on, and **goes in the same message**
+  (`end`): a page that stalls between the two leaves no note on, and a note
+  let go before it is due never starts (`live-voice.md`, "A note due
+  later"). A WAV key (the fallback) waits
   for its `at` on a timer. keyrec.js stamps a note at its `at`, so a take
   is on the grid too; the light and the read-out move up to 60 ms early.
 - **Modes**: up, down, up-down (the top and bottom once a cycle), random
@@ -948,6 +1000,9 @@ to a second row at 1920 comfy (`test_the_toolbar_is_one_row_at_1920`).
   octave higher each step). `synthlab.arpSchedule` is the pure half
   (`cycle`, `pick`, `stepAt`), run under node by
   `tests/studio/test_keys_arp.py`.
+- **The ⚙ panel shows what the mode reads**: each control names its modes
+  (`data-for`), and a line says what the mode does (`#arp-say`). ⫽ strum has
+  the guitar's controls and no rate; ▦ pattern its editor.
 - **▦ pattern** (a seventh mode): the arp pattern — the grid arp's too
   (`loop-and-perform.md`, "The arp pattern"), the edited lane's —
   played by static/arppat.js: its rate (the face says "▦ 1/16"; "grid"

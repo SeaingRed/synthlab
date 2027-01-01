@@ -819,6 +819,12 @@ def _agent_turned(client) -> None:
     )
 
 
+def _agent_new_chat(client) -> None:
+    """A chat with a turn in it, and a new one open."""
+    _agent_turned(client)
+    client.post("/fragment/agent/new", headers=_hx("editor"))
+
+
 # --- data needing the app -------------------------------------------------------
 
 
@@ -918,7 +924,7 @@ CASES: list[Case] = [
     C("/fragment/arrangement", "editor", {"root": "E2", "scale_name": "dorian"}),
     # the phrase pill and a plain bpm edit: the sound bar that posted them
     # keeps what was clicked or typed
-    C("/fragment/arrangement", "editor", {"phrase": "riff"}, suppressed={"sound-bar"}),
+    C("/fragment/arrangement", "editor", {"phrase": "riff"}, suppressed={"play-bar"}),
     # Beat ▾ and its kit post themselves: a pick moves the loop's beat (and
     # the sound bar comes back by its watch, the pick undone in its select)
     C("/fragment/beat/pick", "editor", {"beat_pick": "style:techno:7"}),
@@ -998,6 +1004,8 @@ CASES: list[Case] = [
     # the Sound agent: every answer is the whole page (or a toast)
     C("/fragment/agent/turn", "editor", {"message": "darker"}, _agent),
     C("/fragment/agent/turn", "editor", {"message": "darker"}),  # no key: a toast
+    C("/fragment/agent/new", "editor", {}, _agent_turned),
+    C("/fragment/agent/chat", "editor", {"chat": "1"}, _agent_new_chat),
     C("/fragment/agent/undo", "editor", setup=_agent_turned),
     C("/fragment/agent/ab", "editor", setup=_agent_turned),
     C("/fragment/agent/apply", "editor", {"target": "new"}, _agent_turned),

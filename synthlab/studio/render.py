@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from dataclasses import replace as dc_replace
 from functools import lru_cache
@@ -38,6 +39,7 @@ from .arrange import (
     bar_beats,
     build_clips_song,
     build_song,
+    drum_chance,
     follow_layer,
     kit_ready,
     loop_bars,
@@ -49,6 +51,7 @@ from .curves import GAIN, lane_array
 from .fxrack import (
     build_chain,
     clean_chain,
+    follows_ramp,
     kick_steps,
     repeat_period,
     tune_key,
@@ -99,12 +102,6 @@ def loop_refusal(arr: Arrangement, asked: Arrangement) -> str:
 # Editor/Bass Lab play synth layers, Drums plays the kit, Perform plays
 # everything — so a problem in one workshop can't break another.
 ALL_PARTS: tuple[str, ...] = ("synth", "drums")
-
-
-# every stem render's notes, by content (`arrange.NoteMemo`): a one-cell
-# edit re-renders its stem, but only the note that changed. Shared by the
-# loop, the bench phrase and song sections; /debug/stats reports it.
-NOTE_MEMO = NoteMemo()
 
 
 class RenderError(Exception):
@@ -241,6 +238,10 @@ class RenderInputs:
             # from before it arrived must not serve after (`/preview` is
             # immutable). Absent on the electronic kits
             payload["kit_ready"] = bool(self.kit_ready)
+        if "drums" in parts and drum_chance(self.arr):
+            # a hit's chance rolls afresh each pass and the sidechain follows
+            # it: the key from before must not serve (absent without one)
+            payload["drum_chance"] = 1
         if "drums" not in parts:
             clock = self._chain_clock()
             if clock:  # absent unless a chain reads the drum clock
@@ -567,6 +568,20 @@ def _stem_cache_bytes() -> int:
 STEM_CACHE_BYTES = _stem_cache_bytes()
 
 
+def _note_memo_bytes(ram: int) -> int:
+    """The note memo's byte budget: a sixty-fourth of the RAM, 96 to 512 MB.
+    It was a flat 96, sized for loops; a song's distinct notes are 150-250 MB
+    (a pad's are some 7 MB each), so it rendered the same notes again for its
+    next section and for every fader moved."""
+    return min(512 << 20, max(96 << 20, ram // 64))
+
+
+# every stem render's notes, by content (`arrange.NoteMemo`): a one-cell
+# edit re-renders its stem, but only the note that changed. Shared by the
+# loop, the bench phrase and song sections; /debug/stats reports it.
+NOTE_MEMO = NoteMemo(max_bytes=_note_memo_bytes(_physical_ram()))
+
+
 def _pressure_budget(current, free, ceiling):
     """Opt-in hysteresis. Reclaim gradually and keep the most recent stems."""
     if 0 < free < (768 << 20):
@@ -814,11 +829,15 @@ def _chain_clock(units: list, arr: Arrangement) -> dict:
     empty hit list `fxrack.kick_steps` leaves.) A beat repeat reads both clocks' bars
     (`fxrack.repeat_period`) — a synth stem's own payload has no drum
     bars — so its period joins the key. A tape stop (`stop`) restarts on
-    the same period and keys the same way."""
+    the same period and keys the same way. Under a tempo ramp a chain that
+    follows it (`fxrack.follows_ramp`) keys the ramp and `ramp_fx`: what it
+    rendered to at the section's opening tempo is another key."""
     out: dict = {}
     if any(u.get("kind") in ("beat_repeat", "stop") for u in units):
         out = {"repeat_period": repeat_period(arr), "repeat_bpm": arr.bpm}
         out |= _bar_clock(arr)
+    if getattr(arr, "ramp", None) and follows_ramp(clean_chain(units)):
+        out |= {"ramp_fx": 1, **_bar_clock(arr)}
     # an auto-tune, a harmonizer or the rack's vocoder (its chord) on the
     # song's key reads the session's key and scale (`fxrack.tune_key`):
     # they join the key, as resolved
@@ -1113,16 +1132,61 @@ def _check_finite(
 _MASTER_NAN = "Master FX produced NaN/inf — back an effect off."
 
 
+class Superseded(Exception):
+    """A render given up because nobody wants it any more (`while_wanted`)."""
+
+
+_WANTED: ContextVar = ContextVar("synthlab_wanted", default=None)
+
+
+@contextmanager
+def while_wanted(wanted: Callable[[], bool] | None):
+    """The renders inside go on only while `wanted()`: asked before each stem
+    starts, and `Superseded` raised once it is not. What has started is
+    finished and cached, so whoever asks for the same song next picks up
+    where this left off. None: always wanted."""
+    token = _WANTED.set(wanted)
+    try:
+        yield
+    finally:
+        _WANTED.reset(token)
+
+
+def still_wanted(wanted: Callable[[], bool] | None) -> None:
+    if wanted is not None and not wanted():
+        raise Superseded
+
+
+def wanted_on(pool: ThreadPoolExecutor, fn: Callable, *args):
+    """`pool.submit(fn, *args)` under this thread's `while_wanted`: a pool's
+    threads see none of it by themselves."""
+    wanted = _WANTED.get()
+
+    def run():
+        with while_wanted(wanted):
+            still_wanted(wanted)
+            return fn(*args)
+
+    return pool.submit(run)
+
+
 def _each(fn: Callable, items: list) -> list:
     """`[fn(x) for x in items]`, the items on the stem pool when there is
     more than one. The native kernels release the GIL, so stems that miss
     the cache now render on several cores; results keep their order and the
     first exception propagates as it would from the loop."""
+    wanted = _WANTED.get()
     if len(items) < 2:
-        return [fn(x) for x in items]
+        return [(still_wanted(wanted), fn(x))[1] for x in items]
     if is_live():
         return list(_live_stem_pool().map(fn, items))
-    return list(_stem_pool().map(lambda x: (yield_to_live(), fn(x))[1], items))
+
+    def one(x):
+        yield_to_live()
+        still_wanted(wanted)
+        return fn(x)
+
+    return list(_stem_pool().map(one, items))
 
 
 @lru_cache(maxsize=1)
@@ -1994,6 +2058,9 @@ def section_key(parts, clip_root) -> str:
             **({"gains": parts.gains} if parts.gains else {}),
             # FX-parameter lanes ride the stems' chains, not `inp`
             **({"fx_auto": parts.fx_auto} if parts.fx_auto else {}),
+            # a ramp: the synced effects, the master's among them (not in
+            # this key), follow it; absent without one
+            **({"ramp_fx": 1} if parts.arr.ramp else {}),
             # the mixer: pans and sends sit on the finished stems, the
             # returns are stems of their own; absent without any
             **({"mix": parts.mix} if parts.mix else {}),

@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1400 code lines (1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
+// Budget: <= 1402 code lines (1400 -> 1402: a note that knows its end, let go before it is due; 1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -386,6 +386,8 @@ class SynthlabVoice extends AudioWorkletProcessor {
   }
 
   onMessage(m) {
+    // a note that knows its end (the keys arp's `end`): its off waits here with it, so no stalled page leaves it on
+    if (m.end) { (this.due ??= []).push({ type: "noteOff", id: m.id, at: m.end }); m = { ...m, end: 0 }; }
     // a note due later (the keys arp's `at`): held for its block (process)
     if (m.at && m.at > currentTime && (m.type === "noteOn" || m.type === "noteOff")) { (this.due ??= []).push(m); return; }
     if (m.type === "tables") { this.setTables(m.meta, m.data); return; }
@@ -422,6 +424,8 @@ class SynthlabVoice extends AudioWorkletProcessor {
       return;
     }
     if (m.type === "noteOff") {
+      // let go before it was due: it never starts (it did, and nothing was left to end it)
+      if (this.due?.length) this.due = this.due.filter((d) => d.type !== "noteOn" || d.id !== m.id);
       const v = this.voices.get(m.id), ks = this.keys, i = ks.findIndex((k) => k.id === m.id);
       if (i >= 0) ks.splice(i, 1);
       // legato: the newest key up while older ones are held — the voice goes back to the newest of those

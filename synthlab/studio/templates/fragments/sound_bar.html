@@ -1,21 +1,11 @@
 {# synthlab/studio/templates/fragments/sound_bar.html #}
-{# The Synths bench strip, two rows. Identity: play, which sound this is, undo,
-   compare A/B, bounce, save. Listening (the rail): the reference phrase, the
-   beat and the key the pads and keyboard work in — one labelled cell each,
-   which views/editor.html's strip lays out with the read-outs at the rail's
-   end (style.css 7a2: the form and the rail are drawn as contents). The
-   layers have their own strip below it
-   (fragments/layer_strip.html) — outside this form, which posts on every input. No note grid — that is Perform's job
-   (fragments/transport.html). The listening level and live-key room live with
-   the keyboard ("Monitor"): they are not part of the sound.
-
-   It carries id="sound-bar" because the patch form hx-includes it: the key and
-   tempo must ride along with every patch post, or _merge_arrangement would see
-   no root/scale at all. #}
-<form id="sound-bar" class="sound-bar module" data-module="synths.sound"
-      hx-post="/fragment/arrangement" hx-trigger="input delay:150ms, submit" hx-sync="this:queue last"
-      hx-include="#patch, [form=patch], #sound-bar" hx-swap="none"
-      {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
+{# Which sound this is, at the head of the Synths page: play, its name, its
+   outline, A/B, undo, Evolve, Send, Save. What it is heard with — the phrase,
+   the beat, two hands — is the play bar's (fragments/play_bar.html), at the
+   keyboard with the rest of what plays; its layers are the strip's beside it
+   (fragments/layer_strip.html). No note grid: that is Perform's
+   (fragments/transport.html). #}
+<div id="sound-bar" class="sound-bar module" data-module="synths.sound" {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
 
   {#- the identity row: ▶, which sound this is (its name, the layer, what ▶
       will start), then its actions in groups that wrap whole, never apart:
@@ -69,159 +59,39 @@
     {#- the Evolve pad: drawn when it opens (evolve_pad.html) -#}
     <div class="pop evolve-pad" id="evolve-pad" popover aria-label="Evolve pad"><div id="evolve-body"></div></div>
     <div class="pop menu sb-menu" id="evolve-menu" popover aria-label="Evolve the sound">
-      <button data-cmd="Chaos Dice: mutate unlocked panels" type="button" class="menu-item" hx-post="/fragment/chaos"
+      <button data-cmd="Chaos Dice: mutate unlocked panels" type="button" class="menu-item" data-i="dice" data-d="Nudges every unlocked panel at once" hx-post="/fragment/chaos"
               hx-target="body" hx-swap="innerMorph"
-              title="Mutate every unlocked panel at the breed wildness (Ctrl+Z undoes it)" aria-label="mutate unlocked panels">⚄ Mutate <span class="menu-hint">every unlocked panel, at once</span></button>
-      <button data-cmd="Sound DNA: borrow from a sound, add madness" type="button" class="menu-item" popovertarget="dna-panel"
-              title="borrow groups of settings from another sound, and a seeded amount of madness">DNA… <span class="menu-hint">borrow from another sound</span></button>
-      <button data-cmd="Make an instrument from a model" type="button" class="menu-item" popovertarget="model-panel"
-              title="a playable instrument from a physical model: a source, a seed, its colour and motion">Models… <span class="menu-hint">replaces this sound</span></button>
-      <button data-cmd="Open the sound agent" data-cmd-group="AI" type="button" class="menu-item sb-agent" popovertarget="agent-drawer"
-              title="ask the sound agent to change the sound"
-              aria-label="open the sound agent">✦ Agent <span class="menu-hint">ask for a change</span></button>
+              title="Mutate every unlocked panel at the breed wildness (Ctrl+Z undoes it)" aria-label="mutate unlocked panels">Mutate</button>
+      <button data-cmd="Sound DNA: borrow from a sound, add madness" type="button" class="menu-item" data-i="breed" data-d="Borrow settings from another sound" popovertarget="dna-panel"
+              title="borrow groups of settings from another sound, and a seeded amount of madness">DNA…</button>
+      <button data-cmd="Make an instrument from a model" type="button" class="menu-item" data-i="modal" data-d="A physical instrument. Replaces this sound" popovertarget="model-panel"
+              title="a playable instrument from a physical model: a source, a seed, its colour and motion">Models…</button>
+      <button data-cmd="Ask the Assistant about this sound" data-cmd-group="AI" type="button" class="menu-item sb-agent" data-i="spark" data-d="Say the change you want" data-ai-open
+              title="Say what the sound should become, in your own words">Ask the Assistant</button>
     </div>
     <div class="pop menu sb-menu" id="send-menu" popover aria-label="Send the sound">
       <span class="caps">Send to</span>
-      <button data-cmd="Bounce the phrase to a clip" type="button" class="menu-item" hx-post="/clip/bounce"
+      <button data-cmd="Bounce the phrase to a clip" type="button" class="menu-item" data-i="sampler" data-d="This phrase as audio, in your clips" hx-post="/clip/bounce"
               hx-prompt="Clip name" data-name-from="#sound-id .sid-name" hx-target="#clip-library" hx-swap="outerMorph"
               title="record this phrase to the clip library as audio (Clips, in the bar)"
-              aria-label="bounce the current phrase to a clip">⏺ Bounce to a clip</button>
-      <button type="button" class="menu-item to-song" hx-post="/song/from-loop" hx-target="next .to-song-note" hx-swap="innerHTML"
+              aria-label="bounce the current phrase to a clip">Bounce to a clip</button>
+      <button type="button" class="menu-item to-song" data-i="out" data-d="The loop as a new last section" hx-post="/song/from-loop" hx-target="next .to-song-note" hx-swap="innerHTML"
               data-cmd="Add this loop to the song" data-cmd-group="Song"
-              title="Add the loop to the song as its new last section: its notes and beat (other variations go to the song's pool), with this sound">→ Song <span class="menu-hint">a new last section</span></button>
+              title="Add the loop to the song as its new last section: its notes and beat (other variations go to the song's pool), with this sound">Add to the song</button>
       <span class="to-song-note pop" popover></span>
       <hr class="menu-sep">
       <span class="caps">Replace this sound</span>
-      <button data-cmd="Resample the loop into a sampler" type="button" class="menu-item" hx-post="/fragment/sampler/resample"
+      <button data-cmd="Resample the loop into a sampler" type="button" class="menu-item" data-i="loop" data-d="The whole loop, playable from the keys" hx-post="/fragment/sampler/resample"
               hx-vals='{"source": "loop"}' hx-target="body" hx-swap="innerMorph" popovertarget="send-menu" popovertargetaction="hide"
               title="resample the working loop into a sampler sound you play from the keys (Ctrl+Z gives this sound back)"
-              aria-label="resample the loop into a sampler">⤷ Resample the loop</button>
+              aria-label="resample the loop into a sampler">Resample the loop</button>
       {#- this layer's phrase through its own rack becomes its sampler sound
           and the rack empties — again for the next generation
           (routes/sampler.py `sampler_rebake`; one Ctrl+Z) -#}
-      <button data-cmd="Resample the layer through its FX" type="button" class="menu-item" hx-post="/fragment/sampler/rebake"
+      <button data-cmd="Resample the layer through its FX" type="button" class="menu-item" data-i="tone" data-d="This layer as heard, as a new sampler sound" hx-post="/fragment/sampler/rebake"
               hx-target="body" hx-swap="innerMorph" popovertarget="send-menu" popovertargetaction="hide"
               title="this layer's phrase through its own FX (not the master) becomes its sampler sound, and its rack empties: again resamples the result (Ctrl+Z gives the sound and its FX back)"
-              aria-label="resample this layer through its FX into a sampler">↻ Resample with its FX</button>
+              aria-label="resample this layer through its FX into a sampler">Resample with its FX</button>
     </div>
   </div>
-
-  <div class="sb-row sb-listen">
-    {# its own region (service.REGIONS "hands"): never OOB in here #}
-    {% with oob = false %}{% include "fragments/hands.html" %}{% endwith %}
-    {# The phrase exists so a patch can be judged against something constant:
-       swapping sounds must not also swap what you are hearing them play.
-
-       Radio pills, not buttons with hx-post. An OOB swap of this form would
-       detach the clicked button before htmx dispatched the response's
-       HX-Trigger, so the new phrase never reached audio.js — the pill state
-       updated and the sound did not. As radios they ride the form's own
-       input->post->preview-ready path, which already works. #}
-    {# A song track's sound on Synths (`track_hear`): ▶ plays the track's
-       section at the song's level, in the mix or alone
-       (`StudioService.track_heard`), at the song's tempo and key — so the
-       loop's phrase, bpm and key, which it does not play, give way to them.
-       The radios ride this form's post like the phrase pills
-       (`fragment_arrangement` reads `edit_hear`). The loop's root and scale
-       still ride along, hidden: a post without them would reset the loop's
-       key (`_merge_arrangement` keeps an absent bpm, not an absent key).
-       #t-bpm carries the song's tempo, unnamed (never posted): audio.js
-       swaps a re-rendered section on its bar line. #}
-    {% if track_hear and track_hear.section %}
-    <fieldset class="tcluster" title="▶ plays the block you last opened on the Song page ({{ track_hear.pattern }} in {{ track_hear.section }}) at its level in the song — on its own, or with every other track"><legend>Hear</legend>
-      <div class="seg" role="radiogroup" aria-label="what ▶ plays">
-        <label>
-          <input type="radio" name="edit_hear" value="alone" {% if track_hear.hear != "mix" %}checked{% endif %}>
-          <span>this pattern</span>
-        </label>
-        <label>
-          <input type="radio" name="edit_hear" value="mix" {% if track_hear.hear == "mix" %}checked{% endif %}>
-          <span>in the mix</span>
-        </label>
-      </div>
-      <span class="sb-heard">{{ track_hear.pattern }} · {{ track_hear.section }}</span>
-    </fieldset>
-    {% else %}
-    <fieldset class="tcluster"><legend>Phrase</legend>
-      <div class="seg" role="radiogroup" aria-label="reference phrase">
-        {% for key, spec in phrases.items() %}
-        <label>
-          <input type="radio" name="phrase" value="{{ key }}"
-                 {% if key == audition %}checked{% endif %}>
-          <span>{{ spec.label }}</span>
-        </label>
-        {% endfor %}
-        {#- (▶ beat, under Beat ⋯, is the way to hear the beat alone: this pill
-            only shows a session already set to it) -#}
-        {% if audition == "none" %}
-        {#- no phrase (audition.NO_PHRASE): ▶ and Space play the beat alone,
-            the render ▶ beat plays, so the keys go over just the drums -#}
-        <label title="{{ 'No beat yet: pick one under Beat' if beat_pick.empty else 'No phrase: ▶ and Space play just the beat, to play the keys over it' }}">
-          <input type="radio" name="phrase" value="none"
-                 {% if audition == "none" %}checked{% endif %}{% if beat_pick.empty %} disabled{% endif %}>
-          <span>beat only</span>
-        </label>
-        {% endif %}
-      </div>
-    </fieldset>
-    {#- Beat ▾ (beatpick.py): which beat the phrase plays over — the loop's
-        own beat, the one Perform's rack and Drums show, so a pick changes
-        it there too. Each select posts itself (POST /fragment/beat/pick,
-        the other's value blanked by hx-vals) and `consume`s its input, so
-        this form's own post never fires with it; their first option ("")
-        is the beat as it is, and the bar comes back by its watch with it
-        chosen again. ▶ beat plays the beat alone (GET /beat.wav: the Drums
-        view's render), to play the keys over just the drums: audio.js
-        plays it, transport.js names it. -#}
-    <fieldset class="tcluster beat-pick"><legend class="visually-hidden">Beat</legend>
-      {#- data-bars: the phrase is one bar, so over the beat it loops the
-          beat's bars (transport.js names the length in ▶'s cue) -#}
-      <span class="seg vsbeat"><label title="play the phrase over the loop's beat (Beat picks which)">
-        <input type="checkbox" name="vs_beat" data-bars="{{ beat_pick.bars }}" {% if vs_beat %}checked{% endif %}>
-        <i class="led" aria-hidden="true"></i><span>Beat</span>
-      </label></span>
-      <label><span class="visually-hidden">beat</span><select class="field field-s bp-beat" name="beat_pick"
-              hx-post="/fragment/beat/pick" hx-trigger="input consume" hx-sync="this:queue last" hx-swap="none"
-              hx-vals='{"beat_kit": ""}'
-              data-cmd="Pick the beat" data-cmd-group="Beats" aria-label="the loop's beat"
-              title="The loop's beat — the same one the Loops page and Kit play, so a pick here changes it there too (Ctrl+Z on the Loops page takes it back). Picking one turns “over the beat” on">
-        <option value="" selected>{{ beat_pick.name }}{% if not beat_pick.empty %} · {{ beat_pick.bars | plural("bar") }}{% endif %}</option>
-        {% for group, opts in beat_pick.options %}
-        <optgroup label="{{ group }}">
-          {% for value, text, tip in opts %}<option value="{{ value }}" title="{{ tip }}">{{ text }}</option>{% endfor %}
-        </optgroup>
-        {% endfor %}
-      </select></label>
-      <button type="button" class="btn btn-s btn-icon" popovertarget="beat-more" data-cmd="Beat: its kit, and the beat alone" data-cmd-group="Beats"
-              aria-label="the beat's kit, and the beat alone" title="The beat's kit, and ▶ the beat alone">⋯</button>
-      <div class="pop sb-menu beat-more" id="beat-more" popover aria-label="The beat">
-      <label><span>Kit</span><select class="field field-s bp-kit" name="beat_kit"
-              hx-post="/fragment/beat/pick" hx-trigger="input consume" hx-sync="this:queue last" hx-swap="none"
-              hx-vals='{"beat_pick": ""}'
-              data-cmd="Put a kit under the beat" data-cmd-group="Beats" aria-label="the beat's kit"
-              title="The kit the beat plays through: a kit's voices under the same beat (the Kit page's “Swap kit, keep beat”)">
-        <option value="" selected>{{ beat_pick.kit or "kit" }}</option>
-        {% for k in beat_pick.kits %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
-      </select></label>
-      {# data-beat-key: the beat's render key (svc.beat_key, in this bar's
-         watch) — while ▶ beat plays, audio.js asks /beat.wav again only when it moves #}
-      <button type="button" id="play-beat" class="btn btn-s btn-play btn-toggle" data-player="beat"
-              data-plays="{{ beat_pick.label }}" data-beat-key="{{ beat_pick.key or '' }}" aria-pressed="false" {% if beat_pick.empty %}disabled{% endif %}
-              data-cmd="Play the beat alone" data-cmd-group="Transport"
-              aria-label="play the beat alone"><span class="when-off">▶ beat</span><span class="when-on">■ beat</span></button>
-      </div>
-    </fieldset>
-    {% endif %}
-
-    {% if track_hear %}
-    <fieldset class="tcluster" title="the song's tempo and key — change them on the Song page"><legend>Song</legend>
-      <span class="sb-heard"><input type="hidden" id="t-bpm" data-of="song" value="{{ "%g" | format(track_hear.bpm) }}">{{ track_hear.bpm | round | int }} bpm · {{ track_hear.root }} {{ track_hear.scale }}</span>
-    </fieldset>
-    {% else %}
-    {#- the key and the tempo are the keyboard dock's (kbd_key.html); the
-        page's clock reads the tempo here (audio.js), unnamed: never posted -#}
-    <input type="hidden" id="t-bpm" value="{{ "%g" | format(arrangement.bpm) }}">
-    {% endif %}
-
-  </div>
-</form>
+</div>

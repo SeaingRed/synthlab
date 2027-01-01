@@ -13,7 +13,7 @@ import hashlib
 import logging
 import os
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -22,10 +22,13 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import FileSystemBytecodeCache
+from jinja2.bccache import Bucket
 
 from .. import percussion
 from ..kits.fetch import KitError
 from ..params import taper
+from ..stems import user_dir
 from . import (
     beatgen,
     fxcatalog,
@@ -35,6 +38,7 @@ from . import (
     meter,
     modmixes,
     notefeel,
+    optart,
     oscfaces,
     projects,
     security,
@@ -53,6 +57,7 @@ from .paramui import (
 )
 from .perf import route_key
 from .render import RenderError
+from .renderstore import engine
 from .routes import ROUTERS
 from .routing import StudioRoute, mount
 from .service import StudioService
@@ -152,8 +157,34 @@ def static_hashes(static_dir: Path) -> dict[str, str]:
     }
 
 
+class TemplateCache(FileSystemBytecodeCache):
+    """The templates compiled, kept in the user's cache beside the models: a
+    studio just started compiled some fifty of them for its first page (1.6 s
+    of it). One is used only for the source it was made from and the code
+    that made it (`renderstore.engine`: a filter is run as a template
+    compiles, where what it is given is written in the template)."""
+
+    def get_source_checksum(self, source: str) -> str:
+        return super().get_source_checksum(source + engine())
+
+    def dump_bytecode(self, bucket: Bucket) -> None:
+        with suppress(OSError):  # a full disk: compiled again next time
+            super().dump_bytecode(bucket)
+
+
+def template_cache() -> TemplateCache | None:
+    """None (compiled every run) where its folder cannot be made."""
+    folder = user_dir() / "templates"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    return TemplateCache(str(folder))
+
+
 def make_templates() -> Jinja2Templates:
     templates = Jinja2Templates(directory=STUDIO_DIR / "templates")
+    templates.env.bytecode_cache = template_cache()
     # value -> 0..1 slider position for log-taper ranges (param_row.html)
     templates.env.filters["logpos"] = lambda v, lo, hi: (
         0.0
@@ -177,6 +208,8 @@ def make_templates() -> Jinja2Templates:
     # the bar (meter.py): the pickers' meters, each grid's step choices
     # and its accents (`meter.step_choices`, `meter.accents`)
     templates.env.globals["meter"] = meter
+    templates.env.globals["oa"] = optart.oa  # a menu choice's icon and line
+    templates.env.globals["icon_of"] = optart.icon_of
     templates.env.globals["guitar"] = guitar  # its shapes and patterns (menus)
     # a felt note's drawing on the roll (grids.html, notefeel.marks)
     templates.env.globals["feel_marks"] = notefeel.marks

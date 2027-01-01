@@ -37,9 +37,10 @@ import copy
 import math
 import statistics
 from dataclasses import dataclass, field
+from fractions import Fraction
 
 from ..sequencer import SCALES, midi, name_of
-from . import record
+from . import meter, record
 from .drumlab import DRUM_VOICES
 
 LEAN_R = 0.5  # how alike the offsets must be (mean resultant length)
@@ -82,6 +83,7 @@ class Take:
     clear: list = field(default_factory=list)
     root: str = "C2"
     scale_name: str = "minor"
+    meter: str = "4/4"  # the section's: `bpm` is its tempo, times even (`even_time`)
 
 
 @dataclass
@@ -93,8 +95,19 @@ class Cleaned:
     grid: int  # the grid used, in pattern steps
 
 
-def grid_label(steps: int, g: int) -> str:
-    return f"1/{steps // g}" if steps % g == 0 else f"{g} steps"
+def grid_label(steps: int, g: int, name: str = "4/4") -> str:
+    """The note length `g` steps last: 1/16 for a 4/4 bar's 16 steps, or a
+    6/8 bar's 12."""
+    n = Fraction(4 * steps, g) / Fraction(meter.bar_beats(name))
+    return f"1/{n}" if n.denominator == 1 else f"{g} steps"
+
+
+def _beat_steps(steps: int, name: str) -> int:
+    """A beat in steps: a /4 meter's quarter, an /8 meter's group when they
+    are all alike (6/8's dotted quarter); 0 when there is no such number."""
+    m = meter.parse(name)
+    n = m.num if m.den == 4 else len(m.groups) if len(set(m.groups)) == 1 else 0
+    return steps // n if n and steps % n == 0 else 0
 
 
 def key_name(root: str, scale_name: str) -> str:
@@ -125,7 +138,7 @@ def _events(take: Take, unit: float):
     """(what, x, vel, pass) per event: `x` in pattern steps from the
     pattern's start (fractional, unsnapped), `pass` the cycle it was
     played in. A block's outside is dropped, as record.step_of drops it."""
-    bar = record.bar_seconds(take.bpm)
+    bar = record.bar_seconds(take.bpm, meter.bar_beats(take.meter))
     out = []
     for e in take.raw:
         t = float(e["t"])
@@ -149,9 +162,9 @@ def _residual(x: float, g: int) -> float:
 
 
 def _pick_grid(take: Take, xs: list[float]) -> int:
-    q = record.GRIDS.get(take.grid, 16)
+    q = record.GRIDS.get(take.grid, 16) * meter.bar_beats(take.meter) / 4.0
     if take.grid != "off":
-        return max(1, take.steps // q) if q < take.steps else 1
+        return max(1, int(take.steps // q)) if q < take.steps else 1
     for g in (8, 4, 2):  # coarsest first
         if g < take.steps and take.steps % g == 0 and xs:
             miss = statistics.fmean(abs(_residual(x, g)) for x in xs)
@@ -168,11 +181,10 @@ def _lean(xs: list[float], g: int) -> tuple[float, float]:
     return g * cmath.phase(v) / (2 * math.pi), abs(v)
 
 
-def _kick_shift(evs, g: int, steps: int) -> int:
+def _kick_shift(evs, g: int, beat: int) -> int:
     """A whole grid step of latency, read off the kick: the step to move
     the take by (0: none)."""
-    beat = steps // 4
-    if steps % 4 or g >= beat:
+    if g >= beat:
         return 0
     kicks = [round(x / g) * g for w, x, *_ in evs if w == "kick"]
     if len(kicks) < 4:
@@ -188,14 +200,17 @@ def _kick_shift(evs, g: int, steps: int) -> int:
 
 
 def clean(take: Take) -> Cleaned:
-    unit = record.bar_seconds(take.bpm) / take.steps
+    unit = record.bar_seconds(take.bpm, meter.bar_beats(take.meter)) / take.steps
     total = take.bars * take.steps
+    beat = _beat_steps(take.steps, take.meter)
     evs = _events(take, unit)
     fixes: list[str] = []
     xs = [e[1] for e in evs]
     g = _pick_grid(take, xs)
     if take.grid == "off" and evs:
-        fixes.append(f"Fitted the take to a {grid_label(take.steps, g)} grid.")
+        fixes.append(
+            f"Fitted the take to a {grid_label(take.steps, g, take.meter)} grid."
+        )
     lean, alike = _lean(xs, g)
     raw_off = {}  # per voice / pitch: signed offsets in steps, before any fix
     for w, x, *_ in evs:
@@ -204,7 +219,7 @@ def clean(take: Take) -> Cleaned:
         lean = 0.0
     for e in evs:
         e[1] -= lean
-    shift = _kick_shift(evs, g, take.steps) if take.kind == "drums" else 0
+    shift = _kick_shift(evs, g, beat) if take.kind == "drums" else 0
     for e in evs:
         e[1] -= shift
     if moved_by := lean + shift:  # one sentence for both: they add up
@@ -214,7 +229,7 @@ def clean(take: Take) -> Cleaned:
         )
         if shift:
             said += (
-                f" — the kick landed a {grid_label(take.steps, g)} "
+                f" — the kick landed a {grid_label(take.steps, g, take.meter)} "
                 f"{'after' if shift > 0 else 'before'} the beat almost every time, "
                 "which is usually latency (wireless headphones?)"
             )
@@ -254,7 +269,7 @@ def clean(take: Take) -> Cleaned:
     if evs:
         fixes.append(
             f"Snapped {len(played)} hit{'s' if len(played) != 1 else ''} to the "
-            f"{grid_label(take.steps, g)} grid"
+            f"{grid_label(take.steps, g, take.meter)} grid"
             + (
                 f"; {moved} {'was' if moved == 1 else 'were'} well off it."
                 if moved
@@ -303,7 +318,7 @@ def clean(take: Take) -> Cleaned:
         and len(fixes) == snapped + 1
         and snapped == (take.grid == "off")
     ):
-        on = grid_label(take.steps, g)
+        on = grid_label(take.steps, g, take.meter)
         fixes = [f"Already tight: {len(played)} hits, all on the {on} grid."]
     pattern = copy.deepcopy(take.base)
     if take.kind == "drums":

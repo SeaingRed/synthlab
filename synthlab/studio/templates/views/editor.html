@@ -213,11 +213,7 @@
       <span class="dialog-acts"><button type="submit" class="btn btn-primary">Save</button></span>
     </form>
   </div>
-  {# the Sound agent: a manual popover (top layer, no grid area), opened from
-     the sound bar's "Agent" button #}
-  {% include "fragments/agent_drawer.html" %}
 
-  {% include "fragments/looper.html" %}
 
   {% include "fragments/chain.html" %}
 
@@ -277,7 +273,7 @@
       a `.patch-panel` is styled wherever it stands (style.css 17) -#}
   <form id="patch" class="panels" data-module="synths.panels" data-ws-dock="synths.panels" data-ws-name="Panels"
         hx-post="/fragment/patch" hx-trigger="input delay:150ms, ws-input delay:150ms, submit" hx-sync="this:queue last"
-        hx-include="#patch, [form=patch], #sound-bar" hx-swap="none">
+        hx-include="#patch, [form=patch], #sound-bar, #play-bar" hx-swap="none">
     {# The panels stand in columns: `layout` says which stands in which
        (a group it does not name joins the last column, so a new group is
        never lost). The mod matrix is Motion's last twelve fields drawn as
@@ -340,19 +336,19 @@
         <div popover id="pp-mod-matrix" class="panel-presets pop menu"
              aria-label="Mod matrix mixes">
           {% for id, label, what in mod_mixes %}
-          <button type="button" class="menu-item" hx-post="/fragment/mod/mix" popovertarget="pp-mod-matrix" popovertargetaction="hide"
+          <button type="button" class="menu-item" data-i="chaos" hx-post="/fragment/mod/mix" popovertarget="pp-mod-matrix" popovertargetaction="hide"
                   hx-vals='{{ {"name": id} | tojson }}' hx-target="body" hx-swap="innerMorph"
                   data-cmd="Mod mix: {{ label }}" data-cmd-group="Panels" title="{{ what }}">{{ label }}</button>
           {% endfor %}
           <hr class="menu-sep">
-          <button type="button" class="menu-item" hx-post="/fragment/mod/mix" popovertarget="pp-mod-matrix" popovertargetaction="hide"
+          <button type="button" class="menu-item" data-i="dice" data-d="Two to four routes that work together" hx-post="/fragment/mod/mix" popovertarget="pp-mod-matrix" popovertargetaction="hide"
                   hx-vals='{"name": "random"}' hx-target="body" hx-swap="innerMorph"
                   data-cmd="Mod matrix: a random mix" data-cmd-group="Panels"
-                  title="two to four musical routes and an LFO to drive them">⚄ Random mix</button>
-          <button type="button" class="menu-item" hx-post="/fragment/mod/mix" popovertarget="pp-mod-matrix" popovertargetaction="hide"
+                  title="two to four musical routes and an LFO to drive them">Random mix</button>
+          <button type="button" class="menu-item" data-i="x" hx-post="/fragment/mod/mix" popovertarget="pp-mod-matrix" popovertargetaction="hide"
                   hx-vals='{"name": "clear"}' hx-target="body" hx-swap="innerMorph"
                   data-cmd="Mod matrix: unplug every route" data-cmd-group="Panels"
-                  title="unplug all four routes (Ctrl+Z undoes it)">✕ Unplug all</button>
+                  title="unplug all four routes (Ctrl+Z undoes it)">Unplug all</button>
         </div>
         </span>
       </legend>
@@ -441,18 +437,18 @@
                 aria-label="{{ group_name }}: defaults, randomise, presets" title="{{ group_name }}: defaults, randomise, presets">⋯</button>
         <div popover id="pp-{{ gid }}" class="panel-presets pop menu"
              aria-label="{{ group_name }} panel">
-          <button type="button" class="menu-item" hx-post="/fragment/panel/reset" popovertarget="pp-{{ gid }}" popovertargetaction="hide"
+          <button type="button" class="menu-item" data-i="undo" hx-post="/fragment/panel/reset" popovertarget="pp-{{ gid }}" popovertargetaction="hide"
                   hx-vals='{{ {"group": group_name} | tojson }}' hx-target="body" hx-swap="innerMorph"
                   title="put {{ group_name }} back to its default settings (undo with Ctrl+Z)"
                   data-cmd="Defaults for the {{ group_name }} panel" data-cmd-group="Panels"
-                  aria-label="reset {{ group_name }} to defaults">↺ Defaults</button>
-          <button type="button" class="menu-item" hx-post="/fragment/panel/dice" popovertarget="pp-{{ gid }}" popovertargetaction="hide"
+                  aria-label="reset {{ group_name }} to defaults">Defaults</button>
+          <button type="button" class="menu-item" data-i="dice" data-d="This panel only" hx-post="/fragment/panel/dice" popovertarget="pp-{{ gid }}" popovertargetaction="hide"
                   hx-vals='{{ {"group": group_name} | tojson }}' hx-target="body" hx-swap="innerMorph"
                   title="randomise {{ group_name }} only (undo with Ctrl+Z)"
                   data-cmd="Randomise the {{ group_name }} panel" data-cmd-group="Panels"
-                  aria-label="randomise {{ group_name }}">⚄ Randomise</button>
+                  aria-label="randomise {{ group_name }}">Randomise</button>
           <hr class="menu-sep">
-          <button type="button" class="menu-item" hx-post="/fragment/panel/preset/save"
+          <button type="button" class="menu-item" data-i="save" data-d="As a preset for this panel" hx-post="/fragment/panel/preset/save"
                   hx-vals='{{ {"group": group_name} | tojson }}' hx-prompt="Preset name"
                   hx-target="#panel-presets-{{ gid }}" hx-swap="outerHTML">Save these settings…</button>
           {% with group = group_name, presets = panel_presets[group_name] %}
@@ -542,29 +538,22 @@
       is only their place in the server's grid (`data-ws-pass`) -#}
   {% with fx_split = true %}{% include "fragments/fx_rack.html" %}{% endwith %}
 
-  {# Macros and the XY pad map one gesture onto several parameters: they
-     perform a sound rather than define it. A <details> so a narrow screen
-     can fold them away; from 1200 px the rack is always open (style.css
-     section 17 shows a closed one's content: nothing a user tweaks sits
-     behind a disclosure on a desktop window). Each is a module of the
-     page (`synths.macros`, `synths.xy`): the <details> is only
-     their place in the server's grid (`data-ws-pass`), its summary the
-     narrow screen's fold. #}
-  <details class="perform-tools rack" id="perform-tools" data-ws-pass>
-    <summary><span class="caps">Perform</span> <span class="summary-sub">macros · XY pad · FX</span></summary>
-    <div class="perform-tools-body">
-      {% include "fragments/macros.html" %}
-      {% include "fragments/xypad.html" %}
-      {% include "fragments/pfx.html" %}
-    </div>
-  </details>
+  {#- macros shape the sound from a distance: one slim row under the racks -#}
+  {% include "fragments/macros.html" %}
 
-  {#- the Bass check and the sub spectrum: two modules (`synths.bass`,
-      `synths.sub`) in one fold. #bass-panels measures both: its answer
-      carries the sub spectrum out of band to #bass-sub, wherever that
-      stands (fragments/bass_panels.html, `split`) -#}
-  <details class="bass-check rack" data-ws-pass>
-    <summary title="sub weight, mono safety and phone survival of what ▶ plays"><span class="caps">Bass check</span> <span class="summary-sub">sub · mono · phone</span></summary>
+  {#- the play deck: what is played WITH the sound, over the keys and under
+      everything that shapes it. One panel at a time, or none, from the play
+      bar's tabs in the keyboard dock's head (fragments/play_bar.html,
+      static/playdeck.js: <html data-deck>); stuck to the dock's top edge, so
+      it is there wherever the page is scrolled. An id, so its modules are
+      not the workspace's to place: they are found at the keys, always -#}
+  <section class="play-deck" id="play-deck" aria-label="Play tools">
+    <div class="pd-pane" data-pane-of="looper">{% include "fragments/looper.html" %}</div>
+    <div class="pd-pane" data-pane-of="xy">{% include "fragments/xypad.html" %}</div>
+    <div class="pd-pane" data-pane-of="fx">{% include "fragments/pfx.html" %}</div>
+    {#- #bass-panels measures both: its answer carries the sub spectrum out
+        of band to #bass-sub (fragments/bass_panels.html, `split`) -#}
+    <div class="pd-pane" data-pane-of="bass">
     <section class="bass-module panel module" id="bass-module" data-module="synths.bass" aria-label="Bass check">
       <h3 class="caps module-head" title="mono safety and phone survival of what ▶ plays">Bass check <span class="summary-sub">mono · phone</span>
         {#- the page with the low roots to audition at (/view/bass) -#}
@@ -575,7 +564,8 @@
                hx-get="/fragment/bass" hx-trigger="intersect once, preview-ready from:body" hx-sync="this:drop" hx-swap="outerHTML"><p class="skel" aria-hidden="true">measuring</p></section>
     </section>
     {% include "fragments/bass_sub.html" %}
-  </details>
+    </div>
+  </section>
 
   {#- the keyboard dock's place (grid area `keys`): the dock itself is the
       page frame's, every page's (base.html, fragments/keys_dock.html), and

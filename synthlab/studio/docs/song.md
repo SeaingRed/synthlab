@@ -346,9 +346,11 @@ empty value is the song's again), the head a chip.
   section has none of these attributes.
 - **Takes and long audio keep their own speed**, placed in seconds from
   their bar through that section's clock; they are never stretched.
-  Recording a pattern take into a timed section is refused (its times
-  are folded onto steps at the song's 4/4 tempo); the jam cannot launch a
-  timed section (below, "The jam").
+  The jam cannot launch a timed section (below, "The jam").
+- **A take is recorded in its section's clock** ("Recording"): the
+  count-in and the metronome are the plan's `clicks` at the section's
+  tempo (under a ramp the count-in is at the opening one, the metronome on
+  the ramp's own beats), and the notes fold by its bars.
 - **Bridges**: "Add loop to song" gives a loop in another meter a section
   in it (unless it is the song's) and metered patterns; "Open in
   Perform" opens a timed section as a loop in its meter at its tempo.
@@ -381,7 +383,14 @@ rounding — straight to the pattern's step when the grid is at least as
 fine, else to the grid's own step; into a trimmed block times count from
 the block's first bar and a note outside it is dropped, the toast saying
 how many: "Block spans"), pinned by
-`tests/fixtures/record_vectors.json`.
+`tests/fixtures/record_vectors.json`. The clock is the section's own
+(`song_model.section_clock`): its tempo, its bar (`bar_beats`; `1/16` is a
+note length, so a 6/8 bar holds twelve), and under a ramp each time is
+first read as the beat sounding then (`record.even_time`), so a later pass
+folds onto the same steps. An empty cell's new pattern is written in the
+section's meter; a take over a pattern written in another meter goes onto
+a copy in the section's (the toast says so; the original, and the sections
+it suits, keep it whole).
 Overdub replaces an identical (pitch, step); replace clears the first
 post's window. A take's first post may fork a shared pattern
 (`unique=1`: `#rec-shared` asks first, naming the track ⏺ records — the
@@ -415,10 +424,11 @@ clip was kept from follows, `labchops.clip_renamed`).
   record route writes them onto the drums pattern (`record.quantize_hits` /
   `merge_hits`: a hit's velocity is its own `hits[..]["v"]`); an empty
   drums cell gets a drums "Take n" pattern.
-- **The count-in counts down** ("ready", 3, 2, 1 on its four beats, then
+- **The count-in counts down** ("ready", 3, 2, 1 on its beats — a 3/4 section's "ready", 2, 1 —, then
   "● rec": `#rec-countdown`, from songrec.js's `song-countin`) and **a
   metronome ticks every beat while a take runs** (`#rec-click`; to the
-  context's destination, as click.js's). The section loops and every pass
+  context's destination, as click.js's), both off click.js's `clicksIn`
+  (`tests/studio/test_take_clicks.py`). The section loops and every pass
   overdubs until ■.
 - **The take's undo entry keeps its raw events** (`take_history[..]
   ["raw"]`, capped at `MAX_TAKE_RAW_EVENTS`), the pattern before the take
@@ -548,8 +558,8 @@ recording (an octave, a reverb print) is its own audio and does not follow.
 
 ### Ask for a part
 
-**The chat bar** (`fragments/song_ask.html`, `static/songask.js`, `POST
-/song/ask`, `studio/songask.py`): plain words to a part on the timeline, one
+**The Assistant on this page** (`agent.md`, "UI"; `POST /song/ask`,
+`studio/songask.py`): plain words to a part on the timeline, one
 undo step, which then plays. `read` turns the words into actions (`OPS`:
 part, busier / sparser / again, tone, level, clear) over the generators in
 `gen/`; it is `sure` when every word that asks for something was understood,
@@ -561,8 +571,7 @@ else the selected one; one the song has not got is refused, never guessed. A
 part goes on a track of its role that is silent there, else a new one; with
 all `MAX_SYNTH_TRACKS` taken, on the track of that role whose name fits
 best, and the answer says what it replaced. `again=1` takes the last answer
-back first. The bar stands outside `#song-arranger`, whose swaps would wipe
-what is typed.
+back first. Each answer is a turn of the chat with its own Undo.
 
 ### Long audio: a whole stem on the timeline
 
@@ -1492,6 +1501,24 @@ and returns, the master chain.
   crossing: without it the song kept repeating that section and asked for
   passes the section does not have.
 
+**At rest, only the newest ask goes on.** song.js `prepare` asks for the
+song to be got ready 2.5 s after each edit (`/song/plan.json?quiet=1`: the head
+plan, then the whole). Each used to render its own version of the song to the
+end, so a few edits in a row left several running side by side. A newer quiet
+ask now ends the one before it (`svc.quiet_plans`, `render.while_wanted`): it
+stops before its next stem, what it finished is cached for the next, and it
+answers 204, on which the page asks nothing more. A plan someone waits on is
+never given up, nor is a quiet one while the song plays (nothing newer asks).
+Measured, six fader moves a second apart on a song never rendered: ready
+7.6-17.5 -> 4.0-4.5 s after the last (ambient), 2.3-7.5 -> 0.2 (garage).
+The gain's passes are folded and measured side by side (`_warm`).
+
+**A drag of a level or a pan names no render.** Its posts answer
+`song-changed` from the song alone (`songedit.heard_in`: the sections the
+track plays in and the one after each), where naming every section's render in
+both songs held the studio's lock 0.1 s and more a post; any other edit, and a
+silent track's, is worked out in full (`_changed_ids`).
+
 **Where live is not the export**: a unit with no live form (compress,
 granular, shimmer, vinyl, beat repeat, tape stop) on the master or a return
 is passed dry, and the manifest names it (`offline`); a muted drum track
@@ -1757,11 +1784,11 @@ set"); a refusal is a 422 toast and nothing changed.
 **Song creation on this page** (`songcraft.md`): an empty
 playlist is the **starter sheet** (`fragments/song_start.html`: a card a
 style, a Start that lays down the whole song and plays it; with a song
-it is the topbar's "Start…" popover); the **chord track** — its tools
-in the playlist's tool bar (`chord_strip.html`) and its chords as tiles
-on the time axis ("Playlist tools" below); the topbar's
-song title, tempo and key (`POST /song/meta`), "⚄ Song" and the
-checklist's "✓ N" (`song_check.html`); a track's ⋯ menu: its role, ⚄
+it is Song ▾'s "Start another song"); the **chord track** — its tools
+in the chord row's own "Chords ▾" (`chord_strip.html`) and its chords as
+tiles on the time axis ("Playlist tools" below); the topbar's tempo and
+key, and Song ▾'s title (`POST /song/meta`), "Roll again" and "Check the
+song" (`song_check.html`: Song ▾ shows how many things are missing); a track's ⋯ menu: its role, ⚄
 Again / busier / sparser, "write…" a part with a generator; the
 drawer's row of the same for the open cell (the page's commands "Roll
 this part again", "Make it busier", "Make it sparser", "Add a fill",
@@ -1813,12 +1840,20 @@ frame, `data-part` (`sound` / `fx`) on `<html data-embed>` says which half
 of the page to draw: style.css 50 hides the rest, the working loop's own
 beat on the Kit tab included (another grid at another tempo).
 
+**The playing line is on the notes.** It crosses a section's column at
+`bars * --bw` a pass, so a block's thumbnail (`.cell-thumb`) and a take's
+waveform span the block edge to edge, past its border and the 1 px gap; only
+the name is inset. The drawer's line is `S.gridLine` (grid.js): its track is a
+grid item as wide as the pattern, never the part in view, and the box pages
+to keep the line in sight unless a hand was on it in the last 4 s. Every line
+reads `S.lineTime()`. Held by `tests/browser/test_playing_line.py`.
+
 ### The browser
 
 `.song-side`, one column folded with **B**: **Sounds** (songbrowse.js:
 every sound, over the page's one list; a click puts it on the selected
-synth track and ↑ ↓ step through them, one visit = one undo step; ▷ plays
-its phrase and changes nothing; a row drags onto a synth lane), **Beats**
+synth track and the arrows step through them, one visit = one undo step; ▷
+or Enter plays its phrase and changes nothing; in columns, as on Synths; a row drags onto a synth lane), **Beats**
 and **Loops** (the loop shelf), **Patterns** (the pool).
 
 **It stands where it is put** (`static/songside.js`; `data-side-at` left |
@@ -1848,13 +1883,20 @@ in the section that plays, the sound's own phrase is heard over the song.
 
 ### What the timeline shows
 
-Chords, Automation (**A**) and Energy are switches in the tool bar; only
-Chords is on at first. **The bar is one line**: the browser, those
-switches, the progression, Split and **＋ Add ▾** (`#arr-add-pop`: empty
-bars **I**, a transition **T**, the working loop,
-Arrange by energy — each still a command), the section jumps, and last the
-range tools, whose read-out keeps its room at the end of the line so
-nothing moves when it speaks.
+**The page has one bar** (`song_topbar.html`): the transport, undo, the bar
+it is at, tempo and key, **Song ▾** (`#song-more`: what is set once — title,
+length, meter, tuning, the check, Play live, another song), then at the
+right **Add ▾** (`#arr-add-pop`: a track, empty bars **I**, a transition
+**T**, the working loop, Split, Arrange by energy), **View ▾**
+(`#song-view-pop`: the browser, Chords, Automation **A**, Energy, compact
+lanes, the section jumps, Select blocks), Jam, ● Record and **Export ▾**.
+Every row is still a command. Only Chords is on at first. **The range tools
+stand over the lanes' foot** (`#arr-tools`) only while blocks are selected.
+
+**A track's head is quiet**: its colour, its name over its sound, M, S and
+its level as a thin line. ●, ⋯, pan and ∿ come under the pointer or the
+focus (`.on-hover`), the line turns into a fader, and one that is armed,
+panned or has lanes stays.
 
 **A lane is one colour**: its head's strip, its sound's pill, its blocks,
 takes, jam pads and its patterns in the pool and the inspector
@@ -2148,15 +2190,11 @@ runs under node in `test_song_playlist.py`):
 ONE `commit_song` (one undo step), pure in `songops.py`, and refuses with the
 usual toast.
 
-**The tool bar is one line on a laptop** (dense.css D27): from
-901 to 1599 px the words of its glyph buttons (`.tool-word`: "▭ Select",
-"⟳ range", "≋ by energy", "⚄ chords", "progression") are visually hidden —
-still their accessible names, the titles say the rest — so the lanes keep
-the row a second line would take: with a cell open at 1366 x 768 that
-leaves the lanes about two and a half rows. The editor pane's top seam
-is a splitter (`--drawer-h`, layout.js) with its grip drawn. A cut's toast names the extra cut first and folds the
-effects that restart into one note naming their tracks
-(`song_arr._not_exact`).
+**The bar is one line from 1100 px** (style.css 27's `songbar` container
+steps: the words of Add, View and Jam go first, then the gaps). The editor
+pane's top seam is a splitter (`--drawer-h`, layout.js) with its grip
+drawn. A cut's toast names the extra cut first and folds the effects that
+restart into one note naming their tracks (`song_arr._not_exact`).
 
 **The timeline** is every bar of every repeat, 0-based in the model and
 1-based on the page (`songops.starts`, `locate`). The ruler's marker is
@@ -2327,8 +2365,8 @@ sections under it.
   where its chord starts, by beats (`op=edge`, `songops.chord_edge`: the
   chord before it gives way). The route is `POST /song/chords`
   (`songcraft.md`) with the ops `edge` and `split`; the strip keeps the
-  progression's own tools (`fragments/chord_strip.html`, in the tool bar
-  `#arr-tools`).
+  progression's own tools (`fragments/chord_strip.html`, the chord row's
+  "Chords ▾").
 - **Looping a range, jumping a section**: `song-render-export.md`, "A
   range loop"; **L** loops the sections the range spans (or the heads
   Shift+click marked — drawn as a brace on the ruler with a locator at

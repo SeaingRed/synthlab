@@ -325,7 +325,10 @@ def put_session(state, vid: str, part: str) -> None:
 
 
 def _work(project: dict) -> dict:
-    return {k: v for k, v in project.items() if k not in _NOT_WORK}
+    work = {k: v for k, v in project.items() if k not in _NOT_WORK}
+    if not work.get("voice"):  # an empty Voice page, or one from before it was kept
+        work.pop("voice", None)
+    return work
 
 
 def blank() -> dict:
@@ -333,7 +336,7 @@ def blank() -> dict:
     new = {k: None for k in ("slot_a", "slot_b", "slot_prev")}
     new |= {"v": STATE_VERSION, "patch": _patch_to_json(Patch())}
     new["arrangement"] = schema.arr_dict(Arrangement())
-    return {**new, **schema.conform_strict(new, schema.nodes().PAYLOAD)}
+    return {**new, **schema.conform_strict(new, schema.nodes().PAYLOAD), "voice": {}}
 
 
 def changed(state) -> bool:

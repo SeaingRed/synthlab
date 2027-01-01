@@ -15,6 +15,8 @@ to another machine rendered silence. The bundle carries them:
     clips/<name>.meta.json    keeps it, and its meta when it has one
     takenotes/<name>.json     a keys take's notes, when it is one
                               (`keytakes.py`: the clip's sidecar)
+    voice/<16 hex>.wav        the Voice page's take, when it has one
+                              (`voicekeep.py`)
     NOTES.txt                 what the project plays that the bundle does
                               not carry: the acoustic kit (its credit and
                               licence, CC-BY 4.0), when a beat uses it.
@@ -58,7 +60,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import sampler
-from . import keytakes, limits
+from . import keytakes, limits, voicekeep
 from .clips import (
     META_SETTINGS,
     TAKE_NOTES,
@@ -79,6 +81,7 @@ NOTES = "NOTES.txt"
 _SAMPLE = re.compile(r"samples/([0-9a-f]{16})\.wav")
 _CLIP = re.compile(r"clips/([^/\\]+?)(\.meta\.json|\.wav)")
 _NOTES = re.compile(rf"{TAKE_NOTES}/([^/\\]+?)\.json")
+_VOICE = re.compile(r"voice/([0-9a-f]{16})\.wav")
 _WAV_HEADER = 4096  # room for a WAV's chunks beside its audio
 _SAMPLE_BYTES = int(sampler.MAX_SAMPLE_SECONDS * sampler.SR) * 4 + _WAV_HEADER
 _CLIP_BYTES = int(limits.MAX_STORED_CLIP_SECONDS * limits.MAX_SR) * 4 + _WAV_HEADER
@@ -211,6 +214,9 @@ def build(payload: dict, data_dir: Path) -> bytes:
             notes = sidecar(data_dir, TAKE_NOTES, name)
             if notes.is_file():
                 zip_write(z, f"{TAKE_NOTES}/{name}.json", notes.read_bytes())
+        take = voicekeep.clean(payload.get("voice")).get("take")
+        if take and (data := voicekeep.audio(data_dir, take)) is not None:
+            zip_write(z, f"voice/{take}.wav", data, zipfile.ZIP_STORED)
     return buf.getvalue()
 
 
@@ -223,6 +229,7 @@ class Bundle:
     samples: dict[str, bytes] = field(default_factory=dict)  # id -> WAV bytes
     clips: dict[str, tuple[bytes, dict | None]] = field(default_factory=dict)
     notes: dict[str, dict] = field(default_factory=dict)  # a take's, clean_doc'd
+    voice: dict[str, bytes] = field(default_factory=dict)  # id -> WAV bytes
 
 
 def _member(z: zipfile.ZipFile, info: zipfile.ZipInfo, cap: int) -> bytes:
@@ -319,6 +326,7 @@ def read(data: bytes) -> Bundle:
     wavs: dict[str, bytes] = {}
     metas: dict[str, bytes] = {}
     notes: dict[str, dict] = {}
+    voice: dict[str, bytes] = {}
     for info in infos:
         name = info.filename
         if info.is_dir() or info.flag_bits & 0x1:  # a directory; encrypted
@@ -330,6 +338,10 @@ def read(data: bytes) -> Bundle:
             project = json.loads(raw.decode("utf-8"))
         elif m := _SAMPLE.fullmatch(name):
             samples[m[1]] = _member(z, info, _SAMPLE_BYTES)
+        elif m := _VOICE.fullmatch(name):
+            voice[m[1]] = _member(z, info, voicekeep.MAX_BYTES)
+            if not voicekeep.is_take(voice[m[1]]):
+                raise BundleError(f"{name}: not a take this studio could have made")
         elif (m := _CLIP.fullmatch(name)) and clip_safe(m[1]) == m[1]:
             if m[2] == ".wav":
                 wavs[m[1]] = _check_clip(m[1], _member(z, info, _CLIP_BYTES))
@@ -354,7 +366,7 @@ def read(data: bytes) -> Bundle:
         if legacy is not None and n not in notes and keytakes.is_take(meta):
             notes[n] = keytakes.clean_doc({"notes": legacy})
         clips[n] = (w, meta)
-    return Bundle(project, samples, clips, notes)
+    return Bundle(project, samples, clips, notes, voice)
 
 
 # --- installing ----------------------------------------------------------------
@@ -408,6 +420,17 @@ def install(bundle: Bundle, state: StudioState) -> Installed:
             keytakes.write_notes(state.data_dir, name_here, bundle.notes[name])
         else:  # a stray sidecar here would be read as this clip's notes
             sidecar(state.data_dir, TAKE_NOTES, name_here).unlink(missing_ok=True)
+    for tid, data in bundle.voice.items():
+        if voicekeep.take_id(data) == tid:
+            voicekeep.store(state.data_dir, data)
+        else:
+            log.warning("project import: take %s doesn't match its name", tid)
+    # (again, now that its take is here and its carrier clip has its name)
+    voicekeep.restore(
+        state.data_dir,
+        bundle.project.get("voice"),
+        lambda c: done.renamed.get(clip_safe(c), c),
+    )
     if done.renamed:
         state.remap_clip_refs(lambda c: done.renamed.get(clip_safe(c), c))
         state.save()

@@ -316,7 +316,7 @@ def fragment_arrangement(request: Request, form: StrForm, svc: Svc) -> Response:
         # reshapes it, so then it comes back.
         # (the strip posts its phrase; the dock's tempo does not, and the
         # strip's hidden tempo must follow it)
-        svc.suppress("transport", *(["sound-bar"] if "phrase" in form else []))
+        svc.suppress("transport", *(["play-bar"] if "phrase" in form else []))
     return svc.do_render(request)
 
 

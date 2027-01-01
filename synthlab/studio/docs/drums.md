@@ -93,29 +93,38 @@ the same per-hit facts (below).
 
 ### Chance: a hash, not a roll of the dice
 
-A hit plays when `hit_roll(seed, step) < p`. `seed` is
-`chance_seed(voice, the row's cells)` — crc32, never `hash()` — and
-`step` is the hit's step **in its pattern**; the roll is a sha1 of the
-two. So it is the same in every process, and:
+A hit plays when `hit_roll(seed, step, at) < p`. `seed` is
+`chance_seed(voice, the row's cells)` — crc32, never `hash()` —, `step`
+is the hit's step **in its pattern** and `at` where this pass of the
+pattern starts, in steps (0 for the first); the roll is a sha1 of the
+three. So it is the same in every process, and:
 
 - editing another row, a velocity, a nudge or the chance itself leaves a
   row's rolls alone (a hit that plays at 0.5 plays at any higher
   chance); adding or removing one of the row's own hits rolls it again;
-- the mixer's `prob` and humanise draw from their own seeded stream,
-  and the draws are made whatever the per-hit roll says: a chance on
-  one hit never re-humanises the hits after it;
-- **the loop, a section and the export agree.** A pattern rolls once a
-  pass of ITSELF: a 1-bar pattern drops the same hits every bar, an
-  8-bar one differs bar to bar (which is why `hypnotic-perc` is written
-  eight bars long in the starters). A section that tiles its beat onto
-  one flat cycle hands each tiled hit the pattern's seed and step as
-  `k` (`song_model._tile_hits`), so every repeat and every chunk rolls
-  what the pattern rolls looping on its own
-  (`test_a_pattern_rolls_the_same_looping_in_a_section_and_in_every_chunk`).
-  There is no roll per bar of the SONG: a section's cycle is rendered
-  once and repeated, and its render is keyed by content.
-- The MIDI file holds the ROLLED result (the hits this pattern's seed
-  plays), not the odds.
+- humanise draws from its own seeded stream, whatever the per-hit roll
+  says: a chance on one hit never re-humanises the hits after it;
+- **every pass rolls afresh**, as the note grid's chance does
+  (`loop-and-perform.md`, "The chance lane"): a 1-bar pattern at 50 %
+  varies bar to bar. A loop whose beat rolls (`arrange.drum_chance`: odds
+  between never and always, on a hit or a sounding row) is rendered as
+  four passes (`song_model.loop_passes`); a section whose beat does is one
+  cycle, tiled, and each of its repeats another pass (`has_chance`,
+  `repass` → `arrange.drum_passes`). The first pass rolls what the pattern
+  rolls on its own;
+- **a row's own chance** (the mixer's `prob`) is the same: the first pass
+  is the draw from the kit's seeded stream it always was
+  (`arrange.drum_rests` reads it off the schedule), later ones a hash;
+- **the loop, a section, its chunks and the export agree**: a tiled hit
+  carries what it rolls from — `k` `[seed, step, at]` for its own chance
+  (`song_model._tile_hits`), `kr` `[seed, step, at, the first pass's
+  answer]` for its row's (`_tile_probs`) —
+  (`test_every_pass_of_a_beat_rolls_afresh_in_the_loop_a_section_and_its_chunks`);
+- a beat that rolls nothing keeps its one pass, its render and its key; one
+  that does has `drum_chance` in its loop key (`RenderInputs.key`), so
+  nothing cached from when every pass was alike is served. No
+  `RENDER_REV` bump.
+- The MIDI file holds the ROLLED result (each pass's hits), not the odds.
 - **The note grid has the same rule**: a step's chance
   on Perform's roll (`Arrangement.note_chance`, `arrange.note_roll`) is
   `hit_roll` of the step and a seed of the pitch classes starting there —
@@ -221,11 +230,11 @@ and the schedule is the one it always was.
 ### The sidechain
 
 `fxrack.kick_steps` (the kicks a `sidechain` unit ducks on, and part of
-its stem's key) follows the row rule hit by hit: **a kick whose chance
-is 0 never ducks; any other chance is not followed** (the duck is on
-every programmed kick, as for the row's `prob`). What a hit says about
-WHEN is followed, because it is a fact of the pattern and not a roll: a
-**nudged** kick ducks where it lands (a step number with a fraction;
+its stem's key) reads the schedule's own rolls (`arrange.drum_rests`):
+**a kick its chance, or its row's, rests ducks nothing**, pass by pass.
+The live keys know one pass of a loop that plays several, so they duck on
+every kick that may play (`kick_steps(arr, rolled=False)`, `fxlive`).
+What a hit says about WHEN is followed too: a **nudged** kick ducks where it lands (a step number with a fraction;
 one nudged before step 0 at the loop's end) and a **ratcheted** kick on
 every retrigger. Swing — the kit's or the row's — is not followed. A
 pattern with no per-hit data answers whole step numbers.

@@ -48,16 +48,16 @@
           {%- if d.section %}
           {%- for x in d.variants if not x.id and x.var != "fill" %}
           {%- set into = {"section_id": d.section.id, "track_id": d.track.id, "var": x.var} %}
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="/song/cell/variation" hx-vals='{{ into | tojson }}' hx-swap="none"
+          <button type="button" class="menu-item rowtool" data-i="copy" data-d="The same groove, a few light hits traded" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="/song/cell/variation" hx-vals='{{ into | tojson }}' hx-swap="none"
                   title="a few of its light hits traded, the groove kept: variation {{ x.var }}, for this cell">a varied {{ x.var }}</button>
           {%- endfor %}
           <hr class="menu-sep">
           {%- endif %}
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="{{ tool }}fill" hx-swap="none" data-anim="roll"
+          <button type="button" class="menu-item rowtool" data-i="steps" data-d="In its last bar, everywhere it plays" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="{{ tool }}fill" hx-swap="none" data-anim="roll"
                   title="A fill in THIS pattern's last bar (every section playing it follows)">a fill in this pattern</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="{{ tool }}sparser" hx-swap="none"
+          <button type="button" class="menu-item rowtool" data-i="fall" data-d="The weakest hits out, the kick kept" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="{{ tool }}sparser" hx-swap="none"
                   title="This pattern's weakest hits out — never a kick on the beat, never the backbeat">this pattern, sparser</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="{{ tool }}busier" hx-swap="none"
+          <button type="button" class="menu-item rowtool" data-i="rise" data-d="Ghost notes and offbeats added" popovertarget="ptm-dvary" popovertargetaction="hide" hx-post="{{ tool }}busier" hx-swap="none"
                   title="Ghosts and offbeats into this pattern — never a kick">this pattern, busier</button>
         </div>
       </span>

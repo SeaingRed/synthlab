@@ -172,6 +172,9 @@ def test_a_note_due_later_starts_in_the_block_nearest_its_time(tmp_path):
         [[0, {**on, "at": 40 * q + 0.7 * q}], [0, {**off, "at": 80 * q}]],  # rounds up
         [[41, on], [80, off]],
         [[0, {**on, "at": 40 * q}], [10, {"type": "allOff"}]],  # dropped
+        # its end goes with it: no second message is needed to let it go
+        [[0, {**on, "at": 40 * q + 0.3 * q, "end": 80 * q + 0.2 * q}]],
+        [[0, {**on, "at": 40 * q}], [10, off]],  # let go before it is due
     ]
     job = {"p": p, "blocks": 160, "plans": plans}
     (tmp_path / "w.cjs").write_text(WORKLET, encoding="utf-8")
@@ -190,7 +193,7 @@ def test_a_note_due_later_starts_in_the_block_nearest_its_time(tmp_path):
         check=True,
         timeout=300,
     )
-    timed, plain, late, plain_late, dropped = (
+    timed, plain, late, plain_late, dropped, ended, cancelled = (
         np.array(x) for x in json.loads(res.stdout)
     )
     assert np.abs(timed[: 40 * 128]).max() == 0  # nothing before its block
@@ -198,3 +201,5 @@ def test_a_note_due_later_starts_in_the_block_nearest_its_time(tmp_path):
     assert np.array_equal(timed, plain)
     assert np.array_equal(late, plain_late)
     assert np.abs(dropped).max() == 0
+    assert np.array_equal(ended, plain)
+    assert np.abs(cancelled).max() == 0  # (it started, and nothing ended it)

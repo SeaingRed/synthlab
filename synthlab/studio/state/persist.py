@@ -187,8 +187,12 @@ class Persistence:
 
     def project_payload(self) -> dict:
         """Everything save() writes (including its own "v"), tagged so
-        import can recognise it."""
-        return {"format": self.PROJECT_FORMAT, **self._payload()}
+        import can recognise it, and the Voice page beside it
+        (`voicekeep.payload`: in files of its own, so in no state.json)."""
+        from .. import voicekeep
+
+        voice = {"voice": voicekeep.payload(self.data_dir)}
+        return {"format": self.PROJECT_FORMAT, **self._payload(), **voice}
 
     def load_project(self, data: dict) -> None:
         """Replace the session with an exported project (raises ValueError
@@ -199,8 +203,14 @@ class Persistence:
             self._apply_or_restore(self._migrate(data))
         except Exception as err:  # any failure is a rejected import, never a 500
             raise ValueError(f"corrupt project: {err}") from err
+        from .. import voicekeep
+
         self.version_due = 0.0  # another session: its versions start over
         self.save()
+        try:
+            voicekeep.restore(self.data_dir, data.get("voice"))
+        except OSError:  # the session is in: the page stays as it was
+            log.warning("project: the Voice page not restored", exc_info=True)
 
     # -- everything back to a new session's ------------------------------------
     BEFORE_RESET = "before-reset.json"

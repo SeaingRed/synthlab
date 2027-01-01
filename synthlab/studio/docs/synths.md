@@ -14,13 +14,10 @@ in `lanes-and-layers.md`. Index: `README.md`.
 **Synths is a bench, Perform is the sequencer.** The note grid, the
 velocity/slide lanes live in Perform (`fragments/transport.html`); the
 song is arranged on the Song page. Synths keeps only what
-shapes a *sound*, laid out by job (grid areas
-`head / dock strip chain panels fx perform bass keys`, both breakpoints):
-the sound strip (`fragments/sound_bar.html`, `id="sound-bar"`, a
-`display: contents` form — play, `sound_id.html` name/"edited"/layer,
-undo, compare A/B + morph, bounce, the one Save; then the rail —
-phrase, beat, key — with `#analysis` at its end; the layer strip below
-or beside — see "The sound strip's layout" below and "Layer strip" in `lanes-and-layers.md`),
+shapes a *sound*, top to bottom: the sound strip
+(`fragments/sound_bar.html`, `id="sound-bar"` — play, `sound_id.html`
+name/"edited"/layer, compare A/B + morph, undo, Evolve, Send, the one
+Save, the read-outs `#analysis`; the layer strip below or beside — see "The sound strip's layout" below and "Layer strip" in `lanes-and-layers.md`),
 the signal-chain bar (`chain.html`,
 `studio/chain.py`: one stage per panel in engine order + the active
 modulators), the panels in signal order (`paramui.PARAM_GROUPS`: Source,
@@ -28,8 +25,9 @@ Filter, Vowel, Amp envelope, Character, Motion — full-word labels unique
 across groups, `hint` tooltips, `SUBHEADS` row headings, mod slots drawn
 as one `.route` line each; the FM4 operator panel, wavetable
 picker and sync block are drawn rows of the same fields:
-`sounds-and-breeding.md`, "Oscillator panels"), FX, a folded "Perform controls" (macros + XY),
-Bass check, and last the sticky `.keys-dock` (piano, Monitor — `space`
+`sounds-and-breeding.md`, "Oscillator panels"), the two FX racks side by
+side, the macros, and last the sticky `.keys-dock` — everything that
+*plays* the sound is in its head ("The play bar and its deck" below) (piano, Monitor — `space`
 and `volume`, **not** part of the patch; Room is saved beside it with the
 other keys settings: `keys-and-midi.md`, "The keyboard dock" — and the
 chord bar with its Play tools drawer). `#sound-id`, `#signal-chain` and
@@ -52,8 +50,9 @@ type's icon beside it (`.dock-quick`: the list, opened at that type), Alt+B
 where it is found at once, and the folded column keeps no width at any
 size. **It moves** like any
 module of the page (`synths.sounds`, taken by its title row —
-`frontend.md`, "Workspace: modules you can move"): under the FX racks,
-beside the panels, tabbed with Bass check; Reset puts it back at the
+`frontend.md`, "Workspace: modules you can move"; dropped beside another
+module it takes a list's width, however wide it stood): under the FX racks,
+beside the panels, tabbed with the macros; Reset puts it back at the
 left. Moved, ‹ folds it where it stands (a column of its own goes; under
 or tabbed with others it keeps its head, ‹ turned ›) and Sounds › opens
 it in place; its head and filter stay put over its own scroll wherever
@@ -110,6 +109,11 @@ still / moving, from the stored patch, its FX and its measured centroid).
 A new genre tag needs a place in `GROUPS` and nothing else
 (`tests/studio/test_soundfind.py` fails on one without).
 
+The cards stand in as many columns as the panel holds (`auto-fill`: two at
+its own width, one pulled in, three pulled out), the row's buttons over the
+name under the pointer. `S.listStep` (sounddock.js) is where an arrow goes in
+a list in columns; the Song page's list uses it too.
+
 `GET /fragment/dock-index` carries the table and soundfind.js searches it:
 every word typed must be found, in the name or in any name its type,
 genres and character go by ("warm dnb pad", "303", "rhodes"). Type, genre
@@ -129,7 +133,7 @@ it. It is arithmetic on measurements: nobody has judged the pairs by ear.
 onto lines of their own, no Phrase / Beat / Key in three rows of
 different lengths, no read-outs floating where they land.) The strip
 (`views/editor.html` `.sound-strip` › `.ss-grid` › `.ss-sound` + the
-layer strip; style.css 7a2) is three parts, each wrapping **whole**:
+layer strip; style.css 7a2) is two parts, each wrapping **whole**:
 
 - **Identity**: ▶ · the name (`--fs-l`) over one line of facts — "Layer 1
   of 4 ▶ the phrase · hold · 1 bar" (`.sb-title`: `#sound-id` drawn as
@@ -137,12 +141,8 @@ layer strip; style.css 7a2) is three parts, each wrapping **whole**:
   sound's waveform (soundwave.js) · A, the crossfader, B ("A/B compare") ·
   Undo · ⚄ Evolve ▾ ("The Evolve pad"; ▾ holds Mutate) · Send ▾ (every way
   out of the page: Bounce, Resample, → Song…) · Save sound….
-- **The rail**: the hands ("Two hands") · Phrase · Beat, the read-outs a
-  **meter window** at its end (`#analysis`: a well, each a value over its
-  unit). The key and tuning are not here: they are the keyboard dock's
-  (`fragments/kbd_key.html`, region `kbd-key`), beside the keys they
-  change. The form and `.sb-listen` are `display: contents`, so the cells
-  and the read-outs (outside the OOB-swapped form) are one flow.
+- **The read-outs**: a **meter window** at the strip's end (`#analysis`: a
+  well, each a value over its unit).
 - **The layers**: under the sound, or **beside it from a 1500 px strip**
   (a container query on `.sound-strip`, `strip`: the sound list open or
   folded decides it as much as the window — a window media query at
@@ -161,6 +161,30 @@ ragged rows → this layout): 1280 253 / 223 → 244 / 231; 1600 201 / 171 → 2
 fits on one line but for the read-outs, which take a line of their own at
 the rail's end (comfy 1360 px +30, 1280 folded +8; dense 1310 +4).
 
+### The play bar and its deck
+
+**What plays the sound is at the keys** (the page used to hold the phrase
+in the strip, a looper above the panels and a fold of play tools under
+them). Two parts:
+
+- **The play bar** (`fragments/play_bar.html`, region `play-bar`, in the
+  keyboard dock's head; empty on every page but Synths): the deck's tabs,
+  Two hands, Phrase (or Hear, on a song track's sound), Beat ▾ and its
+  kit. It is a form of its own, `#play-bar`, outside `#view`: the patch
+  form `hx-include`s it, and a view swap brings it out of band, as it does
+  the dock's key. A script that wants the phrase reads `#play-bar`, never
+  ▶'s own form (transport.js `playsOf`).
+- **The play deck** (`#play-deck` in `views/editor.html`,
+  `static/playdeck.js`): the looper, the XY pad, the Perform FX and the
+  bass check, **one at a time over the keys, or none**. Which is open is
+  `<html data-play>`, kept per browser (`synthlab.playdeck`). A pane put
+  away goes on working — the looper's loops play round and Space still
+  records — so its tab carries a lamp, and a recording begun with the deck
+  shut opens it. The panes are not modules of the workspace.
+
+On a narrower dock the tabs are icons alone (the open one keeps its name),
+then the visualisers give the head up.
+
 ### The bench tiles the window
 
 On a desktop window (> 900 px) Synths, Bass and Voice are one raised
@@ -174,9 +198,9 @@ wider margins:
 | width | Synths |
 |---|---|
 | 901+ | to 1200 px, the panels flow down balanced columns (`#patch`, CSS columns; the `.pcol` wrappers are `display: contents`) |
-| 1200+ | the panels stand in **three `.pcol` columns** (to 1600, a grid: Source, Character \| Filter, Vowel \| Amp envelope, Mod matrix with Motion and Modulators under them), so Source, Filter and Amp head the first screen of a laptop window — the balanced columns put Filter under Source, below the fold, and headed the second with Vowel; Perform (macros, XY) and Bass check side by side; both are `<details class="rack">` whose content is always shown here (`::details-content`), so nothing a user tweaks is behind a disclosure — closed and foldable below 1200 |
-| 1600+ | **four `.pcol` columns**, set in `views/editor.html`'s `layout`: Source, Character \| Filter, Vowel \| Amp envelope, Mod matrix \| Motion, Modulators (a group `layout` does not name joins the last) |
-| 2200+ | six across: the FX pedalboard and the Perform / Bass modules stand beside the panels — the whole instrument on one screen |
+| 1200+ | the panels stand in **three `.pcol` columns** (to 1600, a grid: Source, Character \| Filter, Vowel \| Amp envelope, Mod matrix with Motion and Modulators under them), so Source, Filter and Amp head the first screen of a laptop window — the balanced columns put Filter under Source, below the fold, and headed the second with Vowel |
+| 1600+ | **four `.pcol` columns**, set in `views/editor.html`'s `layout`: Source, Character \| Filter, Vowel \| Amp envelope, Mod matrix \| Motion, Modulators (a group `layout` does not name joins the last); three from 1600 to 2040 while the Assistant is open |
+| 2200+ | the same four, each pane taller (the filter and envelope drawings grow, the folded sections open); two empty FX racks share the line half and half, one empty rack gives the other its room |
 
 - **A row is a slider or a knob cell** (`fragments/param_row.html`,
   `dials`): the parameters that come in runs (an oscillator's level /
@@ -196,6 +220,13 @@ wider margins:
   `patch-idle` trigger and audio.js moves the marks. Still usable.
   (Measured: unison detune and spread change nothing with one voice and
   glide nothing on hold / arp / stab.)
+  **Idle because of a type picked is not drawn at all**
+  (`paramui.HIDDEN_BY_TYPE`, one rule in style.css): no filter, no cutoff;
+  a shape that cannot bend, no warp; noise, no octave or detune. The menu
+  that brings a row back always stays, and a control idle because an amount
+  is 0 is only faint — its amount is beside it. A rack does the same
+  (`fxrack.unread`): a synced unit shows no rate or time of its own, an
+  insert set to none no amount, a chromatic autotune no key.
 - **The mod matrix is its own module** (`#panel-mod-matrix`: Motion's
   `modN_*` fields — 60 for its twelve slots, `paramui.ROUTE_FIELDS`,
   the Jinja global `route_fields` — same form). Its `#patchbay` is a *view* of the
@@ -386,7 +417,7 @@ wider margins:
 - **No per-layer meter**: the loop is one mixed buffer and the live
   voice's `load` reports are CPU, not level — a meter per lane needs an
   analyser per lane. Not built.
-- `bench.js` also: the `.player`, the docked agent drawer (`#agent-pin`).
+- `bench.js` also: the `.player`.
   (A read-out you can type into is every view's — tweaktype.js — and
   the context menus are menu.js's: a layer, an FX unit, a route, a sound
   and a slice declare `data-ctx` and their buttons `data-menu`.)
@@ -534,7 +565,7 @@ The phrase is one bar, so over the beat the mix loops the beat's bars
 
 **The beat is the loop's beat.** Synths picks which beat loop to play
 so the synths can be played over the top. There is no second beat for Synths: **Beat ▾** (`beatpick.py`, a
-`.tcluster` beside the phrase in `sound_bar.html`) sets the working
+`.tcluster` beside the phrase in `play_bar.html`) sets the working
 loop's drum lane — the one Perform's rack and the Drums page show, and
 its `title` says so. Its choices, each the move another page already
 makes, through the same state methods:
@@ -614,7 +645,7 @@ four stand in one row where they fit, each knob beside its name.
 
 **The looper** (`fragments/looper.html`, `static/looper.js`, its recorder
 `static/looprec-worklet.js`, its audio in hand `static/looptake.js`; the
-module `synths.looper`, its own grid area under the sound strip): twelve slots, A-L, each a loop of
+module `synths.looper`, a pane of the play deck): twelve slots, A-L, each a loop of
 everything heard (or the keys alone), recorded on the loop's bar lines and played round
 until stopped, at its own level — a whole song played live, layer on
 layer. No route of its own but the set's (`POST /looper/song`, song.md,
@@ -782,7 +813,7 @@ MIDI control of the pads.
 ## Perform FX
 
 **The Perform FX strip** (`fragments/pfx.html`, `static/pfx.js`, module
-`synths.pfx`, in the Perform fold;
+`synths.pfx`, a pane of the play deck;
 `tests/studio/test_perform_fx_strip.py`): six hold pads on **the whole
 output, after the volume**. audio.js's `insertFx(a, b)` puts the strip
 between `out` and the limiter, so the looper's loops (which come in at
@@ -837,17 +868,17 @@ it; the key itself is in the top status strip (the bar does not say
 Chord mode (`studio/chords.py`, `static/chords.js`): the Synths
 keyboard's "each key plays" (`#kbd-plays`, the dock's Play segments: a note, or a voicing —
 `keys-and-midi.md`, "The keyboard dock"); anything but a note is chord
-mode, which builds the in-scale chord on the nearest
-scale tone (`chord_for_midi`, mirrored client-side as `chordAt`) and plays
-it through the same `window.synthlab.piano` bridge — so QWERTY, pointer
+mode, which builds the in-scale chord the key stands for
+(`chordkeys.js` `place`: `keys-and-midi.md`, "The chord a key plays") and
+plays it through the same `window.synthlab.piano` bridge — so QWERTY, pointer
 and MIDI all inherit it. `chords.js` intercepts in **window capture**
 (`stopImmediatePropagation`) so piano.js never sees the single note.
 Chord pads (I–VII, keys 1–7) and the code line (`C4`, `Am7`, `vi`)
 come from `chord_sets` in `page_context`; **note pads** (`note_pads`,
 `chords.scale_notes`: every tone of the key over octaves 3–4) sit above
 them and follow "each key plays" (harmonics never become chords). Bass Lab is folded into the
-Synths page as the "Bass check" `<details>` (route `/view/bass` kept: the
-page is "Bass check" too, linked from the details as "Low roots ▸"; it has
+Synths page as the play deck's "Bass check" (route `/view/bass` kept: the
+page is "Bass check" too, linked from it as "Low roots ▸"; it has
 the bench's ▶ — Space plays the phrase at the root in force, the quick key
 pressed (`aria-pressed`) — because its keys move a render, `"bass"`'s,
 that Synths' ▶ and meters never play; the sub spectrum is THE signal
@@ -859,10 +890,9 @@ render it; `bass_panels.html`'s root carries its own `hx-get`/`hx-trigger`
 so it keeps refreshing after the placeholder is swapped away. On Synths
 the Bass check and the sub spectrum are two modules
 (`synths.bass`: the mono and phone cards, Low roots ▸; `synths.sub`,
-`#bass-sub`) in the one `<details>`, which is only their place: asked from
+`#bass-sub`) in the one pane of the play deck: asked from
 Synths, `/fragment/bass` draws the two cards and sends `#bass-sub` out of
-band (fragments/bass_sub.html, the plot fragments/sub_plot.html), so the
-sub spectrum lands wherever it was moved. Macros and the XY pad are two
-modules the same way (`synths.macros`, `synths.xy`), and the two FX racks
+band (fragments/bass_sub.html, the plot fragments/sub_plot.html). Macros
+is a module of the page (`synths.macros`), and so are the two FX racks
 (`fx.layer`, `fx.master`) — `frontend.md`, "Workspace: modules you can
 move".

@@ -7,7 +7,9 @@
 //   every other row, so the run goes Z → /, then ' → A, then Q → ], each
 //   row starting above where the one below it ended. chords.js asks
 //   `snake()` where it turns a key into its place in the run (`at`). Or
-//   "level": no row carries on, each starts on the same note (`level()`).
+//   "level": no row carries on, each starts on the same note (`level()`). Or
+//   "fourths": each row a fourth over the one under it (five semitones on
+//   the piano, three notes of the key), so one shape is one chord anywhere.
 // - **the halves** (`#kbd-halves`, synthlab.halves): the left hand's keys
 //   (Q–T, A–G, Z–B) and the right hand's (the rest of each letter row) each
 //   play a choice of their own — "rows" (what the panel's rows say), "drums",
@@ -41,7 +43,8 @@
 // 106 -> 109: which sound a half plays.
 // 109 -> 110: the order "level".
 // 110 -> 114: the number row's half when both have a choice, a key's drum (keysetup.js).
-// Budget: <= 114 code lines.
+// 114 -> 115: the order "fourths".
+// Budget: <= 115 code lines.
 
 (() => {
   "use strict";
@@ -77,9 +80,10 @@
   const mate = (s) => (!own("left") ? "left" : !own("right") ? "right" : ["left", "right"].find((h) => halves[h].plays === S.rowPlays(s)) || "");
   S.keyOrder = {
     snake: () => snake() && rowsLayout(),
+    fourths: () => order === "fourths" && rowsLayout(),
     level: () => order === "level" && rowsLayout(),
     split,
-    on: () => (snake() && rowsLayout()) || split(),
+    on: () => ((snake() || order === "fourths") && rowsLayout()) || split(),
     own: (s) => !!cut(s) && own(cut(s)),
     plays: (s) => (cut(s) && own(cut(s)) ? halves[cut(s)].plays : S.rowPlays(s.split(":")[0])),
     octave: (s) => (rowsLayout() ? halves[cut(s) || mate(s) || "right"].oct : 0),

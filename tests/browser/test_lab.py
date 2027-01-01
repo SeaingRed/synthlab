@@ -744,6 +744,7 @@ def test_a_whole_stem_goes_onto_the_song_and_plays_through_a_repeat(lab, tmp_pat
     assert heard > 1e-3
     page.click('[data-song-action="stop"]')
 
+    page.click('[popovertarget="song-export-pop"]')
     with page.expect_download() as dl:
         page.click(".song-export button[type=submit]")
     wav = tmp_path / "song.wav"

@@ -85,7 +85,7 @@ from ..arrange import arrangement_from_form
 from ..events import ORIGIN_HEADER
 from ..gen import build, chordtrack
 from ..gen import drums as gd
-from ..render import RenderError
+from ..render import RenderError, Superseded, while_wanted
 from ..routing import (
     OutsideLock,
     StrForm,
@@ -103,6 +103,7 @@ from .songedit import (
     commit_song,
     edit_answer,
     edit_landed,
+    heard_in,
     listed,
     posted_int,
     posted_name,
@@ -153,10 +154,16 @@ def song_plan(
     looping, at `svc.song_head_gain` (`"head": true`); the page plays it
     and swaps the whole plan in at a pass start. Once the song's gain is
     known the answer is the whole plan. `quiet`: the page getting ready
-    before anyone presses ▶, so no progress is shown. `shape`: the plan of
+    before anyone presses ▶, so no progress is shown, and the newest such ask
+    alone goes on (`svc.quiet_plans`): an edit's used to render every version
+    of the song before it to the end first. One given up answers 204, what it
+    had rendered cached. `shape`: the plan of
     a song playing through the live mixer (songlive.js) — renders nothing."""
     song, master = svc.song_snapshot()
     first = (sm.section_index(song, at) if at else 0) or 0
+    if quiet:
+        svc.quiet_plans += 1
+    mine = svc.quiet_plans
 
     def run() -> Response:
         # the plan is where an edited song's sections render (its gain
@@ -164,9 +171,12 @@ def song_plan(
         if shape:
             return JSONResponse(svc.song_plan(song, master, shape=True))
         if quiet:
-            return JSONResponse(
-                svc.song_plan(song, master, head=head, at=first, ahead=False)
-            )
+            try:
+                with while_wanted(lambda: svc.quiet_plans == mine):
+                    plan = svc.song_plan(song, master, head=head, at=first, ahead=False)
+            except Superseded:
+                return Response(status_code=204)
+            return JSONResponse(plan)
         steps = 4 if head else 2 * len(song["sections"])
         with svc.events.task("Rendering song", steps) as task:
             # never `ahead`: past 0.7 s the page plays the live tracks instead,
@@ -773,7 +783,14 @@ def track_mix(request: Request, track_id: str, form: StrForm, svc: Svc):
     # a fader drag posts all the way: one step a gesture
     if "gain" in form:
         return commit_song(
-            svc, change, label="track level", key=f"gain:{track_id}", soon=True
+            svc,
+            change,
+            label="track level",
+            key=f"gain:{track_id}",
+            soon=True,
+            sections=heard_in(svc.state.song, track_id)
+            if set(form) == {"gain"}
+            else None,
         )
     if "role" in form and not {"mute", "solo"} & set(form):
         return commit_song(svc, change, label="track role", soon=True)

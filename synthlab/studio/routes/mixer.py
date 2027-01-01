@@ -35,7 +35,7 @@ from fastapi import Request, Response
 from .. import clips, irs, mixer, takecomp
 from ..render import RenderError
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
-from .songedit import commit_song
+from .songedit import commit_song, heard_in
 
 router = studio_router()
 
@@ -92,6 +92,10 @@ def mix_strip(request: Request, track_id: str, form: StrForm, svc: Svc) -> Respo
         label=lambda: said.get("label"),
         key=lambda: said.get("key"),
         soon=True,
+        # a drag of the level or the pan: what it changes is known
+        sections=heard_in(svc.state.song, track_id)
+        if set(values) <= {"gain", "pan"}
+        else None,
     )
 
 

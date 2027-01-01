@@ -75,7 +75,7 @@
     <select class="field field-s" name="role" aria-label="{{ x.name }} role"
             hx-post="/song/track/{{ x.id }}/mix" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"{{ ' disabled' if x.kind == 'audio' }}>
       <option value="" {% if not x.role %}selected{% endif %}>—</option>
-      {% for r, label in mix_roles %}<option value="{{ r }}" {% if x.role == r %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for r, label in mix_roles %}<option value="{{ r }}"{{ oa("role", r) }} {% if x.role == r %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
   {#- the strip's rack, as a patch lead: in, each unit, out to the master.
       A synth's or the kit's is its sound's chain: the units are a button

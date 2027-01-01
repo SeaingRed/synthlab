@@ -495,19 +495,18 @@ input[type="number"] { field-sizing: content; min-width: 6ch; }
 .cockpit {
   display: grid; gap: 12px; padding: 12px;
   grid-template-columns: min(var(--dock-w, 260px), 34vw) minmax(0, 1fr); /* --dock-w: layout.js splitter */
-  grid-template-areas: "head head" "dock strip" "dock looper" "dock chain" "dock panels"
-    "dock fx" "dock perform" "dock bass" "dock keys";
-  grid-template-rows: auto auto auto auto 1fr auto auto auto auto;
+  grid-template-areas: "head head" "dock strip" "dock chain" "dock panels"
+    "dock fx" "dock macros" "dock deck" "dock keys";
+  grid-template-rows: auto auto auto 1fr auto auto auto auto;
   min-height: calc(100dvh - var(--top-h) - var(--keys-h));
 }
 .dock { grid-area: dock; min-width: 0; }
 .panels { grid-area: panels; min-width: 0; } .transport { grid-area: transport; min-width: 0; }
 .sound-strip { grid-area: strip; min-width: 0; }
-.cockpit > .looper { grid-area: looper; min-width: 0; }
+.cockpit > .macro-rack { grid-area: macros; min-width: 0; }
+.cockpit > .play-deck { grid-area: deck; min-width: 0; }
 .signal-chain { grid-area: chain; min-width: 0; }
 #fx-rack { grid-area: fx; min-width: 0; }
-.perform-tools { grid-area: perform; min-width: 0; }
-.cockpit > .bass-check { grid-area: bass; min-width: 0; }
 /* the keyboard dock is the page frame's (base.html, after #view): Synths'
    `keys` area is its place, an empty slot keysbar.js measures it by */
 .keys-slot { grid-area: keys; min-width: 0; }
@@ -517,7 +516,7 @@ input[type="number"] { field-sizing: content; min-width: 6ch; }
 
 @media (max-width: 900px) {
   .cockpit { grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "strip" "looper" "keys" "chain" "panels" "fx" "perform" "bass";
+    grid-template-areas: "head" "strip" "deck" "keys" "chain" "panels" "fx" "macros";
     grid-template-rows: none; }
   .cockpit.dock-collapsed { grid-template-columns: minmax(0, 1fr); }
   .cockpit.dock-collapsed .view-head > .dock-expand, .dock-title .dock-toggle { display: none; }
@@ -966,6 +965,13 @@ html[data-motion="calm"] .sound-card.just-saved { animation: none; background: c
 :where(#patch, .patch-panel) .param[data-idle] > :is(input, select, .seg) { opacity: 0.45; }
 :where(#patch, .patch-panel) .param[data-idle] > :is(label, output, :where(.param-name)) { color: var(--text-dim); }
 :where(#patch, .patch-panel) .param[data-idle]:is(:hover, :focus-within) > :is(input, select, .seg) { opacity: 0.8; }
+/* a row its type does not read (paramui.HIDDEN_BY_TYPE: a filter's cutoff with
+   no filter, a warp on a shape that cannot bend) is not there at all: the pick
+   that brings it back is. An amount at 0 only dims what follows it. */
+:where(#patch, .patch-panel) .param[data-idle]:is(#row-cutoff, #row-resonance, #row-key_track, #row-filter_env,
+  #row-fm_amount, #row-ring_mod, #row-osc2_sync, #row-sync_pitch,
+  #row-osc1_warp, #row-osc1_warp_amt, #row-osc1_warp2, #row-osc1_warp2_amt, #row-osc1_octave, #row-osc1_detune,
+  #row-osc2_warp, #row-osc2_warp_amt, #row-osc2_warp2, #row-osc2_warp2_amt, #row-osc2_octave, #row-osc2_detune) { display: none; }
 /* ☰ compact list (audio.js, either density): one line a sound — the name,
    its spark and the actions beside it, the tags gone */
 .dock-title .sounds-compact { margin-left: auto; }
@@ -1081,8 +1087,8 @@ html[data-sounds-compact] .sound-card {
 .ss-sound { display: flex; flex-wrap: wrap; align-items: center;
   align-content: center; gap: var(--s15) var(--s4); min-width: 0; overflow-x: clip; overflow-clip-margin: var(--s1); }
 .sb-row { display: flex; align-items: center; gap: var(--s15) var(--s4); flex-wrap: wrap; min-width: 0; }
-.sound-bar, .sb-listen { display: contents; }
-.sb-identity { flex: 1 0 100%; column-gap: var(--s3); }
+.sound-bar { display: contents; }
+.sb-identity { flex: 1 1 0; column-gap: var(--s3); }
 /* the name, prominent, over one line of facts: "Layer 1 of 4 ▶ the phrase · hold · 1 bar"
    (#sound-id is its own region: drawn as contents here, so its facts and
    ▶'s cue share the second line — the ::after is the line break) */
@@ -1170,15 +1176,15 @@ html[data-hands] .kr-lanes, html[data-hands] .row-lane { visibility: hidden; }
 .ev-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s1); }
 /* the rail: a cell a cluster, its label one width so the controls of the
    cells that start a line stand in line; a hairline between two on a line */
-.sound-bar .tcluster { position: relative; border: 0; margin: 0; padding: 0; display: flex;
+.play-bar .tcluster { position: relative; border: 0; margin: 0; padding: 0; display: flex;
   align-items: center; gap: var(--s15); flex-wrap: nowrap; min-width: 0; }
-.sound-bar .tcluster:last-of-type { margin-left: 0; }
-.sound-bar .tcluster + .tcluster::before { content: ""; position: absolute; top: 2px; bottom: 2px;
+.play-bar .tcluster:last-of-type { margin-left: 0; }
+.play-bar .tcluster + .tcluster::before { content: ""; position: absolute; top: 2px; bottom: 2px;
   left: calc(var(--s4) / -2 - 0.5px); border-left: 1px solid var(--line); pointer-events: none; }
-.sound-bar .tcluster legend { float: left; min-width: 4.5em; padding: 0; font-size: var(--fs-xs);
+.play-bar .tcluster legend { float: left; min-width: 4.5em; padding: 0; font-size: var(--fs-xs);
   font-weight: var(--fw-b); letter-spacing: var(--track-caps); text-transform: uppercase;
   color: var(--text-dim); }
-.sound-bar label { display: flex; align-items: center; gap: var(--s1);
+.play-bar label { display: flex; align-items: center; gap: var(--s1);
   font-size: var(--fs-s); color: var(--text-dim); }
 .vsbeat .led { margin-right: var(--s1); }
 .vsbeat :checked ~ .led { background: var(--accent); box-shadow: 0 0 8px oklch(from var(--accent) l c h / 0.9); }
@@ -1241,7 +1247,7 @@ html[data-hands] .kr-lanes, html[data-hands] .row-lane { visibility: hidden; }
 .talk-pop:not(:popover-open) { display: none; }
 .talk-pop label { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: var(--s15); font-size: var(--fs-xs); }
 .talk-rec, .talk-rec[aria-pressed="true"], .key-rec { color: var(--danger-text); } /* (the dock's ⏺ Rec too: red until it records, then red and pulsing) */
-.sound-bar .sb-heard { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.play-bar .sb-heard { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
 .layer-strip .ls-add { margin-left: auto; }
 .ls-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto auto auto auto auto auto; }
@@ -1537,7 +1543,7 @@ html[data-looper-rec="rec"] #piano::before {
 .keys-dock:not(.folded) .kbd-sum { display: none; }
 /* a page in a frame (the Song page's sound dock): there, not drawn — the
    page round the frame has its own, and typing in the frame still plays */
-html[data-embed] .keys-dock { display: none; }
+html[data-embed] .keys-dock > :not(.kbd-head), html[data-embed] .kbd-head > :not(.play-bar), html[data-embed] :is(.deck-tabs, .play-deck) { display: none; }
 .keys-dock.folded { padding-block: var(--s1); }
 .keys-dock .pkey { height: 72px; }
 .keys-dock .pkey.black { height: 44px; }
@@ -1654,6 +1660,7 @@ html[data-keyrec="rec"] .kbd-grp.kbd-rec {
 .arp-pop label { display: grid; grid-template-columns: 1fr auto; gap: var(--s1); align-items: center; color: var(--text-dim); font-size: var(--fs-xs); }
 .arp-pop label > input { grid-column: 1 / -1; width: 100%; }
 .arp-pop output { color: var(--signal-text); }
+.arp-say { margin: 0; max-width: 44ch; min-height: 2.6em; font-size: var(--fs-xs); color: var(--text-dim); text-wrap: pretty; }
 .arp-pop[popover] { position-anchor: --arp-set; position-area: top span-right;
   position-try-fallbacks: flip-block, flip-inline; inset: auto; margin: 0 0 var(--s1); }
 /* the arp pattern's editor (fragments/arp_pattern.html): a popover of every
@@ -1741,8 +1748,6 @@ html:is([data-keylayout="letters"], [data-keylayout="columns"]) .pkey.down::afte
 .keys-dock { anchor-name: --keys-dock; }
 .play-tools { inset: auto; margin: 0 var(--s2) var(--s1) 0; position-anchor: --keys-dock;
   position-area: top; justify-self: end; width: min(760px, calc(100vw - 32px)); }
-.perform-tools > summary, .cockpit > .bass-check > summary {
-  cursor: pointer; font-size: var(--fs-s); color: var(--text); }
 .summary-sub { font-size: var(--fs-xs); color: var(--text-dim); margin-left: var(--s2); }
 .play-tools-body { display: grid; gap: var(--s2); max-height: 50vh; overflow: auto; padding: 0 2px; }
 /* The typing keys' panel (keysetup.js): what they play now in words and as a
@@ -1966,11 +1971,6 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
   .chain-stages li { flex: 0 0 auto; }
   .stage { min-height: 44px; }
 }
-.perform-tools { background: var(--bg-raised); border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 10px 14px; }
-.perform-tools-body { display: grid; gap: 12px; margin-top: 10px; align-items: start;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-@media (max-width: 900px) { }
 .fx-param { display: grid; grid-template-columns: 6.5rem 1fr 3rem; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
 .fx-param input[type="text"] { font-family: monospace; letter-spacing: 0.2em; }
 .sliderow .cell { height: 14px; border-radius: 6px; }
@@ -2405,7 +2405,11 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
   grid-template-columns: 126px repeat(var(--steps, 16), minmax(var(--step-min), var(--step-max, 1fr))); }
 .drum-grid-8 .rowhead { position: sticky; left: 0; z-index: 2;
   background: var(--bg-raised); box-shadow: 6px 0 6px -6px var(--bg); }
-.drum-grid-8 .playhead { left: 129px; }
+/* as the piano roll's (section 25): one column as wide as the pattern and
+   the playhead placed in it, so a pattern wider than its box has the line
+   cross all its steps, not the part in view */
+.grid.drum-grid-8 { grid-template-columns: minmax(max-content, 1fr); }
+.drum-grid-8 > .playhead { left: 129px; grid-column: 1 / -1; }
 .rowhead { display: flex; align-items: center; gap: 3px; min-width: 0; }
 .rowhead .rowlabel { width: 40px; flex: none; }
 .rowhead .row-src { font-style: normal; color: var(--signal-text); margin-left: 2px; }
@@ -2814,7 +2818,7 @@ html[data-motion="calm"] .point-name { transition: none; }
   padding: 8px 110px 8px 12px; overflow-x: auto; scrollbar-width: none; background: var(--bg-raised); border: 1px solid var(--line);
   border-radius: var(--r-m); }
 .song-undo, .song-transport, .song-record { display: flex; align-items: center; gap: var(--s15); }
-.song-record { padding-left: 18px; border-left: 1px solid var(--line); gap: var(--s15); }
+.song-record { gap: 2px; }
 /* songrec.js: "REC 0:07 · bar 3/8" in red while a take runs */
 .song-rec-status { color: var(--danger-text); font-variant-numeric: tabular-nums; font-weight: var(--fw-b); }
 .rec-shared { border: 1px solid var(--line-ctl); border-radius: var(--r-m); background: var(--bg-over); color: var(--text);
@@ -2862,8 +2866,7 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 .song-loudness { font-size: var(--fs-xs); color: var(--signal-text); font-variant-numeric: tabular-nums;
   white-space: nowrap; }
 .midi-io { display: flex; align-items: center; gap: var(--s2); }
-.song-position { min-width: 15ch; padding: 5px 12px; border-radius: var(--r-s); font-size: var(--fs-s);
-  background: var(--bg-inset); border: 1px solid var(--line); color: var(--signal-text);
+.song-position { min-width: 17ch; padding: 0 var(--s1); font-size: var(--fs-m); font-weight: var(--fw-b); font-variant-numeric: tabular-nums; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
 
 /* recording's own options, under the ▾ beside ● Rec */
@@ -3114,8 +3117,6 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
    edge) sits at its bars of the first pass, an .echo of it in every later
    one; an empty cell offers + across the first pass */
 .arr-cell { position: relative; height: 64px;
-  /* a block's side padding gives way before a short block's width does */
-  --blk-pad: min(5px, calc(var(--len, var(--bars)) * var(--bw) / 8));
   background: repeating-linear-gradient(90deg, transparent 0 calc(var(--bars) * var(--bw) - 1px),
     var(--line) 0 calc(var(--bars) * var(--bw))); }
 .cell-btn { all: unset; box-sizing: border-box; position: absolute; top: 0; bottom: 0; left: 0;
@@ -3128,16 +3129,16 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .cell-btn:active { background: color-mix(in oklab, var(--text), transparent 94%); }
 .cell-btn.blk { container: blk / inline-size; left: calc(var(--at, 0) * var(--bw));
   width: calc(var(--len, var(--bars)) * var(--bw) - 1px); }
-/* a clip is a solid block of its lane's colour, the same in both themes: its
+/* a clip is a deep block of its lane's colour, the same in both themes: its
    name in white across the top, what it plays drawn light under it */
-:is(.arr-cell.filled, .take-chip, .take-echo) { --clip: oklch(from var(--pattern-color) 0.5 calc(c * 1.15) h);
-  --clip-edge: oklch(from var(--pattern-color) 0.66 c h); --clip-ink: oklch(from var(--pattern-color) 0.9 calc(c * 0.55) h); }
+:is(.arr-cell.filled, .take-chip, .take-echo) { --clip: oklch(from var(--pattern-color) 0.42 calc(c * 0.72) h);
+  --clip-edge: oklch(from var(--pattern-color) 0.5 calc(c * 0.75) h); --clip-ink: oklch(from var(--pattern-color) 0.88 calc(c * 0.6) h); }
 .arr-cell.filled .cell-btn { border: 1px solid var(--clip-edge); font-weight: var(--fw-b); background: var(--clip); color: var(--white); }
 .arr-cell.filled .cell-btn:hover { background: oklch(from var(--clip) calc(l + 0.05) c h); }
 .arr-cell.filled .cell-btn:active { background: oklch(from var(--clip) calc(l - 0.04) c h); }
 .cell-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .arr-cell.open .cell-btn { box-shadow: 0 0 0 2px var(--accent), 0 0 14px -4px var(--accent); z-index: 1; }
-.echo { position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; padding: 3px var(--blk-pad) 4px;
+.echo { position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow: clip; padding: 3px 0 4px;
   left: calc((var(--pass) * var(--bars) + var(--at, 0)) * var(--bw));
   width: calc(var(--len, var(--bars)) * var(--bw) - 1px);
   border-radius: var(--r-m); opacity: 0.5; pointer-events: none; border: 1px solid var(--clip-edge); background: var(--clip); }
@@ -3157,6 +3158,7 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .blk-edge[data-tag]::before { top: auto; bottom: 100%; right: auto; left: 0; }
 /* a trimmed block: both ends are its own (a full one runs edge to edge) */
 .arr-cell.trimmed .cell-btn { border-right: 3px solid var(--clip-edge); }
+.arr-cell.trimmed .cell-btn > .cell-thumb { width: calc(100% + 5px); }
 /* an audio lane: takes at their bar, as long as their clips */
 .arr-takes { overflow: hidden; }
 .cell-empty { opacity: 0; display: flex; align-items: center; height: 100%; padding: 0 9px;
@@ -3168,7 +3170,7 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
 .take-chip:hover { border-color: var(--white); }
 /* its waveform, drawn once every `--turn` bars: a loop pulled longer shows
    each time round; a line where one starts */
-:is(.take-chip, .take-echo) .wave { inset: 15px 0 2px; background: var(--clip-ink); opacity: 0.85; }
+:is(.take-chip, .take-echo) .wave { inset: 15px -2px 2px -1px; background: var(--clip-ink); opacity: 0.85; }
 .take-chip.is-loop .wave { mask-repeat: repeat-x; }
 .take-chip.is-loop::after { content: ""; position: absolute; inset: 0 0 0 -3px; pointer-events: none;
   background: repeating-linear-gradient(90deg, transparent 0 calc(100% * var(--turn) / var(--len) - 1px),
@@ -3315,8 +3317,10 @@ html[data-motion="calm"] .song-playhead { display: none; }
    the arranger's cells and the drawer's pick list. */
 .song-thumbs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .arr-cell.filled .cell-btn { flex-direction: column; align-items: stretch; justify-content: center;
-  gap: 2px; padding: 3px var(--blk-pad) 4px; }
-.cell-top { flex: none; display: flex; align-items: baseline; gap: 6px; min-width: 0; line-height: 1.25; }
+  gap: 2px; padding: 3px 0 4px; }
+/* (the name alone is inset: it gives way before a short block's width does) */
+.cell-top { flex: none; display: flex; padding-inline: 5px; align-items: baseline; gap: 6px; min-width: 0; line-height: 1.25; }
+@container blk (max-width: 64px) { .cell-top { padding-inline: 3px; } }
 .cell-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .arr-cell.filled > .cell-auto { color: var(--white); }
 .arr-cell:has(> .cell-auto) .cell-top { padding-right: 13px; } /* the ∿'s own corner */
@@ -3326,7 +3330,11 @@ html[data-motion="calm"] .song-playhead { display: none; }
 /* a shared pattern: in how many sections it plays */
 .cell-shared { flex: none; font-size: var(--fs-2xs); font-weight: var(--fw-b); padding: 0 5px; border-radius: var(--r-pill);
   padding: 0; font-weight: var(--fw-n, 400); font-variant-numeric: tabular-nums; }
-.cell-thumb { flex: 1 1 0; min-height: 10px; width: 100%; display: block; border-radius: var(--r-xs);
+/* drawn over the block's own bars, its borders and the gap after it crossed: bar 1 of
+   the notes is bar 1 of the ruler, so the playing line is on the note heard
+   (inset, a short block's notes were up to a bar from it) */
+.cell-thumb { flex: 1 1 0; min-height: 10px; display: block;
+  align-self: flex-start; width: calc(100% + 3px); margin-left: -1px;
   fill: var(--clip-ink, color-mix(in oklab, var(--pattern-color) 70%, var(--text))); }
 /* songcell.js: the cells (and the pool entry) playing the same pattern as
    the one under the pointer, the cursor or the drawer light up together */
@@ -3625,8 +3633,7 @@ html[data-motion="calm"] .song-playhead { display: none; }
   .theme-toggle { width: 44px; height: 44px; }
   /* disclosures + minis: all were
      ~11-14px targets, under the 24px WCAG 2.5.8 floor, on a touchscreen */
-  .pp-open, .macro-assign > .btn, .pads-label,
-  .bass-check summary { min-height: 36px; display: inline-flex; align-items: center; }
+  .pp-open, .macro-assign > .btn, .pads-label { min-height: 36px; display: inline-flex; align-items: center; }
   #xy-center, .sound-card .rename { min-width: 36px; min-height: 36px; }
   /* the canonical components (section 15) at finger size */
   .btn, .btn-s, .btn-l, .field, .field-s, .menu-item, .row { min-height: 44px; }
@@ -3813,53 +3820,6 @@ html[data-alive] :is(#scope, #spectrum) { filter: drop-shadow(0 0 3px color-mix(
   color-mix(in oklch, var(--accent), transparent 35%); }
 /* (a playing ▶ lights its pilot lamp, which pumps on the kick: section 15) */
 
-
-/* ---------- 13. Sound agent drawer (fragments/agent_drawer.html) ----------
-   A manual popover: top layer, so it takes no cockpit grid area and stays
-   open while the panels are used. Pinned to the right edge on desktop, a
-   bottom sheet under 900px. `htmx-request` (hx-indicator) = a turn is out. */
-.agent-drawer { inset: 64px 16px 16px auto; width: min(420px, calc(100vw - 32px));
-  max-height: calc(100dvh - 80px); padding: var(--s3) var(--s4); overflow: auto;
-  flex-direction: column; gap: var(--s2); }
-.agent-drawer:popover-open { display: flex; }
-.ad-head { display: flex; align-items: center; gap: var(--s1); }
-.ad-head h2 { font-size: var(--fs-m); margin: 0; white-space: nowrap; }
-.ad-new-budget { white-space: nowrap; }
-.ad-budget { margin-left: auto; font-size: var(--fs-xs); color: var(--text-dim);
-  font-variant-numeric: tabular-nums; }
-.ad-setup { background: var(--bg-inset); border: 1px solid var(--accent);
-  border-radius: var(--r-s); padding: var(--s2) var(--s3); font-size: var(--fs-s); margin: 0; }
-.ad-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
-  gap: var(--s2); overflow: auto; min-height: 60px; flex: 1 1 auto; }
-.ad-turn { background: var(--bg-inset); border: 1px solid var(--line);
-  border-radius: var(--r-s); padding: var(--s2) var(--s3); font-size: var(--fs-s); }
-.ad-turn p { margin: 0 0 var(--s1); }
-.ad-you { font-weight: 600; }
-.ad-you::before { content: "› "; color: var(--accent-text); }
-.ad-turn.undone { opacity: 0.6; }
-.ad-error { color: var(--danger-text); }
-.ad-changes ul, .ad-notes ul { margin: var(--s1) 0; padding-left: var(--s4); }
-.ad-changes summary, .ad-notes summary { cursor: pointer; color: var(--text-dim); }
-.ad-meter, .ad-cost, .ad-none, .ad-undone { font-size: var(--fs-xs); color: var(--text-dim);
-  font-variant-numeric: tabular-nums; }
-.ad-checks { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.ad-check { font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: var(--r-pill);
-  padding: 1px var(--s2); }
-.ad-check.met { border-color: var(--signal); }
-.ad-check.missed { border-color: var(--danger); }
-.ad-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-.ad-apply { display: flex; gap: var(--s1); align-items: center; }
-.ad-chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.ad-form { display: flex; gap: var(--s2); }
-.ad-input { flex: 1; display: flex; }
-.ad-form input { flex: 1; min-width: 0; }
-.ad-busy { display: none; margin: 0; font-size: var(--fs-xs); color: var(--accent-text); }
-.agent-drawer.htmx-request .ad-busy { display: block; }
-.agent-drawer.htmx-request :is(.ad-form, .ad-chips, .ad-actions) { opacity: 0.5; pointer-events: none; }
-@media (max-width: 900px) {
-  .agent-drawer { inset: auto 0 0 0; width: 100%; max-height: 75dvh;
-    border-radius: var(--r-l) var(--r-l) 0 0; }
-}
 
 /* ---------- 14. Clip library (fragments/clip_library.html) ----------
    A rail button and the drawer it opens, in base.html on every page. The
@@ -5201,7 +5161,7 @@ select.field { padding-right: 20px; }
 :where(#patch, .patch-panel) .param > .seg > label { text-transform: none; letter-spacing: 0; color: var(--text-dim); }
 :where(#patch, .patch-panel) .param > .seg > label:has(:checked) { color: var(--text); }
 /* (a script or a test that clicks the radio itself must reach it) */
-:is(#patch, .patch-panel, .sound-bar) .seg > label > input { pointer-events: auto; }
+:is(#patch, .patch-panel, .play-bar) .seg > label > input { pointer-events: auto; }
 .panel-presets:not(:popover-open) { display: none; }
 :where(#patch, .patch-panel) .param output { min-width: 4.5ch; }
 :is(#patch .panel, #view .patch-panel) > .subhead { flex: 1 1 100%; }
@@ -5585,8 +5545,6 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
 }
 /* (a rack's folds — `details.rack`, section 15 — are always open on a
    desktop window: the media block below) */
-.perform-tools-body { display: grid; gap: var(--s3); align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 /* Synths: the mono and phone cards in a row when room permits, stacked when narrow (the sub spectrum is its own module, #bass-sub) */
 .bass-module #bass-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
 :is(.bass-module, .sub-module) .skel, #view[data-view="bass"] > #bass-panels > .skel { margin: var(--s2); min-height: var(--h-l); }
@@ -5594,7 +5552,6 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
 .bass-meter i { background: var(--signal); }
 .meter-card > .btn { justify-self: start; }
 .sub-tick { white-space: nowrap; }
-@media (max-width: 900px) { .perform-tools-body { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1200px) { @supports selector(::details-content) {
   .rack::details-content { content-visibility: visible; }
   .rack > summary { pointer-events: none; }
@@ -5613,8 +5570,8 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   .dock-close, .sb-sounds { display: none; }
 
   /* Synths */
-  #view[data-view="editor"] { grid-template-columns: min(var(--dock-w, clamp(196px, 15vw, var(--rack-w))), 34vw) minmax(0, 1fr); }
-  #view[data-view="editor"] > :is(.sound-strip, .looper, .signal-chain, #patch, #fx-rack, .rack) {
+  #view[data-view="editor"] { grid-template-columns: min(var(--dock-w, clamp(264px, 17vw, 340px)), 34vw) minmax(0, 1fr); }
+  #view[data-view="editor"] > :is(.sound-strip, .signal-chain, #patch, #fx-rack, .macro-rack) {
     border-bottom: 1px solid var(--line); }
   #view[data-view="editor"] > .dock { border: 0; border-right: 1px solid var(--line); border-radius: 0;
     padding: var(--s1) var(--s15) var(--s2) var(--s2); top: var(--top-h);
@@ -5628,14 +5585,10 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view[data-view="editor"] > .rack { padding: 0; }
   #view[data-view="editor"] > .rack > summary { padding: var(--s1) var(--s2) 0; }
   #view[data-view="editor"] :is(.macro-rack, #xypad-panel, .bass-module, .sub-module) { margin: 0; padding: var(--s1) var(--s2) var(--s2); }
-  #view[data-view="editor"] .perform-tools-body { gap: 0; margin: 0; }
   #view[data-view="editor"] .macro-rack { overflow: visible; } /* (its assign form hangs below it) */
   /* a seam is the foot of the module over it (as a panel's is), never the
      top of the one under: every head then stands at one height */
-  #view[data-view="editor"] .bass-module:has(+ .sub-module) { border-bottom: 1px solid var(--line); }
   #view[data-view="editor"] :is(.macro-rack, .bass-module, .sub-module) > .module-head { margin-bottom: var(--s1); }
-  /* (Perform tools is a place, not a box: Bass check's edges) */
-  #view[data-view="editor"] > .perform-tools { border-top: 0; border-right: 0; border-radius: 0; }
   .module-head .summary-sub { text-transform: none; letter-spacing: 0; }
   #view[data-view="editor"] .bass-module #bass-panels { margin: 0; }
   #view #patch.panels { column-gap: 0; column-rule: 1px solid var(--line); }
@@ -5696,20 +5649,11 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view[data-view="voice"] .fx-scope + .fx-scope { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (min-width: 1200px) {
-  /* macros + XY beside the Bass check */
-  #view[data-view="editor"] { grid-template-columns: min(var(--dock-w, clamp(196px, 15vw, var(--rack-w))), 34vw) minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-areas: "head head head" "dock strip strip" "dock looper looper" "dock chain chain" "dock panels panels"
-      "dock fx fx" "dock perform bass" "dock keys keys";
-    grid-template-rows: auto auto auto auto auto auto 1fr auto; }
-  #view[data-view="editor"] > .bass-check { border-left: 1px solid var(--line); margin: 0; }
-  /* the racks are always open here: their summaries go, each
-     module heads itself. A wrapper fills its cell, but its last module
-     keeps its own height (no stretched last module): the room under it,
-     to the wrapper's foot, is the column's drop zone (workspace.js
-     `foot`) */
-  #view[data-view="editor"] > .rack > summary { display: none; }
-  #view[data-view="editor"] > .rack { display: flex; flex-direction: column; }
-  #view[data-view="editor"] > .rack::details-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  /* the page's head over the sound list, not over everything: the sound
+     starts at the window's top (folded, the list has no column to give it) */
+  #view[data-view="editor"]:not(.dock-collapsed) {
+    grid-template-areas: "head strip" "dock strip" "dock chain" "dock panels" "dock fx" "dock macros" "dock deck" "dock keys"; }
+  #view[data-view="editor"]:not(.dock-collapsed) > .view-head { border-right: 1px solid var(--line); flex-wrap: nowrap; }
 }
 @media (min-width: 1200px) and (max-width: 1599.98px) {
   /* three columns of panels, each headed by what is reached for first:
@@ -5724,6 +5668,14 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view #patch .pcol:nth-child(4) { grid-area: 2 / 3; }
   #view #patch .pcol:nth-child(n + 2) { align-self: stretch; border-left: 1px solid var(--line); }
 }
+/* beside the open Assistant a wide window has a laptop's room: the same three columns */
+@media (min-width: 1600px) and (max-width: 2039.98px) {
+  html[data-ai="open"] #view #patch.panels { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); align-items: start; }
+  html[data-ai="open"] #view #patch .pcol:nth-child(1) { grid-area: 1 / 1 / 3; }
+  html[data-ai="open"] #view #patch .pcol:nth-child(2) { grid-area: 1 / 2 / 3; }
+  html[data-ai="open"] #view #patch .pcol:nth-child(4) { grid-area: 2 / 3; }
+  html[data-ai="open"] #view #patch .pcol:nth-child(n + 2) { align-self: stretch; }
+}
 @media (min-width: 1600px) {
   /* (the sound bar beside the layers: a container query on the strip, section 7a2) */
   /* four columns of panels: Source, Character | Filter, Vowel | Amp, the
@@ -5737,43 +5689,14 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view #patch .pcol:first-child { flex-grow: 1.75; }
 }
 @media (min-width: 2200px) {
-  /* the whole instrument on one screen: the panels at full width, the FX
-     pedalboard a strip in the room under them, and the hands' side —
-     Perform over the Bass check — a column from the looper down */
-  #view[data-view="editor"] { grid-template-columns: min(var(--dock-w, clamp(196px, 15vw, var(--rack-w))), 34vw) minmax(0, 5fr) minmax(0, 1.1fr);
-    grid-template-areas: "head head head" "dock strip strip" "dock looper perform" "dock chain perform"
-      "dock panels perform" "dock panels bass" "dock fx bass" "dock keys keys";
-    /* (the window's spare height is the panels', whose folded sections open
-       into it — bench.js 4 — and the pad's; the FX stand on the keyboard) */
-    grid-template-rows: auto auto auto auto 1fr 175px auto auto; }
-  /* the page's head over the sound list, not over everything: the sound
-     starts at the window's top (folded, the list has no column to give it) */
-  #view[data-view="editor"]:not(.dock-collapsed) {
-    grid-template-areas: "head strip strip" "dock strip strip" "dock looper perform" "dock chain perform"
-      "dock panels perform" "dock panels bass" "dock fx bass" "dock keys keys"; }
-  #view[data-view="editor"]:not(.dock-collapsed) > .view-head { border-right: 1px solid var(--line); }
-  /* the looper's letters beside its strip while no loop is in; what moves
-     the sound at the end of the chain's one line */
-  #view[data-view="editor"] > .looper[data-empty] { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 var(--s3); align-items: center; padding-bottom: var(--s1); }
-  #view[data-view="editor"] > .looper[data-empty] > .looper-panel { grid-column: 1 / -1; }
-  #view[data-view="editor"] > .looper[data-empty] .looper-hint { display: none; }
-  #view[data-view="editor"] > .looper[data-empty] > .looper-strip { margin-bottom: 0; }
+  /* (the window's spare height is the panels', whose folded sections open
+     into it — bench.js 4; the FX stand on the macros) */
   #view[data-view="editor"] > .signal-chain { grid-template-columns: minmax(0, 1fr) minmax(150px, 0.14fr); }
   #view[data-view="editor"] .pb-jack { height: 12px; } /* (the bay is the tallest thing in its column) */
-  #view[data-view="editor"] > .rack { border-left: 1px solid var(--line); }
-  #view[data-view="editor"] > .bass-check { border-top: 1px solid var(--line); }
   #view[data-view="editor"] > #fx-rack { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
   /* (an empty Master FX is its one line: the room is the layer's chain) */
-  #view[data-view="editor"] > #fx-rack:has(> .fx-scope + .fx-scope .fx-none) { grid-template-columns: minmax(0, 1fr) 270px; }
-  #view[data-view="editor"] .perform-tools-body { grid-template-columns: minmax(0, 1fr); }
-  #view[data-view="editor"] #xypad-panel { border-left: 0; }
-  #view[data-view="editor"] .macro-rack { border-bottom: 1px solid var(--line); }
-  /* the pad as wide as its column and no taller than the window can spare:
-     square, it pushed the three modules under it below the keyboard */
-  #view[data-view="editor"] #xypad { width: 100%; aspect-ratio: auto; height: clamp(150px, 16vh, 320px); }
-  #view[data-view="editor"]:not([data-ws-on]) .perform-tools-body { flex: 1 1 auto; grid-template-rows: auto 1fr auto; align-items: stretch; }
-  #view[data-view="editor"]:not([data-ws-on]) .perform-tools #xypad-panel { display: flex; flex-direction: column; }
-  #view[data-view="editor"]:not([data-ws-on]) .perform-tools #xypad { flex: 1 1 clamp(150px, 16vh, 320px); height: auto; }
+  #view[data-view="editor"] > #fx-rack:has(> .fx-scope + .fx-scope .fx-none) { grid-template-columns: minmax(0, 1fr) 500px; }
+  #view[data-view="editor"] > #fx-rack:has(> .fx-scope:first-child .fx-none):has(> .fx-scope + .fx-scope .fx-none) { grid-template-columns: 1fr 1fr; }
   #patch .pcol > .patch-panel > legend + .panel-viz svg { height: calc(34px + min(var(--room, 0px), 170px)); }
   #view[data-view="editor"] .sub-plot { aspect-ratio: auto; height: clamp(90px, 9vh, 160px); }
 }
@@ -5885,19 +5808,6 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   .vx-source, .voice-take, .vx-form, .voice-result, .voice-none, .voice-booth { border: 1px solid var(--line);
     border-radius: var(--r-m); background: var(--bg-raised); }
   #voice-panel { display: grid; gap: var(--s3); }
-}
-
-/* --- 17.5 the agent drawer, docked ---------------------------------------- */
-.ad-pin { display: none; }
-@media (min-width: 1600px) {
-  .ad-pin { display: inline-flex; }
-  html[data-agent="pinned"] body:has(#agent-drawer) { padding-right: calc(var(--agent-w, 380px) + var(--pinned-clips, 0px)); }
-  html[data-agent="pinned"][data-clips="pinned"] { --pinned-clips: var(--clips-w); }
-  html[data-agent="pinned"] body .agent-drawer { display: flex; inset: 0 var(--pinned-clips, 0px) 0 auto;
-    width: var(--agent-w, 380px); height: auto; max-height: none; border-width: 0 0 0 1px;
-    border-radius: 0; box-shadow: none; z-index: 19; }
-  html[data-agent="pinned"] .ad-close { display: none; }
-  html[data-agent="pinned"] body:has(#agent-drawer) #toasts { right: calc(var(--agent-w, 380px) + var(--pinned-clips, 0px) + var(--s4)); }
 }
 
 /* ---------- 18. The loop pages: Perform, Drums, Song ----------
@@ -6426,7 +6336,7 @@ html[data-motion="calm"] {
 .empty-state.arr-start { justify-items: stretch; padding: var(--s3); }
 .song-start-pop { width: min(1120px, 94vw); padding: var(--s3); }
 /* the song's own name, tempo and key; Start, roll again, the checklist */
-.song-meta, .song-make { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s15) var(--s2); }
+.song-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s15) var(--s2); }
 .song-title { width: 11em; }
 .song-check { width: min(540px, 94vw); padding: var(--s3); }
 .song-check h3 { margin: 0 0 var(--s1); }
@@ -6435,7 +6345,6 @@ html[data-motion="calm"] {
   gap: var(--s2); font-size: var(--fs-s); }
 .check-info, .check-none { color: var(--text-dim); }
 .check-none { margin: 0 0 var(--s2); }
-.song-check-btn[data-open="0"] { color: var(--signal-text); }
 /* the chord track over the lanes (chord_strip.html) */
 .chord-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2);
   min-width: 0; font-size: var(--fs-xs); }
@@ -6672,14 +6581,18 @@ html:not([data-roll="stamp"]) .roll-stamp { opacity: 0.55; }
    The range selection, the boundary +, the energy lane, the chord strip's gestures (songsel.js). (Its dense half is dense.css D27.)
    Song creation's areas each write in a section of their own, so no two meet.
    Sections 1-23 are frozen but for promotions to section 15. */
-/* the tool bar over the lanes: the chord track's tools, the range, the marker's edits, the sections' */
-.arr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); min-width: 0; }
-.arr-tools .chord-strip { padding: 0; }
-.arr-tool-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1);
-  padding-left: var(--s3); border-left: 1px solid var(--line); }
-/* (its room is kept while it is empty: a read-out that appeared would move the lanes under the pointer) */
-.range-says { display: inline-block; min-width: 9ch; font-size: var(--fs-xs); color: var(--accent-text);
-  font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* what is done to the selected blocks: a bar over the lanes' foot, there
+   while something is selected, so no lane moves when it comes */
+.song-arranger { position: relative; }
+.arr-tools { position: absolute; left: 50%; bottom: 18px; z-index: 12; translate: -50% 0; display: flex; align-items: center; gap: var(--s1);
+  padding: 5px 6px 5px 14px; background: var(--bg-over); border: 1px solid var(--line-ctl); border-radius: 13px; box-shadow: var(--e3);
+  transition: opacity var(--t-fast), translate var(--t-med) var(--ease), display var(--t-fast) allow-discrete; }
+@starting-style { .arr-tools { opacity: 0; translate: -50% 10px; } }
+.arr-tools[data-n="0"] { display: none; opacity: 0; }
+.range-says { margin-right: var(--s2); font-size: var(--fs-s); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-menu { all: unset; cursor: pointer; font-size: var(--fs-xs); color: var(--text-dim); border-radius: var(--r-s); }
+.row-menu:hover { color: var(--text); }
+.row-menu:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* a selected cell: an accent wash and edge over whatever it holds (the cursor keeps the focus ring) */
 .arr-cell.sel::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: color-mix(in oklch, var(--accent), transparent 76%); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -7256,7 +7169,7 @@ input[type="range"]:is(:hover, :focus-visible, :active) {
 @media (min-width: 901px) {
   /* the bench: one surface a shade over the page, its modules lit on their top edge */
   #view:is([data-view="editor"], [data-view="bass"], [data-view="voice"]) { background: var(--ah-bench); }
-  #view[data-view="editor"] > :is(.dock, .sound-strip, .perform-tools) { background: transparent; }
+  #view[data-view="editor"] > :is(.dock, .sound-strip) { background: transparent; }
   #view:is([data-view="editor"], [data-view="voice"]) .panel {
     background: linear-gradient(180deg, color-mix(in oklab, var(--text) calc(var(--ah-stage) * 3%), transparent), transparent 72px); }
 }
@@ -7488,10 +7401,10 @@ input[type="range"].knob.fader {
 /* Synths' Beat ▾ (sound_bar.html, beatpick.py): the beat, its kit, ▶ beat
    and its cue, one cluster beside the phrase. The beat select names the
    beat as it is ("Filter House · B · 2 bars"), so it is capped. */
-.sound-bar .beat-pick .bp-beat { max-width: 22ch; }
-.sound-bar .beat-pick .bp-kit { max-width: 16ch; }
-.sound-bar .beat-pick .btn-play { min-width: 0; font-size: var(--fs-s); }
-.sound-bar .beat-pick .play-cue { max-width: 18ch; font-size: var(--fs-xs); color: var(--text-dim); }
+.play-bar .beat-pick .bp-beat { max-width: 22ch; }
+.play-bar .beat-pick .bp-kit { max-width: 16ch; }
+.play-bar .beat-pick .btn-play { min-width: 0; font-size: var(--fs-s); }
+.play-bar .beat-pick .play-cue { max-width: 18ch; font-size: var(--fs-xs); color: var(--text-dim); }
 /* the rack's focus (grid.js, html[data-rack]): one grid large — the drums
    fold to their tools row; the note grid goes whole, its controls row too
    (lane, length, pattern, feel read as acting on the drums; the switch is
@@ -9122,6 +9035,28 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 #preset-list .dock-star[aria-pressed=true], #dock-recent[aria-pressed=true] {color:var(--accent)}
 #dock-expansion-status {font-size:var(--fs-s);color:var(--text-dim)}
 
+/* the sounds stand side by side, as many columns as the panel has room for
+   (two at its own width, one when it is pulled in, three when it is pulled
+   out): the name has the whole width, the spark sits beside the tags, and
+   the row's buttons come up over it under the pointer */
+#preset-list .sound-cards { grid-template-columns: repeat(auto-fill, minmax(max(118px, 30%), 1fr)); column-gap: 3px; }
+@media (hover: hover) {
+  #preset-list .sound-card, #preset-list .sound-card:has(.dock-hear) { grid-template-columns: minmax(0, 1fr); }
+  #preset-list .sound-card > :is(.dock-hear, .dock-star, .sc-more) { position: absolute; top: 1px; right: 0; grid-area: auto; opacity: 0; box-sizing: border-box; width: 18px; min-width: 18px; height: 18px; min-height: 18px; padding: 0;
+    background: var(--ah-solid, var(--bg-raised)); border-radius: var(--r-xs); }
+  #preset-list .sound-card > .dock-star { right: 18px; }
+  #preset-list .sound-card > .dock-hear { right: 36px; }
+  #preset-list .sound-card:is(:hover, :focus-within) > :is(.dock-hear, .dock-star, .sc-more), #preset-list .sound-card > .dock-star[aria-pressed="true"] { opacity: 1; }
+  #preset-list .sound-card .load > .sc-name { grid-column: 1 / -1; }
+  #preset-list .sound-card .load > .tagchips { grid-area: 2 / 1; }
+  #preset-list .sound-card .load > .spark { grid-area: 2 / 2; }
+  html[data-sounds-compact] #preset-list .sound-card .spark { display: none; }
+}
+/* the Song page's list, the same way */
+.song-sounds { display: grid; align-content: start; column-gap: 3px; grid-template-columns: repeat(auto-fill, minmax(max(118px, 30%), 1fr)); }
+.song-sounds > .snd-group, .song-sounds::after { grid-column: 1 / -1; }
+.snd-row { min-width: 0; }
+
 /* ---------- 50. The Song workspace ----------
    The timeline first, one inspector under it, one browser beside it
    (song.md, "The page"). What shows is an attribute on #view that
@@ -9133,28 +9068,39 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
   padding: 0 var(--s2); background: none; border: 0; box-shadow: none; }
 .song-view > .view-head > :is(h1, .view-sub) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap; }
-/* the bar is one line at every width: the title gives way, then the words */
+/* the bar is one line at every width, and quiet: its buttons are words until
+   they are pointed at; ▶ and ● keep their colours */
 .song-topbar > * { flex: none; }
 .song-topbar .song-field { white-space: nowrap; }
-.song-meta { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s2); min-width: 0; }
-.song-topbar .song-meta { flex: 0 1 auto; padding-left: var(--s3); border-left: 1px solid var(--line); }
-.song-meta .song-name { flex: 1 1 18ch; min-width: 9ch; }
-.song-title { width: 100%; max-width: 30ch; font-weight: var(--fw-b); text-overflow: ellipsis; }
-.song-make { display: flex; align-items: center; gap: var(--s15); margin-left: auto; }
+.song-topbar > :is(.song-transport, .song-undo, .song-do, .song-record, .song-export) > .btn, .song-menu-btn { background: none; border-color: transparent; box-shadow: none; }
+.song-topbar > :is(.song-transport, .song-undo, .song-do, .song-record, .song-export) > .btn:hover:not(:disabled, [aria-disabled="true"]), .song-menu-btn:hover,
+.song-topbar .btn:has(+ .pop:popover-open) { background: color-mix(in oklab, var(--text), transparent 92%); }
+.song-topbar > * > .btn[aria-pressed="true"] { background: color-mix(in oklab, var(--accent), transparent 84%); color: var(--accent-text); }
+.song-topbar #song-rec { color: var(--danger-text); }
+.song-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s2); min-width: 0; padding-left: var(--s3); border-left: 1px solid var(--line); }
+.song-meta :is(.field, select) { background-color: transparent; border-color: transparent; }
+.song-meta :is(.field, select):is(:hover, :focus) { background-color: var(--bg-inset); border-color: var(--line-ctl); }
+.song-meta select::before { display: none !important; }
+.song-menu-btn small { padding: 0 5px; border-radius: var(--r-pill); font-size: var(--fs-2xs); color: var(--accent-text); background: color-mix(in oklab, var(--accent), transparent 84%); }
+.song-do { display: flex; align-items: center; gap: var(--s1); margin-left: auto; }
+.song-do .btn { gap: var(--s15); }
 .song-topbar .song-rec-status:empty { display: none; }
 .song-transport .play-cue { display: none; } /* (the ledger beside it has the bar) */
-@container songbar (max-width: 1320px) { .song-position { max-width: 20ch; min-width: 0; } }
-@container songbar (max-width: 1180px) { .song-title { max-width: 14ch; } .song-position { max-width: 13ch; } }
-@container songbar (max-width: 1130px) { .song-meta .song-name { min-width: 4ch; } .song-position { max-width: 10ch; } .song-topbar .song-meta { padding-left: var(--s1); gap: var(--s1); } }
-.song-topbar .song-meta { flex-wrap: nowrap; }
-@media (max-width: 1240px) { .song-topbar { flex-wrap: wrap; } } /* (narrower than any desk: two lines, nothing cut) */
+.song-more .song-name { width: 100%; }
+.song-title { flex: 1; min-width: 20ch; font-weight: var(--fw-b); text-overflow: ellipsis; }
+.song-more-acts { display: grid; gap: 1px; margin-inline: calc(-1 * var(--s1)); }
+@container songbar (max-width: 1180px) { .song-position { max-width: 18ch; min-width: 0; } }
+@container songbar (max-width: 1240px) { .song-topbar > * { margin-inline: -1px; } .song-position { max-width: 14ch; } }
+@container songbar (max-width: 1060px) { .song-position { max-width: 11ch; } .song-do .btn { font-size: 0; gap: 0; } .song-topbar { gap: var(--s15); } }
+@container songbar (max-width: 900px) { .song-topbar > * { margin-inline: -3px; } .song-position { max-width: 8ch; } }
+@media (max-width: 1100px) { .song-topbar { flex-wrap: wrap; } } /* (narrower than any desk: two lines, nothing cut) */
 #song-live .led { display: inline-block; width: 7px; height: 7px; border-radius: var(--r-round); background: var(--text-faint); }
 #song-live[aria-pressed="true"] .led { background: var(--go); box-shadow: 0 0 var(--glow-r) var(--go); }
 :is(.song-more, .block-more, .chord-pop)[popover] { inset: auto; margin: var(--s1) 0 0; width: max-content; max-width: min(440px, 94vw);
   position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; }
 :is(.song-more, .block-more, .chord-pop):popover-open { display: grid; gap: var(--s2); }
 .block-more { max-height: 70vh; overflow: auto; }
-.arr-add-pop:popover-open { gap: 0; }
+:is(.arr-add-pop, .song-view-pop):popover-open { gap: 1px; padding: 6px; min-width: 290px; }
 .song-length { margin: 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
 /* the timeline's optional rows */
@@ -9173,7 +9119,7 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
   .cell-thumb { min-height: 8px; }
   .take-chip { top: 1px; bottom: 1px; }
   .take-name { line-height: 11px; font-size: var(--fs-2xs); }
-  :is(.take-chip, .take-echo) .wave { inset: 10px 0 1px; }
+  :is(.take-chip, .take-echo) .wave { inset: 10px -2px 1px -1px; }
   .arr-auto:not(.arr-auto-new) > :is(.auto-head, .auto-cell) { height: 28px; }
   .arr-auto-new > :is(.auto-head, .auto-cell) { height: 20px; }
 }
@@ -9286,12 +9232,25 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 /* a track's head */
 .track-kind { display: grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r-s); font: var(--fw-b) var(--fs-2xs) / 1 var(--font);
   font-variant-numeric: tabular-nums; color: var(--white); } /* its number, on the colour of its clips */
-.track-head .track-kind { background: oklch(from var(--track-color) 0.5 calc(c * 1.15) h); }
+/* (in a track's head its number is the clips' colour alone, a bar down the head's edge) */
+.track-head { position: sticky; }
+.track-head .track-kind { position: absolute; inset: 1px auto 1px 0; width: 3px; height: auto; border-radius: 0 2px 2px 0; font-size: 0; background: var(--track-color); }
+.track-top, .track-mix { padding-left: 10px; }
 .track-top .rowbtn { flex: none; }
-.track-mix { gap: var(--s15); min-width: 0; padding-left: calc(18px + var(--s15)); }
-/* the fader is its meter: one wide pill, the lane's colour as loud as the
-   track is now, a thin handle at its level */
-.track-level { position: relative; flex: 1 1 64px; min-width: 52px; height: 16px; }
+.track-top .rowbtn:not([aria-pressed="true"], :hover) { background: none; border-color: transparent; box-shadow: none; color: var(--text-dim); }
+.track-mix { gap: var(--s15); min-width: 0; }
+/* what is used now and then comes under the pointer, or by keyboard; a
+   finger has no hover, so there it stays */
+@media (hover: hover) {
+  .track-head:not(:hover, :focus-within, :has(:popover-open)) .on-hover:not([aria-pressed="true"]) { opacity: 0; }
+}
+/* the fader is its meter: a thin line in the lane's colour, as loud as the
+   track is now; under the pointer it is a pill with a handle */
+.track-level { position: relative; order: 2; flex: 0 1 64px; min-width: 44px; height: 16px; }
+.track-pan { order: 3; }
+@media (hover: hover) {
+  .track-head:not(:hover, :focus-within) .track-level { clip-path: inset(6px 0 round 2px); }
+}
 .track-level > .meter { position: absolute; inset: 1px 0; width: auto; height: auto; overflow: hidden; border-radius: var(--r-pill);
   -webkit-mask: none; mask: none; background: var(--fader-well); --fader-well: color-mix(in oklab, var(--track-color) 16%, var(--bg-inset)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--track-color) 45%, var(--line-ctl)); }
 .track-level > .meter i { background: linear-gradient(90deg, oklch(from var(--track-color) 0.55 c h), var(--track-color) 80%, var(--danger) 98%); }
@@ -9303,11 +9262,11 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .track-level > input.track-gain::-webkit-slider-runnable-track { height: 14px; background: none; border: 0; box-shadow: none; }
 .track-level > input.track-gain::-moz-range-track { background: none; border: 0; box-shadow: none; }
 input[type="range"].track-pan.knob { --knob: 16px; flex: none; }
-.sound-pill { all: unset; box-sizing: border-box; flex: 1 1 76px; min-width: 0; height: 17px; padding: 0 var(--s15); cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 15px; color: color-mix(in oklab, var(--track-color, var(--signal)) 45%, var(--text));
-  border: 1px solid color-mix(in oklab, var(--track-color, var(--signal)) 36%, var(--line)); border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--track-color, var(--signal)) 8%, transparent); transition: background-color var(--t-fast), border-color var(--t-fast); }
-.sound-pill:hover { background: color-mix(in oklab, var(--track-color, var(--signal)) 20%, transparent); border-color: var(--track-color, var(--signal)); }
+/* what it plays, in words under its name: a press opens the list of sounds */
+.sound-pill { all: unset; box-sizing: border-box; flex: 1 1 76px; min-width: 0; height: 17px; padding: 0 var(--s1); margin-left: calc(-1 * var(--s1)); cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 17px; color: var(--text-dim);
+  border-radius: var(--r-s); transition: background-color var(--t-fast), color var(--t-fast); }
+.sound-pill:hover { background: color-mix(in oklab, var(--text), transparent 90%); color: var(--text); }
 .sound-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .track-gap { flex: 1 1 76px; }
 :is(.track-fx-n, .track-auto) { all: unset; flex: none; min-width: 14px; text-align: center; cursor: pointer; font-size: var(--fs-2xs); color: var(--text-dim); }
@@ -9429,39 +9388,7 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
   .track-level > input.track-gain::-webkit-slider-thumb { margin-top: 2px; }
 } }
 
-/* ---------- 53. Ask for a part; stacked takes; words on a take ---------- */
-/* the chat bar: the empty end of the playlist's tool row (views/song.html,
-   outside the arranger, which is swapped whole) */
-#song-ask.ask-bar { position: relative; display: flex; align-items: center; gap: var(--s15); min-width: 0; height: 24px; box-sizing: border-box;
-  padding: 0 2px 0 var(--s2); border: 1px solid color-mix(in oklab, var(--accent) 34%, var(--line-ctl)); border-radius: var(--r-pill);
-  background: var(--bg-inset); transition: border-color var(--t-fast); }
-#song-ask.ask-bar[hidden] { display: none; }
-#song-ask.ask-bar:focus-within { border-color: var(--accent); }
-.ask-mark { all: unset; cursor: pointer; color: var(--accent-text); font-size: var(--fs-s); }
-.ask-at { flex: 0 1 auto; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs);
-  color: var(--text-dim); padding-right: var(--s15); border-right: 1px solid var(--line); }
-.ask-at:empty { display: none; }
-.ask-bar .ask-q { all: unset; flex: 1; min-width: 0; height: 100%; font-size: var(--fs-s); color: var(--text); }
-.ask-bar .ask-q::placeholder { color: var(--text-dim); }
-.ask-bar .ask-go { flex: none; height: 18px; min-height: 0; padding: 0 var(--s2); border-radius: var(--r-pill); }
-.ask-bar.htmx-request .ask-go { color: transparent; position: relative; }
-.ask-bar.htmx-request .ask-go::after { content: ""; position: absolute; inset: 3px calc(50% - 6px); border-radius: var(--r-round);
-  border: 2px solid var(--accent); border-right-color: transparent; animation: ask-spin 0.7s linear infinite; }
-@keyframes ask-spin { to { rotate: 1turn; } }
-.ask-said { position: absolute; top: calc(100% + var(--s1)); right: 0; z-index: 1; box-sizing: border-box; width: min(440px, 100%);
-  display: grid; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: var(--r-l);
-  background: var(--bg-raised); box-shadow: var(--e3); font-size: var(--fs-s); }
-.ask-said[hidden] { display: none; }
-.ask-said p { margin: 0; text-wrap: pretty; }
-.ask-did::before { content: "✓ "; color: var(--signal-text); }
-.ask-note { color: var(--text-dim); font-size: var(--fs-xs); }
-.ask-do { display: flex; gap: var(--s15); align-items: center; padding-top: var(--s1); }
-.ask-do > :last-child { margin-left: auto; }
-@media (min-width: 901px) {
-  .song-view > .ask-bar { grid-area: arr; align-self: start; justify-self: end; z-index: 5; margin: var(--s1) var(--s15) 0 0;
-    width: clamp(260px, calc(100% - 800px), 760px); }
-}
-
+/* ---------- 53. Stacked takes; words on a take ---------- */
 /* a piece of a take: the part of its recording it plays */
 :is(.take-chip, .take-echo, .comp-take) .wave { --run: calc(var(--into, 0) + var(--len)); /* (its box runs from the clip's start, cut to the chip) */
   left: calc(-100% * var(--into, 0) / var(--len)); width: calc(100% * var(--run) / var(--len)); mask-size: calc(100% * var(--turn) / var(--run)) 100%; }
@@ -9505,3 +9432,59 @@ html[data-embed][data-part="sound"] #drum-bank { min-height: 0; padding-block: v
 .comp-keep:is(:hover, :focus-visible) { color: var(--text); text-decoration: underline; }
 .takes-pill[aria-pressed="false"] { opacity: 0.65; }
 @container take (max-width: 44px) { .take-words { display: none; } }
+
+/* ---------- 54. The play bar and the play deck (Synths) ---------- */
+/* What the sound is played with stands at the keys: the play bar in the
+   keyboard dock's head (tabs, two hands, the phrase, the beat), the deck
+   the tabs open (playdeck.js, <html data-play>) on the dock's top edge. */
+.play-bar { display: flex; align-items: center; gap: var(--s3); min-width: 0; flex: none; }
+html:not([data-page="editor"]) .play-bar { display: none; }
+.play-bar .tcluster legend { min-width: 0; }
+.deck-tabs { display: inline-flex; gap: 1px; padding: 2px; border-radius: 9px; background: var(--bg-inset); order: -1; }
+.deck-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 8px; font: inherit;
+  font-size: var(--fs-s); color: var(--text-dim); background: none; border: 0; border-radius: 7px; cursor: pointer; white-space: nowrap;
+  transition: color var(--t-fast), background-color var(--t-fast); }
+.deck-tab::before { content: ""; width: 13px; height: 13px; background: currentColor; mask: var(--i) center / contain no-repeat; }
+.deck-tab:hover { color: var(--text); }
+.deck-tab[aria-pressed="true"] { color: var(--text); background: color-mix(in oklch, var(--text), transparent 88%); }
+.deck-tab[aria-pressed="true"]::before { background: var(--accent-text); }
+.deck-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.deck-tab:is([data-lamp="loops"], [data-lamp="rec"])::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--signal); }
+.deck-tab[data-lamp="rec"]::after { background: var(--danger); animation: pulse 1s ease-in-out infinite alternate; }
+.play-deck { position: sticky; bottom: var(--keys-h); z-index: 18; display: grid; grid-template-rows: 0fr; background: var(--bg-raised);
+  transition: grid-template-rows .24s var(--ease); }
+.pd-pane { display: none; }
+html:is([data-play="looper"], [data-play="xy"], [data-play="fx"], [data-play="bass"]) .play-deck { grid-template-rows: 1fr;
+  border-top: 1px solid var(--line-ctl); box-shadow: 0 -16px 34px -24px oklch(from var(--black) l c h / var(--night, 0.9) var(--day, 0.3)); }
+html[data-play="looper"] .pd-pane[data-pane-of="looper"], html[data-play="xy"] .pd-pane[data-pane-of="xy"],
+html[data-play="fx"] .pd-pane[data-pane-of="fx"] { display: block; animation: deck-in .22s var(--ease); }
+html[data-play="bass"] .pd-pane[data-pane-of="bass"] { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr); animation: deck-in .22s var(--ease); }
+@keyframes deck-in { from { opacity: 0; translate: 0 10px; } }
+.pd-pane[data-pane-of="bass"] .sub-module { border-left: 1px solid var(--line); }
+.pd-pane .sub-plot { aspect-ratio: auto; height: clamp(90px, 12vh, 150px); }
+.pd-pane .looper { max-height: 42vh; overflow-y: auto; scrollbar-width: thin; }
+.pd-pane[data-pane-of="xy"] #xypad-panel { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: var(--s1) var(--s3); align-items: start; border: 0; }
+.pd-pane[data-pane-of="xy"] #xypad-panel > :not(#xypad) { grid-column: 1; }
+.pd-pane[data-pane-of="xy"] #xypad { grid-column: 2; grid-row: 1 / span 6; width: 100%; aspect-ratio: auto; height: clamp(150px, 22vh, 260px); }
+.pd-pane .pfx { padding-block: var(--s1) var(--s2); }
+.pd-pane .pfx-pads { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.pd-pane .pfx-pad { min-height: 58px; }
+/* nothing moving the sound: no strip saying so */
+.chain-motion:has(.motion-none) { display: none; }
+/* the toolbar under the keys, one row wherever it can be one: its groups
+   close up and their captions are read, not seen */
+@container keys (min-width: 1460px) {
+  .kbd-bar .kbd-grp { padding-inline: 2px; gap: 1px; }
+  .kbd-bar .kbd-grp :is(.btn, .seg > button) { padding-inline: 3px; }
+  .kbd-bar .kbd-grp > .caps { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+/* the head on a narrower window: the tabs are their icons (the open one
+   keeps its name), then the captions go; past that it wraps */
+@container keys (max-width: 1500px) {
+  .deck-tab:not([aria-pressed="true"]) { font-size: 0; gap: 0; padding-inline: 8px; }
+  .play-bar { gap: var(--s2); }
+  .play-bar .tcluster legend, .kbd-head-word { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@container keys (max-width: 1240px) { html[data-page="editor"] .vizbar { display: none; } }
+@container keys (max-width: 1060px) { .kbd-head, .play-bar { flex-wrap: wrap; } }
+.kbd-key select.field { max-width: 12.5em; padding-inline-end: 20px; }

@@ -170,7 +170,11 @@ def test_the_saved_bytes_load_and_save_back_unchanged(tmp_path, name):
     saved = _lf((FIXTURES / f"{name}.json").read_bytes())
     s = _reloaded(tmp_path / "once", saved)
     assert _lf(s._state_path.read_bytes()) == saved
-    assert s.project_payload() == {"format": "synthlab-project", **s._payload()}
+    assert s.project_payload() == {
+        "format": "synthlab-project",
+        **s._payload(),
+        "voice": {},  # the Voice page, in files of its own (voicekeep.py)
+    }
     # a project export of it imports to the same bytes too
     other = StudioState(tmp_path / "other")
     other.load_project(json.loads(json.dumps(s.project_payload())))

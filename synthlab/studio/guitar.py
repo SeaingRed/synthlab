@@ -22,12 +22,14 @@ from ..sequencer import midi, name_of
 TUNING = (40, 45, 50, 55, 59, 64)  # E2 A2 D3 G3 B3 E4
 SPAN = 3  # frets a hand covers from its lowest fretted one
 OPEN_TOP = 4  # the open shapes live on frets 0..4
+NECK_TOP = 65  # the highest root "up the neck" holds: F4, the D string's 15th fret
 GAP_MS = 5.0  # ms a string while the strum knob is at 0
 
 # value -> (label, what it is)
 SHAPES: dict[str, tuple[str, str]] = {
     "open": ("open chords", "low on the neck, open strings ringing (campfire)"),
     "barre": ("barre chords", "a movable shape, no open strings"),
+    "neck": ("up the neck", "each chord where its root is: higher keys, higher chords"),
     "power": ("power chords", "root, fifth and octave from the low E"),
     "low": ("low power", "root, fifth and octave from a low B (down-tuned)"),
     "played": ("as played", "the notes themselves, one a string"),
@@ -137,7 +139,16 @@ def voice(notes: list[int], shape: str = "open") -> list[int]:
         return ms[:6]
     pcs = {m % 12 for m in ms}
     at = [(root - t) % 12 for t in TUNING]  # the root's fret on each string
-    if shape == "barre":
+    if shape == "neck":  # the root in its own octave (the keys' less one), never folded
+        r = root - 12
+        while r < TUNING[0]:
+            r += 12
+        while r > NECK_TOP:
+            r -= 12
+        s = 0 if r <= 47 else 1 if r <= 54 else 2
+        lo = r - TUNING[s]
+        frets = [range(max(0 if lo < 2 else 1, lo - 1), lo + SPAN + 1)] * 6
+    elif shape == "barre":
         s = min((0, 1), key=lambda i: at[i] or 12)
         lo = at[s] or 12
         span = range(max(1, lo - 1), lo + SPAN + 1)

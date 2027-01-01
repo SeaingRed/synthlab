@@ -251,7 +251,9 @@ def test_the_knobs_are_native_ranges_with_their_contract(tmp_path):
         r'<input type="range" class="track-gain" data-live="gain"[^>]*>', song
     )
     assert gains, "no track fader"
-    pans = re.findall(r'<input type="range" class="track-pan knob knob-s"[^>]*>', song)
+    pans = re.findall(
+        r'<input type="range" class="track-pan knob knob-s[^"]*"[^>]*>', song
+    )
     assert len(pans) == len(gains)
     assert all('data-default="0"' in p and "--fill:" in p for p in pans)
     for g in gains:
@@ -328,3 +330,14 @@ def test_the_dense_tier_tiles_the_three_views_to_the_window():
     # the lanes and the steps share their pane's height; the editor docks
     assert "container: arr / size" in d18 and "container: steps / size" in d18
     assert ".drawer-idle" not in dense  # no cell open: no pane, the lanes' room
+
+
+def test_the_song_page_has_one_bar_and_its_menus_hold_the_rest(tmp_path):
+    client = TestClient(create_app(data_dir=tmp_path))
+    use_song(client, song_dict())
+    html = client.get("/view/song").text
+    bar = html[html.index('id="song-topbar"') : html.index('id="song-arranger"')]
+    for menu in ("song-more", "arr-add-pop", "song-view-pop", "song-export-pop"):
+        assert f'popovertarget="{menu}"' in bar, menu
+        assert html.count(f'id="{menu}"') == 1
+    assert html.count('id="assistant"') == 1  # the one chat, outside the view

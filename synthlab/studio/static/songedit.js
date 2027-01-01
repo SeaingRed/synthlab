@@ -131,16 +131,16 @@
     for (const x of all) if (x.getAttribute("aria-pressed") !== String(x.dataset.cellSolo === s.url)) x.setAttribute("aria-pressed", String(x.dataset.cellSolo === s.url)); // a morph reset it
     const at = $("song-drawer").querySelector(".take-at"), pick = at?.closest(".take-stage").querySelector("[data-cell-solo]");
     if (at) {
-      const x = pick.dataset.cellSolo === s.url && s.src ? (Number(pick.dataset.soloFrom) + (S.getCtx().currentTime - s.t0) % s.dur) / Number(pick.dataset.soloSecs) : -1;
+      const x = pick.dataset.cellSolo === s.url && s.src ? (Number(pick.dataset.soloFrom) + Math.max(0, S.lineTime() - s.t0) % s.dur) / Number(pick.dataset.soloSecs) : -1;
       at.hidden = !(x >= 0 && x <= 1);
       at.style.left = `${(x * 100).toFixed(2)}%`;
     }
-    const ph = document.querySelector("#song-drawer .grid .playhead"), t = S.getCtx().currentTime - s.t0;
+    const ph = document.querySelector("#song-drawer .grid .playhead"), t = S.lineTime() - s.t0; // as heard
     if (ph && s.src && t >= 0) {
       const bars = Number(document.querySelector('#drawer-grid [name="bars"]')?.value) || 1;
       const d = $("song-drawer"), pos = ((t % s.dur) / s.dur) * (Number(b.dataset.cycleBars) || bars) - (Number(d.dataset.at) || 0);
       ph.hidden = pos < 0 || pos >= (Number(d.dataset.len) || Infinity); // a trimmed block: silent outside it
-      ph.style.setProperty("--phase", ((Math.max(0, pos) % bars) / bars).toFixed(3));
+      S.gridLine(ph, (Math.max(0, pos) % bars) / bars);
     }
     requestAnimationFrame(tick);
   }

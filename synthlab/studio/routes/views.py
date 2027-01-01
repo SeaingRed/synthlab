@@ -220,7 +220,12 @@ def _view_response(request: Request, name: str, svc: StudioService) -> Response:
         title = f"<title>{escape(ctx['view_title'])}</title>"
         # and the keyboard dock's key: the song's on Song and Mix. Its chord
         # pads are in that key, so they ride a swap to or from those pages
-        dock = ["fragments/kbd_key.html"]
+        # and the play bar beside it: Synths' alone, empty anywhere else
+        dock = [
+            "fragments/kbd_key.html",
+            "fragments/play_bar.html",
+            "fragments/assistant_log.html",
+        ]
         if name in SONG_PAGES or svc.view_of(request) in SONG_PAGES:
             dock.append("fragments/chord_bar.html")
         keys = "".join(svc.templates.get_template(t).render(oob) for t in dock)

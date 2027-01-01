@@ -378,11 +378,11 @@ def song_file(song: dict) -> mf.MidiFile:
             cycle_beats = parts.cycle_bars * bar_beats(parts.arr)
             for i in range(len(sm.section_timeline(solo, section))):
                 offset = at + i * cycle_beats
-                if drums:
-                    notes += _section_drums(parts, offset)
-                    continue
                 # pass i rolls its chance afresh, as its render does
                 one = sm.repass(parts, i)
+                if drums:
+                    notes += _section_drums(one, offset)
+                    continue
                 cycle = _Cycle(
                     arr=one.arr,
                     layers=one.layers,

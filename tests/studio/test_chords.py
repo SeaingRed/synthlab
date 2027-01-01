@@ -8,7 +8,8 @@ from synthlab.sequencer import SCALES, midi
 from synthlab.studio.chords import (
     VOICINGS,
     CodeError,
-    chord_for_midi,
+    key_chords,
+    key_runs,
     parse_code,
     scale_chords,
 )
@@ -52,22 +53,30 @@ def test_every_scale_and_voicing_builds_in_scale_chords(scale_name, voicing):
             assert {n % 12 for n in c["notes"]} <= tones
 
 
-def test_chord_for_midi_snaps_to_nearest_scale_tone():
-    assert chord_for_midi(midi("A3"), "A1", "minor") == [
-        midi("A3"),
-        midi("C4"),
-        midi("E4"),
-    ]
-    # C# is not in A minor: nearest tone is C (below) -> C major
-    assert chord_for_midi(midi("C#4"), "A1", "minor") == [
-        midi("C4"),
-        midi("E4"),
-        midi("G4"),
-    ]
-    assert chord_for_midi(midi("A3"), "A1", "minor", "power") == [
-        midi("A3"),
-        midi("E4"),
-    ]
+@pytest.mark.parametrize("scale_name", sorted(SCALES))
+def test_every_further_chord_row_and_note_run_rises_through_the_key(scale_name):
+    """What a typing row may play (chords.js): a row goes up, never back."""
+    for root in ("C3", "F#3", "B3"):
+        tones = {(midi(root) + s) % 12 for s in SCALES[scale_name]}
+        for name, row in key_chords(root, scale_name).items():
+            roots = [c["notes"][0] for c in row]
+            assert roots == sorted(set(roots)) and roots[-1] - roots[0] < 12, name
+            assert all(c["notes"] == sorted(set(c["notes"])) for c in row), name
+            if name not in ("borrowed", "secondary", "tritone", "passing"):
+                assert {r % 12 for r in roots} == tones
+        runs = key_runs(root, scale_name)
+        assert all(r == sorted(set(r)) and r[-1] - r[0] == 12 for r in runs.values())
+        assert {n % 12 for n in runs["penta"] + runs["bass"]} <= tones
+
+
+def test_the_further_chords_are_the_ones_their_names_say():
+    rows = key_chords("C3", "major")
+    names = {k: [c["name"] for c in v] for k, v in rows.items()}
+    assert names["sus4"][:3] == ["Csus4", "Dsus4", "Esus4"]
+    assert names["borrowed"][0] == "Cm" and names["6th"][:2] == ["C6", "Dm6"]
+    assert names["secondary"][1] == "A7" and rows["secondary"][1]["roman"] == "V7/ii"
+    assert names["passing"][1] == "C#dim7" and names["tritone"][0] == "C#7"
+    assert rows["add9"][0]["notes"] == [48, 52, 55, 62]
 
 
 def test_parse_code_notes_symbols_and_romans():
@@ -176,7 +185,9 @@ def test_key_rows_rendered(tmp_path):
         assert f'name="row-{row}"' in html, row
     surfaces = (
         "piano notes chords major minor seventh extended sus dim aug add "
-        "altered harmonics off"
+        "altered harmonics off run:penta run:blues run:bass deg:7th deg:9th deg:6th "
+        "deg:add9 deg:sus2 deg:sus4 deg:quartal deg:power deg:borrowed "
+        "deg:secondary deg:tritone deg:passing"
     ).split()
     for surface in surfaces:
         rows = re.findall(r'<select[^>]*name="row-.*?</select>', html, re.S)

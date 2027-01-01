@@ -45,6 +45,7 @@ from ..render import (
     once,
     result_of,
     section_pool,
+    wanted_on,
 )
 from ..state import StudioState
 
@@ -450,12 +451,17 @@ class SongRender:
         `song_gain` then finds each one cached. Sections are independent
         (each is its own stems through its own run of the master chain),
         so this is the serial loop's audio sample for sample; one section
-        missing renders where it always did."""
+        missing renders where it always did. Then each pass is folded and
+        measured side by side too: a move that renders no stem (a pan, the
+        drums' fader) is mostly that, a copy and a scan of every pass."""
         todo: dict[str, object] = {}
+        passes: dict[str, tuple] = {}
         for i, head_loop in enumerate(entry["passes"]):
             for ident, parts, prev in (*head_loop, *entry["each"].get(i, ())[1:]):
-                if self.song_levels.get(self._section_cache_key(ident, 1.0)):
+                key = self._section_cache_key(ident, 1.0)
+                if self.song_levels.get(key):
                     continue
+                passes.setdefault(key, (ident, parts, prev))
                 todo.setdefault(ident["own"], parts)
                 if prev is not None and ident["fold"] != "loop":
                     todo.setdefault(ident["fold"], prev)
@@ -469,11 +475,18 @@ class SongRender:
         )
         if self.stems.max_bytes and need > self.stems.max_bytes:
             return
+        pool = section_pool()
         jobs = [
-            section_pool().submit(self._master_audio, own, parts, master_fx)
+            wanted_on(pool, self._master_audio, own, parts, master_fx)
             for own, parts in todo.items()
         ]
         for job in jobs:  # in order: the first error is the serial loop's
+            job.result()
+        jobs = [
+            wanted_on(pool, self._pass_levels, *one, master_fx)
+            for one in passes.values()
+        ]
+        for job in jobs:
             job.result()
 
     def song_gain(self, song: dict, master_fx=(), task: Task = QUIET) -> float:

@@ -16,6 +16,9 @@ is one quantizer — `tests/fixtures/record_vectors.json` pins it.
   lands where it sounds in the loop. Note-offs are not needed: a notes
   cell has no length (the patch's envelope gives it one), so an off that
   arrives before its on (across the wrap) changes nothing.
+- **Meter and tempo** (`bar_beats`, `even_time`): a section's own bar and
+  tempo are what its times fold by; under a ramp a time is first read as
+  the beat sounding then.
 - **A trimmed block** (`block`, the cell's span in bars): the pattern
   starts at the block's first bar, so a note's time is taken from there
   before it folds onto the pattern, and a note played outside the block is
@@ -46,8 +49,24 @@ def _round(x: float) -> int:
     return math.floor(x + 0.5)  # half up, never banker's rounding
 
 
-def bar_seconds(bpm: float) -> float:
-    return 240.0 / bpm  # 4/4: four beats a bar, as the renderer counts
+def bar_seconds(bpm: float, bar_beats: float = 4.0) -> float:
+    return 60.0 * bar_beats / bpm  # as the renderer counts: 4/4's four beats
+
+
+def even_time(t: float, clock, cycle_bars: int | None) -> float:
+    """A take's time in a section whose tempo moves, as the time the same
+    beat falls at with the tempo standing still at its opening one: under a
+    ramp a step has no one length, so the time is read as a beat
+    (`meter.Clock.beat_at`, from the head of the pass it was played in) and
+    everything after this folds and snaps as in any section. The time
+    itself without a ramp."""
+    if not clock.ramp:
+        return t
+    n, span = 0, 0.0
+    if cycle_bars:
+        n, t = divmod(t, clock.seconds(cycle_bars))
+        span = cycle_bars * bar_seconds(clock.bpm, clock.bar_beats)
+    return n * span + clock.beat_at(t) * 60.0 / clock.bpm
 
 
 def step_of(
@@ -59,6 +78,7 @@ def step_of(
     grid: str,
     cycle_bars: int | None = None,
     block: tuple[int, int] | None = None,
+    bar_beats: float = 4.0,
 ) -> int | None:
     """The pattern step a note-on at `t` seconds lands on. One rounding:
     a grid at least as fine as the pattern snaps straight to the pattern's
@@ -72,9 +92,12 @@ def step_of(
     `block` = (at, len), bars of the cycle (a trimmed block, whose section
     is one cycle): the pattern starts at bar `at`, so the step is counted
     from there, and a note that lands outside [at, at + len) is None — the
-    block is silent there."""
-    bar = bar_seconds(bpm)
-    q = GRIDS.get(grid, 16)
+    block is silent there.
+
+    `bar_beats`: the section's bar in quarter notes (`meter.bar_beats`);
+    `grid` names a note length, so a 6/8 bar holds twelve sixteenths."""
+    bar = bar_seconds(bpm, bar_beats)
+    q = GRIDS.get(grid, 16) * bar_beats / 4.0
     if cycle_bars:
         t %= cycle_bars * bar
     if q >= steps_per_bar:
@@ -102,6 +125,7 @@ def quantize(
     grid: str = "1/16",
     cycle_bars: int | None = None,
     block: tuple[int, int] | None = None,
+    bar_beats: float = 4.0,
     missed: list | None = None,
 ) -> list[tuple[str, int, float]]:
     """[(pitch name, step, velocity)] for a take's note-ons, in play order;
@@ -119,6 +143,7 @@ def quantize(
             grid=grid,
             cycle_bars=cycle_bars,
             block=block,
+            bar_beats=bar_beats,
         )
         if step is None:
             if missed is not None:
@@ -131,12 +156,18 @@ def quantize(
 
 
 def window_steps(
-    t0: float, t1: float, *, bpm: float, bars: int, steps_per_bar: int
+    t0: float,
+    t1: float,
+    *,
+    bpm: float,
+    bars: int,
+    steps_per_bar: int,
+    bar_beats: float = 4.0,
 ) -> set[int]:
     """The pattern steps a take window [t0, t1) covered (all of them once
     it spans a whole loop of the pattern)."""
     total = bars * steps_per_bar
-    step = bar_seconds(bpm) / steps_per_bar
+    step = bar_seconds(bpm, bar_beats) / steps_per_bar
     s0, s1 = _round(t0 / step), _round(t1 / step)
     if s1 - s0 >= total:
         return set(range(total))
@@ -179,6 +210,7 @@ def quantize_hits(
     grid: str = "1/16",
     cycle_bars: int | None = None,
     block: tuple[int, int] | None = None,
+    bar_beats: float = 4.0,
     missed: list | None = None,
 ) -> list[tuple[str, int, float]]:
     """[(voice, step, velocity)] for a take's drum hits (`{voice, t, vel}`),
@@ -194,6 +226,7 @@ def quantize_hits(
             grid=grid,
             cycle_bars=cycle_bars,
             block=block,
+            bar_beats=bar_beats,
         )
         if step is None:
             if missed is not None:

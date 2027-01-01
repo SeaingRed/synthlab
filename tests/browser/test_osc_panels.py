@@ -34,7 +34,8 @@ def _wait(page, check, what: str, timeout: float = 6.0):
 def _shape(studio, server, shape: str):
     page = studio.open("editor")
     studio.settle()
-    page.click(f'#row-osc1 .seg label:has(input[value="{shape}"])')
+    page.click("#row-osc1 .pick-btn")
+    page.click(f'#row-osc1 .pick-row:has(input[value="{shape}"])')
     _wait(page, lambda: server.state.patch.osc1 == shape, f"osc1 = {shape} posted")
     return page
 

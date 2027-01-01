@@ -439,6 +439,72 @@ def eq(
 
 
 # ----------------------------------------------------------------------------
+# a tempo that moves
+# ----------------------------------------------------------------------------
+
+
+class Synced:
+    """A rate or an echo's time in beats of a clock whose tempo moves, given
+    where a unit takes Hz or seconds (`fxrack.unit_args`, under a song
+    section's tempo ramp). `clock` answers `beats(n, sr)`, the beat sounding
+    at each of `n` samples, and `echoes(n, sr, beats)` (below). As a rate it
+    is one cycle every `beats`, its phase read off the beat; a number times
+    it is that much faster. A unit handed a plain number never meets it."""
+
+    def __init__(self, clock, beats: float):
+        self.clock, self.beats = clock, float(beats)
+
+    def __mul__(self, k: float) -> Synced:
+        return Synced(self.clock, self.beats / k)
+
+    def turns(self, n: int, sr: int) -> np.ndarray:
+        """Cycles since the buffer's start, at each sample."""
+        return self.clock.beats(n, sr) / self.beats
+
+
+def _lfo_angle(rate, n: int, sr: int) -> np.ndarray:
+    """An LFO's angle (radians) at each of `n` samples."""
+    if isinstance(rate, Synced):
+        return 2 * np.pi * rate.turns(n, sr)
+    return 2 * np.pi * rate * time_axis(n, sr)
+
+
+_ECHO_FADE = 256  # samples: what one stretch's input hands over to the next in
+
+
+def _echoes_in_tempo(unit, x, time: Synced, sr: int):
+    """A delay whose tempo moves. Its time is never swept: that bends the
+    echoes' pitch, as a tape sped up does. What is played keeps the echo
+    time of the tempo it was played at — the input is cut into stretches
+    (`clock.echoes`: [first sample, seconds]), each through the unit at its
+    own time, and the results summed. A delay is linear, so the dry and the
+    level are one unit's; one that saturates in its loop does so stretch by
+    stretch."""
+    st = to_stereo(np.asarray(x, dtype=np.float64))
+    n = len(st)
+    spans = [s for s in time.clock.echoes(n, sr, time.beats) if s[0] < n]
+    out = np.zeros_like(st)
+
+    def stretch(k: int):
+        a, seconds = spans[k]
+        b = spans[k + 1][0] if k + 1 < len(spans) else n
+        lo = max(0, a - _ECHO_FADE) if k else 0
+        part = np.zeros_like(st)
+        part[lo:b] = st[lo:b]
+        if k:  # in over the samples before its first ...
+            part[lo:a] *= (np.arange(1, a - lo + 1) / (_ECHO_FADE + 1))[:, None]
+        if b < n:  # ... and out as the next comes in
+            c = max(0, b - _ECHO_FADE)
+            part[c:b] *= 1.0 - (np.arange(1, b - c + 1) / (_ECHO_FADE + 1))[:, None]
+        return unit(part, time=seconds) if np.any(part) else 0.0
+
+    for k in range(0, len(spans), 4):  # four side by side: a bounded footprint
+        for y in each_band(stretch, range(k, min(k + 4, len(spans)))):
+            out += y
+    return out if is_stereo(x) else out.mean(axis=1)
+
+
+# ----------------------------------------------------------------------------
 # delay
 # ----------------------------------------------------------------------------
 
@@ -557,6 +623,18 @@ def _delay(
     insert_amt=0.5,
     sr=SR,
 ):
+    if isinstance(time, Synced):
+        unit = partial(
+            _delay,
+            feedback=feedback,
+            mix=mix,
+            damping=damping,
+            ping_pong=ping_pong,
+            insert=insert,
+            insert_amt=insert_amt,
+            sr=sr,
+        )
+        return _echoes_in_tempo(unit, x, time, sr)
     st = to_stereo(x)
     line_fn = (
         _delay_line
@@ -744,7 +822,7 @@ def reverb(decay=2.0, mix=0.25, size=0.8, damping=0.35, predelay=0.02):
 
 def _mod_delay(mono: np.ndarray, base_ms, depth_ms, rate, sr, phase=0.0, feedback=0.0):
     native = kernel("swept_read")
-    if native is None:
+    if native is None or isinstance(rate, Synced):
         return _mod_delay_numpy(mono, base_ms, depth_ms, rate, sr, phase, feedback)
     src = mono if feedback == 0 else _delay_line(mono, base_ms * 1e-3, feedback, sr)
     return native(
@@ -761,8 +839,7 @@ def _mod_delay_numpy(
     mono: np.ndarray, base_ms, depth_ms, rate, sr, phase=0.0, feedback=0.0
 ):
     n = len(mono)
-    t = time_axis(n, sr)
-    d = (base_ms + depth_ms * np.sin(2 * np.pi * rate * t + phase)) * 1e-3 * sr
+    d = (base_ms + depth_ms * np.sin(_lfo_angle(rate, n, sr) + phase)) * 1e-3 * sr
     # never ahead of now: a flanger swept deeper than its base delay (depth
     # 6 ms on a 3 ms base) used to read up to 3 ms of the future, which the
     # live keys can't; the sweep now bottoms out at zero delay
@@ -788,7 +865,7 @@ def _ensemble_read(mono, base_ms, depth_ms, rate, sr, phase, amount):
     d = (
         (
             base_ms
-            + depth_ms * np.sin(2 * np.pi * rate * t + phase)
+            + depth_ms * np.sin(_lfo_angle(rate, n, sr) + phase)
             + ENSEMBLE_MS * amount * np.sin(2 * np.pi * ENSEMBLE_HZ * t + 2 * phase)
         )
         * 1e-3
@@ -896,11 +973,11 @@ def _phaser(x, rate=0.4, depth=0.7, stages=6, mix=0.5, sr=SR):
         return x
     st = to_stereo(x)
     n = len(st)
-    t = time_axis(n, sr)
+    angle = _lfo_angle(rate, n, sr)
     lo, hi = 300.0, 300.0 + 2200.0 * depth
     mid, span = (hi + lo) / 2, (hi - lo) / 2
-    sweep_l = mid + span * np.sin(2 * np.pi * rate * t)
-    sweep_r = mid + span * np.sin(2 * np.pi * rate * t + np.pi / 2)
+    sweep_l = mid + span * np.sin(angle)
+    sweep_r = mid + span * np.sin(angle + np.pi / 2)
     wet = np.column_stack(
         [
             _allpass_sweep(st[:, 0], sweep_l, stages, sr),
@@ -953,20 +1030,25 @@ def vinyl(crackle=0.4, hiss=0.15, wow=0.3, warmth=0.5):
     return partial(_vinyl, crackle=crackle, hiss=hiss, wow=wow, warmth=warmth)
 
 
-def _gate(x, pattern="x.x.x.x.", bpm=124.0, depth=1.0, smooth=0.004, sr=SR):
+def _gate(x, pattern="x.x.x.x.", bpm=124.0, depth=1.0, smooth=0.004, clock=None, sr=SR):
     """Trance gate: chop sustained audio with a 16th-note step pattern.
     `pattern` is 'x'/'.' per 16th; smooth is the attack/release ramp.
     `depth` may be a per-sample array (a song's FX lane): the gate's
-    envelope is computed once and the depth scales it sample by sample."""
+    envelope is computed once and the depth scales it sample by sample.
+    `clock` (`Synced`'s): a tempo that moves, whose 16ths the steps are."""
     if not np.any(np.asarray(depth) > 0) or not pattern:
         return x
     st = to_stereo(x)
     n = len(st)
     step_n = max(1, int(round(60.0 / bpm / 4.0 * sr)))  # a 16th note
     steps = np.array([1.0 if c == "x" else 0.0 for c in pattern])
-    env = np.repeat(steps, step_n)
-    reps = int(np.ceil(n / len(env))) if len(env) else 1
-    env = np.tile(env, max(1, reps))[:n]
+    if clock is not None:
+        at = np.floor(clock.beats(n, sr) * 4.0 + 1e-6).astype(np.int64)
+        env = steps[at % len(steps)]
+    else:
+        env = np.repeat(steps, step_n)
+        reps = int(np.ceil(n / len(env))) if len(env) else 1
+        env = np.tile(env, max(1, reps))[:n]
     win = max(1, int(smooth * sr))
     kernel = np.hanning(2 * win + 1)
     env = np.convolve(env, kernel / kernel.sum(), mode="same")
@@ -975,8 +1057,10 @@ def _gate(x, pattern="x.x.x.x.", bpm=124.0, depth=1.0, smooth=0.004, sr=SR):
     return res if is_stereo(x) else res.mean(axis=1)
 
 
-def gate(pattern="x.x.x.x.", bpm=124.0, depth=1.0, smooth=0.004):
-    return partial(_gate, pattern=pattern, bpm=bpm, depth=depth, smooth=smooth)
+def gate(pattern="x.x.x.x.", bpm=124.0, depth=1.0, smooth=0.004, clock=None):
+    return partial(
+        _gate, pattern=pattern, bpm=bpm, depth=depth, smooth=smooth, clock=clock
+    )
 
 
 # beat-repeat slice lengths in beats: 1/4, 1/8, 1/16, 1/32
@@ -1016,6 +1100,7 @@ def _beat_repeat(
     mix=1.0,
     period=4.0,
     seed=0,
+    clock=None,
     sr=SR,
 ):
     """Beat repeat / stutter. On each 16th step the pattern marks ('x',
@@ -1038,7 +1123,12 @@ def _beat_repeat(
 
     `mix` may be a per-sample array (a song's FX lane): which steps fire
     never depends on it; each output sample blends the dry signal and the
-    repeats by the mix at that sample, the arithmetic of the scalar unit."""
+    repeats by the mix at that sample, the arithmetic of the scalar unit.
+
+    `clock` (`Synced`'s): a tempo that moves. The steps, the repeats and the
+    period's end fall on its beats; the slice is what its grid lasts where
+    it is captured, read at its own speed (a repeat under a faster tempo is
+    cut to its grid, one under a slower waits for it)."""
     swept = np.ndim(mix) > 0
     if swept:
         mix = np.asarray(mix, dtype=np.float64)
@@ -1048,16 +1138,31 @@ def _beat_repeat(
     n = len(st)
     step = 60.0 / float(bpm) / 4.0 * sr  # a 16th, in (fractional) samples
     per = max(1, int(round(float(period) * 4.0)))  # 16ths per period
-    s_len = max(8, int(round(REPEAT_GRID_BEATS[int(grid) % 4] * 60.0 / bpm * sr)))
+    g_beats = REPEAT_GRID_BEATS[int(grid) % 4]
+    s_len = max(8, int(round(g_beats * 60.0 / bpm * sr)))
     fade = max(1, int(_REPEAT_FADE * sr))
     reps = int(repeats)
     # zero-padded source: a slice near the buffer end reads silence past it
+    steps = int(np.ceil(n / step)) + 1
+
+    def at(k: float) -> int:  # the sample a 16th (a fraction of one) falls on
+        return int(round(k * step if clock is None else clock.when(k / 4.0) * sr))
+
+    def nth(r: int) -> int:  # repeat r's start, after the slice's end
+        return (r - 1) * s_len if clock is None else at(k + 4 * g_beats * r) - start
+
+    if clock is not None:
+        steps = int(np.ceil(4.0 * clock.beats(n, sr)[-1])) + 1
     src = np.vstack([st, np.zeros((s_len + 2, 2))])
+    if clock is not None:  # a slice at the slowest tempo still ends in it
+        src = np.vstack(
+            [st, np.zeros((int(g_beats * 60.0 / clock.slowest * sr) + 4, 2))]
+        )
     out = st.copy()
     rolls: dict[int, float] = {}
     busy = 0  # a step inside a running repeat can't start another
-    for k in range(int(np.ceil(n / step)) + 1):
-        t0 = int(round(k * step))
+    for k in range(steps):
+        t0 = at(k)
         if t0 >= n:
             break
         kk = k % per
@@ -1068,18 +1173,20 @@ def _beat_repeat(
                 rolls[kk] = _repeat_roll(seed, kk)
             if rolls[kk] >= chance:
                 continue
-        end = min(n, int(round((k - kk + per) * step)))  # the period's end
+        end = min(n, at(k - kk + per))  # the period's end
+        if clock is not None:
+            s_len = max(8, at(k + 4 * g_beats) - t0)
         start = t0 + s_len
         if start >= end:
             continue
-        busy = min(end, start + reps * s_len)
+        busy = min(end, start + nth(reps + 1))
         cap = src[t0 : t0 + s_len + 1]
         wet = np.zeros((busy - start, 2))
         for r in range(1, reps + 1):
-            a = (r - 1) * s_len
+            a = nth(r)
             if a >= len(wet):
                 break
-            seg = min(s_len, len(wet) - a)
+            seg = min(s_len, nth(r + 1) - a, len(wet) - a)
             heard = max(1, min(seg, int(round(float(gate) * s_len))))
             rate = 2.0 ** (float(pitch) * r / 12.0)
             if rate > 1.0:  # no further than the slice it captured
@@ -1113,6 +1220,7 @@ def beat_repeat(
     mix=1.0,
     period=4.0,
     seed=0,
+    clock=None,
 ):
     return partial(
         _beat_repeat,
@@ -1127,13 +1235,14 @@ def beat_repeat(
         mix=mix,
         period=period,
         seed=seed,
+        clock=clock,
     )
 
 
 _STOP_FLOOR = 0.12  # the speed under which a stopping tape fades to nothing
 
 
-def _stop(x, bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0, sr=SR):
+def _stop(x, bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0, clock=None, sr=SR):
     """Tape stop. The last `beats` of every `period` (both in beats) slow
     to a halt: playback speed — and with it the pitch — falls in a straight
     line from 1 to 0 over the first `fall` share of that window, then there
@@ -1153,7 +1262,10 @@ def _stop(x, bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0, sr=SR):
 
     `mix` may be a per-sample array (a song's FX lane — how a stop is
     placed on one bar of a section and nowhere else): the blend at each
-    sample, the scalar unit's own arithmetic."""
+    sample, the scalar unit's own arithmetic.
+
+    `clock` (`Synced`'s): a tempo that moves. A window starts and ends on
+    its beats; within it the fall is the same straight line."""
     swept = np.ndim(mix) > 0
     if swept:
         mix = np.asarray(mix, dtype=np.float64)
@@ -1166,9 +1278,17 @@ def _stop(x, bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0, sr=SR):
     fade = max(1, int(_REPEAT_FADE * sr))
     src = np.vstack([st, np.zeros((2, 2))])
     out = st.copy()
-    for j in range(int(np.ceil(n / per)) + 1):
+    count = int(np.ceil(n / per)) + 1
+    if clock is not None:
+        p_beats = max(1.0, float(period))
+        w_beats = min(float(beats), p_beats)
+        count = int(np.ceil(clock.beats(n, sr)[-1] / p_beats)) + 1
+    for j in range(count):
         end_p = int(round((j + 1) * per))  # the period's end
         t0 = int(round((j + 1) * per - win))
+        if clock is not None:
+            end_p = int(round(clock.when((j + 1) * p_beats) * sr))
+            t0 = int(round(clock.when((j + 1) * p_beats - w_beats) * sr))
         if t0 >= n:
             break
         end = min(n, end_p)
@@ -1200,8 +1320,10 @@ def _stop(x, bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0, sr=SR):
     return out if is_stereo(x) else out.mean(axis=1)
 
 
-def stop(bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0):
-    return partial(_stop, bpm=bpm, beats=beats, fall=fall, mix=mix, period=period)
+def stop(bpm=124.0, beats=1.0, fall=1.0, mix=1.0, period=4.0, clock=None):
+    return partial(
+        _stop, bpm=bpm, beats=beats, fall=fall, mix=mix, period=period, clock=clock
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -1959,6 +2081,19 @@ def _tape_echo(
     be a per-sample array (a lane). Computed a block shorter than the
     shortest delay at a time: a block reads only tape already written
     (natively `tape_echo`: the unit 3x, 5x under a feedback lane)."""
+    if isinstance(time, Synced):
+        unit = partial(
+            _tape_echo,
+            feedback=feedback,
+            wow=wow,
+            tone=tone,
+            drive=drive,
+            mix=mix,
+            insert=insert,
+            insert_amt=insert_amt,
+            sr=sr,
+        )
+        return _echoes_in_tempo(unit, x, time, sr)
     st = to_stereo(x)
     n = len(st)
     if n == 0:
@@ -2553,7 +2688,10 @@ def lfo_phase(rate: float, n: int, sr: int = SR, offset: float = 0.0) -> np.ndar
     """The fraction of a cycle at each of `n` samples from the buffer's
     start: `rate` Hz times the time, plus `offset` cycles. A function of
     time alone, so the live twin reads the same phase at the same sample."""
-    p = float(rate) * time_axis(n, sr) + float(offset)
+    if isinstance(rate, Synced):
+        p = rate.turns(n, sr) + float(offset)
+    else:
+        p = float(rate) * time_axis(n, sr) + float(offset)
     return p - np.floor(p)
 
 
@@ -2782,6 +2920,19 @@ def _pingpong(
     the input + the echoes, as the delay's: `mix` is the echoes' level.
     `feedback` may be a per-sample array (a lane). Computed `time` at a
     time: each block reads only what the one before it wrote."""
+    if isinstance(time, Synced):
+        unit = partial(
+            _pingpong,
+            feedback=feedback,
+            lowcut=lowcut,
+            highcut=highcut,
+            width=width,
+            mix=mix,
+            insert=insert,
+            insert_amt=insert_amt,
+            sr=sr,
+        )
+        return _echoes_in_tempo(unit, x, time, sr)
     st = to_stereo(x)
     n = len(st)
     if n == 0:

@@ -466,12 +466,12 @@ def test_the_phrase_play_names_the_phrase_it_plays(studio):
     studio.settle()
     cue = page.locator('[data-cue-for="play"]')
     assert cue.text_content().startswith("the phrase · hold · 1 bar")
-    page.locator('#sound-bar label:has(input[value="riff"])').click()
+    page.locator('#play-bar label:has(input[value="riff"])').click()
     page.wait_for_function(
         "() => document.querySelector('[data-cue-for=play]').textContent"
         ".startsWith('the phrase · riff · 1 bar')"
     )
-    page.locator("#sound-bar .vsbeat label").click()
+    page.locator("#play-bar .vsbeat label").click()
     page.wait_for_function(
         "() => document.querySelector('[data-cue-for=play]').textContent"
         ".includes('riff · 1 bar + the beat')"

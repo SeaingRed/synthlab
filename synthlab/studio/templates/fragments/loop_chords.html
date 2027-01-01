@@ -27,17 +27,17 @@
     {% for name in ("root", "1st", "2nd") %}<button type="button" class="btn btn-s menu-btn" data-is="inv-{{ loop.index0 }}" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "set", "inv": "{{ loop.index0 }}"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">{{ name }}</button>{% endfor %}
   </div>
   <hr class="menu-sep">
-  <button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "split"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Split in two</button>
-  <button type="button" class="menu-item danger" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "remove"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Remove <kbd>Del</kbd></button>
+  <button type="button" class="menu-item" data-i="split" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "split"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Split in two</button>
+  <button type="button" class="menu-item danger" data-i="trash" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "remove"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Remove <kbd>Del</kbd></button>
 </div>
 {#- the progression's tools: one from the menu (the key's own list), ⚄ another,
     one chord more or fewer, the length that repeats, none -#}
 <div id="loop-chord-tools" class="pop menu loop-chord-tools" popover role="group" aria-label="The loop's chords">
   <p class="menu-label">{{ chord_lane.label or "no chords yet" }}</p>
-  <button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "roll"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
-          data-cmd="Roll the loop's chords again" data-cmd-group="Pattern" title="Another progression from this key's list">⚄ Another progression</button>
+  <button type="button" class="menu-item" data-i="dice" data-d="From this key’s list" hx-post="/fragment/chords/track" hx-vals='{"op": "roll"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
+          data-cmd="Roll the loop's chords again" data-cmd-group="Pattern" title="Another progression from this key's list">Another progression</button>
   <hr class="menu-sep">
-  {% for m in chord_lane.menu %}<button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "{{ loop.index0 }}"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">{{ m.label }}<span class="menu-hint">{{ m.bars }} bar{{ "" if m.bars == 1 else "s" }}</span></button>{% endfor %}
+  {% for m in chord_lane.menu %}<button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "{{ loop.index0 }}"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">{{ m.label }}<span class="menu-hint">{{ m.bars }} bar{{ "" if m.bars == 1 else "s" }}</span></button>{% endfor %}
   <hr class="menu-sep">
   <div class="menu-row" role="group" aria-label="chords and length">
     <button type="button" class="btn btn-s menu-btn" hx-post="/fragment/chords/track" hx-vals='{"op": "add"}' hx-swap="none"
@@ -48,6 +48,6 @@
     {% for b in limits.CHORD_BAR_CHOICES %}<button type="button" class="btn btn-s menu-btn" data-is="bars-{{ b }}" aria-pressed="{{ 'true' if b == chord_lane.bars and chord_lane.label else 'false' }}" hx-post="/fragment/chords/track" hx-vals='{"op": "bars", "bars": "{{ b }}"}' hx-swap="none" title="the progression repeats every {{ b }} bar{{ '' if b == 1 else 's' }}">{{ b }}</button>{% endfor %}
   </div>
   <hr class="menu-sep">
-  <button type="button" class="menu-item danger" hx-post="/fragment/chords/track" hx-vals='{"op": "clear"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
+  <button type="button" class="menu-item danger" data-i="trash" hx-post="/fragment/chords/track" hx-vals='{"op": "clear"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
           {% if not chord_lane.label %}disabled{% endif %} data-cmd="Clear the loop's chords" data-cmd-group="Pattern">Clear the loop's chords</button>
 </div>

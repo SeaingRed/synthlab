@@ -190,11 +190,10 @@ def test_a_muted_or_soloed_out_kick_does_not_duck_the_sidechain():
             np.testing.assert_array_equal(fresh, render_audio(gone), why)
 
 
-def test_a_sidechain_ducks_on_every_step_of_a_kick_with_a_probability():
-    """Not followed, on purpose: the roll is seeded from the arrangement
-    `drum_hits` is handed, and a song section rolls its drums per chunk
-    while its chain runs once over the whole cycle — there is no one roll
-    for the duck to share. A kick row that sounds ducks on all its steps."""
+def test_a_sidechain_ducks_on_the_kicks_a_probability_lets_play():
+    """The duck reads the schedule's own roll (`arrange.drum_rests`): a kick
+    that rests ducks nothing. The live keys, which know one pass of several,
+    duck on every kick that may play."""
     from synthlab.studio.arrange import drum_hits
     from synthlab.studio.fxrack import kick_steps
 
@@ -205,7 +204,9 @@ def test_a_sidechain_ducks_on_every_step_of_a_kick_with_a_probability():
     )
     played = dict(drum_hits(arr))["kick"]
     assert 0 < len(played) < 8  # the roll does drop some of them
-    assert kick_steps(arr) == list(range(0, 16, 2))
+    step = 4.0 / arr.drum_steps
+    assert kick_steps(arr) == [round(b / step) for b, _g in played]
+    assert kick_steps(arr, rolled=False) == list(range(0, 16, 2))
 
 
 def test_a_clip_is_placed_in_the_loop_being_rendered(tmp_path):

@@ -135,14 +135,18 @@ than `currentTime` waits in the node's `due` list; at the head of each
 `onMessage` as if it had just arrived — so it lands within half a render
 quantum of its time, whatever the main thread's timers did (Chrome moves
 `currentTime` in 10 ms callbacks: a note posted "now" lands anywhere in
-one). `allOff` drops what waits. Nothing else changes: a message with no
+one). **A `noteOn` may carry its `end`**: its own `noteOff` waits beside it,
+so nothing later has to arrive for the note to stop. **A `noteOff` takes a
+`noteOn` of its id that is still waiting**: it used to let go of a voice
+that was not there yet, and the note then started with nothing left to end
+it (the arp's stuck notes). `allOff` drops what waits. Nothing else changes: a message with no
 `at` is handled as it always was, and the DSP is untouched (the parity
 corpus never sends one). livefx.js passes `at` through to every lane;
-a pre-rendered lane's buffer (keys.js `laneOn`) starts when the message
-is posted, up to the arp's 60 ms lookahead early. Held by
+a pre-rendered lane's buffer (keys.js `laneOn`) starts at `at` too. Held by
 `tests/studio/test_keys_arp.py` (under node: a timed note is, sample for
 sample, the plain note sent at the quantum nearest its time, rounding
-both ways; an allOff drops it).
+both ways; an allOff drops it; an `end` is the noteOff, sample for sample;
+a noteOff sent first leaves silence).
 
 ## The worklet whitelist (`studio/worklet.py`)
 

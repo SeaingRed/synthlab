@@ -141,7 +141,7 @@ def test_a_morph_sends_the_drawn_rows_back_drawn(client):
         and 'value="crush" class="visually-hidden"\n             checked' in wt
     )
     algo = _block(r.text, 'id="row-fm4_algo"', "</select>")
-    assert '<option value="additive" selected>' in algo
+    assert re.search(r'<option value="additive"[^>]* selected>', algo)
     assert 'class="fm4-algos"' in r.text
     assert '<div class="param param-knob" id="row-fm4_ratio2"' in r.text
     ratio = _block(r.text, 'id="row-fm4_ratio2"', "</div>")

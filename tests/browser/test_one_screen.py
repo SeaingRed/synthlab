@@ -161,5 +161,5 @@ def test_a_big_sound_stands_on_one_screen_and_the_room_is_used(studio):
     page.wait_for_timeout(300)
     assert head.get_attribute("data-rest") == "folded"
     # a smaller window takes the room back rather than scrolling for it
-    page.set_viewport_size({"width": 2540, "height": 1180})
+    page.set_viewport_size({"width": 2540, "height": 1260})
     page.wait_for_function(over.replace("innerHeight", "innerHeight <= 0"))

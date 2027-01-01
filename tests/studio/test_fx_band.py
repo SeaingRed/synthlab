@@ -6,6 +6,7 @@ refused in words where it cannot be done; loop-safe on the time remaps."""
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -249,7 +250,7 @@ def test_the_band_select_posts_one_undo_step(tmp_path):
     assert r.status_code == 200 and s.fx_master[0]["band"] == "ms_side"
     sel = r.text.split('class="field field-s fx-band"')[1].split("</select>")[0]
     assert 'hx-sync="this:queue last"' in sel and '"name": "band"' in sel
-    assert '<option value="ms_side" selected>side</option>' in sel
+    assert re.search(r'<option value="ms_side"[^>]* selected>side</option>', sel)
     r = client.post(
         "/fragment/fx/set",
         data={"scope": "master", "index": "0", "name": "band", "value": "bogus"},

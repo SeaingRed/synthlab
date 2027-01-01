@@ -117,7 +117,7 @@ def test_the_modifiers_make_the_chord_on_the_letter(studio):
     _silent(page)
     # none held: what Play says — a chord in key on the note
     page.click('[data-plays="triad"]')
-    want = page.evaluate(f"() => window.synthlab.plays.chordOf({c + 9}).notes")
+    want = page.evaluate(f"() => window.synthlab.plays.chordOf({c + 9}, true).notes")
     assert _strike(page, "KeyA") == sorted(want)
     _silent(page)
 

@@ -17,6 +17,7 @@ no test can reach Gemini; a test hands `coach` a stand-in instead."""
 
 from __future__ import annotations
 
+from . import meter
 from .agent.client import AgentError, json_answer, sdk_available, usage_split
 from .agent.config import AgentConfig, load_config, scrub
 from .drumlab import DRUM_VOICES
@@ -88,17 +89,24 @@ def client_for(config: AgentConfig):
     )
 
 
+def _beat_two(info: dict) -> int:
+    """The step the bar's second beat is on (an /8 meter's second group)."""
+    at, length = meter.beat_heads(info.get("meter", "4/4"))[0]
+    bar = meter.parse(info.get("meter", "4/4")).sixteenths
+    return (at + length) * info["steps"] // bar
+
+
 def brief(info: dict) -> str:
     """The request's text: what the take is and where it sits."""
     kind = "drum pattern" if info["kind"] == "drums" else "note pattern"
     lines = [
         f"Song: {info.get('title') or 'untitled'}"
         + (f" ({info['style']})" if info.get("style") else ""),
-        f"Tempo {info['bpm']:g} bpm, 4/4, key {info['key']}.",
+        f"Tempo {info['bpm']:g} bpm, {info.get('meter', '4/4')}, key {info['key']}.",
         f"Section: {info['section']} — also playing: "
         f"{', '.join(info['others']) or 'nothing else'}.",
         f"The take: a {kind} on the '{info['track']}' track, {info['bars']} bar(s) "
-        f"of {info['steps']} steps (step {info['steps'] // 4} is beat 2).",
+        f"of {info['steps']} steps (step {_beat_two(info)} is beat 2).",
         "",
         "The part after clean-up:",
         info["grid"],

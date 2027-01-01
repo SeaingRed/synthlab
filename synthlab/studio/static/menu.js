@@ -95,6 +95,7 @@
   // a control's row: activating it, as a hand does
   function rowOf(c, text) {
     const b = row(text, () => { if (c.isConnected) { c.focus({ preventScroll: true }); c.click(); } }, !live(c), c.matches(".btn-danger") ? " danger" : "");
+    if (c.dataset.i) b.dataset.i = c.dataset.i;
     if (c.getAttribute("aria-pressed") === "true" || c.checked) b.setAttribute("aria-checked", "true");
     return b;
   }

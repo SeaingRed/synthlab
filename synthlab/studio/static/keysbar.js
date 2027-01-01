@@ -31,7 +31,7 @@
 //     column to the cockpit's edge, --keys-l / --keys-r); folded, #kbd-sum
 //     says what the keys play (the sounding chord or note, else Play's
 //     choice · the layout · the octave).
-// Budget: <= 133 code lines (-> 133: `fit`, as many keys as the dock is wide; -> 122: the halves' own choices in the strip; 90 -> 110: a note's name, the
+// Budget: <= 134 code lines (-> 134: the further chord rows' short names; -> 133: `fit`, as many keys as the dock is wide; -> 122: the halves' own choices in the strip; 90 -> 110: a note's name, the
 // folded dock's summary, the frame's measure; -> 116: a
 // response's settles answered once a frame, the strip and the measure
 // written only when they changed; -> 120: live --top-h measure of .topdock
@@ -57,12 +57,11 @@
   });
 
   // ---- the keys show what they play ------------------------------------------
-  // each key a chord in key is built on: its degree (pitch classes: no octave moves them)
+  // each key its chord's degree (a key that plays its neighbour's, richer, says none)
   function degrees() {
-    const by = new Map((chordMode() ? P().chords() : []).map((c) => [pc(c.notes[0]), c]));
     for (const k of document.querySelectorAll(".pkey")) {
-      const c = by.get(Number(k.dataset.note));
-      if (c) k.dataset.deg = c.roman;
+      const c = S.piano && P()?.degree(S.piano.midiOf(k));
+      if (c && !c.rich) k.dataset.deg = c.roman;
       else delete k.dataset.deg;
     }
   }
@@ -105,6 +104,7 @@
   }
   document.addEventListener("key-note", (e) => { const { tok, midi } = e.detail; if (midi === undefined ? notes.delete(tok) : notes.set(tok, midi)) show(); });
   for (const ev of ["octave-changed", "layout-changed"]) document.addEventListener(ev, show);
+  document.addEventListener("octave-changed", () => degrees()); // (a five-tone key's run starts at the dock's C)
   document.addEventListener("pointerover", (e) => {
     const k = e.target.closest?.(".pkey") || null;
     if (k === hov) return;
@@ -112,7 +112,7 @@
   });
   // a chord sounding: its name in key, else its notes (a pad of the chord chart)
   function named(notes) {
-    const key = (ns) => [...new Set(ns.map(pc))].sort().join(), c = notes.map((n) => P()?.chordOf(n)).find((x) => x?.name && key(x.notes) === key(notes)); // (any note its root: an inversion)
+    const key = (ns) => [...new Set(ns.map(pc))].sort().join(), c = notes.map((n) => P()?.chordOf(n, true)).find((x) => x?.name && key(x.notes) === key(notes)); // (any note its root: an inversion)
     return c || { name: notes.map((n) => S.keys.NOTE_NAMES[pc(n)]).join(" ") };
   }
   // (a letters-layout chord names itself, "Dm7": its degree too when the key has it)
@@ -128,7 +128,8 @@
 
   // ---- the typing rows at a glance ---------------------------------------------
   const ROWS = { num: "1", top: "Q", home: "A", low: "Z" };
-  const SHORT = { harmonics: "harm", extended: "ext", altered: "alt", seventh: "7th", major: "maj", minor: "min" }; // (the panel says them whole)
+  const SHORT = { "deg:7th": "7ths", "deg:9th": "9ths", "deg:power": "power", "deg:sus2": "sus2", "deg:sus4": "sus4", "deg:6th": "6ths", "deg:add9": "add9", "deg:quartal": "4ths",
+    "deg:borrowed": "borrow", "deg:secondary": "V7/", "deg:tritone": "♭II7/", "deg:passing": "dim/", "run:penta": "penta", "run:blues": "blues", "run:bass": "bass", harmonics: "harm", extended: "ext", altered: "alt", seventh: "7th", major: "maj", minor: "min" }; // (the panel says them whole)
   function strip() {
     const box = $("kr-strip");
     if (!box) return;
@@ -145,7 +146,7 @@
       chips.push({ what, lane, caps: [cap] });
     }
     // the order and the halves (keyorder.js), when on, after the rows (a half that plays the rows says nothing)
-    const order = [S.keyOrder?.snake() && "⇄", S.keyOrder?.level() && "=", ...(halves || []).map((h, i) => h !== "rows" && `${"◧◨"[i]} ${h === "off" ? "—" : SHORT[h] || h}`)].filter(Boolean);
+    const order = [S.keyOrder?.snake() && "⇄", S.keyOrder?.level() && "=", S.keyOrder?.fourths() && "▦", ...(halves || []).map((h, i) => h !== "rows" && `${"◧◨"[i]} ${h === "off" ? "—" : SHORT[h] || h}`)].filter(Boolean);
     const sig = JSON.stringify([chips, order]);
     if (box.dataset.sig === sig) return; // the same rows: nothing to redraw
     box.dataset.sig = sig;

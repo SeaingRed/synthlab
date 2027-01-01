@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+- **Menus show what they do**: every list of choices has an icon and a short
+  line for each one, in one calm dark style.
+- **Synths is tidier**: what shapes the sound is on the page, and what plays
+  it is at the keyboard — the phrase, the beat and two hands in its bar, and
+  the looper, XY pad, effects and bass check as tabs that open over the keys
+  and close again. Synths starts from the new default layout once: one you had
+  arranged yourself is reset.
+- **The Assistant**: one chat panel for Synths and Song, opened at the top
+  right. Ask in your own words, see what changed, undo any single answer, and
+  go back to earlier chats.
+- **The Song page has one bar**: what you set once is under Song ▾, and Add,
+  View and Export hold the rest. Track heads show their extra controls when
+  you point at them, and the selection tools only while blocks are selected.
+- **Twice as many sounds in view**: the sound lists on Synths and Song stand
+  in two columns (three if you drag the panel wider), and the arrow keys move
+  across as well as down. In the Song list Enter now plays the sound alone;
+  → used to.
+- **The playing line is on the notes**: a block on the Song timeline draws its
+  notes over its own bars, where short blocks were up to a bar out. A pattern
+  too long for its box has the line cross every step and scrolls along with
+  it, and the looper and a block played alone follow what you hear.
+- **A song is ready sooner after an edit**: several edits in a row no longer
+  leave every earlier version of the song rendering behind the newest one, a
+  song's notes are kept instead of made again for each section and each fader,
+  and dragging a level or a pan answers several times faster. The first page
+  after starting the studio comes up sooner too.
+- **The typing keys climb**: A S D F G H J go up the chords of whatever key
+  you are in. They used to play the chord nearest each key's own note, so in
+  many keys one step right went down, or played the same chord twice.
+- **Picking a key no longer makes strange sounds**: after you chose a key or
+  scale from its menu, the letters you played also jumped the menu to other
+  keys. The menu now gives the keyboard back.
+- **The keys arp leaves no note on**: a note let go of just before its step
+  used to start with nothing to end it. The strum had the same fault.
+- **More chords and notes for the typing rows**: 6ths, add9, sus2, sus4,
+  stacked fourths, borrowed chords, and the chords that lead into each
+  (dominants, tritone subs, passing diminished); pentatonic, blues and bass
+  notes. Six new setups: Harmony, Jazz, Cinematic, Fourths, Fourths in key
+  and Chords + solo.
+- **Chord shape**: play every chord in an inversion, spread out, drop 2,
+  with a bass note, smoothly joined to the last one, or as a guitar grip. It
+  is saved with a sound's keys.
+- **Only the controls that do something**: no cutoff without a filter, no
+  warp on a shape that cannot bend, no rate on an effect that follows the
+  tempo, and the arp's panel shows what its mode reads and says what it does.
+- **Resampling a layer no longer applies its curves twice**: a drawn bend or
+  sweep is in the new sample, so it is cleared with the layer's effects, and
+  one Ctrl+Z brings all of it back. Resampling the loop does the same.
+- **A drum's chance rolls again every time round**, as a note's does: a hit
+  or a row at 50 % used to rest in the same places on every repeat. The
+  loop, a song section, its repeats and the MIDI file all vary the same way,
+  and a sidechain ducks only under the kicks that play.
+- **A project keeps its Voice page**: the take, its words and the page's
+  settings are saved with a named project, its versions and the project zip,
+  and come back when it is opened. A new project starts with the page empty.
+- **Record into a section with its own meter, tempo or ramp**: the count-in
+  and the metronome follow the section, and the notes land where you played
+  them. Over a pattern written in another meter the take goes onto a copy.
+- **Tempo-synced effects follow a section's tempo ramp**: the gate, the pump,
+  synced wobbles and sweeps, beat repeats and tape stops stay on the beat as
+  the song speeds up or slows down, and echoes keep the time of the tempo
+  they were played at. They used to run at the section's opening tempo.
 - **Space after clicking a button plays or stops**: with the song playing, a
   click on a mute and then Space used to press the mute again.
 - **Both hands land in the launcher**: a two-hand take recorded into a slot

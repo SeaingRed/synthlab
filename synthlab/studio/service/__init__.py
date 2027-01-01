@@ -213,6 +213,7 @@ from .regions import (
     _w_layer_strip,
     _w_mixer,
     _w_perform_drums,
+    _w_play_bar,
     _w_reset,
     _w_sampler,
     _w_slots,
@@ -269,6 +270,8 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # mixer's meters and Balance): written and read with the plan
     "stem_levels": ("song", "loop"),
     "sound_browse": ("song",),
+    # the quiet plans' own count (routes/song.py `song_plan`): no unit's
+    "quiet_plans": (),
     # the level Perform's loop is held at while lanes come and go (looplevel.py)
     "loop_held": ("loop",),
     "lane_swaps": ("loop",),
@@ -285,8 +288,8 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # the grand piano's download (`piano_context`)
     "pianos": ("contexts",),
     "data_dir": ("contexts",),
-    # the agent drawer's session, drawn by `page_context`
-    "agent": ("page",),
+    # the Assistant's session (`agent_context`)
+    "agent": ("contexts", "regions"),
     # the mix guide's A/B previews (routes/mixer.py's compare puts them, its
     # .wav serves them): no unit of the service reads them
     "mix_previews": (),
@@ -351,6 +354,9 @@ class StudioService(
         # a browse of a track's sounds: {track id: [its token, the level every
         # one is matched to, the newest swap asked for]} (soundmatch.py)
         self.sound_browse: dict[str, list] = {}
+        # how many times a page at rest has asked for the song to be got ready
+        # (`/song/plan.json?quiet=1`): only the newest ask's render goes on
+        self.quiet_plans = 0
         # the last loop heard on Perform: its sounds, and the level they had
         self.loop_held: Held | None = None
         # each lane's last swap matched in level, by its slot

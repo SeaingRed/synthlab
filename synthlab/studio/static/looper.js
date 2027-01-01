@@ -824,7 +824,7 @@
         said = `${s.bars} bar${s.bars === 1 ? "" : "s"}`; left = `${state === "queued-play" ? "▶" : "■"} in ${bl}b`;
         prog = Math.max(0, Math.min(100, (1 - dt / (clk?.bar || barLen())) * 100));
       } else if (state === "playing") {
-        const plays = turnBars(s), dur = plays * (clk?.bar || barLen()), gone = s.spin && now < s.spin.at + s.spin.T ? tapeAt(now - s.at, s.spin.T, true) : now - s.at, elap = (gone % dur + dur) % dur, frac = elap / dur;
+        const plays = turnBars(s), dur = plays * (clk?.bar || barLen()), t = S.lineTime(), gone = s.spin && t < s.spin.at + s.spin.T ? tapeAt(Math.max(0, t - s.at), s.spin.T, true) : t - s.at, elap = (gone % dur + dur) % dur, frac = elap / dur;
         said = plays < 1 ? `${+plays.toFixed(2)} bar` : `${Math.floor(frac * plays) + 1}/${+plays.toFixed(2)}`; left = clockOf(dur - elap); prog = frac * 100; place = head(s.shape, frac) * 100;
       } else if (state === "winding") {
         const { at, T, offset } = s.wind, dur = turnBars(s) * (clk?.bar || barLen()), gone = offset + tapeAt(now - at, T, false);

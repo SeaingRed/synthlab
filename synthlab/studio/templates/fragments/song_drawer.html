@@ -200,10 +200,10 @@
       <span class="pt-menu">
         <button type="button" class="btn btn-s pt wide" popovertarget="ptm-svel" title="Velocity tools" aria-label="velocity tools">vel</button>
         <div popover id="ptm-svel" class="pop menu pt-menu-panel" role="group" aria-label="velocity tools">
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_humanise" hx-swap="none">humanise</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_ramp" hx-swap="none">ramp ↗</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_accent" hx-swap="none">accent</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_reset" hx-swap="none">reset</button>
+          <button type="button" class="menu-item rowtool" data-i="dice" data-d="A little louder or softer, each note" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_humanise" hx-swap="none">humanise</button>
+          <button type="button" class="menu-item rowtool" data-i="rise" data-d="Quiet to loud: a build" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_ramp" hx-swap="none">ramp</button>
+          <button type="button" class="menu-item rowtool" data-i="velocity" data-d="Loud on the beat, softer between" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_accent" hx-swap="none">accent</button>
+          <button type="button" class="menu-item rowtool" data-i="undo" data-d="Every note back to full" popovertarget="ptm-svel" popovertargetaction="hide" hx-post="{{ tool }}vel_reset" hx-swap="none">reset</button>
         </div>
       </span>
       {#- (a notes pattern's rows — six, the key, all — and its octave window

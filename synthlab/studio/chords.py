@@ -2,8 +2,9 @@
 Synths keyboard, and a tiny parser for typed sequences.
 
     scale_chords("A1", "minor", "triad")  -> 7 degree chords (Am, Bdim, C ...)
-    chord_for_midi(61, "A1", "minor", "7th") -> the in-scale 7th on the
-        nearest scale tone to C#4
+    key_chords("A3", "minor")  -> more chords a degree: sus, 6th, add9,
+        quartal, borrowed, and the dominants and passing chords that lead in
+    key_runs("A3", "minor")    -> the key's pentatonic, blues and bass notes
     parse_code("C4 E4 G4", ...)   -> [[60], [64], [67]]
     parse_code("Am7 F C G", ...)  -> four chords at octave 3
     parse_code("I V vi IV", ...)  -> scale-degree chords
@@ -275,6 +276,96 @@ def scale_notes(root: str, scale_name: str, octaves: int = 2) -> list[dict]:
     return out
 
 
+# a chord on every degree, from the key's own tones: each tone the first of
+# its semitones the key has (the last choice stands when it has none)
+_COLOURS: dict[str, tuple[tuple[int, ...], ...]] = {
+    "sus2": ((2, 1), (7, 6, 8)),
+    "sus4": ((5, 6), (7, 6, 8)),
+    "6th": ((4, 3), (7, 6, 8), (9, 8)),
+    "add9": ((4, 3), (7, 6, 8), (14, 13)),
+    "quartal": ((5, 6, 4), (10, 11, 9)),
+}
+
+
+def _colour_name(rel: list[int], kind: str) -> str:
+    """The suffix of a `_COLOURS` chord: "sus4", "m6", "madd9", "sus2♭5"."""
+    if kind == "quartal":
+        return " quartal"
+    if kind.startswith("sus"):
+        odd = {("sus2", 1): "sus♭2", ("sus4", 6): "sus♯4"}.get((kind, rel[1]), kind)
+        return odd + {6: "♭5", 8: "♯5"}.get(rel[-1], "")
+    base = _quality_name(rel[:3])
+    top = {9: "6", 8: "♭6", 14: "add9", 13: "add♭9"}[rel[-1]]
+    return base + top
+
+
+def key_chords(root: str, scale_name: str) -> dict[str, list[dict]]:
+    """More chords of a key, a set each, one chord a degree and rising from
+    the first — what a typing row may play (chords.js "deg:<set>") beside
+    `scale_chords`' voicings. `_COLOURS` are in key; the rest step out of it
+    on purpose: "borrowed" (the parallel minor's or major's own triads, on
+    the same root), and three that lead to each degree — its dominant 7th
+    ("secondary"), the 7th a semitone over it ("tritone") and the dim7 a
+    semitone under it ("passing")."""
+    steps = SCALES[scale_name]
+    degrees = _scale_midis(root, scale_name)[: len(steps)]
+    tones = {d % 12 for d in degrees}
+    names = [c["roman"] for c in scale_chords(root, scale_name)]
+
+    def chord(i: int, at: int, rel: list[int], name: str, roman: str) -> dict:
+        return {
+            "degree": i + 1,
+            "roman": roman,
+            "name": NOTE_NAMES[at % 12] + name,
+            "notes": [at + r for r in rel],
+        }
+
+    out: dict[str, list[dict]] = {}
+    for kind, want in _COLOURS.items():
+        out[kind] = []
+        for i, d in enumerate(degrees):
+            rel = [0]
+            for options in want:  # (never one tone twice: a ♯4 is no ♭5 as well)
+                has = (o for o in options if (d + o) % 12 in tones and o not in rel)
+                rel.append(next(has, options[0]))
+            out[kind].append(chord(i, d, rel, _colour_name(rel, kind), names[i]))
+    other = "minor" if 4 in steps else "major"
+    out["borrowed"] = scale_chords(root, other)
+    lead = {
+        # its dominant: a fifth over the degree, an octave down so the row
+        # starts under the key's own chords and rises as they do
+        "secondary": (-5, [0, 4, 7, 10], "7", "V7/"),
+        "tritone": (1, [0, 4, 7, 10], "7", "♭II7/"),
+        "passing": (-1, [0, 3, 6, 9], "dim7", "vii°7/"),
+    }
+    for kind, (off, rel, name, roman) in lead.items():
+        out[kind] = [
+            chord(i, d + off, rel, name, roman + names[i])
+            for i, d in enumerate(degrees)
+        ]
+    return out
+
+
+def key_runs(root: str, scale_name: str) -> dict[str, list[int]]:
+    """Runs of single notes a typing row may play (chords.js "run:<set>"),
+    an octave each with its top root (MIDI): the key's pentatonic (five notes
+    that sit over every chord of it), its blues scale, and its notes two
+    octaves under the chords, for a bass."""
+    steps, base = SCALES[scale_name], midi(root)
+    third = 4 if 4 in steps else 3
+    five = [0, 2, 4, 7, 9] if third == 4 else [0, 3, 5, 7, 10]
+    if len(steps) <= 5:
+        five = steps
+    else:  # in key always: harmonic minor has no minor 7th, its major one plays
+        five = [min(steps, key=lambda s: (abs(s - f), s)) for f in five]
+    blues = [0, 2, 3, 4, 7, 9] if third == 4 else [0, 3, 5, 6, 7, 10]
+    return {
+        "penta": [base + s for s in [*sorted(set(five)), 12]],
+        "blues": [base + s for s in [*blues, 12]],
+        "bass": [base - 24 + s for s in [*steps, 12]],
+    }
+
+
 # semitones above the fundamental for partials 1..12 (equal-tempered nearest)
 _PARTIALS = (0, 12, 19, 24, 28, 31, 34, 36, 38, 40, 41, 43)
 
@@ -314,25 +405,6 @@ def chord_library(root: str, scale_name: str, octave: int = 3) -> list[dict]:
             qualities.append({"label": suffix or "maj", "pads": pads})
         cats.append({"key": key, "label": label, "qualities": qualities})
     return cats
-
-
-def chord_for_midi(
-    m: int, root: str, scale_name: str, voicing: str = "triad"
-) -> list[int]:
-    """The in-scale chord whose root is the scale tone nearest to `m`
-    (transposed so the root sits exactly at that tone's octave)."""
-    degrees = _scale_midis(root, scale_name)
-    per_octave = len(SCALES[scale_name])
-    pcs = [d % 12 for d in degrees[:per_octave]]
-    # nearest pitch class (prefer the lower neighbour on a tie)
-    best = min(
-        range(per_octave), key=lambda i: (min((m - pcs[i]) % 12, (pcs[i] - m) % 12), i)
-    )
-    shape = [n - degrees[best] for n in _voice(degrees, best, voicing)]
-    base = m - ((m - pcs[best]) % 12)
-    if (pcs[best] - m) % 12 < (m - pcs[best]) % 12:
-        base = m + ((pcs[best] - m) % 12)
-    return [base + s for s in shape]
 
 
 def _symbol(token: str) -> list[int] | None:

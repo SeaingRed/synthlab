@@ -69,10 +69,10 @@ def test_narrow_param_tier_matches_runtime_measured_fit(tmp_path):
 
 
 def test_synths_grid_is_laid_out_by_job(tmp_path):
-    # UX review (Sep 2026): strip, chain, panels, fx, perform, bass, keys —
-    # the XY pad and macros share the folded Perform controls
+    # the sound on top, then what plays it at the foot: the deck (looper, XY
+    # pad, effects, bass check: one at a time, by the keyboard's tabs) over the keys
     css = TestClient(create_app(data_dir=tmp_path)).get("/static/style.css").text
-    for area in ("strip", "chain", "panels", "fx", "perform", "bass", "keys"):
+    for area in ("strip", "chain", "panels", "fx", "macros", "deck", "keys"):
         assert f'"dock {area}"' in css
     assert ".keys-dock { position: sticky; bottom: 0;" in css
 
@@ -245,7 +245,6 @@ def test_accessibility_pass_css_markers(tmp_path):
         ".pp-open",
         ".macro-assign > .btn",
         ".pads-label",
-        ".bass-check summary",
         "#xy-center",
         ".sound-card .rename",
         # measured on a real page: the Library's tag filters and the drum

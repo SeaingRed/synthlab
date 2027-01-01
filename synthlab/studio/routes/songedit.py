@@ -106,6 +106,26 @@ def _changed_ids(svc: StudioService, old: dict, new: dict) -> list[str]:
     return [i for i in after if before.get(i) != after[i]]
 
 
+def heard_in(song: dict, track_id: str) -> list[str] | None:
+    """The sections whose audio a move of a track's own level or pan changes:
+    those it plays in, and each one after, whose head its ring folds into.
+    What `_changed_ids` answers, without naming every render of both songs
+    (0.1 s and more of each post of a fader's drag, with the studio locked).
+    None, to be worked out in full: no such track, or one that is silent."""
+    track = next((t for t in song["tracks"] if t["id"] == track_id), None)
+    if track is None or not sm.audible(song, track):
+        return None
+    secs = song["sections"]
+    everywhere = any(x["track_id"] == track_id for x in song.get("long") or ())
+    plays = [
+        everywhere
+        or bool(sec["cells"].get(track_id))
+        or any(a["track_id"] == track_id for a in sec["audio"])
+        for sec in secs
+    ]
+    return [sec["id"] for i, sec in enumerate(secs) if plays[i] or (i and plays[i - 1])]
+
+
 def _grown(old: dict, new: dict) -> str | None:
     """A toast for the sections an edit lengthened to fit a pattern."""
     was = {sec["id"]: sec["bars"] for sec in old["sections"]}
@@ -145,6 +165,8 @@ def _landed(
     new = s.song
     svc.carry_level(old, new)
     s.save_soon() if soon else s.save()
+    if sections is not None and old == new:
+        sections = []
     trigger: dict = {
         "song-changed": {
             "sections": _changed_ids(svc, old, new) if sections is None else sections

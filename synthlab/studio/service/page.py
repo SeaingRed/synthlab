@@ -43,7 +43,6 @@ from .. import (
     sounds,
     takecoach,
 )
-from ..agent import AgentService
 from ..audition import PHRASES, has_slides
 from ..breedboard import WILDNESS
 from ..clips import list_clips
@@ -185,7 +184,6 @@ class Page:
     # StudioService.__init__; test_service_split.py holds this list to the code)
     state: StudioState
     templates: Jinja2Templates
-    agent: AgentService
 
     def ab_context(self) -> dict:
         """The A/B strip (ab_slots.html): the slots, where the crossfader
@@ -392,8 +390,9 @@ class Page:
             "loop_edit": self.loop_editing(),
             # the beat loop the drum grid is editing (the drum rack's head)
             "drum_edit": self.drum_editing(),
-            # the Sound agent drawer (runtime session: log, budget)
-            "agent": self.agent.view(),
+            # the Assistant (its chats, its budget), and whether it is open
+            "ai_open": request.cookies.get("ai") == "open",
+            "agent": self.agent_context(view),
             # the arp pattern's editor (every page: region arp-pattern)
             "arp_pat": arppattern.context(s.arrangement, s.arp_slots),
         }

@@ -6,7 +6,8 @@
 // song.js asks for the delay before the first pass.
 // - Arming: one track at a time (runtime only, never persisted). ● records
 //   onto the armed track, or arms the selected cell's track. The section
-//   loops after a 1-bar count-in of WebAudio blips at the song tempo.
+//   loops after a 1-bar count-in of WebAudio blips: the section's own
+//   clicks at its own tempo (the plan's `clicks`; a ramp's opening tempo).
 // - Notes (synth track): piano.js calls S.onNoteOn(midi, velocity) for
 //   every key, pad, chord and MIDI note. Each is stamped in heard time
 //   (ctx time minus output latency) from the section start; on every loop
@@ -54,14 +55,16 @@
   }
   S.songCountIn = (at, plan, first) => {
     if (!rec || rec.at0 != null) return 0;
-    const s = plan.sections[first.i], bar = s.cycle_samples / plan.sr / s.cycle_bars;
-    for (let k = 0; k < 4; k++) blip(at + (k * bar) / 4, k === 0);
-    Object.assign(rec, { at0: at + bar, dur: s.cycle_samples / plan.sr, bar, bars: s.bars });
+    const s = plan.sections[first.i], st = s.bar_starts?.map((x) => x / plan.sr) || null;
+    const [clicks, bb] = s.clicks ? [s.clicks, s.bar_beats] : S.clicks.FOUR;
+    const bar = st ? (bb * 60) / s.bpm : s.cycle_samples / plan.sr / s.cycle_bars;
+    for (const [q, lvl] of clicks) blip(at + (q * bar) / bb, lvl > 0);
+    Object.assign(rec, { at0: at + bar, dur: s.cycle_samples / plan.sr, bar, bars: s.bars, st, ticks: [at + bar, bar / bb, clicks, bb, st] });
     if (rec.passes && rec.kind === "mic" && rec.dur > capSec()) {
       rec.passes = false;
       toast("Loop exceeds the clip length. Recording a single capped take.");
     }
-    document.dispatchEvent(new CustomEvent("song-countin", { detail: { at, bar } }));
+    document.dispatchEvent(new CustomEvent("song-countin", { detail: { at, bar, beats: clicks.map(([q]) => q / bb) } }));
     return bar;
   };
 
@@ -135,7 +138,7 @@
     const t = heard() - r.at0;
     if (t > -r.bar / 8) r.events.push({ voice, t: Math.max(0, t), vel });
   };
-  S.songTake = () => (rec && rec.at0 != null ? { at0: rec.at0, bar: rec.bar, kind: rec.kind } : null);
+  S.songTake = () => (rec && rec.at0 != null ? { at0: rec.at0, bar: rec.bar, grid: rec.ticks, kind: rec.kind } : null);
   S.songArmed = () => (armed ? { tid: armed, kind: $(`trk-${armed}`)?.dataset.kind } : null);
 
   S.onNoteOn = (midi, vel) => {
@@ -210,7 +213,7 @@
     let txt = "";
     if (rec && rec.at0 == null) txt = "count-in…";
     else if (rec) {
-      const t = Math.max(0, heard() - rec.at0), bar = (Math.floor(t / rec.bar) % rec.bars) + 1;
+      const t = Math.max(0, heard() - rec.at0), bar = rec.st ? rec.st.findLastIndex((x) => x <= t % rec.dur) + 1 : (Math.floor(t / rec.bar) % rec.bars) + 1;
       txt = `REC ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")} · bar ${bar}/${rec.bars}`;
     }
     if (out.textContent !== txt) out.textContent = txt;

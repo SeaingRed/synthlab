@@ -29,6 +29,7 @@ out again uncached, exactly as it would have without the feature.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import logging
 import threading
@@ -248,11 +249,12 @@ CACHES = PrefixCaches()
 
 
 def sdk_available() -> bool:
+    """Is the SDK installed: looked for, never imported. Every page asks as it
+    is drawn, and the import is 0.6 s of the first one."""
     try:
-        import google.genai  # noqa: F401
-    except Exception:  # noqa: BLE001 - any import failure means "not installed"
+        return importlib.util.find_spec("google.genai") is not None
+    except Exception:  # noqa: BLE001 - a broken install is "not installed"
         return False
-    return True
 
 
 class GeminiClient:

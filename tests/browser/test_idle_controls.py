@@ -22,3 +22,19 @@ def test_an_idle_control_wakes_when_its_dependency_moves(studio, server):
         "() => !document.getElementById('row-unison_detune').hasAttribute('data-idle')"
     )
     assert "no effect now" not in (row.get_attribute("title") or "")
+
+
+def test_a_filter_picked_brings_its_controls_and_none_takes_them(studio, server):
+    server.state.patch = replace(server.state.patch, filter_type="none")
+    page = studio.open("editor")
+    studio.settle()
+    assert page.locator("#row-filter_type").is_visible()
+    assert not page.locator("#row-cutoff").is_visible()
+    for kind, shown in (("lowpass", True), ("none", False)):
+        with page.expect_response("**/fragment/patch"):
+            page.select_option("#p-filter_type", kind)
+        page.wait_for_function(
+            """(shown) => (document.getElementById("row-cutoff").offsetParent
+                 !== null) === shown""",
+            arg=shown,
+        )

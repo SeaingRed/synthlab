@@ -17,13 +17,13 @@
       <span class="pt-menu">
         <button type="button" class="btn btn-s pt wide" popovertarget="ptm-dvel-drum-bank" title="Velocity tools" aria-label="drum velocity tools">vel</button>
         <div popover id="ptm-dvel-drum-bank" class="pop menu pt-menu-panel" role="group" aria-label="drum velocity tools">
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_humanise" hx-target="#drum-bank" hx-swap="outerMorph"
+          <button type="button" class="menu-item rowtool" data-i="dice" data-d="A little louder or softer, each hit" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_humanise" hx-target="#drum-bank" hx-swap="outerMorph"
                   title="Nudge each hit's velocity a little, at random">humanise</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_ramp" hx-target="#drum-bank" hx-swap="outerMorph"
-                  title="Quiet to loud across the loop: a build">ramp ↗</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_accent" hx-target="#drum-bank" hx-swap="outerMorph"
+          <button type="button" class="menu-item rowtool" data-i="rise" data-d="Quiet to loud: a build" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_ramp" hx-target="#drum-bank" hx-swap="outerMorph"
+                  title="Quiet to loud across the loop: a build">ramp</button>
+          <button type="button" class="menu-item rowtool" data-i="velocity" data-d="Loud on the beat, softer between" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_accent" hx-target="#drum-bank" hx-swap="outerMorph"
                   title="Loud on the beat, softer between">accent</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_reset" hx-target="#drum-bank" hx-swap="outerMorph"
+          <button type="button" class="menu-item rowtool" data-i="undo" data-d="Every step back to full" popovertarget="ptm-dvel-drum-bank" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_reset" hx-target="#drum-bank" hx-swap="outerMorph"
                   title="Every step back to full">reset</button>
         </div>
       </span>
@@ -3064,7 +3064,7 @@
       <button type="button" class="menu-item" role="menuitem" data-hit-set="n+">nudge later <kbd>Alt+→</kbd></button>
       <button type="button" class="menu-item" role="menuitem" data-hit-set="n=0">on the grid</button>
       <hr class="menu-sep">
-      <button type="button" class="menu-item danger" role="menuitem" data-hit-set="clear">clear hit data <kbd>Del</kbd></button>
+      <button type="button" class="menu-item danger" data-i="trash" role="menuitem" data-hit-set="clear">clear hit data <kbd>Del</kbd></button>
     </div>
   </form>
   <form id="euclid-drum-grid-kick" class="euclid-form" hx-post="/fragment/drums/row/kick/euclid"
@@ -3157,8 +3157,8 @@
         hx-sync="this:queue last" hx-target="body" hx-swap="innerMorph">
     <label>kit sound <select class="field field-s" name="source"
                              title="the beat's sound: the eight synthesised voices, or a multi-sampled acoustic kit (its own rows, articulations and mics)">
-      <option value="" selected>Electronic</option>
-      <option value="naked" >Acoustic (Naked Drums)</option>
+      <option value="" data-i="grid" data-d="Drum machine voices, each one yours to shape." selected>Electronic</option>
+      <option value="naked" data-i="drum" data-d="A recorded kit in a room, with its microphones." >Acoustic (Naked Drums)</option>
     </select></label>
   </form>
 </div><form class="bank-save" aria-label="Save the beat" hx-post="/loop/beat/keep" hx-swap="none" hx-sync="this:drop">

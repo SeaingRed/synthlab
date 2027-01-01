@@ -37,13 +37,13 @@
         <button type="button" class="btn btn-ghost btn-icon btn-s sc-more" popovertarget="{{ pop_id }}"
                 aria-label="actions for {{ p.name }}" title="hear, add as layer… (or right-click)">⋯</button>
         <div popover id="{{ pop_id }}" class="pop menu sc-pop" aria-label="{{ p.name }} actions">
-          <button type="button" class="menu-item audition sc-play" data-menu="Hear" popovertarget="{{ pop_id }}" popovertargetaction="hide"
+          <button type="button" class="menu-item audition sc-play" data-i="play" data-menu="Hear" popovertarget="{{ pop_id }}" popovertargetaction="hide"
                   data-note="/{{ route }}/{{ p.name | urlencode }}/audition.wav"
-                  aria-label="hear {{ p.name }}: the phrase, on its own">▶ Hear</button>
-          <button type="button" class="menu-item sc-layer" data-menu="Add as a new layer" popovertarget="{{ pop_id }}" popovertargetaction="hide"
+                  aria-label="hear {{ p.name }}: the phrase, on its own">Hear</button>
+          <button type="button" class="menu-item sc-layer" data-i="plus" data-menu="Add as a new layer" popovertarget="{{ pop_id }}" popovertargetaction="hide"
                   hx-post="/fragment/layer/add" hx-vals='{{ {"source": source, "name": p.name} | tojson }}'
                   hx-target="body" hx-swap="innerMorph"
-                  aria-label="add {{ p.name }} as a new layer">＋ Add as layer</button>
+                  aria-label="add {{ p.name }} as a new layer">Add as layer</button>
         </div>
       </article>
     </li>
@@ -83,26 +83,26 @@
         <button type="button" class="btn btn-ghost btn-icon btn-s sc-more" popovertarget="{{ pop_id }}"
                 aria-label="actions for {{ p.name }}" title="hear, add as layer, star, rename, delete… (or right-click)">⋯</button>
         <div popover id="{{ pop_id }}" class="pop menu sc-pop" aria-label="{{ p.name }} actions">
-          <button type="button" class="menu-item audition sc-play" data-menu="Hear" popovertarget="{{ pop_id }}" popovertargetaction="hide"
+          <button type="button" class="menu-item audition sc-play" data-i="play" data-menu="Hear" popovertarget="{{ pop_id }}" popovertargetaction="hide"
                   data-note="/preset/{{ p.name | urlencode }}/audition.wav"
-                  aria-label="hear {{ p.name }}: the phrase, on its own">▶ Hear</button>
-          <button type="button" class="menu-item sc-layer" data-menu="Add as a new layer" popovertarget="{{ pop_id }}" popovertargetaction="hide"
+                  aria-label="hear {{ p.name }}: the phrase, on its own">Hear</button>
+          <button type="button" class="menu-item sc-layer" data-i="plus" data-menu="Add as a new layer" popovertarget="{{ pop_id }}" popovertargetaction="hide"
                   hx-post="/fragment/layer/add" hx-vals='{{ {"source": "preset", "name": p.name} | tojson }}'
                   hx-target="body" hx-swap="innerMorph"
-                  aria-label="add {{ p.name }} as a new layer">＋ Add as layer</button>
-          <button type="button" class="menu-item star" data-menu="Favourite" popovertarget="{{ pop_id }}" popovertargetaction="hide"
+                  aria-label="add {{ p.name }} as a new layer">Add as layer</button>
+          <button type="button" class="menu-item star" data-i="star" data-menu="Favourite" popovertarget="{{ pop_id }}" popovertargetaction="hide"
                   hx-post="/fragment/preset/star" hx-vals='{{ {"name": p.name} | tojson }}'
                   hx-target="#preset-list" hx-swap="outerHTML"
                   aria-pressed="{{ 'true' if p.starred else 'false' }}"
-                  aria-label="star {{ p.name }}">★ Favourite</button>
-          <button type="button" class="menu-item rename" data-menu="Rename…" popovertarget="{{ pop_id }}" popovertargetaction="hide"
+                  aria-label="star {{ p.name }}">Favourite</button>
+          <button type="button" class="menu-item rename" data-i="pen" data-menu="Rename…" popovertarget="{{ pop_id }}" popovertargetaction="hide"
                   hx-post="/fragment/preset/rename" hx-vals='{{ {"name": p.name} | tojson }}'
                   hx-prompt="Rename" data-name="{{ p.name }}"
                   hx-target="#preset-list" hx-swap="outerHTML"
-                  aria-label="rename {{ p.name }}">✎ Rename…</button>
+                  aria-label="rename {{ p.name }}">Rename…</button>
           <hr class="menu-sep">
           <details class="del">
-            <summary class="menu-item" data-menu="Delete…" aria-label="delete {{ p.name }}">✕ Delete…</summary>
+            <summary class="menu-item" data-i="trash" data-menu="Delete…" aria-label="delete {{ p.name }}">Delete…</summary>
             <button type="button" class="btn btn-s btn-danger" hx-post="/fragment/preset/delete"
                     hx-vals='{{ {"name": p.name} | tojson }}'
                     hx-target="#preset-list" hx-swap="outerHTML">sure?</button>

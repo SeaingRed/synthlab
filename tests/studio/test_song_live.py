@@ -7,11 +7,13 @@ import threading
 import time
 
 import numpy as np
+import pytest
 
 from synthlab import sequencer as sq
 from synthlab.audio import read_pcm16
-from synthlab.studio import song_play
+from synthlab.studio import render, song_play
 from synthlab.studio.render import StemCache, live_render, once
+from synthlab.studio.routes.songedit import _changed_ids
 from tests.studio import test_song_routes as sr
 from tests.studio.test_song_routes import song
 
@@ -134,3 +136,118 @@ def test_a_source_an_edit_overtook_is_nothing_not_an_error(client):
     assert client.get(url).status_code == 200
     got = client.get(url.split("&k=")[0] + "&k=live:0000000000000000")
     assert got.status_code == 204 and not got.content
+
+
+# --- what a page at rest asks for, and what an edit must not ask for ----------------
+
+
+def test_a_newer_quiet_plan_ends_the_one_before_it(client, monkeypatch):
+    """Each edit at rest asks for the song to be got ready: every ask but the
+    newest stops before its next stem, and what it made is not made again."""
+    svc = client.app.state.svc
+    real, made = render.section_master_audio, []
+
+    def once_then_overtaken(parts, *a, **k):
+        out = real(parts, *a, **k)
+        made.append(parts)
+        if len(made) == 1:
+            svc.quiet_plans += 1  # another ask arrives
+        return out
+
+    monkeypatch.setattr(
+        "synthlab.studio.service.section_master_audio", once_then_overtaken
+    )
+    monkeypatch.setattr("synthlab.studio.service.song.section_pool", one_at_a_time)
+    assert client.get("/song/plan.json?quiet=1").status_code == 204
+    assert len(made) == 1
+    monkeypatch.setattr(
+        "synthlab.studio.service.section_master_audio",
+        lambda parts, *a, **k: made.append(parts) or real(parts, *a, **k),
+    )
+    plan = client.get("/song/plan.json?quiet=1")
+    assert plan.status_code == 200 and len(made) == 2  # two sections, each once
+
+
+def one_at_a_time():
+    from concurrent.futures import Future
+
+    class Pool:
+        def submit(self, fn, *a):
+            f: Future = Future()
+            try:
+                f.set_result(fn(*a))
+            except Exception as err:  # noqa: BLE001 - a pool keeps it for `result`
+                f.set_exception(err)
+            return f
+
+    return Pool()
+
+
+def test_a_plan_someone_waits_on_is_never_given_up(client, monkeypatch):
+    svc = client.app.state.svc
+    real = render.section_master_audio
+
+    def overtaken(parts, *a, **k):
+        svc.quiet_plans += 1
+        return real(parts, *a, **k)
+
+    monkeypatch.setattr("synthlab.studio.service.section_master_audio", overtaken)
+    assert client.get("/song/plan.json").status_code == 200
+
+
+def test_a_render_nobody_wants_stops_before_its_next_stem():
+    ran = []
+    with pytest.raises(render.Superseded), render.while_wanted(lambda: len(ran) < 1):
+        for x in range(3):
+            render._each(ran.append, [x])
+    assert ran == [0]
+    render._each(ran.append, [1, 2])  # (outside it, as ever)
+    assert sorted(ran) == [0, 1, 2]
+
+
+def test_the_songs_level_is_the_same_measured_side_by_side(client, monkeypatch):
+    svc = client.app.state.svc
+    gain = client.get("/song/plan.json").json()["gain"]
+    monkeypatch.setattr(type(svc), "_warm", lambda *a: None)
+    song, master = svc.song_snapshot()
+    svc.reset_caches()
+    assert svc.song_gain(song, master) == gain
+
+
+def test_a_drag_of_a_level_names_no_render(client, monkeypatch):
+    """A fader's or a pan's posts say which sections moved from the song alone,
+    and say what naming every render would."""
+    svc = client.app.state.svc
+    for tid in ("td", "t1", "t2", "ta"):
+        for url, data in (
+            (f"/song/track/{tid}/mix", {"gain": "0.5"}),
+            (f"/song/mix/strip/{tid}", {"pan": "-0.4"}),
+        ):
+            old = song(client)
+            said = sr.changed(sr.post(client, url, data))
+            assert said == _changed_ids(svc, old, song(client)), (tid, url)
+    sr.post(client, "/song/track/t2/mix", {"mute": "on"})
+    silent = sr.post(client, "/song/track/t2/mix", {"gain": "0.9"})
+    assert sr.changed(silent) == []  # worked out in full: it is not heard
+
+    monkeypatch.setattr(
+        type(svc), "_song_idents", lambda *a: (_ for _ in ()).throw(AssertionError)
+    )
+    assert sr.changed(sr.post(client, "/song/track/t1/mix", {"gain": "0.7"}))
+    assert sr.changed(sr.post(client, "/song/track/t1/mix", {"gain": "0.7"})) == []
+
+
+def test_a_songs_notes_fit_the_note_memo():
+    gb = 1 << 30
+    assert render._note_memo_bytes(0) == 96 << 20
+    assert render._note_memo_bytes(16 * gb) == 256 << 20
+    assert render._note_memo_bytes(128 * gb) == 512 << 20
+
+
+def test_a_faders_stem_reuses_its_notes(client):
+    client.get("/song/plan.json")
+    before = render.NOTE_MEMO.lru.stats()
+    sr.post(client, "/song/track/t1/mix", {"gain": "0.37"})
+    client.get("/song/plan.json")
+    after = render.NOTE_MEMO.lru.stats()
+    assert after["misses"] == before["misses"] and after["hits"] > before["hits"]

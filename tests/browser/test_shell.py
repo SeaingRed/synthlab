@@ -601,6 +601,8 @@ def test_the_dense_page_never_scrolls_sideways(studio, view):
         " - document.documentElement.clientWidth"
     )
     assert wide <= 0, f"{view} is {wide}px wider than the window"
+    if view == "editor":  # (its play tools have the head to themselves below this)
+        page.set_viewport_size({"width": 1920, "height": 1080})
     # the visualisers share the free end of the keyboard's head half and
     # half; the status strip is the top dock's one thin row
     scope = page.locator("#scope").bounding_box()

@@ -23,15 +23,10 @@
 //    for a control-less <audio> — the Voice take, the
 //    Sample Lab's audition — instead of the browser's own slab. The
 //    listeners are the document's, so it works on any view.
-// 3. Small: the Bass spectrum stretches to its box; the sound agent's
-//    drawer docks (#agent-pin, per browser), and — a manual popover, so
-//    the browser does neither — opening it puts the focus in its field,
-//    and Esc inside it closes it and gives the focus back to its button.
+// 3. Small: the Bass spectrum stretches to its box.
 // (A typed value is tweaktype.js's, the context menu menu.js's, the
 // `change` after a double-click reset tweak.js's: they were here while the
 // bench was the only view with knobs.)
-// 135 -> 138: the agent drawer's Esc and its focus on opening (a manual
-// popover gets neither from the browser).
 // 138 -> 146: the twelve mod routes — "+ route" opens the next of
 // slots 5-12, and a lead's jacks are all marked before any is measured (a
 // target jack shows while plugged).
@@ -181,32 +176,11 @@
   });
 
   // ---- 3. small things -----------------------------------------------------
-  const store = { get: () => { try { return localStorage.getItem("synthlab.agent") === "1"; } catch { return false; } }, set: (on) => { try { localStorage.setItem("synthlab.agent", on ? "1" : "0"); } catch {} } };
-  function dock(on) {
-    if (on) root.dataset.agent = "pinned"; else delete root.dataset.agent;
-    document.getElementById("agent-pin")?.setAttribute("aria-pressed", String(on));
-  }
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest?.("#agent-pin")) return;
-    const on = !("agent" in root.dataset);
-    store.set(on); dock(on);
-    window.dispatchEvent(new Event("synthlab-geometry"));
-  });
   function settle() {
-    dock(store.get());
     for (const svg of document.querySelectorAll("svg.sub-spectrum:not([preserveAspectRatio])")) svg.setAttribute("preserveAspectRatio", "none");
     watch.disconnect();
     if (bay()) { watch.observe(bay()); redraw(); }
   }
-  document.addEventListener("toggle", (e) => {
-    if (e.target.id === "agent-drawer" && e.newState === "open") e.target.querySelector("#agent-message:not(:disabled), .ad-close")?.focus();
-  }, true);
-  document.addEventListener("keydown", (e) => {
-    const d = document.getElementById("agent-drawer");
-    if (e.key !== "Escape" || e.defaultPrevented || !d?.matches(":popover-open") || !d.contains(document.activeElement)) return;
-    d.hidePopover();
-    document.querySelector('[popovertarget="agent-drawer"]:not(.ad-close)')?.focus();
-  });
   // ---- 4. a section at rest folds to its heading -----------------------------
   const HEADS = ":is(#patch, .patch-panel) h4.subhead, fieldset.patch-panel > legend";
   const opened = new Set(), shut = new Set(); // (what a hand opened, and what it folded)

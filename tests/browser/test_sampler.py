@@ -186,6 +186,7 @@ def test_the_granular_pill_keeps_the_sample_and_draws_the_cloud(studio):
             break
         page.wait_for_timeout(100)
     studio.settle()
+    page.click("#pick-osc1")  # its waves are a menu
     pill = page.locator('input[name="osc1"][value="granular"]')
     pill.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
     pill.check(force=True)
@@ -228,6 +229,7 @@ def test_the_spectral_pill_keeps_the_sample_and_draws_the_scan(studio):
             break
         page.wait_for_timeout(100)
     studio.settle()
+    page.click("#pick-osc1")  # its waves are a menu
     pill = page.locator('input[name="osc1"][value="spectral"]')
     pill.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
     pill.check(force=True)

@@ -467,14 +467,118 @@ def test_the_playlist_is_time_true_a_slower_section_wider(client):
     assert 'aria-disabled="true"' in scene
 
 
-def test_recording_a_take_into_a_timed_section_is_refused_plainly(client):
+def _played(client, song: dict, tid: str, bars, **form) -> dict:
+    """A take into the Verse (`s2`): one note at each of `bars` (bars from
+    the section's start), at the time the section's own clock plays it;
+    returns the pattern its cell then holds."""
+    use_song(client, song)
+    song = client.app.state.studio.song
+    sec = song["sections"][1]
+    clock = sm.section_clock(song, sec)
+    what = {"voice": "snare"} if tid == "td" else {"midi": 60}
+    events = [what | {"t": clock.seconds(b), "vel": 0.9} for b in bars]
+    data = {
+        "take": "t1",
+        "events": json.dumps(events),
+        "section_id": "s2",
+        "track_id": tid,
+        "t0": "0",
+        "t1": str(clock.seconds(sec["bars"])),
+    } | form
+    r = post(client, f"/song/pattern/{form.pop('pid', 'new')}/record", data)
+    assert r.status_code == 200, r.text[:300]
+    now = client.app.state.studio.song
+    return now["patterns"][now["sections"][1]["cells"][tid]]
+
+
+def _without_cells(song: dict) -> dict:
+    song["sections"][1]["cells"] = {}
+    return song
+
+
+@pytest.mark.parametrize(
+    "own, steps",
+    [
+        ({"meter": "6/8"}, 12),
+        ({"meter": "7/8", "bpm": 93.0}, 14),
+        ({"bpm": 87.5}, 16),
+        ({"ramp": 180.0}, 16),
+        ({"meter": "3/4", "bpm": 90.0, "ramp": 60.0}, 12),
+    ],
+)
+@pytest.mark.parametrize("tid", ["t1", "td"])
+def test_a_take_into_a_timed_section_lands_where_it_was_played(client, own, steps, tid):
+    d = song_dict()
+    d["sections"][1] |= own
+    song = _without_cells(schema.conform(d, N.SONG))
+    hits = [0, 3, steps - 1, steps + 2, 2 * steps - 2]
+    p = _played(client, song, tid, [h / steps for h in hits])
+    got = p["drums"] if tid == "td" else p["cells"]
+    assert sorted(c[1] for c in got) == hits
+    assert p["steps" if tid == "td" else "steps_per_bar"] == steps
+    assert sm.pattern_meter(p) == own.get("meter", "4/4")
+    # and the render plays it at the seconds it was played
+    now = client.app.state.studio.song
+    sec = now["sections"][1]
+    parts = sm.section_arrangement(now, sec)
+    assert meter.arr_clock(parts.arr) == sm.section_clock(now, sec)
+
+
+def test_a_later_pass_of_a_ramp_folds_onto_the_same_steps(client):
+    d = song_dict()
+    d["sections"][1] |= {"ramp": 60.0}
+    song = _without_cells(schema.conform(d, N.SONG))
+    clock = sm.section_clock(song, song["sections"][1])
+    late = clock.seconds(2) + clock.seconds(1.25)  # pass 2, bar 2's second beat
+    use_song(client, song)
+    form = {"take": "t1", "section_id": "s2", "track_id": "t1"}
+    events = json.dumps([{"midi": 60, "t": late, "vel": 1.0}])
+    post(client, "/song/pattern/new/record", form | {"events": events})
+    now = client.app.state.studio.song
+    (p,) = [x for x in now["patterns"].values() if x["name"].startswith("Take")]
+    assert [c[1] for c in p["cells"]] == [20]
+
+
+def test_a_take_over_a_pattern_in_another_meter_records_onto_a_copy_in_its_own(client):
+    """The Riff is 4/4 and plays in the Intro too: a 6/8 take writes a 6/8
+    copy, says so, and one undo puts the cell back on the Riff."""
     use_song(client, _timed_song())
-    r = post(
-        client,
-        "/song/pattern/p1/record",
-        {"take": "t1", "events": "[]", "section_id": "s2", "track_id": "t1"},
-    )
-    assert r.status_code == 422 and "own meter or tempo" in r.text
+    riff = json.dumps(client.app.state.studio.song["patterns"]["p1"])
+    t = 3 * 0.6 + 0.3  # bar 2, its third sixteenth: 100 bpm, three beats a bar
+    data = {
+        "take": "t1",
+        "events": json.dumps([{"midi": 60, "t": t, "vel": 1.0}]),
+        "section_id": "s2",
+        "track_id": "t1",
+    }
+    r = post(client, "/song/pattern/p1/record", data)
+    assert "6/8 copy" in json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
+    song = client.app.state.studio.song
+    pid = song["sections"][1]["cells"]["t1"]
+    assert pid != "p1" and json.dumps(song["patterns"]["p1"]) == riff
+    p = song["patterns"][pid]
+    assert p["meter"] == "6/8" and p["steps_per_bar"] == 12
+    assert ["C4", 2] in p["cells"] and ["A1", 0] in p["cells"]
+    post(client, "/song/record/undo", {})
+    song = client.app.state.studio.song
+    assert song["sections"][1]["cells"]["t1"] == "p1" and pid not in song["patterns"]
+
+
+def test_a_take_in_a_meter_is_cleaned_up_in_it(client):
+    """A steady 30 ms late in 7/8 at 93 bpm: the clean-up hears the lean
+    against the section's own steps and keeps the notes on them."""
+    d = song_dict()
+    d["sections"][1] |= {"meter": "7/8", "bpm": 93.0}
+    song = _without_cells(schema.conform(d, N.SONG))
+    late = 0.03 / sm.section_clock(song, song["sections"][1]).seconds(1)
+    hits = [0, 4, 8, 14, 18, 22]
+    _played(client, song, "t1", [h / 14 + late for h in hits])
+    r = post(client, "/song/take/clean", {"ai": "0"})
+    said = json.loads(r.headers["HX-Trigger"])["take-cleaned"]["fixes"]
+    assert any("30 ms late" in x for x in said) and any("1/16" in x for x in said)
+    now = client.app.state.studio.song
+    p = now["patterns"][now["sections"][1]["cells"]["t1"]]
+    assert sorted(c[1] for c in p["cells"]) == hits
 
 
 # --- MIDI -----------------------------------------------------------------------

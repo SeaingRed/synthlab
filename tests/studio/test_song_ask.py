@@ -14,7 +14,7 @@ import pytest
 from synthlab.studio import clips, limits, lyrics, schema, songask, takecoach, takestack
 from synthlab.studio import song_model as sm
 from synthlab.studio.clips import save_clip
-from synthlab.studio.gen import build
+from synthlab.studio.gen import build, styles
 from tests.studio import test_song_routes as sr
 from tests.studio.test_song_routes import post, refused, song, trigger
 from tests.studio.test_song_take import _take, _takes, _wav
@@ -394,3 +394,14 @@ def test_gemini_writes_a_tracks_words_down_once(client, monkeypatch):
     refused(post(client, "/song/track/ta/hear"))
     assert len(sent) == 2  # they have their words: nothing is sent again
     assert post(client, "/song/take/v1/hear").status_code == 200 and len(sent) == 3
+
+
+@pytest.mark.parametrize("style", list(styles.STYLES))
+def test_what_the_assistant_suggests_is_understood_without_gemini(style):
+    s = build.start(style, 1).song
+    asks = songask.suggestions(s)
+    assert len(asks) == 3
+    for text in asks:
+        plan = songask.read(text, s)
+        assert plan.sure and plan.actions, text
+    assert songask.suggestions({"sections": [], "tracks": []}) == []

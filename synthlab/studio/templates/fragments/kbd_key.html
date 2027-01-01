@@ -11,7 +11,7 @@
     {% for r in roots %}<option {% if keys_key.root == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
   </select>
   <select class="field field-s" name="scale_name" aria-label="scale" data-cmd="Key: scale" data-cmd-group="Keyboard">
-    {% for sc in scales %}<option {% if keys_key.scale_name == sc %}selected{% endif %}>{{ sc }}</option>{% endfor %}
+    {% for sc in scales %}<option{{ oa("scale", sc) }} {% if keys_key.scale_name == sc %}selected{% endif %}>{{ sc }}</option>{% endfor %}
   </select>
   <select class="field field-s" name="tuning" aria-label="tuning" title="Microtonal tuning table" data-cmd="Key: tuning" data-cmd-group="Keyboard">
     {% for tn in tunings or ["12-TET"] %}<option value="{{ tn }}" {% if keys_key.tuning == tn %}selected{% endif %}>{{ tn }}</option>{% endfor %}

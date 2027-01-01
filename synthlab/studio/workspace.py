@@ -69,21 +69,17 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
                         col(
                             "synths.sound",
                             "synths.layers",
-                            "synths.looper",
                             "synths.chain",
                             "synths.panels",
                             row("fx.layer", "fx.master"),
-                            row(
-                                col("synths.macros", "synths.xy"),
-                                col("synths.bass", "synths.sub"),
-                            ),
+                            "synths.macros",
                         ),
                         weights=(1, 5),
                     ),
                 },
             },
         ),
-        # playing it: the macros and XY big; the panels one tab at a time
+        # playing it: the macros at the left; the panels one tab at a time
         (
             "Performance",
             {
@@ -91,17 +87,13 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
                     "synths": row(
                         col(
                             "synths.sound",
-                            "synths.looper",
                             "synths.layers",
                             "synths.macros",
-                            "synths.xy",
                         ),
                         col(
                             "synths.panels",
                             "synths.chain",
                             group("fx.layer", "fx.master"),
-                            "synths.bass",
-                            "synths.sub",
                         ),
                         group("synths.sounds"),
                         weights=(5, 4, 2),
@@ -112,7 +104,7 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
             },
         ),
         # the most on one screen: the sounds and the FX share a column, the
-        # chain bar folded to its head, the play tools tabbed at the foot
+        # chain bar folded to its head
         (
             "Compact",
             {
@@ -122,15 +114,9 @@ PRESETS: dict[str, list[tuple[str, dict]]] = {
                         col(
                             "synths.sound",
                             "synths.layers",
-                            "synths.looper",
                             "synths.chain",
                             "synths.panels",
-                            group(
-                                "synths.macros",
-                                "synths.xy",
-                                "synths.bass",
-                                "synths.sub",
-                            ),
+                            "synths.macros",
                         ),
                         weights=(1, 4),
                     ),

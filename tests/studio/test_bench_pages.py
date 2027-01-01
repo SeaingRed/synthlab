@@ -21,7 +21,7 @@ B1 = [
     *(f"fragments/{n}.html" for n in (
         "sound_bar", "sound_id", "layer_strip", "chain", "presets", "panel_presets", "panel_viz",
         "param_row", "fx_rack", "curve", "ab_slots", "macros", "xypad", "piano", "chord_bar",
-        "chord_library", "bass_panels", "analysis", "sampler_panel", "voice_panel", "agent_drawer",
+        "chord_library", "bass_panels", "analysis", "sampler_panel", "voice_panel", "assistant", "assistant_log",
         "track_edit_banner")),
 ]  # fmt: skip
 
@@ -116,7 +116,8 @@ def test_every_action_on_the_bench_is_a_declared_command():
         "presets.html",
         "panel_presets.html",
         "curve.html",
-        "agent_drawer.html",
+        "assistant.html",
+        "assistant_log.html",
         "chord_library.html",
     )
     missing = []
@@ -278,7 +279,8 @@ def test_native_chrome_and_old_states_are_themed(client, tmp_path):
     )
     editor = _view(client, "editor")
     assert 'class="empty-state"' in editor and 'class="skel"' in editor
-    assert 'class="agent-drawer drawer"' in editor and 'id="agent-pin"' in editor
+    full = client.get("/view/editor").text
+    assert 'id="assistant"' in full and 'id="assistant-log"' in full
 
 
 def test_the_bench_layout_rules():
@@ -295,9 +297,7 @@ def test_the_bench_layout_rules():
     # more modules at once on a wider window
     for width in ("1200px", "1600px", "2200px"):
         assert f"@media (min-width: {width})" in sec
-    assert (
-        '"dock panels perform" "dock panels bass" "dock fx bass"' in sec
-    )  # the hands' side a column from 2200
+    assert '"dock macros" "dock deck" "dock keys"' in sec  # what plays it, at the foot
     assert '"source form result" "take form fx"' in sec  # Voice's three columns
     assert '"keys read mono phone" "chart chart chart chart"' in sec
     # nothing a user tweaks is behind a disclosure on a desktop window

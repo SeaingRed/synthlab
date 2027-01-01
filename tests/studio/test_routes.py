@@ -205,8 +205,8 @@ def test_clamped_bpm_reflected_oob(tmp_path):
             "scale_name": "pentatonic_minor",
         },
     )
-    # bpm moved to the Synths sound bar, so that is what comes back OOB
-    assert 'id="sound-bar"' in r.text and 'value="40"' in r.text
+    # bpm is in the Synths play bar, so that is what comes back OOB
+    assert 'id="play-bar"' in r.text and 'value="40"' in r.text
 
 
 def test_cap_toast_mentions_previous_loop(tmp_path, monkeypatch):
@@ -433,6 +433,8 @@ EXPECTED_ROUTES = [
     (["POST"], "/fragment/agent/ab"),  # the Sound agent drawer (studio/agent)
     (["POST"], "/fragment/agent/apply"),
     (["POST"], "/fragment/agent/budget"),
+    (["POST"], "/fragment/agent/chat"),
+    (["POST"], "/fragment/agent/new"),
     (["POST"], "/fragment/agent/turn"),
     (["POST"], "/fragment/agent/undo"),
     # the arp pattern's editor (routes/arp.py): the lane's pattern, the slots

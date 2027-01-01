@@ -74,7 +74,8 @@
     for (const td of sel.map(cellOf)) { td.classList.add("sel"); menu(td, "range-menu"); }
     $("arr-select")?.setAttribute("aria-pressed", String(!!mode()));
     const says = $("range-says"), secs = new Set(sel.map((k) => k.split(":")[0])).size;
-    if (says) says.textContent = sel.length ? `${secs} × ${sel.length / secs} cells` : "";
+    if (says) says.textContent = sel.length ? `${secs} × ${sel.length / secs} cells` : mode() ? "Tap blocks to select" : "";
+    const bar = $("arr-tools"); if (bar) bar.dataset.n = sel.length || (mode() ? "on" : "0");
   }
   const clear = () => { if (sel.length) { sel = []; anchor = corner = ""; paint(); } };
   // the box from the anchor to `td`
@@ -150,6 +151,7 @@
   document.addEventListener("click", (e) => {
     const op = e.target.closest?.("[data-sel-op]"), td = e.target.closest?.(".arr-cell");
     if (td && (drag?.on || e.shiftKey)) { e.preventDefault(); e.stopPropagation(); }
+    if (e.target.closest?.("[data-sel-clear]")) { view().classList.remove("selecting"); clear(); paint(); }
     if (e.target.closest?.("#arr-select")) { if (!view().classList.toggle("selecting")) clear(); paint(); }
     if (!op) return;
     if (!sel.length && cursor()) box(cursor());

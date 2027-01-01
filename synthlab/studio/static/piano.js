@@ -47,7 +47,8 @@
 // 775 -> 795: two hands (hands.js) — whose sound a note is, told to
 // livefx.js, and the other hand's lanes while the first is on rendered keys.
 // 795 -> 800: the keys stand still, the typed octave moves along them.
-// Budget: <= 805 code lines (800 -> 805: the button a pointer pressed is not a keyboard's, `pressed`).
+// a note that knows its end, a dropdown picked from is no field: 805 -> 812.
+// Budget: <= 812 code lines (800 -> 805: the button a pointer pressed is not a keyboard's, `pressed`).
 
 (() => {
   "use strict";
@@ -59,7 +60,13 @@
 
   // A focused range slider must NOT swallow the keys: only text-like
   // inputs, selects, textareas and editable regions count as "typing".
+  // A dropdown a pointer picked from is no field either, once it is shut: the
+  // letters typed next were its type-ahead (the key picked, then A S D played:
+  // the key went to A0, a low one, and no note sounded).
+  let picked = null; // the dropdown a pointer pressed last, till the keyboard moves the focus
+  const shut = (t) => !(CSS.supports("selector(:open)") && t.matches(":open"));
   function isTypingTarget(t) {
+    if (t && t === picked && shut(t)) return false;
     return !!t && (/^(select|textarea)$/i.test(t.tagName || "") || t.isContentEditable === true ||
       t.getAttribute?.("role") === "textbox" ||
       (/^input$/i.test(t.tagName || "") && !/^(range|checkbox|radio|button|submit|color)$/i.test(t.type || "")));
@@ -74,7 +81,11 @@
   // focus onto it.
   const PLAY_SURFACE = ".piano-wrap, #chord-bar, #perform-pads";
   let pressed = null;
-  document.addEventListener("pointerdown", (e) => { pressed = e.target.closest?.("button, a, summary"); }, true);
+  document.addEventListener("pointerdown", (e) => { pressed = e.target.closest?.("button, a, summary"); picked = e.target.closest?.("select"); }, true);
+  document.addEventListener("change", (e) => { if (e.target === picked) e.target.blur(); }, true);
+  window.addEventListener("keydown", (e) => { // its type-ahead never runs; the key goes on to what plays it
+    if (picked && e.target === picked && shut(picked) && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+  }, true);
   function keysBlocked(t) {
     if (isTypingTarget(t)) return true;
     return !!t?.closest && /^(button|a|summary)$/i.test(t.tagName || "") && !t.closest(PLAY_SURFACE) && t !== pressed && !!t.matches?.(":focus-visible");
@@ -135,7 +146,7 @@
   document.addEventListener("keydown", (e) => { if (NAV_KEYS.has(e.key)) navAt = e.timeStamp; }, true);
   document.addEventListener("focusin", (e) => {
     reached = e.timeStamp - navAt < 250 ? e.target : null;
-    if (reached) pressed = null; // the keyboard came back to it: its own Space again
+    if (reached) pressed = picked = null; // the keyboard came back to it: its own Space again
   }, true);
   const lettersBlocked = (e) => keysBlocked(e.target) && (isTypingTarget(e.target) || e.target === reached || e.code === "Space");
   const typing = (e) => keysOn && !lettersBlocked(e) &&
@@ -214,7 +225,8 @@
 
   // (at: the context time a note is due — the keys arp's, posted ahead; else now)
   // (mute: how far a hand rests on the strings, 0..1 — a strummed stroke's, guitar.js)
-  function noteOn(id, el, velocity, at, mute = 0) {
+  // (end: when it ends, known as it starts — the keys arp's gate: the voice ends it itself)
+  function noteOn(id, el, velocity, at, mute = 0, end = 0) {
     if (!el) return;
     const was = active.get(id), v = voices.get(was);
     if (v?.el === el) return; // a key's auto-repeat, a pointer still on its key
@@ -244,14 +256,14 @@
     paint(el); paintLatch();
     if (arp) window.synthlab.keyHeld?.(tok, midi, velocity); // keyrec.js: "the keys I held"
     if (arp) return void window.synthlab.arp.changed();
-    sound(tok, el, midi, velocity, at, own);
+    sound(tok, el, midi, velocity, at, own, end);
     if (!holdMode && !own) setTimeout(() => { if (active.get(id) === tok) noteOff(id); }, GATE_MS);
   }
-  function sound(tok, el, midi, velocity, at, own) {
+  function sound(tok, el, midi, velocity, at, own, end) {
     // two hands (hands.js): is this note the other one's? (an arp's note: the hand's that holds it)
     const v = voices.get(tok), by = own && [...voices.values()].find((w) => w.arp && (w.midi - midi) % 12 === 0);
     v.other = !!window.synthlab.hands?.other(by?.src ?? v.src, by?.midi ?? midi);
-    startVoice(tok, el, velocity, at);
+    startVoice(tok, el, velocity, at, end);
     document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi, vel: velocity } })); // keysbar.js names what sounds, strike.js lights it
     if (!voices.get(tok).other) window.synthlab.onNoteOn?.(midi, velocity); // songrec.js captures takes: the sound's own notes
     window.synthlab.keyNote?.(tok, midi, velocity, at, own); // keyrec.js: a take's notes, ⟲ Capture's buffer (own: the keys arp's)
@@ -455,7 +467,7 @@
   // a note due later (the keys arp's `at`): the worklet holds it to its
   // block (voice-worklet.js); a WAV key waits for it on a timer
   const later = (at, fn) => { const now = window.synthlab.getCtx().currentTime; return at > now ? setTimeout(fn, (at - now) * 1000) : fn(); };
-  function startVoice(id, el, velocity, at) {
+  function startVoice(id, el, velocity, at, end) {
     window.synthlab.ensureCtx();
     window.synthlab.getCtx().resume();
     if (!voiceNode) initVoice().then(() => {});
@@ -469,7 +481,7 @@
     if (live) {
       voiceKind.set(id, "worklet");
       // the whole patch (env_curve and all): the worklet's shared block
-      const msg = { type: "noteOn", id, src: v?.src, other, freq: freqOf(el), vel: velocity, p: patch, hold: holdMode, ...(at ? { at } : {}), ...(v?.mute ? { mute: v.mute } : {}) };
+      const msg = { type: "noteOn", id, src: v?.src, other, freq: freqOf(el), vel: velocity, p: patch, hold: holdMode, ...(at ? { at } : {}), ...(end ? { end } : {}), ...(v?.mute ? { mute: v.mute } : {}) };
       const glide = soundOf(other)?.glide, from = lastFreq[handOf(other)];
       if (glide > 0 && from) { msg.fromFreq = from; msg.glideTime = glide; }
       voiceNode.port.postMessage(msg);
@@ -900,7 +912,7 @@
   };
 
   window.synthlab.piano = {
-    noteOn: (id, midi, vel, at, mute) => noteOn(id, fakeKey(inMidiRange(midi)), vel, at, mute), noteOff,
+    noteOn: (id, midi, vel, at, mute, end) => noteOn(id, fakeKey(inMidiRange(midi)), vel, at, mute, end), noteOff,
     wheel: (w) => setWheel(w), // MIDI pitch bend, -1..1
     modWheel: (v) => setMod("mod_wheel", v), aftertouch: (v) => setMod("aftertouch", v), // CC 1, pressure: 0..1
     routes: (src) => !!patch && (patch.mod_slots || []).some((s) => patch[`${s}_src`] === src && Math.abs(+patch[`${s}_amt`]) >= 1e-3),

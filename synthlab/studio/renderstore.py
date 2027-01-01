@@ -68,6 +68,7 @@ class RenderStore:
         self._lock = threading.Lock()
         self._age = 0  # `clear` moves it: what is still queued is dropped
         self._swept = False
+        self._held: int | None = None  # bytes on disk, None: not counted yet
         self._writer = ThreadPoolExecutor(1, thread_name_prefix="render-store")
 
     @property
@@ -119,7 +120,10 @@ class RenderStore:
                 if age != self._age:
                     tmp.unlink(missing_ok=True)
                     return
+                size = tmp.stat().st_size
                 tmp.replace(path)
+                if self._held is not None:
+                    self._held += size
             self._prune()
         except Exception:  # noqa: BLE001 — a cache: the render stands without it
             return
@@ -135,21 +139,29 @@ class RenderStore:
             f.unlink(missing_ok=True)
 
     def _prune(self) -> None:
+        """Back under `max_bytes`. The folder is listed for the first write
+        and when the running count says it is over, never for every write:
+        a full store is some 300 files, stat'ed while the song's own
+        renders wait for the interpreter."""
+        if self._held is not None and self._held <= self.max_bytes:
+            return
         rows = [
             (s.st_mtime, s.st_size, f)
             for f in self.dir.glob("*.npz")
             for s in (f.stat(),)
         ]
-        over = sum(size for _t, size, _f in rows) - self.max_bytes
+        held = sum(size for _t, size, _f in rows)
         for _t, size, f in sorted(rows, key=lambda r: r[0])[:-1]:
-            if over <= 0:
-                return
+            if held <= self.max_bytes:
+                break
             f.unlink(missing_ok=True)
-            over -= size
+            held -= size
+        self._held = held
 
     def clear(self) -> None:
         with self._lock:
             self._age += 1
+            self._held = None
             for f in self.dir.glob("*.npz"):
                 f.unlink(missing_ok=True)
 

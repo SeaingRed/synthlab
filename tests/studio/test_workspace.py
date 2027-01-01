@@ -58,7 +58,7 @@ def test_each_page_names_its_dock_and_draws_its_layout_menu(tmp_path):
         assert f'data-module="{mid}"' in html, mid
     assert 'data-module="fx.rack"' not in html
     assert 'data-module="synths.perform"' not in html
-    for wrapper in ('id="fx-rack"', 'id="perform-tools"', 'class="bass-check rack"'):
+    for wrapper in ('id="fx-rack"',):
         tag = html[html.index(wrapper) :].split(">", 1)[0]
         assert "data-ws-pass" in tag and "data-module" not in tag, tag
     # each rack answers for itself: its posts take only its own fieldset
@@ -66,7 +66,7 @@ def test_each_page_names_its_dock_and_draws_its_layout_menu(tmp_path):
     # a panel out of #patch still posts: the form hears `ws-input` and the
     # sound bar's post takes the fields that name the form
     assert 'hx-trigger="input delay:150ms, ws-input delay:150ms, submit"' in html
-    assert html.count('hx-include="#patch, [form=patch], #sound-bar"') == 2
+    assert html.count('hx-include="#patch, [form=patch], #sound-bar, #play-bar"') == 2
 
 
 def test_the_bass_answer_carries_the_sub_spectrum_to_its_own_module(tmp_path):

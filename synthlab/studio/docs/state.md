@@ -339,7 +339,8 @@ needs nothing.
 ## Project export/import
 
 Project export/import: `GET /project.json` is `StudioState.project_payload()`
-(the `save()` dict tagged `format: synthlab-project`); `POST /project/import`
+(the `save()` dict tagged `format: synthlab-project`, and the Voice page's
+`voice`: "Projects by name"); `POST /project/import`
 runs it through the same `_apply` parser as `_load`, then resets every
 render cache (`svc.reset_caches()`: loops, notes, stems, the note memo and
 the song's levels and gain — all keyed by content, where a sample is only
@@ -367,6 +368,14 @@ the menu reads one line a project. `projects/open.json` names the open one.
   left holds its latest state, not its last hand-made save. An imported
   file becomes a project named for the file.
 - **Undo does not cross projects** (`load_project` drops every ring).
+- **The Voice page goes with it** (`voicekeep.py`;
+  `tests/studio/test_project_voice.py`): its take, the take's words, the
+  vocoder's, the booth's, the live chain's and the AI voice's settings are
+  the payload's `voice`, beside the session's own keys (the page is files,
+  not session state, so `state.json` has none of it). The take is kept by
+  content in `voice_kept/<id>.wav` and named by id. Opening puts the page
+  back, the take it replaces in the page's history first; New empties it.
+  A project from before this has no `voice` and leaves the page alone.
 - **Audio is shared, not copied**: a project names clips, samples and Lab
   sources. A clip's rename is made in every project (`remap_clips`, the
   deleted ones too); deleting one names the projects that play it

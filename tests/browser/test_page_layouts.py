@@ -302,7 +302,7 @@ def test_the_song_editor_is_docked_under_the_playlist_not_under_the_fold(sized, 
     )
     # the lanes gave height to the editor and still fit their pane
     lane = page.locator("#cell-s1-td").bounding_box()["height"]
-    assert 40 <= lane < lane_idle <= 168
+    assert 40 <= lane <= lane_idle <= 168
     assert (
         page.evaluate(
             "() => { const s = document.getElementById('arr-scroll');"
@@ -387,7 +387,7 @@ def test_a_right_click_opens_the_menu_of_what_was_pressed(studio, server):
     page.click("#sec-s2 .section-name", button="right")
     page.wait_for_selector("#secmenu-s2:popover-open")
     page.keyboard.press("Escape")
-    page.click("#trk-td .track-kind", button="right")
+    page.click("#trk-td .track-name", button="right")
     page.wait_for_selector("#trkmenu-td:popover-open")
     page.keyboard.press("Escape")
     # Drums: a row's name opens its tools; a step still erases

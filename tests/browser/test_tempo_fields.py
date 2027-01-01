@@ -37,7 +37,8 @@ def test_a_song_at_a_stems_tempo_can_still_be_renamed(studio, server):
     page = studio.open("song")
     field = page.locator('.song-meta input[name="bpm"]')
     assert field.input_value() == "117.457"
-    page.fill(".song-meta .song-title", "Stem song")
+    page.click("[popovertarget=song-more]")
+    page.fill(".song-title", "Stem song")
     page.keyboard.press("Tab")
     studio.quiet(300)
     assert server.state.song["title"] == "Stem song"

@@ -48,10 +48,12 @@ from .. import (
     rollview,
     samplerview,
     song_bridge,
+    songask,
     soundmacros,
     sources,
 )
 from .. import song_model as sm
+from ..agent import AgentService
 from ..chain import chain_summary, motion_lines
 from ..clips import clip_hash
 from ..drumlab import DRUM_PARAMS, DRUM_VOICES, VOICE_PRESETS, defaults_of, specs_of
@@ -123,6 +125,7 @@ class Contexts:
 
     # the service's fields this unit reads (all set in
     # StudioService.__init__; test_service_split.py holds this list to the code)
+    agent: AgentService
     data_dir: Path
     state: StudioState
     templates: Jinja2Templates
@@ -146,6 +149,16 @@ class Contexts:
             p.filter_release,
             p.env_curve,
         )
+
+    def agent_context(self, view: str) -> dict:
+        """The Assistant's panel on `view`: its chat, what it may be asked
+        there, and whether the newest answer can be taken back from it."""
+        if view != "song":
+            return self.agent.view(view)
+        song = self.state.song
+        out = self.agent.view("song", self.state.song_undo_state()["undo"])
+        asks = songask.suggestions(song, gemini=out["available"])
+        return out | {"chips": [(q, q) for q in asks], "empty": not song["sections"]}
 
     def voice_context(self) -> dict:
         """Everything `fragments/voice_panel.html` draws: the take on disk,
@@ -662,7 +675,9 @@ class Contexts:
             "voicings": list(chords.VOICINGS),
             "chord_sets": {
                 v: chords.scale_chords(key3, scale, v) for v in chords.VOICINGS
-            },
+            }
+            | chords.key_chords(key3, scale),
+            "key_runs": chords.key_runs(key3, scale),
             # note pads: the key's tones over octaves 3-4, the melodic range
             # a thumb reaches for most
             "note_pads": chords.scale_notes(key3, scale),

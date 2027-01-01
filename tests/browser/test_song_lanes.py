@@ -11,7 +11,9 @@ def test_the_line_runs_down_every_lane(studio, server):
     use(server, playlist_song())
     page = studio.open("song")
     page.set_viewport_size({"width": 1440, "height": 620})
-    page.click('[data-song-show="auto"]')
+    page.click("[popovertarget=song-view-pop]")
+    page.click('#song-view-pop [data-song-show="auto"]')
+    page.keyboard.press("Escape")
     page.click("#song-play")
     page.wait_for_function("() => synthlab.songClock().playing", timeout=40_000)
     page.wait_for_selector(".song-playhead:not([hidden])", state="attached")
@@ -22,7 +24,10 @@ def test_the_line_runs_down_every_lane(studio, server):
     got = page.evaluate(sizes)
     assert got["lanes"] > got["pane"], got  # they scroll: else this proves nothing
     assert got["line"] == got["lanes"], got
-    page.click('[data-song-show="auto"]')  # fewer rows: the line is as long as they are
+    page.click("[popovertarget=song-view-pop]")
+    page.click(
+        '#song-view-pop [data-song-show="auto"]'
+    )  # fewer rows: the line is as long as they are
     page.wait_for_function(
         """() => document.querySelector('.song-playhead').offsetHeight
                  === document.querySelector('.arranger-grid').offsetHeight"""
@@ -34,16 +39,22 @@ def test_compact_lanes_are_thin_and_remembered(studio, server):
     page = studio.open("song")
     tall = "() => document.querySelector('.arr-track').offsetHeight"
     before = page.evaluate(tall)
-    page.click('[data-song-show="compact"]')
+    page.click("[popovertarget=song-view-pop]")
+    page.click('#song-view-pop [data-song-show="compact"]')
+    page.keyboard.press("Escape")
     assert page.evaluate(tall) <= 28 < before
     assert not page.locator(".track-mix").first.is_visible()
     assert page.locator(".track-name").first.is_visible()
     page.reload()
-    page.wait_for_selector('[data-song-show="compact"][aria-pressed="true"]')
+    page.wait_for_selector(
+        '[data-song-show="compact"][aria-pressed="true"]', state="attached"
+    )
     assert page.evaluate(tall) <= 28
     page.focus(".arranger-grid")
     page.keyboard.press("c")
-    page.wait_for_selector('[data-song-show="compact"][aria-pressed="false"]')
+    page.wait_for_selector(
+        '[data-song-show="compact"][aria-pressed="false"]', state="attached"
+    )
     assert page.evaluate(tall) == before
 
 

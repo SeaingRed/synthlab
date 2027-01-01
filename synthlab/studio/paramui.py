@@ -19,7 +19,7 @@ from typing import Any
 
 import numpy as np
 
-from .. import granular, sampler
+from .. import core, granular, sampler
 from ..params import (
     ENV_SYNC_TIMES,
     FILTER_TYPES_ALL,
@@ -33,7 +33,7 @@ from ..params import (
     slot_active,
     uses_shape,
 )
-from ..synth import Patch
+from ..synth import Patch, _synced
 
 # Panels in signal-flow order: what makes the sound, what filters it, the
 # vowel tract, the amp, the character stage, then everything that moves it
@@ -1089,7 +1089,11 @@ IDLE_WHY: dict[str, str] = {n: why for names, why in _IDLE_GROUPS for n in names
 # the panels' fields once: the genes they show, a route row's own left out
 _SHOWN = frozenset(spec.name for _, specs in PARAM_GROUPS for spec in specs)
 _IDLE_ASKED = tuple(
-    n for n in GENES if n in _SHOWN and not (n.startswith("mod") and n[4:5] == "_")
+    n
+    for n in GENES
+    if n in _SHOWN
+    and not (n.startswith("mod") and n[4:5] == "_")
+    and n != "drift"  # (its rule is its own amount: it is what turns it on)
 )
 
 
@@ -1103,6 +1107,17 @@ def _env_routed(k: int) -> Callable[[Any], bool]:
     return lambda p: any(
         slot_active(p, s) and getattr(p, f"{s}_src") == f"env{k}" for s in MOD_SLOTS
     )
+
+
+def _warps(k: int) -> Callable[[Any], bool]:
+    """Can oscillator k's shape be warped (synth.warp_of)?"""
+    return lambda p: (
+        getattr(p, f"osc{k}") in core.WARP_SHAPES and not (k == 2 and _synced(p))
+    )
+
+
+def _pitched(k: int) -> Callable[[Any], bool]:
+    return lambda p: getattr(p, f"osc{k}") != "noise"
 
 
 # hand-made fields (no genes, so `params.live` never asks about them) that
@@ -1153,6 +1168,35 @@ _IDLE_HAND: tuple[tuple[tuple[str, ...], Callable[[Any], bool], str], ...] = (
         for k in (2, 3, 4, 5, 6)
     ),
     (("rel_noise_tone",), lambda p: p.rel_noise > 0, "release noise is 0"),
+    # a shape that cannot bend its phase, noise, which has no pitch
+    *(
+        (
+            tuple(f"osc{k}_{w}" for w in ("warp", "warp_amt", "warp2", "warp2_amt")),
+            _warps(k),
+            f"oscillator {k}'s shape does not warp",
+        )
+        for k in (1, 2)
+    ),
+    *(
+        (
+            (f"osc{k}_octave", f"osc{k}_detune"),
+            _pitched(k),
+            f"oscillator {k} is noise: it has no pitch",
+        )
+        for k in (1, 2)
+    ),
+)
+# idle because of a type picked, not an amount at 0: these leave the panel
+# while they are idle (style.css, "a row its type does not read"); the pick
+# that brings them back stays. An amount's own followers are only drawn faint
+HIDDEN_BY_TYPE: tuple[str, ...] = (
+    *("cutoff", "resonance", "key_track", "filter_env"),
+    *("fm_amount", "ring_mod", "osc2_sync", "sync_pitch"),
+    *(
+        f"osc{k}_{t}"
+        for k in (1, 2)
+        for t in ("warp", "warp_amt", "warp2", "warp2_amt", "octave", "detune")
+    ),
 )
 IDLE_WHY.update({n: why for names, _rule, why in _IDLE_HAND for n in names})
 GLIDE_WHY = "heard on slides — the riff phrase has them (the keys glide note to note)"

@@ -8,11 +8,18 @@ from .test_song import _song_with_a_section, _wait
 BAR = "#project-bar .project-name"
 
 
+def _name(page, title: str) -> None:
+    """The song's name is under Song ▾."""
+    if not page.is_visible(".song-title"):
+        page.click("[popovertarget=song-more]")
+    page.fill(".song-title", title)
+
+
 def test_save_start_another_and_open_the_first_again(studio, server):
     from synthlab.studio import projects
 
     page = _song_with_a_section(studio, server)
-    page.fill(".song-title", "Night bus")
+    _name(page, "Night bus")
     page.keyboard.press("Control+s")  # from the field, its edit not yet sent
     _wait(page, lambda: "Night bus" in page.inner_text(BAR), "the saved name")
     studio.settle()
@@ -41,7 +48,7 @@ def test_save_start_another_and_open_the_first_again(studio, server):
 def test_a_version_named_one_change_put_back_and_the_whole_song(studio, server):
     page = _song_with_a_section(studio, server)
     history = '#project-bar button:has-text("History")'
-    page.fill(".song-title", "Night bus")
+    _name(page, "Night bus")
     page.keyboard.press("Tab")
     _wait(page, lambda: server.state.song.get("title") == "Night bus", "the title")
     page.click(history)
@@ -50,7 +57,7 @@ def test_a_version_named_one_change_put_back_and_the_whole_song(studio, server):
     page.wait_for_selector('.ver b:has-text("the good one")')
     page.keyboard.press("Escape")
 
-    page.fill(".song-title", "Day bus")
+    _name(page, "Day bus")
     page.keyboard.press("Tab")
     _wait(page, lambda: server.state.song.get("title") == "Day bus", "the new title")
     page.click(history)
@@ -62,13 +69,13 @@ def test_a_version_named_one_change_put_back_and_the_whole_song(studio, server):
     assert server.state.song.get("title") == "Night bus"
     page.keyboard.press("Escape")
 
-    page.fill(".song-title", "Lost bus")
+    _name(page, "Lost bus")
     page.keyboard.press("Tab")
     _wait(page, lambda: server.state.song.get("title") == "Lost bus", "the last title")
     page.click(history)
     page.click('.ver .prj-open:has-text("the good one")')
     with page.expect_navigation():
         page.click('button:has-text("Go back to this version")')
-    page.wait_for_selector(".song-title")
+    page.wait_for_selector(".song-title", state="attached")
     assert page.input_value(".song-title") == "Night bus"
     studio.settle()

@@ -83,6 +83,14 @@ def _record(page, hold_ms: int = 3200):
     grid = page.evaluate("() => window.synthlab.keyRecGrid()")
     page.evaluate("() => { window.__arp = []; }")
     page.locator(".view-head h1").click()
+    # mid-step: a key struck just past a line sounds at once, late by that much
+    page.wait_for_function(
+        """([ref, step]) => { const t = window.synthlab.getCtx().currentTime - ref;
+          const into = t - Math.floor(t / step) * step;
+          return into > 0.04 && into < 0.07; }""",
+        arg=[grid["ref"], BEAT / 3],
+        polling=5,
+    )
     with page.expect_response("**/take/keys", timeout=30000) as answer:
         for k in ("a", "d", "g"):  # C4 E4 G4
             page.keyboard.down(k)

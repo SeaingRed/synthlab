@@ -44,7 +44,7 @@ def test_the_status_strip_says_what_the_page_plays(studio, server):
 
 
 def test_song_on_a_laptop_with_a_cell_open(chromium, server):
-    """1366 x 768, dense, a cell open: the playlist's tool bar is one line,
+    """1366 x 768, dense, a cell open: the page's tool bar is one line,
     the editor's seam has its grip, and the drawer's "to" field shows its
     number whole."""
     use(server)
@@ -57,13 +57,15 @@ def test_song_on_a_laptop_with_a_cell_open(chromium, server):
         page.locator(".blk").first.click()
         page.click("#song-drawer:not([hidden]) .pt-more-btn")
         page.wait_for_selector("#song-drawer .drawer-span")
-        box = page.locator("#arr-tools").bounding_box()
-        assert box["height"] <= 30, box  # one line (two were 46 px)
-        # the words are still the buttons' names
-        name = page.evaluate(
-            "() => document.querySelector('#arr-select').textContent.trim()"
+        box = page.locator("#song-topbar").bounding_box()
+        assert box["height"] <= 36, box  # one line
+        # nothing in it is cut, and the playlist has no bar of its own
+        over = page.evaluate(
+            "() => { const b = document.querySelector('#song-topbar');"
+            " return b.scrollWidth - b.clientWidth; }"
         )
-        assert name == "▭ Select"
+        assert over <= 0
+        assert not page.locator("#arr-tools").is_visible()
         grip = page.evaluate(
             """() => { const s = document.querySelector('.drawer-splitter-y');
                  const g = getComputedStyle(s, '::before');
@@ -117,18 +119,13 @@ def test_the_library_by_arrow_and_its_empty_filter(studio, server):
     assert page.locator(".lib-card:not([hidden])").count() == every
 
 
-def test_the_agent_drawer_closes_on_escape(studio, server):
+def test_the_assistant_closes_on_escape(studio, server):
     page = studio.open("editor")
-    opener = page.locator('[popovertarget="agent-drawer"]:not(.ad-close)').first
-    page.click('[popovertarget="evolve-menu"]')  # it is in this menu
-    opener.click()
-    page.wait_for_selector("#agent-drawer:popover-open")
-    inside = page.evaluate(
-        "() => document.querySelector('#agent-drawer').contains(document.activeElement)"
+    page.click("[data-ai-toggle]")
+    page.wait_for_selector("#assistant", state="visible")
+    page.wait_for_function(
+        "() => document.querySelector('#assistant').contains(document.activeElement)"
     )
-    assert inside  # its field, or its ✕ when there is no key
     page.keyboard.press("Escape")
-    page.wait_for_selector("#agent-drawer:not(:popover-open)", state="attached")
-    assert page.evaluate(
-        "() => document.activeElement?.getAttribute('popovertarget') === 'evolve-menu'"
-    )
+    page.wait_for_selector("#assistant", state="hidden")
+    assert page.evaluate("() => document.activeElement?.matches('[data-ai-toggle]')")

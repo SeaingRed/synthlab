@@ -67,28 +67,24 @@
   function table() {
     try { return JSON.parse(bar()?.dataset.chords || "{}"); } catch { return {}; }
   }
-  // chord built on a midi note: the in-scale chord whose root is the
-  // nearest scale tone (mirrors chords.chord_for_midi, client-side) — its
-  // notes, and its name and degree (keysbar.js shows them: "Am7", "vi")
-  function chordOf(m) {
+  // the chord key `m` plays: its notes, its name and degree (keysbar.js shows
+  // them: "Am7", "vi"). Which degree a key is: chordkeys.js `place` (`near`:
+  // the nearest tone of the key, where the key pressed IS the note)
+  function chordOf(m, near) {
     const q = quality();
     if (q) return { notes: q.dataset.iv.split(",").map((i) => m + Number(i)), name: `${NOTE_NAMES[((m % 12) + 12) % 12]}${plays.slice(2)}` };
     const f = under(); // following the loop's chords: the one under the playhead, its root nearest m
     if (f) { const k = Math.round((m - f[5][0]) / 12); return { notes: f[5].map((n) => n + 12 * k), name: f[3], roman: f[4] }; }
-    const set = table()[voicing()] || [];
-    if (!set.length) return { notes: [m] };
-    const mod = (a) => ((a % 12) + 12) % 12; // JS % is negative for negatives
-    const pcs = set.map((c) => mod(c.notes[0]));
-    let best = 0, bestD = 99;
-    pcs.forEach((pc, i) => {
-      const d = Math.min(mod(m - pc), mod(pc - m));
-      if (d < bestD) { bestD = d; best = i; }
-    });
-    const down = mod(m - pcs[best]), up = mod(pcs[best] - m);
-    const base = up < down ? m + up : m - down, c = set[best];
-    return { notes: c.notes.map((n) => base + (n - c.notes[0])), name: c.name, roman: c.roman };
+    return inKey(m, near) || { notes: [m] };
   }
-  const chordAt = (m) => chordOf(m).notes;
+  function inKey(m, near) {
+    const sets = table(), set = sets[voicing()];
+    if (!set?.length) return null;
+    const { i, root, rich } = window.synthlab.chordKeys.place(m, set, near, piano().octave() + 1);
+    const c = ((rich && sets[window.synthlab.chordKeys.RICHER[voicing()]]) || set)[i];
+    return { notes: c.notes.map((n) => root + (n - c.notes[0])), name: c.name, roman: c.roman, rich };
+  }
+  const chordAt = (m, near) => chordOf(m, near).notes;
   // ---- "chords in key" follow the loop's chords (off by default,
   // synthlab.chordsFollow): with the loop playing over a chord track of its
   // own (Perform's chord lane, #chord-bar's data-track: [lo, hi, degree,
@@ -123,6 +119,7 @@
   function chordOn(id, notes, vel, name) {
     chordOff(id);
     const timers = [];
+    if (id !== "code") notes = window.synthlab.chordKeys.shape(notes); // (a typed progression plays as it is written)
     const ms = strumMs(), neck = window.synthlab.guitar?.one(notes);
     if (neck && !window.synthlab.arp?.get().on) { if (onNeck) chordOff(onNeck); onNeck = id; }
     const ids = (neck || notes.map((n, i) => [n, i * ms, 1])).map(([n, wait, share], i) => {
@@ -166,7 +163,7 @@
   document.addEventListener("change", (e) => { if (e.target.id === "kbd-quality") setPlays(e.target.value || "note"); });
   // keysbar.js reads and sets it (the shortcuts, the read-out, the keys' degrees)
   window.synthlab.rowPlays = (r) => rows[r]; // keyorder.js: a row's own choice
-  window.synthlab.plays = { get: () => plays, set: setPlays, list: () => choices().map((b) => b.dataset.plays), chordOf, chords: () => (quality() ? [] : table()[voicing()] || []) };
+  window.synthlab.plays = { get: () => plays, set: setPlays, list: () => choices().map((b) => b.dataset.plays), chordOf, degree: (m) => (chordy() && !quality() ? inKey(m) : null) };
   Object.assign(window.synthlab.plays, { chordOn, chordOff }); // letters.js plays its chords through them (strum, the name, the keys lit)
   document.addEventListener("htmx:after:settle", syncMode); // settle: fires on the (connected) target
   document.addEventListener("DOMContentLoaded", syncMode);
@@ -236,18 +233,20 @@
   // (order "level", keyorder.js: every row its own run, from the same note)
   const peers = (r) => order()?.level() ? [r] : strips().filter((x) => what(x) === what(r) && side(x) === side(r) && !ownedByPiano(x));
   const rank = (r) => peers(r).indexOf(r);
-  const startOf = (r) => peers(r).slice(0, Math.max(0, rank(r))).reduce((n, x) => n + codesOf(x).wide, 0);
+  // (order "fourths", keyorder.js: each row a fourth over the one under it, as a guitar's strings)
+  const startOf = (r) => order()?.fourths() ? rank(r) * (what(r) === "piano" ? 5 : 3) : peers(r).slice(0, Math.max(0, rank(r))).reduce((n, x) => n + codesOf(x).wide, 0);
   // key `i` of row `r` -> its place in the run: the snake (keyorder.js) turns every other row back
   const at = (r, i) => startOf(r) + (order()?.snake() && rank(r) % 2 ? codesOf(r).wide - 1 - i : i);
   // How far one wrap lifts, and how many pads make a cycle. Note pads carry
   // data-midi and run A3..A5 — the last pad IS the first two octaves up, so
   // lifting a flat 12 dropped the row an octave mid-way (…80, 81, then 69).
   // Lift by the list's own span and drop that duplicate end pad. Chord
-  // degrees and harmonics have no such period: one octave, all pads.
+  // degrees have no such period (one octave, all pads), nor the harmonics:
+  // the whole octaves their span fills, so going on never comes back down.
   const cycleOf = (pads) => {
     const m = pads.map((p) => Number(p.dataset.midi));
     const span = m.every(Number.isFinite) ? m[m.length - 1] - m[0] : 0;
-    return span > 0 && span % 12 === 0 ? { len: pads.length - 1, lift: span } : { len: pads.length, lift: 12 };
+    return span > 0 && span % 12 === 0 ? { len: pads.length - 1, lift: span } : { len: pads.length, lift: 12 * (Math.floor(span / 12) + 1) || 12 };
   };
   // absolute index -> which pad, and how far above its printed pitch it sits
   const padAt = (pads, abs) => {
@@ -262,8 +261,9 @@
   // TOP (C8, at the default octave) starts whole octaves lower instead.
   const TOP = 108;
   const dropOf = (s, pads) => {
-    const last = peers(s).at(-1) ?? s, top = padAt(pads, startOf(last) + codesOf(last).codes.length - 1);
-    const midi = top && Number(top.pad.dataset.midi ?? JSON.parse(top.pad.dataset.notes || "[]")[0]) + top.lift;
+    // (every run of this choice: the longer half's top sets both, so the two start the same)
+    const tops = strips().filter((x) => what(x) === what(s)).map((x) => padAt(pads, startOf(x) + codesOf(x).codes.length - 1));
+    const midi = Math.max(0, ...tops.map((top) => (top ? Number(top.pad.dataset.midi ?? JSON.parse(top.pad.dataset.notes || "[]")[0]) + top.lift : 0)));
     return midi > TOP ? 12 * Math.ceil((midi - TOP) / 12) : 0;
   };
   // key `i` of strip `s` on a pad surface: its pad, and how far above its printed pitch
@@ -271,7 +271,14 @@
     const pads = padsFor(what(s)), hit = padAt(pads, at(s, i));
     return hit && { pad: hit.pad, lift: hit.lift + lifted(s) - dropOf(s, pads) };
   };
+  // (a row of the key's further chords or note runs has no pads on the page: chordkeys.js makes them, once a key)
+  let made = { of: null };
   function padsFor(rm) {
+    if (/^(deg|run):/.test(rm)) {
+      const { chords = "{}", runs = "{}" } = bar()?.dataset || {};
+      if (made.of !== chords) made = { of: chords };
+      return (made[rm] ??= window.synthlab.chordKeys.pads(JSON.parse(chords), JSON.parse(runs), rm));
+    }
     const sel = SURFACES[rm];
     return sel && bar() ? [...bar().querySelectorAll(sel)] : [];
   }
@@ -409,12 +416,13 @@
     rowPads.delete(id);
   }, true);
 
+  const single = (r, i) => what(r) !== "piano" && !!padOf(r, i)?.pad.classList.contains("harm"); // one note whatever Play says
   // what a typed key plays, in a word: [kind, what]
   window.synthlab.rowSays = (code) => {
     const r = stripOf(code), i = r ? codesOf(r).codes.indexOf(code) : -1, key = r && codesOf(r).caps[i].toLowerCase();
     const m = !r || what(r) === "off" ? null : !ownedByPiano(r) ? rowMidi(r, i) : key in KEYMAP ? midiOfKey(key) : null;
     const pad = r && m === null && padOf(r, i)?.pad;
-    if (m !== null) return chordy() && what(r) !== "harmonics" ? ["chord", chordOf(m).name || nameOf(m)] : ["note", nameOf(m)];
+    if (m !== null) return chordy() && !single(r, i) ? ["chord", chordOf(m, what(r) !== "piano").name || nameOf(m)] : ["note", nameOf(m)];
     return pad ? ["chord", pad.getAttribute("aria-label").replace(/^play | \(.*$/g, "")] : ["off", ""];
   };
 
@@ -459,7 +467,7 @@
     btn.classList.add("down");
     const m = Number(btn.dataset.midi) + shift() + lift;
     // harmonics are partials, never re-harmonised into a chord
-    chordOn(id, chordy() && !btn.classList.contains("harm") ? chordAt(m) : [m], 1);
+    chordOn(id, chordy() && !btn.classList.contains("harm") ? chordAt(m, true) : [m], 1);
   }
   document.addEventListener("pointerdown", (e) => {
     const btn = e.target.closest("#chord-bar .note-pad");
@@ -518,8 +526,10 @@
   document.addEventListener("DOMContentLoaded", () => {
     const p = piano(); if (!p) return;
     const on = p.noteOn, off = p.noteOff;
+    // MIDI plays the key as the keyboard does; a key of five or six tones by ear, the nearest
+    const set7 = () => (table()[voicing()] || []).length === 7;
     // (`at`: the keys arp's notes are due at a context time — arp.js)
-    p.noteOn = (id, m, vel, at) => (chordy() && bar() && /^midi:\d+$/.test(id)) ? chordOn(id, chordAt(m), vel) : on(id, m, vel, at);
+    p.noteOn = (id, m, vel, ...due) => (chordy() && bar() && /^midi:\d+$/.test(id)) ? chordOn(id, chordAt(m, !set7()), vel) : on(id, m, vel, ...due);
     p.noteOff = (id, at) => held.has(id) ? chordOff(id) : off(id, at);
   });
 

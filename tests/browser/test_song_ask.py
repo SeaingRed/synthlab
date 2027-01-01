@@ -1,4 +1,4 @@
-"""The Song page's asks with a real pointer and keyboard: the chat bar writes
+"""The Song page's asks with a real pointer and keyboard: the Assistant writes
 a part and takes it back, a drag along a stacked take hears it there, and
 typed words show on the clip."""
 
@@ -27,19 +27,21 @@ def test_ask_for_a_part_and_take_it_back(studio, server):
     use(server, song_dict())
     page = studio.open("song")
     n = len(server.state.song["tracks"])
-    page.fill("#ask-q", "a warm pad in the verse")
+    page.click("[data-ai-toggle]")
+    page.fill("#ai-text", "a warm pad in the verse")
     page.keyboard.press("Enter")
-    page.wait_for_selector("#ask-said:not([hidden])")
-    assert "Verse" in page.inner_text("#ask-said")
+    said = page.locator(".ai-turn").last
+    said.locator("text=Undo").wait_for()
+    assert "Verse" in said.inner_text()
     assert len(server.state.song["tracks"]) == n + 1
-    page.click("#ask-said >> text=Another")
-    page.wait_for_function("() => document.querySelector('#ask-q').value === ''")
+    said.locator("text=Another").click()
+    page.wait_for_function("() => document.querySelectorAll('.ai-turn').length === 2")
     assert len(server.state.song["tracks"]) == n + 1
-    page.click("#ask-said >> text=Undo")
+    page.locator(".ai-turn").last.locator("text=Undo").click()
     page.wait_for_function(
         "(n) => document.querySelectorAll('.arr-track').length === n", arg=n
     )
-    assert page.is_hidden("#ask-said")
+    page.wait_for_selector(".ai-turn.is-undone")
 
 
 def test_takes_are_picked_by_a_drag_and_words_show(studio, server):

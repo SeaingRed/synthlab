@@ -432,7 +432,7 @@
   let ready4 = 0;
   function prepare(rest = 300) {
     clearTimeout(ready4);
-    ready4 = setTimeout(() => { if (!playing && document.querySelector(".arr-cell.filled")) fetch("/song/plan.json?quiet=1&head=1").then(() => { if (!playing) return fetch("/song/plan.json?quiet=1"); }).catch(() => {}); }, rest);
+    ready4 = setTimeout(() => { if (!playing && document.querySelector(".arr-cell.filled")) fetch("/song/plan.json?quiet=1&head=1").then((r) => { if (!playing && r.status === 200) return fetch("/song/plan.json?quiet=1"); }).catch(() => {}); }, rest);
   }
 
   function setLoop(on) { if (loop !== on) { loop = on; render(); retime(); } }
@@ -490,7 +490,7 @@
     const c = ctx(); // stop if interrupted (a call, a suspended tab)
     if (c.state !== "running") return stop();
     // what is heard now left the graph an output latency ago
-    const t = S.heardTime();
+    const t = S.lineTime(); // (+ the line offset, as every playhead)
     const e = passAt(live, t);
     if (!e) { if (!cursor && !live.some((x) => x.at > t)) stop(); return; } // the song ended
     const loc = (here = locate(plan, e, t)), out = $("song-position");
@@ -520,7 +520,7 @@
       // the block's first bar, and nothing plays outside it
       const bars = Number(d.querySelector('#drawer-grid [name="bars"]')?.value) || 1, into = loc.pos - (Number(d.dataset.at) || 0);
       g.hidden = into < 0 || into >= (Number(d.dataset.len) || Infinity);
-      g.style.setProperty("--phase", ((Math.max(0, into) % bars) / bars).toFixed(3));
+      S.gridLine(g, (Math.max(0, into) % bars) / bars);
     }
   }
 

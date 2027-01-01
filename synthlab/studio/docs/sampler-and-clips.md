@@ -407,8 +407,9 @@ have a ✕. It lands as any new audio does and plays at once.
 
 Beside the take, never in the session (the Lab keeps its chops in the
 source's meta the same way), so there is no state field, no schema node,
-no `OWNERS` entry and no render key, and `/project.zip` does not carry
-it (it does not carry the take either):
+no `OWNERS` entry and no render key. A project holds it, and the take with
+its words (`voicekeep.py`: `state.md`, "Projects by name"), all but the two
+`last` keys:
 
 ```
 {"take": {"kind": "clip", "name": "verse 1", "hash": "<clip_hash>"},
@@ -795,18 +796,18 @@ layer's rack as its chain) — becomes that layer's sampler sound
 (`sampler_patch` through `load_sound`, as every resample: osc1 the
 sample, filter off; not looped, as ⤷ Resample loop is not), its root the
 phrase's root key (`RenderInputs.arr.root`), so the phrase's root plays
-the take at its own pitch. **The layer rack empties in the same step**:
-the FX are in the sample, so they are not applied a second time, and a
+the take at its own pitch. **The layer rack empties and its drawn curves
+clear in the same step** (`_baked_in`): both are in the sample, so they
+are not applied a second time (a drawn bend bent the take again), and a
 second press resamples the first press's result through whatever was put
 on the rack since. The name counts the generations ("Acid ↻", "Acid ↻2").
-One undo step gives back the patch *and* the rack: a patch step that
-carries the chain as well (`push_undo_step(also_fx=("layer", chain))`,
-`state/history.py` `_FX_ALSO`), never two steps. Refused in words,
+One undo step (`sound_step`) gives back the patch, the rack and the
+curves. ⤷ Resample loop clears the same two on the edited layer, its
+audio holding them too; the master rack and the other layers, which that
+audio also holds, are the session's and stay. Refused in words,
 nothing changed and nothing stored: a phrase longer than a sample holds
 (`sampler.MAX_SAMPLE_SECONDS`, 30 s — ⤷ Resample loop truncates instead),
-a render error, silence. Drawn curves are baked into the take *and* stay
-on the layer (the curves are the session's, not the rack's): a level or
-pan curve applies again to the sampler. Renders under the lock, as ⤷
+a render error, silence. Renders under the lock, as ⤷
 Resample loop and ⏺ Bounce do (one phrase, usually cached by ▶).
 `tests/studio/test_sampler_studio.py` (`test_resample_chain_*`).
 
@@ -1294,7 +1295,9 @@ strictly and refused whole before anything is written: only those names
 (so no traversal, absolute names, directories), no case-folded
 duplicates, `limits.MAX_PROJECT_ZIP_MEMBERS` / `_UNCOMPRESSED`, each
 entry read no further than it declares, clips plain 16-bit PCM WAVs,
-metas JSON objects. The project loads first; then samples whose content
+metas JSON objects. The Voice page's take is `voice/<id>.wav` (mono 16-bit
+at `SR`, a take's length at most; one that doesn't hash to its name is
+skipped), and its carrier clip is among the clips. The project loads first; then samples whose content
 doesn't hash to their name are **skipped** (logged), and a clip **never
 overwrites**: same name + same bytes is reused, a name taken by different
 audio installs the incoming clip as "name 2" (clear of the bundle's own

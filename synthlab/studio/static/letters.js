@@ -67,7 +67,7 @@
     const c = CHORDS[`${+mods.shift}${+!!mods.space}${+ctrl}`];
     held.set(code, id);
     if (c) return S.plays.chordOn(id, c[1].map((i) => m + i), (S.typedVel?.() ?? 1), S.keys.NOTE_NAMES[m % 12] + c[0]);
-    S.plays.chordOn(id, S.plays.get() === "note" ? [m] : S.plays.chordOf(m).notes, (S.typedVel?.() ?? 1)); // what Play says
+    S.plays.chordOn(id, S.plays.get() === "note" ? [m] : S.plays.chordOf(m, true).notes, (S.typedVel?.() ?? 1)); // what Play says
   }
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyL" && e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && document.getElementById("kbd-layout") && !S.isTypingTarget?.(e.target)) {

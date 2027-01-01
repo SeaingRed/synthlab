@@ -115,6 +115,7 @@ def test_an_edit_lands_in_the_pass_that_is_playing(studio, server):
         tid,
     )
     page.wait_for_function(LIVE)
+    page.click("[popovertarget=song-more]")
     page.click("#song-live")  # off: the finished mix takes over, the edit in it
     page.wait_for_function(
         "() => !synthlab.songLive.on"

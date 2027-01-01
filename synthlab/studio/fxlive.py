@@ -655,7 +655,10 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
             # hidden, past a shrunk drum grid plays in no loop, and the
             # worklet repeats every hit each loop, so it ducked where no
             # kick sounds; a muted or soloed-out kick row leaves none
-            unit["hits"] = sorted(s * step for s in kick_steps(arr)) if drums else []
+            # (a chance is not rolled: the loop plays several passes, each its
+            # own, and the worklet knows one)
+            kicks = kick_steps(arr, rolled=False) if drums else []
+            unit["hits"] = sorted(s * step for s in kicks)
         if u.get("band"):  # its band (band-worklet.js): which, and the crossover
             unit |= {"band": u["band"], "band_split": fx.OTT_SPLIT, "band_q": fx.OTT_Q}
         out.append(unit)

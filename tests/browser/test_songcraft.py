@@ -359,7 +359,6 @@ EMPTY_MORE = (
     ("editor", "sampler", "#sampler-panel .empty-state .empty-start", "no sample"),
     # (the Map has no empty state: the shipped sounds
     # are always plotted, "The Map is never an empty well")
-    ("editor", ".sb-agent", "#agent-drawer .empty-state .empty-play", "the agent"),
     (
         "editor",
         "#clip-library .clips-btn",
@@ -381,8 +380,6 @@ def test_the_other_empty_states_make_sound_in_one_press(
         server.state.patch = replace(server.state.patch, osc1="sampler")
         first = None
     page = studio.open(view)
-    if first == ".sb-agent":  # under Evolve ▾
-        page.click('[popovertarget="evolve-menu"]')
     if first:
         page.click(first)
     target = page.locator(button).first

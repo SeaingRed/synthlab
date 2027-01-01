@@ -16,7 +16,7 @@
   const now = () => ({
     room: Number($("space")?.value || 0), strum: Number($("kbd-strum")?.value || 0),
     human: Number($("kbd-human")?.value || 0), vel: Number($("kbd-vel")?.value || 1),
-    hold: held(), plays: window.synthlab.plays?.get() || "note", guitar: window.synthlab.guitar?.shape() || "",
+    hold: held(), plays: window.synthlab.plays?.get() || "note", guitar: window.synthlab.guitar?.shape() || "", voicing: window.synthlab.chordKeys?.get().replace(/^g:.*/, "") || "",
   });
   // a slider or a menu, told as a hand tells it (its fill too: a range's --fill is its place)
   function put(id, value, type) {
@@ -33,7 +33,7 @@
     put("kbd-vel", k.vel, "change");
     if (held() !== k.hold) $("hold-toggle")?.click();
     if (window.synthlab.plays?.get() !== k.plays) window.synthlab.plays?.set(k.plays);
-    window.synthlab.guitar?.setShape(k.guitar || "");
+    window.synthlab.chordKeys?.set(k.guitar ? `g:${k.guitar}` : k.voicing || "");
   });
   document.addEventListener("htmx:config:request", (e) => {
     const { sourceElement: el, request } = e.detail.ctx;

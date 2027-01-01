@@ -66,7 +66,10 @@ written to `<data dir>/render-cache/<engine>/`, one background thread, up
 to 3 GB, least recently read out first, never with under 5 GB free. The
 engine's name is a hash of every Python file, the kernels and the
 libraries, so an update starts empty and `RENDER_REV` is not what guards
-it. `reset_caches` empties it. The folder can be deleted at any time.
+it. `reset_caches` empties it. The folder can be deleted at any time. It is
+listed at the first write and then only when a running count says it is over
+its bound: listing a full store (some 300 files) after every write held up
+the song's own renders.
 `once(cache, key, render)` is one render a key at a time, for stems,
 sections, takes and returns alike.
 
@@ -95,15 +98,12 @@ read): hits hidden past a shrunk drum grid, a muted kick row and one
 silenced by another row's solo (`state.drum_row_sounds`, which
 `arrange.drum_hits` asks too) are left out — else a muted kick would
 pump the synth. Mute and solo reach the stem key as the hits they
-leave, so a session with neither keeps its keys. Probability is *not*
-followed, except 0: the roll is seeded from the arrangement `drum_hits`
-is handed, and a song section rolls its drums per chunk while its chains
-run once over the whole cycle, so there is no one roll to share — a
-sounding kick row ducks on every programmed step, on the grid (no swing,
-no humanise). A duck with no audible kick is the `pump` unit. **Per-hit
-drum data follows the same rule hit by hit** (`drums.md`, "The
-sidechain"): a kick whose own chance is 0 never ducks and any other
-chance is not followed; a nudged kick ducks where it lands and a
+leave, so a session with neither keeps its keys. Chance is followed, a
+hit's own and its row's (`arrange.drum_rests`, the schedule's own rolls:
+each pass of a loop, each repeat of a section and every chunk of it),
+on the grid (no swing, no humanise). A duck with no audible kick is the
+`pump` unit. Per-hit drum data says when (`drums.md`, "The sidechain"):
+a nudged kick ducks where it lands and a
 ratcheted one on every retrigger — so `kick_steps`, and the `kicks` of
 a stem's `_chain_clock`, may hold step numbers with a fraction, and
 are whole numbers for a pattern without per-hit
@@ -124,11 +124,12 @@ notes' starts, `song_bridge.lane_render`): absent from every key of a lane
 without one (`tests/studio/test_note_feel.py`).
 **A loop with chance is several passes** (`RenderInputs.passes`:
 `song_model.loop_passes` at the end of `svc.render_inputs`
-tiles a loop whose lanes hold a chance lane to `LOOP_CHANCE_PASSES`
+tiles a loop whose lanes hold a chance lane, or whose beat rolls, to `LOOP_CHANCE_PASSES`
 passes, each rolled afresh — `loop-and-perform.md`, "The chance lane"):
 the key gains `"passes"` only then, so no loop without chance moved and
 the one-pass key such a loop had is never served again — a version
 folded into the keys that hold chance only, no `RENDER_REV` bump.
+A render that plays a beat that rolls has `drum_chance` in its key too.
 `RenderResult.passes` rides the result, and `render.preview_url` puts it
 on the URL (`?passes=N`) for audio.js's playheads.
 **A
@@ -245,11 +246,24 @@ section, so a count bounds neither memory nor how many fit. A new route
 that serves its own WAV puts it in `svc.notes`; anything announced via
 `preview-ready` goes in `svc.cache`. `/debug/stats` reports both.
 
+## The first page
+
+A studio just started draws its first page without doing again what the last
+one did (`tests/studio/test_first_page.py`; 2.8 -> 1.1 s under a profiler, the
+plain request 1.4 -> 0.3): the compiled templates are kept in the user's cache
+folder (`app.TemplateCache`, `%LOCALAPPDATA%\synthlab\templates`), each used
+only for the source and the code that made it (`renderstore.engine`, so any
+change of Python compiles them once more), and the agent's SDK is looked for,
+not imported (`agent.client.sdk_available`).
+
 ## Note memo
 
 **Note memo** (`arrange.NoteMemo`, `render.NOTE_MEMO`,
 `tests/studio/test_note_memo.py`): the loop/section stems' notes by
-(patch content, `_engine_sig()`, arguments), read-only arrays, 96 MB. A
+(patch content, `_engine_sig()`, arguments), read-only arrays, in a
+sixty-fourth of the RAM, 96 to 512 MB (`render._note_memo_bytes`: a song's
+distinct notes are 150-250 MB, and at a flat 96 a fader or the next section
+rendered them again — a garage starter's whole plan 7.7 -> 4.1 s). A
 one-cell edit re-renders its stem but only the new note (a pluck loop's
 fresh render 120-150 ms -> 12-16 ms). Opt-in via `build_song(memo=)`;
 the engine sig holds the ids of `Synth.note`, `core.noise`,

@@ -343,9 +343,9 @@
     const mine = m.freq ? route(m) : (route(m), () => true);
     const b = m.type === "noteOn" ? { vel: m.vel, hold, lanes: stack.filter((lp) => mine(lp) && lp.mode === "buffer" && !lp.edited &&
       (!lp.live_ok || S.hasLane?.(lp.slot, midi, S.holdOf(lp, hold)))) } : bufd.get(m.id);
-    if (m.freq && b?.lanes.length) { bufd.set(m.id, b); S.laneOn(m.id, b.lanes, midi, b.vel, b.hold, b.lanes[0].hand ? S.keyBus() : sum(edited).inp); }
-    if (m.type === "noteOff") { bufd.delete(m.id); S.laneOff?.(m.id); }
-    if (m.type === "allOff") { bufd.clear(); S.laneIds?.().forEach(S.laneOff); }
+    if (m.freq && b?.lanes.length) { bufd.set(m.id, b); S.laneOn(m.id, b.lanes, midi, b.vel, b.hold, b.lanes[0].hand ? S.keyBus() : sum(edited).inp, m.at); }
+    if (m.type === "noteOff") { bufd.delete(m.id); S.laneOff?.(m.id, m.at); }
+    if (m.type === "allOff") { bufd.clear(); S.laneIds?.().forEach((id) => S.laneOff(id)); }
     layers.forEach((l, i) => {
       const lp = stack[i], oct = lp.octave || 0;
       if ((m.type === "mod" && !lp.edited) || !mine(lp) || (m.freq && b?.lanes.includes(lp))) return;

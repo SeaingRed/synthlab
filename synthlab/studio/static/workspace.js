@@ -70,8 +70,8 @@
   // its FX racks, Perform tools and Bass check split into modules) — a record under an older key is dropped, or carried
   // over where SPLIT names what an old module became (its place a column
   // of the new ones, a tab of them where it was a tab)
-  const REV = { perform: 3, editor: 2 }, keyOf = (v) => (REV[v] ? `${v}@${REV[v]}` : v);
-  const SPLIT = { editor: { "fx.rack": ["fx.layer", "fx.master"], "synths.perform": ["synths.macros", "synths.xy"], "synths.bass": ["synths.bass", "synths.sub"] } };
+  const REV = { perform: 3, editor: 3 }, keyOf = (v) => (REV[v] ? `${v}@${REV[v]}` : v);
+  const SPLIT = {}; // (Synths: 3, its play tools left the page for the deck at the keys: an older layout is dropped)
   const split = (n, to) => {
     if (!n?.t) return n && { ...n, k: n.k.map((k) => split(k, to)) };
     const t = n.t.flatMap((id) => to[id] || [id]);
@@ -664,7 +664,7 @@
     shade ??= root.appendChild(mk("div", { className: "ws-drop" }));
     chip ??= root.appendChild(mk("div", { className: "ws-chip" }));
     chip.textContent = nameOf(m);
-    drag.mw = box(m).width || 240;
+    drag.mw = idOf(m) === "synths.sounds" ? 420 : box(m).width || 240; // (a list stays a list, however wide it stood)
     m.dataset.wsDrag = "";
     root.classList.add("ws-dragging");
     getSelection()?.removeAllRanges();

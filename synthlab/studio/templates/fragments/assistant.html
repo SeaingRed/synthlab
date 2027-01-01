@@ -1,0 +1,38 @@
+{# synthlab/studio/templates/fragments/assistant.html #}
+{# The Assistant: one chat down the right of Synths and Song, which moves the
+   page over (static/assistant.css, `<html data-ai="open">`, a cookie, so the
+   first paint is right). base.html draws it once, outside #view: a page
+   change keeps the chat, the scroll and what is half typed. On Synths a
+   request changes the sound (studio/agent/); on the Song page it writes or
+   changes a part (studio/songask.py). Both go to POST /fragment/agent/turn,
+   which looks at the page it came from.
+
+   assistant.js: opening, what the request is about (the chip over the box),
+   the request shown at once, the microphone. `hx-config` lifts htmx's 60 s
+   timeout above the server's own deadline, so the server answers first. #}
+<aside id="assistant" class="assistant" aria-labelledby="ai-title">
+  <header class="ai-head">
+    <h2 id="ai-title">Assistant</h2>
+    <button type="button" class="btn btn-ghost btn-icon btn-s" data-i="pen" aria-label="New chat" title="New chat. This one is kept with the past chats"
+            hx-post="/fragment/agent/new" hx-swap="none" data-cmd="Assistant: new chat" data-cmd-group="AI"></button>
+    <button type="button" class="btn btn-ghost btn-icon btn-s" data-i="clock" aria-label="Past chats" title="Past chats" popovertarget="ai-chats"></button>
+    <button type="button" class="btn btn-ghost btn-icon btn-s" data-i="bars" aria-label="What it has used" title="What it has used" popovertarget="ai-usage"></button>
+    <button type="button" class="btn btn-ghost btn-icon btn-s" data-i="x" aria-label="Close the Assistant" title="Close" data-ai-toggle></button>
+  </header>
+  {% with oob = false %}{% include "fragments/assistant_log.html" %}{% endwith %}
+  <form id="ai-form" class="ai-box" hx-post="/fragment/agent/turn" hx-swap="none" hx-sync="this:drop" hx-disable="find .ai-send"
+        hx-config='{"timeout": 120000}'>
+    <input type="hidden" name="section_id" id="ai-section">
+    <input type="hidden" name="track_id" id="ai-track">
+    <input type="hidden" name="again" id="ai-again">
+    <output class="ai-about" id="ai-about" data-i="sine" title="What this is about: what you are editing or have selected"></output>
+    <textarea name="message" id="ai-text" rows="1" maxlength="400" autocomplete="off" enterkeyhint="send" aria-label="Ask the Assistant"
+              placeholder="Ask for a change"></textarea>
+    <div class="ai-row">
+      <small class="ai-dim" id="ai-privacy"></small>
+      <button type="button" class="btn btn-ghost btn-icon ai-mic" id="ai-mic" data-i="mic" aria-pressed="false" aria-label="Speak it" hidden
+              title="Say it instead of typing. Your browser turns speech into words, which may send the recording to its maker"></button>
+      <button type="submit" class="ai-send" data-i="send" aria-label="Send" title="Send (Enter). Shift+Enter starts a new line"></button>
+    </div>
+  </form>
+</aside>

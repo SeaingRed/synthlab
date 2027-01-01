@@ -21,9 +21,9 @@
     {%- set kinds = song.tracks | map(attribute="kind") | list %}
     <form class="arr-add-track" hx-post="/song/track/add" hx-swap="none">
       <label>add track <select class="field field-s" name="kind">
-        {% if "drums" not in kinds %}<option value="drums">drums</option>{% endif %}
-        <option value="synth">synth</option>
-        <option value="audio">audio</option>
+        {% if "drums" not in kinds %}<option value="drums"{{ oa("track", "drums") }}>drums</option>{% endif %}
+        <option value="synth"{{ oa("track", "synth") }}>synth</option>
+        <option value="audio"{{ oa("track", "audio") }}>audio</option>
       </select></label>
       <button type="submit" class="btn btn-s menu-btn" data-cmd="Add a track">+ Track</button>
     </form>
@@ -39,74 +39,71 @@
          data-sections="{{ nsec }}" data-song-bars="{{ song_ruler.width if song_time else song_bars }}" data-max-range="{{ limits.MAX_RANGE_CELLS }}"
          style="--tracks: {{ [song.tracks | length, 1] | max }}"
          {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
-  {#- the playlist's tools: the chord track's own, the range
-      select mode, and the edits at the ruler's marker — its bar rides
-      every post as the hidden #mark-bar (songline.js keeps it). Each is a
-      command (the palette, a Stream Deck key) and has its key on the
-      focused grid (songsel.js) -#}
+  {#- what the toolbar's ＋ Add ▾ and View ▾ open (song_topbar.html), the
+      progression's tools (the chord row's own button), and the bar that
+      stands over the lanes' foot while blocks are selected. Every one is a
+      command (the palette, a Stream Deck key); the edits at the ruler's
+      marker take its bar from the hidden #mark-bar (songline.js) and have
+      their keys on the focused grid (songsel.js) -#}
   {% if song.sections %}
   {% set stems = long_names | length %}
   {% set stays = (" " ~ stems ~ " whole stem" ~ ("" if stems == 1 else "s") ~ " (" ~ long_names[:3] | join(", ") ~ ") stay" ~ ("s" if stems == 1 else "") ~ " at " ~ ("its" if stems == 1 else "their") ~ " bar: the arrangement moves under.") if stems else "" %}
-  <div id="arr-tools" class="arr-tools" role="toolbar" aria-label="Playlist tools">
-    {#- what the timeline shows (songinsp.js; kept per browser): the browser
-        beside it, and the rows that are not always wanted -#}
-    <button type="button" class="btn btn-s btn-toggle" data-song-show="side" aria-pressed="true" data-cmd="Browser: show / hide" data-cmd-group="Song"
-            title="The browser: sounds, beats, loops, patterns (B on the timeline)">◧<span class="tool-word"> Browser</span></button>
-    <span class="arr-tool-group arr-shows" role="group" aria-label="Show on the timeline">
-      {% for key, glyph, word, tip in [
-        ("chords", "♪", "Chords", "The chord track: what the generators follow"),
-        ("auto", "∿", "Automation", "Every track's automation, under it, on the timeline (A)"),
-        ("energy", "▂▅", "Energy", "The energy lane: how full each section is meant to be"),
-        ("compact", "≡", "Compact", "Compact lanes: one thin row a track, so more of them fit; levels and pan are in Mix (C on the timeline)")] %}
-      <button type="button" class="btn btn-s btn-toggle" data-song-show="{{ key }}" aria-pressed="false" data-cmd="Timeline: {{ word | lower }} on / off" data-cmd-group="Song"
-              title="{{ tip }}">{{ glyph }}<span class="tool-word"> {{ word }}</span></button>
-      {% endfor %}
-    </span>
-    {#- the progression's own tools, behind one button: the chords
-        themselves are the tiles over the lanes -#}
-    <button type="button" class="btn btn-s" popovertarget="chord-pop" title="The progression: pick one in this key, one chord more or fewer, how long it is, roll another">Progression ▾</button>
-    <div id="chord-pop" class="pop chord-pop pt-more" popover>{% with cs = chord_strip %}{% include "fragments/chord_strip.html" %}{% endwith %}</div>
-    <span class="arr-tool-group" role="group" aria-label="At the marker">
-      <input type="hidden" id="mark-bar" name="bar" value="1">
-      <button type="button" id="arr-split" class="btn btn-s" hx-post="/song/bars" hx-vals='{"op": "cut"}' hx-include="#mark-bar" hx-swap="none"
-              data-cmd="Split at the marker" data-cmd-group="Song" data-keys="S"
-              title="Cut the section under the ruler's marker in two at that bar (S on the playlist) · both halves keep what they played">✂ Split</button>
-      {#- what is added, behind one button: each is still a command and has
-          its key on the playlist -#}
-      <button type="button" class="btn btn-s" popovertarget="arr-add-pop" title="Add to the song: empty bars, a transition, the working loop, a section">＋ Add ▾</button>
-      <div id="arr-add-pop" class="pop song-more arr-add-pop" popover role="group" aria-label="Add to the song">
-        <button type="button" id="arr-insert" class="menu-item" hx-post="/song/bars" hx-vals='{"op": "insert", "bars": "4"}' hx-include="#mark-bar" hx-swap="none"
-                {% if not stems %}popovertarget="arr-add-pop" popovertargetaction="hide"{% endif %} data-cmd="Insert 4 bars at the marker" data-cmd-group="Song" data-keys="I"
-                {% if stems %}hx-confirm="Insert 4 empty bars at the marker?{{ stays }}"{% endif %}
-                title="Four empty bars at the ruler's marker: everything after it plays four bars later">4 empty bars at the marker <kbd>I</kbd></button>
-        <button type="button" id="arr-trans" class="menu-item" popovertarget="arr-add-pop" popovertargetaction="hide"
-                data-cmd="Add a transition before the selected section" data-cmd-group="Song" data-keys="T"
-                title="A riser, an impact, a sweep… on the boundary before the selected section: the + on a section's head">A transition before this section <kbd>T</kbd></button>
-        <button data-cmd="Add the working loop to the song" type="button" class="menu-item" hx-post="/song/from-loop" hx-swap="none"
-                popovertarget="arr-add-pop" popovertargetaction="hide"
-                title="The loop you have on the Loops page becomes a new section at the end">My loop, as a new section</button>
-        <hr class="menu-sep">
-        <button type="button" class="menu-item" hx-post="/song/energy" hx-vals='{"op": "arrange"}' hx-swap="none"
-                data-cmd="Arrange by energy" data-cmd-group="Song"
-                hx-confirm="Arrange by energy? Every section with an energy is made from the fullest one — thinned, muted and filtered to its bar of the energy lane — and loses its own blocks and lanes. Ctrl+Z takes it back."
-                title="Make each section as full as its bar of the energy lane, from the fullest section's parts: nothing new is written">≋ Arrange the sections by energy</button>
-      </div>
-    </span>
-    <span class="arr-tool-group" role="group" aria-label="Sections">
-      <button type="button" class="btn btn-s btn-icon" data-song-jump="-1" data-cmd="Previous section" data-cmd-group="Song" data-keys="Ctrl+←"
-              aria-label="previous section" title="To the section before (Ctrl+←) · while playing: at the next pass start">⏮</button>
-      <button type="button" class="btn btn-s btn-icon" data-song-jump="1" data-cmd="Next section" data-cmd-group="Song" data-keys="Ctrl+→"
-              aria-label="next section" title="To the next section (Ctrl+→) · while playing: at the next pass start">⏭</button>
-      <button type="button" class="btn btn-s" data-song-action="loop" data-cmd="Loop the selected range" data-cmd-group="Song"
-              title="Loop the sections the selection spans (or the heads Shift+click marked): L · one section selected: that section">⟳<span class="tool-word"> range</span></button>
-    </span>
-    <span class="arr-tool-group" role="group" aria-label="Range">
-      <button type="button" id="arr-select" class="btn btn-s" aria-pressed="false" data-cmd="Select blocks: range mode on / off" data-cmd-group="Song"
-              title="Range mode (the touch and pen path): a tap selects a block, a drag a box of them · with a mouse, Shift+click or drag from an empty place · Shift+arrows on the timeline">▭<span class="tool-word"> Select</span></button>
-      <button type="button" class="btn btn-s btn-icon" popovertarget="range-menu" aria-label="what to do with the selected blocks"
-              title="The selection's menu: duplicate, make unique, variation, ⚄ again, write a part, loop, clear">⋯</button>
-      <output id="range-says" class="range-says" aria-live="polite"></output>
-    </span>
+  <input type="hidden" id="mark-bar" name="bar" value="1">
+  <div id="arr-add-pop" class="pop song-more arr-add-pop" popover role="group" aria-label="Add to the song">
+    {% set kinds = song.tracks | map(attribute="kind") | list %}
+    {% for kind, word, line in [("synth", "Synth track", "A sound that plays notes"), ("drums", "Drum track", "The song's kit"), ("audio", "Audio track", "Recordings, vocals and samples")] if kind != "drums" or "drums" not in kinds %}
+    <button type="button" class="menu-item" data-i="{{ {'synth': 'note', 'drums': 'drum', 'audio': 'mic'}[kind] }}" data-d="{{ line }}" hx-post="/song/track/add" hx-vals='{"kind": "{{ kind }}"}' hx-swap="none"
+            popovertarget="arr-add-pop" popovertargetaction="hide" data-cmd="Add: {{ word | lower }}" data-cmd-group="Song" title="A new {{ word | lower }} under the others">{{ word }}</button>
+    {% endfor %}
+    <hr class="menu-sep">
+    <button data-cmd="Add the working loop to the song" type="button" class="menu-item" data-i="loop" data-d="What is on the Loops page, at the end" hx-post="/song/from-loop" hx-swap="none"
+            popovertarget="arr-add-pop" popovertargetaction="hide"
+            title="The loop you have on the Loops page becomes a new section at the end">My loop, as a new section</button>
+    <button type="button" id="arr-insert" class="menu-item" data-i="plus" data-d="Everything after it moves four bars later" hx-post="/song/bars" hx-vals='{"op": "insert", "bars": "4"}' hx-include="#mark-bar" hx-swap="none"
+            {% if not stems %}popovertarget="arr-add-pop" popovertargetaction="hide"{% endif %} data-cmd="Insert 4 bars at the marker" data-cmd-group="Song" data-keys="I"
+            {% if stems %}hx-confirm="Insert 4 empty bars at the marker?{{ stays }}"{% endif %}
+            title="Four empty bars at the ruler's marker: everything after it plays four bars later">4 empty bars at the marker <kbd>I</kbd></button>
+    <button type="button" id="arr-trans" class="menu-item" data-i="rise" data-d="A riser, an impact or a sweep into it" popovertarget="arr-add-pop" popovertargetaction="hide"
+            data-cmd="Add a transition before the selected section" data-cmd-group="Song" data-keys="T"
+            title="A riser, an impact, a sweep… on the boundary before the selected section: the + on a section's head">A transition before this section <kbd>T</kbd></button>
+    <hr class="menu-sep">
+    <button type="button" id="arr-split" class="menu-item" data-i="split" data-d="Both halves keep what they played" hx-post="/song/bars" hx-vals='{"op": "cut"}' hx-include="#mark-bar" hx-swap="none"
+            popovertarget="arr-add-pop" popovertargetaction="hide" data-cmd="Split at the marker" data-cmd-group="Song" data-keys="S"
+            title="Cut the section under the ruler's marker in two at that bar (S on the playlist)">Split the section at the marker <kbd>S</kbd></button>
+    <button type="button" class="menu-item" data-i="energy" data-d="Each section as full as its bar of the energy lane" hx-post="/song/energy" hx-vals='{"op": "arrange"}' hx-swap="none"
+            data-cmd="Arrange by energy" data-cmd-group="Song"
+            hx-confirm="Arrange by energy? Every section with an energy is made from the fullest one — thinned, muted and filtered to its bar of the energy lane — and loses its own blocks and lanes. Ctrl+Z takes it back."
+            title="Make each section as full as its bar of the energy lane, from the fullest section's parts: nothing new is written">Arrange the sections by energy</button>
+  </div>
+  {#- what the timeline shows (songinsp.js; kept per browser), and where to
+      go on it -#}
+  <div id="song-view-pop" class="pop song-more song-view-pop" popover role="group" aria-label="What the timeline shows">
+    {% for key, icon, word, line, keycap, cmd in [
+      ("side", "side", "Browser", "Sounds, beats, loops and patterns", "B", "Browser: show / hide"),
+      ("chords", "chord", "Chords", "The chord track the generators follow", "", "Timeline: chords on / off"),
+      ("auto", "curve", "Automation", "Every track's lanes, under it", "A", "Timeline: automation on / off"),
+      ("energy", "energy", "Energy", "How full each section is meant to be", "", "Timeline: energy on / off"),
+      ("compact", "compact", "Compact lanes", "One thin row a track, so more fit", "C", "Timeline: compact on / off")] %}
+    <button type="button" class="menu-item menu-check" data-i="{{ icon }}" data-d="{{ line }}" data-song-show="{{ key }}" aria-pressed="false" data-cmd="{{ cmd }}" data-cmd-group="Song"
+            title="{{ word }}: show or hide">{{ word }}{% if keycap %} <kbd>{{ keycap }}</kbd>{% endif %}</button>
+    {% endfor %}
+    <hr class="menu-sep">
+    <button type="button" class="menu-item" data-i="prev" data-song-jump="-1" data-cmd="Previous section" data-cmd-group="Song" data-keys="Ctrl+←"
+            title="To the section before (Ctrl+←) · while playing: at the next pass start">Previous section <kbd>Ctrl ←</kbd></button>
+    <button type="button" class="menu-item" data-i="next" data-song-jump="1" data-cmd="Next section" data-cmd-group="Song" data-keys="Ctrl+→"
+            title="To the next section (Ctrl+→) · while playing: at the next pass start">Next section <kbd>Ctrl →</kbd></button>
+    <button type="button" id="arr-select" class="menu-item" data-i="select" data-d="Drag a box of them; with a mouse, Shift+click" aria-pressed="false" popovertarget="song-view-pop" popovertargetaction="hide" data-cmd="Select blocks: range mode on / off" data-cmd-group="Song"
+            title="Range mode (the touch and pen path): a tap selects a block, a drag a box of them · with a mouse, Shift+click or drag from an empty place · Shift+arrows on the timeline">Select blocks</button>
+  </div>
+  <div id="chord-pop" class="pop chord-pop pt-more" popover>{% with cs = chord_strip %}{% include "fragments/chord_strip.html" %}{% endwith %}</div>
+  {#- over the lanes' foot while blocks are selected (songsel.js sets
+      `data-n`), so nothing under the pointer moves when it comes -#}
+  <div id="arr-tools" class="arr-tools" role="toolbar" aria-label="The selected blocks" data-n="0">
+    <output id="range-says" class="range-says" aria-live="polite"></output>
+    <button type="button" class="btn btn-s btn-ghost" data-i="loop" data-song-action="loop" data-cmd="Loop the selected range" data-cmd-group="Song"
+            title="Loop the sections the selection spans (or the heads Shift+click marked): L · one section selected: that section">Loop</button>
+    <button type="button" class="btn btn-s btn-ghost" popovertarget="range-menu" title="Duplicate, make unique, variation, write a part, clear">Actions ▾</button>
+    <button type="button" class="btn btn-s btn-ghost btn-icon" data-sel-clear aria-label="Clear the selection" title="Clear the selection (Esc)">✕</button>
   </div>
   {% endif %}
   <div class="arr-scroll" id="arr-scroll" data-zoom="song" data-zoom-own>
@@ -267,7 +264,7 @@
                     <span class="menu-label">add</span>
                     <select class="field field-s" name="kind" aria-label="transition"
                             title="riser · impact · sweep (noise alone) · swell (a reversed burst) · subdrop (a sine fall) · bed (room tone)">
-                      {% for k in transition_kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+                      {% for k in transition_kinds %}<option value="{{ k }}"{{ oa("transition", k) }}>{{ k }}</option>{% endfor %}
                     </select>
                     {#- "auto" posts no direction: the route takes the kind's own (a
                         riser up, an impact down). It used to start on "up", so an
@@ -364,7 +361,7 @@
             (songline.js). The song's progression unless the section has
             its own -#}
         <tr class="arr-chords">
-          <th scope="row" class="arr-rowhead"><span class="caps" title="The chord track: what the generators follow. A tile a chord · click: its menu · 1–7: its degree · drag its left edge: where it starts">chords</span></th>
+          <th scope="row" class="arr-rowhead"><button type="button" class="row-menu" popovertarget="chord-pop" data-cmd="The progression…" data-cmd-group="Song" title="The chord track: what the generators follow. Here: another progression, its length, roll it again · on a tile, click: its menu · 1–7: its degree · drag its left edge: where it starts">Chords ▾</button></th>
           {% set first_tile = namespace(done=false) %}
           {% for sec in song.sections %}
           {% set ctile = chord_tiles[sec.id] %}
@@ -393,9 +390,10 @@
         {% for t in song.tracks %}
         <tr class="arr-track{% if t.mute %} muted{% endif %}" id="trk-{{ t.id }}"
             data-track-id="{{ t.id }}" data-kind="{{ t.kind }}" data-index="{{ loop.index0 }}" style="--track-color: {{ track_colors[t.id] }}">
-          {#- two rows: what it is — its bar of colour, its whole name, M S ● —
-              and how it sounds: its fader over its meter, its pan, its
-              sound. The name opens the inspector on this track; `data-strip`
+          {#- two lines: its name and M S, over its sound and its level (a
+              thin line that is the meter). What is used now and then — ● ⋯,
+              the pan, ∿, the fader's handle — comes under the pointer, on
+              focus, and stays while it says something (armed, panned). The name opens the inspector on this track; `data-strip`
               and `data-live*` are what songlive.js moves at once -#}
           <th scope="row" class="track-head" data-strip="{{ t.id }}" data-ctx-pop="trkmenu-{{ t.id }}">
             <div class="track-top">
@@ -408,10 +406,10 @@
               <button type="button" class="btn btn-s btn-icon rowbtn solo" data-mix="solo" data-live-toggle="solo" aria-pressed="{{ 'true' if t.solo else 'false' }}"
                       hx-post="/song/track/{{ t.id }}/mix" hx-vals='{"solo": "{{ 'off' if t.solo else 'on' }}"}' hx-swap="none"
                       aria-label="solo {{ t.name }}" title="Solo">S</button>
-              <button type="button" class="btn btn-s btn-icon rowbtn arm" data-arm="{{ t.id }}" aria-pressed="false"
+              <button type="button" class="btn btn-s btn-icon rowbtn arm on-hover" data-arm="{{ t.id }}" aria-pressed="false"
                       title="Arm for recording ({{ {'synth': 'notes', 'drums': 'finger drums: keys A–K / Z–M, MIDI pads or the on-screen pads', 'audio': 'microphone'}[t.kind] }})"
                       aria-label="arm {{ t.name }} for recording">●</button>
-              <button type="button" class="btn btn-icon btn-s btn-ghost sec-menu-btn" popovertarget="trkmenu-{{ t.id }}"
+              <button type="button" class="btn btn-icon btn-s btn-ghost sec-menu-btn on-hover" popovertarget="trkmenu-{{ t.id }}"
                       aria-label="{{ t.name }} track options" title="Track options">⋯</button>
               <div id="trkmenu-{{ t.id }}" class="pop menu-pop" popover role="group" aria-label="{{ t.name }} track options">
                   <form class="menu-row" hx-post="/song/track/{{ t.id }}/rename" hx-swap="none">
@@ -472,7 +470,7 @@
                     <label>role <select class="field field-s" name="role" aria-label="{{ t.name }} role"
                                         title="What the track is for: auto-arrange and the checklist read it">
                       <option value="" {% if not t.get("role") %}selected{% endif %}>—</option>
-                      {% for r, label in song_roles %}<option value="{{ r }}" {% if t.get("role") == r %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                      {% for r, label in song_roles %}<option value="{{ r }}"{{ oa("role", r) }} {% if t.get("role") == r %}selected{% endif %}>{{ label }}</option>{% endfor %}
                     </select></label>
                   </form>
                   {% if t.kind == "audio" %}
@@ -496,7 +494,7 @@
                      data-default="1" hx-post="/song/track/{{ t.id }}/mix" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
                      style="--fill: {{ (t.gain / 1.5 * 100) | round(1) }}%"
                      aria-label="{{ t.name }} level" title="Level {{ (t.gain * 100) | round | int }}% · double-click: 100%"></span>
-              <input type="range" class="track-pan knob knob-s" data-bipolar data-live="pan" name="pan" min="-1" max="1" step="0.05" value="{{ pan }}"
+              <input type="range" class="track-pan knob knob-s{% if not pan %} on-hover{% endif %}" data-bipolar data-live="pan" name="pan" min="-1" max="1" step="0.05" value="{{ pan }}"
                      data-default="0" hx-post="/song/mix/strip/{{ t.id }}" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
                      style="--fill: {{ ((pan + 1) * 50) | round(1) }}%"
                      aria-label="{{ t.name }} pan" title="Pan {{ 'centre' if not pan else ((pan | abs * 100) | round | int ~ '% ' ~ ('left' if pan < 0 else 'right')) }} · double-click: centre">
@@ -764,13 +762,13 @@
     <input type="hidden" name="section_id" data-from="sectionId">
     <input type="hidden" name="track_id" data-from="trackId">
     <input type="hidden" name="len" data-from="secBars">
-    <button type="button" class="menu-item" hx-post="/song/drawer" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Open in the editor <kbd>Enter</kbd></button>
-    <button type="button" class="menu-item" hx-post="/song/cell/new" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">New pattern here <kbd>N</kbd></button>
-    <button type="button" class="menu-item if-filled" hx-post="/song/cell/unique" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Make unique</button>
-    <button type="button" class="menu-item if-filled" hx-post="/song/cell/variation" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Variation</button>
-    <button type="button" class="menu-item if-filled" hx-post="/song/cell/span" hx-include="#cell-menu input" hx-vals='{"at": "0"}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Fill the section</button>
+    <button type="button" class="menu-item" data-i="pen" hx-post="/song/drawer" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Open in the editor <kbd>Enter</kbd></button>
+    <button type="button" class="menu-item" data-i="plus" hx-post="/song/cell/new" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">New pattern here <kbd>N</kbd></button>
+    <button type="button" class="menu-item if-filled" data-i="copy" data-d="Stops sharing with the rest of the song" hx-post="/song/cell/unique" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Make unique</button>
+    <button type="button" class="menu-item if-filled" data-i="dice" data-d="The same idea, changed a little" hx-post="/song/cell/variation" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Variation</button>
+    <button type="button" class="menu-item if-filled" data-i="grid" hx-post="/song/cell/span" hx-include="#cell-menu input" hx-vals='{"at": "0"}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Fill the section</button>
     <hr class="menu-sep if-filled">
-    <button type="button" class="menu-item danger if-filled" hx-post="/song/cell" hx-include="#cell-menu [name$=_id]" hx-vals='{"pattern_id": ""}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Clear it <kbd>Del</kbd></button>
+    <button type="button" class="menu-item danger if-filled" data-i="trash" hx-post="/song/cell" hx-include="#cell-menu [name$=_id]" hx-vals='{"pattern_id": ""}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Clear it <kbd>Del</kbd></button>
   </div>
   {#- the playlist tools' three shared menus (menu.js opens the one a
       pressed thing names in `data-ctx-pop` and fills its hidden fields
@@ -784,7 +782,7 @@
       <span class="menu-hint">from the energy</span></button>
     <hr class="menu-sep">
     {% for kind, direction, label in bound_kinds %}
-    <button type="button" class="menu-item" hx-post="/song/boundary" hx-include="#bound-menu input" hx-vals='{"kind": "{{ kind }}", "direction": "{{ direction }}"}' hx-swap="none" popovertarget="bound-menu" popovertargetaction="hide">{{ label }}</button>
+    <button type="button" class="menu-item" data-i="rise" hx-post="/song/boundary" hx-include="#bound-menu input" hx-vals='{"kind": "{{ kind }}", "direction": "{{ direction }}"}' hx-swap="none" popovertarget="bound-menu" popovertargetaction="hide">{{ label }}</button>
     {% endfor %}
   </div>
   {#- the chord a tile is: its name and bar captioned (.menu-now), its
@@ -805,24 +803,24 @@
       {% for name in ("root", "1st", "2nd") %}<button type="button" class="btn btn-s menu-btn" data-is="inv-{{ loop.index0 }}" hx-post="/song/chords" hx-include="#chord-menu input" hx-vals='{"op": "set", "inv": "{{ loop.index0 }}"}' hx-swap="none" popovertarget="chord-menu" popovertargetaction="hide">{{ name }}</button>{% endfor %}
     </div>
     <hr class="menu-sep">
-    <button type="button" class="menu-item" hx-post="/song/chords" hx-include="#chord-menu input" hx-vals='{"op": "split"}' hx-swap="none" popovertarget="chord-menu" popovertargetaction="hide">Split in two</button>
-    <button type="button" class="menu-item danger" hx-post="/song/chords" hx-include="#chord-menu input" hx-vals='{"op": "remove"}' hx-swap="none" popovertarget="chord-menu" popovertargetaction="hide">Remove <kbd>Del</kbd></button>
+    <button type="button" class="menu-item" data-i="split" hx-post="/song/chords" hx-include="#chord-menu input" hx-vals='{"op": "split"}' hx-swap="none" popovertarget="chord-menu" popovertargetaction="hide">Split in two</button>
+    <button type="button" class="menu-item danger" data-i="trash" hx-post="/song/chords" hx-include="#chord-menu input" hx-vals='{"op": "remove"}' hx-swap="none" popovertarget="chord-menu" popovertargetaction="hide">Remove <kbd>Del</kbd></button>
   </div>
   <div id="range-menu" class="pop menu ctx-menu" popover role="group" aria-label="The selected cells">
-    <button type="button" class="menu-item" data-sel-op="duplicate" data-cmd="Duplicate the selection" data-cmd-group="Song" data-keys="Ctrl+D" popovertarget="range-menu" popovertargetaction="hide">Duplicate to the right <kbd>Ctrl+D</kbd></button>
-    <button type="button" class="menu-item" data-sel-op="unique" data-cmd="Make the selection unique" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide"
+    <button type="button" class="menu-item" data-i="copy" data-sel-op="duplicate" data-cmd="Duplicate the selection" data-cmd-group="Song" data-keys="Ctrl+D" popovertarget="range-menu" popovertargetaction="hide">Duplicate to the right <kbd>Ctrl+D</kbd></button>
+    <button type="button" class="menu-item" data-i="copy" data-d="Stops sharing with the rest of the song" data-sel-op="unique" data-cmd="Make the selection unique" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide"
             title="Patterns of its own: the selection stops sharing with the rest of the song (and still shares within itself)">Make unique</button>
-    <button type="button" class="menu-item" data-sel-op="variation" data-cmd="Vary the selection" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide">Variation</button>
-    <button type="button" class="menu-item" data-sel-op="again" data-cmd="Roll the selection again" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide">⚄ Again</button>
+    <button type="button" class="menu-item" data-i="dice" data-d="The same idea, changed a little" data-sel-op="variation" data-cmd="Vary the selection" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide">Variation</button>
+    <button type="button" class="menu-item" data-i="dice" data-d="Writes these parts again" data-sel-op="again" data-cmd="Roll the selection again" data-cmd-group="Song" popovertarget="range-menu" popovertargetaction="hide">Again</button>
     <label class="menu-row">write <select class="field field-s" id="sel-fill" data-sel-fill aria-label="write a part into the selected cells with a generator"
                                          title="A generator writes the selected cells, following the chord track: it plays">
       <option value="" selected>a part…</option>
       {% for k, label in gen_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
       <option value="fill">a fill (drums)</option>
     </select></label>
-    <button type="button" class="menu-item" data-song-action="loop" popovertarget="range-menu" popovertargetaction="hide">⟳ Loop these sections <kbd>L</kbd></button>
+    <button type="button" class="menu-item" data-i="loop" data-song-action="loop" popovertarget="range-menu" popovertargetaction="hide">Loop these sections <kbd>L</kbd></button>
     <hr class="menu-sep">
-    <button type="button" class="menu-item danger" data-sel-op="clear" data-cmd="Clear the selection" data-cmd-group="Song" data-keys="Delete" popovertarget="range-menu" popovertargetaction="hide">Clear <kbd>Del</kbd></button>
+    <button type="button" class="menu-item danger" data-i="trash" data-sel-op="clear" data-cmd="Clear the selection" data-cmd-group="Song" data-keys="Delete" popovertarget="range-menu" popovertargetaction="hide">Clear <kbd>Del</kbd></button>
   </div>
   {% if song_long["items"] %}
   {#- Whole stems on the timeline (long audio, routes/song_long.py). Each

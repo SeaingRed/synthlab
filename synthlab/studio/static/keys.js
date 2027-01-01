@@ -36,7 +36,8 @@
 // reported to transport.js, so the dock names it and its ■ stops it.
 // 282 -> 285 (keys takes): keyTap, the key bus after its limiter and
 // before the live out (the room, the talkbox): what ⏺ Rec records.
-// Budget: <= 298 code lines (295 -> 298: a pad is played, an audition is not; 292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
+// a pre-rendered lane waits for the keys arp's time: 298 -> 304.
+// Budget: <= 304 code lines (295 -> 298: a pad is played, an audition is not; 292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
 
 (() => {
   "use strict";
@@ -403,15 +404,22 @@
     if (!got?.exact && lanePk.has(slot)) ensure(midi, hold, slot).catch(() => {});
     return !!got;
   }
-  function laneOn(id, lanes, midi, vel, holdMode, out) {
+  // (at: when it is due, the keys arp's — it waits for it, as the live lanes' voices do; let go before, it never starts)
+  const wait = (at) => Math.max(0, ((at || 0) - (ctx()?.currentTime ?? 0)) * 1000);
+  function laneOn(id, lanes, midi, vel, holdMode, out, at) {
     laneOff(id);
-    laneKeys.set(id, Promise.all(lanes.map((l) => {
+    const go = () => Promise.all(lanes.map((l) => {
       const hold = holdOf(l, holdMode) ? { curve: l.env_curve } : null;
       return playKey(nameOf(midi), vel, hold, { lane: l.slot, out, count: false })
         .then((h) => ({ h, release: l.release }), () => null);
-    })));
+    }));
+    const ms = wait(at);
+    const p = ms ? new Promise((r) => { setTimeout(r, ms); }).then(() => (laneKeys.get(id) === p ? go() : [])) : go();
+    laneKeys.set(id, p);
   }
-  function laneOff(id) { // a lane still fetching is released the moment it lands
+  function laneOff(id, at) { // a lane still fetching is released the moment it lands
+    const ms = wait(at);
+    if (ms) return void setTimeout(() => laneOff(id), ms);
     const p = laneKeys.get(id); laneKeys.delete(id);
     p?.then((hs) => hs.forEach((x) => x && releaseKey(x.h, x.release)));
   }

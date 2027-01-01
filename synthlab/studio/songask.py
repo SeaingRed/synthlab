@@ -392,6 +392,38 @@ def _find(items: list[dict], ref) -> dict | None:
     )
 
 
+def suggestions(song: dict, gemini: bool = False) -> list[str]:
+    """What to ask for in this song, in words `read` is sure of: a part it has
+    no track for, a fill, a change to one that is there. With Gemini, one
+    question of it."""
+    secs = [s["name"] for s in song["sections"]]
+    if not secs:
+        return []
+
+    def place(*words: str) -> str:
+        low = [(w, n) for w in words for n in secs if w in n.lower()]
+        return low[0][1] if low else secs[min(1, len(secs) - 1)]
+
+    drop, calm = (
+        place("drop", "climax", "chorus", "hook"),
+        place("break", "bridge", "intro"),
+    )
+    out = []
+    bass = next(iter(_tracks_of(song, "bass")), None)
+    if bass:
+        out.append(f"Make {bass['name']} darker")
+    else:
+        out.append(f"A rolling bassline under {drop}")
+    if not _tracks_of(song, "pad"):
+        out.append(f"A warm pad in {calm}")
+    elif not _tracks_of(song, "arp"):
+        out.append(f"An arpeggio in {drop}")
+    else:
+        out.append(f"A drum fill in {place('build', 'pre')}")
+    out.append(f"What is missing from {drop}?" if gemini else f"A beat in {drop}")
+    return out
+
+
 def _sections(song: dict, refs, default: list[str]) -> list[dict]:
     refs = refs if isinstance(refs, list) else [refs] if refs else []
     if any(str(r).lower() in ("all", "*", "everywhere") for r in refs):

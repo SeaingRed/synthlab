@@ -16,7 +16,7 @@
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
-  const TUNING = [40, 45, 50, 55, 59, 64], SPAN = 3, OPEN_TOP = 4, GAP_MS = 5;
+  const TUNING = [40, 45, 50, 55, 59, 64], SPAN = 3, OPEN_TOP = 4, NECK_TOP = 65, GAP_MS = 5;
   const CHK = 1, PALM = 0.7, CHK_S = 0.035, PALM_S = 0.14, SHORT_S = 0.09;
   const pc = (n) => ((n % 12) + 12) % 12, range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
   // guitar._shape_on: every chord tone, then the most strings, then the easiest hand
@@ -48,7 +48,13 @@
     if (shape === "played" || ms.length === 1) return ms.slice(0, 6);
     const at = TUNING.map((t) => pc(root - t));
     let s, lo, frets;
-    if (shape === "barre") {
+    if (shape === "neck") {
+      let r = root - 12;
+      while (r < TUNING[0]) r += 12;
+      while (r > NECK_TOP) r -= 12;
+      s = r <= 47 ? 0 : r <= 54 ? 1 : 2; lo = r - TUNING[s];
+      frets = TUNING.map(() => range(Math.max(lo < 2 ? 0 : 1, lo - 1), lo + SPAN + 1));
+    } else if (shape === "barre") {
       s = (at[0] || 12) <= (at[1] || 12) ? 0 : 1; lo = at[s] || 12;
       frets = TUNING.map(() => range(Math.max(1, lo - 1), lo + SPAN + 1));
     } else { s = at.findIndex((f) => f <= OPEN_TOP); lo = at[s]; frets = TUNING.map(() => range(0, OPEN_TOP + 1)); }
@@ -97,7 +103,7 @@
   const end = (id, t) => setTimeout(() => S.piano.noteOff(id, t), Math.max(0, (t - S.getCtx().currentTime - 0.06) * 1000));
   function rest(t = S.getCtx().currentTime) { for (const id of ringing.values()) end(id, t); ringing.clear(); chord = ""; }
   function strum(i, notes, vel, at) {
-    const line = text(), kind = line[i % line.length], v = voice(notes, set.shape || "open");
+    const line = text(), kind = line[i % line.length], v = voice(notes, set.shape || "neck"); // (up the keys is up the neck: an open shape folds its root into one octave)
     if (kind === ".") return;
     if (chord !== v.join() || "XxSsPp".includes(kind)) rest(at);
     chord = v.join();
@@ -105,7 +111,7 @@
       const id = `arp:g${++seq}`, t = at + late;
       if (ringing.has(s)) end(ringing.get(s), t);
       ringing.delete(s);
-      S.piano.noteOn(id, v[s], Math.min(1, vel * share), t, mute);
+      S.piano.noteOn(id, v[s], Math.min(1, vel * share), t, mute, most === null ? 0 : t + most);
       if (most === null) ringing.set(s, id); else end(id, t + most);
     }
   }

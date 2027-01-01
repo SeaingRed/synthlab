@@ -34,7 +34,7 @@
           </select></label>
         <label title="The order the held notes are taken in: up, down, up and down, as played (the order struck — on the grid, the order the rows first play), random (a shuffle a cycle, the same each time)">dir
           <select class="field field-s" name="mode" aria-label="pattern direction">
-            {% for m, g in ap.modes %}<option value="{{ m }}" {% if ap.pattern.mode == m %}selected{% endif %}>{{ g }} {{ m }}</option>{% endfor %}
+            {% for m, g in ap.modes %}<option value="{{ m }}"{{ oa("arp", m) }} {% if ap.pattern.mode == m %}selected{% endif %}>{{ g }} {{ m }}</option>{% endfor %}
           </select></label>
         <label title="How many octaves the held notes are carried up">oct
           <select class="field field-s" name="oct" aria-label="pattern octaves">

@@ -80,6 +80,17 @@ def test_every_common_chord_has_its_tones_and_its_bass_on_six_strings():
                 assert got[0] % 12 == root % 12
 
 
+def test_up_the_keys_is_up_the_neck():
+    """The "neck" grip keeps the root's octave (the barre folds it into one:
+    a run up the keys fell back down the neck part of the way)."""
+    for tones in ((0, 4, 7), (0, 3, 7), (0, 3, 7, 10)):
+        got = [guitar.voice([r + t for t in tones], "neck") for r in range(52, 78)]
+        assert [g[0] for g in got] == list(range(40, 66))
+        for r, g in zip(range(52, 78), got, strict=True):
+            assert {m % 12 for m in g} == {(r + t) % 12 for t in tones}
+            assert g == sorted(g) and 4 <= len(g) <= 6
+
+
 # --- strokes ----------------------------------------------------------------------
 
 

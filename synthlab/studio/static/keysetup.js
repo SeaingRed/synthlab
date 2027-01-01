@@ -28,9 +28,14 @@
   const hands = (left, right, oct) => ({ left: { plays: left, oct: "0" }, right: { plays: right, oct } });
   const SETUPS = {
     piano: setup(OWN), notes: setup(all("notes")), snake: setup(all("notes"), "snake"), chords: setup(all("chords")),
+    harmony: setup({ num: "deg:sus4", top: "deg:7th", home: "chords", low: "run:bass" }, "level"),
+    jazz: setup({ num: "deg:secondary", top: "deg:9th", home: "deg:7th", low: "run:bass" }, "level"),
+    cinema: setup({ num: "deg:sus2", top: "deg:borrowed", home: "chords", low: "run:bass" }, "level"),
+    strings: setup(all("piano"), "fourths"), grid: setup(all("notes"), "fourths"),
+    solo: setup(QUIET, "straight", hands("chords", "run:penta", "1")),
     split: setup(QUIET, "straight", hands("chords", "notes", "1")), drums: setup(QUIET, "straight", hands("drums", "notes", "0")),
   };
-  const DEFAULT = { ...SETUPS.piano, colnum: "7", lanes: { num: "1", top: "2", home: "3", low: "4" }, split: "60", plays: "note", octave: 4, typing: true, flip: false, hand: null };
+  const DEFAULT = { ...SETUPS.piano, colnum: "7", lanes: { num: "1", top: "2", home: "3", low: "4" }, split: "60", plays: "note", shape: "", octave: 4, typing: true, flip: false, hand: null };
 
   // ---- reading the controls, and working them --------------------------------
   const lit = (q, key) => pop(`${q}[aria-pressed="true"]`)?.dataset[key], pressed = (id) => $(id)?.getAttribute("aria-pressed") === "true";
@@ -40,7 +45,7 @@
     layout: S.letters.get(), order: lit("[data-roworder]", "roworder"), rows: each(ROWS, (r) => row("row", r).value),
     halves: each(HALVES, (h) => each(PARTS, (p) => half(h, p).value)), by: pressed("rows-toggle"),
     colnum: lit("[data-colnum]", "colnum"), lanes: each(ROWS, (r) => row("lane", r).value), split: $("hand-split").value,
-    plays: S.plays.get(), octave: S.piano.octave(), typing: pressed("keys-toggle"), flip: S.keyOrder.sound("left") === 1, hand: S.piano.patch()?.hand ?? null,
+    plays: S.plays.get(), shape: S.chordKeys.get(), octave: S.piano.octave(), typing: pressed("keys-toggle"), flip: S.keyOrder.sound("left") === 1, hand: S.piano.patch()?.hand ?? null,
   });
   const same = (a, b) => Object.keys(b).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
   const which = (s) => Object.keys(SETUPS).find((k) => same(s, SETUPS[k]));
@@ -59,6 +64,7 @@
     if (moves("colnum")) pop(`[data-colnum="${want.colnum}"]`).click();
     if (moves("split")) choose($("hand-split"), want.split);
     if (moves("plays")) S.plays.set(want.plays);
+    if (moves("shape")) S.chordKeys.set(want.shape);
     if (moves("octave")) S.piano.setOctave(want.octave);
     if (moves("typing")) $("keys-toggle").click();
     if (moves("hand")) twoHands(want.hand ?? "off");

@@ -1,7 +1,7 @@
 # Sound agent (`studio/agent/`, `routes/agent.py`)
 
 The optional Gemini assistant on Synths: setup, the secret, its tools,
-a turn, the drawer, the log / budget, pricing, the prefix cache and
+a turn, the Assistant panel, the log / budget, pricing, the prefix cache and
 the eval. Index: `README.md`.
 
 A Gemini-driven assistant that edits the Synths sound through tools.
@@ -93,16 +93,31 @@ some rounds keeps their changes and toasts via `HX-Trigger`.
 
 ## UI
 
-**UI**: `fragments/agent_drawer.html`, a `popover="manual"` (top layer:
-no cockpit grid area; the body morph keeps it open), opened by the sound
-bar's "✦ Agent". No script: htmx POSTs, `hx-indicator` gives the busy
-state — but for what a manual popover does not get from the browser
-(bench.js): opening it puts the focus in its field (its ✕ when the field
-is off), and Esc with the focus inside closes it and gives the focus
-back to "✦ Agent". With no key the field says so in its placeholder. Log per turn: request, reply, changes, before→after numbers, check
-chips, tokens and "≈ $"; budget counter (tokens, $, turns) in the header
-with "New budget" (`/fragment/agent/budget`: zeroes the budget, keeps the
-log).
+**The Assistant** (`fragments/assistant.html`, `static/assistant.js`,
+`assistant.css`) is one chat panel for both pages, a column at the right
+edge outside `#view`: on Synths a line is a turn of this agent, on Song it
+is `POST /song/ask` ("The Song page's requests" below). Its button ends the
+status strip (`[data-ai-toggle]`). Open is `<html data-ai="open">` and a
+cookie `ai`, which the server reads for the first paint; under 1400 px it
+lies over the page instead of beside it.
+
+- **The chat** is the region `assistant-log` (`assistant_log.html`): a turn
+  is the request, the reply, what changed, and its own **Undo** (an undone
+  turn stays, struck: `.is-undone`); before → after numbers, check chips and
+  tokens fold under it. A request shows at once over three dots until the
+  server's chat replaces it; refused, its words go back in the box.
+- **The box** (`#ai-text` in `#ai-form`): Enter sends, Shift+Enter is a new
+  line, ↑ in an empty one brings the last request back, Esc shuts the
+  panel. Over it, what the request is about: on Song the open block, else
+  the selected section, which ride the form as `here` and `it`. Under it,
+  what would leave the machine. The microphone is the browser's own speech
+  recognition.
+- **An empty chat suggests** three things drawn from this song or sound;
+  each song suggestion is one `songask.read` understands without Gemini.
+- **Chats** are kept (`POST /fragment/agent/new`, `/fragment/agent/chat`);
+  the usage popover holds the budget (tokens, $, turns) and "New budget"
+  (`/fragment/agent/budget`: zeroes it, keeps the log). With no key the
+  panel says so and the Song page's own words still work.
 
 ## Log and budget persist
 
@@ -196,7 +211,7 @@ and the take's timing figures. It is not logged in `agent_log.json` and
 not counted against the agent's budget. `tests/conftest.py` replaces
 `takecoach.client_for`, so no test reaches Gemini.
 
-## The Song page's chat bar, and a vocal's words
+## The Song page's requests, and a vocal's words
 
 **`POST /song/ask`** (`songask.py`; `song.md`, "Ask for a part") calls
 Gemini only when the words are not understood here: one call with a JSON

@@ -310,6 +310,25 @@ one block (style.css section 15, "a menu that is a popover"). The
 Lab's chop clean); a loop row's Quantise and → Song are its right-click
 menu's submenus now.
 
+### A choice's picture and its line: `optart.py`, `menus.css`
+
+**Every menu is the browser's own select, drawn** (`appearance:
+base-select`, `static/menus.css`): a choice carries `data-i` (its icon),
+`data-d` (a line on what it does, shown under its name) and `data-t` (a
+short tag), all from one table — `{{ oa(kind, value) }}` in the template,
+`studio/optart.py`. A value the table does not know draws as a plain row,
+so a new choice never fails; give it a picture and a line there. The icon
+in the closed control is menus.js's: it copies the chosen option's `data-i`
+onto the select (94 `select:has(option[data-i=…]:checked)` rules did it
+once, and cost 1.2 s of style on Synths). A `.menu`
+popover's rows take the same `data-i` / `data-d`; a `.btn[data-i]` draws a
+small one before its words. The icons are CSS masks in menus.css, in the
+text's own colour. A radio group too long for a row folds behind one
+button (`.picker`, `static/menus.js`): the radios are still the setting, so
+the form, the deck and MIDI learn read what they did.
+**An option's markup is not pinned by a test as a whole string**: match
+`<option value="x"[^>]* selected>`.
+
 ### A drawer that must stay open: a popover, morphed
 
 **The clip library is the pattern for a panel that lives outside
@@ -393,8 +412,10 @@ meters, the log and the grid's roving focus; its pure half
 `song-autoplay` — what a starter or a generator made plays by itself,
 a new song on its head plan: `songcraft.md`; one is the bench views' (`bench.js`, <= 234 — the
 mod matrix's patch-bay leads and its jack-to-jack drag, the shared
-`.player`, the docked agent drawer: `synths.md`, "The bench tiles the
-window"); `menu.js`, <= 90, is THE context menu, the only one — "One context menu"
+`.player`: `synths.md`, "The bench tiles the
+window"); `assistant.js`, <= 130, is the Assistant (`agent.md`, "UI"),
+`playdeck.js`, <= 44, the play deck at the keys (`synths.md`, "The play bar
+and its deck"), `menus.js`, <= 44, the folded pickers; `menu.js`, <= 90, is THE context menu, the only one — "One context menu"
 under "Design system" below; four are the shell's (`palette.js`,
 `shell.js`, `tweak.js` and `tweaktype.js`,
 <= 60: a value typed into a control's read-out, on every view; "Design
@@ -779,9 +800,7 @@ chain loaded nothing stands under the keyboard and the page does not
 scroll, as the studio draws it and with the racks and the looper moved into
 columns (`tests/browser/test_one_screen.py`, 2560 x 1288). What holds it:
 the sound list is never taller than the room above the keys
-(`--view-head`, `--keys-h`) and scrolls inside itself; from 2200 px the XY
-pad and the sub spectrum take a share of the window's height, not a square
-of their column; an FX rack under 460 px wide (`@container fxscope`: a
+(`--view-head`, `--keys-h`) and scrolls inside itself; an FX rack under 460 px wide (`@container fxscope`: a
 place, never the window) stacks its units one a row with the leads in its
 gutters, taking no line of their own. A laid-out page's read-outs
 (`#analysis`, outside the tree) stand in the head's row, not at its foot.
@@ -943,11 +962,11 @@ is the whole studio (`state.md`, "Reset everything").
   canvas, a playing `<audio>` survive), **never a clone**.
 - **Every block of Synths is a module**, each right-hand block its own
   (a wrapper module holding several — both racks, macros + XY — would
-  leave a press on a head inside it, MACROS, XY PAD, LAYER 3 FX, finding
+  leave a press on a head inside it, MACROS, LAYER 3 FX, finding
   a module that is no member, and nothing would move): `fx.layer`, `fx.master` (`#fx-scope-<scope>`),
-  `synths.macros` (`#macros`), `synths.xy` (`#xypad-panel`, its head
-  `data-ws-head`), `synths.bass` (`#bass-module`: the mono and phone
-  cards, Low roots) and `synths.sub` (`#bass-sub`). Each is a `.panel` —
+  `synths.macros` (`#macros`). (The looper, the XY pad, the Perform FX and
+  the bass check are panes of the play deck, not modules: `synths.md`.)
+  Each is a `.panel` —
   the bench's face, its lit edge (`--bevel`) and the live glow
   (`.cockpit .panel`'s inset signal light) the panels have. In the server's grid each is a tile as a
   panel is (a hairline between, style.css 17.3), **as tall as what it
@@ -963,7 +982,7 @@ is the whole studio (`state.md`, "Reset everything").
   - **the sub spectrum rides the Bass check's answer**: `GET
     /fragment/bass` asked from Synths (`split`) draws the mono and phone
     cards in `#bass-panels` and `#bass-sub` out of band (`outerMorph`, by
-    id wherever it stands; the plot is fragments/sub_plot.html, which the
+    id; the plot is fragments/sub_plot.html, which the
     Bass page's wide card draws too). The Bass check measures when it
     comes into view (`intersect once`, which covers the fold's toggle) or
     after a ▶;
@@ -1066,8 +1085,7 @@ is the whole studio (`state.md`, "Reset everything").
   zone). The rule on every page, in the server's grid and laid out:
   - **a module is as tall as what it holds**: Synths' columns of panels
     end with their last panel (its hairline under it), `#fx-rack` with
-    Master FX, the Bass check with the sub spectrum, Perform tools with
-    the XY pad; Voice's FX racks. (Kit from 2200 px fills to the foot
+    Master FX; Voice's FX racks. (Kit from 2200 px fills to the foot
     instead: its steps and pads take the height — `drums.md`, "The Kit
     page, laid out".) Laid out, `ws-group > [data-module]`
     is `flex: 0 1 auto` (style.css 38);
@@ -1132,14 +1150,10 @@ is the whole studio (`state.md`, "Reset everything").
   Perform is `perform@3` (3: its right column the lane inspector alone,
   Play and → Song out of the dock), so a layout saved under `perform@2`
   or `perform` (an older
-  markup) is dropped, not mis-applied. Synths is `editor@2` (its
-  right-hand blocks each a module), and a record saved under `editor`
-  is **carried over**, not dropped
-  (workspace.js `SPLIT`): `fx.rack` becomes `fx.layer` over `fx.master`,
-  `synths.perform` `synths.macros` over `synths.xy`, `synths.bass`
-  `synths.bass` over `synths.sub` — a column where the old module stood
-  alone, its tabs where it was a tab (the tab shown follows); a fold
-  folds the new ones, a float of an old one is dropped.
+  markup) is dropped, not mis-applied. Synths is `editor@3` (its
+  play tools left the page for the deck at the keys): a layout saved
+  before is dropped. A record can be **carried over** instead where an old
+  module became several (workspace.js `SPLIT`, empty now).
 - **Bring things in**: "+ Scope, big" / "+ Spectrum, big" (the keyboard dock's
   chosen variation drawn from the shared frame at the module's size:
   `visuals.each`), "+ FX rack" on Perform (`GET /fragment/module/fx-rack`:
@@ -1244,7 +1258,8 @@ tail has no feature at all (`X:has(> .a) > :not(.a)`) made it the whole
 subtree. On Loops that was `.cockpit:has(.dock)` (`#view`) and
 `.deck:has(#jam-rec…)` (the deck): the deck's bar readout, rewritten each
 bar, restyled ~2,850 elements — a 100-120 ms stall a bar while a loop
-played (i9 desktop), the stutter and the lag. Synths (`#view:has()` on
+played (i9 desktop), the stutter and the lag. The Assistant's first styles did it to the whole page (`body:has(#view…)`:
+860-1,165 elements a change; the page is `<html data-page>` now). Synths (`#view:has()` on
 the osc radios: ~1,500 controls a change) and the Library
 (`.library-view:has(.lib-card…)`: ~1,100) paid the same on every edit. So
 a `:has()` tests a small element (`.deck-rec`, a `.route`, a `.param`, a

@@ -206,6 +206,56 @@ def test_resample_chain_skips_bypassed_units_and_undoes_in_one_step(tmp_path):
     assert s.patch.sampler_sample == with_off
 
 
+def _level_at(audio, hz: float) -> float:
+    x = np.asarray(audio).mean(axis=1)
+    spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
+    at = round(hz * len(x) / SR)
+    return float(spec[at - 8 : at + 9].max())
+
+
+def test_resample_chain_applies_drawn_curves_once(tmp_path):
+    """The curves are in the sample, so they go with the rack: left on, a
+    drawn bend bent the take a second time. One Ctrl+Z gives all back."""
+    client = _client(tmp_path)
+    s, svc = client.app.state.studio, client.app.state.svc
+    s.patch = replace(Patch(), osc1="sine", cutoff=18000.0, name="tone")
+    rack = _rack(s, DRIVE)
+    curves = {"pitch_bend": [[0.0, 1.0], [1.0, 1.0]]}
+    s.curves = copy.deepcopy(curves)
+    patch = s.patch
+    root = 440.0 * 2 ** ((midi(svc.render_inputs("editor").arr.root) - 69) / 12)
+    once, twice = root * 2 ** (2 / 12), root * 2 ** (4 / 12)
+    take = svc.render("editor").audio()
+    assert _level_at(take, once) > 5 * _level_at(take, twice)
+    r = client.post("/fragment/sampler/rebake", headers=HX)
+    toast = json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
+    assert "the curves cleared" in toast
+    assert s.curves == {} and s.fx_chain("layer") == []
+    take = svc.render("editor").audio()  # its root key plays the bent root
+    assert _level_at(take, once) > 5 * _level_at(take, twice)
+    client.post("/fragment/undo", headers=HX)
+    assert s.patch == patch and s.curves == curves and s.fx_chain("layer") == rack
+
+
+def test_resampling_the_loop_clears_what_its_audio_holds(tmp_path):
+    """⤷ Resample: the edited layer's rack and curves are in that audio too;
+    the master rack is the session's and stays."""
+    client = _client(tmp_path)
+    s = client.app.state.studio
+    for source in ("loop", "phrase"):
+        rack = _rack(s, DRIVE)
+        s.curves = {"pitch_bend": [[0.0, 1.0], [1.0, 1.0]]}
+        s.fx_master = clean_chain([DRIVE])
+        patch, curves, master = s.patch, copy.deepcopy(s.curves), list(s.fx_master)
+        client.post("/fragment/sampler/resample", data={"source": source}, headers=HX)
+        assert s.patch.osc1 == "sampler"
+        assert s.curves == {} and s.fx_chain("layer") == [], source
+        assert s.fx_master == master
+        client.post("/fragment/undo", headers=HX)
+        assert s.patch == patch and s.curves == curves
+        assert s.fx_chain("layer") == rack
+
+
 def test_resample_chain_refuses_a_phrase_longer_than_a_sample(tmp_path, monkeypatch):
     client = _client(tmp_path)
     s = client.app.state.studio

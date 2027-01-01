@@ -587,3 +587,54 @@ def test_voices_and_stages_are_whole_numbers():
     rows = rack_rows([{"kind": "phaser", "params": {"stages": 9}}])
     (st,) = [p for p in rows[0]["params"] if p["name"] == "stages"]
     assert st["whole"] and st["value"] == 9.0
+
+
+def test_a_rack_hides_what_a_choice_leaves_unread():
+    """Every parameter `unread` names is one the engine's call does not
+    change by (an insert's amount is still passed, to no insert), and each
+    comes back when the choice does."""
+    from synthlab.studio.fxrack import rack_rows, unread
+
+    arr = Arrangement()
+    seen = set()
+    for kind, spec in FX_UNITS.items():
+        params = spec.get("params", {})
+        for sync in (0.0, 1.0) if "sync" in params else (None,):
+            set_ = {} if sync is None else {"sync": sync}
+            (u,) = clean_chain([{"kind": kind, "params": set_}])
+            full = {n: v[2] for n, v in params.items()} | set_
+            for name in unread(kind, full) - {"insert_amt"}:
+                seen.add((kind, name))
+                lo, hi, _ = params[name]
+                (moved,) = clean_chain([{"kind": kind, "params": {**set_, name: hi}}])
+                (other,) = clean_chain([{"kind": kind, "params": {**set_, name: lo}}])
+                assert resolve_unit(moved, arr) == resolve_unit(other, arr), (
+                    kind,
+                    name,
+                )
+            if sync == 0.0:
+                assert not unread(kind, full) & {"rate", "time"}, kind
+        if "sync" in params:
+            assert {(kind, "rate"), (kind, "time")} & seen, kind
+    rows = rack_rows([{"kind": "delay", "params": {"sync": 3.0, "insert": 1.0}}])
+    hidden = {p["name"] for p in rows[0]["params"] if p["unread"]}
+    assert hidden == {"time"}
+    assert "insert_amt" in unread(
+        "delay", {"sync": 0.0, "insert": 0.0, "insert_amt": 1}
+    )
+
+
+def test_a_synced_unit_draws_no_rate_until_it_is_free_again(tmp_path):
+    client = TestClient(create_app(data_dir=tmp_path))
+    r = client.post("/fragment/fx/add", data={"scope": "master", "kind": "phaser"})
+    at = {"scope": "master", "index": "0", "name": "sync"}
+
+    def rate(html: str) -> str:
+        head = html[: html.index('-0-rate"')]
+        return head[head.rindex("<label") :]
+
+    assert "hidden" not in rate(r.text)
+    r = client.post("/fragment/fx/set", data={**at, "value": "5"})
+    assert " hidden>" in rate(r.text)
+    r = client.post("/fragment/fx/set", data={**at, "value": "0"})
+    assert " hidden>" not in rate(r.text)

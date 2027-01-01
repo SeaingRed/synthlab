@@ -76,3 +76,25 @@ def test_nothing_is_written_to_a_nearly_full_disk(tmp_path, monkeypatch):
     a.put("cycle-abc", audio())
     a.store.settle()
     assert fresh(tmp_path).get("cycle-abc") is None
+
+
+def test_the_folder_is_listed_once_until_it_is_full(tmp_path, monkeypatch):
+    a = fresh(tmp_path)
+    a.put("cycle-0", audio())
+    a.store.settle()
+    size = next(a.store.dir.glob("*.npz")).stat().st_size
+    listed = []
+    real = type(a.store.dir).glob
+    monkeypatch.setattr(
+        type(a.store.dir), "glob", lambda p, x: listed.append(x) or real(p, x)
+    )
+    for i in range(1, 5):
+        a.put(f"cycle-{i}", audio(i))
+    a.store.settle()
+    assert listed == []
+    a.store.max_bytes = 3 * size  # over it: listed, and the oldest go
+    a.put("cycle-5", audio(5))
+    a.store.settle()
+    assert listed == ["*.npz"]
+    assert len(list(real(a.store.dir, "*.npz"))) == 3
+    assert fresh(tmp_path).get("cycle-5") is not None

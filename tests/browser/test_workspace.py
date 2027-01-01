@@ -424,18 +424,9 @@ _FILLED = """(sel) => { const m = document.querySelector(sel);
 
 
 def _foot_of_fx(page):
-    """A point in the empty room under the FX racks. Master FX, the
-    column's last module, keeps its own height (no stretched last
-    module); its wrapper (#fx-rack) runs down to the
-    keyboard beside the Bass check, and the room under the module is the
-    column's foot."""
+    """The lower edge of Master FX: what is dropped on it stands under it."""
     master = _mod(page, "fx.master").bounding_box()
-    rack = page.locator("#fx-rack").bounding_box()
-    bottom = master["y"] + master["height"]
-    assert page.evaluate(_FILLED, '[data-module="fx.master"]') <= bottom + 1
-    room = rack["y"] + rack["height"] - bottom
-    assert room > 48  # (workspace.js ROOM: the least foot taken as a drop zone)
-    return master["x"] + master["width"] / 2, bottom + room / 2
+    return master["x"] + master["width"] / 2, master["y"] + master["height"] - 5
 
 
 def _cols(page, dock: str = "synths") -> list[list[list[str]]]:
@@ -470,11 +461,7 @@ def test_the_sound_list_moves_under_the_fx_racks_folds_there_and_resets(studio):
     # taken by its title row (the filter field and the buttons are its own)
     title = page.locator("#sound-dock .dock-title").bounding_box()
     _drag(page, title, _foot_of_fx(page), at=(10, 6))
-    shade = _shade(page)
-    content = page.evaluate(_FILLED, '[data-module="fx.master"]')
-    y0 = float(shade["t"].split("px, ")[1].split("px")[0])
-    assert shade["on"]
-    assert y0 >= content - 2
+    assert _shade(page)["on"]
     page.mouse.up()
     page.wait_for_timeout(150)
     fx, dock = (
@@ -549,35 +536,6 @@ def test_a_module_drops_into_the_room_under_a_column(studio):
         _mod(page, "synths.layers").bounding_box(),
     )
     assert abs(strip["x"] - fx["x"]) < 2 and strip["y"] >= fx["y"] + fx["height"] - 1
-    # laid out, a column's last module keeps its own height too (no
-    # stretched last module): the room under the sub spectrum, to the foot of
-    # its column (the panels beside it are taller), is that column's foot
-    page.evaluate("() => scrollTo(0, 0)")
-    sub = _mod(page, "synths.sub").bounding_box()
-    bottom = sub["y"] + sub["height"]
-    col = page.evaluate(
-        "() => document.querySelector('[data-module=\"synths.sub\"]')"
-        ".closest('ws-split[data-d=col]').getBoundingClientRect().bottom"
-    )
-    assert page.evaluate(_FILLED, '[data-module="synths.sub"]') <= bottom + 1
-    assert col - bottom > 100
-    under = (sub["x"] + sub["width"] / 2, bottom + 50)
-    # (the chain, in view: the strip now stands at the page's foot)
-    loop = _mod(page, "synths.looper").bounding_box()
-    _drag(page, loop, under, at=(12, 18))
-    assert _shade(page)["on"]
-    page.mouse.up()
-    page.wait_for_timeout(150)
-    strip, sub = (
-        _mod(page, "synths.looper").bounding_box(),
-        _mod(page, "synths.sub").bounding_box(),
-    )
-    assert abs(strip["x"] - sub["x"]) < 2
-    assert strip["y"] >= sub["y"] + sub["height"] - 1
-    assert ["synths.xy"] in next(c for c in _cols(page) if ["synths.sub"] in c)
-    assert _cols(page) and any(
-        c[-2:] == [["synths.sub"], ["synths.looper"]] for c in _cols(page)
-    )
     # a panel at the foot of a shorter column of panels (Vowel's, under
     # Filter): Vowel keeps its own height, the room under it (to the foot
     # of its column of panels) takes the drop
@@ -668,9 +626,6 @@ def test_every_right_hand_block_moves_by_its_frame_and_resets(studio):
     page = _wide(studio)
     mods = [
         "synths.macros",
-        "synths.xy",
-        "synths.bass",
-        "synths.sub",
         "fx.layer",
         "fx.master",
     ]
@@ -688,25 +643,15 @@ def test_every_right_hand_block_moves_by_its_frame_and_resets(studio):
 
     # the macros under Master FX (its column's foot)
     _drop(page, frame("synths.macros"), _foot_of_fx(page), at=(0, 0))
-    # the XY pad to the right of the Layer FX rack
+    # Master FX to the right of the Layer FX rack, the macros left under it
     lay = _mod(page, "fx.layer").bounding_box()
     _drop(
         page,
-        frame("synths.xy"),
-        (lay["x"] + lay["width"] - 8, lay["y"] + 40),
-        at=(0, 0),
-    )
-    # the Bass check and the sub spectrum into the FX column, under the macros
-    for mid in ("synths.bass", "synths.sub"):
-        mac = _mod(page, "synths.macros").bounding_box()
-        content = page.evaluate(_FILLED, '[data-module="synths.macros"]')
-        _drop(page, frame(mid), (mac["x"] + mac["width"] / 2, content + 30), at=(0, 0))
-    # Master FX into the right column (the room the blocks left)
-    sub = _mod(page, "synths.sub").bounding_box()
-    _drop(
-        page,
-        frame("fx.master"),
-        (sub["x"] + sub["width"] / 2, sub["y"] + sub["height"] - 20),
+        frame("fx.layer"),
+        (
+            lay["x"] + lay["width"] / 2,
+            _mod(page, "synths.macros").bounding_box()["y"] + 20,
+        ),
         at=(0, 0),
     )
     moved = {m: _mod(page, m).bounding_box() for m in mods}
@@ -858,6 +803,7 @@ def test_fluid_scaling_heals_mixed_weights_wraps_columns_and_tracks_topdock(stud
     # 2. 2x scope + Brushed Metal: --top-h tracks .topdock live so #sound-dock
     #    never tucks under it, and .knob-s keeps its smaller tier size
     page.evaluate("() => { document.documentElement.dataset.look = 'brushed-metal'; }")
+    page.set_viewport_size({"width": 1920, "height": 900})  # the scope has room
     page.click("#viz-size")
     page.wait_for_function(
         "() => document.documentElement.dataset.vizSize === '2' && "

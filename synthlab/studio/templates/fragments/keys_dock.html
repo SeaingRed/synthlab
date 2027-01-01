@@ -43,7 +43,7 @@
                value="{{ "%g" | format(arrangement.bpm) if arrangement is defined else 120 }}" aria-label="tempo in bpm">
       </label>
     </div>
-    {% if arrangement is defined %}{% with oob = false %}{% include "fragments/kbd_key.html" %}{% endwith %}{% endif %}
+    {% if arrangement is defined %}{% with oob = false %}{% include "fragments/kbd_key.html" %}{% include "fragments/play_bar.html" %}{% endwith %}{% endif %}
     <button type="button" id="hear-edits" class="btn btn-s" aria-pressed="true" data-cmd="Hear edits: an edit sounds when nothing plays, on / off"
             title="Hear edits: while nothing plays, a step you place, a knob you let go or a sound you load plays once; unlit, edits are silent"><i class="led" aria-hidden="true"></i>hear edits</button>
     {#- what the keys play, while folded (keysbar.js): the toolbar says it when open -#}

@@ -15,7 +15,6 @@ clip store and then used exactly as "Use as sampler" uses a clip."""
 
 from __future__ import annotations
 
-import copy
 import json
 import math
 import re
@@ -65,6 +64,7 @@ def adopt_audio(
     say: str = "",
     land: str = "editor",
     kind: str = "",
+    baked: bool = False,
 ) -> Response:
     """Store `audio` and make it the edited sound, landing on Synths.
     `chop` is "" (the whole sample), "transients", or a slices string
@@ -74,7 +74,8 @@ def adopt_audio(
     any patch); `root` is the root to fall back on when the sample has no
     sure pitch of its own (the song's key); `say` is a toast to land with;
     `land` the page it lands on (a keys take "→ Perform" as a sample lands
-    on Perform, whose grid then plays it); `kind` the toast's kind."""
+    on Perform, whose grid then plays it); `kind` the toast's kind; `baked`
+    is for audio this layer just rendered, its rack and curves in it."""
     s: StudioState = svc.state
     if sv.silent(audio):
         return svc.toast("That audio is silent: nothing to sample.")
@@ -87,9 +88,22 @@ def adopt_audio(
         patch = replace(patch, sampler_slices=sampler.clean_slices(chop))
     if fields:
         patch = params.clamp(replace(patch, **fields))
-    s.load_sound(patch, label=name)  # one undo step
+    with s.sound_step():  # one undo step
+        s.load_sound(patch, label=name)
+        if baked:
+            _baked_in(s)
     s.save()
     return svc.land_on(request, land, say, kind=kind)
+
+
+def _baked_in(s: StudioState) -> None:
+    """The edited layer's own rack and drawn curves are in the sample it was
+    just given: both go, or they would be applied a second time (a drawn
+    bend bent the take again). Inside the load's `sound_step`, so its one
+    Ctrl+Z brings them back. The master rack and the other layers stay."""
+    # (the chain as stored, so `fx_chain` keeps the same list)
+    s.fx_chain("layer")[:] = []
+    s.curves = {}
 
 
 @router.get("/sampler/live/{sid}.bin")
@@ -327,7 +341,8 @@ def sampler_record(
 def sampler_resample(request: Request, form: StrForm, svc: Svc) -> Response:
     """Resample: `source=loop` is the Perform loop as ▶ plays it there
     (synths, drums, clips, FX), `phrase` the Synths ▶ render — the same
-    audio ⏺ Bounce keeps, straight into a sampler."""
+    audio ⏺ Bounce keeps, straight into a sampler. This layer's rack and
+    curves are in it, so they are cleared with the load (`_baked_in`)."""
     source = form.get("source", "loop")
     view = "perform" if source == "loop" else "editor"
     try:
@@ -348,8 +363,9 @@ def sampler_resample(request: Request, form: StrForm, svc: Svc) -> Response:
         f"Layer {s.active_layer + 1} is now a sampler of {what} ({bars}): "
         f"chop it in Source. Ctrl+Z gives “{s.patch.name or 'the sound'}” back."
     )
+    label = f"resampled {source}"
     return adopt_audio(
-        request, svc, audio, sampler.SR, f"resampled {source}", say=say, kind="done"
+        request, svc, audio, sampler.SR, label, say=say, kind="done", baked=True
     )
 
 
@@ -370,12 +386,12 @@ def sampler_rebake(request: Request, form: StrForm, svc: Svc) -> Response:
     (as it sounds: bypassed units skipped; not the master rack, not the
     other layers, not the beat) becomes that layer's sampler sound, rooted
     on the phrase's root so the phrase's keys play it back — and the layer
-    rack is emptied in the same step, so the FX baked into the sample are
-    not applied twice. Pressing again resamples the result: one generation
-    a press. One undo step gives back the patch and the rack together
-    (`push_undo_step(also_fx=)`). A phrase longer than the sampler stores
-    (`sampler.MAX_SAMPLE_SECONDS`), a render error or silence is refused in
-    words, changing nothing."""
+    rack and the drawn curves are emptied in the same step, so what is
+    baked into the sample is not applied twice (`_baked_in`). Pressing
+    again resamples the result: one generation a press. One undo step
+    (`sound_step`) gives back the patch, the rack and the curves. A phrase
+    longer than the sampler stores (`sampler.MAX_SAMPLE_SECONDS`), a render
+    error or silence is refused in words, changing nothing."""
     s: StudioState = svc.state
     rack = s.fx_chain("layer") or []
     chain = {"main_fx": fxrack.active(rack), "curves": s.curves, "layers": None}
@@ -395,17 +411,16 @@ def sampler_rebake(request: Request, form: StrForm, svc: Svc) -> Response:
     sid = sampler.save(s.sample_dir, audio, sampler.SR)
     was = s.patch.name or "the sound"
     name = _next_generation(s.patch.name)
-    rack_before = copy.deepcopy(rack)
-    with s.sound_step():  # one Ctrl+Z gives the sound and its rack back
+    fx = plural(len(fxrack.active(rack)), "unit")
+    drawn = any(len(pts) >= 2 for pts in s.curves.values())
+    with s.sound_step():  # one Ctrl+Z gives the sound, its rack and curves back
         s.load_sound(sv.sampler_patch(sid, name, midi(inp.arr.root)), label=name)
-        # the FX are in the sample now: the rack empties with the same press
-        # (the chain as stored, so `fx_chain` keeps the same list)
-        s.fx_chain("layer")[:] = []
+        _baked_in(s)
     s.save()
-    fx = plural(len(fxrack.active(rack_before)), "unit")
+    gone = "the rack emptied and the curves cleared" if drawn else "the rack emptied"
     say = (
         f"Layer {s.active_layer + 1} is now “{name}”: the phrase through its "
-        f"FX ({fx}, {secs:.1f} s), the rack emptied. Ctrl+Z gives “{was}” back."
+        f"FX ({fx}, {secs:.1f} s), {gone}. Ctrl+Z gives “{was}” back."
     )
     return svc.land_on(request, "editor", say, kind="done")
 

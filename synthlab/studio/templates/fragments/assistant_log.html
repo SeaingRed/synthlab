@@ -1,0 +1,111 @@
+{# synthlab/studio/templates/fragments/assistant_log.html #}
+{# The Assistant's chat (region `assistant-log`, inside base.html's panel,
+   fragments/assistant.html): the lines of the chat on the panel, what each
+   changed, what to do with the newest, and what to ask next. Empty on the
+   pages the Assistant does not stand on. Context: `agent`
+   (StudioService.agent_context). A `data-ai-say` button asks its own words
+   (static/assistant.js). #}
+{% set a = agent %}
+<div id="assistant-log" class="ai-log" {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
+{% if a.page in ("editor", "song") %}
+  {% set song = a.page == "song" %}
+  {% if not a.turns %}
+  <div class="ai-hello">
+    <i class="ai-spark" data-i="spark" aria-hidden="true"></i>
+    <p class="ai-greet">{{ "Where should the song go next?" if song else "What should this sound become?" }}</p>
+    {% if song and a.empty %}<p class="ai-dim">Start a song first: pick a style on the timeline.</p>{% endif %}
+  </div>
+  {% else %}
+  <ol class="ai-turns" aria-label="The conversation">
+    {% for t in a.turns %}
+    <li class="ai-turn{% if t.undone %} is-undone{% endif %}" id="ai-turn-{{ t.id }}">
+      <p class="ai-me"{% if t.about %} title="About {{ t.about }}"{% endif %}>{{ t.request }}</p>
+      {% if t.reply %}<p class="ai-say">{{ t.reply }}</p>{% endif %}
+      {% if t.where == "song" %}
+        {% for c in t.changes %}<p class="ai-say ai-did">{{ c }}</p>{% endfor %}
+        {% for n in t.notes %}<p class="ai-dim">{{ n }}</p>{% endfor %}
+      {% else %}
+        {% if t.changes %}
+        <div class="ai-card">
+          <h3>{{ "1 change" if t.changes | length == 1 else "%d changes" | format(t.changes | length) }}{% if t.about %} to {{ t.about }}{% endif %}</h3>
+          {% macro line(c) %}{% set name, _, rest = c.partition(": ") %}{% set was, arrow, now = rest.partition(" → ") -%}
+          <li><span>{{ name }}</span>{% if arrow %}<b><s>{{ was }}</s> {{ now }}</b>{% elif rest %}<b>{{ rest }}</b>{% endif %}</li>
+          {%- endmacro %}
+          <ul>{% for c in t.changes[:6] %}{{ line(c) }}{% endfor %}</ul>
+          {% if t.changes | length > 6 %}
+          <details><summary>{{ t.changes | length - 6 }} more</summary><ul>{% for c in t.changes[6:] %}{{ line(c) }}{% endfor %}</ul></details>
+          {% endif %}
+          {% if t.measured %}
+          <p class="ai-heard" title="Measured on the loop, before and after">
+            {% for name, was, now in t.measured %}<span>{{ name }} <s>{{ was }}</s> {{ now }}</span>{% endfor %}
+          </p>
+          {% endif %}
+          {% for c in t.checks if not c.met %}<p class="ai-dim">It did not get {{ c.feature | replace('_hz', '') | replace('_pct', '') | replace('_', ' ') }} to go {{ c.want }}.</p>{% endfor %}
+          {% if a.undo is sameas t %}
+          <div class="ai-acts" role="group" aria-label="This change">
+            <button type="button" class="btn btn-s" data-i="split" hx-post="/fragment/agent/ab" hx-target="body" hx-swap="innerMorph"
+                    data-cmd="Assistant: before and after on A / B" data-cmd-group="AI"
+                    title="Put the sound before this on A and after it on B: flip between them at the top of the page">Before and after</button>
+            <button type="button" class="btn btn-s" data-i="undo" hx-post="/fragment/agent/undo" hx-target="body" hx-swap="innerMorph"
+                    data-cmd="Assistant: undo its last change" data-cmd-group="AI"
+                    title="Put back everything this changed: layers, effects and curves too">Undo</button>
+            <button type="button" class="btn btn-s" data-i="stack" popovertarget="ai-onto" aria-haspopup="menu"
+                    title="Keep this layer as it was, and put the new sound on another">Onto a layer</button>
+          </div>
+          <div popover id="ai-onto" class="pop menu ai-onto" aria-label="Put the new sound on">
+            <button type="button" class="menu-item" data-i="plus" data-d="Both play together" hx-post="/fragment/agent/apply" hx-vals='{"target": "new"}'
+                    hx-target="body" hx-swap="innerMorph">A new layer</button>
+            {% for r in strip or [] if not r.editing %}
+            <button type="button" class="menu-item" data-i="stack" data-d="{{ 'Empty' if r.empty else 'Replaces the sound there' }}" hx-post="/fragment/agent/apply"
+                    hx-vals='{"target": "{{ r.index + 1 }}"}' hx-target="body" hx-swap="innerMorph">Layer {{ r.index + 1 }}</button>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% elif not t.error %}<p class="ai-dim">No changes.</p>{% endif %}
+        {% if t.notes %}
+        <details class="ai-notes"><summary>{{ "1 note" if t.notes | length == 1 else "%d notes" | format(t.notes | length) }}</summary>
+          <ul>{% for n in t.notes[:12] %}<li>{{ n }}</li>{% endfor %}</ul></details>
+        {% endif %}
+      {% endif %}
+      {% if t.error %}<p class="ai-error">{{ t.error[:1] | upper }}{{ t.error[1:] }}{% if t.changes %}. What it had changed by then is kept{% endif %}.</p>{% endif %}
+      {% if t.undone %}<p class="ai-dim">Undone</p>
+      {% elif t.where == "song" and a.undo is sameas t %}
+      <div class="ai-acts" role="group" aria-label="This change">
+        <button type="button" class="btn btn-s" data-i="dice" data-ai-again="{{ t.request }}" title="The same words again: this one is taken back first">Another version</button>
+        <button type="button" class="btn btn-s" data-i="undo" hx-post="/fragment/agent/undo" hx-swap="none"
+                title="Take it back (Ctrl+Z)">Undo</button>
+      </div>
+      {% endif %}
+      {% if t.tokens %}<p class="ai-cost">{{ "{:,}".format(t.tokens) }} tokens{% if t.tokens_cached %} ({{ "{:,}".format(t.tokens_cached) }} cached){% endif %}{% if t.cost_usd is not none %}, {{ a.money(t.cost_usd) }}{% endif %}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if not a.available and not song %}
+  <p class="ai-card ai-setup" role="note"><b>The Assistant needs a Gemini key for sounds.</b> {{ a.reason }}</p>
+  {% endif %}
+  {% if a.chips and (song or a.available) %}
+  <div class="ai-next{% if a.turns %} is-short{% endif %}" role="group" aria-label="Things to ask">
+    {% for label, message in (a.chips[:4] if a.turns or not song else a.chips) %}
+    <button type="button" data-ai-say="{{ message }}">{{ label if a.turns else message }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endif %}
+  {#- (on every page: the head's buttons name them) -#}
+  <div popover id="ai-chats" class="pop menu ai-chats" aria-label="Past chats">
+    {% for c in a.chats %}
+    <button type="button" class="menu-item" data-i="{{ 'bars' if c.where == 'song' else 'knob' }}" data-d="{{ c.at }}{{ ', ' if c.at }}{{ 'one request' if c.n == 1 else '%d requests' | format(c.n) }}"
+            hx-post="/fragment/agent/chat" hx-vals='{"chat": "{{ c.id }}"}' hx-swap="none" {% if c.id == a.chat %}aria-current="true"{% endif %}><span>{{ c.title }}</span></button>
+    {% else %}<p class="ai-dim">Nothing yet: each chat you start is kept here.</p>{% endfor %}
+  </div>
+  <div popover id="ai-usage" class="pop ai-usage" aria-label="What it has used">
+    <p><b>{{ "{:,}".format(a.tokens_used) }} / {{ "{:,}".format(a.token_budget) }} tokens</b>{% if a.cost %} {{ a.cost }}{% endif %}</p>
+    <p class="ai-dim">{{ a.turns_used }}/{{ a.turn_budget }} turns on sounds with {{ a.model }}, kept across restarts. A cost is an estimate from the listed price.</p>
+    {% if a.tokens_used or a.turns_used %}
+    <button type="button" class="btn btn-s" hx-post="/fragment/agent/budget" hx-swap="none" hx-confirm="Count from zero again? The chats stay."
+            title="Set the tokens, turns and cost back to zero. The chats stay">Start a new budget</button>
+    {% endif %}
+  </div>
+</div>

@@ -374,6 +374,27 @@ class History:
             self._add(held, said, seconds, words, origin)
             self._write(held)
 
+    def adopt(self, data: bytes, was: dict, words=None, origin=None) -> None:
+        """`data` (a project's take) is the take now: the row that already
+        holds it, else a new one. The take it replaces is a row first (`was`:
+        where that one came from)."""
+        self.before(was)
+        with _LOCK:
+            held = self._read()
+            self.take.parent.mkdir(parents=True, exist_ok=True)
+            self.take.write_bytes(data)
+            row = next((r for r in held["rows"] if self._holds(r["id"], data)), None)
+            if row is None:
+                seconds = max(0, len(data) - 44) / 2 / SR
+                self._add(held, "From the project", seconds, words, origin)
+            else:
+                held["at"], row["words"] = row["id"], words or []
+            self._write(held)
+
+    def _holds(self, rid: str, data: bytes) -> bool:
+        path = self.root / f"{rid}.wav"
+        return path.stat().st_size == len(data) and path.read_bytes() == data
+
     def words(self, words: list[list]) -> None:
         """The words of the take the history stands at."""
         with _LOCK:

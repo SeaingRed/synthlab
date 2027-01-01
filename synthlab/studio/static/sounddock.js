@@ -4,11 +4,11 @@
 // Source | Type grouping, the genre packs (an index fetched once the dock
 // shows: /fragment/dock-index), Recent, Shuffle ▶ and the ★, the genre
 // that holds while its sounds are picked one after another, the list as
-// one Tab stop (a cursor: ↑ ↓ Home End, Enter loads, Space hears), and ☰
+// one Tab stop (a cursor: arrows Home End, Enter loads, Space hears), and ☰
 // (one line a sound, per browser). It was audio.js's, which outgrew its
 // budget with it (frontend.md, "JS islands"). What a sound is, the search's
 // words, the traits and "Goes with" / "Like this" are soundfind.js's.
-// Budget: <= 330 code lines (tests/studio/test_island.py).
+// Budget: <= 348 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -57,7 +57,7 @@
   // Fetch a compact index when the dock is first shown. Only build cards
   // for the displayed batch, even when Shuffle searches all twenty banks.
   const recentKey = "synthlab.dock.recent.v1";
-  let discovery, loadingIndex, recentOnly = false, limit = 30, signature = "";
+  let discovery, loadingIndex, recentOnly = false, limit = 60, signature = "";
   let recent = [];
   try {
     const saved = JSON.parse(localStorage.getItem(recentKey) || "[]");
@@ -159,7 +159,7 @@
     });
     if (recentOnly) matching.sort((a,b) => recent.indexOf("library:"+a)-recent.indexOf("library:"+b));
     const sig = JSON.stringify([genre,q,dockType,recentOnly,S.finder.traits()]);
-    if (sig !== signature) { limit = 30; signature = sig; }
+    if (sig !== signature) { limit = 60; signature = sig; }
     const status = document.getElementById("dock-expansion-status");
     if (!status) return;
     let section = list.querySelector("[data-pack-shelf]");
@@ -192,7 +192,7 @@
     if (!b) return;
     const c = b.closest(".sound-card");
     if (c && b.matches(".load,.audition,.sc-layer,[hx-post='/fragment/layer/add']")) remember(cardId(c));
-    if (b.id === "dock-next") { limit += 30; applyDockFilter(); }
+    if (b.id === "dock-next") { limit += 60; applyDockFilter(); }
     if (b.id === "dock-recent") { recentOnly = !recentOnly; applyDockFilter(); }
     if (b.matches(".dock-star")) {
       if (c.dataset.source === "preset") return c.querySelector(".star")?.click();
@@ -304,6 +304,22 @@
   // cursor, Enter loads, Space hears, the Menu key (Shift+F10) is the
   // card's menu for the rest (menu.js: ＋ layer, ★, rename, delete). What
   // is in the ⋯ popover is left alone: out of the Tab order while shut.
+  // A list in columns (this one, the Song page's): where a key goes. ↑ ↓ keep
+  // the column, across a heading too; ← → are the neighbours.
+  S.listStep = (rows, i, key) => {
+    const by = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: rows.length - 1 }[key], d = { ArrowDown: 1, ArrowUp: -1 }[key];
+    if (!d || i < 0) return rows[d ? 0 : by];
+    const at = (r) => r.getBoundingClientRect(), from = at(rows[i]);
+    let best = null, line = null;
+    for (let k = i + d; rows[k]; k += d) {
+      const r = at(rows[k]);
+      if (Math.abs(r.top - from.top) < 4) continue;
+      if (line != null && Math.abs(r.top - line) > 4) break; // past the next line
+      line = r.top;
+      if (!best || Math.abs(r.left - from.left) < Math.abs(at(best).left - from.left)) best = rows[k];
+    }
+    return best;
+  };
   let roving = null; // the cursor's card: its element, else its name after a swap
   const dockCards = () => [...document.querySelectorAll("#preset-list .sound-card")].filter((c) => !c.closest("[hidden]"));
   function rove(to, focus) {
@@ -317,8 +333,7 @@
     const card = e.target.closest?.("#preset-list .sound-card");
     if (!card || !e.target.classList.contains("load") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === " ") { e.preventDefault(); return card.querySelector(".sc-play,.dock-hear")?.click(); }
-    const list = dockCards(), i = list.indexOf(card);
-    const to = list[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: list.length - 1 }[e.key]];
+    const list = dockCards(), to = S.listStep(list, list.indexOf(card), e.key);
     if (!to) return;
     e.preventDefault();
     rove(to, true);

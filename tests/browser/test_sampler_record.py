@@ -22,6 +22,7 @@ def test_record_a_sample_from_the_mic_and_play_it(studio):
     page = studio.open("editor")
     page.context.grant_permissions(["microphone"], origin=studio.url)
     studio.settle()
+    page.click("#pick-osc1")  # its waves are a menu
     page.check('input[name="osc1"][value="sampler"]', force=True)
     page.wait_for_selector("#sampler-panel:not([hidden]) #smp-rec")
     studio.settle()
@@ -76,6 +77,7 @@ def test_a_second_press_cancels_the_take(studio):
     page = studio.open("editor")
     page.context.grant_permissions(["microphone"], origin=studio.url)
     studio.settle()
+    page.click("#pick-osc1")  # its waves are a menu
     page.check('input[name="osc1"][value="sampler"]', force=True)
     page.wait_for_selector("#sampler-panel:not([hidden]) #smp-rec")
     studio.settle()

@@ -1,0 +1,200 @@
+/* synthlab/studio/static/menus.css
+   Every menu in the studio, one look: a `<select>`'s own list (the browser's
+   customisable select: the control stays a select, so forms, the keyboard,
+   MIDI learn and the palette are as they were), the `.menu-item` rows of a
+   popover, and the right-click menu. A choice with a drawing carries
+   `data-i` (an icon, below) and `data-d` (the line under its name) —
+   optart.py is where a select's come from. Linked after style.css; the
+   colours are its tokens, so every theme is followed. */
+
+/* ---- a select --------------------------------------------------------- */
+@supports (appearance: base-select) {
+  select:not([multiple], [size]) { appearance: base-select; }
+  select:not([multiple], [size])::picker(select) { appearance: base-select; }
+  select::picker-icon { display: none; } /* (style.css draws the arrow) */
+  select:not([multiple], [size]) { display: inline-flex; align-items: center; gap: var(--s15);
+    justify-content: flex-start; white-space: nowrap; overflow: hidden; text-align: left; }
+  select::picker(select) { box-sizing: border-box; margin: 5px 0; padding: 5px;
+    min-width: max(anchor-size(self-inline), 9em); max-width: 360px; max-height: min(62vh, 560px);
+    color: var(--text); background: var(--bg-raised); border: 1px solid var(--line-ctl); border-radius: 13px;
+    box-shadow: var(--e3); font-size: var(--fs-s); text-align: left; scrollbar-width: thin;
+    opacity: 0; translate: 0 -5px;
+    transition: opacity .14s var(--ease), translate .18s var(--ease), display .18s allow-discrete, overlay .18s allow-discrete; }
+  select:open::picker(select) { opacity: 1; translate: 0 0; }
+  @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -5px; } }
+  select option { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
+    min-height: 28px; padding: 3px 9px; border-radius: 8px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+  select option::checkmark { order: 9; content: ""; width: 14px; height: 14px; background: var(--accent-text);
+    mask: var(--tick) center / contain no-repeat; grid-column: -2; grid-row: 1 / span 2; }
+  select option:checked { color: var(--text); background: color-mix(in oklch, var(--accent), transparent 90%); }
+  select option:is(:hover, :focus-visible) { color: var(--text); background: color-mix(in oklch, var(--text), transparent 92%); outline: 0; }
+  select option:disabled { opacity: 0.45; cursor: default; background: none; }
+  select option[value=""][disabled] { display: none; } /* a button's own words, "+ add…" */
+  select optgroup { color: var(--text-faint); font-size: var(--fs-xs); font-weight: 500; }
+  select optgroup + optgroup, select option + optgroup { margin-top: 6px; }
+  select optgroup > option { font-size: var(--fs-s); font-weight: 400; }
+  /* a choice with a drawing */
+  select option[data-i] { grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 11px; padding: 6px 9px 6px 7px; }
+  select option[data-d] { align-content: center; min-height: 42px; color: var(--text); }
+  select[data-rich]::picker(select) { min-width: 300px; }
+  /* the one showing in the control: its icon, small (menus.js puts the chosen option's `data-i` on the select: a :has() an icon was checked against every select, 1.2 s of style on Synths) */
+  select[data-i]::before { content: ""; flex: none; width: 14px; height: 14px; background: var(--signal-text);
+    mask: var(--i) center / contain no-repeat; }
+}
+/* ---- a row with a drawing: a select's choice, a menu's action ---------- */
+:root { --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='9' fill='%23000' fill-opacity='.11'/%3E%3C/svg%3E");
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.500 3.500L13 4.500'/%3E%3C/svg%3E"); }
+:is(select option, .menu-item, .pick-row)[data-i]::before { content: ""; grid-column: 1; grid-row: 1 / span 2;
+  width: 30px; height: 30px; 
+  /* the icon and the faint tile under it, one element: two masks over one colour */
+  background: var(--tile-ink, var(--signal-text));
+  mask: var(--i) center / 17px 17px no-repeat, var(--tile) center / 100% 100% no-repeat; }
+:is(select option, .menu-item, .pick-row)[data-d]::after { content: attr(data-d); grid-column: 2; grid-row: 2; min-width: 0;
+  color: var(--text-dim); font-size: var(--fs-xs); font-weight: 400; line-height: 1.35; white-space: normal; text-wrap: pretty; }
+
+/* ---- the popovers' rows ------------------------------------------------ */
+.pop { border-radius: 13px; }
+.menu { gap: 1px; padding: 5px; }
+.menu-item { min-height: 30px; padding-inline: 9px; border-radius: 8px; }
+.menu-item:is(:hover, [aria-selected="true"]) { background-color: color-mix(in oklch, var(--text), transparent 92%); }
+.menu-item[data-i] { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 11px; align-items: center;
+  align-content: center; min-height: 42px; padding: 6px 9px 6px 7px; }
+.menu-item[data-i]:not([data-d])::before { grid-row: 1; }
+.menu-item[data-i] > :is(kbd, .menu-hint) { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+.menu-item.danger { --tile-ink: var(--danger-text); }
+.menu-item.ai { --tile-ink: var(--ai-text); }
+.menu-item > kbd, select option kbd { padding: 1px 6px; border: 1px solid var(--line-ctl); border-radius: 5px; font: inherit; font-size: var(--fs-2xs); }
+.menu-item[data-i][aria-checked="true"]::before { content: ""; }
+.menu-item[data-i][aria-checked="true"] { color: var(--accent-text); --tile-ink: var(--accent-text); }
+
+/* a row that is on or off: washed and amber while it is on, as a select's choice */
+.menu-item[data-i][aria-pressed="true"] { --tile-ink: var(--accent-text); }
+.menu-check[aria-pressed="true"] { background-color: color-mix(in oklch, var(--accent), transparent 90%); }
+.menu-item > .menu-hint { color: var(--text-dim); font-size: var(--fs-xs); }
+/* a button with its picture before its word */
+.btn[data-i]::before { content: ""; flex: none; width: 14px; height: 14px; background: currentColor; mask: var(--i) center / contain no-repeat; }
+
+/* ---- a picker: a radio group folded behind one button (a waveform) ------ */
+.picker { display: inline-flex; min-width: 0; }
+.pick-btn { display: inline-flex; align-items: center; gap: 9px; height: 26px; padding: 0 9px 0 10px; font: inherit; font-size: var(--fs-s);
+  font-weight: 500; color: var(--text); background: var(--bg-inset); border: 1px solid var(--line-ctl); border-radius: 9px; cursor: pointer; }
+.pick-btn::before { content: ""; width: 17px; height: 17px; background: var(--signal-text); mask: var(--i) center / contain no-repeat; }
+.pick-btn::after { content: ""; width: 9px; height: 6px; margin-left: 6px; background: var(--text-dim); clip-path: polygon(0 0, 50% 100%, 100% 0, 50% 55%); }
+.pick-btn:hover { border-color: var(--line-strong); }
+.pick-pop { inset: auto; text-transform: none; letter-spacing: normal; font-weight: 400; margin: 5px 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline;
+  width: 560px; max-width: 94vw; padding: 6px; }
+.pick-pop:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; }
+.pick-row { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 11px; align-items: center; align-content: center;
+  min-height: 44px; padding: 6px 9px 6px 7px; border-radius: 8px; color: var(--text); font-size: var(--fs-s); cursor: pointer; }
+.pick-row > input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.pick-row:hover { background-color: color-mix(in oklch, var(--text), transparent 92%); }
+.pick-row:has(:checked) { background-color: color-mix(in oklch, var(--accent), transparent 90%); }
+.pick-row:has(:checked) > span::after { content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 7px; vertical-align: -1px;
+  background: var(--accent-text); mask: var(--tick) center / contain no-repeat; }
+.pick-row:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* ---- the hint beside a choice: its picture, its name, what it does ------ */
+.tip[data-card] { display: grid; gap: 3px; width: 236px; padding: 10px 12px 12px; border-radius: 13px;
+  position-area: right; position-try-fallbacks: left, bottom, top; margin: 0 9px; }
+.tip[data-card]:not(:popover-open) { display: none; }
+.tip[data-card]::before { content: ""; height: 76px; margin: 0 0 7px; border-radius: 8px;
+  background: linear-gradient(var(--signal-text) 0 0); mask: var(--i) center / 92px 92px no-repeat; }
+.tip[data-card] > b { color: var(--text); font-weight: 600; }
+.tip[data-card] > span { color: var(--text-dim); }
+
+/* icons: begin */
+[data-i="arp-down"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4h3v3h3v3h3v3h3'/%3E%3C/svg%3E"); }
+[data-i="arp-up"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13h3v-3h3V7h3V4h3'/%3E%3C/svg%3E"); }
+[data-i="asym"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13c4 0 6-4 6-5l6-5'/%3E%3C/svg%3E"); }
+[data-i="bandpass"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 12c3.500 0 4-8 6.500-8s3 8 6.500 8'/%3E%3C/svg%3E"); }
+[data-i="bars"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v10M6.300 6v7M9.600 4v9M13 8v5'/%3E%3C/svg%3E"); }
+[data-i="bell"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11V7a4 4 0 018 0v4l1 1.500H3zM7 14h2'/%3E%3C/svg%3E"); }
+[data-i="bend"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13C8 13 13 9 14 3'/%3E%3C/svg%3E"); }
+[data-i="bend-both"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13c6 0 4-10 12-10'/%3E%3C/svg%3E"); }
+[data-i="bend-neg"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13C3 7 8 3 14 3'/%3E%3C/svg%3E"); }
+[data-i="breed"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2c0 6 8 6 8 12M12 2c0 6-8 6-8 12M5.500 5h5M5.500 11h5'/%3E%3C/svg%3E"); }
+[data-i="chaos"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 9L4 3l2 9 2-5 1.500 4L12 2.500l1 8 1.500-2'/%3E%3C/svg%3E"); }
+[data-i="check"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.500l3.500 3.500L13 4.500'/%3E%3C/svg%3E"); }
+[data-i="chord"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13h10M4 13V9M8 13V5M12 13V7'/%3E%3C/svg%3E"); }
+[data-i="clock"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 14A6 6 0 108 2a6 6 0 000 12zM8 5v3l2 1.500'/%3E%3C/svg%3E"); }
+[data-i="comb"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 12c1 0 1-8 2-8s1 8 2 8 1-8 2-8 1 8 2 8 1-8 2-8 1 8 2 8'/%3E%3C/svg%3E"); }
+[data-i="compact"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4h12M2 8h12M2 12h12'/%3E%3C/svg%3E"); }
+[data-i="copy"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h9v9H5zM5 11H2V2h9v3'/%3E%3C/svg%3E"); }
+[data-i="curve"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12c4 0 4-7 7-7 2 0 2 3 5 3M9 5v.01M2 12v.01'/%3E%3C/svg%3E"); }
+[data-i="dice"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3h10v10H3zM6 6h.01M10 10h.01M10 6h.01M6 10h.01'/%3E%3C/svg%3E"); }
+[data-i="diode"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8h3M11 8h3M5 4v8l6-4zM11 4v8'/%3E%3C/svg%3E"); }
+[data-i="dot"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 12a4 4 0 100-8 4 4 0 000 8z'/%3E%3C/svg%3E"); }
+[data-i="drum"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6c0-1.500 3-2.500 6-2.500s6 1 6 2.500-3 2.500-6 2.500S2 7.500 2 6zM2 6v5c0 1.500 3 2.500 6 2.500s6-1 6-2.500V6'/%3E%3C/svg%3E"); }
+[data-i="energy"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 12l3-4 3 2 3-7 4 5'/%3E%3C/svg%3E"); }
+[data-i="env"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 13L4 3l3 5h4l3.500 5'/%3E%3C/svg%3E"); }
+[data-i="eye"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 8S4 3.500 8 3.500 14.500 8 14.500 8 12 12.500 8 12.500 1.500 8 1.500 8zM8 10a2 2 0 100-4 2 2 0 000 4z'/%3E%3C/svg%3E"); }
+[data-i="fall"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3c6 1 10 5 11 10M10 12l3 1 1-3'/%3E%3C/svg%3E"); }
+[data-i="film"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4h12v8H2zM5 4v8M11 4v8'/%3E%3C/svg%3E"); }
+[data-i="fm"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 8c.8-5 1.600-5 2.400 0s1.200 5 2 0 .9-5 1.600 0 1 5 1.700 0 1.200-5 2 0 1.700 5 3 0'/%3E%3C/svg%3E"); }
+[data-i="fm4"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h4v4H2zM10 3h4v4h-4zM2 10h4v4H2zM10 10h4v4h-4zM6 5h4M4 7v3M12 7v3'/%3E%3C/svg%3E"); }
+[data-i="granular"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h.01M5 5h.01M6 10h.01M8 7h.01M9 11h.01M10 4h.01M12 8h.01M13 11h.01M7 3h.01M3 12h.01'/%3E%3C/svg%3E"); }
+[data-i="grid"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z'/%3E%3C/svg%3E"); }
+[data-i="highpass"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.500 5H8c-2.500 0-3.500 2-6 7'/%3E%3C/svg%3E"); }
+[data-i="highpass24"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.500 6H9C8 6 8 3 7 3S5.500 6 4 13'/%3E%3C/svg%3E"); }
+[data-i="impact"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M8 10v4M2 8h4M10 8h4M4 4l2 2M10 10l2 2M12 4l-2 2M4 12l2-2'/%3E%3C/svg%3E"); }
+[data-i="jam"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM10 9l4 2.500-4 2.500z'/%3E%3C/svg%3E"); }
+[data-i="keys"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h12v10H2zM6 3v6M10 3v6M6 9v4M10 9v4'/%3E%3C/svg%3E"); }
+[data-i="knob"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 14A6 6 0 108 2a6 6 0 000 12zM8 8l3-3'/%3E%3C/svg%3E"); }
+[data-i="lib"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 2v12M6 2v12M9 3l4 11'/%3E%3C/svg%3E"); }
+[data-i="lock"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h8v7H4zM5.500 7V5a2.500 2.500 0 015 0v2'/%3E%3C/svg%3E"); }
+[data-i="loop"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a4 4 0 014-4h6M11 2l2 2-2 2M13 8a4 4 0 01-4 4H3M5 14l-2-2 2-2'/%3E%3C/svg%3E"); }
+[data-i="lorenz"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 8C6 3 2 3 2 7.500S6 13 8 8s6-5 6 .5S10 13 8 8z'/%3E%3C/svg%3E"); }
+[data-i="lowpass"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 5H8c2.500 0 3.500 2 6 7'/%3E%3C/svg%3E"); }
+[data-i="lowpass24"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 6H7c1 0 1-3 2-3s1.500 3 3 10'/%3E%3C/svg%3E"); }
+[data-i="mic"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 10a2 2 0 002-2V4a2 2 0 10-4 0v4a2 2 0 002 2zM4 8a4 4 0 008 0M8 12v2'/%3E%3C/svg%3E"); }
+[data-i="mirror"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13L8 3l6 10'/%3E%3C/svg%3E"); }
+[data-i="mix"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2v12M8 2v12M12 2v12M2.500 9h3M6.500 5h3M10.500 10h3'/%3E%3C/svg%3E"); }
+[data-i="modal"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10V7a4 4 0 018 0v3l1.500 2h-11zM7 14h2'/%3E%3C/svg%3E"); }
+[data-i="next"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l6 4-6 4zM12 4v8'/%3E%3C/svg%3E"); }
+[data-i="noise"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8l1-3 1 6 1-8 1 9 1-6 1 4 1-7 1 9 1-6 1 4 1-5 1 3'/%3E%3C/svg%3E"); }
+[data-i="notch"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 5H5c2 0 2 7 3 7s1-7 3-7h3.500'/%3E%3C/svg%3E"); }
+[data-i="note"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12a2 2 0 11-4 0 2 2 0 014 0zM6 12V3l7-1v9M13 11a2 2 0 11-4 0 2 2 0 014 0z'/%3E%3C/svg%3E"); }
+[data-i="off"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 14A6 6 0 108 2a6 6 0 000 12zM4 12L12 4'/%3E%3C/svg%3E"); }
+[data-i="out"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 10V2M5 5l3-3 3 3M3 9v5h10V9'/%3E%3C/svg%3E"); }
+[data-i="pad"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2h12v12H2zM8 2v12M2 8h12'/%3E%3C/svg%3E"); }
+[data-i="pairs"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h4v4H2zM10 3h4v4h-4zM2 10h4v3H2zM10 10h4v3h-4zM4 7v3M12 7v3'/%3E%3C/svg%3E"); }
+[data-i="pd"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13L10 9l4-6'/%3E%3C/svg%3E"); }
+[data-i="peak"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 10H5c2 0 2-7 3-7s1 7 3 7h3.500'/%3E%3C/svg%3E"); }
+[data-i="pen"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.500 2.500l3 3-8 8H2.500v-3zM9 4l3 3'/%3E%3C/svg%3E"); }
+[data-i="phaser"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 4c1.500 0 2 7 3 7s1-7 2-7 1.500 7 2.500 7 1-7 2-7 1.500 7 3.500 7'/%3E%3C/svg%3E"); }
+[data-i="phone"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2h8v12H4zM7 12h2'/%3E%3C/svg%3E"); }
+[data-i="play"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3l8 5-8 5z'/%3E%3C/svg%3E"); }
+[data-i="pluck"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13V3c2 6 5 9 12 10'/%3E%3C/svg%3E"); }
+[data-i="plus"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3v10M3 8h10'/%3E%3C/svg%3E"); }
+[data-i="press"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v7M5 6l3 3 3-3M3 13h10'/%3E%3C/svg%3E"); }
+[data-i="prev"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4L6 8l6 4zM4 4v8'/%3E%3C/svg%3E"); }
+[data-i="pulse"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12h3V4h2v8h7'/%3E%3C/svg%3E"); }
+[data-i="rise"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13C8 12 12 8 13 3M10 4l3-1 1 3'/%3E%3C/svg%3E"); }
+[data-i="rossler"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9.500c-2 0-3-1-3-2s1.500-2 3.500-2 4 1 4 3-2.500 3.500-5 3.500-5.500-1.500-5.500-4.500S5.500 2.500 9 2.500'/%3E%3C/svg%3E"); }
+[data-i="sampler"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8v.01M4.500 5v6M7 2.500v11M9.500 5v6M12 7v2M14 8v.01'/%3E%3C/svg%3E"); }
+[data-i="save"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 2h8l2 2v10H3zM5 2v4h5V2M5 14V9h6v5'/%3E%3C/svg%3E"); }
+[data-i="saw"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12L8 4v8l6-8v8'/%3E%3C/svg%3E"); }
+[data-i="scale"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13V11M5.500 13V9.500M8 13V7.500M10.500 13V5.500M13 13V3'/%3E%3C/svg%3E"); }
+[data-i="select"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5V3h2M7 3h2M11 3h2v2M13 7v2M13 11v2h-2M9 13H7M5 13H3v-2M3 9V7'/%3E%3C/svg%3E"); }
+[data-i="send"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.500V3M3.500 7L8 2.500 12.500 7'/%3E%3C/svg%3E"); }
+[data-i="side"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h12v10H2zM6 3v10'/%3E%3C/svg%3E"); }
+[data-i="sine"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 8c2-7 4.500-7 6.500 0s4.500 7 6.500 0'/%3E%3C/svg%3E"); }
+[data-i="spark"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.500c.6 4 2.500 5.900 6.500 6.500-4 .6-5.900 2.500-6.500 6.500C7.400 10.500 5.500 8.600 1.500 8 5.500 7.400 7.400 5.500 8 1.500z'/%3E%3C/svg%3E"); }
+[data-i="spectral"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13V6M4.500 13V3M7 13V8M9.500 13V5M12 13v-3M14 13v-1'/%3E%3C/svg%3E"); }
+[data-i="split"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6a2 2 0 100-4 2 2 0 000 4zM4 14a2 2 0 100-4 2 2 0 000 4zM5.500 5L14 12M5.500 11L14 4'/%3E%3C/svg%3E"); }
+[data-i="square"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12V4h6v8h6V4'/%3E%3C/svg%3E"); }
+[data-i="stack"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 1.500h4v3H6zM6 6.500h4v3H6zM6 11.500h4v3H6zM8 4.500v2M8 9.500v2'/%3E%3C/svg%3E"); }
+[data-i="star"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2l1.800 3.900 4.200.5-3.100 2.900.8 4.200L8 11.400 4.300 13.500l.8-4.200L2 6.400l4.200-.5z'/%3E%3C/svg%3E"); }
+[data-i="steps"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13h3V9h3V6h3V3h3'/%3E%3C/svg%3E"); }
+[data-i="supersaw"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 11l5-6v6l5-6v6M4.500 13l5-6M10 13l4-5'/%3E%3C/svg%3E"); }
+[data-i="swell"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8L14 2v12z'/%3E%3C/svg%3E"); }
+[data-i="table"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4h6c2 0 3 2 4 5M2 7h5c2 0 3 2 4 5M5 2h5c2 0 3 2 4 4'/%3E%3C/svg%3E"); }
+[data-i="three"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 3h3v3h-3zM6.500 3h3v3h-3zM11.500 3h3v3h-3zM6 11h4v3H6zM3 6l4 5M8 6v5M13 6l-4 5'/%3E%3C/svg%3E"); }
+[data-i="tone"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h7M13 5h1M2 11h1M7 11h7M11 3v4M5 9v4'/%3E%3C/svg%3E"); }
+[data-i="trash"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4h10M6 4V2h4v2M4 4l1 10h6l1-10M7 7v4M9 7v4'/%3E%3C/svg%3E"); }
+[data-i="triangle"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 12l4-8 5 8 4-8'/%3E%3C/svg%3E"); }
+[data-i="undo"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3L3 6l3 3M3 6h6a4 4 0 010 8H7'/%3E%3C/svg%3E"); }
+[data-i="velocity"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13h2v-3H2zM7 13h2V7H7zM12 13h2V3h-2z'/%3E%3C/svg%3E"); }
+[data-i="wavetable"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12c2-5 4-5 6 0M5 8.500c2-5 4-5 6 0M8 5c1.800-4 3.500-4 6 0'/%3E%3C/svg%3E"); }
+[data-i="x"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E"); }
+/* icons: end */

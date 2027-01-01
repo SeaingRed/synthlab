@@ -82,29 +82,29 @@
       </select></label>
       <label>scale <select class="field field-s" name="scale_name">
         
-        <option >major</option>
+        <option data-i="scale" data-d="Bright and settled." >major</option>
         
-        <option >minor</option>
+        <option data-i="scale" data-d="Sad, serious. Most dance music." >minor</option>
         
-        <option >harmonic_minor</option>
+        <option data-i="scale" data-d="Minor with a raised seventh: tense, dramatic." >harmonic_minor</option>
         
-        <option >dorian</option>
+        <option data-i="scale" data-d="Minor, but hopeful. House and funk." >dorian</option>
         
-        <option >phrygian</option>
+        <option data-i="scale" data-d="Dark and close. Techno, flamenco." >phrygian</option>
         
-        <option >lydian</option>
+        <option data-i="scale" data-d="Major, floating. Film and ambient." >lydian</option>
         
-        <option >mixolydian</option>
+        <option data-i="scale" data-d="Major with a bluesy seventh. Rock." >mixolydian</option>
         
-        <option selected>pentatonic_minor</option>
+        <option data-i="scale" data-d="Five notes, none of them wrong. Riffs, solos." selected>pentatonic_minor</option>
         
-        <option >pentatonic_major</option>
+        <option data-i="scale" data-d="Five open, sunny notes." >pentatonic_major</option>
         
-        <option >blues</option>
+        <option data-i="scale" data-d="Minor pentatonic with the blue note." >blues</option>
         
-        <option >japanese</option>
+        <option data-i="scale" data-d="Five notes, spare and haunting." >japanese</option>
         
-        <option >whole_tone</option>
+        <option data-i="scale" data-d="No home note. Dreams and underwater." >whole_tone</option>
         
       </select></label>
     </fieldset>
@@ -115,15 +115,15 @@
       <output for="t-swing">0</output>
       <label>grid arp <select class="field field-s" name="arp_mode" title="Grid arp: arpeggiate the checked notes at step rate — in the loop and the song. The live keys have their own: “keys arp”, on the keyboard dock">
         
-        <option >off</option>
+        <option data-i="off" data-d="Chords sound all at once." >off</option>
         
-        <option selected>up</option>
+        <option data-i="arp-up" data-d="Lowest to highest." selected>up</option>
         
-        <option >down</option>
+        <option data-i="arp-down" data-d="Highest to lowest." >down</option>
         
-        <option >updown</option>
+        <option data-i="triangle" data-d="Up, then back down." >updown</option>
         
-        <option value="pattern" >▦ pattern</option>
+        <option value="pattern" data-i="grid" data-d="The pattern you drew." >▦ pattern</option>
       </select></label><button type="button" class="btn btn-s btn-icon" popovertarget="arp-pat" aria-label="edit the arp pattern"
               data-cmd="Grid arp: edit the arp pattern" data-cmd-group="Pattern"
               title="The arp pattern (▦): steps with on, velocity, transpose, gate, chance and repeats, its rate, direction, octaves, retrigger and 12 slots — the grid arp plays it in its “▦ pattern” mode, the keys arp in its ▦ mode">▦</button><div class="seg arp-edit" role="group" aria-label="what the roll edits">
@@ -699,14 +699,14 @@
     <button type="button" class="btn btn-s menu-btn" data-is="inv-0" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "set", "inv": "0"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">root</button><button type="button" class="btn btn-s menu-btn" data-is="inv-1" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "set", "inv": "1"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">1st</button><button type="button" class="btn btn-s menu-btn" data-is="inv-2" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "set", "inv": "2"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">2nd</button>
   </div>
   <hr class="menu-sep">
-  <button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "split"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Split in two</button>
-  <button type="button" class="menu-item danger" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "remove"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Remove <kbd>Del</kbd></button>
+  <button type="button" class="menu-item" data-i="split" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "split"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Split in two</button>
+  <button type="button" class="menu-item danger" data-i="trash" hx-post="/fragment/chords/track" hx-include="#loop-chord-menu input" hx-vals='{"op": "remove"}' hx-swap="none" popovertarget="loop-chord-menu" popovertargetaction="hide">Remove <kbd>Del</kbd></button>
 </div><div id="loop-chord-tools" class="pop menu loop-chord-tools" popover role="group" aria-label="The loop's chords">
   <p class="menu-label">no chords yet</p>
-  <button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "roll"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
-          data-cmd="Roll the loop's chords again" data-cmd-group="Pattern" title="Another progression from this key's list">⚄ Another progression</button>
+  <button type="button" class="menu-item" data-i="dice" data-d="From this key’s list" hx-post="/fragment/chords/track" hx-vals='{"op": "roll"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
+          data-cmd="Roll the loop's chords again" data-cmd-group="Pattern" title="Another progression from this key's list">Another progression</button>
   <hr class="menu-sep">
-  <button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "0"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i VI III VII<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "1"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i VII VI VII<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "2"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">VI VII i i<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "3"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i iv VI v<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "4"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i v VI iv<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "5"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">iv VI i VII<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "6"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">ii° v i i<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "7"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i i VI VII<span class="menu-hint">4 bars</span></button>
+  <button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "0"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i VI III VII<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "1"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i VII VI VII<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "2"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">VI VII i i<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "3"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i iv VI v<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "4"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i v VI iv<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "5"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">iv VI i VII<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "6"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">ii° v i i<span class="menu-hint">4 bars</span></button><button type="button" class="menu-item" data-i="chord" hx-post="/fragment/chords/track" hx-vals='{"op": "preset", "prog": "7"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide">i i VI VII<span class="menu-hint">4 bars</span></button>
   <hr class="menu-sep">
   <div class="menu-row" role="group" aria-label="chords and length">
     <button type="button" class="btn btn-s menu-btn" hx-post="/fragment/chords/track" hx-vals='{"op": "add"}' hx-swap="none"
@@ -717,7 +717,7 @@
     <button type="button" class="btn btn-s menu-btn" data-is="bars-1" aria-pressed="false" hx-post="/fragment/chords/track" hx-vals='{"op": "bars", "bars": "1"}' hx-swap="none" title="the progression repeats every 1 bar">1</button><button type="button" class="btn btn-s menu-btn" data-is="bars-2" aria-pressed="false" hx-post="/fragment/chords/track" hx-vals='{"op": "bars", "bars": "2"}' hx-swap="none" title="the progression repeats every 2 bars">2</button><button type="button" class="btn btn-s menu-btn" data-is="bars-4" aria-pressed="false" hx-post="/fragment/chords/track" hx-vals='{"op": "bars", "bars": "4"}' hx-swap="none" title="the progression repeats every 4 bars">4</button><button type="button" class="btn btn-s menu-btn" data-is="bars-8" aria-pressed="false" hx-post="/fragment/chords/track" hx-vals='{"op": "bars", "bars": "8"}' hx-swap="none" title="the progression repeats every 8 bars">8</button><button type="button" class="btn btn-s menu-btn" data-is="bars-16" aria-pressed="false" hx-post="/fragment/chords/track" hx-vals='{"op": "bars", "bars": "16"}' hx-swap="none" title="the progression repeats every 16 bars">16</button>
   </div>
   <hr class="menu-sep">
-  <button type="button" class="menu-item danger" hx-post="/fragment/chords/track" hx-vals='{"op": "clear"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
+  <button type="button" class="menu-item danger" data-i="trash" hx-post="/fragment/chords/track" hx-vals='{"op": "clear"}' hx-swap="none" popovertarget="loop-chord-tools" popovertargetaction="hide"
           disabled data-cmd="Clear the loop's chords" data-cmd-group="Pattern">Clear the loop's chords</button>
 </div>
 </form>

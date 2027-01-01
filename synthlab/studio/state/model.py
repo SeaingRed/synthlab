@@ -874,6 +874,10 @@ def map_clip_refs(payload: dict, fn) -> None:
                 arr[key] = how(arr[key], fn)
     _map_song(payload.get("song"), fn)
     _map_baselines(payload.get("baselines"), fn)
+    voice = payload.get("voice")  # the Voice page's carrier clip (voicekeep.py)
+    held = voice.get("settings") if isinstance(voice, dict) else None
+    if isinstance(held, dict) and isinstance(held.get("clip"), str) and held["clip"]:
+        held["clip"] = fn(held["clip"])
 
 
 def clip_refs(payload: dict) -> set[str]:

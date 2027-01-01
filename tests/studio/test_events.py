@@ -710,7 +710,7 @@ def test_a_suppressed_region_is_still_announced(tmp_path):
     )
     assert r.status_code == 200
     (note,) = _changes(sub)
-    assert "sound-bar" in note["regions"] and "sound-bar" not in _oob_ids(r.text)
+    assert "play-bar" in note["regions"] and "play-bar" not in _oob_ids(r.text)
     # (the route also draws `analysis` itself: not a region)
     assert _oob_ids(r.text) & set(REGIONS) <= set(note["regions"])
     assert note["origin"] == ""  # a request that named no page

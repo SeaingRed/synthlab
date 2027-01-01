@@ -421,7 +421,7 @@ def test_an_electronic_pick_shows_the_kit_sound_it_left(client):
     r = client.post("/fragment/drums/bank/load/0", headers=HX)
     assert _st(client).arrangement.drum_kit == ""
     source = r.text[r.text.index('id="kit-source"') :]
-    assert '<option value="" selected>Electronic</option>' in source
+    assert re.search(r'<option value=""[^>]* selected>Electronic</option>', source)
     assert 'id="drum-panels"' in r.text and 'id="drumkit"' in r.text
 
 

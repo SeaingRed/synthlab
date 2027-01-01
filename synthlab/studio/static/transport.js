@@ -226,7 +226,7 @@
     return `${b.dataset.plays} · ${on.map((p) => (p === "synth" ? "notes" : p)).join(" + ")} · ${plural(bars, "bar")}`;
   }
   function playsOf(b) {
-    const f = b?.form, p = b?.dataset.player === "loop" && f?.querySelector('[name="phrase"]:checked');
+    const f = document.querySelector("#play-bar:has([name=phrase])") || b?.form, p = b?.dataset.player === "loop" && f?.querySelector('[name="phrase"]:checked');
     if (!p && b?.dataset.player === "loop" && document.querySelector("#view .part-btn")) return partsOf(b);
     if (!p) return b?.dataset.plays || "this page's mix";
     if (p.value === "none") return $("play-beat")?.dataset.plays || "the beat"; // beat only: ▶ is ▶ beat's render

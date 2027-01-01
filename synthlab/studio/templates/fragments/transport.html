@@ -57,7 +57,7 @@
       </select></label>
       <label>scale <select class="field field-s" name="scale_name">
         {% for sc in scales %}
-        <option {% if arrangement.scale_name == sc %}selected{% endif %}>{{ sc }}</option>
+        <option{{ oa("scale", sc) }} {% if arrangement.scale_name == sc %}selected{% endif %}>{{ sc }}</option>
         {% endfor %}
       </select></label>
     </fieldset>
@@ -70,9 +70,9 @@
           arp" (live), as the strums are named apart #}
       <label>grid arp <select class="field field-s" name="arp_mode" title="Grid arp: arpeggiate the checked notes at step rate — in the loop and the song. The live keys have their own: “keys arp”, on the keyboard dock">
         {% for m in ["off", "up", "down", "updown"] %}
-        <option {% if arrangement.arp_mode == m %}selected{% endif %}>{{ m }}</option>
+        <option{{ oa("arp", m) }} {% if arrangement.arp_mode == m %}selected{% endif %}>{{ m }}</option>
         {% endfor %}
-        <option value="pattern" {% if arrangement.arp_mode == "pattern" %}selected{% endif %}>▦ pattern</option>
+        <option value="pattern"{{ oa("arp", "pattern") }} {% if arrangement.arp_mode == "pattern" %}selected{% endif %}>▦ pattern</option>
       </select></label>
       {#- the arp pattern's editor (fragments/arp_pattern.html, base.html's):
           the grid arp's "pattern" mode plays it, and the keys arp's ▦ -#}
@@ -285,7 +285,7 @@
         </select></label>
       <label title="The order the chord's notes are taken in">dir
         <select class="field field-s" id="grid-arp-mode" data-arp-set="mode" aria-label="arp direction">
-          {% for m, g in arp_view.modes %}<option value="{{ m }}" {% if ap.mode == m %}selected{% endif %}>{{ g }} {{ m }}</option>{% endfor %}
+          {% for m, g in arp_view.modes %}<option value="{{ m }}"{{ oa("arp", m) }} {% if ap.mode == m %}selected{% endif %}>{{ g }} {{ m }}</option>{% endfor %}
         </select></label>
       <label title="How many octaves the chord is carried up">oct
         <select class="field field-s" id="grid-arp-oct" data-arp-set="oct" aria-label="arp octaves">

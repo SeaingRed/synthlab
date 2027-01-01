@@ -26,7 +26,7 @@
       <label class="song-field" title="The scale. Left alone, the style's own">scale
         <select class="field field-s" name="scale_name" aria-label="scale of the next song">
           <option value="" selected>style’s</option>
-          {% for sc in song_scales %}<option value="{{ sc }}">{{ sc | replace("_", " ") }}</option>{% endfor %}
+          {% for sc in song_scales %}<option value="{{ sc }}"{{ oa("scale", sc) }}>{{ sc | replace("_", " ") }}</option>{% endfor %}
         </select></label>
       <label class="song-field" title="Beats a minute. Left empty, the style's own">tempo
         <input class="field field-s num-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}"

@@ -124,7 +124,9 @@
   async function fetchBuffer(url, missing, signal) {
     const res = await fetch(url, { signal });
     if (!res.ok || res.status === 204) throw new Error(res.status === 404 && missing ? missing : `preview fetch ${res.status}`);
-    return ctx.decodeAudioData(await res.arrayBuffer());
+    const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+    buf.passes = Number(new URL(res.url, location.href).searchParams.get("passes")) || 1;
+    return buf;
   }
 
   // startLoop(buffer) crossfades in now; startLoop(buffer, at) is the
@@ -192,7 +194,7 @@
     const at = old ? old.t0 + Math.ceil((now + 0.03 - old.t0) / old.dur) * old.dur : now;
     old?.src.stop(at); src.start(at);
     const spec = old?.spec || { kind: "Beat", label: () => document.getElementById("play-beat")?.dataset.plays || "the beat", stop: beatStop, pos: beatPos };
-    beat = { src, t0: at, dur: buf.duration, spec, sig: old?.sig ?? sig };
+    beat = { src, t0: at, dur: buf.duration / buf.passes, spec, sig: old?.sig ?? sig };
     document.getElementById("play-beat")?.setAttribute("aria-pressed", "true");
     if (!old) S().transport?.claim("beat", spec);
   }

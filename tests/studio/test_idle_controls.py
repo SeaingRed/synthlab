@@ -8,13 +8,22 @@ the reasons and the page to it."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from synthlab import studio
 from synthlab.params import GENES, live
 from synthlab.studio.audition import PHRASES, has_slides
-from synthlab.studio.paramui import _IDLE_HAND, IDLE_WHY, PARAM_GROUPS, idle
+from synthlab.studio.paramui import (
+    _IDLE_HAND,
+    HIDDEN_BY_TYPE,
+    IDLE_WHY,
+    PARAM_GROUPS,
+    idle,
+)
 from synthlab.studio.server import create_app
 from synthlab.synth import Patch
 
@@ -73,3 +82,28 @@ def test_the_panel_draws_them_and_an_edit_names_them_again(tmp_path):
     assert r.status_code == 200
     trig = json.loads(r.headers["HX-Trigger"])
     assert "preview-ready" in trig and "unison_detune" not in trig["patch-idle"]
+
+
+def test_a_row_its_type_does_not_read_is_gone_and_the_pick_stays():
+    css = (Path(studio.__file__).parent / "static" / "style.css").read_text("utf-8")
+    rule = css[css.index("paramui.HIDDEN_BY_TYPE") :]
+    rule = rule[rule.index("*/") : rule.index("}")]
+    assert "display: none" in rule
+    assert set(re.findall(r"#row-(\w+)", rule)) == set(HIDDEN_BY_TYPE)
+    # the menus that bring a row back are never of them
+    assert not {"filter_type", "osc1", "osc2"} & set(HIDDEN_BY_TYPE)
+
+    def gone(**kw) -> set[str]:
+        return set(idle(Patch(**kw))) & set(HIDDEN_BY_TYPE)
+
+    filt = {"cutoff", "resonance", "key_track", "filter_env"}
+    warp = {f"osc1_{w}" for w in ("warp", "warp_amt", "warp2", "warp2_amt")}
+    assert filt <= gone(filter_type="none")
+    assert not filt & gone(filter_type="lowpass")
+    assert warp <= gone(osc1="fm") and not warp & gone(osc1="saw")
+    assert {"osc2_octave", "osc2_detune"} <= gone(osc2="noise")
+    assert not {"osc2_octave", "osc2_detune"} & gone(osc2="saw")
+    # a hard-synced oscillator 2 takes no warp
+    assert "osc2_warp" in gone(osc2="saw", osc2_sync="on")
+    # drift is its own switch: at 0 it is not idle
+    assert "drift" not in idle(Patch())

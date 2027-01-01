@@ -33,6 +33,8 @@ def _open(studio):
     page = studio.open()
     page.locator(".view-head h1").click()
     studio.settle()
+    page.click("#pd-looper")  # its tab at the keys
+    page.wait_for_timeout(400)
     return page
 
 

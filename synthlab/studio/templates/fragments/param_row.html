@@ -66,7 +66,7 @@
   {% if spec.kind == "select" %}
   <select id="p-{{ spec.name }}" name="{{ spec.name }}">
     {% for value, label in spec.options %}
-    <option value="{{ value }}" {% if patch_values[spec.name] == value %}selected{% endif %}>{{ label }}</option>
+    <option value="{{ value }}"{{ oa(spec.name, value) }} {% if patch_values[spec.name] == value %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
   <span class="curve-spacer" aria-hidden="true"></span>
@@ -130,6 +130,24 @@
   </span>
   {% elif spec.kind == "pills" %}
   {#- its id: a stepped value control, as the picker above -#}
+  {%- if spec.name in ("osc1", "osc2", "osc3") %}
+  {#- thirteen shapes: one button that says which, its choices a popover of
+      the same radios (menus.js keeps the button's words on the ticked one) -#}
+  {% set now = patch_values[spec.name] or "" %}
+  <div class="picker">
+  <button type="button" class="pick-btn" id="pick-{{ spec.name }}" popovertarget="p-{{ spec.name }}" data-i="{{ icon_of(spec.name, now) }}"
+          data-cmd="{{ spec.label }}: choose its wave" data-cmd-group="Panels" aria-haspopup="true">{% for value, label in spec.options if value == now %}{{ label }}{% endfor %}</button>
+  <div class="pop pick-pop" id="p-{{ spec.name }}" popover role="radiogroup" aria-labelledby="lbl-{{ spec.name }}">
+    {% for value, label in spec.options %}
+    <label class="pick-row"{{ oa(spec.name, value) }}>
+      <input type="radio" name="{{ spec.name }}" value="{{ value }}"
+             {% if patch_values[spec.name] == (none if value == "" else value) %}checked{% endif %}>
+      <span>{{ label }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  </div>
+  {%- else %}
   <div class="seg" id="p-{{ spec.name }}" role="radiogroup" aria-labelledby="lbl-{{ spec.name }}">
     {% for value, label in spec.options %}
     <label>
@@ -139,6 +157,7 @@
     </label>
     {% endfor %}
   </div>
+  {%- endif %}
   {% else %}
   {% if spec.log %}
   {# log taper: the visible slider is a 0..1 position; the hidden field

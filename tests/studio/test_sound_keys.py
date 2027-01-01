@@ -16,6 +16,7 @@ KEYS = {
     "vel": 0.7,
     "hold": False,
     "plays": "triad",
+    "voicing": "inv1",
     "guitar": "",
 }
 

@@ -283,7 +283,7 @@
       {%- endfor %}
       {%- endif %}
       <hr class="menu-sep">
-      <button type="button" class="menu-item danger" role="menuitem" data-hit-set="clear">clear hit data <kbd>Del</kbd></button>
+      <button type="button" class="menu-item danger" data-i="trash" role="menuitem" data-hit-set="clear">clear hit data <kbd>Del</kbd></button>
     </div>
   </form>
   {#- a row's Euclid numbers post from here, never with the grid -#}
@@ -378,13 +378,13 @@
       <span class="pt-menu">
         <button type="button" class="btn btn-s pt wide" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" title="Velocity tools" aria-label="drum velocity tools">vel</button>
         <div popover id="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" class="pop menu pt-menu-panel" role="group" aria-label="drum velocity tools">
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_humanise" {{ swap_to(target) }}
+          <button type="button" class="menu-item rowtool" data-i="dice" data-d="A little louder or softer, each hit" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_humanise" {{ swap_to(target) }}
                   title="Nudge each hit's velocity a little, at random">humanise</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_ramp" {{ swap_to(target) }}
-                  title="Quiet to loud across the loop: a build">ramp ↗</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_accent" {{ swap_to(target) }}
+          <button type="button" class="menu-item rowtool" data-i="rise" data-d="Quiet to loud: a build" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_ramp" {{ swap_to(target) }}
+                  title="Quiet to loud across the loop: a build">ramp</button>
+          <button type="button" class="menu-item rowtool" data-i="velocity" data-d="Loud on the beat, softer between" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_accent" {{ swap_to(target) }}
                   title="Loud on the beat, softer between">accent</button>
-          <button type="button" class="menu-item rowtool" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_reset" {{ swap_to(target) }}
+          <button type="button" class="menu-item rowtool" data-i="undo" data-d="Every step back to full" popovertarget="ptm-dvel-{{ (target or '#loop') | replace('#', '') }}" popovertargetaction="hide" hx-post="/fragment/pattern/drums/vel_reset" {{ swap_to(target) }}
                   title="Every step back to full">reset</button>
         </div>
       </span>

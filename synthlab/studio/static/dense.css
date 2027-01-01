@@ -116,7 +116,7 @@ body { line-height: 1.35; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .view-head > .head-tools { margin-left: auto; align-self: center; }
 .view-how { margin: 0; }
-:is(.panel, .dock, .transport, .fx-scope, .perform-tools,
+:is(.panel, .dock, .transport, .fx-scope,
   .drum-transport, .drum-bank, .pool-sheet, .perform-transport, .song-arranger, .song-drawer) {
   border-radius: var(--radius); box-shadow: var(--bevel); } /* (the machined edge, no drop: style.css 15, "module") */
 :is(.panel, .dock) { padding: 6px 8px; }
@@ -170,7 +170,7 @@ body { line-height: 1.35; }
 #view:not([data-view="editor"]) ~ .keys-dock .octave:has(.pkey[data-deg]) .pkey.black { height: 23px; }
 .keys-dock { --kbd-head-w: 26px; --kbd-row-h: 26px; }
 /* Song: a denser transport and arranger */
-.song-topbar { padding: 4px 104px 4px 8px; gap: 6px 10px; }
+.song-topbar { padding: 4px 118px 4px 8px; gap: 6px var(--s2); }
 .stbtn { height: 24px; padding: 0 10px; border-radius: 3px; }
 .song-view { --arr-gap: 2px; }
 .arr-cell { height: 44px; }
@@ -734,19 +734,7 @@ body { line-height: 1.35; }
    The range selection, the boundary +, the energy lane, the chord strip's gestures (songsel.js). (style.css section 27.)
    Song creation's areas each write in a section of their own, so no two meet.
    Sections 1-23 are frozen but for promotions to section 15. */
-.arr-tools { padding: 0 var(--s1); gap: var(--s0) var(--s2); }
-.arr-tool-group { padding-left: var(--s2); }
-/* a laptop window (the playlist ~930 px beside the pool and the master
-   strip): the tool bar is ONE line — the words of its glyph buttons go
-   (still their names: visually hidden, never display: none), the glyphs
-   and the titles stay — so the lanes keep the row a second line took */
-@media (min-width: 901px) and (max-width: 1599.98px) {
-  .arr-tools .tool-word { position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap; }
-}
 @media (min-width: 901px) {
-  /* the tool bar is a line over the lanes, which keep the pane's height */
-  .song-arranger:has(> .arr-tools) { grid-template-rows: auto minmax(0, 1fr); }
   .song-arranger .arr-new-audio .arr-cell { height: 26px; }
 }
 
@@ -1090,22 +1078,13 @@ html:not([data-density="comfy"]) {
     #view.drums-view > #fx-rack { max-height: 46px; overflow-y: auto; }
   }
 }
-/* the keys bar's groups, compact on a wide screen: the label hidden but read */
-@media (min-width: 1800px) {
-  html:not([data-density="comfy"]) {
-    .kbd-bar .kbd-grp :is(.btn, .seg > button) { padding-inline: 3px; }
-    .kbd-bar .kbd-grp > .caps { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-    .kbd-bar .kbd-grp { padding-inline: 2px; gap: 1px; }
-  }
-}
-
 /* ---------- D50. The Song workspace (style.css 50) ----------
    The window's height: the bar, the timeline (300 px of it at least), the
    inspector's bar and its pane. The pane is as tall as it holds, 55 % at
    most; a page in it (Sound, FX) takes half; a drag of the seam sets both. */
 @media (min-width: 901px) {
   html:not([data-density="comfy"]) {
-    #view.song-view { --side-col: min(var(--pool-w, clamp(236px, 15vw, 288px)), 32vw); --arr-head-w: 236px;
+    #view.song-view { --side-col: min(var(--pool-w, clamp(264px, 17vw, 340px)), 32vw); --arr-head-w: 236px;
       height: calc(100dvh - var(--top-h) - var(--keys-h)); min-height: 0;
       grid-template-columns: var(--side-col) minmax(0, 1fr);
       grid-template-areas: "top top" "pool arr" "pool insp" "pool drawer";

@@ -155,7 +155,9 @@ def test_the_demo_kick_trips_the_kick_detector_and_pumps_the_light(studio):
 
 def test_two_x_doubles_the_dock_visualisers_and_is_remembered(studio):
     """The visualisers can be doubled in size wherever they are shown:
-    2× in the top bar, kept per browser."""
+    2× in the keyboard's head, kept per browser (on Synths a window under
+    about 1500 px gives that room to what plays)."""
+    studio.page.set_viewport_size({"width": 1920, "height": 1080})
     page = studio.open("editor")
     h = lambda: page.evaluate(  # noqa: E731
         "() => document.getElementById('scope').getBoundingClientRect().height"

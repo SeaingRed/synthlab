@@ -173,6 +173,7 @@ def test_export_wav_then_flac_at_streaming_loudness_and_measure(
 ):
     page = _song_with_a_section(studio, server)
 
+    page.click('[popovertarget="song-export-pop"]')
     with page.expect_download() as dl:  # the form's defaults: as played, WAV
         page.click(".song-export button[type=submit]")
     assert dl.value.suggested_filename == "synthlab-song.wav"
@@ -180,8 +181,9 @@ def test_export_wav_then_flac_at_streaming_loudness_and_measure(
     dl.value.save_as(wav)
     assert wav.read_bytes()[:4] == b"RIFF"
 
-    # the format and the loudness are under Export's ▾
-    page.click('[popovertarget="song-export-pop"]')
+    # the format and the loudness, in the same popover
+    if not page.is_visible("#song-export-pop"):
+        page.click('[popovertarget="song-export-pop"]')
     page.select_option('.song-export select[name="format"]', "flac")
     page.select_option("#song-loudness-target", "streaming")
     with page.expect_download() as dl:
@@ -192,7 +194,8 @@ def test_export_wav_then_flac_at_streaming_loudness_and_measure(
     dl.value.save_as(flac)
     assert flac.read_bytes()[:4] == b"fLaC"
 
-    page.click('[popovertarget="song-export-pop"]')  # ⤓ Export shut it
+    if not page.is_visible("#song-export-pop"):
+        page.click('[popovertarget="song-export-pop"]')
     page.click('.song-export button[hx-get="/export/song/loudness"]')  # measure
     page.wait_for_function(
         "() => /LUFS/.test(document.getElementById('song-loudness')?.textContent)"

@@ -13,7 +13,7 @@
    code line keeps its value and the pad blocks keep their ids for
    chords.js to re-open. #}
 <section id="chord-bar" class="chord-bar fold-body" aria-label="Notes and chords"
-         data-chords='{{ chord_sets | tojson }}' data-bar-beats="{{ bar_beats }}"{% if loop_track %} data-track='{{ loop_track | tojson }}'{% endif %}
+         data-chords='{{ chord_sets | tojson }}' data-runs='{{ key_runs | tojson }}' data-bar-beats="{{ bar_beats }}"{% if loop_track %} data-track='{{ loop_track | tojson }}'{% endif %}
          {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
   {# Play tools: pads, chords and the code line are for playing and writing
      parts, not for shaping the sound, so they fold into one drawer on the

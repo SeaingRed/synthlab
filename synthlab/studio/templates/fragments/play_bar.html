@@ -1,0 +1,149 @@
+{# synthlab/studio/templates/fragments/play_bar.html #}
+{# What the sound is heard with, in the keyboard dock's head while the page is
+   Synths (empty on every other, which has its own transport): the play
+   deck's tabs, two hands, the reference phrase and the beat under it.
+
+   The dock is outside #view, so this rides a view swap out of band, as the
+   dock's key does (routes/views.py); a region of its own (service.REGIONS
+   "play-bar"). The patch form hx-includes it, by id: the phrase and "over the
+   beat" ride every patch post, or `_merge_arrangement` would read the box as
+   unticked.
+
+   The tabs (static/playdeck.js) open a panel of #play-deck over the keys —
+   the looper, the XY pad, the performance effects, the bass check — one at a
+   time, or none. Which is open is the browser's, on <html data-play>. #}
+<form id="play-bar" class="play-bar" aria-label="What plays with the sound"
+      {% if current_view == "editor" %}hx-post="/fragment/arrangement" hx-trigger="input delay:150ms, submit" hx-sync="this:queue last"
+      hx-include="#patch, [form=patch], #sound-bar, #play-bar" hx-swap="none"{% endif %}
+      {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
+  {% if current_view == "editor" %}
+  <span class="deck-tabs" role="group" aria-label="Play tools over the keys">
+    {% for id, icon, name, what in [
+      ("looper", "loop", "Looper", "Record what you play and stack it, twelve loops deep"),
+      ("xy", "pad", "XY pad", "Two settings under one finger"),
+      ("fx", "tone", "Effects", "Hold a pad to bend everything you hear"),
+      ("bass", "phone", "Bass check", "Is the low end safe in mono, and heard on a phone?")] %}
+    <button type="button" class="deck-tab" id="pd-{{ id }}" data-deck-tab="{{ id }}" data-i="{{ icon }}" aria-pressed="false" aria-controls="play-deck"
+            data-cmd="{{ name }}: show / hide" data-cmd-group="Play" title="{{ what }}. Press again to put it away">{{ name }}</button>
+    {% endfor %}
+  </span>
+  
+    {# its own region (service.REGIONS "hands"): never OOB in here #}
+    {% with oob = false %}{% include "fragments/hands.html" %}{% endwith %}
+    {# The phrase exists so a patch can be judged against something constant:
+       swapping sounds must not also swap what you are hearing them play.
+
+       Radio pills, not buttons with hx-post. An OOB swap of this form would
+       detach the clicked button before htmx dispatched the response's
+       HX-Trigger, so the new phrase never reached audio.js — the pill state
+       updated and the sound did not. As radios they ride the form's own
+       input->post->preview-ready path, which already works. #}
+    {# A song track's sound on Synths (`track_hear`): ▶ plays the track's
+       section at the song's level, in the mix or alone
+       (`StudioService.track_heard`), at the song's tempo and key — so the
+       loop's phrase, bpm and key, which it does not play, give way to them.
+       The radios ride this form's post like the phrase pills
+       (`fragment_arrangement` reads `edit_hear`). The loop's root and scale
+       still ride along, hidden: a post without them would reset the loop's
+       key (`_merge_arrangement` keeps an absent bpm, not an absent key).
+       #t-bpm carries the song's tempo, unnamed (never posted): audio.js
+       swaps a re-rendered section on its bar line. #}
+    {% if track_hear and track_hear.section %}
+    <fieldset class="tcluster" title="▶ plays the block you last opened on the Song page ({{ track_hear.pattern }} in {{ track_hear.section }}) at its level in the song — on its own, or with every other track"><legend>Hear</legend>
+      <div class="seg" role="radiogroup" aria-label="what ▶ plays">
+        <label>
+          <input type="radio" name="edit_hear" value="alone" {% if track_hear.hear != "mix" %}checked{% endif %}>
+          <span>this pattern</span>
+        </label>
+        <label>
+          <input type="radio" name="edit_hear" value="mix" {% if track_hear.hear == "mix" %}checked{% endif %}>
+          <span>in the mix</span>
+        </label>
+      </div>
+      <span class="sb-heard">{{ track_hear.pattern }} · {{ track_hear.section }}</span>
+    </fieldset>
+    {% else %}
+    <fieldset class="tcluster"><legend>Phrase</legend>
+      <div class="seg" role="radiogroup" aria-label="reference phrase">
+        {% for key, spec in phrases.items() %}
+        <label>
+          <input type="radio" name="phrase" value="{{ key }}"
+                 {% if key == audition %}checked{% endif %}>
+          <span>{{ spec.label }}</span>
+        </label>
+        {% endfor %}
+        {#- (▶ beat, under Beat ⋯, is the way to hear the beat alone: this pill
+            only shows a session already set to it) -#}
+        {% if audition == "none" %}
+        {#- no phrase (audition.NO_PHRASE): ▶ and Space play the beat alone,
+            the render ▶ beat plays, so the keys go over just the drums -#}
+        <label title="{{ 'No beat yet: pick one under Beat' if beat_pick.empty else 'No phrase: ▶ and Space play just the beat, to play the keys over it' }}">
+          <input type="radio" name="phrase" value="none"
+                 {% if audition == "none" %}checked{% endif %}{% if beat_pick.empty %} disabled{% endif %}>
+          <span>beat only</span>
+        </label>
+        {% endif %}
+      </div>
+    </fieldset>
+    {#- Beat ▾ (beatpick.py): which beat the phrase plays over — the loop's
+        own beat, the one Perform's rack and Drums show, so a pick changes
+        it there too. Each select posts itself (POST /fragment/beat/pick,
+        the other's value blanked by hx-vals) and `consume`s its input, so
+        this form's own post never fires with it; their first option ("")
+        is the beat as it is, and the bar comes back by its watch with it
+        chosen again. ▶ beat plays the beat alone (GET /beat.wav: the Drums
+        view's render), to play the keys over just the drums: audio.js
+        plays it, transport.js names it. -#}
+    <fieldset class="tcluster beat-pick"><legend class="visually-hidden">Beat</legend>
+      {#- data-bars: the phrase is one bar, so over the beat it loops the
+          beat's bars (transport.js names the length in ▶'s cue) -#}
+      <span class="seg vsbeat"><label title="play the phrase over the loop's beat (Beat picks which)">
+        <input type="checkbox" name="vs_beat" data-bars="{{ beat_pick.bars }}" {% if vs_beat %}checked{% endif %}>
+        <i class="led" aria-hidden="true"></i><span>Beat</span>
+      </label></span>
+      <label><span class="visually-hidden">beat</span><select class="field field-s bp-beat" name="beat_pick"
+              hx-post="/fragment/beat/pick" hx-trigger="input consume" hx-sync="this:queue last" hx-swap="none"
+              hx-vals='{"beat_kit": ""}'
+              data-cmd="Pick the beat" data-cmd-group="Beats" aria-label="the loop's beat"
+              title="The loop's beat — the same one the Loops page and Kit play, so a pick here changes it there too (Ctrl+Z on the Loops page takes it back). Picking one turns “over the beat” on">
+        <option value="" selected>{{ beat_pick.name }}{% if not beat_pick.empty %} · {{ beat_pick.bars | plural("bar") }}{% endif %}</option>
+        {% for group, opts in beat_pick.options %}
+        <optgroup label="{{ group }}">
+          {% for value, text, tip in opts %}<option value="{{ value }}" title="{{ tip }}">{{ text }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select></label>
+      <button type="button" class="btn btn-s btn-icon" popovertarget="beat-more" data-cmd="Beat: its kit, and the beat alone" data-cmd-group="Beats"
+              aria-label="the beat's kit, and the beat alone" title="The beat's kit, and ▶ the beat alone">⋯</button>
+      <div class="pop sb-menu beat-more" id="beat-more" popover aria-label="The beat">
+      <label><span>Kit</span><select class="field field-s bp-kit" name="beat_kit"
+              hx-post="/fragment/beat/pick" hx-trigger="input consume" hx-sync="this:queue last" hx-swap="none"
+              hx-vals='{"beat_pick": ""}'
+              data-cmd="Put a kit under the beat" data-cmd-group="Beats" aria-label="the beat's kit"
+              title="The kit the beat plays through: a kit's voices under the same beat (the Kit page's “Swap kit, keep beat”)">
+        <option value="" selected>{{ beat_pick.kit or "kit" }}</option>
+        {% for k in beat_pick.kits %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+      </select></label>
+      {# data-beat-key: the beat's render key (svc.beat_key, in this bar's
+         watch) — while ▶ beat plays, audio.js asks /beat.wav again only when it moves #}
+      <button type="button" id="play-beat" class="btn btn-s btn-play btn-toggle" data-player="beat"
+              data-plays="{{ beat_pick.label }}" data-beat-key="{{ beat_pick.key or '' }}" aria-pressed="false" {% if beat_pick.empty %}disabled{% endif %}
+              data-cmd="Play the beat alone" data-cmd-group="Transport"
+              aria-label="play the beat alone"><span class="when-off">▶ beat</span><span class="when-on">■ beat</span></button>
+      </div>
+    </fieldset>
+    {% endif %}
+
+    {% if track_hear %}
+    <fieldset class="tcluster" title="the song's tempo and key — change them on the Song page"><legend>Song</legend>
+      <span class="sb-heard"><input type="hidden" id="t-bpm" data-of="song" value="{{ "%g" | format(track_hear.bpm) }}">{{ track_hear.bpm | round | int }} bpm · {{ track_hear.root }} {{ track_hear.scale }}</span>
+    </fieldset>
+    {% else %}
+    {#- the key and the tempo are the keyboard dock's (kbd_key.html); the
+        page's clock reads the tempo here (audio.js), unnamed: never posted -#}
+    <input type="hidden" id="t-bpm" value="{{ "%g" | format(arrangement.bpm) }}">
+    {% endif %}
+
+  
+  {% endif %}
+</form>

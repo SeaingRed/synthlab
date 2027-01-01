@@ -209,7 +209,8 @@ def test_each_unit_declares_the_fields_it_reaches(tmp_path):
     """A unit's interface onto the service is written at the top of its
     class (bare annotations): exactly the instance fields its code touches.
     Reaching for one more is a deliberate, visible line. `regions` has no
-    class: its watches are handed the service, and reach only `state`."""
+    class: its watches are handed the service, and reach only `state` and
+    the chat (`agent`)."""
     fields = set(vars(create_app(data_dir=tmp_path).state.svc))
     units = [b for b in StudioService.__mro__[1:] if b is not object]
     assert {u.__module__.rsplit(".", 1)[1] for u in units} == {
@@ -227,7 +228,7 @@ def test_each_unit_declares_the_fields_it_reaches(tmp_path):
             f"{unit.__name__}: declared but unused {sorted(declared - reached)}, "
             f"used but undeclared {sorted(reached - declared)}"
         )
-    assert _service_attrs(PACKAGE / "regions.py") & fields == {"state"}
+    assert _service_attrs(PACKAGE / "regions.py") & fields == {"agent", "state"}
 
 
 def test_a_name_patched_on_the_package_is_the_one_the_units_call(tmp_path, monkeypatch):

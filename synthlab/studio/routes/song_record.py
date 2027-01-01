@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from ... import transitions
 from ...audio import read_pcm16
-from .. import clips, limits, record, schema, takeclean, takecoach, takestack
+from .. import clips, limits, meter, record, schema, takeclean, takecoach, takestack
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..clips import clip_dir, clip_safe, delete_clip, rename_clip, save_clip
@@ -90,10 +90,21 @@ def _seconds(form: dict, key: str) -> float:
 
 def _take_target(song: dict, pattern_id: str, form: dict) -> tuple[str, dict]:
     """A take's first post: the pattern it writes and its undo entry.
-    `new` makes a notes pattern for an empty cell; `unique=1` forks the
-    cell's shared pattern first ("make it unique" is the default)."""
+    `new` makes a pattern for an empty cell, in the section's meter;
+    `unique=1` forks the cell's shared pattern first ("make it unique" is
+    the default). A pattern written in another meter than the section's is
+    always forked, the copy in the section's (`fit_pattern`, what the
+    section was playing): its steps are not the section's, and the sections
+    in its own meter keep it whole. The entry's `copied` is that meter."""
     sid, tid = form.get("section_id"), form.get("track_id")
-    if pattern_id != "new" and form.get("unique") != "1":
+    at = sm.section_index(song, sid)
+    m = sm.section_meter(song, song["sections"][at]) if at is not None else None
+    other = (
+        pattern_id != "new"
+        and m is not None
+        and sm.pattern_meter(the_pattern(song, pattern_id)) != m
+    )
+    if pattern_id != "new" and form.get("unique") != "1" and not other:
         before = copy.deepcopy(the_pattern(song, pattern_id))
         return pattern_id, {"before": before}
     sec, track = the_section(song, sid), the_track(song, tid)
@@ -105,18 +116,20 @@ def _take_target(song: dict, pattern_id: str, form: dict) -> tuple[str, dict]:
             raise sm.SongError("That cell already holds a pattern.")
         bars = max(b for b in limits.BAR_CHOICES if b <= max(1, sec["bars"]))
         name = f"Take {len(song['patterns']) + 1}"
-        if track["kind"] == "drums":
-            pid = sm.add_pattern(song, "drums", name, {"bars": bars, "steps": 16})
-        else:
-            pid = sm.add_pattern(
-                song, "notes", name, {"bars": bars, "steps_per_bar": 16}
-            )
+        kind = "drums" if track["kind"] == "drums" else "notes"
+        count = "steps" if kind == "drums" else "steps_per_bar"
+        data = {"bars": bars, count: meter.sixteenths_choice(m)}
+        sm.set_pattern_meter(data, m)
+        pid = sm.add_pattern(song, kind, name, data)
         sm.set_cell(song, sid, tid, pid)
     else:
         if prev != pattern_id:
             raise sm.SongError("That cell holds another pattern.")
         pid = sm.make_unique(song, sid, tid)
-    return pid, {"before": None, "cell": [sid, tid, prev]}
+        if other:
+            song["patterns"][pid] = sm.fit_pattern(song["patterns"][pid], m)
+    first = {"before": None, "cell": [sid, tid, prev]}
+    return pid, first | ({"copied": m} if other else {})
 
 
 def _take_id(raw) -> str | None:
@@ -144,16 +157,6 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
     mode, grid = form.get("mode", "overdub"), form.get("grid", "1/16")
     if take is None or mode not in record.MODES or grid not in record.GRIDS:
         return svc.toast("Unreadable take.")
-    at = sm.section_index(s.song, form.get("section_id"))
-    if at is not None and sm.timed(s.song, s.song["sections"][at]):
-        # a take's times are folded onto steps at the song's 4/4 tempo
-        # (`record.window_steps`): a section keeping its own would be
-        # written to the wrong steps, so it is refused, said plainly
-        return svc.toast(
-            "Recording into a section with its own meter or tempo isn't "
-            "supported yet: record it in a 4/4 section at the song's tempo, "
-            "or draw it in the drawer."
-        )
     known = next((h for h in s.take_history if h["take"] == take), None)
     entry: dict = {"take": take}
     missed: list = []
@@ -172,19 +175,30 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
         t0, t1 = _seconds(form, "t0"), _seconds(form, "t1")
         steps = p["steps"] if kind == "drums" else p["steps_per_bar"]
         shape = {"bars": p["bars"], "steps_per_bar": steps}
-        # times are from the section's start: they fold by its cycle (the
+        # the section's own clock: its tempo, its bar, its ramp (a time
+        # under a ramp is read as the beat it fell on: `record.even_time`).
+        # Times are from the section's start: they fold by its cycle (the
         # pattern restarts at each) before they fold by the pattern. A
         # trimmed block (its span) starts its pattern at its own first bar:
         # times count from there, and a note outside it is not recorded
         si = sm.section_index(song, form.get("section_id"))
         sec = song["sections"][si] if si is not None else None
         cycle = sm.cycle_bars(song, sec) if sec else None
+        clock = (
+            sm.section_clock(song, sec)
+            if sec
+            else meter.Clock(song["bpm"], meter.bar_beats(sm.pattern_meter(p)))
+        )
+        for e in events:
+            e["t"] = record.even_time(e["t"], clock, cycle)
+        t0, t1 = (record.even_time(t, clock, cycle) for t in (t0, t1))
+        tempo = {"bpm": clock.bpm, "bar_beats": clock.bar_beats}
         block = (sec.get("spans") or {}).get(form.get("track_id")) if sec else None
         if block and sec["cells"].get(form.get("track_id")) != pid:
             block = None  # (the take is another cell's pattern)
         if known is None and mode == "replace":
-            lead = block[0] * record.bar_seconds(song["bpm"]) if block else 0.0
-            clear = record.window_steps(t0 - lead, t1 - lead, bpm=song["bpm"], **shape)
+            lead = block[0] * record.bar_seconds(**tempo) if block else 0.0
+            clear = record.window_steps(t0 - lead, t1 - lead, **tempo, **shape)
         if known is None:
             entry["base"] = copy.deepcopy(p)
             entry["clear"] = sorted(clear)
@@ -195,9 +209,11 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
                 "block": list(block) if block else None,
                 "section_id": form.get("section_id"),
                 "track_id": form.get("track_id"),
+                "bpm": clock.bpm,
+                "meter": sm.section_meter(song, sec) if sec else sm.pattern_meter(p),
             }
         where = {
-            "bpm": song["bpm"],
+            **tempo,
             "grid": grid,
             "cycle_bars": cycle,
             "block": tuple(block) if block else None,
@@ -215,7 +231,7 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
         heard[:] = events
 
     def then():
-        where = entry.pop("block", "")
+        where, copied = entry.pop("block", ""), entry.pop("copied", "")
         h = known
         if h is None:
             h = entry
@@ -225,6 +241,11 @@ def pattern_record(request: Request, pattern_id: str, form: StrForm, svc: Svc):
         raw.extend(heard[: max(0, limits.MAX_TAKE_RAW_EVENTS - len(raw))])
         h["after"] = copy.deepcopy(s.song["patterns"].get(h["pattern_id"]))
         said = {"song-recorded": {"pattern_id": h["pattern_id"], "take": take}}
+        if copied:
+            said["studio-toast"] = {
+                "message": f"Recording onto a {meter.parse(copied).label} copy of the "
+                "pattern: the original keeps its own meter."
+            }
         if missed:
             n = len(missed)
             said["studio-toast"] = {
@@ -292,7 +313,8 @@ def _coach_info(song: dict, h: dict, cleaned: takeclean.Cleaned, steps: int) -> 
         "kind": meta["kind"],
         "title": song.get("title", ""),
         "style": (song.get("gen") or {}).get("style", ""),
-        "bpm": song["bpm"],
+        "bpm": meta["bpm"],
+        "meter": meta["meter"],
         "key": takeclean.key_name(song["root"], song["scale_name"]),
         "section": sec["name"] if sec else "?",
         "others": others,
@@ -345,7 +367,8 @@ def take_clean(request: Request, form: StrForm, svc: Svc) -> Response | OutsideL
         takeclean.Take(
             kind=meta["kind"],
             raw=h["raw"],
-            bpm=song["bpm"],
+            bpm=meta["bpm"],
+            meter=meta["meter"],
             bars=p["bars"],
             steps=steps,
             grid=meta["grid"],

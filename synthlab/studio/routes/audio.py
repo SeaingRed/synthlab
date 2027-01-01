@@ -32,6 +32,7 @@ from ..render import (
     _to_wav_bytes,
     lane_note,
     patch_key,
+    preview_url,
 )
 from ..routing import OutsideLock, Svc, lock_free, render_outside_lock, studio_router
 from ..soundmeta import live_note_duration
@@ -65,7 +66,8 @@ def beat_wav(svc: Svc) -> Response:
     if not svc.state.arrangement.drums:
         return Response(status_code=404)
     result = svc.render("drums")
-    return RedirectResponse(f"/preview/{result.key}.wav", status_code=303)
+    # (`?passes=N` when its hits rest by chance: audio.js keeps time by one)
+    return RedirectResponse(preview_url(result), status_code=303)
 
 
 NOTE_RE = re.compile(r"^[A-G]#?-?[0-9]$")

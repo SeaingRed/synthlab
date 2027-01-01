@@ -74,7 +74,7 @@ hx-post="{{ r.url if one else r.url[op] }}" hx-vals='{{ all | tojson }}'
               data-cmd="{{ cmd }}: band ({{ r.title }})" data-cmd-group="{{ group }}"
               {{ post(r, "set", {"index": idx | string, "name": "band"}) }} hx-include="this"
               {{ r.value | safe }} hx-trigger="change" hx-sync="this:queue last">
-        {% for key, label in u.bands %}<option value="{{ key or 'full' }}" {% if u.band == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% for key, label in u.bands %}<option value="{{ key or 'full' }}"{{ oa("band", key) }} {% if u.band == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
       {% endif %}
       <span class="fx-acts">
@@ -88,16 +88,16 @@ hx-post="{{ r.url if one else r.url[op] }}" hx-vals='{{ all | tojson }}'
         <div popover id="{{ pid }}" class="panel-presets pop menu"
              aria-label="{{ u.label }} presets">
           {% for pname in u.presets %}
-          <button type="button" class="menu-item" data-menu="Preset: {{ pname }}" popovertarget="{{ pid }}" popovertargetaction="hide"
+          <button type="button" class="menu-item" data-i="tone" data-menu="Preset: {{ pname }}" popovertarget="{{ pid }}" popovertargetaction="hide"
                   data-cmd="{{ cmd }}: {{ pname }} ({{ r.title }})" data-cmd-group="{{ group }}"
                   {{ post(r, "set", {"index": idx | string, "name": "recall", "value": pname}) }}
                   {{ r.value | safe }}>{{ pname }}</button>
           {% endfor %}
           {% if u.presets %}<hr class="menu-sep">{% endif %}
-          <button type="button" class="menu-item" data-menu="Defaults: every setting back" popovertarget="{{ pid }}" popovertargetaction="hide"
+          <button type="button" class="menu-item" data-i="undo" data-menu="Defaults: every setting back" popovertarget="{{ pid }}" popovertargetaction="hide"
                   data-cmd="{{ cmd }}: defaults ({{ r.title }})" data-cmd-group="{{ group }}"
                   {{ post(r, "set", {"index": idx | string, "name": "recall", "value": "defaults"}) }}
-                  {{ r.value | safe }}>↺ Defaults</button>
+                  {{ r.value | safe }}>Defaults</button>
         </div>
         <button type="button" class="btn btn-ghost btn-icon btn-s" data-menu="Move earlier in the chain" title="earlier in chain"
                 {% if focus == (r.scope, idx, "earlier") %}autofocus{% endif %}
@@ -131,26 +131,29 @@ hx-post="{{ r.url if one else r.url[op] }}" hx-vals='{{ all | tojson }}'
       {% endif %}
     </div>
     {% endif %}
+    {#- a parameter another choice leaves unread (`fxrack.unread`: a synced
+        unit's own rate) keeps its control, hidden, until it is read again -#}
+    {% set first = u.params | rejectattr("unread") | map(attribute="name") | first %}
     {% for p in u.params %}
     {% set says = p.name | replace("_", " ") %}
     {% if p.choices %}
     {#- a parameter that is a choice (`FX_UNITS[kind]["choices"]`): its
         index is the stored value, the menu names it -#}
-    <label class="fx-param fx-choice">{{ says }}
+    <label class="fx-param fx-choice"{% if p.unread %} hidden{% endif %}>{{ says }}
       <select class="field field-s" name="value" id="fx-{{ r.id }}-{{ idx }}-{{ p.name }}" aria-label="{{ u.label }} {{ says }}"
               data-cmd="{{ cmd }}: {{ p.name }} ({{ r.title }})" data-cmd-group="{{ group }}"
-              {% if loop.first and focus == (r.scope, idx, "param") %}autofocus{% endif %}
+              {% if p.name == first and focus == (r.scope, idx, "param") %}autofocus{% endif %}
               {{ post(r, "set", {"index": idx | string, "name": p.name}) }} hx-include="this"
               {{ r.value | safe }} hx-trigger="change" hx-sync="this:queue last">
         {% for choice in p.choices %}<option value="{{ loop.index0 }}" {% if p.value | int == loop.index0 %}selected{% endif %}>{{ choice }}</option>{% endfor %}
       </select>
     </label>
     {% else %}
-    <label class="fx-param">{{ says }}
+    <label class="fx-param"{% if p.unread %} hidden{% endif %}>{{ says }}
       <input type="range" class="knob" name="value" id="fx-{{ r.id }}-{{ idx }}-{{ p.name }}" min="{{ p.lo }}" max="{{ p.hi }}"
              step="{{ 1 if p.whole else ((p.hi - p.lo) / 100) | round(4) }}" value="{{ p.value }}" data-default="{{ p.default }}"
              style="--fill: {{ fill(p.value, p.lo, p.hi) }}" aria-label="{{ u.label }} {{ says }}"
-             {% if loop.first and focus == (r.scope, idx, "param") %}autofocus{% endif %}
+             {% if p.name == first and focus == (r.scope, idx, "param") %}autofocus{% endif %}
              {{ post(r, "set", {"index": idx | string, "name": p.name}) }} hx-include="this"
              {{ r.value | safe }} hx-trigger="change" hx-sync="this:queue last">
       <output>{{ p.value | round(2) }}</output>

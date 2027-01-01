@@ -16,8 +16,8 @@
         hx-sync="this:queue last" hx-target="body" hx-swap="innerMorph">
     <label>kit sound <select class="field field-s" name="source"
                              title="the beat's sound: the eight synthesised voices, or a multi-sampled acoustic kit (its own rows, articulations and mics)">
-      <option value="" {% if not kit.acoustic %}selected{% endif %}>Electronic</option>
-      <option value="naked" {% if kit.acoustic %}selected{% endif %}>Acoustic (Naked Drums)</option>
+      <option value=""{{ oa("kit", "") }} {% if not kit.acoustic %}selected{% endif %}>Electronic</option>
+      <option value="naked"{{ oa("kit", "naked") }} {% if kit.acoustic %}selected{% endif %}>Acoustic (Naked Drums)</option>
     </select></label>
   </form>
   {%- if kit.job %}

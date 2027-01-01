@@ -43,7 +43,7 @@
     <header class="side-head">
       <div class="side-tabs"><div class="side-list" role="tablist" aria-label="Browse">
         <button type="button" role="tab" class="side-tab" data-shelf-tab="sounds" aria-selected="false" data-cmd="Browser: sounds" data-cmd-group="Song"
-                title="Every sound: click or ↑ ↓ to hear it on the selected track, drag it onto a track">Sounds</button>
+                title="Every sound: click or use the arrow keys to hear it on the selected track, drag it onto a track">Sounds</button>
         <button type="button" role="tab" class="side-tab" data-shelf-tab="beats" aria-selected="false" data-cmd="Browser: beats" data-cmd-group="Song"
                 title="The beats you have kept: they go on the drums">Beats</button>
         <button type="button" role="tab" class="side-tab" data-shelf-tab="loops" aria-selected="true" data-cmd="Browser: loops" data-cmd-group="Song"
@@ -79,7 +79,6 @@
     {% include "fragments/song_pool.html" %}
   </aside>
   {% include "fragments/song_arranger.html" %}
-  {% include "fragments/song_ask.html" %}
   {#- the inspector: its bar, then the one pane its tab shows -#}
   {% include "fragments/song_insp.html" %}
   {% include "fragments/song_drawer.html" %}

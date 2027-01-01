@@ -57,11 +57,12 @@ pass is therefore a whole cycle.
 
 **A pattern's chance lane and its timing inside a step render as the
 loop's** (`song.md`, "Patterns carry timing and chance"). A
-section whose notes patterns hold any chance (`song_model.has_chance`)
-is **one cycle** — `cycle_bars` is its bars, as for a take, a lane or a
+section whose notes patterns hold any chance, or whose beat rolls
+(`song_model.has_chance`; `drums.md`, "Chance: a hash"), is **one cycle** — `cycle_bars` is its bars, as for a take, a lane or a
 span — and **always tiled** (`section_arrangement` skips the native
 path): `_flat` / `_tile_layer` tile the chance as `[chance, its step in
-the pattern, where its pass starts]` (`arrange.chance_tile`), so each
+the pattern, where its pass starts]` (`arrange.chance_tile`; a hit's the
+same way, `_tile_hits` / `_tile_probs`), so each
 pass of a pattern rolls afresh (`arrange.note_roll(..., at)`; the first
 pass rolls what the loop's grid rolls) and the timing as keys
 (`_tile_keys`). `window()` / `_crop_layer` crop both; a chance value keeps
@@ -384,9 +385,30 @@ its `ramp` ([to, over beats, at beats]; `song_model.section_arrangement`).
 the cap. Under a ramp every note and hit is placed through the clock
 (`arrange.TempoSong`), a note's length is the clock's from where it
 starts, every lane takes the time-ordered path, and a lane drawn in bars
-is read in bars (`meter.warp`). The FX still run at the section's opening
-tempo (synced LFOs, delays, a pump); the sidechain's kicks follow the
-ramp. A stem key carries the meter and the ramp only when set
+is read in bars (`meter.warp`).
+
+**The synced FX follow the ramp too** (`fxrack.RampClock`, handed to a unit
+by `unit_args`; `tests/studio/test_ramp_fx.py`): the gate's 16ths, the
+pump's beats (as the sidechain's kicks always did), a synced LFO's phase
+(chorus, phaser, flanger, auto-filter, tremolo: `effects.Synced`), the beat
+repeat's steps and repeats and the tape stop's window all fall on the
+ramp's beats. What rings past the cycle meets the ramp from its start
+again, as the next pass does. **An echo** (delay, tape echo, ping-pong) is
+stepped, never swept: a delay time that moves bends its echoes' pitch, so
+what is played keeps the echo time of the tempo it was played at
+(`effects._echoes_in_tempo`: the input cut a beat at a time, at most
+sixteen stretches a cycle, each through the unit at its own time, summed).
+The first echo is on the grid to a twentieth of its length; later ones
+drift from it while the tempo moves on. That costs up to sixteen delays. Not followed:
+`reverse` (a synced one runs at the section's opening tempo: its segments
+are laid end to end from the start, and lengths that change would leave
+them off the beat or overlapping), a patch's own synced LFOs and envelope
+times (resolved once, `at_bpm`: a note is rendered without knowing where it
+starts) and the live keys, which play at the opening tempo. A chain that
+follows a ramp has `ramp_fx` in its stem key (`render._chain_clock`), as has
+every ramped section's key (`section_key`: the master's units follow as
+well); a section without a ramp keeps its render and its key. A stem key
+carries the meter and the ramp only when set
 (`render._bar_clock`).
 
 ## MIDI out and in, export formats

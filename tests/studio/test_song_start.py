@@ -790,7 +790,7 @@ def test_the_transition_form_lists_every_kind_and_follows_the_kinds_own_way(clie
     html = client.get("/view/song", headers=HX).text
     form = html[html.index('class="menu-row trans-form"') :][:3000]
     for kind in ("riser", "impact", "sweep", "swell", "subdrop", "bed"):
-        assert f'<option value="{kind}">{kind}</option>' in form
+        assert re.search(rf'<option value="{kind}"[^>]*>{kind}</option>', form), kind
     assert '<option value="" selected>auto</option>' in form
     r = post(
         client,

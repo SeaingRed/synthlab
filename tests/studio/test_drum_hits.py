@@ -653,12 +653,19 @@ def _section(drums, hits, bars=4, pattern_bars=1, swing=None, bpm=120.0, lane=Fa
     return song, sid
 
 
-def _loop_beats(arr, reps) -> dict:
-    length = arr.drum_bars * 4.0
-    return {
-        v: sorted(round(b + r * length, 9) for r in range(reps) for b, _g in hs)
-        for v, hs in drum_hits(arr)
-    }
+def _beats(arr) -> dict:
+    return {v: sorted(round(b, 9) for b, _g in hs) for v, hs in drum_hits(arr)}
+
+
+def _first(beats: dict, n: float = 4.0) -> dict:
+    """The hits of the first `n` beats (a hit nudged to before the cycle's
+    first beat is at its end, so it is not among them)."""
+    return {v: [b for b in bs if b < n - 0.1] for v, bs in beats.items()}
+
+
+def _loop_inputs(arr) -> RenderInputs:
+    inp = RenderInputs(patch=Patch(), arr=arr, parts=("drums",))
+    return sm.loop_passes(inp, render.LOOP_CAP_SECONDS)
 
 
 def _window_beats(parts) -> dict:
@@ -669,31 +676,121 @@ def _window_beats(parts) -> dict:
     return {v: sorted(x) for v, x in out.items()}
 
 
-def test_a_pattern_rolls_the_same_looping_in_a_section_and_in_every_chunk(monkeypatch):
-    """The loop on Perform, the section playing it natively, the section
-    tiled onto one flat cycle, and that cycle cut into chunks: one set of
-    hits, repeat after repeat."""
-    loop = _arr(BEAT["drums"], BEAT["hits"], drum_row_swing=BEAT["swing"])
-    want = _loop_beats(loop, 4)
-    assert 0 < len(want["hat"]) < 4 * 6  # some rolled away, some kept
-    song, sid = _section(BEAT["drums"], BEAT["hits"], swing=BEAT["swing"])
-    native = sm.section_arrangement(song, song["sections"][0])
-    assert not native.flat
-    assert native.arr.drum_hits == loop.drum_hits and native.arr.drum_row_swing == {
-        "hat": 0.2
-    }
-    assert _loop_beats(native.arr, 4) == want
-    song, sid = _section(BEAT["drums"], BEAT["hits"], swing=BEAT["swing"], lane=True)
+def test_every_pass_of_a_beat_rolls_afresh_in_the_loop_a_section_and_its_chunks(
+    monkeypatch,
+):
+    """The loop's four passes, a section's cycle (with or without a lane)
+    and that cycle cut into chunks: one set of hits, no two passes alike,
+    the first what the pattern rolls on its own."""
+    one = _arr(BEAT["drums"], BEAT["hits"], drum_row_swing=BEAT["swing"])
+    loop = _loop_inputs(one)
+    assert loop.passes == 4 and loop.arr.drum_bars == 4
+    want = _beats(loop.arr)
+    assert _first(want) == _first(_beats(one))
+    bars = [
+        {(v, round(b - 4 * r, 6)) for v, bs in want.items() for b in bs if b // 4 == r}
+        for r in range(4)
+    ]
+    assert len({frozenset(b) for b in bars}) > 1
+    assert _beats(_loop_inputs(one).arr) == want  # the same every time
+    for lane in (False, True):
+        song, _sid = _section(
+            BEAT["drums"], BEAT["hits"], swing=BEAT["swing"], lane=lane
+        )
+        sec = song["sections"][0]
+        assert sm.has_chance(song, sec) and sm.cycle_bars(song, sec) == 4
+        flat = sm.section_arrangement(song, sec)
+        assert flat.flat and flat.arr.drum_bars == 4
+        assert _beats(flat.arr) == want
+        for cap, windows in (
+            (2.0, [(0, 1), (1, 2), (2, 3), (3, 4)]),
+            (6.0, [(0, 3), (3, 4)]),
+        ):
+            monkeypatch.setattr(render, "MAX_LOOP_SECONDS", cap)
+            assert section_windows(flat) == windows
+            assert _window_beats(flat) == want
+
+
+def test_a_rows_own_chance_rolls_afresh_each_pass_too(monkeypatch):
+    """The mixer's `prob`: the first pass rests what the loop always rested
+    (the kit's seeded draw), later ones roll on a hash, and the chunks of a
+    section agree with the whole."""
+    cells = [["hat", s] for s in range(16)] + [["kick", 0], ["kick", 8]]
+    mix = {"hat": {"prob": 0.5}}
+    one = _arr(cells, drum_mix=mix, drum_humanize=0.4)
+    loop = _loop_inputs(one)
+    assert loop.passes == 4
+    was = {f"hat.{s}" for s in range(16)} & set(arrange.drum_rests(one))
+    rests = arrange.drum_rests(loop.arr)
+    by_pass = [
+        {f"hat.{s}" for s in range(16) if f"hat.{s + 16 * r}" in rests}
+        for r in range(4)
+    ]
+    assert by_pass[0] == was and 0 < len(was) < 16
+    assert len({frozenset(p) for p in by_pass}) == 4
+    assert all(2 <= len(p) <= 14 for p in by_pass)
+    song, _sid = _section(cells, {})
+    song["tracks"][0]["drum_mix"] = mix
     flat = sm.section_arrangement(song, song["sections"][0])
-    assert flat.flat and flat.arr.drum_bars == 4
-    whole = {v: sorted(round(b, 9) for b, _g in hs) for v, hs in drum_hits(flat.arr)}
-    assert whole == want
+    assert flat.flat
+    whole = _beats(flat.arr)
     monkeypatch.setattr(render, "MAX_LOOP_SECONDS", 2.0)
-    assert section_windows(flat) == [(0, 1), (1, 2), (2, 3), (3, 4)]
-    assert _window_beats(flat) == want
-    monkeypatch.setattr(render, "MAX_LOOP_SECONDS", 6.0)
-    assert section_windows(flat) == [(0, 3), (3, 4)]
-    assert _window_beats(flat) == want
+    assert len(section_windows(flat)) == 4
+    assert _window_beats(flat) == whole
+
+
+def test_each_repeat_of_a_section_rolls_its_own_hits_and_the_midi_file_says_so():
+    song, sid = _section(BEAT["drums"], BEAT["hits"], bars=2)
+    sec = song["sections"][0]
+    sec["repeats"] = 3
+    parts = sm.section_arrangement(song, sec)
+    assert sm.parts_chance(parts) and sm.repass(parts, 0) is parts
+    passes = [sm.repass(parts, j) for j in range(3)]
+    beats = [_beats(p.arr) for p in passes]
+    assert beats[0] != beats[1] and beats[1] != beats[2] and beats[0] != beats[2]
+    keys = {render.section_key(p, None) for p in passes}
+    assert len(keys) == 3
+    (track,) = midi_bridge.song_file(song).tracks
+    assert sorted((round(n.start, 6), n.pitch) for n in track.notes) == sorted(
+        (round(b + 8.0 * j, 6), midi_bridge.GM_DRUMS[v])
+        for j in range(3)
+        for v, bs in beats[j].items()
+        for b in bs
+    )
+
+
+def test_a_beat_that_rolls_nothing_keeps_its_key_and_its_one_pass():
+    """Only odds between never and always are a chance: everything else is
+    one pass under the key it had (a kick at 0 %, a muted row's odds)."""
+    for hits, mix in (
+        ({}, {}),
+        ({"hat.4": {"v": 0.5, "r": 2}}, {"hat": {"level": 0.5}}),
+        ({"hat.4": {"p": 0.0}}, {}),
+        ({"hat.4": {"p": 0.5}}, {"hat": {"mute": True, "prob": 0.5}}),
+    ):
+        arr = _arr(BEAT["drums"], hits, drum_mix=mix)
+        inp = RenderInputs(patch=Patch(), arr=arr, parts=("drums",))
+        assert sm.loop_passes(inp, render.LOOP_CAP_SECONDS) is inp
+        assert not arrange.drum_chance(arr)
+        song, _sid = _section(BEAT["drums"], hits)
+        song["tracks"][0]["drum_mix"] = mix
+        sec = song["sections"][0]
+        parts = sm.section_arrangement(song, sec)
+        assert not parts.flat and sm.repass(parts, 2) is parts
+    # the synth alone hears no drum's odds
+    arr = _arr(BEAT["drums"], BEAT["hits"])
+    synth = RenderInputs(patch=Patch(), arr=arr, parts=("synth",))
+    assert sm.loop_passes(synth, render.LOOP_CAP_SECONDS) is synth
+
+
+def test_the_sidechain_follows_the_rolled_kicks_of_every_pass():
+    cells = [["kick", s] for s in range(0, 16, 2)]
+    hits = {f"kick.{s}": {"p": 0.5} for s in range(0, 16, 2)}
+    loop = _loop_inputs(_arr(cells, hits)).arr
+    played = [round(b * 4) for b in _beats(loop)["kick"]]
+    assert kick_steps(loop) == played and 8 < len(played) < 24
+    bars = {tuple(s % 16 for s in played if s // 16 == r) for r in range(4)}
+    assert len(bars) > 1
 
 
 @pytest.mark.parametrize("cap", [2.0, 4.0, 6.0], ids=["4 chunks", "2 chunks", "3+1"])
@@ -728,15 +825,22 @@ def test_a_cycle_with_per_hit_data_in_chunks_is_the_cycle_in_one_piece(
     assert np.max(np.abs(whole.base[at : at + 300])) > 0.1
 
 
+CERTAIN = {
+    k: {f: v for f, v in h.items() if f != "p"}
+    for k, h in BEAT["hits"].items()
+    if set(h) != {"p"}
+}
+
+
 def test_a_native_section_is_its_loop_wrap_tiled(monkeypatch):
     """A section that plays its beat natively renders the loop's own
     render: its cycle with its tail folded onto the start is the loop's
     wrap-tiled stem — the early hat of step 0 at the end, ringing round."""
-    song, sid = _section(BEAT["drums"], BEAT["hits"], swing=BEAT["swing"], bars=2)
+    song, sid = _section(BEAT["drums"], CERTAIN, swing=BEAT["swing"], bars=2)
     parts = sm.section_arrangement(song, song["sections"][0])
     assert not parts.flat and parts.cycle_bars == 1
     audio = section_audio(parts)
-    loop = _arr(BEAT["drums"], BEAT["hits"], drum_row_swing=BEAT["swing"])
+    loop = _arr(BEAT["drums"], CERTAIN, drum_row_swing=BEAT["swing"])
     ((_n, stem),) = render_stems(
         RenderInputs(patch=Patch(), arr=loop, parts=("drums",))
     )
@@ -797,14 +901,20 @@ def test_the_midi_file_holds_the_hits_the_audio_plays():
     early = [n for n in track.notes if n.pitch == 42 and n.start > 3.9]
     assert len(early) == 1 and early[0].start == pytest.approx(4 - 0.25 * 0.25)
     assert early[0].velocity == round(0.5 * 127)
-    # the song's file: the same hits a pass, pass after pass
-    song, sid = _section(BEAT["drums"], BEAT["hits"], swing=BEAT["swing"])
+    # the song's file: the same hits a pass, pass after pass, with no chance
+    plain = _arr(BEAT["drums"], CERTAIN, drum_row_swing=BEAT["swing"])
+    got = sorted(
+        (round(b, 9), midi_bridge.GM_DRUMS[v])
+        for v, hs in drum_hits(plain)
+        for b, _g in hs
+    )
+    song, sid = _section(BEAT["drums"], CERTAIN, swing=BEAT["swing"])
     sfile = midi_bridge.song_file(song)
     (strack,) = sfile.tracks
     assert sorted((round(n.start, 9), n.pitch) for n in strack.notes) == sorted(
         (round(b + r * 4.0, 9), p) for r in range(4) for b, p in got
     )
-    song, sid = _section(BEAT["drums"], BEAT["hits"], swing=BEAT["swing"], lane=True)
+    song, sid = _section(BEAT["drums"], CERTAIN, swing=BEAT["swing"], lane=True)
     (ftrack,) = midi_bridge.song_file(song).tracks
     assert sorted((round(n.start, 9), n.pitch) for n in ftrack.notes) == sorted(
         (round(b + r * 4.0, 9), p) for r in range(4) for b, p in got
@@ -812,9 +922,9 @@ def test_the_midi_file_holds_the_hits_the_audio_plays():
 
 
 def test_the_sidechain_ducks_where_a_kick_with_per_hit_data_lands():
-    """A chance is not followed (0 is: the hit never plays); a nudge and a
-    ratchet are — they are facts of the pattern, not rolls; swing is not,
-    as before. Plain kicks stay whole numbers."""
+    """A chance is followed (this 0.5 rests; the live keys, `rolled` False,
+    duck on it all the same), and so are a nudge and a ratchet; swing is
+    not. Plain kicks stay whole numbers."""
     cells = [["kick", 0], ["kick", 4], ["kick", 8], ["kick", 12], ["kick", 14]]
     arr = _arr(
         cells,
@@ -827,18 +937,20 @@ def test_the_sidechain_ducks_where_a_kick_with_per_hit_data_lands():
         },
         drum_row_swing={"kick": 0.4},
     )
-    assert kick_steps(arr) == [15.75, 4, 4.5, 8.5, 14]
+    rests = arrange.drum_rests(arr)
+    assert rests.pop("kick.12") == "hit"
+    want = [15.75, 4, 4.5, *([] if rests else [8.5]), 14]
+    assert kick_steps(arr) == want
+    assert kick_steps(arr, rolled=False) == [15.75, 4, 4.5, 8.5, 14]
     assert all(isinstance(s, int) for s in kick_steps(arr) if s in (4, 14))
     times = _kick_times(arr)
-    assert times[:5] == pytest.approx(
-        [15.75 * STEP, 4 * STEP, 4.5 * STEP, 8.5 * STEP, 14 * STEP]
-    )
-    # ... and they are the times the kick sounds, the unrolled 0.5 included
+    n = len(want)
+    assert times[:n] == pytest.approx([x * STEP for x in want])
+    # ... and they are the times the kick sounds
     sounded = [
         b * 0.5 for b, _g in dict(drum_hits(replace(arr, drum_row_swing={})))["kick"]
     ]
-    assert len(sounded) >= 4
-    assert all(any(abs(t - x) < 1e-9 for x in times[:5]) for t in sounded)
+    assert sorted(sounded) == pytest.approx(sorted(times[:n]))
     # the stem key follows them
     units = [{"kind": "sidechain", "params": {"depth": 0.7, "release": 0.2}}]
     assert render._chain_clock(units, arr)["kicks"] == sorted(kick_steps(arr))

@@ -128,7 +128,13 @@
      light (`.btn > .led`, lit while aria-pressed), never an "on"/"off" word. #}
   {% set PLAYS = {"note": "a note", "triad": "a triad", "7th": "a 7th chord", "9th": "a 9th chord", "power": "a power chord", "octave": "an octave"} %}
   {% set SHORT = {"note": "note", "triad": "triad", "7th": "7th", "9th": "9th", "power": "power", "octave": "oct"} %}
-  {% set SURFACES = [("piano", "piano keys"), ("notes", "notes in key"), ("chords", "chords in key (I–VII)"), ("major", "major chords"), ("minor", "minor chords"), ("seventh", "7th chords"), ("extended", "extended chords"), ("sus", "sus chords"), ("dim", "dim chords"), ("aug", "aug chords"), ("add", "add chords"), ("altered", "altered chords"), ("harmonics", "harmonics"), ("off", "nothing")] %}
+  {% set SURFACES = [
+    ("Notes", [("piano", "piano keys"), ("notes", "notes in key"), ("run:penta", "pentatonic (5 safe notes)"), ("run:blues", "blues notes"), ("run:bass", "bass notes in key"), ("harmonics", "harmonics")]),
+    ("Chords in key, I to VII", [("chords", "triads"), ("deg:7th", "7ths"), ("deg:9th", "9ths"), ("deg:6th", "6ths"), ("deg:add9", "add9"), ("deg:sus2", "sus2"), ("deg:sus4", "sus4"), ("deg:quartal", "stacked fourths"), ("deg:power", "power chords")]),
+    ("Colour around the key", [("deg:borrowed", "borrowed (parallel key)"), ("deg:secondary", "the dominant of each"), ("deg:tritone", "tritone subs"), ("deg:passing", "passing diminished")]),
+    ("One type, C up to B", [("major", "major chords"), ("minor", "minor chords"), ("seventh", "7th chords"), ("extended", "extended chords"), ("sus", "sus chords"), ("dim", "dim chords"), ("aug", "aug chords"), ("add", "add chords"), ("altered", "altered chords")]),
+    ("", [("off", "nothing")])] %}
+  {% macro surfaces() %}{% for group, rows in SURFACES %}{% if group %}<optgroup label="{{ group }}">{% endif %}{% for m, say in rows %}<option value="{{ m }}">{{ say }}</option>{% endfor %}{% if group %}</optgroup>{% endif %}{% endfor %}{% endmacro %}
   <div class="kbd-bar" role="group" aria-label="what the keys play">
     <div class="kbd-grp kbd-play" role="group" aria-labelledby="kbd-play-cap" data-menu-section="Play">
       <span class="caps" id="kbd-play-cap">Play</span>
@@ -185,31 +191,32 @@
         <div popover id="arp-pop" class="pop arp-pop" aria-labelledby="arp-pop-title">
           <h3 class="caps" id="arp-pop-title">Keys arp</h3>
           <span class="seg" role="group" aria-label="arp mode">
-            {% for v, g, say in ARP_MODES %}<button type="button" data-arp-mode="{{ v }}" aria-pressed="{{ 'true' if v == 'up' else 'false' }}" data-cmd="Keys arp mode: {{ say.split(':')[0] }}" title="{{ say }}">{{ g }}</button>{% endfor %}
+            {% for v, g, say in ARP_MODES %}<button type="button" data-arp-mode="{{ v }}" aria-pressed="{{ 'true' if v == 'up' else 'false' }}" data-say="{{ say }}" data-cmd="Keys arp mode: {{ say.split(':')[0] }}" title="{{ say }}">{{ g }}</button>{% endfor %}
           </span>
-          <span class="seg" role="group" aria-label="arp rate">
+          <p class="arp-say" id="arp-say" role="status"></p>
+          <span class="seg" role="group" aria-label="arp rate" data-for="up down updown random played chord">
             {% for r in ["1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"] %}<button type="button" data-arp-rate="{{ r }}" aria-pressed="{{ 'true' if r == '1/8' else 'false' }}" data-cmd="Keys arp rate: {{ r }}" title="a note every {{ r | replace('T', ' triplet') }}">{{ r }}</button>{% endfor %}
           </span>
-          <span class="seg" role="group" aria-label="arp octaves">
+          <span class="seg" role="group" aria-label="arp octaves" data-for="up down updown random played chord">
             {% for n in [1, 2, 3, 4] %}<button type="button" data-arp-oct="{{ n }}" aria-pressed="{{ 'true' if n == 1 else 'false' }}" data-cmd="Keys arp over {{ n }} octave{{ 's' if n > 1 }}" title="over {{ n }} octave{{ 's' if n > 1 }}">×{{ n }}</button>{% endfor %}
           </span>
-          <label title="how long each note sounds, of its step">gate <output id="arp-gate-out">50%</output>
+          <label title="how long each note sounds, of its step" data-for="up down updown random played chord">gate <output id="arp-gate-out">50%</output>
             <input type="range" id="arp-gate" min="0.1" max="1" step="0.05" value="0.5" style="--fill: 50%" aria-label="arp gate, of a step"></label>
           <label title="the off-beat steps later, as the loop's swing">swing <output id="arp-swing-out">0%</output>
             <input type="range" id="arp-swing" min="0" max="0.6" step="0.05" value="0" style="--fill: 0%" aria-label="arp swing"></label>
           {#- the guitar hand (guitar.js, per browser: synthlab.guitar): the grip
               every chord takes, arp or not, and the ⫽ mode's strokes -#}
-          <label title="Guitar shape: every chord the keys and the pads play as a guitar holds it — strummed once (the strum knob is its speed), and a new chord stops the last. Off: the chord's own notes">guitar shape
+          <label data-for="strum" title="Guitar shape: every chord the keys and the pads play as a guitar holds it — strummed once (the strum knob is its speed), and a new chord stops the last. Following the keys: up the keyboard is up the neck. The typing keys' panel has the same choice, as chord shape">guitar shape
             <select class="field field-s" id="kbd-guitar" data-cmd="Keys guitar shape…">
-              <option value="">off</option>
+              <option value="">follows the keys</option>
               {% for v, (name, say) in guitar.SHAPES.items() %}<option value="{{ v }}" title="{{ say }}">{{ name }}</option>{% endfor %}
             </select></label>
-          <label title="The strokes the ⫽ strum mode plays on the chord you hold, on the tempo. Picking one turns the arp to ⫽ strum">strum pattern
+          <label data-for="strum" title="The strokes the ⫽ strum mode plays on the chord you hold, on the tempo. Picking one turns the arp to ⫽ strum">strum pattern
             <select class="field field-s" id="arp-strum" data-cmd="Keys arp: strum pattern…">
               {% for v, (name, text) in guitar.PATTERNS.items() if text %}<option value="{{ v }}" data-text="{{ text }}">{{ name }}</option>{% endfor %}
             </select></label>
           {#- the arp pattern's editor (fragments/arp_pattern.html): the ▦ mode plays it -#}
-          <button type="button" class="btn btn-s" popovertarget="arp-pat" data-cmd="Keys arp: edit the arp pattern"
+          <button type="button" class="btn btn-s" popovertarget="arp-pat" data-for="pattern" data-cmd="Keys arp: edit the arp pattern"
                   title="The arp pattern the ▦ mode plays — its steps (on, velocity, transpose, gate, chance, repeats), rate, direction, octaves, retrigger and the 12 slots. The grid arp plays the same pattern">▦ pattern…</button>
           {#- keyrec.js: ⟲ Capture of the arp's own notes -#}
           <button type="button" id="arp-print" class="btn btn-s" data-cmd="Print the keys arp to a loop"
@@ -315,6 +322,20 @@
                     title="Columns layout: 1–7 set the dock's octave (C1..C7), as in letters (Alt+N: the next choice)">oct</button>
           </span>
         </div>
+        {#- how every chord of three notes or more is laid out (chordkeys.js,
+            per browser: synthlab.chordShape; a guitar's grips are guitar.js's) -#}
+        <label class="kr-all kr-shape" title="How every chord you play is laid out — the keys', the pads', MIDI's. Smooth moves as few notes as it can from the chord before, so going up the keys need not go up in pitch. On a guitar: the grip a neck gives it, strummed"><span class="caps">chord shape</span>
+          <select class="field field-s" id="chord-shape" data-cmd="Chord shape: inversions, spread, smooth, guitar…">
+            <option value="">as built (root at the bottom)</option>
+            <optgroup label="On the keys">
+              <option value="inv1">1st inversion</option><option value="inv2">2nd inversion</option>
+              <option value="open">open (spread out)</option><option value="drop2">drop 2</option>
+              <option value="bass">with a bass note</option><option value="smooth">smooth (moves least)</option>
+            </optgroup>
+            <optgroup label="On a guitar">
+              {% for v, (name, say) in guitar.SHAPES.items() %}<option value="g:{{ v }}" title="{{ say }}">{{ name }}</option>{% endfor %}
+            </optgroup>
+          </select></label>
         {#- whole setups (keysetup.js `SETUPS`), lit while the settings are exactly it -#}
         <div class="ks-setups" id="ks-setups" role="group" aria-label="setups: what the typing keys play">
           {% for v, name, say in [
@@ -322,6 +343,12 @@
             ("notes", "Notes in key", "no wrong notes, low to high from Z to ]"),
             ("snake", "Notes, snake", "in key, each row turns back above the last"),
             ("chords", "Chords in key", "every row, I to VII and on up"),
+            ("harmony", "Harmony", "a column is one chord: bass, triad, 7th, sus4 up it"),
+            ("jazz", "Jazz", "bass, 7ths, 9ths; 1 – 7 lead into each"),
+            ("cinema", "Cinematic", "bass, triads, borrowed chords, sus2"),
+            ("strings", "Fourths", "like a guitar: each row 5 semitones up"),
+            ("grid", "Fourths in key", "one hand shape is a chord anywhere"),
+            ("solo", "Chords + solo", "left hand chords, right hand pentatonic"),
             ("split", "Chords + notes", "left hand chords, right hand notes"),
             ("drums", "Drums + notes", "left hand drums, right hand notes")] %}
           <button type="button" class="ks-setup" data-setup="{{ v }}" aria-pressed="false" data-cmd="Typing keys: {{ name }} ({{ say }})"><b>{{ name }}{% if v == "piano" %} <small>default</small>{% endif %}</b><span>{{ say }}</span></button>
@@ -353,6 +380,8 @@
                     title="Snake: every other row turns back, so the run carries on above where it ended — Z → /, then ' → A, then Q → ]. Set the rows to the same choice (all rows: notes or piano) to hear it">⇄ snake</button>
             <button type="button" data-roworder="level" aria-pressed="false" data-cmd="Typing rows order: level (every row starts on the same note)"
                     title="Level: no row carries on from another — each starts on the same note. With rows → sounds, the same notes on every row, a sound each">= level</button>
+            <button type="button" data-roworder="fourths" aria-pressed="false" data-cmd="Typing rows order: fourths (each row a fourth up)"
+                    title="Fourths: each row starts a fourth over the one under it, as a guitar's strings — five semitones on rows of piano keys, three notes on rows of notes in key. The same hand shape is the same chord anywhere">▦ fourths</button>
           </span>
         </div>
         {% set HALF_SAYS = "bottom row up: kick snare hat open-hat clap · kick snare rim tom tom2 · tom4 tom5 ride crash crash2 — the beat's own kit" %}
@@ -364,7 +393,7 @@
           <select class="field field-s" id="half-{{ h }}-plays" data-half="{{ h }}" data-set="plays" aria-label="{{ h }} half plays" data-cmd="Typing rows: the {{ h }} half plays"
                   title="What the {{ h }} hand's letters ({{ keys }}) play. Each half is a run of its own, so one changes without moving the other. The rows below: what this panel's rows say. Drums, {{ HALF_SAYS }}">
             <option value="rows">the rows below</option><option value="drums">drums</option>
-            {% for m, say in SURFACES %}<option value="{{ m }}">{{ say }}</option>{% endfor %}
+            {{ surfaces() }}
           </select>
           <select class="field field-s" id="half-{{ h }}-oct" data-half="{{ h }}" data-set="oct" aria-label="{{ h }} half octave"
                   title="The {{ h }} half's own octave, over the keyboard's (the drums have none)">
@@ -401,7 +430,7 @@
           <div class="kr-row">
             <kbd class="kr-name">{{ label }}</kbd>
             <select class="field field-s" name="row-{{ row }}" aria-label="{{ label }} row plays">
-              {% for m, say in SURFACES %}<option value="{{ m }}">{{ say }}</option>{% endfor %}
+              {{ surfaces() }}
             </select>
             {#- which layer the row plays while "rows → sounds" is on (rowsounds.js
                 disables it while that is off) -#}

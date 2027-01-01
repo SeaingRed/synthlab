@@ -3,11 +3,12 @@
 // the take itself (arming, the count-in's blips, stamping, the posts); this
 // file is what a player sees and plays while it runs, and what happens
 // after:
-// - The count-in counts down: "ready", 3, 2, 1 on the four beats of the
-//   bar before the take (`song-countin` from songrec.js), then "● rec",
+// - The count-in counts down: "ready", 3, 2, 1 on the beats of the bar
+//   before the take (a 3/4 section's "ready", 2, 1) (`song-countin` from songrec.js), then "● rec",
 //   big over the page (#rec-countdown, outside every region).
 // - The metronome: a tick on every beat while a take runs (#rec-click, on
-//   by default; the bar line ticks higher). Ticks go to the context's
+//   by default; the bar line ticks higher), in the section's own meter and
+//   tempo (click.js `clicksIn`). Ticks go to the context's
 //   destination, not the master, as click.js's do.
 // - Finger drums: with the drums lane armed, the keys A S D F G H J K and
 //   Z X C V B N M , play kick snare hat ohat clap tom rim crash (two keys
@@ -57,10 +58,10 @@
   }
   function hush() { shown.forEach(clearTimeout); shown = []; say(""); }
   document.addEventListener("song-countin", (e) => {
-    const { at, bar } = e.detail, c = S.getCtx(), lag = S.outLatency();
+    const { at, bar, beats } = e.detail, c = S.getCtx(), lag = S.outLatency();
     const ms = (t) => Math.max(0, (t + lag - c.currentTime) * 1000);
     hush();
-    ["ready", "3", "2", "1"].forEach((txt, k) => shown.push(setTimeout(() => say(txt, k > 0), ms(at + (k * bar) / 4))));
+    beats.forEach((q, k) => shown.push(setTimeout(() => say(k ? String(beats.length - k) : "ready", k > 0), ms(at + q * bar))));
     shown.push(setTimeout(() => say("● rec", false), ms(at + bar)));
     shown.push(setTimeout(() => say(""), ms(at + bar * 1.25)));
     ticking();
@@ -68,11 +69,11 @@
 
   // ---- the metronome while a take runs ----------------------------------------
   let tick = 0, last = -1;
-  function blip(t, accent) {
+  function blip(t, lvl) {
     const c = S.getCtx(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = accent ? 1760 : 1100;
+    o.frequency.value = [1100, 1320, 1760][lvl];
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(accent ? 0.35 : 0.22, t + 0.003);
+    g.gain.exponentialRampToValueAtTime([0.22, 0.27, 0.35][lvl], t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
     o.connect(g).connect(c.destination);
     o.start(t); o.stop(t + 0.05);
@@ -82,11 +83,8 @@
     const take = S.songTake?.();
     if (!take) { if (!S.songClock?.()?.playing) { clearInterval(tick); tick = 0; } return; }
     if (!$("rec-click")?.checked) return;
-    const c = S.getCtx(), beat = take.bar / 4, horizon = c.currentTime + 0.1;
-    let k = Math.max(0, Math.ceil((Math.max(c.currentTime, last + 0.001) - take.at0) / beat));
-    for (let t = take.at0 + k * beat; t < horizon; k++, t = take.at0 + k * beat) {
-      if (t > last) { blip(t, k % 4 === 0); last = t; }
-    }
+    const now = S.getCtx().currentTime;
+    for (const [t, lvl] of S.clicks.clicksIn(take.grid, Math.max(now, last + 0.001), now + 0.1)) { blip(t, lvl); last = t; }
   }
 
   // ---- finger drums ---------------------------------------------------------------
