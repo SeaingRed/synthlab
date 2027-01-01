@@ -265,7 +265,7 @@
   document.addEventListener("change", (e) => {
     const kb = e.target.closest?.("#kbd-bpm");
     if (!kb) return;
-    const v = Math.min(300, Math.max(30, Number(kb.value) || 120));
+    const v = Math.min(+kb.max, Math.max(+kb.min, Number(kb.value) || 120));
     kb.value = String(v);
     const src = document.querySelector('#view input[name="bpm"]:not([type="hidden"])');
     if (src) {
@@ -273,8 +273,9 @@
       src.dispatchEvent(new Event("input", { bubbles: true }));
       src.dispatchEvent(new Event("change", { bubbles: true }));
       if (src.form?.classList.contains("lab-grid")) src.form.requestSubmit?.();
-    } else {
-      S.post("/fragment/arrangement", { bpm: String(v) }); // the tempo alone: the merge keeps the rest
+    } else { // the tempo it shows: the song's while Synths edits a song track, else the loop's
+      const song = document.querySelector('#t-bpm[data-of="song"]');
+      S.post(song ? "/song/meta" : "/fragment/arrangement", { bpm: String(v) }); // the tempo alone: the merge keeps the rest
     }
   });
 

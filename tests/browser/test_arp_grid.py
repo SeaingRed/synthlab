@@ -40,7 +40,7 @@ def _until(page, check, what):
 def test_the_arp_is_edited_through_its_notes_on_the_roll(studio):
     _seed(studio.server)
     page = studio.open("perform")
-    studio.settle()
+    studio.quiet()
     page.click('[data-rack-show="notes"]')  # the roll large, as an arp is edited
     # Arp: the grid arp turns to its pattern and its notes come up
     page.click('[data-arp-edit="arp"]')
@@ -48,6 +48,7 @@ def test_the_arp_is_edited_through_its_notes_on_the_roll(studio):
     page.wait_for_selector("#transport .arp-hit", state="visible")
     page.wait_for_selector(".arp-strip", state="visible")
     assert page.locator(".arp-step").count() == ap.NEW_STEPS
+    studio.quiet()
     # a note of step 0 dragged down a row: the step moves down in key
     hit = page.locator('#transport .arp-hit[data-i="0"]').first
     # (in the middle of the roll's pane: the ruler and the lanes under the
@@ -66,17 +67,17 @@ def test_the_arp_is_edited_through_its_notes_on_the_roll(studio):
     _until(page, lambda: _steps(studio.server)[0]["tr"] != 0, "the step moved")
     assert _steps(studio.server)[0]["tr"] < 0
     # a click on a note of step 1: it rests; its number brings it back
-    studio.settle()
+    studio.quiet()
     one = page.locator('#transport .arp-hit[data-i="1"]').first
     one.scroll_into_view_if_needed()
     one.click()
     _until(page, lambda: _steps(studio.server)[1]["on"] is False, "the rest")
-    studio.settle()
+    studio.quiet()
     with page.expect_event("response", predicate=lambda r: r.request.method == "POST"):
         page.click('.arp-step[data-i="1"] .arp-on')
     _until(page, lambda: _steps(studio.server)[1]["on"] is True, "on again")
     # a bar dragged to its foot: the step's velocity near 0
-    studio.settle()
+    studio.quiet()
     page.locator('.arp-step[data-i="2"] .arp-bar').hover(trial=True)
     bar = page.locator('.arp-step[data-i="2"] .arp-bar').bounding_box()
     page.mouse.move(bar["x"] + bar["width"] / 2, bar["y"] + 4)

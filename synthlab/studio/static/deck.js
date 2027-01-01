@@ -323,7 +323,7 @@
   function handle(ev) {
     try {
       const i = ev?.index;
-      if (ev.type === "turn") turn(i, Math.max(-127, Math.min(127, Number(ev.ticks))));
+      if (ev.type === "turn") turn(i, Math.max(-127, Math.min(127, Number(ev.ticks))), ev.fine);
       else if (ev.type === "dialdown" || ev.type === "dialup") press(i, ev.type === "dialdown");
       else if (ev.type === "keydown") {
         const k = keys()[i];

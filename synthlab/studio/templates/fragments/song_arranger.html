@@ -198,8 +198,8 @@
                       <option value="{{ m }}"{% if sec.get('meter') == m %} selected{% endif %}>{{ meter.parse(m).label }}</option>
                       {%- endfor %}
                     </select></label>
-                    <label>bpm <input class="field field-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}" step="0.1"
-                                      value="{{ sec.get('bpm') if sec.get('bpm') else '' }}" placeholder="{{ song.bpm | round(1) }}" aria-label="{{ sec.name }}'s tempo"
+                    <label>bpm <input class="field field-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}" step="any"
+                                      value="{{ "%g" | format(sec['bpm']) if sec.get('bpm') else '' }}" placeholder="{{ song.bpm | round(1) }}" aria-label="{{ sec.name }}'s tempo"
                                       title="Its own tempo (empty: the song's): a slower section is a wider stretch of the playlist"></label>
                     <button type="button" class="btn btn-s menu-btn btn-toggle" aria-pressed="{{ 'true' if sec.get('ramp') else 'false' }}"
                             hx-post="/song/section/{{ sec.id }}/time" hx-swap="none" hx-include="this"

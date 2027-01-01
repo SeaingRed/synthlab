@@ -74,7 +74,7 @@
     htmx.ajax("POST", "/song/take/stack", { swap: "none", source: td, values: { op: "pick", section_id: td.dataset.sectionId, track_id: td.dataset.trackId, clip: take.dataset.clip, from: at[0], to: at[1] } });
   });
   document.addEventListener("pointercancel", end);
-  document.addEventListener("keydown", (e) => { if (drag && e.key === "Escape") { e.stopPropagation(); end(); } }, true);
+  document.addEventListener("keydown", (e) => { if (drag && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(); } }, true);
 
   // ---- the line being sung ---------------------------------------------------
   setInterval(() => {

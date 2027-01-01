@@ -18,11 +18,16 @@ import json
 from dataclasses import replace
 
 from synthlab.studio import arppattern as ap
-from tests.browser.test_keys_arp import HOOK, NOTES, _pitch, _triad_down, _triad_up
+from tests.browser.test_keys_arp import HOOK, NOTES, _pitch, _triad_up
 
 # a step's value as the editor the server drew holds it (what arppat.js reads)
 STEP = """([i, k, v]) => JSON.parse(
   document.querySelector('#arp-pat').dataset.pattern).steps[i][k] === v"""
+
+
+CHORD_DOWN = """(codes) => { for (const code of codes)
+  document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
+    { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true })); }"""
 
 
 def test_the_grid_arps_editor_writes_the_lanes_pattern_and_saves_a_slot(studio, server):
@@ -89,18 +94,24 @@ def test_the_keys_arp_plays_the_pattern_the_server_holds(studio, server):
     page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     page.locator(".view-head h1").click()
-    _triad_down(page)
+    # one chord: its keys within a few ms, as a hand plays it (three trips
+    # from the test can be over 30 ms apart, which is a new strike: the
+    # pattern's "note" retrig starts again, as it should)
+    page.evaluate(CHORD_DOWN, ["KeyA", "KeyD", "KeyG"])
     page.wait_for_timeout(1700)
     _triad_up(page)
     page.wait_for_timeout(300)
     ons = page.evaluate(NOTES, "noteOn")
     assert len(ons) >= 6, ons
     assert "".join(_pitch(n["freq"]) for n in ons[:6]) == "CEEGCC"
-    t0 = ons[0]["at"]
+    # the run's grid, read off its second note: the chord's own handlers can
+    # hold the first a few ms past its step (a note is never due in the past)
+    t0 = ons[1]["at"] - 0.5
+    assert 0 <= ons[0]["at"] - t0 + 1e-6 < 0.03
     want = [0.0, 0.5, 0.625, 0.75, 1.25, 1.375]
-    assert all(abs(n["at"] - t0 - w) < 1e-6 for n, w in zip(ons, want, strict=False)), (
-        ons
-    )
+    assert all(
+        abs(n["at"] - t0 - w) < 1e-6 for n, w in zip(ons[1:], want[1:], strict=False)
+    ), ons
     offs = {n["id"]: n["at"] for n in page.evaluate(NOTES, "noteOff")}
     assert abs(offs[ons[0]["id"]] - ons[0]["at"] - 0.9 * 0.25) < 1e-6
     assert abs(offs[ons[1]["id"]] - ons[1]["at"] - 0.45 * 0.25) < 1e-6

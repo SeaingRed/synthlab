@@ -1,12 +1,12 @@
 {# synthlab/studio/templates/fragments/pfx.html #}
 {# The Perform FX strip (static/pfx.js; docs synths.md, "Perform FX"): six
    hold pads on the whole output, after the volume, where the looper's
-   loops come in. Everything heard bends; nothing is recorded (the looper
-   records the mix before it). Hold to play; Shift+press latches, as does
+   loops come in. Everything heard bends, and a take, a looper loop and ⏺ resample hold
+   it as heard (S.recTap); an export does not. Hold to play; Shift+press latches, as does
    the keyboard's Enter or the palette. No route, no state. A module of the
    Synths page (`synths.pfx`). #}
 <section id="pfx" class="pfx panel module" data-module="synths.pfx" aria-label="Perform FX">
-  <h3 class="caps module-head" title="Hold a pad to bend everything you hear — keys, drums, the looper's loops — and let go to come back. Shift+press latches. Never recorded into a loop or a take.">Perform FX
+  <h3 class="caps module-head" title="Hold a pad to bend everything you hear — keys, drums, the looper's loops — and let go to come back. Shift+press latches. A take, a looper loop and ⏺ resample hold it, as heard; an export does not.">Perform FX
     <span class="summary-sub">hold · Shift latches</span></h3>
   <div class="pfx-pads" role="group" aria-label="Perform FX pads">
     {% for fx, label, hint in [

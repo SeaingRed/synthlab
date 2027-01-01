@@ -214,7 +214,9 @@ def test_the_take_names_the_clip_it_came_from_and_a_recording_forgets_it(client)
     assert "clip “verse 1”" in client.get("/view/voice").text
     _take(client)
     assert voice.read_lab(d)["take"] == {"kind": "recording", "name": "", "hash": ""}
-    assert "a recording" in client.get("/view/voice").text
+    html = client.get("/view/voice").text
+    said = re.search(r'class="voice-status ve-said"[^>]*>(.*?)</p>', html, re.S)[1]
+    assert "Recording" in said and "clip “" not in said
 
 
 def test_a_new_take_keeps_what_the_form_held(client):

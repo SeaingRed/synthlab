@@ -216,11 +216,19 @@ class Studio:
         page.on("console", self._console)
         page.on("pageerror", lambda e: self.problems.append(f"pageerror: {e}"))
         page.on("response", self._response)
+        self._asking: dict = {}  # requests under way (`quiet`)
+        page.on("request", self._request)
+        for done in ("requestfinished", "requestfailed"):
+            page.on(done, lambda r: self._asking.pop(r, None))
 
     def _console(self, msg) -> None:
         if msg.type == "error":
             where = msg.location.get("url", "")
             self.problems.append(f"console.error: {msg.text} [{where}]")
+
+    def _request(self, req) -> None:
+        if not req.url.endswith("/events"):  # the page's event stream never ends
+            self._asking[req] = req.url
 
     def _response(self, resp) -> None:
         if resp.status >= 500 and resp.url.startswith(self.url):
@@ -392,6 +400,19 @@ class Studio:
     def settle(self) -> None:
         """Pending htmx requests and the fetches they trigger have landed."""
         self.page.wait_for_load_state("networkidle")
+
+    def quiet(self, still: int = 150, limit: int = 10_000) -> None:
+        """No request has been under way for `still` ms: what the last edit
+        asked for, and what its answer fetched, is on the page. `settle`
+        cannot say this after the page's first load: "networkidle" is an
+        event of the navigation, and waiting for it again returns at once."""
+        since = waited = 0
+        while since < still:
+            if waited >= limit:
+                raise AssertionError(f"still asking: {sorted(self._asking.values())}")
+            self.page.wait_for_timeout(25)
+            waited += 25
+            since = 0 if self._asking else since + 25
 
     def responsive(self) -> bool:
         """The main thread answers within a second (a frozen page doesn't)."""

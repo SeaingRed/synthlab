@@ -453,7 +453,8 @@
   let geo = null;
   const regeo = () => { geo = null; };
   for (const ev of ["resize", "synthlab-geometry"]) addEventListener(ev, regeo);
-  document.addEventListener("htmx:after:settle", regeo);
+  // (an edit's answer is morphed in: ▶ and ⟳ loop come back as the server draws them, at rest)
+  document.addEventListener("htmx:after:settle", () => { regeo(); if (playing || loop) render(); });
   // The line moves on the COMPOSITOR: a linear animation from where it is to
   // where it will be a moment ahead (the plan's own bars: a ramp is
   // followed), restarted when it nears its end, drifts a pixel and a half,
@@ -542,13 +543,17 @@
     if (scroll) cell.scrollIntoView({ block: "nearest", inline: "nearest" });
     select(cell.dataset.sectionId);
   }
+  let shuts = false;
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && shuts && !e.defaultPrevented) G.post("/song/dock/close", { drawer: "1" });
+  });
   const MOVES = { "ArrowLeft": [0, -1], "ArrowRight": [0, 1], "ArrowUp": [-1, 0], "ArrowDown": [1, 0], "Home": [0, -1e3], "End": [0, 1e3] };
   window.addEventListener("keydown", (e) => {
     if (!($("song-topbar") || $("mixer-head")) || e.ctrlKey || e.metaKey || e.altKey) return; // the Mix view plays the song too
     const g = G.el(), k = e.key, drawer = $("song-drawer");
     if (k === "Escape") { // not while typing, nor while a menu or dialog owns Esc
-      if (($("song-insp") && !$("song-insp").hidden) && !S.isTypingTarget?.(e.target) && !document.querySelector(":popover-open, dialog[open]")) G.post("/song/dock/close", { drawer: "1" });
-      return;
+      shuts = (($("song-insp") && !$("song-insp").hidden) && !S.isTypingTarget?.(e.target) && !document.querySelector(":popover-open, dialog[open]"));
+      return; // ... and last: whatever else it calls off (a drag, a panel filling the page) comes first, below
     }
     if (S.keysBlocked(e.target)) return;
     if (k.toLowerCase() === "l" && !e.repeat) { loopKey(); return; }

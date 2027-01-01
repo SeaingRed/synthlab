@@ -117,7 +117,9 @@ voices — **nobody has listened**: timbre, tuning, clicks and latency are
 not checked. Once the group is installed in a venv, a plain `uv run pytest
 -q` runs them too (about a minute); `uv sync --all-extras` removes it
 again. Not in CI. A `wait_for_function` must be given an arrow function: a
-bare expression is `eval`ed in the page, which the CSP refuses.
+bare expression is `eval`ed in the page, which the CSP refuses. After an edit
+wait with `studio.quiet()`: `studio.settle()` waits for the page's first load
+only, and returns at once from then on.
 
 The native kernels (`crates/`, Rust via PyO3/maturin) install from
 prebuilt wheels in `crates/wheels/` (x64 and ARM64), so running needs no

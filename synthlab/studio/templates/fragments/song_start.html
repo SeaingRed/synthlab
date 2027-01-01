@@ -30,7 +30,7 @@
         </select></label>
       <label class="song-field" title="Beats a minute. Left empty, the style's own">tempo
         <input class="field field-s num-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}"
-               step="1" placeholder="style’s" aria-label="tempo of the next song"></label>
+               step="any" placeholder="style’s" aria-label="tempo of the next song"></label>
       <label class="song-field" title="The same seed lays down the same song. Left empty, a new one is drawn each time">seed
         <input class="field field-s num-s" type="number" name="seed" min="0" max="{{ limits.SEED_MODULO - 1 }}" step="1"
                placeholder="⚄" aria-label="seed of the next song"></label>

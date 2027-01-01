@@ -481,6 +481,9 @@ def test_the_mix_view_lights_its_meters_plays_and_a_mute_is_heard(studio, server
     _wait(page, lambda: _level(page, "td") > 0, "the beat's meter", timeout=20)
     assert _level(page, "t1") == 0
     assert page.evaluate("() => window.synthlab.songClock().playing")
+    # ... and ▶ still says so: the mute's answer redrew the bar
+    studio.quiet()
+    assert page.get_attribute("#mix-play", "aria-pressed") == "true"
     # the master meter is the live output
     _wait(
         page,
@@ -489,7 +492,10 @@ def test_the_mix_view_lights_its_meters_plays_and_a_mute_is_heard(studio, server
         ),
         "the master meter",
     )
-    page.keyboard.press("Space")  # Space stops, as on the Song page
+    # Space stops, as on the Song page (from a focused button it is that
+    # button's own: here it would take the mute back)
+    page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press("Space")
     page.wait_for_selector('#mix-play[aria-pressed="false"]')
     # the live mixer gives the meters back: lit again at rest, the mute dark
     _wait(page, lambda: _level(page, "td") > 0, "the meters at rest", timeout=20)

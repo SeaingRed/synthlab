@@ -39,8 +39,8 @@
               aria-label="stop everything" title="Stop everything (Shift+Space)">■</button>
       <label class="kbd-bpm" title="Tempo (BPM)">
         <span class="caps">bpm</span>
-        <input type="number" id="kbd-bpm" class="field field-s" min="30" max="300" step="1"
-               value="{{ arrangement.bpm | round | int if arrangement is defined else 120 }}" aria-label="tempo in bpm">
+        <input type="number" id="kbd-bpm" class="field field-s" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}" step="any"
+               value="{{ "%g" | format(arrangement.bpm) if arrangement is defined else 120 }}" aria-label="tempo in bpm">
       </label>
     </div>
     {% if arrangement is defined %}{% with oob = false %}{% include "fragments/kbd_key.html" %}{% endwith %}{% endif %}

@@ -29,7 +29,7 @@ def test_the_click_ticks_with_nothing_playing_and_stops_when_off(studio):
     start = page.evaluate("() => window.__ticks")
     page.wait_for_timeout(2000)
     ticks = page.evaluate("() => window.__ticks") - start
-    bpm = float(page.input_value('input[name="bpm"]'))
+    bpm = studio.server.state.arrangement.bpm  # (Synths has no bpm field)
     beats = 2.0 * bpm / 60
     assert beats - 2 <= ticks <= beats + 2, (ticks, beats)
     # nothing else started

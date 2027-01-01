@@ -247,11 +247,12 @@
     ctx.resume(); // a click is a gesture: a suspended context records silence
     if (jamRec) { jamRec.stop(); return; }
     const tap = ctx.createMediaStreamDestination(), chunks = [], t0 = ctx.currentTime;
-    out.connect(tap); // the whole output, the looper's loops too
+    const heard = window.synthlab.recTap(out); // the whole output, the looper's loops and the Perform FX too
+    heard.connect(tap);
     jamRec = new MediaRecorder(tap.stream);
     jamRec.ondataavailable = (ev) => chunks.push(ev.data);
     jamRec.onstop = async () => {
-      try { out.disconnect(tap); } catch {}
+      try { heard.disconnect(tap); } catch {}
       jamRec = null;
       clearInterval(jamTick);
       const btn = document.getElementById("jam-rec"), name = jamName();
@@ -345,9 +346,12 @@
   }
   // log-taper sliders (data-log): the visible range is a 0..1 position; the
   // hidden field before it carries the real value the form posts.
+  const unsent = new Map(); // a log slider's hidden field -> what was written in it, its post still to leave
+  const setTwin = (h, v) => { h.value = String(v); unsent.set(h, h.value); };
   const logVal = (t) => (+t.dataset.min) * Math.pow((+t.dataset.max) / (+t.dataset.min), +t.value);
   window.synthlab ??= {};
   window.synthlab.logVal = logVal;
+  window.synthlab.setTwin = setTwin; // tweaktype.js: a typed value, exact
   function syncOutput(t, v = t.dataset.log ? logVal(t) : Number(t.value)) {
     const out = (t.id && document.querySelector(`output[for="${CSS.escape(t.id)}"]`))
       || t.parentElement?.querySelector?.("output");
@@ -373,6 +377,8 @@
   const lineTime = () => heardTime() + lineMs / 1000;
   window.addEventListener("input", (e) => { if (e.target.id === "line-offset") e.stopPropagation(); }, true); // never the deck form's post
   window.addEventListener("change", (e) => { if (e.target.id !== "line-offset") return; e.stopPropagation(); lineMs = Math.max(-300, Math.min(300, Number(e.target.value) || 0)); try { localStorage.setItem("synthlab.lineOffset", String(lineMs)); } catch { /* blocked */ } }, true);
+  // (nor the volume's let-go: a knob with no name posted the tempo, and a render)
+  window.addEventListener("change", (e) => { if (e.target.id === "volume" || e.target.dataset?.volume !== undefined) e.stopPropagation(); }, true);
   const showLine = () => { const f = document.getElementById("line-offset"); if (f && !f.matches(":focus")) f.value = String(lineMs); };
   document.addEventListener("htmx:after:settle", showLine); document.addEventListener("DOMContentLoaded", showLine);
   // Launch quantise: a queued loop starts on the next BAR line, never at
@@ -619,7 +625,7 @@
     // the input handler wrote the step-snapped position's value (2202 for a
     // 2200 default); the default itself is exact, so post and show that
     if (t.dataset.log && t.previousElementSibling?.name) {
-      t.previousElementSibling.value = String(d);
+      setTwin(t.previousElementSibling, d);
       syncOutput(t, d);
     }
   });
@@ -658,7 +664,7 @@
     if (t && t.type === "range") {
       if (t.dataset.log) { // keep the posting field in step with the position
         const h = t.previousElementSibling;
-        if (h?.name) h.value = String(Math.round(logVal(t) * 100) / 100);
+        if (h?.name) setTwin(h, Math.round(logVal(t) * 100) / 100);
       }
       syncOutput(t);
     }
@@ -748,6 +754,13 @@
     const note = e.target.matches?.(".to-song") ? e.target.nextElementSibling : null;
     if (note?.matches("[popover]:not(:popover-open)") && note.textContent.trim()) note.showPopover({ source: e.target });
   });
+  // A log slider's posting field is hidden, so a redraw that lands between
+  // the move and its post (an Undo's answer, the whole page) put the server's
+  // value back in it, where the slider kept the hand's: the page showed one
+  // value and the sound played the other. What was written stands until sent.
+  document.addEventListener("htmx:before:swap", () => { for (const h of unsent.keys()) unsent.set(h, h.value); });
+  document.addEventListener("htmx:after:settle", () => { for (const [h, v] of unsent) h.value = v; });
+  document.addEventListener("htmx:config:request", (e) => { if (e.detail.ctx.sourceElement?.id === "patch") unsent.clear(); });
   // curve.html's click-to-add-point used to read the click offset via
   // hx-vals="js:{...}"; CSP's script-src 'self' (no 'unsafe-eval') blocks
   // htmx4 from running that through Function(). Filled in here instead,

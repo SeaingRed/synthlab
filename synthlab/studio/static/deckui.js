@@ -343,7 +343,7 @@
     const i = dialOf(e);
     if (i >= 0 && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && ["ArrowUp", "ArrowDown"].includes(e.key)) {
       e.preventDefault();
-      send({ type: "turn", index: i, ticks: e.key === "ArrowUp" ? 1 : -1 });
+      send({ type: "turn", index: i, ticks: e.key === "ArrowUp" ? 1 : -1, fine: true }); // one step a press, however fast: the acceleration is a turned dial's
       return;
     }
     if (i >= 0 && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); reset(i); }

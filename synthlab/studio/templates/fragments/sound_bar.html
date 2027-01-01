@@ -215,12 +215,12 @@
 
     {% if track_hear %}
     <fieldset class="tcluster" title="the song's tempo and key — change them on the Song page"><legend>Song</legend>
-      <span class="sb-heard"><input type="hidden" id="t-bpm" value="{{ track_hear.bpm | round | int }}">{{ track_hear.bpm | round | int }} bpm · {{ track_hear.root }} {{ track_hear.scale }}</span>
+      <span class="sb-heard"><input type="hidden" id="t-bpm" data-of="song" value="{{ "%g" | format(track_hear.bpm) }}">{{ track_hear.bpm | round | int }} bpm · {{ track_hear.root }} {{ track_hear.scale }}</span>
     </fieldset>
     {% else %}
     {#- the key and the tempo are the keyboard dock's (kbd_key.html); the
         page's clock reads the tempo here (audio.js), unnamed: never posted -#}
-    <input type="hidden" id="t-bpm" value="{{ arrangement.bpm|int }}">
+    <input type="hidden" id="t-bpm" value="{{ "%g" | format(arrangement.bpm) }}">
     {% endif %}
 
   </div>

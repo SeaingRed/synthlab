@@ -9,7 +9,7 @@
   <button data-cmd="Play / stop the beat" data-cmd-group="Transport" type="button" id="play" class="btn btn-primary btn-play btn-toggle btn-icon play" data-keys="Space" aria-pressed="false"
           data-player="loop" data-plays="the beat · {{ arrangement.drum_bars }} bar{{ 's' if arrangement.drum_bars != 1 }}" aria-label="play or stop the beat">▶</button>
   <output class="play-cue" data-cue-for="play">the beat · {{ arrangement.drum_bars }} bar{{ 's' if arrangement.drum_bars != 1 }}</output>
-  <label>bpm <input class="field field-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0]|int }}" max="{{ limits.BPM_RANGE[1]|int }}" value="{{ arrangement.bpm|int }}"></label>
+  <label>bpm <input class="field field-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0]|int }}" max="{{ limits.BPM_RANGE[1]|int }}" step="any" value="{{ "%g" | format(arrangement.bpm) }}"></label>
   {% with oob = false %}{% include "fragments/meter_pick.html" %}{% endwith %}
   {# label + chips wrap as one unit, or a phone row break strands "bars" #}
   <span class="bar-pick"><span class="label-text">bars</span>

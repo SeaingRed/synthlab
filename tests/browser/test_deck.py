@@ -214,6 +214,35 @@ def test_focus_mode_takes_the_touched_panel_in_fours(studio, server):
         assert page.input_value("#p-cutoff") == pressed
 
 
+def test_a_slider_moved_as_an_undo_lands_is_posted_as_it_shows(studio, server):
+    """A log slider posts through a hidden field. An undo's answer redraws
+    the page: one landing between the move and its post used to put the old
+    value back in that field alone — the page showed the new cutoff, the
+    sound kept the old one."""
+    page = studio.open("editor")
+    tweak = "window.synthlab.tweak(document.getElementById('p-cutoff'), {}, true)"
+    was = server.state.patch.cutoff
+    page.evaluate(f"() => {{ {tweak.format(0.5)}; }}")
+    _wait(page, lambda: server.state.patch.cutoff != was, "an edit to undo")
+    studio.quiet()
+    page.evaluate(
+        """() => { const ask = window.fetch;
+          window.fetch = async (...a) => { const r = await ask(...a);
+            if (String(a[0]).includes("/fragment/undo")) {
+              window.synthlab.tweak(document.getElementById("p-cutoff"), 0.8, true);
+              await new Promise((go) => setTimeout(go, 60)); // under the debounce
+            }
+            return r; };
+          document.getElementById("undo-btn").click(); }"""
+    )
+    page.wait_for_function("() => document.getElementById('p-cutoff').value === '0.8'")
+    studio.quiet(400)
+    shown = page.evaluate(
+        "() => window.synthlab.logVal(document.getElementById('p-cutoff'))"
+    )
+    assert abs(server.state.patch.cutoff - shown) < 0.02 * shown
+
+
 def test_a_fast_turn_goes_further_than_a_slow_one(studio, server):
     page = studio.open("editor")
     studio.settle()

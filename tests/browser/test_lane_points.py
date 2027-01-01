@@ -134,3 +134,16 @@ def test_pick_several_copy_paste_and_delete(lane, studio, server):
     studio.settle()
     lane.keyboard.press("Delete")
     _lands(studio, server, [[0.5, 0.9], [0.75, 0.1], [1.0, 0.5]])
+
+
+def test_escape_calls_a_points_drag_off_and_leaves_the_inspector(lane, studio, server):
+    lane.mouse.move(*_spot(lane, 0.0, 0.5))
+    lane.mouse.down()
+    lane.mouse.move(*_spot(lane, 0.0, 0.9), steps=4)
+    lane.keyboard.press("Escape")
+    lane.mouse.up()
+    studio.quiet(300)
+    assert _near(_points(server), [[0.0, 0.5], [1.0, 0.5]])
+    assert lane.locator(GRAPH).is_visible()
+    lane.keyboard.press("Escape")  # nothing under way: now it closes
+    lane.wait_for_function("() => document.getElementById('song-insp').hidden")

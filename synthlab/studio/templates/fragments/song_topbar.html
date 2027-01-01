@@ -102,7 +102,7 @@
              placeholder="Untitled" autocomplete="off" aria-label="song title"></label>
     <label class="song-field" title="The song's tempo: every pattern is retimed">bpm
       <input class="field field-s num-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}"
-             step="1" value="{{ song.bpm | round(2) | replace('.0', '') }}" aria-label="song tempo"></label>
+             step="any" value="{{ "%g" | format(song.bpm) }}" aria-label="song tempo"></label>
     <label class="song-field" title="The song's key. The chord track is in degrees and follows; notes already written stay unless “move notes” is ticked">key
       <select class="field field-s" name="root" aria-label="song key">
         {% for r, name in song_keys %}<option value="{{ r }}" {% if r == song.root %}selected{% endif %}>{{ name }}</option>{% endfor %}

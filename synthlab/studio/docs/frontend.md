@@ -2332,7 +2332,7 @@ is a `.btn-icon` with an `aria-label` and a `title`.
 
 | what | where it is |
 |---|---|
-| the parameter | `name` (a log slider posts through a hidden twin: it has no `name`, its id is `p-<name>` and it carries `data-log`, `data-min`, `data-max`; its own value is the 0..1 position) |
+| the parameter | `name` (a log slider posts through a hidden twin: it has no `name`, its id is `p-<name>` and it carries `data-log`, `data-min`, `data-max`; its own value is the 0..1 position). Write the twin with `synthlab.setTwin(h, v)` (audio.js) alone: a hidden field has no dirty flag, so a morph landing before its post puts the server's value back in it, and `setTwin` keeps what was written until #patch has posted |
 | travel | `min`, `max`, `step` |
 | default | `data-default` |
 | the drawn value | the inline `--fill` (audio.js keeps it) and the row's `<output>` |

@@ -56,7 +56,7 @@
     const lo = +el.dataset.min, hi = +el.dataset.max, exact = Math.min(hi, Math.max(lo, v)), twin = el.previousElementSibling;
     const moved = S.tweak(el, Math.log(exact / lo) / Math.log(hi / lo), true);
     if (!twin?.name) return;
-    twin.value = String(exact); // the slider's position is snapped; the field posts what was typed
+    S.setTwin(twin, exact); // the slider's position is snapped; the field posts what was typed
     const out = outOf(el);
     if (out) out.textContent = `${+exact.toFixed(2)}${out.dataset.unit ? ` ${out.dataset.unit}` : ""}`;
     if (!moved) twin.dispatchEvent(new Event("input", { bubbles: true }));

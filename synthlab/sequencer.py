@@ -100,7 +100,9 @@ def chord(
 def euclid(hits: int, steps: int, rotate: int = 0) -> str:
     """
     Euclidean rhythm — spreads `hits` as evenly as possible over `steps`.
-    euclid(3, 8) -> 'x..x..x.'  (the tresillo). Used everywhere in dance music.
+    euclid(3, 8) -> '..x..x.x': the last hit lands on the last step, so
+    rotate=1 starts on the beat ('x..x..x.', the tresillo). Used
+    everywhere in dance music.
     """
     pattern = []
     bucket = 0

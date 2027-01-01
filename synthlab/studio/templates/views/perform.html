@@ -135,8 +135,8 @@
     </div>
     <output class="deck-pos" aria-live="off">—</output>
     <label class="ptempo">bpm
-      <input class="field field-s" type="number" name="bpm" min="40" max="200" step="1"
-             value="{{ arrangement.bpm | round | int }}" inputmode="numeric">
+      <input class="field field-s" type="number" name="bpm" min="{{ limits.BPM_RANGE[0] | int }}" max="{{ limits.BPM_RANGE[1] | int }}" step="any"
+             value="{{ "%g" | format(arrangement.bpm) }}" inputmode="decimal">
     </label>
     {% include "fragments/meter_pick.html" %}
     <output class="deck-key" title="the loop's key (the note grid's root and scale)">{{ arrangement.root.rstrip("-0123456789") }} {{ arrangement.scale_name | replace("pentatonic", "pent.") | replace("_", " ") }}</output>

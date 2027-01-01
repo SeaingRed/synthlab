@@ -153,7 +153,7 @@
   });
   // on the window's way down, before the page's own keys (Delete, arrows)
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && drag) { e.stopPropagation(); return drop(false); }
+    if (e.key === "Escape" && drag) { e.preventDefault(); e.stopPropagation(); return drop(false); }
     const b = e.target.closest?.(".lane-pt"), ed = b?.closest(".lane-edit");
     if (!ed) return;
     const i = buttons(ed).indexOf(b), ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();

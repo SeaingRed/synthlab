@@ -6,6 +6,21 @@
   meter, growing a loop or cutting a song at a bar used to drop a note's
   timing, chance, locks or feel. A long note on a coarse grid is no longer
   chopped up on a finer one, and triplet timing lands where it was played.
+- **A tempo that is not a whole number is kept**: a loop cut from a live
+  take, or a song set to a stem's tempo, plays, clicks and records at its
+  exact tempo. The page used to round it, so the metronome drifted, letting
+  go of the volume knob changed the loop's tempo, and the song's name and
+  key could no longer be edited. The dock's bpm now sets the song's tempo
+  while you edit a song track.
+- **The Mix page's ▶ and ⟳ loop stay lit while the song plays**: a mute, a
+  pan or a send used to put them out.
+- **An arrow key on a deck dial is one step** again, however fast you press.
+- **A knob moved just as an undo lands is heard**: the cutoff could show the
+  new value and sound like the old one.
+- **⏺ resample records the Perform FX**, as its tooltip said.
+- **Escape on the Song page undoes one thing at a time**: calling off a drag
+  of an automation point, a take's end or a stacked take, or leaving a panel
+  that fills the page, no longer closes the inspector as well.
 - **Two-hand loops keep both hands** when you undo a clear or load a saved
   board in the looper.
 - **A drag you think better of edits nothing**: Escape, or a second finger,
