@@ -11,6 +11,7 @@ from synthlab.studio.render import RenderInputs, render_audio
 from synthlab.studio.state import Arrangement
 from synthlab.synth import preset
 
+CHORD = Arrangement(cells=[["A1", 0], ["C2", 0], ["E2", 0]], drums=[])
 LAYER = {
     "patch": {"name": "sub", "osc1": "sine", "cutoff": 300.0},
     "cells": [["A1", 0], ["A1", 2], ["C2", 5]],
@@ -35,6 +36,18 @@ def test_render_each_propagates_errors():
 
     with pytest.raises(ValueError, match="bad note"):
         sequencer.render_each([lambda: 1, boom, lambda: 3])
+
+
+def test_a_held_chord_renders_side_by_side(monkeypatch):
+    """A lane is a row a pitch: its rows' notes go to the pool together (they
+    went a row at a time, a chord's notes one after another on one core)."""
+    batches = []
+    each = sequencer.render_each
+    monkeypatch.setattr(
+        sequencer, "render_each", lambda fs: (batches.append(len(fs)), each(fs))[1]
+    )
+    render_audio(RenderInputs(patch=preset("bass_reese"), arr=CHORD))
+    assert max(batches) == 3
 
 
 def _serial(monkeypatch):

@@ -9,8 +9,10 @@ shape, so you can chain them freely:
 
 from __future__ import annotations
 
+import os
 import threading
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache, partial
 
 import numpy as np
@@ -58,6 +60,25 @@ def _per_channel(fn, x: np.ndarray, *a, **kw) -> np.ndarray:
     if is_stereo(x):
         return np.column_stack([fn(x[:, 0], *a, **kw), fn(x[:, 1], *a, **kw)])
     return fn(x, *a, **kw)
+
+
+@lru_cache(maxsize=1)
+def _band_pool() -> ThreadPoolExecutor:
+    # leaves only: a band's job never waits on another pool
+    return ThreadPoolExecutor(
+        max_workers=min(6, os.cpu_count() or 2), thread_name_prefix="band"
+    )
+
+
+def each_band(fn, *bands) -> list:
+    """`[fn(*b) for b in zip(*bands)]`, a filter bank's bands side by side
+    on a buffer long enough to gain by it (the filters release the GIL).
+    The results keep their order, so a sum over them is the loop's, sample
+    for sample."""
+    rows = list(zip(*bands, strict=True))
+    if len(bands[0]) < 2:
+        return [fn(*b) for b in rows]
+    return list(_band_pool().map(lambda b: fn(*b), rows))
 
 
 def chain(x: np.ndarray, effects: list) -> np.ndarray:
@@ -2959,20 +2980,29 @@ def _formant_shift(x, shift=4.0, mix=1.0, sr=SR):
         centres, q = formant_bands()
         att, rel = FORMANT_FOLLOW
         blk = FORMANT_BLOCK
-        level = [
-            _envelope_follower(_band(mono, f, q, sr), att, rel, sr)[::blk]
-            for f in centres
-        ]
-        wet = np.array(st, dtype=np.float64, copy=True)
+        level = each_band(
+            lambda f: _envelope_follower(_band(mono, f, q, sr), att, rel, sr)[::blk],
+            centres,
+        )
+        bells = []
         for f, have, tap in zip(centres, level, formant_taps(shift), strict=True):
             if tap is None:
                 continue
             j, fr = tap
             want = level[j] * (1.0 - fr) + level[j + 1] * fr
             g = np.clip((want + FORMANT_FLOOR) / (have + FORMANT_FLOOR), *FORMANT_GAIN)
-            a = np.repeat(np.sqrt(g), blk)[:n]  # the bell's A, held a block
-            bp = biquad(wet, "bandpass", f, q * a, sr, blk)
-            wet = wet + (a * a - 1.0)[:, None] * bp
+            bells.append((f, np.sqrt(g)))
+
+        def eq(channel):  # the bells in series (the two channels side by side)
+            y = np.array(channel, dtype=np.float64, copy=True)
+            for f, g in bells:
+                a = np.repeat(g, blk)[:n]  # the bell's A, held a block
+                bp = biquad(y, "bandpass", f, q * a, sr, blk)
+                bp *= a * a - 1.0  # (in place: both are this loop's own)
+                y += bp
+            return y
+
+        wet = np.column_stack(each_band(eq, [st[:, 0], st[:, 1]]))
     res = st * (1 - mix) + wet * mix
     return res if is_stereo(x) else res.mean(axis=1)
 
@@ -3138,10 +3168,14 @@ def _vocoder_fx(x, notes=(130.81,), bands=16, shift=0.0, noise=0.1, mix=1.0, sr=
     centres, q = vocoder_bands(bands, sr)
     r = 2.0 ** (float(shift) / 12.0)
     att, rel = VOCODER_FX_FOLLOW
-    out = np.zeros(n)
-    for f, tilt in zip(centres, vocoder_tilts(centres), strict=True):
+
+    def band(f, tilt):
         env = _envelope_follower(_band(mono, f, q, sr), att, rel, sr)
-        out += env * tilt * _band(carrier, f * r, q, sr)
+        return env * tilt * _band(carrier, f * r, q, sr)
+
+    out = np.zeros(n)
+    for got in each_band(band, centres, vocoder_tilts(centres)):
+        out += got
     res = st * (1 - mix) + out[:, None] * mix
     return res if is_stereo(x) else res.mean(axis=1)
 

@@ -120,3 +120,17 @@ def test_a_render_someone_waits_on_is_not_held_back_by_its_own_wait(monkeypatch)
         got = once(cache, "k", lambda: np.zeros((4, 2)))
     t.join()
     assert time.perf_counter() - at < 2.5 and np.all(got == 1.0)
+
+
+def test_a_source_an_edit_overtook_is_nothing_not_an_error(client):
+    """A note drawn while the last one's audio is on its way: 204, never
+    another edit's audio under that name, and no red line in the console."""
+    sec = client.get("/song/plan.json?shape=1").json()["sections"][0]["section_id"]
+    url = next(
+        t["url"]
+        for t in client.get(f"/song/live/{sec}.json").json()["tracks"]
+        if t.get("url")
+    )
+    assert client.get(url).status_code == 200
+    got = client.get(url.split("&k=")[0] + "&k=live:0000000000000000")
+    assert got.status_code == 204 and not got.content

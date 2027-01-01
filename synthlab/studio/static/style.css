@@ -9145,6 +9145,7 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
 .song-transport .play-cue { display: none; } /* (the ledger beside it has the bar) */
 @container songbar (max-width: 1320px) { .song-position { max-width: 20ch; min-width: 0; } }
 @container songbar (max-width: 1180px) { .song-title { max-width: 14ch; } .song-position { max-width: 13ch; } }
+@container songbar (max-width: 1130px) { .song-meta .song-name { min-width: 4ch; } .song-position { max-width: 10ch; } .song-topbar .song-meta { padding-left: var(--s1); gap: var(--s1); } }
 .song-topbar .song-meta { flex-wrap: nowrap; }
 @media (max-width: 1240px) { .song-topbar { flex-wrap: wrap; } } /* (narrower than any desk: two lines, nothing cut) */
 #song-live .led { display: inline-block; width: 7px; height: 7px; border-radius: var(--r-round); background: var(--text-faint); }

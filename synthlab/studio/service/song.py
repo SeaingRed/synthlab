@@ -562,9 +562,13 @@ class SongRender:
             )
             found = []
             both = list(dict.fromkeys((at, full)))
-            if len(both) > 1:  # side by side, ahead of any background render
-                name = "live-head" if ahead else "head"
-                with ThreadPoolExecutor(2, thread_name_prefix=name) as pool:
+            if len(both) > 1 and not ahead:
+                # one after the other, the one it starts from first: what ▶
+                # plays from while the rest renders is that section's stems
+                for i in both:
+                    self._ahead(entry["passes"][i][0], master_fx, ahead)
+            elif len(both) > 1:  # side by side, ahead of any background render
+                with ThreadPoolExecutor(2, thread_name_prefix="live-head") as pool:
                     jobs = [
                         pool.submit(
                             self._ahead, entry["passes"][i][0], master_fx, ahead

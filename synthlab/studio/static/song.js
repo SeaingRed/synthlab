@@ -159,9 +159,11 @@
   // replaced or a plan re-read mid-fetch leaves requests for audio that is
   // no longer there (a 404), and that is nobody's news
   const want = (u) => { const g = gen, p = planGen; load(u).catch((err) => { if (g === gen && p === planGen) fail(err); }); };
-  // fetch what is coming, in the order it plays
+  // fetch what is coming, in the order it plays — of the finished mix alone:
+  // live it is not played, and a cold song's mixes held the browser's six
+  // connections for 44 s while the next section's own sources waited (silence)
   function prefetch() {
-    if (!plan || !cursor) return;
+    if (!plan || !cursor || S.songLive?.on) return;
     for (const u of S.songRange?.urls(plan, loop) || []) want(u); // a range loop's wrap pass
     for (const s of loop === true ? [plan.sections[cursor.i]] : plan.sections.slice(cursor.i)) {
       if (loop !== true) (s.pass_urls || [s.url]).forEach(want);
@@ -317,7 +319,7 @@
       const p = await fetchPlan();
       if (my !== planGen || !playing) return;
       keep(p); adopt(p);
-      if (!S.songLive?.on) prefetch();
+      prefetch();
       if (hot) await swapNow(my);
     } catch (err) { if (my === planGen) fail(err); } // (else a later plan is on its way)
   }

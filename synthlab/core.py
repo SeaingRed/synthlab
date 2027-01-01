@@ -2051,10 +2051,11 @@ def _biquad_plan(n: int, kind: str, cutoff, q, sr: int = SR, block: int = 64):
     the cutoff nor the resonance moves, else ("svf", kind, fc, q) with one
     cutoff per block and one q, or one per block. The one decision, shared
     with the native post chain (`_biquad_stage`)."""
-    fc = as_array(cutoff, n)
+    still = np.ndim(cutoff) == 0  # one value: never written out a sample at a time
+    fc = np.full(-(-n // block), float(cutoff)) if still else as_array(cutoff, n)
     qa = np.asarray(q, dtype=np.float64)
     q_varies = qa.ndim > 0 and np.ptp(qa) > 1e-9
-    if np.ptp(fc) < 1e-9 and not q_varies:
+    if (still or np.ptp(fc) < 1e-9) and not q_varies:
         q0 = float(qa) if qa.ndim == 0 else float(qa.flat[0])
         b, a = _biquad(kind, fc[0], q0, sr)
         return ("lfilter", b, a)
@@ -2062,7 +2063,7 @@ def _biquad_plan(n: int, kind: str, cutoff, q, sr: int = SR, block: int = 64):
         qs = as_array(q, n)[::block]
     else:
         qs = float(qa) if qa.ndim == 0 else float(qa.flat[0])
-    return ("svf", kind, fc[::block], qs)
+    return ("svf", kind, fc if still else fc[::block], qs)
 
 
 # ----------------------------------------------------------------------------
@@ -2193,19 +2194,19 @@ def formant(x: np.ndarray, vowel=0.0, amount=1.0, size=1.0, sr: int = SR):
     pos = np.clip(as_array(vowel, n), 0.0, 1.0) * (len(VOWELS) - 1)
     lo = np.floor(pos).astype(int)
     hi = np.minimum(lo + 1, len(VOWELS) - 1)
-    frac = (pos - lo)[:, None]
-    # interpolate between the two neighbouring vowels, per sample
-    freqs = _VOWEL_F[lo] * (1 - frac) + _VOWEL_F[hi] * frac  # (n, 3)
-    amps = _VOWEL_A[lo] * (1 - frac) + _VOWEL_A[hi] * frac
+    frac = pos - lo
+    rest = 1 - frac
     sizes = np.clip(as_array(size, n), 0.1, 4.0)
-    freqs = freqs * sizes[:, None]
 
     wet = np.zeros_like(x, dtype=np.float64)
-    for band in range(freqs.shape[1]):
-        centre = freqs[:, band]
-        gain = amps[:, band]
+    for band in range(_VOWEL_F.shape[1]):
+        # interpolate between the two neighbouring vowels, per sample
+        f, a = _VOWEL_F[:, band], _VOWEL_A[:, band]
+        centre = (f[lo] * rest + f[hi] * frac) * sizes
+        gain = a[lo] * rest + a[hi] * frac
         filtered = biquad(x, "bandpass", centre, _FORMANT_Q, sr)
-        wet += filtered * (gain[:, None] if x.ndim == 2 else gain)
+        filtered *= gain[:, None] if x.ndim == 2 else gain
+        wet += filtered
     # bandpass sums lose level against the dry signal; restore it so `amount`
     # is a genuine wet/dry blend rather than also a volume drop. The makeup
     # is the tract's, not the note's (formant_makeup_table): a saw through

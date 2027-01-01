@@ -458,12 +458,16 @@ class Song:
         gate: float = 0.9,
         velocity: float = 0.9,
         gain: float = 1.0,
+        pending: list | None = None,
     ):
         """
         sequence: list of (pitch, length_in_beats) or (pitch, length, velocity).
         pitch may be None or '-' for a rest, or a list for a chord.
         A one-voice patch (`voice_mode` mono / legato) plays it as
         `mono_lines` (a chord: its notes in order, the last one kept).
+        `pending`: the notes are left there for `place`, which renders
+        several calls' together — a lane is a call a pitch, and a held
+        chord's notes, one each, rendered one after another on one core.
         """
         if getattr(synth.patch, "voice_mode", "poly") != "poly":
             return self._mono_notes(
@@ -512,9 +516,18 @@ class Song:
                     prev = pitch
                 placed.append((key, t))
             t += length
-        audio = dict(zip(jobs, render_each(list(jobs.values())), strict=True))
-        for key, at in placed:
-            self.play(track, audio[key], at, gain)
+        rows = [] if pending is None else pending
+        rows.append((track, jobs, placed, gain))
+        return self.place(rows) if pending is None else self
+
+    def place(self, pending: list):
+        """Render what `notes(pending=)` left, all of it side by side, and
+        put each call's notes on its track."""
+        audio = iter(render_each([f for _, jobs, *_ in pending for f in jobs.values()]))
+        for track, jobs, placed, gain in pending:
+            got = {key: next(audio) for key in jobs}
+            for key, at in placed:
+                self.play(track, got[key], at, gain)
         return self
 
     def _mono_notes(self, track, synth, sequence, start_beat, gate, velocity, gain):

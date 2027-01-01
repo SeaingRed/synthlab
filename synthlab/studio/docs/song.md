@@ -1468,7 +1468,17 @@ and returns, the master chain.
 - **❄ Freeze** keeps a track on its rendered stem.
 - **◉ Live** in the transport keeps the song live from the press of ▶; off,
   it goes live by itself at the first touch and back at ■. A ▶ whose mix is
-  not here within 0.7 s (a song never rendered) starts live too.
+  not here within 0.7 s (a song never rendered) starts live too: once its
+  tracks are here, or `START_WAIT` (2.5 s) later on those that are — a toast
+  names the rest, and each joins where the pass stands (`put`). The next
+  section's sources are asked for after the first's are all in (`soon`), and
+  the finished mixes not at all while live plays (song.js `prefetch`): twelve
+  of them held the browser's six connections for 44 s, and the second
+  section was silent. Measured cold (an i9's E-cores, a 9-track song, ▶ on
+  its first drop): sound after 10.3 -> 3.7 s, every track in after 10.2 ->
+  5.5, silence in the first 55 s 22 -> 0.
+- **A source whose song moved on answers 204** (an edit while it was on its
+  way), and the page asks for the pass again.
 - **A head plan is one section going round** until the rest has rendered
   (`HEAD_PASSES`). Live needs no render, so `whole()` swaps in the song's
   own plan (`/song/plan.json?shape=1`, which renders nothing) before the

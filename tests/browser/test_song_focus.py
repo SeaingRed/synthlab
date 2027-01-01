@@ -52,6 +52,52 @@ def test_the_focus_button_keeps_the_editor_open(studio, server):
     assert page.locator("#song-drawer").is_visible()
 
 
+@pytest.mark.parametrize("side", ["on", "off"])
+def test_the_focused_editor_has_the_whole_width(studio, server, side):
+    """What hangs on the timeline's area steps aside with it: the ask bar and
+    the folded browser's edge each made a column of their own (270 px gone,
+    and the transport's buttons pushed over each other)."""
+    page = _song_with_a_section(studio, server)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.evaluate("(s) => { document.getElementById('view').dataset.side = s; }", side)
+    page.locator(".arr-cell.filled .cell-btn").first.click()
+    page.click("#drawer-focus")
+    page.wait_for_selector(FOCUS)
+    page.wait_for_function(
+        """() => { const w = (id) => document.getElementById(id).clientWidth;
+          return ["song-drawer", "song-topbar"].every((id) => w("view") - w(id) < 2);
+        }"""
+    )
+
+
+def test_a_song_never_rendered_starts_on_what_is_ready(studio, server):
+    """▶ waits neither for the mix nor for one slow track, and the finished
+    mixes are not asked for while the live tracks play (they held the
+    browser's six connections: the next section was silent)."""
+    page = _song_with_a_section(studio, server)
+    held, mixes = [], []
+    page.route("**/song/plan.json?head=1*", lambda r: held.append(r))
+
+    def one_late(route):
+        held.append(route) if not late else route.continue_()
+        late.append(route)
+
+    late: list = []
+    page.route("**/song/live/*/*.wav*", one_late)
+    page.on("request", lambda r: "/song/section/" in r.url and mixes.append(r.url))
+    page.click("#song-play")
+    page.wait_for_function(LIVE)
+    studio.wait_sound()
+    assert len(late) > 1 and not mixes
+    tid = late[0].request.url.split("/")[-1].split(".wav")[0]
+    joined = f"() => synthlab.songClock().live.some((x) => x.src.srcs?.has('{tid}'))"
+    assert not page.evaluate(joined)
+    for route in held:
+        route.continue_()
+    page.wait_for_function(joined)
+    page.click("#song-stop")
+
+
 def test_an_edit_lands_in_the_pass_that_is_playing(studio, server):
     page = _song_with_a_section(studio, server)
     page.click("#song-loop")

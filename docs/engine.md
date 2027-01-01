@@ -311,6 +311,11 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   **`Song.render()` peak-normalizes every call** (default 0.89); anything that
   sums multiple renders (the studio's stem cache) must pass `normalize=0` and
   normalize once at the end.
+  **A lane is a `Song.notes` call a pitch**: `notes(pending=)` leaves each
+  call's notes for `Song.place`, which renders them together, so a held
+  chord uses several cores (a seven-voice pad: 6.8 -> 3.3 s). A filter
+  bank's bands render side by side too (`effects.each_band`: the vocoder,
+  the formant shifter) — both sample for sample what one core gave.
 - `explore/breed.py` — genetic patch breeding over `params.GENES`: each
   gene's kind and range come from its `Param`, and mutation only spends
   budget on `params.live(p)` (never on osc2 params while osc2 is off). What

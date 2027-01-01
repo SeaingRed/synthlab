@@ -24,13 +24,13 @@
 //     frozen track (❄) keep their rendered source.
 // Sources ring past their pass (the tail is in the buffer), so nothing is
 // folded and a pass cut short rings on as a stopped note does.
-// Budget: <= 410 code lines.
+// Budget: <= 419 code lines.
 
 (() => {
   "use strict";
   const S = (window.synthlab ??= {}), $ = (id) => document.getElementById(id);
   if (window.top !== window) return; // the sound dock's own page mixes nothing
-  const FADE = 0.04, AHEAD = 0.12, HAND = 1200; // s a crossfade, s notes are sent ahead, ms the hand's value wins
+  const FADE = 0.04, AHEAD = 0.12, HAND = 1200, START_WAIT = 2500; // s a crossfade, s notes are sent ahead, ms the hand's value wins, ms ▶ waits for every track
   const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   let on = false, pinned = store("synthlab.songLive") === "1", ctx = null, graph = null, rev = 0, warm = 0;
   const mans = new Map(), bufs = new Map(), ready = new Map(), handles = new Set(), hand = new Map();
@@ -208,7 +208,7 @@
       if (h.dead) return;
       const latest = h.m.tracks.find((x) => x.id === t.id);
       if (latest?.url !== t.url) { if (buf) play(h, t, buf); if (latest) put(h, latest); return; }
-      if (!buf) { if (h.m.rev === rev) setTimeout(() => again(h), 400); return; } // (409: the song moved on; its own answer is due)
+      if (!buf) { if (h.m.rev === rev) setTimeout(() => again(h), 400); return; } // (204: the song moved on; its own answer is due)
     }
     play(h, t, buf);
   }
@@ -344,15 +344,28 @@
   function off() { on = false; choose(); paint(); }
   function leaveLive() { if (clock().playing) clock().unlive(); else off(); } // (song.js calls `off` once the mix is here)
   // song.js, before a pass of the song's first ▶ in live mode
-  async function prep(e) { await start(); on = true; const m = await manifest(e); await Promise.all(m.tracks.filter((t) => t.url && !t.mute).map((t) => load(t.url).catch(() => {}))); choose(); paint(); }
+  // It waits for its tracks, but not past START_WAIT for the last of them: one
+  // still rendering (a song never played) joins where the pass stands (`put`)
+  let begun = Promise.resolve(); // the first pass's own sources are all here
+  async function prep(e) {
+    await start(); on = true;
+    const m = await manifest(e), solo = m.tracks.some((t) => t.solo), due = m.tracks.filter((t) => t.url && !t.mute && (!solo || t.solo));
+    const jobs = due.map((t) => load(t.url)), all = begun = Promise.allSettled(jobs);
+    await Promise.race([all, new Promise((r) => setTimeout(r, START_WAIT))]);
+    await Promise.any(jobs).catch(() => {}); // (one track at least)
+    const late = due.filter((t) => !ready.has(t.url)).map((t) => t.name);
+    if (late.length) S.toast?.(`First play: ${late.join(", ")} still rendering, joining in a moment.`);
+    choose(); paint();
+  }
   function ended() { // ■ or ⏸ (song.js's silence): sources die with their bus
     const old = [...handles];
     handles.clear(); on = false; choose(); paint();
     setTimeout(() => old.forEach((h) => h.stop()), 90); // (song.js fades their bus first)
   }
   // song.js asks before it needs a pass: its sources on their way (none after a ■:
-  // they would hold up the next edit's own requests)
-  function soon(e) { if (on && ctx) manifest(e).then((m) => m.tracks.forEach((t) => on && t.url && t.id !== voice?.tid && load(t.url).catch(() => {}))).catch(() => {}); }
+  // they would hold up the next edit's own requests; and never before the
+  // first pass has all of its own: they share the connections and the cores)
+  function soon(e) { if (on && ctx) begun.then(() => manifest(e)).then((m) => m.tracks.forEach((t) => on && t.url && t.id !== voice?.tid && load(t.url).catch(() => {}))).catch(() => {}); }
   // an edit (song.js's refresh): every pass sounding or queued asks again
   function edited() {
     rev++;

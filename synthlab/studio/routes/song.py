@@ -154,7 +154,11 @@ def song_plan(
             )
         steps = 4 if head else 2 * len(song["sections"])
         with svc.events.task("Rendering song", steps) as task:
-            return JSONResponse(svc.song_plan(song, master, task, head=head, at=first))
+            # never `ahead`: past 0.7 s the page plays the live tracks instead,
+            # and those are what must not wait
+            return JSONResponse(
+                svc.song_plan(song, master, task, head=head, at=first, ahead=False)
+            )
 
     return OutsideLock(run)
 

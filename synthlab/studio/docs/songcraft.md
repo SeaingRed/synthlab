@@ -309,7 +309,10 @@ it, fetches the whole plan (`refresh`) and swaps it in at a pass start.
 - **The page prepares before ▶** (song.js `prepare`): the head plan, then
   the whole one, as the page opens and 2.5 s after an edit while stopped,
   with `quiet=1` (no progress shown) and behind any render someone waits
-  on. ▶ meanwhile waits for the background's own section rather than
+  on: the section it starts from first, then the fullest one (side by side
+  they shared the cores, and the live tracks ▶ falls back on waited for
+  both). ▶'s own head plan is behind too: past 0.7 s it is the live tracks
+  that are waited for (song.md, "An edit while it plays"). ▶ meanwhile waits for the background's own section rather than
   render it twice, and the background holds back for nobody while it does
   (`sequencer.live_blocked`).
 - Both renders run outside the studio lock (`RENDER_OUTSIDE_LOCK`,

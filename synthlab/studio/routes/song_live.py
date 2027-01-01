@@ -84,8 +84,10 @@ def live_track_wav(
 ) -> Response | OutsideLock:
     """One track's source for a pass (`songlive.track_audio`), 32-bit float:
     a stem may pass full scale before the master. `k` is the manifest's key;
-    a song that has moved on since answers 409, never another edit's audio
-    under this one's name."""
+    a song that has moved on since (an edit while this was on its way: every
+    few notes drawn) answers 204, never another edit's audio under this one's
+    name; the page asks for the pass again. Not an error, so not a 409: the
+    browser's console lists those in red."""
     song, _master = svc.song_snapshot()
     index = _found(song, section_id, p)
     if index is None:
@@ -100,7 +102,7 @@ def live_track_wav(
         if key is None:
             return Response(status_code=404)
         if k and k != key:
-            return Response(status_code=409)
+            return Response(status_code=204)
         with live_render():
             audio = songlive.track_audio(
                 bare, index, p, track_id, stems=svc.stems, clip_root=root

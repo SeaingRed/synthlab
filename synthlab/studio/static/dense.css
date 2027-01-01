@@ -1122,7 +1122,7 @@ html:not([data-density="comfy"]) {
     #view.song-view:has(> .song-insp[hidden]) > :is(.insp-room, .drawer-splitter) { display: none; }
     #view.song-view[data-focus]:has(> .song-insp:not([hidden])) { grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top" "insp" "drawer"; }
-    #view.song-view[data-focus]:has(> .song-insp:not([hidden])) > :is(.song-side, .song-arranger, .drawer-splitter) { display: none; }
+    #view.song-view[data-focus]:has(> .song-insp:not([hidden])) > :is(.song-side, .song-arranger, .drawer-splitter, .ask-bar, .side-edge) { display: none; } /* (what sits in the timeline's area goes with it: alone it makes a column of its own) */
     .track-head { padding: 2px 4px 2px 3px; }
     .track-top { gap: 3px; }
     .track-top .rowbtn, .track-top .sec-menu-btn { width: 18px; min-width: 18px; height: 18px; min-height: 18px; }

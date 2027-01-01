@@ -1561,6 +1561,7 @@ def build_song(
     # from lengthening the preceding rest and shortening the note by the
     # same amount (floored so the note never drops below step_beats / 8).
     curved: list = []  # every row's notes under a curve, rendered together
+    plain: list = []  # ... and the other rows' (`Song.place`)
     for i, (pitch, steps) in enumerate(sorted(by_pitch.items())):
         events: list[
             tuple[str | float | None, float] | tuple[str | float | None, float, float]
@@ -1583,7 +1584,7 @@ def build_song(
                 song, f"synth{i}", patch, events, curve_arrays, main_gain, curved
             )
         else:
-            song.notes(f"synth{i}", synth, events, gain=main_gain)
+            song.notes(f"synth{i}", synth, events, gain=main_gain, pending=plain)
 
     # Extra layers: inactive lanes stacked under the live one, each with its
     # own patch, gain and sequencing (`layer_arrangement`: its velocities,
@@ -1637,8 +1638,9 @@ def build_song(
                     song, f"layer{k}_{i}", lpatch, events, lcurves, lgain, curved
                 )
             else:
-                song.notes(f"layer{k}_{i}", lsynth, events, gain=lgain)
+                song.notes(f"layer{k}_{i}", lsynth, events, gain=lgain, pending=plain)
 
+    song.place(plain)
     _place_curved(song, curved)
     _schedule_drums(song, arr, clip_root, kit_ready)
 

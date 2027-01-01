@@ -123,7 +123,7 @@
   // (`missing`: what a 404 means to the caller, as its message)
   async function fetchBuffer(url, missing, signal) {
     const res = await fetch(url, { signal });
-    if (!res.ok) throw new Error(res.status === 404 && missing ? missing : `preview fetch ${res.status}`);
+    if (!res.ok || res.status === 204) throw new Error(res.status === 404 && missing ? missing : `preview fetch ${res.status}`);
     return ctx.decodeAudioData(await res.arrayBuffer());
   }
 
