@@ -37,7 +37,7 @@
 // 282 -> 285 (keys takes): keyTap, the key bus after its limiter and
 // before the live out (the room, the talkbox): what ⏺ Rec records.
 // a pre-rendered lane waits for the keys arp's time: 298 -> 304.
-// Budget: <= 304 code lines (295 -> 298: a pad is played, an audition is not; 292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
+// Budget: <= 318 code lines (304 -> 318: renders at the song's tempo; 295 -> 298: a pad is played, an audition is not; 292 -> 295: a release's first moments, core._eased; +5: an audition is one at a time, `solo`).
 
 (() => {
   "use strict";
@@ -57,6 +57,7 @@
   // for)}. Old entries are never flushed: they stand in until replaced.
   const store = new Map(), pending = new Map();
   let currentPk = null, gen = 0, warmToken = 0, warmTimer = null, noteView = "";
+  let keyBpm = null, ownBpm = 120, jobs = []; // the song's tempo the renders are asked for at (null: the keys' own, ownBpm); what is kept warm
   const lanePk = new Map(); // pre-rendered lane slot -> its current note_key
   const kOf = (midi, hold, lane) => `${lane ? `${lane}:` : ""}${midi}|${hold ? 1 : 0}`;
   const pkOf = (lane) => (lane ? lanePk.get(lane) : currentPk);
@@ -95,8 +96,8 @@
   async function fetchKey(midi, hold, lane) {
     // `view`: the key sounds on that view's ▶ set of layers (/patch.json's);
     // `layer`: just that pre-rendered lane of it, FX baked in
-    const q = new URLSearchParams({ ...(hold && { hold: 1 }), ...(noteView && { view: noteView }), ...(lane && { layer: lane }) });
-    const g = gen, res = await fetch(`/note/${encodeURIComponent(nameOf(midi))}.wav${q.size ? `?${q}` : ""}`);
+    const q = new URLSearchParams({ ...(hold && { hold: 1 }), ...(noteView && { view: noteView }), ...(lane && { layer: lane }), ...(keyBpm && { bpm: keyBpm }) });
+    const g = gen, bpm = keyBpm ?? ownBpm, res = await fetch(`/note/${encodeURIComponent(nameOf(midi))}.wav${q.size ? `?${q}` : ""}`);
     if (!res.ok || res.status === 204) throw new Error(`key fetch ${res.status}`); // 204: the lane plays live now
     const buffer = await ctx().decodeAudioData(await res.arrayBuffer());
     const loop = res.headers.get("X-Loop");
@@ -104,7 +105,7 @@
     // resamples the 44.1 kHz WAV, and a fractional loop point is a seam
     const snap = (t) => Math.round(t * buffer.sampleRate) / buffer.sampleRate;
     if (loop) buffer.holdLoop = loop.split(",").map(Number).map(snap);
-    return { buffer, pk: res.headers.get("X-Patch-Key"), gen: g, lane };
+    return { buffer, pk: res.headers.get("X-Patch-Key"), gen: g, lane, bpm };
   }
   function land(key, e) {
     const old = store.get(key);
@@ -207,10 +208,13 @@
   function started(h, src) {
     src.onended = () => { if (h.src === src && !h.done) { h.done = true; live.delete(h); if (h.count) { keyVoices--; setPoly(); } } };
   }
-  // Crossfade a sounding key to `e` at the same point of the note.
+  // Crossfade a sounding key to `e` at the same point of the note: the same
+  // second, or where `e` was made at another tempo the same beat (its synced
+  // LFOs and echoes go on from where they were).
   function swap(h, e) {
     const c = ctx(), now = c.currentTime;
-    const off = swapOffset(now - h.t0, h.hold && e.buffer.holdLoop, e.buffer.duration);
+    const was = h.entry, k = was.bpm && e.bpm ? was.bpm / e.bpm : 1, at = (b, t) => swapOffset(t, h.hold && b.holdLoop, b.duration);
+    const here = k === 1 ? now - h.t0 : at(was.buffer, now - h.t0) * k, off = here < 0 ? -1 : at(e.buffer, here);
     if (off < 0) return;
     const { src, x } = source(e.buffer, 1, h.hold);
     x.gain.setValueAtTime(0, now);
@@ -220,7 +224,7 @@
     h.x.gain.setValueAtTime(h.x.gain.value, now);
     h.x.gain.linearRampToValueAtTime(0, now + XF);
     h.src.stop(now + XF + 0.01);
-    Object.assign(h, { src, x, entry: e, rate: 1 });
+    Object.assign(h, { src, x, entry: e, rate: 1, ...(k !== 1 && { t0: now - off }) });
     started(h, src);
     src.start(now, off);
   }
@@ -313,23 +317,36 @@
     warmToken++;
     const lanes = (patch.layers || []).filter((l) => l.mode === "buffer" && (patch.worklet_ok || l.hand)); // (the other hand's play either way)
     for (const slot of [...lanePk.keys()]) if (!lanes.some((l) => l.slot === slot)) lanePk.delete(slot);
+    // (beside a song, the keys of its tempo: /patch.json?tempo=, keytempo.js)
+    const at = patch.at_tempo, pk = at?.keys[""] ?? patch.note_key;
+    keyBpm = at?.bpm ?? null; ownBpm = patch.bpm || 120;
+    if (pk !== currentPk) { gens.set(gen + 1, { cutoff: patch.cutoff, osc1_level: patch.osc1_level }); gens.delete(gen - 31); }
+    current(pk, lanes.map((l) => [l.slot, at?.keys[l.slot] ?? l.note_key]));
+    clearTimeout(warmTimer);
+    jobs = pitches.map(midiOf).filter((m) => m != null).flatMap((m) => [
+      ...(needWav ? [[m, holdOf(patch, holdMode), ""]] : []), ...lanes.map((l) => [m, holdOf(l, holdMode), l.slot])]);
+    if (jobs.length) warmTimer = setTimeout(() => warm([...jobs]), 300);
+  }
+  // Which renders are current: a sounding key on any other is asked for again
+  function current(pk, slots) {
     const moved = new Set();
-    if (patch.note_key !== currentPk) {
-      currentPk = patch.note_key; moved.add("");
-      gens.set(gen + 1, { cutoff: patch.cutoff, osc1_level: patch.osc1_level });
-      gens.delete(gen - 31);
-    }
-    for (const l of lanes) if (lanePk.get(l.slot) !== l.note_key) { lanePk.set(l.slot, l.note_key); moved.add(l.slot); }
+    if (pk !== currentPk) { currentPk = pk; moved.add(""); }
+    for (const [slot, k] of slots) if (lanePk.get(slot) !== k) { lanePk.set(slot, k); moved.add(slot); }
     if (moved.size) {
       gen++;
       const held = [...live].filter((h) => !h.released);
       if (moved.has("") && !held.some((h) => !h.lane)) resetBridge(gen); // nothing sounds on an old render
       for (const h of held) if (moved.has(h.lane)) ensure(h.midi, h.hold, h.lane).catch(() => {});
     }
-    clearTimeout(warmTimer);
-    const jobs = pitches.map(midiOf).filter((m) => m != null).flatMap((m) => [
-      ...(needWav ? [[m, holdOf(patch, holdMode), ""]] : []), ...lanes.map((l) => [m, holdOf(l, holdMode), l.slot])]);
-    if (jobs.length) warmTimer = setTimeout(() => warm(jobs), 300);
+  }
+  // The song's tempo moved (keytempo.js): `keys`, slot -> note_key at `bpm`
+  // (null: the keys' own). Held keys follow; the rest are warmed once it
+  // stands still (`still`), and over a ramp asked for as they are struck.
+  function setKeyTempo(bpm, keys, still) {
+    keyBpm = bpm;
+    warmToken++; clearTimeout(warmTimer);
+    current(keys[""], [...lanePk.keys()].filter((s) => keys[s]).map((s) => [s, keys[s]]));
+    if (still && jobs.length && document.querySelector(".pkey")) warmTimer = setTimeout(() => warm([...jobs]), 300);
   }
   // A view without a keyboard (Song, Mix): the warm-up queued on the last
   // one stops. It ran on — two pre-rendered lanes x every key, each a render
@@ -440,6 +457,8 @@
     liveMod,
     flushKeys,
     setKeyPatch,
+    setKeyTempo,
+    keyTempo: () => keyBpm,
     bendKeys,
     bendStep, // pure; tests/studio/test_pitch_bend.py runs it under node
     releaseCurve, // pure; tests/studio/test_key_release.py runs it under node

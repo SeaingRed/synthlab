@@ -125,8 +125,9 @@ def test_swaps_crossfade_and_patch_changes_rewarm_every_key():
     assert "linearRampToValueAtTime(0, now + XF)" in swap
     # every sounding key re-fetches on a patch change, so a held WAV loop
     # follows every parameter, not just the cutoff/level bridge
-    set_patch = js[js.index("function setKeyPatch(") :]
-    assert "ensure(h.midi, h.hold, h.lane)" in set_patch.split("\n  }\n")[0]
+    set_patch = js[js.index("function setKeyPatch(") :].split("\n  }\n")
+    assert "current(pk, " in set_patch[0]
+    assert "ensure(h.midi, h.hold, h.lane)" in set_patch[1]
     # the warm-up is all visible keys, QWERTY octave (data-rel 0) first,
     # four at a time — the server renders four at once
     piano = PIANO.read_text(encoding="utf-8")

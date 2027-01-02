@@ -144,10 +144,11 @@ def lane_mode(units, all_live: bool = False) -> str:
     return "buffer"
 
 
-def lane_arr(arr: Arrangement) -> Arrangement:
+def lane_arr(arr: Arrangement, bpm: float | None = None) -> Arrangement:
     """The arrangement a pre-rendered lane's chain is built from: a lane
-    with a sidechain stays live, so no kicks are needed."""
-    return replace(arr, drums=[])
+    with a sidechain stays live, so no kicks are needed. `bpm`: the song's
+    tempo now, where a key is rendered beside one that plays."""
+    return replace(arr, drums=[], bpm=bpm or arr.bpm)
 
 
 def lane_key(voice, units, arr: Arrangement) -> str:
@@ -212,13 +213,16 @@ def key_lanes(s, view: str) -> list[Lane]:
     ]
 
 
-def key_voices(s, lanes: list[Lane]) -> list[tuple[int, Patch, int, float]]:
+def key_voices(
+    s, lanes: list[Lane], bpm: float | None = None
+) -> list[tuple[int, Patch, int, float]]:
     """What a key sounds on: (0-based slot, patch with synced rates
     resolved, octave, gain) per lane of `audible_layers(..., for_keys=True)`
     — the edited slot's live patch, every other slot's stored one. The
     worklet stack (`live_stack`) and the WAV fallback (`/note`) both read
-    this, so they sound the same set."""
-    bpm = keys_bpm(s)
+    this, so they sound the same set. `bpm`: another tempo than the keys'
+    own (`lane_arr`)."""
+    bpm = bpm or keys_bpm(s)
     out = []
     for ln in lanes:
         lay = s.layers[ln.slot]
@@ -259,7 +263,9 @@ def _keyed(units) -> list[dict]:
     return [u for u in units or [] if u["kind"] not in TRANSPORT]
 
 
-def hand_voices(s) -> list[tuple[tuple[int, Patch, int, float], list]]:
+def hand_voices(
+    s, bpm: float | None = None
+) -> list[tuple[tuple[int, Patch, int, float], list]]:
     """The other hand's lanes as rendered keys play them: (voice, FX units)
     a lane, its edited lane first (livefx.js pairs a lane with its node by
     that order, so a hand keeps its nodes when the other one is edited), the
@@ -277,10 +283,28 @@ def hand_voices(s) -> list[tuple[tuple[int, Patch, int, float], list]]:
         lay = side.layers[ln.slot]
         if not lay.get("patch"):
             continue
-        p = at_bpm(Patch.from_dict(lay["patch"]), keys_bpm(s))
+        p = at_bpm(Patch.from_dict(lay["patch"]), bpm or keys_bpm(s))
         gain = float(lay.get("gain", 1.0))
         units = _keyed([*(lay.get("fx") or []), *side.fx_master])
         out.append(((LAYER_SLOTS + ln.slot, p, ln.octave or 0, gain), units))
+    return out
+
+
+def note_keys(s, lanes: list[Lane], bpm: float | None = None) -> dict[str, str]:
+    """The `note_key` of everything a key may play from a render, at `bpm`
+    (None: the keys' own tempo): "" the whole key's, and each pre-rendered
+    lane's by its slot, the other hand's too. Two tempos give one answer for
+    a sound that holds nothing synced."""
+    arr = keys_arr(s)
+    at = lane_arr(arr, bpm)
+    voices = key_voices(s, lanes, bpm)
+    out = {"": voices_key(voices, s.active_layer, arr.tuning)}
+    for v in voices:
+        units = s.layers[v[0]].get("fx") or []
+        if v[0] != s.active_layer and lane_mode(units) == "buffer":
+            out[str(v[0] + 1)] = lane_key(v, units, at)
+    for v, units in hand_voices(s, bpm):
+        out[str(v[0] + 1)] = lane_key(v, units, at)
     return out
 
 

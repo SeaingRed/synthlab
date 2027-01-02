@@ -26,7 +26,7 @@ from .. import fxlive, voicetables, worklet
 from ..arrange import drum_chance
 from ..fxlive import live_stack
 from ..holdloop import bake_loop, loop_points
-from ..limits import LAYER_SLOTS
+from ..limits import BPM_RANGE, LAYER_SLOTS
 from ..render import (
     RenderResult,
     _one_at_a_time,
@@ -194,6 +194,23 @@ def _note_response(result: RenderResult) -> Response:
     return Response(result.wav, media_type="audio/wav", headers=headers)
 
 
+# The song's tempo now, where the keys play beside one (None: their own)
+Tempo = Annotated[float | None, Query(ge=BPM_RANGE[0], le=BPM_RANGE[1])]
+
+
+@router.get("/note/keys.json")
+def note_keys(
+    svc: Svc,
+    view: Annotated[str, Query(max_length=32)] = "",
+    tempo: Tempo = None,
+) -> dict[str, str]:
+    """What `/note?bpm=` would file its renders under (`fxlive.note_keys`):
+    asked for as the song's tempo moves, so only the keys it changes are
+    fetched again."""
+    s = svc.state
+    return fxlive.note_keys(s, fxlive.key_lanes(s, view or "editor"), tempo)
+
+
 @router.get("/note/{pitch}.wav")
 @render_outside_lock
 def note(
@@ -202,6 +219,7 @@ def note(
     hold: Annotated[int, Query(ge=0, le=1)] = 0,
     view: Annotated[str, Query(max_length=32)] = "",
     layer: Annotated[int, Query(ge=0, le=16)] = 0,
+    bpm: Tempo = None,
 ):
     """A live key. It renders outside the studio lock: a first press used to
     queue behind (and then block) every edit, and a warm-up of 24 keys ran
@@ -212,17 +230,20 @@ def note(
     404 when the view's keys don't sound it pre-rendered — 204 when it is
     the edited slot (it plays in the worklet): a lane switch lands while
     the keys' warm-up of that lane is still in flight, and that answer is
-    "nothing to fetch", not an error in the console."""
+    "nothing to fetch", not an error in the console. `bpm`: the tempo its
+    synced rates and echoes keep, beside a song that plays (keytempo.js)."""
     if not NOTE_RE.match(pitch):
         return Response(status_code=404)
     s: StudioState = svc.state
     lanes = fxlive.key_lanes(s, view or "editor")
     if layer > LAYER_SLOTS:  # the second hand's (`fxlive.hand_voices`)
-        found = next((v for v in fxlive.hand_voices(s) if v[0][0] == layer - 1), None)
+        found = next(
+            (v for v in fxlive.hand_voices(s, bpm) if v[0][0] == layer - 1), None
+        )
         if found is None:
             return Response(status_code=404)
         hand, chain = found
-        hand_arr = fxlive.lane_arr(fxlive.keys_arr(s))
+        hand_arr = fxlive.lane_arr(fxlive.keys_arr(s), bpm)
         pk = fxlive.lane_key(hand, chain, hand_arr)
 
         def make() -> RenderResult:
@@ -235,8 +256,8 @@ def note(
         units = (s.layers[lane.slot].get("fx") or []) if lane else []
         if lane is None or fxlive.lane_mode(units) != "buffer":
             return Response(status_code=404)
-        voice = fxlive.key_voices(s, [lane])[0]
-        arr = fxlive.lane_arr(fxlive.keys_arr(s))
+        voice = fxlive.key_voices(s, [lane], bpm)[0]
+        arr = fxlive.lane_arr(fxlive.keys_arr(s), bpm)
         pk = fxlive.lane_key(voice, units, arr)
         units = copy.deepcopy(units)  # rendered outside the lock
 
@@ -245,7 +266,7 @@ def note(
     else:
         # every slot the key sounds on (the view's ▶ set, `for_keys`), each a
         # copy with synced LFOs resolved: the WAV twin of /patch.json's stack
-        voices = fxlive.key_voices(s, lanes)
+        voices = fxlive.key_voices(s, lanes, bpm)
         tuning = fxlive.keys_arr(s).tuning
         pk = fxlive.voices_key(voices, s.active_layer, tuning)
 
@@ -357,13 +378,19 @@ def keys_beat(svc, view: str):
 
 
 @router.get("/patch.json")
-def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Response:
+def patch_json(
+    svc: Svc, view: str = "", live: str = "", rows: str = "", tempo: Tempo = None
+) -> Response:
     """`rows=1`: the typing rows play one layer each (rowsounds.js), so the
-    stack is every slot with a sound (`fxlive.key_lanes`)."""
+    stack is every slot with a sound (`fxlive.key_lanes`). `tempo`: the
+    song's now, for the keys played from renders (`at_tempo`); everything
+    else here stays at the keys' own, which the live voice paces itself."""
     s: StudioState = svc.state
     resolved = at_bpm(s.patch, fxlive.keys_bpm(s))
     view = view or "editor"
     keys_view = view + (fxlive.ROWS if rows == "1" else "")
+    lanes = fxlive.key_lanes(s, keys_view)
+    note_keys, other = (fxlive.note_keys(s, lanes, b) for b in (None, 61.7))
     payload = {
         # synced LFO rates resolved against the bpm, as /note and the loop
         # render them: the worklet has no clock of its own
@@ -386,7 +413,7 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
         # stand-in until it lands; `view` goes back on every /note fetch
         **live_stack(
             s,
-            fxlive.key_lanes(s, keys_view),
+            lanes,
             "drums" in svc.view_parts(view),
             all_live=live == "all",  # the A/B dev flag: every lane in the worklet
             beat=keys_beat(svc, view),
@@ -398,6 +425,13 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
             for i, lay in enumerate(s.layers)
             if i == s.active_layer or lay.get("patch")
         ],
+        # a tempo moves what a rendered key sounds like (keytempo.js)
+        "timed": note_keys != other,
+        **(
+            {"at_tempo": {"bpm": tempo, "keys": fxlive.note_keys(s, lanes, tempo)}}
+            if tempo
+            else {}
+        ),
         "view": keys_view,
     }
     tuning = fxlive.keys_arr(s).tuning

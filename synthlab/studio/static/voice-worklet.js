@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1402 code lines (1400 -> 1402: a note that knows its end, let go before it is due; 1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
+// Budget: <= 1419 code lines (1402 -> 1419: a held note keeps a moving tempo, keepTime; 1400 -> 1402: a note that knows its end, let go before it is due; 1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -174,6 +174,8 @@ const SOURCES = { lfo: 1, fenv: 2, aenv: 3, velocity: 4, lfo2: 5, lfo3: 6, env3:
   aftertouch: 10, key: 11, random: 12, lfo4: 13, lfo5: 14, lfo6: 15 };
 // the general LFOs 2-6 (params.GENERAL_LFOS)
 const LFOS = [2, 3, 4, 5, 6];
+// the rates a tempo moves while a note is held (keepTime): [its sync, the rate]
+const PACED = [["lfo_sync", "mod_lfo_rate"], ["filter_lfo_sync", "filter_lfo_rate"], ...LFOS.map((k) => [`lfo${k}_sync`, `lfo${k}_rate`])];
 // the filters (core.filt): every type's code in xpost (voice.ts the
 // same), its SVF q's, the comb's ring and limits, the diode's bias, the bell
 const XT = { ladder: 0, lowpass: 1, highpass: 2, bandpass: 3, notch: 4, none: 5, lowpass24: 6,
@@ -368,6 +370,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
     super();
     this.voices = new Map();
     this.T = { ...D }; // target params: the shared block every voice reads
+    this.base = {}; this.tempo = null; this.byPhase = false; // the PACED rates as given, the song's tempo (keepTime)
     this.prev = {}; this.cur = {};
     this.steal = 0;
     this.seed = 0x9e3779b9; // white noise streams: one per note, never repeating
@@ -398,7 +401,8 @@ class SynthlabVoice extends AudioWorkletProcessor {
     // your own wavetable (wavetables.live_payload): its mip stack, read as the built-ins are
     if (m.type === "wtable") { this.wtc = { url: m.url, nm: m.meta.mips, nf: m.meta.frames, len: m.meta.len, wt: m.data }; return; }
     if (m.type === "wasm") { this.useWasm(m.module); return; }
-    if (m.type === "params") { Object.assign(this.T, m.p); this.dirty = true; return; }
+    if (m.type === "params") { this.take(m.p); return; }
+    if (m.type === "clock") { this.keepTime(0); this.tempo = m.tempo ? { ...m.tempo, t0: m.t0, at: m.at } : null; this.byPhase ||= !!m.tempo; return; }
     if (m.type === "mod") {
       // a synced LFO's rate arrives resolved in /patch.json: its Hz slider is dead
       // (and a synced envelope stage's seconds: params.ENV_SYNC_TIMES, its `_sync`)
@@ -425,6 +429,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
       return;
     }
     if (m.type === "noteOff") {
+      if (m.p) this.take(m.p); // its synced releases, at the tempo it is let go at (livefx.js)
       // let go before it was due: it never starts (it did, and nothing was left to end it)
       if (this.due?.length) this.due = this.due.filter((d) => d.type !== "noteOn" || d.id !== m.id);
       const v = this.voices.get(m.id), ks = this.keys, i = ks.findIndex((k) => k.id === m.id);
@@ -448,7 +453,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
       return;
     }
     if (m.type !== "noteOn") return;
-    if (m.p) { Object.assign(this.T, m.p); this.dirty = true; }
+    if (m.p) this.take(m.p);
     // one voice (sequencer.mono_lines): legato re-aims a held voice; mono and
     // a legato line's first note take the voice, the rest fading as a stolen one
     const one = this.T.voice_mode === "mono" || this.T.voice_mode === "legato";
@@ -733,12 +738,30 @@ class SynthlabVoice extends AudioWorkletProcessor {
     return 2 * t - 1 - this.blep(t, dt); // saw
   }
 
+  take(p) { // a patch, or some of one
+    Object.assign(this.T, p); this.dirty = true;
+    for (const [, f] of PACED) if (f in p) this.base[f] = p[f];
+  }
+
+  // Beside a song ({bpm, to, over (beats), t0, at: the tempo the patch's rates
+  // were resolved at}) the synced LFOs run at its tempo in the middle of this
+  // block, a ramp's as it moves: a held note keeps the beat. N 0: as given.
+  keepTime(N) {
+    const c = this.tempo, T = this.T;
+    if (!c) return;
+    const now = c.bpm * Math.exp(Math.max(0, currentTime + N / (2 * sampleRate) - c.t0) * (c.to - c.bpm) / c.over / 60);
+    const r = N ? Math.min(Math.max(now, Math.min(c.bpm, c.to)), Math.max(c.bpm, c.to)) / c.at : 1;
+    for (const [sync, f] of PACED) if ((T[sync] ?? "off") !== "off") T[f] = (this.base[f] ??= T[f]) * r;
+    if (this.lrt) LFOS.forEach((k) => { this.lrt[k] = +T[`lfo${k}_rate`]; });
+  }
+
   // core.lfo: the oscillator shapes at `rate`, or "noise" = core.sample_hold,
-  // seed 0's uniform stream stepped at floor(n * rate / sr)
+  // seed 0's uniform stream stepped at floor(n * rate / sr) — where the tempo
+  // moves the rate (byPhase), at the whole cycles gone by, the same number
   lfo(shape, ph, rate, n) {
     if (shape !== "noise") return this.osc(shape, ph - Math.floor(ph), rate / sampleRate, 0.5);
     const tab = this.tab;
-    return tab ? tab.uniform[Math.floor(n * rate / sampleRate) % tab.un] : 0;
+    return tab ? tab.uniform[Math.floor(this.byPhase ? Math.max(0, ph - rate / sampleRate + 1e-9) : n * rate / sampleRate) % tab.un] : 0;
   }
 
   // core.lfo_ext: general LFO k's new shapes (and LFO 2 / 3's stepped one)
@@ -1153,6 +1176,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
       this.due = this.due.filter((m) => m.at >= mid);
       for (const m of due) this.onMessage({ ...m, at: 0 });
     }
+    this.keepTime(N);
     if (this.dirty) this.wire();
     this.smoothStep(N); // even idle: the next note starts from settled params
     const w = this.wasm;

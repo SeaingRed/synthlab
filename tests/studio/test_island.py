@@ -330,7 +330,8 @@ def test_every_island_states_a_budget_and_keeps_it():
     # shortcuts.js is who a plain letter is for: a shortcut or a note;
     # recorder.js is the one recorder every take in time goes through;
     # findwords.js is what a search box means by a word — 135
-    assert len(islands) == 135, [p.name for p in islands]
+    # keytempo.js is rendered keys kept at the tempo of the song — 136
+    assert len(islands) == 136, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -472,6 +473,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/keys.js",
         "/static/keysbar.js",
         "/static/keysetup.js",
+        "/static/keytempo.js",
         "/static/kitpads.js",
         "/static/lab.js",
         "/static/labchop.js",
@@ -710,7 +712,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1390 -> 1393: bent(), a decay and release that leave their level smoothly
     # 1393 -> 1400: a hand on the strings (feel.muted: rls, dcs, pluckInit's mute)
     # 1400 -> 1402: a note that knows its end, and one let go before it is due
-    assert len(_code_lines(WORKLET)) <= 1402
+    # 1402 -> 1419: a held note keeps a moving tempo (keepTime)
+    assert len(_code_lines(WORKLET)) <= 1419
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)
@@ -1047,7 +1050,7 @@ def test_live_voice_is_band_limited_and_never_steals_a_held_voice():
 def test_key_warm_is_debounced_and_worklet_aware():
     js = PIANO.read_text(encoding="utf-8")
     keys = KEYS.read_text(encoding="utf-8")
-    assert "warmTimer = setTimeout(() => warm(jobs), 300)" in keys
+    assert "warmTimer = setTimeout(() => warm([...jobs]), 300)" in keys
     assert "token === warmToken" in keys
     # no key WAVs are fetched for a patch the worklet plays — only its
     # pre-rendered lanes'

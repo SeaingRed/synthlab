@@ -435,7 +435,8 @@ rule is written: `shortcuts.js` (who owns a plain letter: `keys-and-midi.md`),
 start of a word, or anywhere from four letters). The first ten are the islands proper (`audio.js`, `keys.js`, `piano.js`, `space.js`,
 `perform.js`, `midi.js`, `chords.js`, `voice.js`, `song.js`, `motion.js`;
 also `grid.js` and `layout.js`, see "Loop
-editor" in `loop-and-perform.md`; `livefx.js`, the key engine's graph, beside the
+editor" in `loop-and-perform.md`; `livefx.js`, the key engine's graph, and `keytempo.js`, <= 30,
+rendered keys at the song's tempo (`live-voice.md`), beside the
 two AudioWorklet files `voice-worklet.js` and `fx-worklet.js`;
 `eq-worklet.js`, `sampler-worklet.js`, `grain-worklet.js`,
 `songrec.js`, `songcell.js`, `events.js`, `lab.js`, `songedit.js`,

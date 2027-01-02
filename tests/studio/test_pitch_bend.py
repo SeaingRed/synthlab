@@ -83,8 +83,10 @@ def test_a_macro_never_writes_pitch_bend_into_the_patch(tmp_path):
     assert "bend_range" in MACRO_PARAMS  # the sound's own setting, as on the pad
     c = client(tmp_path)
     s = c.app.state.studio
-    # the menu does not offer it, and an assignment drops it
-    menu = re.search(r'<select name="param".*?</select>', c.get("/").text, re.S)
+    # the menu (one shared list) does not offer it, and an assignment drops it
+    menu = re.search(
+        r'<template id="macro-params">.*?</template>', c.get("/").text, re.S
+    )
     assert 'value="pitch_bend"' not in menu.group(0)
     assert 'value="bend_range"' in menu.group(0)
     r = c.post(

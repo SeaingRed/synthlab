@@ -63,7 +63,7 @@
 // live mixer (songlive.js) plays its tracks through the keys' own parts.
 // Beside a song that plays (its page, or the Sound tab's frame within it) the
 // clock is the pass sounding now: its start, its tempo or ramp, its kicks.
-// Budget: <= 300 code lines. (242 -> 300: the song's clock; 233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
+// Budget: <= 318 code lines. (300 -> 318: a held note and its envelopes over a ramp; 242 -> 300: the song's clock; 233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
 // 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
@@ -248,7 +248,7 @@
       const t = T.getCtx().currentTime, e = c.at(t, 0.05), s = e && c.plan.sections.find((x) => x.section_id === e.sid);
       if (!s) continue;
       const tempo = tempoOf(c.plan, s);
-      return { at: `${e.sid}:${e.pass}`, t0: e.at - e.offset + S.getCtx().currentTime - t, left: e.at + e.dur - e.offset - t, tempo, key: [e.sid, e.pass, e.at, tempo.bpm, tempo.to].join() };
+      return { at: `${e.sid}:${e.pass}`, x: Math.max(0, t - e.at + e.offset), t0: e.at - e.offset + (S.getCtx()?.currentTime ?? 0) - t, left: e.at + e.dur - e.offset - t, tempo, key: [e.sid, e.pass, e.at, tempo.bpm, tempo.to].join() };
     }
     return null;
   }
@@ -270,28 +270,44 @@
     time = n ? { t0: n.t0, tempo: { ...n.tempo, kicks: kicksOf(n) } } : { t0: S.loopStart?.() ?? 0, tempo: null };
     if (n) turn = setTimeout(clock, Math.max(20, n.left * 1000));
     for (const c of [...sums.map((m) => m?.chain), ...layers.map((l) => l.chain)]) clocked(c, time.t0, time.tempo);
+    for (const l of layers) l.node.port.postMessage({ type: "clock", ...time, at: bpm });
   }
   document.addEventListener("loop-clock", clock);
   document.addEventListener("song-changed", () => kicks.clear());
-  // The tempo `x` s into a pass, and the beat last passed: {t0, beat} (pfx.js's clock)
-  const bpmAt = ({ bpm: b, to, over }, x) => b * Math.exp(x * (to - b) / over / 60);
+  // A pass's tempo as functions of the seconds and the beats into it (past its
+  // end: the tempo it ended on)
+  function ramp({ bpm: b, to, over }) {
+    const k = (to - b) / over, flat = Math.abs(k) < 1e-12, sec = (q) => (flat ? q * 60 / b : 60 / k * Math.log((b + k * q) / b)), end = sec(over);
+    return { bpm: (x) => (x > end ? to : b * Math.exp(x * k / 60)), sec: (q) => (q > over ? end + (q - over) * 60 / to : sec(q)),
+      beat: (x) => (x > end ? over + (x - end) * to / 60 : flat ? x * b / 60 : (b * (Math.exp(x * k / 60) - 1)) / k) };
+  }
+  // the song's tempo now, and whether it is moving (keytempo.js); the beat last passed: {t0, beat} (pfx.js's clock)
+  S.songTempo = () => { const n = songNow(); return n ? { bpm: ramp(n.tempo).bpm(n.x), moving: n.tempo.to !== n.tempo.bpm } : null; };
   S.songBeat = () => {
     const n = songNow();
     if (!n) return null;
-    const x = Math.max(0, S.getCtx().currentTime - n.t0), { bpm: b, to, over } = n.tempo, k = (to - b) / over, beat = 60 / bpmAt(n.tempo, x);
-    const sec = (q) => (Math.abs(k) < 1e-12 ? q * 60 / b : 60 / k * Math.log((b + k * q) / b)), at = Math.abs(k) < 1e-12 ? x * b / 60 : (b * (Math.exp(x * k / 60) - 1)) / k;
-    return { t0: n.t0 + sec(Math.floor(at + 1e-9)), beat };
+    const r = ramp(n.tempo);
+    return { t0: n.t0 + r.sec(Math.floor(r.beat(n.x) + 1e-9)), beat: 60 / r.bpm(n.x) };
   };
-  // A lane's tempo-synced rates and times at the song's tempo now (the patch
-  // holds them at `bpm`, the keys' own): a note struck there plays these
-  const SYNCED = [["lfo_sync", "mod_lfo_rate", 1], ["filter_lfo_sync", "filter_lfo_rate", 1], ...[2, 3, 4, 5, 6].map((k) => [`lfo${k}_sync`, `lfo${k}_rate`, 1]),
-    ...["filter", "env3", "env4"].flatMap((e) => ["attack", "decay", "release"].map((x) => [`${e}_${x}_sync`, `${e}_${x}`, -1]))];
-  function inTime(p) {
-    const r = time.tempo ? bpmAt(time.tempo, Math.max(0, ctx.currentTime - time.t0)) / bpm : 1;
-    if (r === 1 && !paced) return null;
+  // A lane's synced envelope times from `at` on, as the song's beats fall (the
+  // patch holds them at `bpm`, the keys' own): a struck note's attack and the
+  // decay after it, a let-go one's release. Its synced LFOs the voice paces
+  // itself, for as long as it is held (voice-worklet.js keepTime).
+  function inTime(p, at, parts) {
+    if (!time.tempo && !paced) return null;
     paced = true; // (from now on each note says its own, back at the loop's too)
-    const own = SYNCED.filter(([sync]) => p[sync] && p[sync] !== "off").map(([, f, way]) => [f, p[f] * r ** way]);
-    return own.length ? Object.fromEntries(own) : null;
+    const r = time.tempo ? ramp(time.tempo) : null, x = Math.max(0, Math.max(at || 0, ctx.currentTime) - time.t0), own = {};
+    for (const e of ["filter", "env3", "env4"]) {
+      let q = r?.beat(x), gone = 0;
+      for (const part of parts) {
+        const f = `${e}_${part}`;
+        if (p[`${f}_sync`] && p[`${f}_sync`] !== "off") {
+          if (r) { q += p[f] * bpm / 60; own[f] = r.sec(q) - x - gone; } else own[f] = p[f];
+        } else if (r) q = r.beat(x + gone + p[f]);
+        gone += own[f] ?? p[f];
+      }
+    }
+    return Object.keys(own).length ? own : null;
   }
 
   // /patch.json -> the graph: a voice node per lane (params, gain, chain)
@@ -404,11 +420,15 @@
     layers.forEach((l, i) => {
       const lp = stack[i], oct = lp.octave || 0;
       if ((m.type === "mod" && !lp.edited) || !mine(lp) || (m.freq && b?.lanes.includes(lp))) return;
-      if (!m.freq) { l.node.port.postMessage(m); return; } // noteOff, allOff, mod
+      if (!m.freq) { // noteOff, allOff, mod
+        const p = m.type === "noteOff" && inTime(lp, m.at, ["release"]);
+        l.node.port.postMessage(p ? { ...m, p } : m);
+        return;
+      }
       const out = { ...m, freq: octaves(m.freq, oct) };
       if (m.fromFreq) out.fromFreq = octaves(m.fromFreq, oct);
       if (m.type === "noteOn" && !lp.edited) out.p = lp;
-      const own = m.type === "noteOn" && inTime(out.p ?? lp);
+      const own = m.type === "noteOn" && inTime(out.p ?? lp, m.at, ["attack", "decay"]);
       if (own) out.p = { ...out.p, ...own };
       l.node.port.postMessage(out);
     });

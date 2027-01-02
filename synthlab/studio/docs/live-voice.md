@@ -285,10 +285,22 @@ again as each pass starts (`tests/studio/test_live_ramp.py`,
   180 bpm.
 - **The kicks** of a pass come from `GET /song/live/{section}/kicks.json?p=`,
   asked for only while a chain the keys play has a sidechain.
-- **A note's own synced rates** are set as it is struck, at the tempo then
-  (`inTime`): a key's length is not known, so a long one keeps them. The live
-  mixer's notes know theirs (`songlive._paced`, as `arrange._in_tempo`).
-- Keys played from renders (`/note`) stay at the keys' tempo.
+- **A held note's synced LFOs** keep the beat for as long as it is down: the
+  voice gets the clock too (with `at`, the tempo its rates were resolved at)
+  and `keepTime` sets them each block, their phases running on (`byPhase`: the
+  stepped shape steps on its whole cycles). A render gives a note one rate, its
+  beats over its seconds (`arrange._in_tempo`): the two meet where it ends. Its
+  synced envelope times are the beats from where it is struck, its releases
+  from where it is let go (livefx.js `inTime`). The live mixer's notes know
+  their length and are sent the render's own (`songlive._paced`).
+- **Keys played from renders** are rendered at the song's tempo
+  (`/note?bpm=`), over a ramp the nearest 2 % step of it: `keytempo.js` asks
+  `GET /note/keys.json?tempo=` five times a second at most which `note_key`s
+  that makes current (`fxlive.note_keys`) and a held key crossfades to its new
+  render **at the same beat** (keys.js `swap`). Only for a sound a tempo moves
+  (/patch.json's `timed`). Over a ramp the keyboard is not warmed: a key
+  struck there starts on the render at hand, its own following.
+  (`tests/studio/test_live_held_tempo.py`.)
 
 ### The other hand's layers
 

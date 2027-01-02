@@ -399,7 +399,7 @@
     const all = localStorage.getItem("synthlab.allLive") === "1" || /[?&]alllive\b/.test(location.search);
     const seq = ++patchSeq;
     let next = null, text = "";
-    try { text = await (await fetch(`/patch.json?view=${encodeURIComponent(view)}${all ? "&live=all" : ""}${window.synthlab.rowsBy?.() ? "&rows=1" : ""}`)).text(); next = JSON.parse(text); } catch {}
+    try { text = await (await fetch(`/patch.json?view=${encodeURIComponent(view)}${all ? "&live=all" : ""}${window.synthlab.rowsBy?.() ? "&rows=1" : ""}${window.synthlab.songStep?.() ? `&tempo=${window.synthlab.songStep()}` : ""}`)).text(); next = JSON.parse(text); } catch {}
     if (seq !== patchSeq) return; // overtaken: the latest fetch's answer is the patch, whichever lands first
     // the same sound on another page (a view swap re-cues ▶, it moves no
     // sound): its page name is all that changed — no push, no re-warm
@@ -414,6 +414,7 @@
     if (was && patch.name !== was && (hand ?? patch.hand) === patch.hand && latched()) { latch.armed = false; dropAll("latch"); paintLatch(); }
     window.synthlab.hands?.sync(); // two sounds, or one again
     warmKeys();
+    window.synthlab.keysTimed?.(patch); // renders that keep a tempo follow the song's (keytempo.js)
     if (!live) pushParams();
     syncBend();
     if (wheel) setWheel(wheel); // a new range, or voice nodes that never heard it

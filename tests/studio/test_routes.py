@@ -388,6 +388,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/lab/{sid}/stem/{name}.wav"),
     (["GET"], "/lab/{sid}/stems.zip"),
     (["GET"], "/library/{name}/audition.wav"),
+    (["GET"], "/note/keys.json"),
     (["GET"], "/note/{pitch}.wav"),
     (["GET"], "/patch.json"),
     (["GET"], "/preset/{name}/audition.wav"),
