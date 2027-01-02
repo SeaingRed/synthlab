@@ -369,6 +369,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/projects"),  # the projects menu
     # song creation: the checklist, and the chord strip for one scope
     (["GET"], "/fragment/song/check"),
+    (["GET"], "/fragment/song/clips"),  # the browser's Clips tab, as it opens
     (["GET"], "/fragment/song/take/menu"),  # a placed take's menu, as it opens
     (["GET"], "/fragment/sound-menu"),  # the one sound menu, again (soundmenu.js)
     (["GET"], "/fragment/vocal"),  # the live vocal chain's panel, when it opens

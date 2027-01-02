@@ -256,8 +256,8 @@
       <div class="take-item">
       {% if k.hear %}<button type="button" class="btn btn-icon btn-s btn-ghost btn-toggle take-hear" data-cell-solo="{{ k.hear }}" data-solo-once data-solo-label="{{ k.name }}" aria-pressed="false"
               aria-label="play {{ k.name }}, {{ k.section }} bar {{ k.bar }}" title="Hear this take alone, through its effects and {{ d.track.name }}'s"><span class="when-off">▶</span><span class="when-on">■</span></button>{% endif %}
-      <button type="button" class="take-row" aria-pressed="{{ 'true' if d.take and k.at == d.take.at else 'false' }}"
-              hx-post="/song/drawer" hx-vals='{{ k.at | tojson }}' hx-swap="none" title="{{ k.name }}: {{ k.section }}, bar {{ k.bar }}">
+      <button type="button" class="take-row" draggable="true" data-clip="{{ k.clip }}" data-bars="{{ k.turn or take_bars.get(k.clip, 1) }}" aria-pressed="{{ 'true' if d.take and k.at == d.take.at else 'false' }}"
+              hx-post="/song/drawer" hx-vals='{{ k.at | tojson }}' hx-swap="none" title="{{ k.name }}: {{ k.section }}, bar {{ k.bar }} · drag it onto the timeline for another">
         <b>{{ k.name }}</b><small>{{ k.section }} · bar {{ k.bar }}{% if k.fx %} · {{ k.fx | length }} fx{% endif %}</small>
         {%- set said = take_words[none].get(k.clip) %}{% if said %}<span class="take-said" title="{{ said }}">{{ said | replace("\n", " / ") }}</span>{% endif %}
         {%- if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')" aria-hidden="true"></i>{% endif %}</button>

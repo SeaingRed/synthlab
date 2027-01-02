@@ -20,7 +20,7 @@ import zlib
 from pathlib import Path
 from urllib.parse import quote
 
-from . import cliphub, clips, limits, looplib
+from . import cliphub, cliplib, clips, limits, looplib
 from . import meter as meter_of
 from . import song_model as sm
 
@@ -97,6 +97,72 @@ def rows(data_dir: Path, ctx: dict) -> list[dict]:
         if r["what"] in ("notes", "beat") and r["kind"] in ("loop", "take")
     ]
     return [r for r in out if r["is"] != "audio" or r["wave"]]
+
+
+# what the Clips tab makes fresh, in the song's tempo: (kind, direction,
+# name, leads in). One that leads in ends on the section's last bar line.
+RISES = (
+    ("riser", "up", "Riser", True),
+    ("sweep", "up", "Sweep up", True),
+    ("swell", "up", "Swell", True),
+    ("impact", "down", "Impact", False),
+    ("subdrop", "down", "Sub drop", False),
+    ("sweep", "down", "Downlifter", False),
+    ("bed", "down", "Room bed", False),
+)
+_RISE_NAMES = {(k, d): name for k, d, name, _ in RISES} | {
+    ("riser", "down"): "Falling riser"
+}
+
+
+def clip_rows(data_dir: Path, song: dict) -> list[dict]:
+    """The browser's Clips tab: every clip of the store that is not a loop
+    (those have a tab), transitions first, then the newest recordings:
+    `{name, label, facts, is, long, wave, color, find}`. `is` is "rise" or
+    "rec"; `long` its length in the song's bars, for the drop's preview."""
+    folder, out = clips.clip_dir(data_dir), []
+    for c in clips.list_clips(data_dir):
+        key, heading = cliplib.kind_of(c)
+        if key in cliplib.LOOP_GROUPS:
+            continue
+        name, spec = c["name"], c.get("transition")
+        rise = key == "transition"
+        label = name
+        if rise and isinstance(spec, dict):
+            way = (spec.get("kind"), spec.get("direction"))
+            label = _RISE_NAMES.get(way, name) if all(map(_text, way)) else name
+        long = round(c["seconds"] * song["bpm"] / 240.0, 2)
+        facts = [f"{long:g} bar{'' if long == 1 else 's'}"]
+        if rise and _tempo(c.get("bpm")):
+            facts.append(f"{c['bpm']:g}")
+        if not rise:
+            facts.append(heading or dict(cliplib.GROUPS).get(key, ""))
+        try:
+            made = (folder / f"{name}.wav").stat().st_mtime
+        except OSError:
+            continue  # deleted while the list was read
+        out.append(
+            {
+                "name": name,
+                "label": label,
+                "facts": " · ".join(f for f in facts if f),
+                "is": "rise" if rise else "rec",
+                "long": long,
+                "wave": wave_url(data_dir, name),
+                "color": tint(label if rise else name),
+                "find": f"{name} {label} {facts[-1]}".lower(),
+                "made": made,
+            }
+        )
+    return sorted(out, key=lambda r: (r["is"] != "rise", -r["made"]))
+
+
+def _text(v) -> bool:
+    return isinstance(v, str)
+
+
+def _tempo(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
 
 
 def take_art(data_dir: Path, song: dict, take_bars: dict, titles: dict) -> dict:

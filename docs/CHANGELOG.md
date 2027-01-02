@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Everything you have saved drops onto the song**: sounds, beats, loops,
+  transitions and recordings. Drop one on a lane it does not suit and it gets
+  a lane it does, and the pointer says so first. The block shows the moment
+  you let go, where a busy song used to show nothing for a few seconds.
+- **Clips in the Song browser**: every transition and recording you have kept,
+  and buttons that make a riser, a sweep, an impact or a drop in the song's
+  tempo.
+- **Record here**: right-click a lane in a section and record straight into
+  it. The letters play notes for as long as the take runs.
 - **Menus show what they do**: every list of choices has an icon and a short
   line for each one, in one calm dark style.
 - **Synths is tidier**: what shapes the sound is on the page, and what plays

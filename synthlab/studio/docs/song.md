@@ -373,6 +373,16 @@ second tiling.
 
 ### Recording
 
+**● Record here** (`data-rec-here`, songrec.js `begin(here)`): on a block's
+or an empty place's right-click menu, and on an audio lane's (`#lane-menu`).
+It arms that lane and records into that section at once, with no selecting
+or arming first. One bar counts in, the section goes round, ■ stops. On an
+audio lane it is the microphone. While a take of notes runs the letters are
+its notes: the page's own plain keys (A, B, C, K, L) give way
+(`S.songTake().kind`). The status says "count-in…" until the first bar: a
+note before it is not kept. The keys sound as the top bar's sound; the take
+plays back in the lane's own.
+
 **Recording** (`routes/song_record.py`, `record.py`, `songrec.js`):
 one armed track (runtime only). Notes: the browser stamps note-ons in
 heard time from the section start and posts each loop wrap (and once
@@ -1854,7 +1864,13 @@ reads `S.lineTime()`. Held by `tests/browser/test_playing_line.py`.
 every sound, over the page's one list; a click puts it on the selected
 synth track and the arrows step through them, one visit = one undo step; ▷
 or Enter plays its phrase and changes nothing; in columns, as on Synths; a row drags onto a synth lane), **Beats**
-and **Loops** (the loop shelf), **Patterns** (the pool).
+and **Loops** (the loop shelf), **Patterns** (the pool), **Clips**
+(`GET /fragment/song/clips`, `songshelf.clip_rows`, asked for the first time
+the tab is opened): the saved transitions first, then every recording —
+loops and key takes are the Loops tab's. ＋, a double-click or Enter places
+one in the selected section. Above them, "Make one": a riser, sweep, swell,
+impact, sub drop, downlifter or room bed (`songshelf.RISES`), made in the
+song's tempo where it is clicked or dropped.
 
 **It stands where it is put** (`static/songside.js`; `data-side-at` left |
 right | float, this browser's own, "synthlab.songSideAt"): drag its bar to
@@ -2472,7 +2488,11 @@ acts only on a drag it saw start (its own `from`) — never on
 |---|---|---|
 | a pool pattern | a cell of its kind | `POST /song/cell` — it fills the section |
 | a block | another cell | `POST /song/cell/move`; **Ctrl or Alt**: `POST /song/cell` |
-| a clip row of the library drawer | an audio lane | `POST /song/section/{id}/clip` (`clip`, `at_bar`, `track_id`) |
+| a clip row of the library drawer, the Clips tab or the inspector's take list | an audio lane | `POST /song/section/{id}/clip` (`clip`, `at_bar`, `track_id`) |
+| the same | a synth or drum lane, the strip under the lanes | the same with `own=1`: an audio lane free in that section, else a new one named for the clip |
+| a "Make one" button | any lane | `POST /song/section/{id}/transition` |
+| a sound of the Sounds tab | a synth lane | that lane plays it |
+| a sound | any other lane, the strip | `POST /song/track` `sound`: a new synth lane with it |
 | a placed take | an audio lane | `POST /song/take/edit` `op=move`; Ctrl or Alt: the clip route |
 | a whole stem's strip | an audio lane | `POST /song/long` `op=set` (`bar`, `track_id`) |
 | a stem of the library | an audio lane | `POST /song/long` `op=add` (`bar`) |
@@ -2487,10 +2507,12 @@ drawer's Loops rows of notes and beats are draggable (`data-drag-loop`,
 the row's ref; a row with audio also keeps its `data-name`). Onto a lane
 of its kind it lands **from the bar of the pass under the pointer to the
 section's end** (bar 1 fills the section) in the track's own sound — the
-`.drop-at` preview is that stretch; a beat on a synth lane, or notes on
-the drums, say so and post nothing. Onto a section's head the head shows
+`.drop-at` preview is that stretch. Onto a section's head the head shows
 an edge where its new section goes (`.drop-before` / `.drop-after`, the
-half under the pointer); the + column is the end. A loop is never moved
+half under the pointer); the + column is the end. Since every saved thing
+has somewhere to go, a lane it does not suit sends it to one it does — a beat
+to the drums, audio or stray notes to a lane of their own — and `#drop-say`
+by the pointer says so before the drop. A loop is never moved
 — the store keeps it — so a drop always copies and Ctrl / Alt change
 nothing. Perform's slots are not on the Song page: a
 slot's loop is the drawer's row, a whole scene goes by →§.
@@ -2526,6 +2548,9 @@ slot's loop is the drawer's row, a whole scene goes by →§.
   a pattern, its clip's bars for a clip or a take — `data-bars`); the
   cell gets `.drop-ok`, dashed with `.drop-copy`, and a cell of the other
   kind `.drop-no`.
+- **From the drop to the answer** the block stands on its lane, named and
+  pulsing (`.drop-wait`): the answer takes a few seconds while a song
+  renders, and with nothing shown a drop that had landed looked lost.
 - **Out of the drawer.** The clip library is a top-layer popover over
   the right of the page. While one of its rows is dragged `#clip-library`
   gets `.dragging-out` (`opacity: 0.25; pointer-events: none`, set a

@@ -15,7 +15,7 @@
   {#- (the page's name and (i) sit in the top bar's row: dense.css D18) -#}
   <header class="view-head">
     <h1>Song</h1>
-    <p class="view-sub">Drag your loops onto the timeline: over a section to layer them, onto a section’s head for a new one.</p>
+    <p class="view-sub">Drag your loops onto the timeline: over a section to layer them, onto a section’s head for a new one. Right-click a lane and ● Record here to play one in.</p>
     <div id="head-how" class="pop head-how" popover><p class="view-how">＋ on a loop lays it over the selected section. Pull a loop’s right edge to go round more times; its audio follows the song’s tempo. Click a block to open it below: its Pattern, its Sound, its FX and its Mix are the four tabs there. Drag a block to move it (Ctrl copies), its edges to trim it, a section’s right edge to repeat it; click the ruler to choose where Play starts. A pattern is shared: change it once and every section using it follows — “Make unique” gives one block its own copy.</p>
       <p class="view-how"><b>Loop</b>: something you kept, in the browser on the left. <b>Pattern</b>: notes or steps, in this song. <b>Block</b>: a pattern placed in a section. <b>Clip</b>: a recording. <b>Take</b>: a clip placed on an audio track.</p>
       <p class="view-how"><kbd>Space</kbd> the song · <kbd>Shift+Space</kbd> the open block alone · on the timeline: <kbd>B</kbd> browser, <kbd>A</kbd> automation, <kbd>K</kbd> keyboard.</p></div>
@@ -49,7 +49,9 @@
         <button type="button" role="tab" class="side-tab" data-shelf-tab="loops" aria-selected="true" data-cmd="Browser: loops" data-cmd-group="Song"
                 title="Every loop you have kept: drag one onto the timeline">Loops <small id="shelf-n">{{ song_shelf | length }}</small></button>
         <button type="button" role="tab" class="side-tab" data-shelf-tab="patterns" aria-selected="false" data-cmd="Browser: the song's patterns" data-cmd-group="Song"
-                title="The patterns this song's blocks play">Patterns</button></div>
+                title="The patterns this song's blocks play">Patterns</button>
+        <button type="button" role="tab" class="side-tab" data-shelf-tab="clips" aria-selected="false" data-cmd="Browser: transitions and recordings" data-cmd-group="Song"
+                title="Transitions and every recording you have kept: drag one onto the timeline">Clips</button></div>
         {#- where the browser stands (songside.js): this side or that, out of
             the page as a window of its own, or folded away -#}
         <span class="side-place">
@@ -68,7 +70,10 @@
           {% for key, word, tip in [("", "All", "every loop"), ("notes", "Notes", "loops of notes: they land as patterns you can edit"), ("audio", "Audio", "recordings with no notes: they follow the song's tempo"), ("star", "★", "your favourites")] %}
           <button type="button" data-shelf-is="{{ key }}" aria-pressed="{{ 'false' if key else 'true' }}" title="{{ tip }}">{{ word }}</button>
           {% endfor %}
-          <button type="button" class="shelf-clips" popovertarget="clip-drawer" title="Every recording and bounce, in the clip library">Clips…</button>
+          {% for key, word, tip in [("rise", "Transitions", "risers, impacts, sweeps and drops"), ("rec", "Recordings", "takes, bounces, jams and vocals")] %}
+          <button type="button" class="is-clip" data-shelf-is="{{ key }}" aria-pressed="false" title="{{ tip }}">{{ word }}</button>
+          {% endfor %}
+          <button type="button" class="shelf-clips" popovertarget="clip-drawer" title="The clip library: rename, delete, download, and the Lab's stems">Library…</button>
         </div>
         <p class="browse-to" id="browse-to" hidden></p>
       </div>
@@ -76,6 +81,8 @@
     {#- filled by songbrowse.js from the page's one sound list (#lane-sounds) -#}
     <div id="song-sounds" class="song-sounds" role="listbox" tabindex="0" aria-label="Sounds"></div>
     {% include "fragments/song_shelf.html" %}
+    {#- filled by songshelf.js as its tab opens (GET /fragment/song/clips) -#}
+    <div id="song-clips" class="song-shelf song-clips" role="tabpanel" aria-label="Clips"></div>
     {% include "fragments/song_pool.html" %}
   </aside>
   {% include "fragments/song_arranger.html" %}

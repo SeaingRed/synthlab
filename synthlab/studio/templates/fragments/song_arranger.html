@@ -529,7 +529,7 @@
           {#- an audio track's lanes sit on its row in a section (the drawer:
               a take's menu, or the track's ⋯ "Effects and lanes…") -#}
           {% set lanes = sec.get("auto", {}).get(t.id) %}
-          <td class="arr-cell arr-takes" id="cell-{{ sec.id }}-{{ t.id }}"
+          <td class="arr-cell arr-takes" id="cell-{{ sec.id }}-{{ t.id }}" data-ctx-pop="lane-menu"
               data-section-id="{{ sec.id }}" data-track-id="{{ t.id }}"
               {% if lanes %}title="Automated: {% for ln in lanes %}{{ lane_labels[ln.target] }}{{ '' if loop.last else ', ' }}{% endfor %}"{% endif %}
               style="--bars: {{ sec.bars }}; --reps: {{ sec.repeats }}{% if song_time %}; --bs: {{ song_time[sec.id].bs }}{% endif %}">
@@ -746,7 +746,7 @@
           {% for sec in song.sections %}
           <td class="arr-cell arr-takes" data-section-id="{{ sec.id }}" data-track-id=""
               style="--bars: {{ sec.bars }}; --reps: {{ sec.repeats }}{% if song_time %}; --bs: {{ song_time[sec.id].bs }}{% endif %}"
-              aria-label="{{ sec.name }}: drop a loop here for a lane of its own"><span class="new-lane-says">{{ "Drop a loop here: it plays over " ~ sec.name if loop.first else "" }}</span></td>
+              aria-label="{{ sec.name }}: drop a loop, a clip or a sound here for a lane of its own"><span class="new-lane-says">{{ "Drop here for a new lane" if loop.first else "" }}</span></td>
           {% endfor %}
           <td class="arr-add-col" aria-hidden="true"></td>
         </tr>
@@ -764,11 +764,19 @@
     <input type="hidden" name="len" data-from="secBars">
     <button type="button" class="menu-item" data-i="pen" hx-post="/song/drawer" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Open in the editor <kbd>Enter</kbd></button>
     <button type="button" class="menu-item" data-i="plus" hx-post="/song/cell/new" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">New pattern here <kbd>N</kbd></button>
+    <button type="button" class="menu-item" data-i="dot" data-d="Counts in a bar, then this section loops while you play" data-rec-here popovertarget="cell-menu" popovertargetaction="hide">Record here</button>
     <button type="button" class="menu-item if-filled" data-i="copy" data-d="Stops sharing with the rest of the song" hx-post="/song/cell/unique" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Make unique</button>
     <button type="button" class="menu-item if-filled" data-i="dice" data-d="The same idea, changed a little" hx-post="/song/cell/variation" hx-include="#cell-menu [name$=_id]" hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Variation</button>
     <button type="button" class="menu-item if-filled" data-i="grid" hx-post="/song/cell/span" hx-include="#cell-menu input" hx-vals='{"at": "0"}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Fill the section</button>
     <hr class="menu-sep if-filled">
     <button type="button" class="menu-item danger if-filled" data-i="trash" hx-post="/song/cell" hx-include="#cell-menu [name$=_id]" hx-vals='{"pattern_id": ""}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Clear it <kbd>Del</kbd></button>
+  </div>
+  {#- an audio lane's own, where no take stands -#}
+  <div id="lane-menu" class="pop menu ctx-menu" popover role="group" aria-label="This audio lane">
+    <input type="hidden" name="section_id" data-from="sectionId">
+    <input type="hidden" name="track_id" data-from="trackId">
+    <button type="button" class="menu-item" data-i="mic" data-d="The microphone: a bar counts in, then this section loops" data-rec-here popovertarget="lane-menu" popovertargetaction="hide">Record here</button>
+    <button type="button" class="menu-item" data-i="lib" data-d="Drag one of them onto this lane" data-shelf-tab="clips" popovertarget="lane-menu" popovertargetaction="hide">Transitions and recordings</button>
   </div>
   {#- the playlist tools' three shared menus (menu.js opens the one a
       pressed thing names in `data-ctx-pop` and fills its hidden fields

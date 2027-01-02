@@ -556,7 +556,7 @@
       return; // ... and last: whatever else it calls off (a drag, a panel filling the page) comes first, below
     }
     if (S.keysBlocked(e.target)) return;
-    if (k.toLowerCase() === "l" && !e.repeat) { loopKey(); return; }
+    if (k.toLowerCase() === "l" && !e.repeat && S.songTake?.()?.kind !== "notes") { loopKey(); return; }
     if (!g || e.target !== g || S.songKeys?.(e, g)) return; // songsel.js: a range's keys first
     const m = G.rows(), at = G.cursor();
     let r = Math.max(0, m.findIndex((row) => row.includes(at))), c = Math.max(0, m[r]?.indexOf(at) ?? 0);

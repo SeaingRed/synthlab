@@ -1,0 +1,27 @@
+{# synthlab/studio/templates/fragments/song_clips.html #}
+{# The Clips tab of the Song page's browser (GET /fragment/song/clips,
+   songshelf.py `clip_rows`; filled by songshelf.js as the tab opens): the
+   transitions to make fresh, then every kept transition and recording. A
+   row drags onto any lane (songdrag.js); ＋, a double-click or Enter puts
+   it in the selected section. `data-find` / `data-is` are what the search
+   and the filters read, as the loop shelf's rows'. #}
+<div class="rises" role="group" aria-label="Make a transition">
+  <p class="caps">Make one, in the song's tempo</p>
+  {% for kind, way, name, leads in rises %}
+  <button type="button" class="btn btn-s rise" draggable="true" data-i="{{ 'rise' if leads else 'impact' if kind in ('impact', 'subdrop') else 'fall' }}" data-rise="{{ kind }}" data-way="{{ way }}"{% if leads %} data-leads{% endif %}
+          title="Drag it onto a section: {{ 'it ends on the last bar line' if leads else 'it starts on the first bar' }}. A click puts it in the selected section">{{ name }}</button>
+  {% endfor %}
+</div>
+<ul class="shelf-list" role="list">
+  {% for r in rows %}
+  <li class="lp-row shelf-row clip-row" tabindex="0" draggable="true" data-ctx="{{ r.label }}" data-clip="{{ r.name }}" data-bars="{{ r.long }}" data-is="{{ r.is }}" data-find="{{ r.find }}"
+      style="--pattern-color: {{ r.color }}" title="{{ r.name }} · {{ r.facts }} · drag it onto the timeline, or double-click to put it in the selected section">
+    <button type="button" class="btn btn-icon btn-s btn-ghost audition" data-note="/clip/{{ r.name | urlencode }}.wav" tabindex="-1" data-menu="▷ Listen" aria-label="listen to {{ r.label }}" title="▷ listen">▷</button>
+    <span class="shelf-pic" aria-hidden="true">{% if r.wave %}<i class="wave" style="--wave: url('{{ r.wave }}')"></i>{% endif %}</span>
+    <span class="shelf-text"><span class="shelf-name"><span>{{ r.label }}</span></span><small class="shelf-facts">{{ r.facts }}</small></span>
+    <button type="button" class="btn btn-icon btn-s shelf-add" data-shelf-add="layer" tabindex="-1" data-menu="＋ In the selected section" aria-label="add {{ r.label }} to the selected section" title="＋ in the selected section, on a free audio lane">＋</button>
+  </li>
+  {% else %}<li class="empty-state shelf-empty"><p>No transitions or recordings kept yet. Make one above, or right-click an audio lane and press Record here.</p>
+    {% include "fragments/empty_play.html" %}</li>{% endfor %}
+</ul>
+<p class="shelf-none">Nothing matches. Clear the search or pick All.</p>

@@ -133,7 +133,7 @@
   const KEYS = { b: () => toggle("side"), a: () => toggle("auto"), c: () => toggle("compact"), k: () => document.querySelector(".keys-fold")?.click() };
   window.addEventListener("keydown", (e) => {
     const go = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && KEYS[e.key.toLowerCase()];
-    if (!go || !view() || S.isTypingTarget?.(e.target) || !ours(e.target)) return;
+    if (!go || !view() || S.isTypingTarget?.(e.target) || !ours(e.target) || S.songTake?.()?.kind === "notes") return; // (a take has the letters: they are its notes)
     e.preventDefault(); e.stopImmediatePropagation();
     go();
   }, true);

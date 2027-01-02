@@ -604,13 +604,27 @@ def section_delete(request: Request, section_id: str, svc: Svc) -> Response:
 @router.post("/song/track/add")
 def track_add(request: Request, form: StrForm, svc: Svc) -> Response:
     """`kind` (drums / synth / audio) and `name` (default "Synth N" etc.).
-    A new synth track starts on the default patch. Refused past the caps."""
+    A new synth track starts on the default patch, or on `sound` (the sound
+    menu's "<source>:<name>": a row of the browser dropped under the lanes),
+    with the effects and curves it brings. Refused past the caps."""
+    from ..sounds import SOURCES, find
+
+    kind, init = str(form.get("kind", "")), {}
+    source, _, named = form.get("sound", "").partition(":")
+    if kind == "synth" and named:
+        sound = find(svc, source, named) if source in SOURCES else None
+        if sound is None:
+            return svc.toast("That sound is gone.")
+        init["patch"] = sound.patch.to_json()
+        if sound.chain is not None:
+            init["fx"] = copy.deepcopy(sound.chain["main_fx"])
+            init["curves"] = copy.deepcopy(sound.chain["curves"])
 
     def change(song):
-        kind = str(form.get("kind", ""))
         n = sum(t["kind"] == kind for t in song["tracks"]) + 1
         default = "Drums" if kind == "drums" else f"{kind.capitalize()} {n}"
-        sm.add_track(song, kind, clean_title(form.get("name", "")) or default)
+        name = clean_title(form.get("name", "")) or clean_title(named) or default
+        sm.add_track(song, kind, name, **init)
 
     return commit_song(svc, change, label="add track")
 

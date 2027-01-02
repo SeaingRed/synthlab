@@ -169,6 +169,16 @@ def clips_list(request: Request, svc: Svc) -> Response:
     return HTMLResponse(svc.clip_library_html(request, part=part, full=True))
 
 
+@router.get("/fragment/song/clips")
+def song_clips(request: Request, svc: Svc) -> Response:
+    """The Song page's browser, its Clips tab (songshelf.py `clip_rows`):
+    the transitions and the recordings that are kept, rows to drag onto the
+    timeline. Asked for as the tab opens: never part of the page."""
+    part = svc.templates.get_template("fragments/song_clips.html")
+    rows = songshelf.clip_rows(svc.state.data_dir, svc.state.song)
+    return HTMLResponse(part.render(rows=rows, rises=songshelf.RISES))
+
+
 def _with_chops(svc, request: Request, resp: HTMLResponse) -> HTMLResponse:
     """On the Lab page, the open song's chop list rides along out of band
     (`routes.lab.chops_oob`): a chop kept as the clip just renamed or

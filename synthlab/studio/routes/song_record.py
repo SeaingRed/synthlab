@@ -37,7 +37,14 @@ from ..routing import (
 from ..words import plural
 from .mixer import rack_edit
 from .song_vocal import clip_lengths
-from .songedit import commit_song, posted_int, the_pattern, the_section, the_track
+from .songedit import (
+    clean_title,
+    commit_song,
+    posted_int,
+    the_pattern,
+    the_section,
+    the_track,
+)
 
 router = studio_router()
 
@@ -852,15 +859,23 @@ def song_transition(request: Request, section_id: str, form: StrForm, svc: Svc):
 
 
 def place_clip(
-    svc, section_id: str, track_id: str, clip: str, at_bar: int, say: str = ""
+    svc,
+    section_id: str,
+    track_id: str,
+    clip: str,
+    at_bar: int,
+    say: str = "",
+    own: bool = False,
 ) -> Response:
     """Place a clip that is already in the clip store as a take: in
     `section_id`, on `track_id` (an audio track) or — empty — on the song's
     first audio track, one named "Audio" being added when it has none, at
-    `at_bar`. The half `/song/take` never had (it stores an upload and then
-    places it): the Sample Lab's "→ Song" calls this, and so does
-    `/song/section/{id}/clip`. Answers like every song edit (`commit_song`); a
-    refusal is a 422 toast and the clip stays in the store, untouched."""
+    `at_bar` (`own`: on an audio track nothing plays on in that section, else
+    a new one, never over another take). The half `/song/take` never had (it
+    stores an upload and then places it): the Sample Lab's "→ Song" calls
+    this, and so does `/song/section/{id}/clip`. Answers like every song edit
+    (`commit_song`); a refusal is a 422 toast and the clip stays in the
+    store, untouched."""
     s = svc.state
     name = clip_safe(clip)
     if not (clip_dir(s.data_dir) / f"{name}.wav").is_file():
@@ -869,6 +884,11 @@ def place_clip(
 
     def change(song):
         track = track_id
+        if own and not track:
+            busy = {a["track_id"] for a in the_section(song, section_id)["audio"]}
+            free = (t for t in song["tracks"] if t["kind"] == "audio")
+            track = next((t["id"] for t in free if t["id"] not in busy), "")
+            track = track or sm.add_track(song, "audio", clean_title(name) or "Audio")
         if not track:
             track = next((t["id"] for t in song["tracks"] if t["kind"] == "audio"), "")
         if not track:
@@ -887,12 +907,18 @@ def place_clip(
 @router.post("/song/section/{section_id}/clip")
 def song_place_clip(request: Request, section_id: str, form: StrForm, svc: Svc):
     """ "Place this clip": `clip` (a clip-store name) as a take in the
-    section, on `track_id` (default: the first audio track) at `at_bar`
-    (0-based, default 0, clamped into the section)."""
+    section, on `track_id` (default: the first audio track; `own=1`, a drop
+    that named no audio lane: one that is free there, or a new one) at
+    `at_bar` (0-based, default 0, clamped into the section)."""
     try:
         at_bar = int(form.get("at_bar") or 0)
     except ValueError:
         return svc.toast("The bar is a whole number.")
     return place_clip(
-        svc, section_id, form.get("track_id", ""), form.get("clip", ""), at_bar
+        svc,
+        section_id,
+        form.get("track_id", ""),
+        form.get("clip", ""),
+        at_bar,
+        own=form.get("own") == "1",
     )

@@ -8,6 +8,7 @@
 //   onto the armed track, or arms the selected cell's track. The section
 //   loops after a 1-bar count-in of WebAudio blips: the section's own
 //   clicks at its own tempo (the plan's `clicks`; a ramp's opening tempo).
+//   A lane's menu has Record here (`data-rec-here`): that lane, that section.
 // - Notes (synth track): piano.js calls S.onNoteOn(midi, velocity) for
 //   every key, pad, chord and MIDI note. Each is stamped in heard time
 //   (ctx time minus output latency) from the section start; on every loop
@@ -29,7 +30,8 @@
 //   (takestack.py). With "every loop pass is a take" (#rec-passes) each
 //   time round is a take of its own on the pile; the last full one is heard.
 //   The first time an audio track is armed, a hint suggests headphones.
-// Budget: <= 200 code lines.
+// 200 -> 210: Record here.
+// Budget: <= 210 code lines.
 
 (() => {
   "use strict";
@@ -81,12 +83,12 @@
   }
 
   // ---- a take ----------------------------------------------------------------
-  async function begin() {
+  async function begin(here) { // here: a cell's own "Record here"; else the armed or selected one
     const k = clock();
     if (!k) return;
     const at = S.songGrid.cursor()?.dataset;
-    const sid = k.sel || at?.sectionId || document.querySelector(".arr-section")?.dataset.sectionId;
-    const tid = armed || at?.trackId, kind = tid && $(`trk-${tid}`)?.dataset.kind;
+    const sid = here?.sid || k.sel || at?.sectionId || document.querySelector(".arr-section")?.dataset.sectionId;
+    const tid = here?.tid || armed || at?.trackId, kind = tid && $(`trk-${tid}`)?.dataset.kind;
     if (!sid || !KINDS[kind]) return toast("Arm a synth track (notes), the drums (hits) or an audio track (mic) first.", "error");
     armed = tid;
     const pid = $(`cell-${sid}-${tid}`)?.dataset.patternId || "";
@@ -106,6 +108,7 @@
     if (r.kind === "mic" && !(await S.songMic?.open(r))) { rec = null; return paint(); }
     k.stop(); k.select(sid); k.setLoop(true);
     paint(); ticking();
+    if (r.kind !== "mic") document.activeElement?.blur(); // the timeline's own letters give way to the notes
     await k.play();
     if (rec === r && r.at0 == null) { rec = null; S.songMic?.cancel(r); paint(); } // the song would not start
   }
@@ -211,7 +214,7 @@
     const out = $("song-rec-status");
     if (!out) return;
     let txt = "";
-    if (rec && rec.at0 == null) txt = "count-in…";
+    if (rec && (rec.at0 == null || heard() < rec.at0)) txt = "count-in…";
     else if (rec) {
       const t = Math.max(0, heard() - rec.at0), bar = rec.st ? rec.st.findLastIndex((x) => x <= t % rec.dur) + 1 : (Math.floor(t / rec.bar) % rec.bars) + 1;
       txt = `REC ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")} · bar ${bar}/${rec.bars}`;
@@ -235,13 +238,21 @@
   }
   document.addEventListener("htmx:after:settle", paint);
 
+  function arming(tid) {
+    armed = tid;
+    S.songMic?.armed(armed);
+    document.dispatchEvent(new CustomEvent("song-armed", { detail: S.songArmed() }));
+    paint();
+  }
   document.addEventListener("click", (e) => {
     const arm = e.target.closest(".rowbtn.arm[data-arm]");
     if (arm) {
-      armed = armed === arm.dataset.arm ? null : arm.dataset.arm;
-      S.songMic?.armed(armed);
-      document.dispatchEvent(new CustomEvent("song-armed", { detail: S.songArmed() }));
-      return paint();
+      return arming(armed === arm.dataset.arm ? null : arm.dataset.arm);
+    }
+    const menu = e.target.closest("[data-rec-here]")?.closest(".ctx-menu"), of = (n) => menu.querySelector(`[name="${n}"]`).value;
+    if (menu && !rec) {
+      arming(of("track_id"));
+      begin({ sid: of("section_id"), tid: armed });
     }
     if (e.target.closest('[data-song-action="record"]')) rec ? finish() : begin();
   });

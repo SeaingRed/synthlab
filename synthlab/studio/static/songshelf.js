@@ -13,7 +13,11 @@
 //   plays, as a new pad (jam.js launches it: `loop-placed`).
 // - `loop-placed` with the jam off: the blocks just laid down light once and
 //   are scrolled to.
-// Budget: <= 83 code lines.
+// - Clips (transitions and recordings) is fetched as its tab opens, and
+//   again when one is made: a store of hundreds is no part of the page. Its
+//   rows are the shelf's, so the search and the keys are too.
+// 83 -> 104: the Clips tab.
+// Budget: <= 104 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -26,14 +30,14 @@
 
   function filter() {
     const need = q.toLowerCase().split(/\s+/).filter(Boolean).map((w) => `[data-find*=${quote(w)}]`);
-    const beats = side()?.dataset.tab === "beats";
+    const tab = side()?.dataset.tab, beats = tab === "beats", clips = tab === "clips", home = clips ? "#song-clips" : "#song-shelf";
     if (beats) need.push('[data-is="beat"]');
-    if (prefs.is === "star") need.push("[data-star]");
+    if (clips) { if (prefs.clip) need.push(`[data-is=${quote(prefs.clip)}]`); } else if (prefs.is === "star") need.push("[data-star]");
     else if (prefs.is && !beats) need.push(`[data-is=${quote(prefs.is)}]`);
     const style = $("shelf-filter") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "shelf-filter" }));
-    style.textContent = need.length ? need.map((n) => `.shelf-row:not(${n})`).join(",") + " { display: none; }" : "";
-    const rows = [...document.querySelectorAll(".shelf-row")], shown = rows.filter((r) => need.every((n) => r.matches(n))).length;
-    if ($("shelf-n")) $("shelf-n").textContent = shown === rows.length ? String(rows.length) : `${shown} / ${rows.length}`;
+    style.textContent = need.length ? need.map((n) => `${home} .shelf-row:not(${n})`).join(",") + " { display: none; }" : "";
+    const rows = [...document.querySelectorAll(`${home} .shelf-row`)], shown = rows.filter((r) => need.every((n) => r.matches(n))).length;
+    if ($("shelf-n") && !clips) $("shelf-n").textContent = shown === rows.length ? String(rows.length) : `${shown} / ${rows.length}`;
     side()?.toggleAttribute("data-none", rows.length > 0 && !shown);
   }
   function paint() {
@@ -42,8 +46,15 @@
     if (prefs.is === "beat") prefs.is = ""; // (a filter once, a tab now)
     el.dataset.tab = prefs.tab || (el.querySelector(".shelf-row") ? "loops" : "sounds"); // (never an empty list first)
     for (const b of el.querySelectorAll("[data-shelf-tab]")) b.setAttribute("aria-selected", String(b.dataset.shelfTab === el.dataset.tab));
-    for (const b of el.querySelectorAll("[data-shelf-is]")) b.setAttribute("aria-pressed", String(b.dataset.shelfIs === (prefs.is || "")));
+    for (const b of el.querySelectorAll("[data-shelf-is]")) b.setAttribute("aria-pressed", String(b.dataset.shelfIs === ((el.dataset.tab === "clips" ? prefs.clip : prefs.is) || "")));
+    if (el.dataset.tab === "clips" && !$("song-clips")?.firstChild) load();
     filter();
+  }
+  let loading = false;
+  function load() {
+    if (loading || !$("song-clips")) return;
+    loading = true;
+    htmx.ajax("GET", "/fragment/song/clips", { target: "#song-clips", swap: "innerHTML" }).finally(() => { loading = false; });
   }
   // where a loop goes without a drag: the scene that plays, else the selected section (from the marker in it)
   function where() {
@@ -53,7 +64,16 @@
     const bar = jam || S.jam?.on() || head.dataset.sectionId !== sel ? 0 : (S.songFrom?.() || 0) % Number(head.dataset.bars);
     return { section_id: head.dataset.sectionId, at_bar: bar, layer: 1 };
   }
+  // a clip, or a transition to make, in the selected section
+  function put(el) {
+    const to = where();
+    if (!to) return S.toast?.("Add a section first: a clip goes in one.");
+    const url = `/song/section/${encodeURIComponent(to.section_id)}`;
+    if (el.dataset.clip) return S.post(`${url}/clip`, { clip: el.dataset.clip, at_bar: to.at_bar, own: 1 });
+    return S.post(`${url}/transition`, { kind: el.dataset.rise, direction: el.dataset.way, bars: 4 }).then(load);
+  }
   function add(row, how = "layer") {
+    if (row.dataset.clip) return put(row);
     const ref = JSON.parse(row.dataset.dragLoop), to = how === "section" ? null : where();
     S.post("/loop/song", { ...ref, as: how === "audio" ? "audio" : "auto", ...(to || (how === "section" ? { at_section: document.querySelectorAll(".arr-section").length } : {})) });
   }
@@ -61,7 +81,8 @@
   document.addEventListener("click", (e) => {
     const t = e.target, tab = t.closest?.("[data-shelf-tab]"), is = t.closest?.("[data-shelf-is]"), plus = t.closest?.("[data-shelf-add]");
     if (tab) { keep("tab", tab.dataset.shelfTab); paint(); }
-    if (is) { keep("is", is.dataset.shelfIs); paint(); }
+    if (is) { keep(side().dataset.tab === "clips" ? "clip" : "is", is.dataset.shelfIs); paint(); }
+    if (t.closest?.(".rise")) put(t.closest(".rise"));
     if (plus) add(plus.closest(".shelf-row"), plus.dataset.shelfAdd);
   });
   document.addEventListener("dblclick", (e) => {
@@ -89,6 +110,7 @@
       for (const c of cells) c?.classList.add("placed");
     }, 60);
   });
+  document.addEventListener("clips-made", () => { if (side()?.dataset.tab === "clips") load(); else $("song-clips")?.replaceChildren(); });
   document.addEventListener("htmx:after:settle", paint);
   document.addEventListener("DOMContentLoaded", paint);
 })();

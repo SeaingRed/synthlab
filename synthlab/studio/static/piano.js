@@ -128,11 +128,12 @@
   // page): never a field or a keyboard-reached button (keysBlocked), nor a
   // surface with keys of its own — a step grid, the playlist, the jam's
   // grid, a chord tile, the ruler, the Lab's wave, an edge — nor a page's
-  // own plain key (#view[data-own-keys]: L loops on Song and Mix), nor
+  // own plain key (#view[data-own-keys]: L loops on Song and Mix, but not
+  // while a take of notes runs), nor
   // while Perform's typing plays its pads or the Song page's finger drums
   // are armed. (keysBlocked alone still gates the transport's Space.)
   const KEY_OWNERS = ".grid, .arranger-grid, .jam-grid, .ctile, #song-ruler, #lab-wave, .chop-mark, .slice-mark";
-  const ownKey = (code) => (document.getElementById("view")?.dataset.ownKeys || "").split(" ").includes(code);
+  const ownKey = (code) => window.synthlab.songTake?.()?.kind !== "notes" && (document.getElementById("view")?.dataset.ownKeys || "").split(" ").includes(code);
   // only a button or link the KEYBOARD moved the focus to (Tab, an arrow,
   // Home / End) keeps its letters. One a pointer pressed (a view's nav link,
   // a toolbar's button) or a script focused (the context menu runs a row by

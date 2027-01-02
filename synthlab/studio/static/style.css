@@ -2879,7 +2879,7 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 .song-side { position: sticky; top: var(--top-h); align-self: start; display: flex; flex-direction: column; min-height: 0;
   max-height: calc(100dvh - 120px); background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--r-m); }
 .side-head { flex: none; display: grid; gap: var(--s15); padding: var(--s15) var(--s2); border-bottom: 1px solid var(--line); }
-.side-tabs { display: flex; gap: var(--s1); }
+.side-tabs { display: flex; align-items: center; gap: var(--s1); }
 .side-list { display: contents; } /* the tabs alone are the tablist: the buttons after them are not tabs */
 .side-tab { all: unset; box-sizing: border-box; flex: 1; padding: var(--s1) var(--s2); text-align: center; cursor: pointer;
   font-size: var(--fs-s); font-weight: var(--fw-b); color: var(--text-dim); border-bottom: 2px solid transparent;
@@ -2893,7 +2893,7 @@ html[data-motion="calm"] .rec-countdown.pulse { animation: none; }
 .shelf-is { display: flex; }
 .shelf-is button { flex: 1 1 auto; }
 .song-side:not([data-tab="patterns"]) .song-pool, .song-side[data-tab="patterns"] .shelf-tools,
-.song-side:not([data-tab="loops"], [data-tab="beats"]) .song-shelf, .song-side:not([data-tab="sounds"]) .song-sounds { display: none; }
+.song-side:not([data-tab="loops"], [data-tab="beats"]) #song-shelf, .song-side:not([data-tab="clips"]) #song-clips, .song-side:not([data-tab="sounds"]) .song-sounds { display: none; }
 .song-side > :is(.song-shelf, .song-pool, .song-sounds) { flex: 1 1 auto; min-height: 0; }
 .song-shelf { container: shelf / inline-size; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: var(--s1); }
 .shelf-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s0); }
@@ -3247,6 +3247,12 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
   border: 2px solid var(--accent); border-radius: var(--r-s);
   background: color-mix(in oklch, var(--accent) 16%, transparent); }
 .drop-copy > .drop-at { border-style: dashed; }
+/* let go, and not drawn by the song yet: named, and breathing while it waits */
+.drop-wait { display: block; padding: 2px var(--s1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-b);
+  color: var(--text); animation: drop-wait 900ms var(--ease) infinite alternate; }
+@keyframes drop-wait { to { opacity: 0.5; } }
+#drop-say { position: fixed; inset: 0 auto auto 0; z-index: 90; padding: 3px 8px; pointer-events: none; font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-b); white-space: nowrap;
+  color: var(--text); background: var(--bg-raised); border: 1px solid var(--accent); border-radius: var(--r-s); }
 /* under the lanes: a loop dropped here gets a lane of its own (a clip or a
    stem, the first audio track). A thin strip until something is in hand */
 .song-arranger .arranger-grid .arr-new-audio .arr-cell { height: 24px; border-block: 1px dashed var(--line); }
@@ -9337,8 +9343,14 @@ input[type="range"].track-pan.knob { --knob: 16px; flex: none; }
 .strip-more { display: grid; gap: var(--s1); align-content: center; white-space: nowrap; }
 
 /* the browser */
-.side-tab { padding-inline: var(--s1); }
+.side-tab { padding-inline: var(--s1); white-space: nowrap; }
 .song-side[data-tab="beats"] .shelf-is, .song-side[data-tab="sounds"] .shelf-is > :is([data-shelf-is="notes"], [data-shelf-is="audio"], .shelf-clips) { display: none; }
+.song-side:not([data-tab="clips"]) .shelf-is > .is-clip, .song-side[data-tab="clips"] .shelf-is > :is([data-shelf-is="notes"], [data-shelf-is="audio"], [data-shelf-is="star"]) { display: none; }
+/* a transition to make: dragged onto a section, or clicked into the selected one */
+.rises { display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s1) 0 var(--s2); }
+.rises > .caps { flex: 1 0 100%; margin: 0; }
+.rise { cursor: grab; }
+.rise.dragging { opacity: 0.45; }
 .browse-to { margin: 0; font-size: var(--fs-xs); color: var(--signal-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browse-to[hidden] { display: none; }
 .song-sounds { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 var(--s1) var(--s2); }
