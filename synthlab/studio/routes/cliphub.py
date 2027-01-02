@@ -42,11 +42,18 @@ from fastapi.responses import HTMLResponse
 from ... import sampler
 from ...core import SR
 from .. import beat as beats
-from .. import cliphub, clipmake, clipmorph, loops, sounds, sources
+from .. import cliphub, clipmake, clipmorph, gemini, loops, sounds, sources
 from .. import lab as lab_mod
 from ..agent.client import AgentError
 from ..cliphub import Made, Overwrite, Ref
-from ..clips import clip_dir, clip_safe, free_clip_name, list_clips, save_clip
+from ..clips import (
+    clip_dir,
+    clip_safe,
+    delete_clip,
+    free_clip_name,
+    list_clips,
+    save_clip,
+)
 from ..render import RenderError, loop_refusal
 from ..routing import (
     OutsideLock,
@@ -536,7 +543,7 @@ def hub_make(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
 
     def run() -> Response:
         plan, said = base, list(notes)
-        info = {"tokens": 0, "summary": "", "why": [], "describe": describe}
+        info = {"used": "", "summary": "", "why": [], "describe": describe}
         if ai:
             got = cliphub.read(job.data_dir, job.ref)
             if got is None:
@@ -554,7 +561,9 @@ def hub_make(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
             )
             said += more
             info.update(
-                tokens=answer["tokens"], summary=plan["summary"], why=plan["why"]
+                used=gemini.bill(answer["tokens"], answer["cost"]),
+                summary=plan["summary"],
+                why=plan["why"],
             )
         return _previewed(svc, request, job, plan, seed, said, info, with_beat)
 
@@ -611,7 +620,7 @@ def hub_chop(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
     )
     seed = clipmake.seed_of(ref.text, form.get("seed"))
     job = _Job(svc, ref)
-    info = {"tokens": 0, "summary": "", "why": []}
+    info = {"used": "", "summary": "", "why": []}
 
     def run() -> Response:
         return _previewed(svc, request, job, plan, seed, notes, info)
@@ -812,7 +821,7 @@ def _commit(
         c=c,
         key="",
         notes=notes,
-        ai={"tokens": 0, "summary": plan["summary"], "why": plan["why"]},
+        ai={"used": "", "summary": plan["summary"], "why": plan["why"]},
         applied=where,
     )
     return with_toast(resp, said)
@@ -843,12 +852,7 @@ def hub_undo(request: Request, form: StrForm, svc: Svc) -> Response:
         used = s.clip_usage()
         for name in step.clips:
             if name not in used:
-                (clip_dir(s.data_dir) / f"{clip_safe(name)}.wav").unlink(
-                    missing_ok=True
-                )
-                (clip_dir(s.data_dir) / f"{clip_safe(name)}.meta.json").unlink(
-                    missing_ok=True
-                )
+                delete_clip(s.data_dir, name)
         s.save()
     else:
         path = clip_dir(s.data_dir) / f"{clip_safe(step.name)}.wav"

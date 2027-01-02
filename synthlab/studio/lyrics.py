@@ -24,9 +24,8 @@ import numpy as np
 
 from ..analysis import voiced
 from ..core import SR
-from . import clips, limits, takecoach
-from .agent.client import AgentError, json_answer
-from .agent.config import scrub
+from . import clips, gemini, limits
+from .agent.client import AgentError
 
 MAX_TEXT = 4000  # characters of one clip's lyrics
 MAX_WORDS = 600
@@ -229,46 +228,12 @@ def _wav(audio: np.ndarray, sr: int) -> bytes:
 def hear(audio: np.ndarray, sr: int, *, config=None, client=None) -> list[list]:
     """What is sung in the clip, timed. AgentError when Gemini cannot say."""
     said = [(_wav(audio, sr), "audio/wav"), "Write down the words of this recording."]
-    data = _ask(SYSTEM, said, SCHEMA, 0.0, config, client)
-    if not isinstance(data, dict) or not isinstance(data.get("lines"), list):
+    data = gemini.ask(
+        SYSTEM, said, SCHEMA, temperature=0.0, config=config, client=client
+    ).data
+    if not isinstance(data.get("lines"), list):
         raise AgentError("Gemini's answer was not the shape asked for.")
     return timed(data["lines"], spans_of(audio, sr), len(audio) / sr)
-
-
-def _ask(system: str, said: list, schema: dict, temperature: float, config, client):
-    """Gemini's answer in `schema`. `said`: texts, and (bytes, mime) pairs."""
-    config = config or takecoach.load_config()
-    secrets = (config.api_key,) if config.api_key else ()
-    try:
-        from google.genai import types
-
-        client = client or takecoach.client_for(config)
-        reply = client.models.generate_content(
-            model=config.model,
-            contents=[
-                types.Part.from_text(text=x)
-                if isinstance(x, str)
-                else types.Part.from_bytes(data=x[0], mime_type=x[1])
-                for x in said
-            ],
-            config=types.GenerateContentConfig(
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    disable=True
-                ),
-                thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=system,
-                response_mime_type="application/json",
-                response_json_schema=schema,
-                temperature=temperature,
-            ),
-        )
-        return json_answer(reply)
-    except AgentError:
-        raise
-    except Exception as err:  # the network, the SDK, the JSON: one message
-        raise AgentError(
-            scrub(f"Gemini could not be reached: {err}", secrets)
-        ) from None
 
 
 # what "Change the words" offers: (its button, what is asked)
@@ -307,8 +272,9 @@ def rewrite(
         f"The clip is {seconds:.1f} seconds long.",
         "The other lines of the song:\n" + ("\n".join(others)[:3000] or "(none)"),
     ]
-    data = _ask(WRITE, ["\n\n".join(brief)], LINES, 0.9, config, client)
-    rows = data.get("lines") if isinstance(data, dict) else None
+    said = "\n\n".join(brief)
+    got = gemini.ask(WRITE, said, LINES, temperature=0.9, config=config, client=client)
+    rows = got.data.get("lines")
     rows = [" ".join(x.split()) for x in rows or () if isinstance(x, str) and x.strip()]
     if not rows:
         raise AgentError("Gemini wrote no words. Ask another way.")

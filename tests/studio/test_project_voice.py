@@ -200,7 +200,7 @@ def test_an_ai_voice_made_for_another_project_is_a_clip_not_its_take(
         return _tone(550.0), []
 
     monkeypatch.setattr(voicelab.aivoice, "say", say)
-    monkeypatch.setattr(voicelab.takecoach, "available", lambda _c: "")
+    monkeypatch.setattr(voicelab.gemini, "available", lambda _c: "")
     r = client.post("/voice/ai", data={"text": "hello"}, headers=HX)
     assert r.status_code == 200 and "AI voice" in r.headers["HX-Trigger"]
     assert _page(tmp_path)["audio"] is None

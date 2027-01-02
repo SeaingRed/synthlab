@@ -50,6 +50,7 @@ from fastapi.responses import HTMLResponse
 from ...audio import read_pcm16
 from .. import (
     arppattern,
+    gemini,
     keylevel,
     limits,
     looplib,
@@ -854,8 +855,8 @@ def take_clean(request: Request, form: StrForm, svc: Svc) -> Response | OutsideL
     root, scale = kt.key_of(meta) or (s.arrangement.root, s.arrangement.scale_name)
     bars = kt.bars_of(meta) or max(n[0] + n[1] for n in raw) / 4
     notes, cleaned = kt.clean(raw, bpm, bars, root, scale)
-    config = takecoach.load_config()
-    why_not = takecoach.available(config) if form.get("ai", "1") == "1" else "off"
+    config = gemini.load_config()
+    why_not = gemini.available(config) if form.get("ai", "1") == "1" else "off"
 
     def commit(notes: list, fixes: list) -> Response:
         if kt.read_meta(s.data_dir, name) is None:
@@ -1605,7 +1606,7 @@ def loop_rename(request: Request, form: StrForm, svc: Svc) -> Response:
 @router.post("/loop/delete")
 def loop_delete(request: Request, form: StrForm, svc: Svc) -> Response:
     """✕: the loop is deleted — with `audio=1` (the Loops list's ✕) its
-    audio too, the take clip, unless the song or the loop uses that clip
+    audio too, the take clip, unless the song, the grid or another loop uses it
     (it then stays in the clip library, and the toast says so). A loop
     open on the grid stops being edited; its notes stay on the grid."""
     s: StudioState = svc.state

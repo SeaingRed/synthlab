@@ -34,6 +34,7 @@ from .. import (
     beatpick,
     chords,
     cliplib,
+    gemini,
     kept,
     limits,
     loopchat,
@@ -42,7 +43,6 @@ from .. import (
     loops,
     notation,
     sounds,
-    takecoach,
 )
 from ..audition import PHRASES, has_slides
 from ..breedboard import WILDNESS
@@ -423,7 +423,7 @@ class Page:
             # dock's message box, whether it can talk (a key, the SDK)
             ctx["coach"] = loopcoach.context(s)
             ctx["coach_why"] = loopchat.available()
-            ctx["coach_audio"] = takecoach.load_config().audio
+            ctx["coach_audio"] = gemini.load_config().audio
         if "takes" in need:
             # the Loops list (looplib.py): the keyboard dock's strip (every
             # page: this session's), and Perform's Loops panel (every one)

@@ -12,7 +12,7 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
 from ...core import SR
-from .. import aivoice, events, lyrics, takecoach, voicetake
+from .. import aivoice, events, gemini, lyrics, voicetake
 from .. import song_model as sm
 from .. import voice as lab
 from ..agent.client import AgentError
@@ -131,8 +131,8 @@ def voice_ai(form: StrForm, svc: Svc) -> Response | OutsideLock:
     lab.write_lab(s.data_dir, ai=ask)
     if not ask["text"].strip():
         return svc.toast("Write what it should say first.")
-    config = takecoach.load_config()
-    if why := takecoach.available(config):
+    config = gemini.load_config()
+    if why := gemini.available(config):
         return svc.toast(f"Google can't be asked: {why}.")
     arr = s.arrangement
     key = f"{arr.root.rstrip('0123456789')} {arr.scale_name.replace('_', ' ')}"
@@ -173,8 +173,8 @@ def voice_hear(svc: Svc) -> Response | OutsideLock:
     go under the waveform, and into the AI voice's box, so another voice can
     say them."""
     s = svc.state
-    config = takecoach.load_config()
-    if why := takecoach.available(config):
+    config = gemini.load_config()
+    if why := gemini.available(config):
         return svc.toast(f"Gemini can't listen: {why}.")
     take = lab.load_take(s.data_dir)
     if take is None:

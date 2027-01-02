@@ -43,21 +43,21 @@
           {% for c in t.checks if not c.met %}<p class="ai-dim">It did not get {{ c.feature | replace('_hz', '') | replace('_pct', '') | replace('_', ' ') }} to go {{ c.want }}.</p>{% endfor %}
           {% if a.undo is sameas t %}
           <div class="ai-acts" role="group" aria-label="This change">
-            <button type="button" class="btn btn-s" data-i="split" hx-post="/fragment/agent/ab" hx-target="body" hx-swap="innerMorph"
+            <button type="button" class="btn btn-s" data-i="split" hx-post="/fragment/agent/ab" hx-vals='{"turn": "{{ t.id }}"}' hx-target="body" hx-swap="innerMorph"
                     data-cmd="Assistant: before and after on A / B" data-cmd-group="AI"
                     title="Put the sound before this on A and after it on B: flip between them at the top of the page">Before and after</button>
-            <button type="button" class="btn btn-s" data-i="undo" hx-post="/fragment/agent/undo" hx-target="body" hx-swap="innerMorph"
+            <button type="button" class="btn btn-s" data-i="undo" hx-post="/fragment/agent/undo" hx-vals='{"turn": "{{ t.id }}"}' hx-target="body" hx-swap="innerMorph"
                     data-cmd="Assistant: undo its last change" data-cmd-group="AI"
-                    title="Put back everything this changed: layers, effects and curves too">Undo</button>
+                    title="Put back everything this changed: layers, effects and curves too (Ctrl+Z)">Undo</button>
             <button type="button" class="btn btn-s" data-i="stack" popovertarget="ai-onto" aria-haspopup="menu"
                     title="Keep this layer as it was, and put the new sound on another">Onto a layer</button>
           </div>
           <div popover id="ai-onto" class="pop menu ai-onto" aria-label="Put the new sound on">
-            <button type="button" class="menu-item" data-i="plus" data-d="Both play together" hx-post="/fragment/agent/apply" hx-vals='{"target": "new"}'
+            <button type="button" class="menu-item" data-i="plus" data-d="Both play together" hx-post="/fragment/agent/apply" hx-vals='{"target": "new", "turn": "{{ t.id }}"}'
                     hx-target="body" hx-swap="innerMorph">A new layer</button>
             {% for r in strip or [] if not r.editing %}
             <button type="button" class="menu-item" data-i="stack" data-d="{{ 'Empty' if r.empty else 'Replaces the sound there' }}" hx-post="/fragment/agent/apply"
-                    hx-vals='{"target": "{{ r.index + 1 }}"}' hx-target="body" hx-swap="innerMorph">Layer {{ r.index + 1 }}</button>
+                    hx-vals='{"target": "{{ r.index + 1 }}", "turn": "{{ t.id }}"}' hx-target="body" hx-swap="innerMorph">Layer {{ r.index + 1 }}</button>
             {% endfor %}
           </div>
           {% endif %}

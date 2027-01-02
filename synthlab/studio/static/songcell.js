@@ -46,7 +46,8 @@
   document.addEventListener("pointerover", (e) => { if (onSong() && e.pointerType !== "touch") point(pidOf(e.target)); });
   document.addEventListener("focusin", (e) => { if (onSong() && e.target !== grid()) point(pidOf(e.target)); });
 
-  // ---- keys on the arranger grid: N new, Ctrl+C / Ctrl+V copy a pattern -----
+  S().shortcuts({ n: () => post("/song/cell/new", at(cursor())) }, (el) => onSong() && el === grid() && !!cursor()?.dataset.kind); // (an audio track's cell holds takes)
+  // ---- keys on the arranger grid: N new (above), Ctrl+C / Ctrl+V copy a pattern -----
   let clip = null; // clip: {pid, kind} of the copied cell's pattern
   window.addEventListener("keydown", (e) => {
     const g = grid();
@@ -55,8 +56,7 @@
     if (mod && S().songKeys?.(e, g)) return; // songsel.js: a range's Ctrl+C / V / D first
     if (!cell?.dataset.kind) return; // an audio track's cell holds takes
     const here = at(cell);
-    if (!mod && k === "n") post("/song/cell/new", here);
-    else if (mod && k === "c" && cell.dataset.patternId) {
+    if (mod && k === "c" && cell.dataset.patternId) {
       clip = { pid: cell.dataset.patternId, kind: cell.dataset.kind };
       document.querySelector(".arr-cell.copied")?.classList.remove("copied");
       cell.classList.add("copied");

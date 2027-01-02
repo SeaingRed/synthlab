@@ -28,7 +28,7 @@ class _NoNetworkClient:
 
 @pytest.fixture(autouse=True)
 def _no_agent_secrets(monkeypatch, tmp_path_factory):
-    from synthlab.studio import takecoach
+    from synthlab.studio import gemini
     from synthlab.studio.agent import config, service
 
     for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GOOGLE_API_KEY"):
@@ -37,8 +37,8 @@ def _no_agent_secrets(monkeypatch, tmp_path_factory):
         config, "ENV_FILE", tmp_path_factory.getbasetemp() / "no-such.env"
     )
     monkeypatch.setattr(service, "GeminiClient", _NoNetworkClient)
-    # a take's clean-up builds its own SDK client (takecoach.client_for)
-    monkeypatch.setattr(takecoach, "client_for", _NoNetworkClient)
+    # a take's clean-up builds its own SDK client (gemini.client_for)
+    monkeypatch.setattr(gemini, "client_for", _NoNetworkClient)
 
 
 @pytest.fixture(autouse=True)

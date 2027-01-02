@@ -132,7 +132,8 @@ def the_sound_agents_tools(c, svc, s):
     tools.t_set_fx_chain(s, svc, {"scope": "layer", "units": units})
     tools.t_set_fx_chain(s, svc, {"scope": "master", "units": [{"kind": "reverb"}]})
     tools.t_draw_curve(s, svc, {"param": "cutoff", "shape": "rise"})
-    s.push_undo_step(snap["patch"])
+    stack = s.undo_stack() | {"layers": snap["layers"], "audition": "arp"}
+    s.push_undo_step(s.patch_snapshot() | {"stack": stack}, stamp={"undone": False})
     s.slot_prev = Patch.from_dict(snap["patch"])
     s.stack_prev = {
         "layers": snap["layers"],
@@ -140,8 +141,8 @@ def the_sound_agents_tools(c, svc, s):
         "curves": snap["curves"],
     }
     s.save()
-    # ... and its undo, which puts a snapshot back whole
-    ctx.restore(s, ctx.snapshot(s))
+    # ... and its undo, the sound's own
+    assert s.pop_history() and s.audition == "arp"
     s.save()
 
 

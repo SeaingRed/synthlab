@@ -64,7 +64,7 @@
     set($("ai-mic"), "hidden", !Speech); // (a whole-page morph puts the server's `hidden` back)
     if (!says || !isOpen() || !box) return;
     set($("ai-about"), "textContent", about());
-    set(box, "placeholder", docked() ? "Make it darker" : says[0]); set($("ai-privacy"), "textContent", says[1]);
+    set(box, "placeholder", docked() ? "Wider, with more movement" : says[0]); set($("ai-privacy"), "textContent", says[1]);
   }
 
   // ---- asking --------------------------------------------------------------

@@ -26,7 +26,7 @@
     const s = live(), p = pop();
     if (!s || !$("fxb-list")) return;
     const kinds = new Set([...s.options].map((o) => o.value)), fits = s.dataset.for || "";
-    const words = $("fxb-q").value.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = window.synthlab.words.of($("fxb-q").value);
     left = room(s);
     $("fxb-to").textContent = name.replace(/^add effect to /, "Add to ");
     $("fxb-room").textContent = left ? `${s.dataset.count || 0} of ${s.dataset.max || 12} used` : "full: remove one first";
@@ -37,8 +37,7 @@
     for (const sec of $$(".fxb-sec[data-tab]", p)) {
       sec.hidden = sec.dataset.tab !== tab;
       for (const r of $$(".fxb-row", sec).sort((a, b) => a.at - b.at)) {
-        const hay = `${r.textContent} ${r.dataset.words}`.toLowerCase();
-        r.hidden = !r.dataset.kinds.split(" ").every((k) => kinds.has(k)) || !words.every((w) => hay.includes(w));
+        r.hidden = !r.dataset.kinds.split(" ").every((k) => kinds.has(k)) || !window.synthlab.words.in(`${r.textContent} ${r.dataset.words}`, words);
         r.disabled = (+r.dataset.size || 1) > left;
         r.title = r.disabled ? `No room: it needs ${r.dataset.size || 1}, this rack has ${left} left` : "";
         sec.append(r);

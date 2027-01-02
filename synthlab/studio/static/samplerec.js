@@ -68,16 +68,6 @@
     el.textContent = txt; el.hidden = !txt; el.dataset.big = big ? "1" : "";
     el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
   }
-  function blip(r, t, accent) {
-    const c = S.getCtx(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = accent ? 1760 : 1100;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(accent ? 0.35 : 0.22, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    o.connect(g).connect(c.destination);
-    o.start(t); o.stop(t + 0.05);
-    r.nodes.push(g);
-  }
   function hush(r) { r.timers.forEach(clearTimeout); r.nodes.forEach((g) => g.disconnect()); say(""); }
 
   // ---- a take ------------------------------------------------------------------
@@ -95,7 +85,7 @@
     if (rec !== r) return r.mic.stop().catch(() => {}); // cancelled while the mic opened
     const bar = 240 / bpm(), at = c.currentTime + 0.1, lag = S.outLatency();
     Object.assign(r, { bar, at0: at + bar });
-    for (let k = 0; k < 4 + (r.click ? 4 * r.bars : 0); k++) blip(r, at + (k * bar) / 4, k % 4 === 0);
+    for (let k = 0; k < 4 + (r.click ? 4 * r.bars : 0); k++) r.nodes.push(S.clicks.tick(c, at + (k * bar) / 4, k % 4 ? 0 : 2));
     const ms = (t) => Math.max(0, (t + lag - c.currentTime) * 1000);
     ["ready", "3", "2", "1"].forEach((txt, k) => r.timers.push(setTimeout(() => say(txt, k > 0), ms(at + (k * bar) / 4))));
     r.timers.push(setTimeout(() => say("● rec", false), ms(r.at0)));
@@ -116,9 +106,7 @@
     rec = null; hush(r); paint();
     const c = S.getCtx();
     try {
-      const buf = await r.mic.stop(), out = S.outLatency();
-      const lat = out || r.mic.input ? out + r.mic.input : r.cal;
-      const sr = buf.sampleRate, from = Math.max(0, Math.round((r.at0 - r.mic.began + lat) * sr));
+      const buf = await r.mic.stop(), sr = buf.sampleRate, from = Math.max(0, Math.round((r.at0 - r.mic.began + r.mic.lag(r.cal)) * sr));
       const n = Math.round(r.bars * r.bar * sr), cut = c.createBuffer(1, n, sr); // silence pads a short take
       cut.copyToChannel(buf.getChannelData(0).subarray(from, from + n), 0);
       await htmx.ajax("POST", "/fragment/sampler/record", { source: $("smp-countdown"), target: "body", swap: "innerMorph",

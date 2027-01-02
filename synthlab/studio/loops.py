@@ -886,11 +886,23 @@ def delete(data_dir: Path, name: str) -> bool:
 
 
 def clip_renamed(data_dir: Path, old: str, new: str) -> None:
-    """A clip renamed anywhere (`StudioState.rename_clip_everywhere`): a
-    loop whose audio it is follows it."""
+    """A clip was renamed: a loop whose audio it is, or that was shaped from
+    it, follows (`clipnames.follow`)."""
     for row in listing(data_dir):
         if row["take"] == old:
             update(data_dir, row["name"], take=new)
+        if row["free_take"] == old:
+            free = (_raw(data_dir, row["name"]) or {}).get("free") or {}
+            update(data_dir, row["name"], free={**free, "take": new})
+
+
+def using_clips(data_dir: Path) -> dict[str, list[str]]:
+    """The loops that play or were shaped from each clip: {clip: names}."""
+    out: dict[str, list[str]] = {}
+    for row in listing(data_dir):
+        for clip in {row["take"], row["free_take"]} - {None, ""}:
+            out.setdefault(clip, []).append(row["name"])
+    return out
 
 
 def of_take(data_dir: Path, take: str) -> str | None:

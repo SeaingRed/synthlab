@@ -26,7 +26,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from synthlab import sampler
-from synthlab.studio import cliphub, clipmake, clipmorph, loops, samplerview, takecoach
+from synthlab.studio import cliphub, clipmake, clipmorph, loops, samplerview
+from synthlab.studio import gemini as gemini_call
 from synthlab.studio.agent.config import AgentConfig
 from synthlab.studio.clips import list_clips, save_clip
 from synthlab.studio.drumfactory import DRUM_KITS, kit_params
@@ -556,10 +557,10 @@ class _FakeGemini:
 def gemini(monkeypatch):
     def use(reply):
         fake = _FakeGemini(reply)
-        monkeypatch.setattr(takecoach, "client_for", lambda config: fake)
-        monkeypatch.setattr(takecoach, "sdk_available", lambda: True)
+        monkeypatch.setattr(gemini_call, "client_for", lambda config: fake)
+        monkeypatch.setattr(gemini_call, "sdk_available", lambda: True)
         monkeypatch.setattr(
-            takecoach,
+            gemini_call,
             "load_config",
             lambda: AgentConfig(api_key="k-secret", source="env"),
         )

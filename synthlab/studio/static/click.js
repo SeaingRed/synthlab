@@ -26,9 +26,10 @@
 //     100 ms, reading the grid and the bpm again on every pass.
 // It does not follow Perform's tape-stop / half / double (they bend the
 // loop's playback rate, which this does not read).
-// Budget: <= 86 code lines (45 -> 70: heard with nothing playing, the
+// Budget: <= 94 code lines (45 -> 70: heard with nothing playing, the
 // Song and a take's beat; 70 -> 82: the meter's clicks, a ramp's bars;
-// 82 -> 86: a take's count-in and metronome read its clicks).
+// 82 -> 86: a take's count-in and metronome read its clicks; 86 -> 94:
+// every count-in's own tick is this one, `countIn` a bar of the meter).
 
 (() => {
   "use strict";
@@ -70,6 +71,7 @@
     gain.gain.exponentialRampToValueAtTime(0.001, at + 0.04);
     osc.connect(gain).connect(ctx.destination);
     osc.start(at); osc.stop(at + 0.05);
+    return gain;
   };
   // the page's tempo: its transport's field, else the status strip's "109 bpm"
   const pageBpm = () => Number(document.querySelector('input[name="bpm"]')?.value) || parseFloat(document.querySelector(".st-tempo")?.textContent || "");
@@ -79,6 +81,13 @@
     if (!el) return FOUR;
     return [el.dataset.clicks.split(" ").map((p) => p.split(":").map(Number)), Number(el.dataset.barBeats) || 4];
   }
+  // one bar of the loop's meter that ends at `at`: a take's count-in (keyrec.js, vocal.js). Its nodes, to hush it
+  function countIn(ctx, at, beat) {
+    const bb = S().barBeats?.() || 4, [own, len] = loopMeter();
+    const clicks = len === bb ? own : Array.from({ length: Math.ceil(bb) }, (_, k) => [k, k ? 0 : 2]);
+    return clicks.map(([q, lvl]) => tick(ctx, at - (bb - q) * beat, lvl));
+  }
+  Object.assign(window.synthlab.clicks, { tick, countIn });
   // [source, the time of a bar line, the beat in seconds, clicks, a bar in beats, bar starts (s) or null], or null: the take's own click ticks it
   function grid(ctx) {
     const s = S(), take = s.songTake?.(), song = s.songClock?.(), now = ctx.currentTime;

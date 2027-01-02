@@ -25,14 +25,12 @@
     }
     return words.get(key);
   }
-  // a word is found where a word starts ("ep" is no "deep"); a long one anywhere
-  const has = (text, w) => text.startsWith(w) || text.includes(" " + w) || (w.length > 3 && text.includes(w));
 
   S.finder = {
     set(d) { data = d; words.clear(); },
     fact: (key) => data?.sounds[key] || NONE,
     label: (g) => data?.labels[g] || g,
-    tokens: (s) => clean(s).split(/\s+/).filter(Boolean),
+    tokens: (s) => S.words.of(s),
     traits: () => [...chosen.values()],
     matching: () => !!found,
     passes(key, own, genre, tokens) {
@@ -40,8 +38,7 @@
       if (genre && !(genre.startsWith("g:") ? data?.groups[genre.slice(2)] || [] : [genre]).some((g) => genres.includes(g))) return false;
       for (const t of chosen.values()) if (!traits.includes(t)) return false;
       if (!tokens.length) return true;
-      const text = clean(own) + " " + hay(key);
-      return tokens.every((w) => has(text, w));
+      return S.words.in(`${own} ${hay(key)}`, tokens);
     },
     // the answer's shelf, first in the list; a swap that redrew the list
     // took it, so it is put back as the packs are

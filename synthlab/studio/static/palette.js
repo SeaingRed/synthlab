@@ -59,8 +59,8 @@
   // every word of the query somewhere in "group name"; a name that starts
   // with the query first, then a word that does, then the rest
   function rank(c, words) {
-    const name = c.label.toLowerCase(), hay = `${c.group} ${c.label} ${c.hint || ""}`.toLowerCase();
-    if (!words.every((w) => hay.includes(w))) return -1;
+    const name = c.label.toLowerCase();
+    if (!S.words.in(`${c.group} ${c.label} ${c.hint || ""}`, words)) return -1;
     if (!words.length) return 2;
     return name.startsWith(words[0]) ? 0 : name.split(/\W+/).some((p) => p.startsWith(words[0])) ? 1 : 2;
   }
@@ -69,7 +69,7 @@
   function draw() {
     const list = $("pal-list"), box = $("pal-q");
     if (!list || !box) return;
-    const words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = S.words.of(box.value);
     // a <select>'s options (dozens of effects) are listed once something is typed
     const hits = harvest().filter((c) => words.length || c.value === undefined)
       .map((c, i) => ({ c, r: rank(c, words), i })).filter((x) => x.r >= 0);
@@ -180,17 +180,17 @@
     if (q) { q.value = ""; narrow(""); }
   }
   function narrow(text) {
-    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = S.words.of(text);
     let any = false;
     for (const sec of document.querySelectorAll("#shortcuts .sc-cols section")) {
       if (sec.id === "sc-commands" && !sec.querySelector("dt")) continue;
       let hit = false;
       for (const dt of sec.querySelectorAll("dt")) {
-        const dd = dt.nextElementSibling, on = words.every((w) => `${dt.textContent} ${dd?.textContent}`.toLowerCase().includes(w));
+        const dd = dt.nextElementSibling, on = S.words.in(`${dt.textContent} ${dd?.textContent}`, words);
         dt.hidden = !on; if (dd) dd.hidden = !on;
         hit ||= on;
       }
-      if (!sec.querySelector("dt")) hit = words.every((w) => sec.textContent.toLowerCase().includes(w));
+      if (!sec.querySelector("dt")) hit = S.words.in(sec.textContent, words);
       sec.hidden = !hit; any ||= hit;
     }
     const none = $("sc-none");

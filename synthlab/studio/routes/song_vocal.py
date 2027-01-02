@@ -11,7 +11,7 @@ from fastapi import HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
 from ...core import SR
-from .. import aivoice, clips, events, lyrics, takecoach, takestack, voice
+from .. import aivoice, clips, events, gemini, lyrics, takestack, voice
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..clips import clip_safe
@@ -157,7 +157,7 @@ def take_menu(
         x=x,
         track=track["name"],
         said=lyrics.text_of(lyrics.clean(meta.get("words"))),
-        gemini=takecoach.available() is None,
+        gemini=gemini.available() is None,
     )
     return HTMLResponse(html)
 
@@ -189,8 +189,8 @@ def take_hear(request: Request, clip: str, svc: Svc) -> Response | OutsideLock:
     """Gemini writes down what is sung on a clip (its audio is sent) and the
     words are put on the singing, in place of any it had."""
     clip = clip_safe(clip)
-    config = takecoach.load_config()
-    if why := takecoach.available(config):
+    config = gemini.load_config()
+    if why := gemini.available(config):
         return svc.toast(f"Gemini can't listen: {why}. You can type the words.")
     loaded = clips.load_clip(svc.state.data_dir, clip)
     if loaded is None:
@@ -222,8 +222,8 @@ def track_hear(request: Request, track_id: str, svc: Svc) -> Response | OutsideL
     """Gemini writes down the words of every take of an audio track that has
     none yet (each clip's audio is sent), a few at a time. What one take
     fails at leaves the others' words."""
-    config = takecoach.load_config()
-    if why := takecoach.available(config):
+    config = gemini.load_config()
+    if why := gemini.available(config):
         return svc.toast(f"Gemini can't listen: {why}. You can type the words.")
     root = svc.state.data_dir
     names: dict[str, None] = {}
@@ -374,8 +374,8 @@ def take_rewrite(
     changed as `how` says. Nothing is kept: they go into the box
     (`take-words`), to be sung or saved from there."""
     clip = clip_safe(clip)
-    config = takecoach.load_config()
-    if why := takecoach.available(config):
+    config = gemini.load_config()
+    if why := gemini.available(config):
         return svc.toast(f"Gemini can't write: {why}. You can type the words.")
     text, how = form.get("text", "")[: aivoice.MAX_TEXT], form.get("how", "")[:300]
     if not text.strip() and not how.strip():
@@ -409,8 +409,8 @@ def take_sing(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLo
     voice.write_lab(s.data_dir, ai=was | {k: ask[k] for k in keys if k != "text"})
     if not ask["text"].strip():
         return svc.toast("Write the words first.")
-    config = takecoach.load_config()
-    if why := takecoach.available(config):
+    config = gemini.load_config()
+    if why := gemini.available(config):
         return svc.toast(f"Google can't be asked: {why}.")
     song = s.song
     try:

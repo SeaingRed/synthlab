@@ -421,7 +421,7 @@ beside Ctrl+Z is under "Undo and redo"). Mic: `/song/take` stores a PCM WAV take
 `take-YYYYmmdd-HHMMSS` (capped at MAX_CLIP_SECONDS and kept; deleted
 again if the song refuses the placement) at its bar — a section can't
 be shortened past a take's bar; the browser shifts it by input +
-output latency, else by
+output latency (voice.js `capture`'s `lag`), else by
 `studio_data/calibration.json` (`/song/calibration`,
 `schema.CALIBRATION`). Takes rename inline (`/song/take/{clip}/rename`; the Lab chop a take's
 clip was kept from follows, `labchops.clip_renamed`).
@@ -578,8 +578,10 @@ recording (an octave, a reverb print) is its own audio and does not follow.
 `studio/songask.py`): plain words to a part on the timeline, one
 undo step, which then plays. While the inspector shows a track's Sound or
 FX, "it" is that track, whatever block is under the cursor: "make it darker"
-turns the sound in the frame. It is not the sound agent of Synths: on a
-track's sound it does darker, brighter and louder or quieter. `read` turns the words into actions (`OPS`:
+turns the sound in the frame. Darker, brighter, louder and quieter are done
+here; anything more about a track's sound ("wider", "a slower attack", "some
+grit") is the sound agent's, as on Synths (`agent.md`, "The Song page's
+requests"), and needs a key. `read` turns the words into actions (`OPS`:
 part, busier / sparser / again, tone, level, clear) over the generators in
 `gen/`; it is `sure` when every word that asks for something was understood,
 and then **nothing is sent anywhere**. Otherwise Gemini answers with the same

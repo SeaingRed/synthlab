@@ -69,22 +69,13 @@
 
   // ---- the metronome while a take runs ----------------------------------------
   let tick = 0, last = -1;
-  function blip(t, lvl) {
-    const c = S.getCtx(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = [1100, 1320, 1760][lvl];
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime([0.22, 0.27, 0.35][lvl], t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    o.connect(g).connect(c.destination);
-    o.start(t); o.stop(t + 0.05);
-  }
   function ticking() { last = -1; if (!tick) tick = setInterval(schedule, 25); }
   function schedule() {
     const take = S.songTake?.();
     if (!take) { if (!S.songClock?.()?.playing) { clearInterval(tick); tick = 0; } return; }
     if (!$("rec-click")?.checked) return;
     const now = S.getCtx().currentTime;
-    for (const [t, lvl] of S.clicks.clicksIn(take.grid, Math.max(now, last + 0.001), now + 0.1)) { blip(t, lvl); last = t; }
+    for (const [t, lvl] of S.clicks.clicksIn(take.grid, Math.max(now, last + 0.001), now + 0.1)) { S.clicks.tick(S.getCtx(), t, lvl); last = t; }
   }
 
   // ---- finger drums ---------------------------------------------------------------
@@ -114,6 +105,7 @@
     return true;
   }
   S.drumNote = (note, vel) => GM[note] !== undefined && hit(GM[note], vel);
+  S.drumKey = (k) => Object.hasOwn(KEYS, k) && !!drumsArmed(); // a pad's letter, while the lane is armed (shortcuts.js)
   const typing = (t) => t?.closest?.("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]");
   window.addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || !drumsArmed()) return;
@@ -168,7 +160,7 @@
     list(pop.querySelector(".tr-fixes"), r.fixes || []);
     list(pop.querySelector(".tr-feedback"), r.feedback || []);
     list(pop.querySelector(".tr-edits"), r.edits || []);
-    const ai = r.ai === "off" ? "Gemini was not asked." : r.ai ? `Gemini: ${r.ai}` : r.feedback?.length || r.edits?.length ? `Gemini${r.tokens ? ` · ${r.tokens} tokens` : ""}` : "Gemini had nothing to add.";
+    const ai = r.ai === "off" ? "Gemini was not asked." : r.ai ? `Gemini: ${r.ai}` : r.feedback?.length || r.edits?.length ? `Gemini${r.used ? ` · ${r.used}` : ""}` : "Gemini had nothing to add.";
     pop.querySelector(".tr-note").textContent = ai;
     pop.querySelector(".tr-ai").hidden = !(r.feedback?.length || r.edits?.length);
     try { pop.showPopover(); } catch { /* already open */ }

@@ -193,17 +193,6 @@
   let ticker = 0;
   const ticking = () => { ticker ||= setInterval(() => { if (!rec) { clearInterval(ticker); ticker = 0; } paint(); }, 200); };
 
-  function blip(r, t, accent) {
-    const c = S.getCtx(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = accent ? 1760 : 1100;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(accent ? 0.3 : 0.2, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    o.connect(g).connect(c.destination); // the speakers, not the master: never in the take
-    o.start(t); o.stop(t + 0.05);
-    r.nodes.push(g);
-  }
-
   // ---- a take -----------------------------------------------------------------------
   function begin(asFree) {
     S.ensureCtx();
@@ -216,18 +205,14 @@
     if (line == null && counts() && !loose) { lead = bar; at = c.currentTime + 0.1 + lead; }
     const most = Math.max(1, Math.floor((cap() - 0.05) / bar)), bars = wanted() && !loose ? Math.min(wanted(), most) : 0;
     const src = S.recTap(withBeat() ? S.getMaster() : S.getPlayed()); // as heard, the Perform FX too
-    const tap = c.createMediaStreamDestination(), media = new MediaRecorder(tap.stream);
-    src.connect(tap);
     const r = (rec = { at, beat, bar, lag, bars, most, len: bars * bar, grid: line != null || !!bars, beatToo: withBeat(),
-      src, tap, media, began: c.currentTime, chunks: [], notes: [], held: new Map(), timers: [], nodes: [],
+      tape: S.tape.roll(src, cap({ free: loose }) + 60), notes: [], held: new Map(), timers: [], nodes: [],
       view: $("view")?.dataset.view, to: loose ? null : into(), free: loose, // (a free take's slot is Make loop's)
       keys: prefs.arp === "held" && !loose, // "the keys I held": the keys arp's chord, not its notes
       moves: {}, from0: { ...(S.piano?.patch?.() || {}) } }); // the controls turned, and the live patch at the start
     r.from = r.to && line != null ? S.loopBar?.(at) : 0; // the loop's bar the take begins on (an overdub folds from it)
     if (r.keys) for (const h of S.piano?.arpHeld?.() || []) { const n = { start: 0, midi: h.midi, vel: h.vel ?? 1, key: true }; r.notes.push(n); r.held.set(h.tok, n); } // held from before: from the downbeat
-    media.ondataavailable = (e) => r.chunks.push(e.data);
-    media.start(); // (r.began: the context time of start(), where finish's marker looks from)
-    for (let k = 0; lead && k < 4; k++) blip(r, at - lead + k * beat, k === 0);
+    if (lead) r.nodes.push(...S.clicks.countIn(c, at, beat)); // (the speakers, not the master: never in the take)
     const into_ = () => (r.at == null ? 0 : Math.max(0, heardIn(r))); // (free: 0 until its first note)
     r.spec = { kind: "● Recording", layer: true, at: (at ?? c.currentTime) + lag, beat, stop: () => press(r),
       label: () => clock(into_()), pos: () => ({ text: "", frac: into_() / (r.len || cap(r)) }) };
@@ -353,35 +338,7 @@
       .map((n) => [r3(n.start), r3(Math.max(0.01, Math.min(n.end ?? beats, beats) - n.start)), n.midi, r3(n.vel), ...(r.free && n.arp ? [1] : [])]); // (free: the arp's flagged)
   }
 
-  // Where the recording's first sample sits on the context clock. Not
-  // MediaRecorder's onstart: in Chromium it fires 60-80 ms after the
-  // recorder has begun (whose first sample is ~7 ms before start()), so a
-  // take cut from it sounded ~70 ms late against its notes
-  // (tests/browser/test_take_level.py). A marker measures it: a 1 kHz
-  // burst at a known context time into the recorder alone (never the
-  // speakers), past the take's end (finish runs >= 0.25 s after it: the cut
-  // never holds it), found as the sharpest rise in energy within 40 ms of
-  // where start() puts it; not found, start() is the guess.
-  async function marked(r, c) {
-    const o = c.createOscillator(), g = c.createGain(), at = c.currentTime + 0.02;
-    o.frequency.value = 1000; g.gain.value = 0.9;
-    o.connect(g).connect(r.tap); o.start(at); o.stop(at + 0.012);
-    await new Promise((ok) => setTimeout(ok, 300)); // in the recording before it stops
-    return at;
-  }
-  function sample0(buf, at, guess) {
-    const sr = buf.sampleRate, d = buf.getChannelData(0), w = Math.round(0.002 * sr), pre = Math.round(0.005 * sr);
-    const e = new Float64Array(d.length + 1); // running energy
-    for (let i = 0; i < d.length; i++) e[i + 1] = e[i] + d[i] * d[i];
-    const mid = Math.round((at - guess) * sr), span = Math.round(0.04 * sr);
-    let best = -1, ratio = 0;
-    for (let i = Math.max(pre, mid - span); i < Math.min(d.length - w, mid + span); i++) {
-      const after = (e[i + w] - e[i]) / w, before = (e[i] - e[i - pre]) / pre;
-      if (after > 0.1 && after / (before + 1e-6) > ratio) { ratio = after / (before + 1e-6); best = i; }
-    }
-    return best >= 0 && ratio > 8 ? at - best / sr : guess;
-  }
-  // and the keys reach the tap late by two look-aheads: the key bus
+  // The keys reach the recorder late by two look-aheads: the key bus
   // limiter's (keys.js) and the Room's (space.js) — a DynamicsCompressorNode
   // delays by 6 ms; Blink, WebKit and Gecko share the code (264 samples). Every source a take hears
   // has the keys after it (the talkbox's input and the master are fed from
@@ -395,21 +352,9 @@
     r.timers.forEach(clearTimeout); r.nodes.forEach((g) => g.disconnect());
     S.transport?.release("keyrec", r.spec);
     paint();
-    const c = S.getCtx(), mark = cancel || !r.len ? null : await marked(r, c);
-    const stopped = new Promise((ok) => { r.media.onstop = ok; });
-    r.media.stop();
-    await stopped;
-    try { r.src.disconnect(r.tap); } catch { /* already gone */ }
-    if (cancel || !r.len) return; // stopped before its first bar line: nothing was taken
+    if (cancel || !r.len) return r.tape.drop(); // stopped before its first bar line: nothing was taken
     try {
-      const buf = await c.decodeAudioData(await new Blob(r.chunks).arrayBuffer());
-      const sr = buf.sampleRate, n = Math.round(r.len * sr), off = Math.round((r.at + r.lag + LOOKAHEAD - sample0(buf, mark, r.began)) * sr);
-      const cut = c.createBuffer(Math.min(2, buf.numberOfChannels), n, sr); // silence pads a short take
-      for (let ch = 0; ch < cut.numberOfChannels; ch++) {
-        const d = buf.getChannelData(ch);
-        if (off >= 0) cut.copyToChannel(d.subarray(off, off + n), ch);
-        else cut.copyToChannel(d.subarray(0, Math.max(0, n + off)), ch, -off);
-      }
+      const cut = await r.tape.cut(r.at + r.lag + LOOKAHEAD, r.len); // silence pads a short take
       await post(r, cut);
     } catch (err) { S.toast?.(String(err?.message || err), "error"); }
   }

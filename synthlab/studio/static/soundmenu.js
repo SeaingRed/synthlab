@@ -68,9 +68,9 @@
   }
 
   function filter() {
-    const words = $("spk-q").value.toLowerCase().split(/\s+/).filter(Boolean), heads = new Set();
+    const words = S().words.of($("spk-q").value), heads = new Set();
     for (const li of items) {
-      li.hidden = (star && !("star" in li.dataset)) || !words.every((w) => li.dataset.hay.includes(w));
+      li.hidden = (star && !("star" in li.dataset)) || !S().words.in(li.dataset.hay, words);
       if (!li.hidden) heads.add(li.head);
     }
     for (const h of $("spk-list").querySelectorAll(".spk-group")) h.hidden = !heads.has(h);

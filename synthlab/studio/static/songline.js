@@ -300,18 +300,18 @@
   window.addEventListener("keydown", (e) => {
     if (e.target.id !== "song-ruler" || e.ctrlKey || e.metaKey || e.altKey) return void queueMicrotask(follow);
     const th = mark && $(`sec-${mark.sid}`), now = th ? startOf(th) + mark.bar : 0;
-    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0 }[e.key], hs = heads(), k = e.key.toLowerCase();
+    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0 }[e.key], hs = heads();
     if (e.key === "Enter") S.songClock?.().play();
     else if (to != null && e.shiftKey && mark) { // the range's far end, a section at a time
       const far = hs.findIndex((h) => h.dataset.sectionId === (range?.[1] || mark.sid)) + (e.key === "ArrowLeft" ? -1 : 1);
       if (hs[far]) range = [range?.[0] || mark.sid, hs[far].dataset.sectionId];
       brace();
     } else if (to != null) setMark(Math.max(0, to));
-    else if (k === "s" || k === "i") $(k === "s" ? "arr-split" : "arr-insert")?.click(); // at the marker
     else return;
     e.preventDefault();
     e.stopImmediatePropagation(); // (not a piano key)
   }, true);
+  S.shortcuts({ s: () => $("arr-split")?.click(), i: () => $("arr-insert")?.click() }, (el) => el.id === "song-ruler"); // at the marker
   // the chord tiles: one tab stop, ← → between them, 1-7 the degree, Delete removes
   window.addEventListener("keydown", (e) => {
     const ctile = e.target.closest?.(".ctile"), all = ctile && [...document.querySelectorAll(".ctile")], i = ctile ? all.indexOf(ctile) : -1;
@@ -319,7 +319,7 @@
     const here = { scope: ctile.dataset.scope, slot: ctile.dataset.slot }, back = `.ctile[data-scope="${here.scope}"][data-slot="${here.slot}"]`;
     const to = { ArrowLeft: all[i - 1], ArrowRight: all[i + 1], Home: all[0], End: all.at(-1) }[e.key], url = ctile.dataset.post || "/song/chords"; // (Perform's lane: the loop's route)
     if (to) { ctile.tabIndex = -1; to.tabIndex = 0; to.focus(); }
-    else if (/^[1-7]$/.test(e.key)) send(url, { ...here, op: "set", deg: e.key }, back);
+    else if (/^[1-7]$/.test(e.key) && !S.takingNotes()) send(url, { ...here, op: "set", deg: e.key }, back);
     else if (e.key === "Delete" || e.key === "Backspace") send(url, { ...here, op: "remove" }, ".ctile");
     else if (e.key.length !== 1) return; // (Enter and Space are the tile's own click; Tab moves on)
     if (e.key !== "Enter" && e.key !== " ") e.preventDefault();

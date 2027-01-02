@@ -127,13 +127,12 @@
   // What the dock's typing plays through (the dock is on every
   // page): never a field or a keyboard-reached button (keysBlocked), nor a
   // surface with keys of its own — a step grid, the playlist, the jam's
-  // grid, a chord tile, the ruler, the Lab's wave, an edge — nor a page's
-  // own plain key (#view[data-own-keys]: L loops on Song and Mix, but not
-  // while a take of notes runs), nor
+  // grid, a chord tile, the ruler, the Lab's wave, an edge — unless a take
+  // of notes runs, whose notes every letter is —, nor a page's own plain
+  // key (shortcuts.js `claimed`: L loops on Song and Mix), nor
   // while Perform's typing plays its pads or the Song page's finger drums
   // are armed. (keysBlocked alone still gates the transport's Space.)
   const KEY_OWNERS = ".grid, .arranger-grid, .jam-grid, .ctile, #song-ruler, #lab-wave, .chop-mark, .slice-mark";
-  const ownKey = (code) => window.synthlab.songTake?.()?.kind !== "notes" && (document.getElementById("view")?.dataset.ownKeys || "").split(" ").includes(code);
   // only a button or link the KEYBOARD moved the focus to (Tab, an arrow,
   // Home / End) keeps its letters. One a pointer pressed (a view's nav link,
   // a toolbar's button) or a script focused (the context menu runs a row by
@@ -151,7 +150,7 @@
   }, true);
   const lettersBlocked = (e) => keysBlocked(e.target) && (isTypingTarget(e.target) || e.target === reached || e.code === "Space");
   const typing = (e) => keysOn && !lettersBlocked(e) &&
-    !e.target.closest?.(KEY_OWNERS) && !ownKey(e.code) && !padsTyping() && window.synthlab.songArmed?.()?.kind !== "drums";
+    (window.synthlab.takingNotes() || !e.target.closest?.(KEY_OWNERS)) && !window.synthlab.claimed(e) && !padsTyping() && window.synthlab.songArmed?.()?.kind !== "drums";
   Object.assign(window.synthlab, { typing, padsTyping, lettersBlocked }); // chords.js, letters.js, columns.js; perform.js
 
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -266,7 +265,7 @@
     v.other = !!window.synthlab.hands?.other(by?.src ?? v.src, by?.midi ?? midi);
     startVoice(tok, el, velocity, at, end);
     document.dispatchEvent(new CustomEvent("key-note", { detail: { tok, midi, vel: velocity } })); // keysbar.js names what sounds, strike.js lights it
-    if (!voices.get(tok).other) window.synthlab.onNoteOn?.(midi, velocity); // songrec.js captures takes: the sound's own notes
+    if (!voices.get(tok).other) window.synthlab.onNoteOn?.(midi, velocity, at); // songrec.js captures takes: the sound's own notes
     window.synthlab.keyNote?.(tok, midi, velocity, at, own); // keyrec.js: a take's notes, ⟲ Capture's buffer (own: the keys arp's)
   }
 

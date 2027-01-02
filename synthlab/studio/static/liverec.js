@@ -41,10 +41,9 @@
   const wire = (c) => (wiring ??= wired(c).finally(() => { wiring = null; }));
   async function wired(c) {
     if (nodeCtx === c) return;
-    await c.audioWorklet.addModule(S.worklet("looprec-worklet.js"));
-    node = new AudioWorkletNode(c, "loop-rec", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: "explicit" });
+    node = await S.tape.node(c);
     const lim = new DynamicsCompressorNode(c, { threshold: -1, knee: 0, ratio: 20, attack: 0.001, release: 0.05 }); // audio.js's own
-    S.recTap(S.getMix()).connect(lim).connect(node).connect(c.destination); // (its output is silent)
+    S.recTap(S.getMix()).connect(lim).connect(node);
     node.port.onmessage = heard;
     nodeCtx = c;
   }

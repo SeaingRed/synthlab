@@ -183,11 +183,12 @@ def _ctx_hands(svc: StudioService, request: Request, view: str) -> dict:
 
 
 def _w_assistant(svc: StudioService, view: str) -> str:
-    # the chat on the panel; on the Song page also what it offers to ask for
-    # and whether its newest answer can still be taken back: what is drawn of
+    # the chat on the panel and whether its newest answer can still be taken
+    # back; on the Song page also what it offers to ask for: what is drawn of
     # the song, never the song (every edit of it would send the chat again)
     if view != "song":
-        return _sig(svc.agent.rev)
+        t = svc.agent.sound_turn(svc.state) if view == "editor" else None
+        return _sig(svc.agent.rev, t and t.id)
     a = svc.agent_context("song")
     return _sig(svc.agent.rev, a["undo"] and a["undo"].id, a["chips"], a["empty"])
 

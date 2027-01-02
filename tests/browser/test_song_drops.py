@@ -125,3 +125,27 @@ def test_record_here_records_into_that_lane_and_section(studio, server):
     pat = s.song["patterns"][s.song["sections"][1]["cells"][keys]]
     assert len(pat["cells"]) == 1
     assert not s.song["sections"][0]["cells"].get(keys)
+
+
+def test_every_letter_is_a_note_during_a_take(studio, server):
+    """A block clicked in the middle of a take gives the timeline the
+    keyboard: S split the section there, D copied it, and no note was kept."""
+    s, keys, _drums, _a, b = _song(server)
+    page = studio.open("song")
+    studio.settle()
+    page.click(f"#cell-{b}-{keys}", button="right")
+    page.click("#cell-menu [data-rec-here]")
+    page.wait_for_function(
+        "() => document.getElementById('song-rec-status').textContent.includes('REC')",
+        timeout=15000,
+    )
+    sections = len(s.song["sections"])
+    page.evaluate("() => document.querySelector('.arranger-grid').focus()")
+    for key in "sdf":
+        page.keyboard.press(key)
+        page.wait_for_timeout(120)
+    page.click("#song-rec")
+    _wait(page, lambda: s.song["sections"][1]["cells"].get(keys), "the take")
+    pat = s.song["patterns"][s.song["sections"][1]["cells"][keys]]
+    assert len({p for p, _ in pat["cells"]}) == 3
+    assert len(s.song["sections"]) == sections

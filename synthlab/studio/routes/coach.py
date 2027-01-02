@@ -20,7 +20,7 @@ from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
 from ...audio import read_pcm16
-from .. import clipmorph, limits, loopchat, takecoach
+from .. import clipmorph, gemini, limits, loopchat
 from .. import loopcoach as lc
 from ..agent.client import AgentError
 from ..render import preview_url
@@ -175,7 +175,7 @@ def coach_talk(
     button was held. Gemini hears its first 8 s from the first sound
     (`clipmorph.audio_wav`, 16 kHz mono) with the same text a typed message
     is sent with, and says what it heard."""
-    config = takecoach.load_config()
+    config = gemini.load_config()
     if not config.audio:
         return svc.toast(
             "Audio to Gemini is off (SYNTHLAB_AGENT_AUDIO=0): type it instead."
@@ -254,8 +254,7 @@ def _talk(svc, say: str, audio: bytes | None = None) -> Response | OutsideLock:
                     "lines": lines,
                     "done": done[: lc.MAX_LINES * 2],
                     "skipped": skipped,
-                    "tokens": got["tokens"],
-                    "cost": got["cost"],
+                    "used": gemini.bill(got["tokens"], got["cost"]),
                 },
             )
             if changed:

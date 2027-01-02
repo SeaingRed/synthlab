@@ -428,7 +428,11 @@ the other islands through the DOM — a button's click, a command's
 declaration — `window.synthlab.deck` / `midiLearn`, and **one write**,
 `window.synthlab.tweak`; their two
 touch points elsewhere are one line in midi.js and one in audio.js's
-stroke). The first ten are the islands proper (`audio.js`, `keys.js`, `piano.js`, `space.js`,
+stroke). Three are what several islands share, and each is the one place its
+rule is written: `shortcuts.js` (who owns a plain letter: `keys-and-midi.md`),
+`recorder.js` (`S.tape`, every recording's first sample and lag) and
+`findwords.js` (`S.words`, how typed words match in every search box: at the
+start of a word, or anywhere from four letters). The first ten are the islands proper (`audio.js`, `keys.js`, `piano.js`, `space.js`,
 `perform.js`, `midi.js`, `chords.js`, `voice.js`, `song.js`, `motion.js`;
 also `grid.js` and `layout.js`, see "Loop
 editor" in `loop-and-perform.md`; `livefx.js`, the key engine's graph, beside the

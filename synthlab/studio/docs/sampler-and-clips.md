@@ -720,12 +720,14 @@ the fact; this is the voice live.
   (an assert).
 - **⏺** (`#vox-rec`, and its count-in `#vox-count`): keyrec.js's timing —
   from the loop's next bar line as heard (`S.nextBar` on `S.heardTime`),
-  a bar on with count-in; nothing playing, four blips to the speakers
-  then from there (or from now without count-in). Pressed again it ends
+  a bar on with count-in; nothing playing, one bar of the loop's
+  meter ticked to the speakers, then from there (or from now without count-in). Pressed again it ends
   on the bar line ahead (free length when nothing plays); at most
-  `MAX_CLIP_SECONDS`. Two MediaRecorders — the processed voice and the
-  dry one (after the gain and the high-pass) — each cut from its own
-  start. `POST /take/vocal` (`file`, `dry`: two 16-bit WAVs; `bpm`,
+  `MAX_CLIP_SECONDS`. The processed voice and the dry one (after the gain
+  and the high-pass) are two rolls of the shared recorder (recorder.js,
+  `S.tape`), both cut from the same moment: the bar line plus the output
+  latency and the mic's own (77 ms late before, and a bar was always four
+  beats: `tests/browser/test_record_timing.py`). `POST /take/vocal` (`file`, `dry`: two 16-bit WAVs; `bpm`,
   `bars`) keeps both: `vocal-<time>` (meta `source: "vocal"`, `bpm`,
   `bars`, the key, `dry`, and `vocal: {style, label, chain}` — what it
   was sung through) and `vocal-<time> dry` (`source: "vocal dry"`, `of`);

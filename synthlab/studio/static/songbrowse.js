@@ -53,12 +53,12 @@
     filter();
   }
   function filter() {
-    const words = ($("shelf-q")?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const words = S.words.of($("shelf-q")?.value);
     const star = document.querySelector('[data-shelf-is="star"]')?.getAttribute("aria-pressed") === "true";
     let head = null, any = false;
     for (const el of list()?.children || []) {
       if (el.matches(".snd-group")) { head = el; head.hidden = true; continue; }
-      el.hidden = (star && !("star" in el.dataset)) || !words.every((w) => el.dataset.find.includes(w));
+      el.hidden = (star && !("star" in el.dataset)) || !S.words.in(el.dataset.find, words);
       if (!el.hidden) { head.hidden = false; any = true; }
     }
     list()?.toggleAttribute("data-none", !any);

@@ -102,7 +102,7 @@
     out.connect(mon).connect(S.getPlayed()); // (a take hears it)
     on = { stream, src, gain, hp, chainIn, out, mon, an, chain: null, buf: new Float32Array(an.fftSize) };
     set();
-    const inLat = stream.getAudioTracks()[0]?.getSettings?.().latency || 0;
+    const inLat = on.input = stream.getAudioTracks()[0]?.getSettings?.().latency || 0;
     said = `on · ≈ ${Math.round((inLat + (c.baseLatency || 0) + (c.outputLatency || 0)) * 1000)} ms`;
     await rebuild();
     try { if (!localStorage.getItem("synthlab.vocalHint")) { localStorage.setItem("synthlab.vocalHint", "1"); toast("Live vocal on: wear headphones — speakers feed back into the mic."); } } catch { /* blocked */ }
@@ -137,29 +137,14 @@
   }
 
   // ---- ⏺: the processed voice and the dry one, in time ---------------------------
-  function blip(t, accent) {
-    const c = S.getCtx(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = accent ? 1760 : 1100;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(accent ? 0.3 : 0.2, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    o.connect(g).connect(c.destination); // the speakers: never in the take
-    o.start(t); o.stop(t + 0.05);
-  }
-  function recorder(c, node) {
-    const tap = c.createMediaStreamDestination(), media = new MediaRecorder(tap.stream), r = { node, tap, media, chunks: [], began: c.currentTime };
-    node.connect(tap);
-    media.ondataavailable = (e) => r.chunks.push(e.data);
-    media.onstart = () => { r.began = c.currentTime; };
-    media.start();
-    return r;
-  }
   function begin() {
     if (!on) return toast("Turn the mic on (🎙 mic) to record a vocal.", "error");
-    const c = S.getCtx(), beat = 60 / Math.min(200, Math.max(40, S.tempo() || 120)), bar = 4 * beat, lag = S.outLatency();
+    const c = S.getCtx(), beat = 60 / Math.min(200, Math.max(40, S.tempo() || 120)), bar = (S.barBeats?.() || 4) * beat;
+    const lag = S.outLatency() + on.input; // what the singer heard comes back this much later
     const line = S.isPlaying() ? S.nextBar(S.heardTime() + (opts.count ? bar : 0), 0.05) : null;
     let at = line ?? S.heardTime() + 0.05;
-    if (line == null && opts.count) { at = c.currentTime + 0.1 + bar; for (let k = 0; k < 4; k++) blip(at - bar + k * beat, k === 0); }
-    rec = { at, beat, bar, lag, grid: line != null, wet: recorder(c, on.out), dry: recorder(c, on.hp), timer: 0 };
+    if (line == null && opts.count) { at = c.currentTime + 0.1 + bar; S.clicks.countIn(c, at, beat); }
+    rec = { at, beat, bar, lag, grid: line != null, wet: S.tape.roll(on.out, cap() + 60), dry: S.tape.roll(on.hp, cap() + 60), timer: 0 };
     rec.timer = setTimeout(() => press(), ms(at + lag + cap() - 0.3));
     paint();
   }
@@ -172,25 +157,11 @@
     const lim = cap() - 0.3, len = t <= 0 ? 0 : Math.min(lim, r.grid ? Math.max(1, Math.ceil(t / r.bar - 1e-3)) * r.bar : t);
     setTimeout(() => finish(r, len), len ? ms(r.at + r.lag + len + 0.25) : 0);
   }
-  async function cut(c, r, at, len) {
-    await new Promise((ok) => { r.media.onstop = ok; r.media.stop(); });
-    try { r.node.disconnect(r.tap); } catch { /* gone */ }
-    const buf = await c.decodeAudioData(await new Blob(r.chunks).arrayBuffer()), sr = buf.sampleRate;
-    const n = Math.round(len * sr), off = Math.round((at - r.began) * sr), out = c.createBuffer(2, n, sr);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(Math.min(ch, buf.numberOfChannels - 1));
-      if (off >= 0) out.copyToChannel(d.subarray(off, off + n), ch); else out.copyToChannel(d.subarray(0, Math.max(0, n + off)), ch, -off);
-    }
-    return out;
-  }
   async function finish(r, len) {
-    const c = S.getCtx(), at = r.at + r.lag;
-    if (!len) { // stopped before its first bar line: nothing taken
-      for (const x of [r.wet, r.dry]) { x.media.stop(); try { x.node.disconnect(x.tap); } catch { /* gone */ } }
-      return;
-    }
+    const at = r.at + r.lag;
+    if (!len) { r.wet.drop(); r.dry.drop(); return; } // stopped before its first bar line: nothing taken
     try {
-      const [wet, dry] = await Promise.all([cut(c, r.wet, at, len), cut(c, r.dry, at, len)]);
+      const [wet, dry] = await Promise.all([r.wet.cut(at, len), r.dry.cut(at, len)]);
       const d = new Date(), form = new FormData();
       form.append("name", `vocal-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`);
       form.append("bpm", String(Math.round(60 / r.beat * 1000) / 1000));

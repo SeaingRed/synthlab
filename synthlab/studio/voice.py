@@ -37,7 +37,7 @@ from ..audio import PCM_DECODE_SCALE, PCM_ENCODE_SCALE, read_pcm16
 from ..core import SR
 from ..sequencer import SCALES, midi, name_of
 from ..synth import Patch, Synth
-from . import aivoice, booth, limits, lyrics, takecoach, vocal, voicetake
+from . import aivoice, booth, gemini, limits, lyrics, vocal, voicetake
 from .clips import clip_dir, clip_hash, clip_safe
 from .lru import LRU
 
@@ -384,7 +384,7 @@ def voices_context(data_dir, q="", gender="", accent="", pick="") -> dict:
         "pick": pick,
         "all": every,
         "accents": sorted({r["accent"] for r in rows if r["accent"]}) if every else [],
-        "why": takecoach.available() or "",
+        "why": gemini.available() or "",
     }
 
 
@@ -393,7 +393,7 @@ def ai_context(data_dir: Path, arr) -> dict:
     ask = read_lab(data_dir)["ai"]
     return {
         "ask": ask,
-        "why": takecoach.available() or "",
+        "why": gemini.available() or "",
         "most": aivoice.MAX_TEXT,
         "most_style": aivoice.MAX_STYLE,
         "tags": aivoice.TAGS,

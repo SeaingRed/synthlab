@@ -140,7 +140,6 @@ def test_a_pages_own_keys_stay_its_own(studio):
     for view in ("song", "mixer"):
         studio.nav(view)
         studio.settle()
-        assert page.get_attribute("#view", "data-own-keys") == "KeyL"
         assert _strike(page, "KeyL") == [], view
         assert _strike(page, "KeyA") != [], view
     # a step grid that has the focus keeps its keys (1-4: a hit's ratchet)

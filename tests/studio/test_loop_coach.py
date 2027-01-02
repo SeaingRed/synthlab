@@ -6,7 +6,7 @@ The loop it is checked on is a typical hand-made one (`seed`): a 4-bar lead riff
 in A major with notes off the key (F, C, D#, G), every velocity the same,
 a note the roll does not show, a bass lane and a beat. No test reaches
 Gemini: the talk is checked against a stand-in (`gemini`), as the clip
-hub's morph is (`takecoach.client_for` / `load_config`, read at call
+hub's morph is (`gemini.client_for` / `load_config`, read at call
 time; `tests/conftest.py` makes the real client unbuildable).
 """
 
@@ -23,7 +23,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from synthlab.studio import loopchat, loops, takecoach
+from synthlab.studio import gemini as gemini_call
+from synthlab.studio import loopchat, loops
 from synthlab.studio import loopcoach as lc
 from synthlab.studio.agent.config import AgentConfig
 from synthlab.studio.server import create_app
@@ -556,10 +557,10 @@ class _FakeGemini:
 def gemini(monkeypatch):
     def use(reply):
         fake = _FakeGemini(reply)
-        monkeypatch.setattr(takecoach, "client_for", lambda config: fake)
-        monkeypatch.setattr(takecoach, "sdk_available", lambda: True)
+        monkeypatch.setattr(gemini_call, "client_for", lambda config: fake)
+        monkeypatch.setattr(gemini_call, "sdk_available", lambda: True)
         monkeypatch.setattr(
-            takecoach,
+            gemini_call,
             "load_config",
             lambda: AgentConfig(api_key="k-secret", source="env"),
         )
@@ -631,7 +632,7 @@ def test_a_reply_lands_in_the_thread_and_its_checked_edits_are_the_proposal(
     assert "k-secret" not in json.dumps(_ctx(client)) and "[redacted]" in json.dumps(
         reply["lines"]
     )
-    assert reply["tokens"] == 1350 and reply["cost"] is not None
+    assert re.fullmatch(r"1,350 tokens, (≈|<) \$[\d.]+", reply["used"])
     p = _ctx(client)["proposal"]
     assert p and p["label"].startswith("✦")
     assert lc.fingerprint(lc.read(s)) == before  # nothing until Accept

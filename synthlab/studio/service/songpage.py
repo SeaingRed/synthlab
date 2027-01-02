@@ -20,6 +20,7 @@ from ...sequencer import midi, name_of
 from .. import (
     aivoice,
     clips,
+    gemini,
     limits,
     locks,
     longaudio,
@@ -31,7 +32,6 @@ from .. import (
     song_bridge,
     song_play,
     songshelf,
-    takecoach,
     takestack,
 )
 from .. import song_model as sm
@@ -668,7 +668,7 @@ class SongPage:
             "take_art": self._take_art(song, held),
             "take_stacks": take_stacks(song, held),
             "take_words": take_words(self.state.data_dir, song, held),
-            "gemini": takecoach.available() is None,
+            "gemini": gemini.available() is None,
             # song creation: the starter sheet, the chord strip, the
             # checklist, the song's own key choices (`songcraft_context`)
             **songcraft_context(song, self.state.arrangement, self.state.layers),

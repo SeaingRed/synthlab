@@ -11,11 +11,23 @@ import wave
 import numpy as np
 import pytest
 
-from synthlab.studio import clips, limits, lyrics, schema, songask, takecoach, takestack
+from synthlab.studio import (
+    clips,
+    gemini,
+    limits,
+    lyrics,
+    schema,
+    songask,
+    takestack,
+)
 from synthlab.studio import song_model as sm
+from synthlab.studio.agent import context as actx
+from synthlab.studio.agent.client import Reply
+from synthlab.studio.agent.tools import TRACK_TOOLS
 from synthlab.studio.clips import save_clip
 from synthlab.studio.gen import build, styles
 from tests.studio import test_song_routes as sr
+from tests.studio.test_agent import FakeClient, calls
 from tests.studio.test_song_routes import post, refused, song, trigger
 from tests.studio.test_song_take import _take, _takes, _wav
 
@@ -194,8 +206,8 @@ def _gemini(monkeypatch, answer):
     fake = types.SimpleNamespace(
         models=types.SimpleNamespace(generate_content=generate_content)
     )
-    monkeypatch.setattr(takecoach, "client_for", lambda *a, **k: fake)
-    monkeypatch.setattr(takecoach, "available", lambda *a, **k: None)
+    monkeypatch.setattr(gemini, "client_for", lambda *a, **k: fake)
+    monkeypatch.setattr(gemini, "available", lambda *a, **k: None)
     return sent
 
 
@@ -232,6 +244,137 @@ def test_gemini_asked_for_the_impossible_changes_nothing(client, monkeypatch):
     before = copy.deepcopy(song(client))
     refused(post(client, "/song/ask", {"q": "why does it sound off?"}))
     assert song(client) == before
+
+
+# --- a track's own sound --------------------------------------------------------------
+
+
+def _agent(client, monkeypatch, *script, answer=None):
+    """A key, the sound agent answering `script`, and the Song page's own call
+    `answer`."""
+    sent = _gemini(monkeypatch, answer or {"reply": "", "actions": []})
+    svc = client.app.state.svc
+    fake = FakeClient(script)
+    monkeypatch.setattr(svc.agent, "client_factory", lambda cfg: fake)
+    monkeypatch.setattr(svc.agent, "_client", None)
+    return svc, fake, sent
+
+
+WIDER = calls(
+    ("set_params", {"params": {"unison": 5, "attack": 0.2}}),
+    ("set_fx_chain", {"scope": "layer", "units": [{"kind": "chorus"}]}),
+)
+
+
+def _track(client, tid="t1"):
+    return next(t for t in song(client)["tracks"] if t["id"] == tid)
+
+
+def test_a_tracks_sound_is_redesigned_from_the_song_page(client, monkeypatch):
+    svc, fake, sent = _agent(
+        client, monkeypatch, WIDER, Reply("Wide and slow.", tokens=9)
+    )
+    s = svc.state
+    was, session = copy.deepcopy(song(client)), actx.snapshot(s)
+    r = post(client, "/song/ask", {"q": "make the bass wider", "section_id": "s2"})
+    said = trigger(r)["song-asked"]
+    assert said["said"] == ["Bass: Wide and slow."] and not sent
+    now = _track(client)
+    assert (now["patch"]["unison"], now["patch"]["attack"]) == (5, 0.2)
+    assert [u["kind"] for u in now["fx"]] == ["chorus"]
+    assert trigger(r)["song-autoplay"] == {"section": "s2"}
+    # the loop's own sound, its layers and what is open are as they were
+    assert actx.snapshot(s) == session and s.song_edit_track is None
+    # it knows the track, hears nothing of it, and has only a track's tools
+    first = fake.seen[0]
+    assert "Track 'Bass'" in first["history"][0].text and not first["history"][0].audio
+    assert {d["name"] for d in first["tools"]} == set(TRACK_TOOLS)
+    # one turn of the chat with what it used, on the budget, one undo step
+    turn = svc.agent.chat_turns()[-1]
+    assert turn.where == "song" and turn.tokens == 109
+    assert svc.agent.tokens_used == 109 and not svc.agent.busy
+    post(client, "/song/undo")
+    assert song(client) == was
+
+
+def test_another_go_starts_from_the_sound_before_the_last(client, monkeypatch):
+    up = calls(("add_mod_route", {"source": "lfo2", "target": "cutoff", "amount": 0.3}))
+    svc, fake, _ = _agent(client, monkeypatch, WIDER, Reply("One."), up, Reply("Two."))
+    was = copy.deepcopy(_track(client)["patch"])
+    form = {"q": "make the bass wider", "section_id": "s2"}
+    post(client, "/song/ask", form)
+    r = post(client, "/song/ask", form | {"again": "1"})
+    assert trigger(r)["song-asked"]["said"] == ["Bass: Two."]
+    now = _track(client)
+    assert now["patch"]["unison"] == was["unison"] and not now["fx"]
+    assert now["patch"] != was
+
+
+def test_a_sound_changed_while_it_worked_is_the_players(client, monkeypatch):
+    svc, fake, _ = _agent(client, monkeypatch, WIDER, Reply("Done."))
+
+    def edited():
+        with svc.state.lock:
+            _track(client)["patch"]["cutoff"] = 777.0
+
+    fake.on_call = edited
+    refused(post(client, "/song/ask", {"q": "make the bass wider"}), "yours stays")
+    assert _track(client)["patch"]["cutoff"] == 777.0
+    assert _track(client)["patch"]["unison"] != 5
+
+
+def test_what_a_track_has_not_got_is_refused_to_the_model(client, monkeypatch):
+    script = calls(
+        ("add_layer", {"role": "sub"}),
+        ("set_fx_chain", {"scope": "master", "units": [{"kind": "reverb"}]}),
+        ("set_fx_chain", {"scope": "layer", "units": [{"kind": "reverb"}]}),
+        ("set_params", {"params": {"unison": 5}}),
+    )
+    svc, fake, _ = _agent(client, monkeypatch, script, Reply("A hall."))
+    r = post(client, "/song/ask", {"q": "more reverb on the drums"})
+    assert trigger(r)["song-asked"]["said"] == ["Drums: A hall."]
+    drums = _track(client, "td")
+    assert [u["kind"] for u in drums["fx"]] == ["reverb"] and not drums.get("patch")
+    oks = [res["ok"] for _c, res in fake.seen[1]["history"][-1].results]
+    assert oks == [False, False, True, False]
+
+
+def test_gemini_hands_a_sound_to_the_sound_agent(client, monkeypatch):
+    answer = {
+        "reply": "Wider, and a touch quieter.",
+        "actions": [
+            {"op": "level", "track": "Lead", "db": -3, "made": {"was": {}}},
+            {"op": "sound", "track": "Lead", "sound": "wider", "made": {"was": {}}},
+        ],
+    }
+    svc, fake, sent = _agent(client, monkeypatch, WIDER, Reply("Wide."), answer=answer)
+    gain = _track(client, "t2")["gain"]
+    q = "why is the lead so narrow? fix it and tuck it in"
+    r = post(client, "/song/ask", {"q": q, "section_id": "s2"})
+    assert len(sent) == 1 and "Request: wider" in fake.seen[0]["history"][0].text
+    assert len(trigger(r)["song-asked"]["said"]) == 2
+    lead = _track(client, "t2")
+    assert lead["patch"]["unison"] == 5 and lead["gain"] < gain
+
+
+@pytest.mark.parametrize(
+    "words, op",
+    [
+        ("make the bass darker", "tone"),
+        ("give the bass more movement", "busier"),
+        ("a wide pad", "part"),
+    ],
+)
+def test_what_the_studio_does_itself_stays_here(client, monkeypatch, words, op):
+    plan = songask.read(words, song(client), section_id="s2")
+    assert not plan.sound and [a["op"] for a in plan.actions] == [op]
+
+
+def test_without_a_key_the_words_do_what_they_can(client):
+    r = post(client, "/song/ask", {"q": "make the bass darker and wider"})
+    said = trigger(r)["song-asked"]
+    assert said["said"] == ["Bass is darker."] and "without Gemini" in said["note"]
+    refused(post(client, "/song/ask", {"q": "make the bass wider"}), "Gemini")
 
 
 # --- stacked takes -----------------------------------------------------------------
@@ -430,7 +573,7 @@ def test_gemini_writes_a_tracks_words_down_once(client, monkeypatch):
         data = {"clip": name, "track_id": "ta", "at_bar": str(i)}
         post(client, "/song/section/s2/clip", data)
     # no key: said, nothing sent
-    monkeypatch.setattr(takecoach, "available", lambda *a, **k: "no key")
+    monkeypatch.setattr(gemini, "available", lambda *a, **k: "no key")
     refused(post(client, "/song/track/ta/hear"))
     line = {"text": "no time", "start": 0.2, "end": 1.2}
     sent = _gemini(monkeypatch, {"lines": [line]})

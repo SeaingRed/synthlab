@@ -61,20 +61,15 @@
   wide.addEventListener?.("change", lay);
 
   // ---- search, kind, ★, tag, sort -----------------------------------------------------
-  const quote = (s) => `"${s.replace(/["\\]/g, "\\$&")}"`;
   function filter() {
-    const need = view.q.toLowerCase().split(/\s+/).filter(Boolean).map((w) => `[data-find*=${quote(w)}]`);
-    if (view.kind !== "all") need.push(`[data-what=${quote(view.kind)}]`);
-    if (view.star) need.push("[data-star]");
-    if (view.tag) need.push(`[data-tags~=${quote(view.tag)}]`);
-    let style = document.getElementById("lp-filter");
-    if (!style) document.head.append(style = Object.assign(document.createElement("style"), { id: "lp-filter" }));
-    style.textContent = need.map((n) => `#loops-panel .lp-row:not(${n})`).join(",") + (need.length ? " { display: none; }" : "");
-    const d = dock(), rows = d ? [...d.querySelectorAll("#loops-panel .lp-row")] : [];
-    const shown = need.length ? rows.filter((r) => need.every((n) => r.matches(n))).length : rows.length;
-    const n = d?.querySelector(".lp-n");
-    if (n) n.textContent = shown === rows.length ? String(rows.length) : `${shown} / ${rows.length}`;
-    d?.toggleAttribute("data-none", rows.length > 0 && shown === 0);
+    const more = [];
+    if (view.kind !== "all") more.push(S.words.attr("data-what", view.kind));
+    if (view.star) more.push("[data-star]");
+    if (view.tag) more.push(S.words.attr("data-tags", view.tag, "~="));
+    const { shown, all } = S.words.rows("lp-filter", "#loops-panel .lp-row", S.words.of(view.q), more);
+    const d = dock(), n = d?.querySelector(".lp-n");
+    if (n) n.textContent = shown === all ? String(all) : `${shown} / ${all}`;
+    d?.toggleAttribute("data-none", all > 0 && shown === 0);
   }
   // what is missing (no tempo, no key: the bank's slots, a beat) sorts last
   const num = (v, missing) => (Number(v) > missing ? Number(v) : 1e9);

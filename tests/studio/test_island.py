@@ -327,7 +327,10 @@ def test_every_island_states_a_budget_and_keeps_it():
     # — 129
     # chordkeys.js is which chord a key plays, how its notes are laid out and the
     # rows with no pads on the page: chords.js is full and plays them — 132
-    assert len(islands) == 132, [p.name for p in islands]
+    # shortcuts.js is who a plain letter is for: a shortcut or a note;
+    # recorder.js is the one recorder every take in time goes through;
+    # findwords.js is what a search box means by a word — 135
+    assert len(islands) == 135, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -451,6 +454,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/drag.js",
         "/static/events.js",
         "/static/evolvepad.js",
+        "/static/findwords.js",
         "/static/flightrec.js",
         "/static/fresh.js",
         "/static/fxbrowse.js",
@@ -507,11 +511,13 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/piano.js",
         "/static/playdeck.js",
         "/static/projects.js",
+        "/static/recorder.js",
         "/static/roll.js",
         "/static/rowsounds.js",
         "/static/samplerec.js",
         "/static/shaper.js",
         "/static/shell.js",
+        "/static/shortcuts.js",
         "/static/slots.js",
         "/static/song.js",
         "/static/songbrowse.js",
@@ -1241,14 +1247,12 @@ def test_song_playhead_reads_the_audio_clock_not_wall_time():
 
 def test_song_arranger_keyboard_contract():
     """One tab stop with a roving aria-activedescendant; the shortcuts go
-    through piano.js's shared gate, and D (piano.js's E key) is claimed in
-    window capture only while the arranger grid holds focus."""
+    through piano.js's shared gate, and D (piano.js's E key) is a shortcut
+    only while the arranger grid holds focus (shortcuts.js)."""
     js = SONG.read_text(encoding="utf-8")
     assert "aria-activedescendant" in SONGGRID.read_text(encoding="utf-8")
     assert "S.keysBlocked(" in js
-    assert (
-        'window.addEventListener("keydown"' in js and "stopImmediatePropagation" in js
-    )
+    assert 'window.addEventListener("keydown"' in js and "S.shortcuts({ d:" in js
     for key in ('"Enter"', '"Delete"', '"Escape"', '"ArrowLeft"', '"ArrowDown"'):
         assert key in js, key
     # every arranger action posts through the grid's own post (songgrid.js)
@@ -1309,8 +1313,8 @@ def test_songcell_island_is_served_budgeted_and_loads_after_song_js(tmp_path):
 
 
 def test_songcell_keyboard_and_swap_contract():
-    """N / Ctrl+C / Ctrl+V act only on the focused arranger grid, in window
-    capture (N must not reach a piano key, Ctrl+C not the browser's copy),
+    """N (shortcuts.js) / Ctrl+C / Ctrl+V act only on the focused arranger
+    grid, in window capture (Ctrl+C is not the browser's copy there),
     and post through htmx so the OOB regions land. Every edit is a route:
     the island holds no song state. Focus and scroll are put back when the
     drawer or the arranger is redrawn."""
@@ -1318,8 +1322,9 @@ def test_songcell_keyboard_and_swap_contract():
     handler = js[js.index('window.addEventListener("keydown"') :]
     handler = handler[: handler.index("}, true);")]
     assert "e.target !== g" in handler and "stopImmediatePropagation" in handler
-    for key in ('"n"', '"c"', '"v"'):
+    for key in ('"c"', '"v"'):
         assert key in handler, key
+    assert "shortcuts({ n:" in js
     assert "/song/cell/new" in js and '"/song/cell"' in js
     assert "htmx.ajax(" not in js and "fetch(" not in js  # songgrid.js's post
     assert "localStorage" not in js

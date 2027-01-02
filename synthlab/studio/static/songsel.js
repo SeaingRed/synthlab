@@ -91,7 +91,8 @@
   // the cell `d` = [rows, columns] away from `td`, or undefined
   const beside = (td, d, m = rows()) => { const [r, c] = where(td, m); return m[r + d[0]]?.[c + d[1]]; };
   const ARROWS = { arrowleft: [0, -1], arrowright: [0, 1], arrowup: [-1, 0], arrowdown: [1, 0] };
-  const KEYS = { s: "arr-split", i: "arr-insert", t: "arr-trans" }; // bare keys on the grid -> the toolbar's buttons
+  const press = (id) => () => $(id)?.click(); // bare keys on the grid -> the toolbar's buttons
+  window.synthlab.shortcuts({ s: press("arr-split"), i: press("arr-insert"), t: press("arr-trans") }, (el) => el === grid() && !!el?.querySelector(".arr-cell.cursor"));
 
   // keys on the focused grid; true: it was the range's (song.js, songcell.js)
   S.songKeys = (e, g) => {
@@ -107,7 +108,6 @@
     else if (mod && k === "c") { clip = sel.length > 1 ? sel.join(",") : ""; if (!clip) return false; }
     else if (mod && k === "v" && clip) post("/song/cells", { op: "copy", cells: clip, to_section: td.dataset.sectionId, to_track: td.dataset.trackId });
     else if (mod && k === "d") { if (!sel.length) box(td); send("duplicate"); }
-    else if (!mod && !e.shiftKey && KEYS[k]) $(KEYS[k])?.click();
     else return false;
     e.preventDefault();
     e.stopImmediatePropagation();

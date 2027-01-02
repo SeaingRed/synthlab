@@ -556,7 +556,6 @@
       return; // ... and last: whatever else it calls off (a drag, a panel filling the page) comes first, below
     }
     if (S.keysBlocked(e.target)) return;
-    if (k.toLowerCase() === "l" && !e.repeat && S.songTake?.()?.kind !== "notes") { loopKey(); return; }
     if (!g || e.target !== g || S.songKeys?.(e, g)) return; // songsel.js: a range's keys first
     const m = G.rows(), at = G.cursor();
     let r = Math.max(0, m.findIndex((row) => row.includes(at))), c = Math.max(0, m[r]?.indexOf(at) ?? 0);
@@ -575,11 +574,10 @@
       else if (cell.dataset.kind) G.post("/song/drawer", here);
     } else if (k === "Delete" || k === "Backspace") {
       e.preventDefault(); if (cell.dataset.patternId) G.post("/song/cell", { ...here, pattern_id: "" });
-    } else if (k.toLowerCase() === "d") {
-      e.stopImmediatePropagation(); // not piano.js's E
-      G.post(`/song/section/${encodeURIComponent(here.section_id)}/duplicate`);
     }
   }, true);
+  S.shortcuts({ l: loopKey }, (el) => ($("song-topbar") || $("mixer-head")) && !S.keysBlocked(el));
+  S.shortcuts({ d: () => G.post(`/song/section/${encodeURIComponent(G.cursor().dataset.sectionId)}/duplicate`) }, (el) => el === G.el() && G.cursor());
 
   document.addEventListener("click", (e) => {
     const a = e.target.closest("[data-song-action]")?.dataset.songAction;

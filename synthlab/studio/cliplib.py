@@ -168,10 +168,10 @@ _UNDO_UPDATE = "Ctrl+Z brings the take back with the new audio"
 def where_used(use: dict | None, undo_note: str = _UNDO_DELETE) -> str:
     """Where the session holds a clip, in words ("" when nowhere): one
     entry of `StudioState.clip_usage` — its takes in the song, its places
-    on the clip lane, drum rows, saved revert points, and how many of the
-    song's undo / redo steps hold it. The one wording of it: deleting a
-    clip (`_used`) and the Lab's "Update clip" (`update_note`) both say
-    this about the same clip."""
+    on the clip lane, drum rows, saved revert points, loops and saved
+    projects, and how many of the song's undo / redo steps hold it. The
+    one wording of it: deleting a clip (`_used`) and the Lab's "Update clip"
+    (`update_note`) both say this about the same clip."""
     if not use:
         return ""
 
@@ -189,11 +189,11 @@ def where_used(use: dict | None, undo_note: str = _UNDO_DELETE) -> str:
         where.append(n(use["drums"], "drum row", "drum rows"))
     if use.get("saved"):
         where.append(n(use["saved"], "saved revert point", "saved revert points"))
-    if use.get("projects"):
-        names = use["projects"]
-        more = f" and {len(names) - 4} more" if len(names) > 4 else ""
-        listed = ", ".join(f"“{p}”" for p in names[:4])
-        where.append(f"the saved project{'s' * (len(names) > 1)} {listed}{more}")
+    for key, word in (("loops", "the loop"), ("projects", "the saved project")):
+        if names := use.get(key):
+            more = f" and {len(names) - 4} more" if len(names) > 4 else ""
+            listed = ", ".join(f"“{p}”" for p in names[:4])
+            where.append(f"{word}{'s' * (len(names) > 1)} {listed}{more}")
     if use.get("undo"):
         steps = n(use["undo"], "undo step", "undo steps")
         where.append(f"{steps} of the song ({undo_note})")

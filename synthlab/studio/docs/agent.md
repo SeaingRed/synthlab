@@ -83,10 +83,17 @@ back to the model; at most 3 tool rounds, then a no-tools summary call.
 The turn is about the sound that was open when it began: another layer
 selected, or a song track's sound opened, while the model thinks ends it
 (`_moved`), and its earlier rounds stay on their own layer.
-The turn is ONE undo step (`push_undo_step`), "Before last load" gets the
-patch and the stack it replaced; `/fragment/agent/undo` restores the whole
-stack snapshot, `/ab` stores before/after in A/B, `/apply` moves the
-result onto a layer (new or 1-3) and restores the edited one. The
+The turn is ONE undo step of the sound's own ring (`_step`), pushed by its
+first round and holding the layers, FX, curves, macros and phrase too once a
+round moved them; an edit the player makes between two rounds is a step of
+its own, and the rounds after it another of the turn's. So Ctrl+Z takes back
+a turn that only touched an effect, and the panel's Undo **is** Ctrl+Z
+(`views.fragment_undo`). Undo, `/ab` (before / after in A/B) and `/apply`
+(the result onto a layer, new or 1-3, the edited one restored: one step) are
+offered while the turn's step is the newest on the ring of the sound that is
+open (`standing`): after another edit, or on another layer, track or hand,
+they refuse rather than write over it. "Before last load" gets the patch and
+the stack it replaced. The
 changes list is a diff of state (`context.diff`), never the model's own
 account. Every answer is the full page (morph) or a toast; an error after
 some rounds keeps their changes and toasts via `HX-Trigger`.
@@ -115,10 +122,11 @@ opens the page round it (`song.md`, "Ask for a part").
   itself again (events.js `catchUp`, as after an edit in another tab). What
   was asked is done either way. Leaving Synths for a page that closes a
   song track's sound, or the other hand, ends the turn (`_moved`).
-- **A Song turn is its own undo step**, never its words: it holds the step's
-  `stamp` (`state/history.py`), which the ring marks undone and redone, so
-  Ctrl+Z, the page's ↶ ↷ and the panel all say the same. Its Undo and
-  "Another version" are offered while that step is the newest.
+- **A turn is its own undo step**, never its words: it holds the step's
+  `stamp` (`state/history.py`, on the sound's ring and the song's), which the
+  ring marks undone (and redone), so Ctrl+Z, the page's ↶ ↷ and the panel all
+  say the same. Its Undo (and "Another version" on Song) is offered while that
+  step is the newest.
 - **The box** (`#ai-text` in `#ai-form`): Enter sends, Shift+Enter is a new
   line, ↑ in an empty one brings the last request back, Esc shuts the
   panel once nothing lies over it. A suggestion and "Another version" are
@@ -219,12 +227,22 @@ side level vs mid and the L/R balance to the measured line
 **A take's clean-up** (`studio/takecoach.py`, the Song page's ✦ Clean up:
 `song.md`, "Finger drums and ✦ Clean up") uses the same key, model and
 timeout (`load_config`) and the same scrub, but not the agent: one
-`generate_content` call with a JSON schema (`takecoach.SCHEMA`: feedback
+`gemini.ask` with a JSON schema (`takecoach.SCHEMA`: feedback
 lines and at most eight edits), text only — the song's tempo, key, style
 and section, the other tracks there, the cleaned pattern as a text grid
 and the take's timing figures. It is not logged in `agent_log.json` and
-not counted against the agent's budget. `tests/conftest.py` replaces
-`takecoach.client_for`, so no test reaches Gemini.
+not counted against the agent's budget. The report says what it used.
+
+**One question, one call** (`studio/gemini.py` `ask`): this, the clip
+hub's morph, the loop coach, a vocal's words, the Lab's "Pull out…" and
+the Song page's requests all go through it. It holds what they share: the
+key and model (`load_config`), the whole turn's deadline, thinking low, no
+tool loop, the JSON shape, the errors in words (`agent/client.py`
+`map_error`, the agent's own: the quota, a refused key, offline), the
+scrub, and what the call used (`Answer.used`: tokens and dollars;
+`gemini.bill` is the sentence). `tests/conftest.py` replaces
+`gemini.client_for`, so no test reaches Gemini; a test patches
+`gemini.load_config` / `client_for` / `sdk_available`.
 
 ## The Song page's requests, and a vocal's words
 
@@ -236,9 +254,23 @@ tracks by name, the notes of what plays in the section, and the request.
 send **the clip's audio** (16 kHz mono) and get lines with rough times; a
 track's go four at a time, 96 a press. **`/song/take/{clip}/rewrite`**
 sends words only: the take's, the track's other lines, its length and what
-was asked. All four use `takecoach`'s
-`load_config` / `client_for` and scrub, and none is logged or counted
-against the agent's budget.
+was asked. All four are `gemini.ask`, and none counts against the agent's
+budget. What was asked of the song is a turn of the Assistant's chat
+(`AgentService.log_song`) with the tokens and cost of all it took; a vocal's
+words are not logged.
+
+**A track's own sound** ("make the bass wider, with a slow filter") is the
+sound agent's here too: `songask.read` knows the words (`_SOUND`,
+`Plan.sound`) and goes straight to it, or Gemini's answer holds a `sound`
+action (two a request at most). `AgentService.design` runs the same loop as on
+Synths, with its rounds, measurements and budget, on a **draft**
+(`StudioState.track_draft`: the track's patch, curves and FX stand in for the
+session's only while a round holds the lock), so neither the song nor Synths
+shows half a sound, and the song takes it in the request's one commit. A track
+whose sound the player changed meanwhile keeps theirs. Its tools are
+`tools.TRACK_TOOLS` (no layers, macros, master chain or phrase); a drum kit or
+a recording has its effects alone, unmeasured. **No audio is sent**: the page
+says so, and only Synths sends the clip.
 
 ## The AI voices
 
@@ -255,7 +287,7 @@ take") does send the take's audio, and its title says so.
 the key's project until `/voice/ai/forget` deletes it. **`/song/take/sing`**
 (`song.md`, "Trimming a take, and singing it again") is the same `say` and
 `sing` from a take on the Song page: words and style, no audio. All run outside the
-lock and use `takecoach.load_config` and its scrub; none is logged or
+lock and use `gemini.load_config` and its scrub; none is logged or
 counted against the agent's budget.
 
 ## The clip hub's morph
@@ -264,8 +296,8 @@ counted against the agent's budget.
 `clip-hub.md`, "Make from it"): "✦ Make it from my words" on a clip's
 bench. Same key, model, timeout and scrub as the agent (`load_config`,
 `config.scrub`), and the same SDK client as a take's clean-up
-(`takecoach.client_for`, read at call time — so the suite's guard in
-`tests/conftest.py` covers it, and `takecoach.load_config` is the one
+(`gemini.client_for`, read at call time — so the suite's guard in
+`tests/conftest.py` covers it, and `gemini.load_config` is the one
 patch point for a test's key). Not the agent: one `generate_content`
 call, not logged in `agent_log.json`, not counted against its budget; the
 tokens it cost are shown with the result.
@@ -276,7 +308,7 @@ first sound, 16 kHz mono 16-bit, ~256 KB — the agent sends 2 s of its
 render; a clip's groove needs bars). **The page says so** beside the
 button ("sends the first 8 s of this clip's audio and your words to
 Google Gemini"), and without a key the button is disabled and says what
-it needs (`clipmorph.available`, `takecoach.available`: the SDK, the
+it needs (`clipmorph.available`, `gemini.available`: the SDK, the
 key); the pickers work without it.
 
 **The brief** (`clipmorph.brief`): the player's words (cut to
@@ -319,9 +351,9 @@ the rules and the session, `studio/loopchat.py` the talk,
 `routes/coach.py`; the panel is `loop-and-perform.md`, "✦ Coach"). Its
 checks, fixes and options need no key and no network. Its chat is one
 `generate_content` call a message, the same key, model, timeout and
-scrub as a take's clean-up and the morph (`takecoach.load_config` and
-`takecoach.client_for`, read at call time — `tests/conftest.py`'s guard
-covers it; a test patches `takecoach.load_config` / `client_for` /
+scrub as a take's clean-up and the morph (`gemini.load_config` and
+`gemini.client_for`, read at call time — `tests/conftest.py`'s guard
+covers it; a test patches `gemini.load_config` / `client_for` /
 `sdk_available`), thinking low, temperature 0.4, JSON against
 `loopchat.schema()`:
 

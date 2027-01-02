@@ -26,19 +26,15 @@
   let prefs = {}, q = "";
   try { prefs = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { prefs = {}; }
   const keep = (k, v) => { prefs[k] = v; try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* this page still shows it */ } };
-  const quote = (s) => `"${s.replace(/["\\]/g, "\\$&")}"`;
 
   function filter() {
-    const need = q.toLowerCase().split(/\s+/).filter(Boolean).map((w) => `[data-find*=${quote(w)}]`);
-    const tab = side()?.dataset.tab, beats = tab === "beats", clips = tab === "clips", home = clips ? "#song-clips" : "#song-shelf";
+    const need = [], tab = side()?.dataset.tab, beats = tab === "beats", clips = tab === "clips", home = clips ? "#song-clips" : "#song-shelf";
     if (beats) need.push('[data-is="beat"]');
-    if (clips) { if (prefs.clip) need.push(`[data-is=${quote(prefs.clip)}]`); } else if (prefs.is === "star") need.push("[data-star]");
-    else if (prefs.is && !beats) need.push(`[data-is=${quote(prefs.is)}]`);
-    const style = $("shelf-filter") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "shelf-filter" }));
-    style.textContent = need.length ? need.map((n) => `${home} .shelf-row:not(${n})`).join(",") + " { display: none; }" : "";
-    const rows = [...document.querySelectorAll(`${home} .shelf-row`)], shown = rows.filter((r) => need.every((n) => r.matches(n))).length;
-    if ($("shelf-n") && !clips) $("shelf-n").textContent = shown === rows.length ? String(rows.length) : `${shown} / ${rows.length}`;
-    side()?.toggleAttribute("data-none", rows.length > 0 && !shown);
+    if (clips) { if (prefs.clip) need.push(S.words.attr("data-is", prefs.clip)); } else if (prefs.is === "star") need.push("[data-star]");
+    else if (prefs.is && !beats) need.push(S.words.attr("data-is", prefs.is));
+    const { shown, all } = S.words.rows("shelf-filter", `${home} .shelf-row`, S.words.of(q), need);
+    if ($("shelf-n") && !clips) $("shelf-n").textContent = shown === all ? String(all) : `${shown} / ${all}`;
+    side()?.toggleAttribute("data-none", all > 0 && !shown);
   }
   function paint() {
     const el = side();

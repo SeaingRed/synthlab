@@ -13,7 +13,8 @@ A mixin: both bridges read and replace the loop's live fields.
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, replace
 
 from ...synth import Patch
@@ -48,6 +49,8 @@ class SongBridge:
     perform_slots: list[dict] | None
     perform_parts: list[str]
     curves: dict
+    macros: list[dict]
+    fx_master: list[dict]
     fx_drums: list
     baselines: dict
     layers: list[dict]
@@ -464,6 +467,41 @@ class SongBridge:
         # revert / "changed" measure against the track as it was opened
         self.mark_baselines(("sound", "fx"), str(track.get("name") or "track"))
         return True
+
+    @contextmanager
+    def track_draft(self, track_id: str, sound: dict) -> Iterator[None]:
+        """Inside, the session is `sound` (a track's patch, curves and FX) as
+        the edited sound, alone, with the track open as `edit_track` opens it:
+        what the Assistant's tools write and the editor's render plays. After,
+        it is as it was, and so is the song: what came of the draft is
+        `working_track_sound`, read before leaving. Under the lock throughout
+        (nobody else may see it)."""
+        kept = {
+            k: getattr(self, k)
+            for k in (
+                "patch",
+                "curves",
+                "layers",
+                "macros",
+                "fx_master",
+                "main_layer",
+                "song_edit_track",
+                "_edit_saved",
+            )
+        }
+        lanes = [_empty_layer() for _ in self.layers]
+        lanes[self.active_layer]["fx"] = copy.deepcopy(sound["fx"] or [])
+        self.layers, self.macros, self.fx_master = lanes, [], []
+        self.main_layer = None
+        if sound["patch"]:
+            self.patch = Patch.from_dict(sound["patch"])
+        self.curves = copy.deepcopy(sound["curves"] or {})
+        self.song_edit_track, self._edit_saved = track_id, {}
+        try:
+            yield
+        finally:
+            for k, v in kept.items():
+                setattr(self, k, v)
 
     # -- the drums track's kit, edited in the Drum Lab -----------------------------
     # The same edit for the song's drums: the Drum Lab works on the loop's

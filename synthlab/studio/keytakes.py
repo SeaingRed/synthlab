@@ -285,6 +285,16 @@ def cut_of(meta: dict) -> str:
     return of if isinstance(of, str) else ""
 
 
+def clip_renamed(data_dir: Path, old: str, new: str) -> None:
+    """A clip was renamed: the takes cut from it name it still
+    (`clipnames.follow`), so ✂ Cut again finds it."""
+    for t in takes(data_dir):
+        if t["cut_of"] == old:
+            meta = clips.read_meta(data_dir, t["name"]) or {}
+            cut = {**meta["cut"], "of": new}
+            clips.write_meta(data_dir, t["name"], {**meta, "cut": cut})
+
+
 def _row(data_dir: Path, name: str, meta: dict) -> dict:
     """A take as the strip and the bin list it."""
     bpm, at = meta.get("bpm"), meta.get("at")

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from synthlab.core import SR
-from synthlab.studio import aivoice, lyrics, takecoach
+from synthlab.studio import aivoice, gemini, lyrics
 from synthlab.studio.clips import save_clip
 from tests.browser.test_song_playlist import use
 from tests.studio.test_song_routes import song_dict
@@ -83,7 +83,7 @@ def test_the_ends_are_dragged_on_the_wave_and_on_the_block(vox, server, studio):
 
 
 def test_its_words_are_changed_and_sung_again(vox, server, studio, monkeypatch):
-    monkeypatch.setattr(takecoach, "available", lambda *a, **k: None)
+    monkeypatch.setattr(gemini, "available", lambda *a, **k: None)
     monkeypatch.setattr(lyrics, "rewrite", lambda *a, **k: "no time")
     monkeypatch.setattr(
         aivoice,

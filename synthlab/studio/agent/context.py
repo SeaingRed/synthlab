@@ -192,6 +192,40 @@ def _macro_text(state, m: dict) -> str:
     return f"{m['name']}->{what}"
 
 
+def _curves_line(state) -> list[str]:
+    curves = {k: v for k, v in state.curves.items() if len(v) >= 2}
+    if not curves:
+        return []
+    said = "; ".join(f"{k} {_curve_text(v)}" for k, v in curves.items())
+    return [f"curves (edited layer): {said}"]
+
+
+# added to SYSTEM for a song track's sound
+TRACK_SYSTEM = """
+
+This time the sound is one track of a song, not a stack: it has one layer and \
+its own FX chain (scope 'layer'). There are no other layers, no master chain, no \
+macros and no phrase to choose. Keep it in its place in the song: its role, and \
+room for what plays with it."""
+
+
+def describe_track(state, song: dict, track: dict) -> str:
+    """A song track's sound for the model, while it is `state.track_draft`'s."""
+    others = [t["name"] for t in song["tracks"] if t["id"] != track["id"]]
+    head = (
+        f"Track {track['name']!r} ({track.get('role') or track['kind']}) of a song in "
+        f"{song['root']} {song['scale_name']}, {song['bpm']:g} bpm. With it: "
+        f"{', '.join(others) or 'nothing else'}."
+    )
+    if track["kind"] != "synth":
+        fx = _fx_text(state.layers[state.active_layer].get("fx"))
+        what = "a drum kit" if track["kind"] == "drums" else "recorded audio"
+        return f"{head}\nIt is {what}: only its FX chain can change.\nfx: {fx}"
+    return "\n".join(
+        [head, layer_rows(state)[state.active_layer], *_curves_line(state)]
+    )
+
+
 def describe(state) -> str:
     """The current sound for the model: compact, the edited layer in full."""
     arr = state.arrangement
@@ -201,12 +235,7 @@ def describe(state) -> str:
         *layer_rows(state),
         f"master fx: {_fx_text(state.fx_master)}",
     ]
-    curves = {k: v for k, v in state.curves.items() if len(v) >= 2}
-    if curves:
-        lines.append(
-            "curves (edited layer): "
-            + "; ".join(f"{k} {_curve_text(v)}" for k, v in curves.items())
-        )
+    lines += _curves_line(state)
     macros = [m for m in state.macros if m.get("targets")]
     if macros:
         lines.append("macros: " + "; ".join(_macro_text(state, m) for m in macros))
@@ -475,16 +504,6 @@ def snapshot(state) -> dict:
         "main_layer": state.main_layer,
         "active_layer": state.active_layer,
     }
-
-
-def restore(state, snap: dict) -> None:
-    state.patch = Patch.from_dict(snap["patch"])
-    state.layers = copy.deepcopy(snap["layers"])
-    state.curves = copy.deepcopy(snap["curves"])
-    state.macros = copy.deepcopy(snap["macros"])
-    state.fx_master = copy.deepcopy(snap["fx_master"])
-    state.audition = snap["audition"]
-    state.main_layer = snap["main_layer"]
 
 
 def _label(name: str) -> str:

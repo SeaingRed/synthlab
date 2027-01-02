@@ -12,9 +12,7 @@
    through song.js's player (data-song-action), so a mute, a pan or a send
    is heard from the next pass; mixer.js lights the strips' meters from
    the plan and keeps the keyboard inside a strip. #}
-{#- data-own-keys: L loops the section here (song.js), so the keyboard dock's
-    typing never plays it on this page (piano.js `typing`) -#}
-<main class="cockpit mixer-view" id="view" hx-history-elt data-view="mixer" data-own-keys="KeyL">
+<main class="cockpit mixer-view" id="view" hx-history-elt data-view="mixer">
   <header class="view-head">
     <h1>Mix</h1>
     <p class="view-sub">One strip a track: level, pan, two sends, a duck under the kick, a three-band EQ. Returns and the master on the right.</p>

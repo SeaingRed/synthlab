@@ -18,7 +18,7 @@ Two readers make the same actions:
 What is sent is the song's tempo, key, chords, its sections, its tracks'
 names, sounds and which play where, and the notes of the section the person
 is on. No audio. The key, the model and the scrub are the sound agent's
-(`takecoach`), whose `client_for` the tests replace.
+(`gemini`), whose `client_for` the tests replace.
 
 Nothing here trusts an action: a section or a track is matched by name, a
 pitch is moved into the key (`takeclean`'s rule), a count is capped, and an
@@ -32,10 +32,9 @@ import re
 from dataclasses import dataclass, field
 
 from ..sequencer import midi, name_of
-from . import beatgen, meter, meterops, recipes, soundfind, takeclean, takecoach
+from . import beatgen, gemini, meter, meterops, recipes, soundfind, takeclean
 from . import song_model as sm
-from .agent.client import AgentError, json_answer, usage_split
-from .agent.config import scrub
+from .agent.client import AgentError
 from .drumfactory import DRUM_KITS
 from .drumlab import DRUM_VOICES
 from .fxrack import FX_UNITS, MAX_UNITS, clean_chain
@@ -47,6 +46,8 @@ MAX_WORDS = 400  # characters of a request
 MAX_ACTIONS = 8
 MAX_NOTES = 128  # in one written part
 OPS = ("part", "notes", "hits", "busier", "sparser", "again", "tone", "level", "clear")
+OPS += ("sound",)  # a track's own sound, by the sound agent (`AgentService.design`)
+MAX_SOUNDS = 2  # a request: each is a turn of its own
 KINDS = (
     "bass_rolling",
     "bass_root",
@@ -105,6 +106,16 @@ _NEW = re.compile(r"\b(?:new|add|another|second|extra|layer|on top|also)\b")
 _CHANGE = re.compile(r"\b(?:rewrite|replace|change|instead|swap|turn .+ into)\b")
 _TONES = (("dark", -1.0, r"dark\w*|warm\w*|duller|muffled|deeper"),
           ("bright", 1.0, r"bright\w*|sharp\w*|crisp\w*|airy|airier"))  # fmt: skip
+# what a sound is asked to be that no action here does
+_SOUND = re.compile(
+    r"\b(?:wid\w+|narrow\w*|mono|stereo|punch\w*|fat\w*|thick\w*|phat\w*|grit\w*|"
+    r"dirt\w*|distort\w*|driv\w+|crunch\w*|saturat\w*|detun\w*|unison|wobbl\w*|"
+    r"vibrato|tremolo|chorus(?:ed|y)|phas\w+|flang\w*|reverb\w*|echo\w*|delay\w*|"
+    r"roomy|spac(?:y|ey|ious)|wet\w*|dr(?:y|ier)|attack|release|sustain|decay|pluckier|"
+    r"snapp\w*|smooth\w*|glid\w+|filter\w*|resonan\w+|cutoff|vowel|metallic|glass\w*|"
+    r"analog(?:ue)?|vintage|robotic|digital|glitch\w*|sidechain\w*|pump\w*|effects?|"
+    r"(?:the|its|'s) (?:sound|tone|timbre))\b"
+)
 _LEVELS = ((-3.0, r"quiet\w*|soft\w*|lower|turn .+ down|down a bit"),
            (3.0, r"loud\w*|up a bit|turn .+ up"))  # fmt: skip
 _ALL = re.compile(
@@ -136,6 +147,9 @@ class Plan:
     actions: list[dict] = field(default_factory=list)
     sure: bool = False  # every word that asks for something was understood
     missing: str = ""  # a section it names that the song does not have
+    # the track whose sound the words are about, in more than dark or bright:
+    # the sound agent's, and `actions` what the words alone can do of it
+    sound: str = ""
 
 
 # --- the words themselves -------------------------------------------------------------
@@ -249,6 +263,12 @@ def read(text: str, song: dict, section_id=None, track_id=None) -> Plan:
         about = _playing(song, role, secs) or (
             makes and next(iter(_tracks_of(song, role)), None)
         )
+    # a sound in more words than this module has: "wider, with a slow filter"
+    of = about or (None if kinds else it)
+    about_sound = _SOUND.search(rest) and of and not _NEW.search(rest)
+    if about_sound and verb in (None, "busier") and not _NOT_SURE.search(rest):
+        plan.sound, verb = of["id"], None
+        makes = True
     if verb and (about or it) and not (verb == "again" and _NEW.search(rest)):
         plan.actions.append(
             {"op": verb, "track": (about or it)["id"], "sections": secs}
@@ -265,6 +285,9 @@ def read(text: str, song: dict, section_id=None, track_id=None) -> Plan:
             plan.actions.append({"op": "tone", "track": who, "amount": tone})
         if level is not None:
             plan.actions.append({"op": "level", "track": who, "db": level})
+        return plan
+    if plan.sound:
+        plan.sure = False  # (nothing here can do it)
         return plan
     if kinds:
         plan.actions.append(
@@ -390,6 +413,24 @@ def _find(items: list[dict], ref) -> dict | None:
     return next((x for x in items if x["id"] == ref), None) or next(
         (x for x in items if low and x["name"].strip().lower() == low), None
     )
+
+
+def sounds_asked(song: dict, actions: list[dict], words: str) -> list[tuple]:
+    """(action, its track, what to change) of each `sound` among `actions`
+    that the sound agent is to do; one too many, or about no track, says so
+    when it is applied."""
+    out = []
+    for a in actions:
+        if a.get("op") != "sound":
+            continue
+        track = _find(song["tracks"], a.get("track"))
+        if track is not None and any(t is track for _a, t, _w in out):
+            a["error"] = "one change of a sound a request"
+        elif len(out) == MAX_SOUNDS:
+            a["error"] = f"{MAX_SOUNDS} sounds a request is the most"
+        elif track is not None:
+            out.append((a, track, str(a.get("sound") or words)))
+    return out
 
 
 def suggestions(song: dict, gemini: bool = False) -> list[str]:
@@ -666,11 +707,29 @@ def _own(song: dict, track: dict, secs: list[dict]) -> dict:
     return {**song, "sections": secs}
 
 
+def _plays(section: dict, tid: str) -> bool:
+    return bool(section["cells"].get(tid)) or any(
+        x["track_id"] == tid for x in section["audio"]
+    )
+
+
 def _change(song: dict, a: dict, secs: list[dict], seed: int) -> str:
     track = _find(song["tracks"], a.get("track"))
     if track is None:
         raise sm.SongError("Say which track, or click one of its blocks first.")
     op, name = a["op"], track["name"]
+    if op == "sound":
+        made = a.get("made")
+        if not made:
+            raise sm.SongError(
+                f"{name}'s sound stays as it is: {a.get('error') or 'no change'}."
+            )
+        if any(track.get(k) != v for k, v in made["was"].items()):
+            raise sm.SongError(f"You changed {name} while it worked: yours stays.")
+        for k, v in made["sound"].items():
+            if v is not None:
+                track[k] = copy.deepcopy(v)
+        return f"{name}: {a['said']}"
     if op == "tone":
         up = max(-1.0, min(1.0, _num(a.get("amount"), -1.0)))
         _tone(track, up)
@@ -679,12 +738,7 @@ def _change(song: dict, a: dict, secs: list[dict], seed: int) -> str:
         db = max(-12.0, min(12.0, _num(a.get("db"), -3.0)))
         track["gain"] = round(min(1.5, max(0.0, track["gain"] * 10 ** (db / 20))), 3)
         return f"{name} {'up' if db > 0 else 'down'} {abs(db):g} dB."
-    secs = [
-        s
-        for s in secs
-        if s["cells"].get(track["id"])
-        or any(x["track_id"] == track["id"] for x in s["audio"])
-    ]
+    secs = [s for s in secs if _plays(s, track["id"])]
     if not secs:
         raise sm.SongError(f"{name} plays nothing there.")
     if op == "clear":
@@ -746,7 +800,12 @@ def apply(song: dict, actions, seed: int, default: list[str]) -> tuple[list[str]
             continue
         song.clear()
         song.update(work)
-        if a["op"] not in ("clear", "level"):
+        if a["op"] == "sound":  # where it plays, here if it does
+            tid = _find(song["tracks"], a["track"])["id"]
+            on = [x for x in [*secs, *song["sections"]] if _plays(x, tid)]
+            if on:
+                heard.setdefault("section", on[0]["id"])
+        elif a["op"] not in ("clear", "level"):
             heard.setdefault("section", secs[0]["id"])
     if not said:
         raise sm.SongError(
@@ -776,6 +835,10 @@ specific line, a call and response, something between other parts.
 - hits: the same for drums: notes [{at, voice, velocity}].
 - busier / sparser / again (another roll of its generator) / clear: what \
 `track` plays in `sections`.
+- sound: change how `track` sounds in any way (wider, more movement, a slower \
+attack, grit, an effect): `sound` is what to change, in the user's words. A \
+sound designer with the track's synth and effects does it. Prefer it to tone \
+when they ask for more than darker or brighter; at most two a request.
 - tone: `track`, `amount` -1 (darker) to 1 (brighter). level: `track`, `db`.
 
 Rules:
@@ -894,38 +957,16 @@ def brief(song: dict, text: str, section_id=None, track_id=None) -> str:
 def ask(text_brief: str, *, config=None, client=None) -> dict:
     """One Gemini call: {"actions", "reply", "tokens"}. AgentError (its
     message scrubbed) when it fails or answers something else."""
-    config = config or takecoach.load_config()
-    secrets = (config.api_key,) if config.api_key else ()
-    try:
-        from google.genai import types
-
-        client = client or takecoach.client_for(config)
-        reply = client.models.generate_content(
-            model=config.model,
-            contents=text_brief,
-            config=types.GenerateContentConfig(
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    disable=True
-                ),
-                thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=SYSTEM,
-                response_mime_type="application/json",
-                response_json_schema=schema(),
-                temperature=0.8,
-            ),
-        )
-        data = json_answer(reply)
-    except AgentError:
-        raise
-    except Exception as err:  # the network, the SDK, the JSON: one message
-        raise AgentError(
-            scrub(f"Gemini could not be reached: {err}", secrets)
-        ) from None
-    if not isinstance(data, dict) or not isinstance(data.get("actions"), list):
+    got = gemini.ask(
+        SYSTEM, text_brief, schema(), temperature=0.8, config=config, client=client
+    )
+    if not isinstance(got.data.get("actions"), list):
         raise AgentError("Gemini's answer was not the shape asked for.")
-    usage = usage_split(getattr(reply, "usage_metadata", None))
     return {
-        "actions": [a for a in data["actions"] if isinstance(a, dict)][:MAX_ACTIONS],
-        "reply": scrub(str(data.get("reply") or ""), secrets)[:300],
-        "tokens": usage["tokens_in"] + usage["tokens_out"],
+        "actions": [
+            {k: v for k, v in a.items() if k not in ("made", "error", "said")}
+            for a in got.dicts("actions")[:MAX_ACTIONS]
+        ],
+        "reply": got.text(got.data.get("reply")),
+        **got.used,
     }

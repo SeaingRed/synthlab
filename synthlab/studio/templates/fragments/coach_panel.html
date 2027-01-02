@@ -103,9 +103,9 @@
       <li class="coach-reply{% if e.error %} failed{% endif %}" data-k="t{{ e.id }}">
         {% for line in e.lines %}<p>{% if loop.first and e.error %}<i class="coach-dot" aria-hidden="true"></i>{% endif %}{{ line }}</p>{% endfor %}
         {% if e.done %}<ul class="coach-lines">{% for line in e.done %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
-        {% if e.tokens or e.skipped %}
+        {% if e.used or e.skipped %}
         <details class="coach-meta">
-          <summary>{% if e.tokens %}{{ "{:,}".format(e.tokens) }} tokens{% if e.cost is not none %} · ≈ ${{ "%.4f" | format(e.cost) }}{% endif %}{% else %}Details{% endif %}{% if e.skipped %} · {{ e.skipped }} left out{% endif %}</summary>
+          <summary>{% if e.used %}{{ e.used }}{% else %}Details{% endif %}{% if e.skipped %} · {{ e.skipped }} left out{% endif %}</summary>
           {% if e.skipped %}<p>{{ e.skipped | plural("edit") }} it asked for did not fit the loop and {{ "was" if e.skipped == 1 else "were" }} left out.</p>{% endif %}
         </details>
         {% endif %}

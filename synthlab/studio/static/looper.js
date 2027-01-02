@@ -372,9 +372,8 @@
     if (!c || !root()) return;
     if (ringCtx !== c) {
       ringCtx = c; ring = null; keptTo = -1;
-      try { await c.audioWorklet.addModule(window.synthlab.worklet("looprec-worklet.js")); } catch { ringCtx = null; return; }
-      ringNode = new AudioWorkletNode(c, "loop-rec", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: "explicit" });
-      ringNode.connect(c.destination); ringFrom = null;
+      try { ringNode = await S.tape.node(c); } catch { ringCtx = null; return; }
+      ringFrom = null;
       const mine = ring = new S.loopTake.Ring(Math.round(RING * c.sampleRate), Math.ceil((c.currentTime + 0.05) * c.sampleRate));
       ringNode.port.onmessage = ({ data: m }) => { if (m.chunk) { mine.put(m.chunk, m.k, m.at); ringNode.port.postMessage({ give: m.chunk }, [m.chunk[0].buffer, m.chunk[1].buffer]); } };
       ringNode.port.postMessage({ arm: mine.from, max: Number.MAX_SAFE_INTEGER / 2 });
@@ -417,9 +416,7 @@
   }
   async function wire(c) {
     if (nodeCtx !== c) {
-      await c.audioWorklet.addModule(window.synthlab.worklet("looprec-worklet.js"));
-      node = new AudioWorkletNode(c, "loop-rec", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: "explicit" });
-      node.connect(c.destination); node.port.onmessage = heard; nodeCtx = c; from = null;
+      node = await S.tape.node(c); node.port.onmessage = heard; nodeCtx = c; from = null;
     }
     const src = hears();
     if (from !== src) { try { from?.disconnect(node); } catch {} src.connect(node); from = src; }

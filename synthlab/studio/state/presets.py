@@ -67,6 +67,7 @@ class Presets:
     layer_focus: bool
     loop_edit: dict[int, dict]
     fx_master: list[dict]
+    audition: str
     main_layer: int
     _sound_step_open: bool
 
@@ -519,7 +520,8 @@ class Presets:
     def put_undo_stack(self, stack: dict) -> None:
         """An `undo_stack` back (Ctrl+Z on a `sound_step`). A lane that
         comes back is not the one its slot's undo ring belonged to: the
-        ring goes."""
+        ring goes. `audition` (the phrase the keys' preview plays) is in a
+        stack only when the step picked another: a turn of the Assistant."""
         for i, lay in enumerate(stack["layers"]):
             if i < len(self.layers) and self.layers[i] != lay:
                 self.layers[i] = lay
@@ -533,6 +535,7 @@ class Presets:
         self.main_layer = stack["main_layer"]
         self.layer_focus = stack["layer_focus"]
         self.loop_edit = stack["loop_edit"]
+        self.audition = stack.get("audition", self.audition)
 
     def _load_alone(
         self,

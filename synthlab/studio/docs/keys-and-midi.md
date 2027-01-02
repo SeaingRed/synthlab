@@ -33,6 +33,16 @@ the focus: `keysBlocked` lets the keys past it and Space is the page's ▶
 change's nav link, a menu's row) keeps its own Space; its letters play
 (`typing`, `reached`).
 
+**A plain letter has one owner** (`static/shortcuts.js`;
+`tests/studio/test_shortcuts.py`). A page declares its one-letter
+shortcuts — `S.shortcuts({ s: fn }, (target) => is it theirs now?)` — and
+never listens for them itself. In order: a field; a take of notes (every
+letter is its); an armed drums lane (its pads' letters); the first shortcut
+whose place it is; the keyboard. It was 37 listeners settled by script
+order: S, I, T, D and N edited the song in the middle of a take, and A, B, C
+and K meant different things in the letters layout. Letters with Ctrl, Alt
+or Shift stay with their island.
+
 **The typing gate** (piano.js `typing(e)`, `synthlab.typing`; the dock
 on every page): what the dock's typing — piano.js's keys and
 Shift, chords.js's rows and chord mode, letters.js, columns.js — plays
@@ -40,9 +50,9 @@ through. Typing on (`#keys-toggle`); not `keysBlocked` (but for a
 pointer's button, above); not a surface with keys of its own
 (`KEY_OWNERS`: a step grid or the piano roll, the playlist, the jam's
 grid, a chord tile, the ruler, the Lab's wave, a chop's or a slice's
-edge — focused by a click or the keyboard alike); not a page's own plain
-key (`#view[data-own-keys]`: KeyL on Song and Mix, where L loops the
-section); not while Perform's typing plays its pads (`padsTyping`), nor
+edge — focused by a click or the keyboard alike), unless a take of notes
+runs (`takingNotes`: then every letter is a note, wherever the focus is);
+not a page's own plain key (shortcuts.js `claimed`, below); not while Perform's typing plays its pads (`padsTyping`), nor
 while the Song page's finger drums are armed. The arrow bend's
 `ARROW_OWNERS` holds the other pages' arrows the same way (the Library's
 cards, the playlist, the jam, a chord tile, the Lab's wave and edges, a
@@ -387,7 +397,8 @@ together, and its settings are data attributes wherever they are drawn —
   audio.js's for every take: `frontend.md`, "JS islands") — a whole bar off when
   *count-in* is lit (`#key-count`, `synthlab.keyRecCount`, on): the loop
   is the count-in, and the button counts the beats down. Nothing
-  playing: four blips to the speakers, one bar, never in the take; with
+  playing: one bar of ticks to the speakers (click.js `countIn`: the loop's
+  meter, so three in 3/4), never in the take; with
   count-in off it starts at once.
 - **How long** (`#key-bars`, `synthlab.keyRecBars`): 1, 2, 4, 8 or 16
   bars, then it stops by itself; or **to ■** (the default) — until pressed
@@ -414,19 +425,14 @@ together, and its settings are data attributes wherever they are drawn —
   its length (silence pads a short one), **so the take's audio sits on its
   notes' stamps** (`tests/browser/test_take_level.py`, in Chromium: a
   note scheduled on the clock 13-24 samples off, a press 50-61 — the
-  voice's own start — within one render quantum, 128). It sat ~70 ms late:
-  the recording's start was stamped at MediaRecorder's `onstart`, which
-  Chromium fires 60-80 ms after the recorder has begun (its first sample
-  is ~7 ms before `start()`), and the keys reach the tap through the key
-  bus's limiter and the Room's compressor, DynamicsCompressorNodes that
-  each delay by a 6 ms look-ahead. keyrec.js `finish` now measures the start: past the take's
-  end (≥ 0.25 s: never in the cut) a 12 ms 1 kHz burst goes into the
-  recorder alone at a known context time, and the sharpest rise in energy
-  within 40 ms of where `start()` puts it is where it landed (`sample0`;
-  not found, `start()` is the guess); the cut starts the look-ahead later
-  (`LOOKAHEAD`, 12 ms: both). The pads and the live vocal pass neither, so
-  they and a "+ beat" take's beat sit up to 12 ms early against the keys. The ~300 ms the
-  marker needs to reach the recording is added to the take's finish.
+  voice's own start — within one render quantum, 128). The
+  recorder is recorder.js's (`S.tape.roll`): the context's own samples with
+  the frame of the first, so nothing has to be measured. (It was
+  MediaRecorder, whose `onstart` Chromium fires 60-80 ms late.) The keys
+  reach it through the key bus's limiter and the Room's compressor,
+  DynamicsCompressorNodes that each delay by a 6 ms look-ahead, so the cut
+  starts that much later (`LOOKAHEAD`, 12 ms: both). The pads and the live vocal pass neither, so
+  they and a "+ beat" take's beat sit up to 12 ms early against the keys.
 - **The notes**: piano.js calls `S.keyNote(token, midi, velocity)` on every
   note and `S.keyNote(token)` where it ends (a pedal or latch hold included;
   the voice's token, so a held key struck again is a note of its own),
@@ -1784,7 +1790,7 @@ add a row before adding a listener.
 | every page | **Ctrl+S** (in a field too) | save the project (`state.md`, "Projects by name") | projects.js (window capture) |
 | the keyboard dock (every page): the keys arp | click; **Alt+A** (not a field) | the keys arp on / off ("The keys arp") | arp.js (window capture) |
 | the keyboard dock (every page), typing → keys \| pads on Perform | click; **Alt+P** | typing plays the dock's keys (the default) or Perform's pads and FX keys | piano.js (window capture; Alt+P only where `#perform-pads` is) |
-| the keyboard dock's typing, any layout | a key a page owns (`#view[data-own-keys]`: L on Song and Mix); a key typed into a focused step grid, the playlist, the jam's grid, a chord tile, the ruler, the Lab's wave or an edge | the page's, never a note | piano.js `typing` — the page's island |
+| the keyboard dock's typing, any layout | a key a page owns (shortcuts.js: L on Song and Mix); a key typed into a focused step grid, the playlist, the jam's grid, a chord tile, the ruler, the Lab's wave or an edge | the page's, never a note | piano.js `typing` — the page's island |
 | the keyboard dock, letters layout (not a field, typing on) | A–G; Left Shift / Space / Ctrl / Tab held with them; 1–7; Alt+L (any layout) | that note, or the chord the modifiers name on it; the octave; the next layout — rows → letters → columns → rows ("Letters") | letters.js (window capture, before chords.js and piano.js; Space handed over by transport.js's `takesSpace`) |
 | the keyboard dock, columns layout (not a field, typing on; no Ctrl / Alt / Meta held) | A S D … '; Q W E … ]; Z X C … /; 1 … 0; Alt+N | the column's note; its major; its minor; its 7 / maj7 / m7 / sus4 / ♯ — or 1–7 the octave; the number row's next choice ("Columns"). Shift stays the pedal and the latch, Space the transport's, - / = the octave | columns.js (window capture, after letters.js, before chords.js and piano.js) |
 | **anywhere** (not a field; for Space also not a focused button, a step grid, a key, a pad, a chord tile, the jam's grid) | **Space**; **Shift+Space** | in the letters layout a tap acts on its keyup, a hold with a letter in it is a modifier; otherwise: this page's ▶ (`#view [data-keys="Space"][data-player]`: Synths, Perform, Drums, Song, Mix) — its ⏸ while that player plays where the page has one, resume while paused, a press otherwise; with no ▶ on the page, pause / stop what plays. Shift+Space: stop everything (the top dock's ■); on the Song page with a block open, that block alone | transport.js (window capture; the Song page's framed sound hands Space to the page) — `frontend.md`, "The transport is the same on every page" |

@@ -13,7 +13,7 @@ import types
 import pytest
 from fastapi.testclient import TestClient
 
-from synthlab.studio import record, takeclean, takecoach
+from synthlab.studio import gemini, record, takeclean
 from synthlab.studio.agent.config import AgentConfig
 from synthlab.studio.server import create_app
 
@@ -245,17 +245,17 @@ def test_gemini_feedback_and_edits_ride_the_clean_up(client, monkeypatch):
         "edits": [{"op": "add", "voice": "clap", "step": 12, "velocity": 0.8,
                    "why": "double the backbeat"}],
     })  # fmt: skip
-    monkeypatch.setattr(takecoach, "client_for", lambda config: fake)
-    monkeypatch.setattr(takecoach, "sdk_available", lambda: True)
+    monkeypatch.setattr(gemini, "client_for", lambda config: fake)
+    monkeypatch.setattr(gemini, "sdk_available", lambda: True)
     monkeypatch.setattr(
-        takecoach, "load_config", lambda: AgentConfig(api_key="k-secret", source="env")
+        gemini, "load_config", lambda: AgentConfig(api_key="k-secret", source="env")
     )
     _take(client, _beat(0.0, bars=1))
     r = client.post("/song/take/clean", headers=HX)
     report = json.loads(r.headers["HX-Trigger"])["take-cleaned"]
     assert report["feedback"] == ["Solid four on the floor — the hats breathe nicely."]
     assert report["edits"] == ["Added a clap at bar 1, step 13 — double the backbeat"]
-    assert report["tokens"] == 1020 and report["ai"] == ""
+    assert report["used"] == "1,020 tokens" and report["ai"] == ""
     assert ["clap", 12] in s.song["patterns"]["pd"]["drums"]
     asked = fake.asked["contents"]
     assert "120 bpm, 4/4, key A minor" in asked and "kick   8...8...8...8..." in asked
@@ -264,10 +264,10 @@ def test_gemini_feedback_and_edits_ride_the_clean_up(client, monkeypatch):
 
 def test_a_broken_gemini_answer_still_cleans_and_says_so(client, monkeypatch):
     fake = _FakeGemini("not json k-secret")
-    monkeypatch.setattr(takecoach, "client_for", lambda config: fake)
-    monkeypatch.setattr(takecoach, "sdk_available", lambda: True)
+    monkeypatch.setattr(gemini, "client_for", lambda config: fake)
+    monkeypatch.setattr(gemini, "sdk_available", lambda: True)
     monkeypatch.setattr(
-        takecoach, "load_config", lambda: AgentConfig(api_key="k-secret", source="env")
+        gemini, "load_config", lambda: AgentConfig(api_key="k-secret", source="env")
     )
     _take(client, _beat(0.6, bars=1))
     r = client.post("/song/take/clean", headers=HX)

@@ -17,9 +17,8 @@ no test can reach Gemini; a test hands `coach` a stand-in instead."""
 
 from __future__ import annotations
 
-from . import meter
-from .agent.client import AgentError, json_answer, sdk_available, usage_split
-from .agent.config import AgentConfig, load_config, scrub
+from . import gemini, meter
+from .agent.config import AgentConfig
 from .drumlab import DRUM_VOICES
 
 SYSTEM = """You are a producer and session musician listening back to a part \
@@ -67,28 +66,6 @@ SCHEMA = {
 }
 
 
-def available(config: AgentConfig | None = None) -> str | None:
-    """None when Gemini can be asked, else why not (a sentence)."""
-    config = config or load_config()
-    if not sdk_available():
-        return "the Gemini SDK is not installed (uv sync --all-extras)"
-    if not config.has_key:
-        return "no GEMINI_API_KEY in .env"
-    return None
-
-
-def client_for(config: AgentConfig):
-    """The SDK client (one per call: a clean-up is one request)."""
-    from google import genai
-    from google.genai import types
-
-    return genai.Client(
-        api_key=config.api_key,
-        # one call: the whole turn's deadline, not one round's
-        http_options=types.HttpOptions(timeout=int(config.turn_deadline_s * 1000)),
-    )
-
-
 def _beat_two(info: dict) -> int:
     """The step the bar's second beat is on (an /8 meter's second group)."""
     at, length = meter.beat_heads(info.get("meter", "4/4"))[0]
@@ -132,49 +109,11 @@ def coach(info: dict, *, config: AgentConfig | None = None, client=None) -> dict
     """Ask Gemini about a cleaned take: {"feedback": [str], "edits": [dict],
     "tokens": int}. Raises AgentError (its message scrubbed) when the
     call fails or the answer is not the JSON asked for."""
-    config = config or load_config()
-    secrets = (config.api_key,) if config.api_key else ()
-    try:
-        from google.genai import types
-
-        client = client or client_for(config)
-        reply = client.models.generate_content(
-            model=config.model,
-            contents=brief(info),
-            config=types.GenerateContentConfig(
-                # as the agent's turns: no tool loop, little thinking (a
-                # thinking model left alone ran past the 30 s deadline)
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    disable=True
-                ),
-                thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=SYSTEM,
-                response_mime_type="application/json",
-                response_json_schema=SCHEMA,
-                temperature=0.4,
-            ),
-        )
-        data = json_answer(reply)
-    except AgentError:
-        raise
-    except Exception as err:  # the network, the SDK, the JSON: one message
-        raise AgentError(
-            scrub(f"Gemini could not be reached: {err}", secrets)
-        ) from None
-    if not isinstance(data, dict):
-        raise AgentError("Gemini's answer was not the shape asked for.")
-    usage = usage_split(getattr(reply, "usage_metadata", None))
-    feedback = [
-        scrub(str(f), secrets)[:200]
-        for f in data.get("feedback") or []
-        if str(f).strip()
-    ][:4]
-    edits = [e for e in data.get("edits") or [] if isinstance(e, dict)]
-    for e in edits:
-        if "why" in e:
-            e["why"] = scrub(str(e["why"]), secrets)
+    got = gemini.ask(
+        SYSTEM, brief(info), SCHEMA, temperature=0.4, config=config, client=client
+    )
     return {
-        "feedback": feedback,
-        "edits": edits,
-        "tokens": usage["tokens_in"] + usage["tokens_out"],
+        "feedback": got.texts("feedback", 4, 200),
+        "edits": got.dicts("edits"),
+        **got.used,
     }

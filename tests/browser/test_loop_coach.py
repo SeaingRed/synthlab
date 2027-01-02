@@ -18,8 +18,8 @@ import types
 
 import pytest
 
+from synthlab.studio import gemini as gemini_call
 from synthlab.studio import loopcoach as lc
-from synthlab.studio import takecoach
 from synthlab.studio.agent.config import AgentConfig
 from tests.studio.test_loop_coach import seed
 
@@ -148,10 +148,10 @@ def gemini(monkeypatch):
     fake = types.SimpleNamespace(
         models=types.SimpleNamespace(generate_content=generate_content)
     )
-    monkeypatch.setattr(takecoach, "client_for", lambda config: fake)
-    monkeypatch.setattr(takecoach, "sdk_available", lambda: True)
+    monkeypatch.setattr(gemini_call, "client_for", lambda config: fake)
+    monkeypatch.setattr(gemini_call, "sdk_available", lambda: True)
     monkeypatch.setattr(
-        takecoach, "load_config", lambda: AgentConfig(api_key="k-test", source="env")
+        gemini_call, "load_config", lambda: AgentConfig(api_key="k-test", source="env")
     )
     return asked
 

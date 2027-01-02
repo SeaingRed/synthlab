@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from synthlab import Song, stems
 from synthlab.audio import read_pcm16, wav_bytes
 from synthlab.core import SR
-from synthlab.studio import lab, labask, labpull, limits, sources, takecoach
+from synthlab.studio import gemini, lab, labask, labpull, limits, sources
 from synthlab.studio.agent.client import AgentError
 from synthlab.studio.agent.config import AgentConfig
 from synthlab.studio.clips import list_clips
@@ -431,7 +431,7 @@ def test_unknown_words_go_to_gemini_only_with_a_key(client, monkeypatch):
 
 def test_the_client_is_takecoachs_so_the_suites_guard_covers_it():
     with pytest.raises(AssertionError, match="real Gemini client"):
-        takecoach.client_for(CONFIG)
+        gemini.client_for(CONFIG)
 
 
 def test_a_download_is_named_and_waits_for_a_yes(client, monkeypatch):

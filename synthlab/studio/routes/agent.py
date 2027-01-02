@@ -23,6 +23,7 @@ from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_rou
 from .song import song_undo
 from .song_ask import ask_song
 from .songedit import edit_answer
+from .views import fragment_undo
 
 router = studio_router()
 
@@ -57,10 +58,9 @@ def agent_log(request: Request, svc: Svc) -> Response:
 
 @router.post("/fragment/agent/undo")
 def agent_undo(request: Request, form: StrForm, svc: Svc) -> Response:
-    """Undo turn: the whole stack as it was before the newest turn; on the
-    Song page, the song as it was before the request, while its step is the
-    newest (`turn`, the one whose button was pressed: a second press must not
-    take back the turn before it)."""
+    """Undo turn: the sound's undo on Synths, the song's on the Song page,
+    while the turn's step is the newest there (`turn`, the one whose button
+    was pressed: a second press must not take back the turn before it)."""
     if svc.view_of(request) == "song":
         turn = svc.agent.song_turn(svc.state)
         if turn is None or form.get("turn", str(turn.id)) != str(turn.id):
@@ -68,14 +68,14 @@ def agent_undo(request: Request, form: StrForm, svc: Svc) -> Response:
                 "The song has been edited since: Ctrl+Z goes back a step at a time."
             )
         return song_undo(request, svc)
-    err = svc.agent.undo(svc)
-    return svc.toast(err) if err else svc.full_page_with_preview(request)
+    _, err = svc.agent.standing(svc.state, form.get("turn", ""))
+    return svc.toast(err) if err else fragment_undo(request, svc)
 
 
 @router.post("/fragment/agent/ab")
-def agent_ab(request: Request, svc: Svc) -> Response:
+def agent_ab(request: Request, form: StrForm, svc: Svc) -> Response:
     """Store as A/B: before the newest turn in A, after it in B."""
-    err = svc.agent.store_ab(svc)
+    err = svc.agent.store_ab(svc, form.get("turn", ""))
     return svc.toast(err) if err else svc.full_page_with_preview(request)
 
 
@@ -92,7 +92,7 @@ def agent_budget(request: Request, svc: Svc) -> Response:
 def agent_apply(request: Request, form: StrForm, svc: Svc) -> Response:
     """Apply to layer N / a new layer: the result moves onto that layer and
     the edited one goes back to how the turn found it."""
-    err = svc.agent.apply_to_layer(svc, form.get("target", "new"))
+    err = svc.agent.apply_to_layer(svc, form.get("target", "new"), form.get("turn", ""))
     return svc.toast(err) if err else svc.full_page_with_preview(request)
 
 

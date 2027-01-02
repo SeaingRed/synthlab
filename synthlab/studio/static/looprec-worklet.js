@@ -11,9 +11,10 @@
 //   {give: [L, R]}              a chunk pair back into the pool
 //   {cancel: true}              drop the take
 // Posts {chunk: [L, R], k, at} (k frames, the take's frame `at` onward,
-// transferred) and, at the end, {done: n}. Input 0 stereo (a mono input is
+// transferred), {first: frame} once (the frame its first sample is) and, at
+// the end, {done: n}. Input 0 stereo (a mono input is
 // copied to both); output silent (connected so the graph pulls it).
-// Budget: <= 45 code lines.
+// Budget: <= 46 code lines.
 
 const CHUNK = 4096, POOL = 8;
 
@@ -39,6 +40,7 @@ class LoopRec extends AudioWorkletProcessor {
       const f = currentFrame + i;
       if (f < this.from) continue;
       if (f >= this.to || this.from + this.n >= this.to) return this.finish();
+      if (!this.n) this.port.postMessage({ first: f });
       const [L, R] = this.cur;
       L[this.k] = l ? l[i] : 0; R[this.k] = l ? r[i] : 0;
       this.k++; this.n++;

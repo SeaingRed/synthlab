@@ -201,9 +201,18 @@ def _layer_index_schema(desc: str) -> dict:
     return {"type": "integer", "minimum": 1, "maximum": 3, "description": desc}
 
 
-def declarations() -> list[dict]:
-    """The tools, as neutral `{name, description, parameters}` dicts whose
-    `parameters` is a JSON schema (the client adapter wraps them)."""
+# what a song track's sound is made of: no layers, macros, master or phrase
+TRACK_TOOLS = ("set_params", "set_fx_chain", "add_mod_route", "draw_curve")
+
+
+def declarations(only: tuple[str, ...] = ()) -> list[dict]:
+    """The tools (`only` those named), as neutral `{name, description,
+    parameters}` dicts whose `parameters` is a JSON schema (the client
+    adapter wraps them)."""
+    return [d for d in _declarations() if not only or d["name"] in only]
+
+
+def _declarations() -> list[dict]:
     params_obj = {
         "type": "object",
         "description": (

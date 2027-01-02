@@ -99,6 +99,10 @@ _KNOBS = "knobs"
 # macros): all of that as it was (`undo_stack`), so Ctrl+Z puts the whole
 # sound back, not just its patch under the new lanes
 _STACK = "stack"
+# which step it is, one object for as long as anybody holds it: {"undone":
+# bool}, as a song step's. Who made the step (a turn of the Assistant) keeps
+# it, and knows by it whether its step is the newest and whether it stands
+_STAMP = "stamp"
 
 
 def _sound_of(track: dict) -> dict:
@@ -190,6 +194,17 @@ class History:
         one its load pushed: `restore_whole_loop` drops it again)."""
         return self._history[-1] if self._history else None
 
+    def sound_undo_stamp(self) -> dict | None:
+        """The stamp of the patch ring's newest step; None when it has none
+        (or there is no step)."""
+        return (self.top_undo_step() or {}).get(_STAMP)
+
+    def drop_undo_step(self, stamp: dict) -> None:
+        """The newest step goes unused when it is the one with `stamp`: what
+        made it ended with the sound as it was."""
+        if self.sound_undo_stamp() is stamp:
+            self._history.pop()
+
     def patch_snapshot(self) -> dict:
         """The live patch as the undo ring stores it (see `push_undo_step`),
         with the "sound" baseline of the moment (`_SOUND_BASE`)."""
@@ -229,6 +244,7 @@ class History:
         *,
         key: str | None = None,
         joins: bool = False,
+        stamp: dict | None = None,
     ) -> None:
         """`before` (a `patch_snapshot`) as ONE undo step of its own — never
         coalesced into a drag a moment earlier — when the patch has moved
@@ -240,7 +256,8 @@ class History:
         patch or the chain moved. `key` (a sound macro's drag, which moves
         a patch and its rack together): posts with the same key inside
         `UNDO_COALESCE_S` of the last join its step; `joins` (a later post
-        of the same drag) does however long the drag takes."""
+        of the same drag) does however long the drag takes. `stamp`: the
+        step's own, for whoever made it (`_STAMP`, `sound_undo_stamp`)."""
         if key is not None:
             last = self._history[-1] if self._history else {}
             now = monotonic()
@@ -266,6 +283,8 @@ class History:
             return
         if key is not None:
             before = before | {_KEY: key}
+        if stamp is not None:
+            before = before | {_STAMP: stamp}
         self._history.append(before)
         del self._history[: -self.UNDO_CAP]
         # the next edit is a fresh step — unless it is this drag's next post
@@ -629,6 +648,7 @@ class History:
             if _FX_STEP not in step:
                 step.pop(_MOVED, None)
                 step.pop(_KEY, None)
+                (step.pop(_STAMP, None) or {})["undone"] = True
                 base = step.pop(_SOUND_BASE, None)
                 also = step.pop(_FX_ALSO, None)
                 stack = step.pop(_STACK, None)
@@ -813,6 +833,11 @@ class History:
         """Which step is the newest: its own `stamp`, or None."""
         self._song_ring(self.song)
         return self._song_undo[-1]["stamp"] if self._song_undo else None
+
+    def song_before(self) -> dict | None:
+        """The song the newest step would bring back (read, never written)."""
+        self._song_ring(self.song)
+        return self._song_undo[-1]["song"] if self._song_undo else None
 
     def song_undo_sound(self, track_id: str, label: str) -> None:
         """Synths is about to edit a track's sound in place: remember the

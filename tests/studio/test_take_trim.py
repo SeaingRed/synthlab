@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from synthlab.core import SR
-from synthlab.studio import aivoice, clips, lyrics, takecoach
+from synthlab.studio import aivoice, clips, gemini, lyrics
 from tests.studio import test_song_routes as sr
 from tests.studio.test_song_routes import post, refused, song, trigger
 from tests.studio.test_song_take import _take, _takes, _wav
@@ -97,7 +97,7 @@ def test_a_loop_has_no_ends_to_trim(placed):
 
 
 def _key(monkeypatch):
-    monkeypatch.setattr(takecoach, "available", lambda *a, **k: None)
+    monkeypatch.setattr(gemini, "available", lambda *a, **k: None)
 
 
 def test_other_words_go_into_the_box_and_nowhere_else(placed, monkeypatch):
@@ -112,14 +112,14 @@ def test_other_words_go_into_the_box_and_nowhere_else(placed, monkeypatch):
 
     models = types.SimpleNamespace(generate_content=generate_content)
     monkeypatch.setattr(
-        takecoach, "client_for", lambda *a, **k: types.SimpleNamespace(models=models)
+        gemini, "client_for", lambda *a, **k: types.SimpleNamespace(models=models)
     )
     url = f"/song/take/{at['clip']}/rewrite"
     r = post(client, url, {"text": "warm light", "how": "darker", "track_id": "ta"})
     assert trigger(r)["take-words"]["text"] == "cold light\nno time"
     asked = sent[0]["contents"]
-    assert len(asked) == 1 and asked[0].inline_data is None  # words, no audio
-    assert "warm light" in asked[0].text and "darker" in asked[0].text
+    assert isinstance(asked, str)  # words, no audio
+    assert "warm light" in asked and "darker" in asked
     root = client.app.state.studio.data_dir
     assert not (clips.read_meta(root, at["clip"]) or {}).get("words")
     refused(post(client, url, {"text": "", "how": ""}))

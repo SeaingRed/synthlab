@@ -12,7 +12,7 @@ not the closest thing passed off as it.
 `ask` is the one call to Gemini, for words outside the vocabulary and only
 with a key: it maps them onto `PARTS` and nothing else — its answer is
 checked against the same list and becomes the same `Plan`. The key, the
-client, the scrubbing and the test guard are `takecoach`'s. What is sent is
+client, the scrubbing and the test guard are `gemini`'s. What is sent is
 the typed words. No audio, no song name.
 
 What a plan does to audio is `labpull.py`; the job is `labjobs.py`'s.
@@ -24,9 +24,8 @@ import difflib
 import re
 from dataclasses import dataclass
 
-from . import takecoach
-from .agent.client import AgentError, json_answer
-from .agent.config import AgentConfig, load_config, scrub
+from . import gemini
+from .agent.config import AgentConfig
 
 MAX_CHARS = 120
 ALL = "everything"
@@ -376,44 +375,23 @@ SCHEMA = {
 
 
 def available(config: AgentConfig | None = None) -> str | None:
-    """None when Gemini can be asked, else why not (`takecoach`'s rule)."""
-    return takecoach.available(config)
+    """None when Gemini can be asked, else why not (`gemini`'s rule)."""
+    return gemini.available(config)
 
 
 def ask(text: str, *, config: AgentConfig | None = None, client=None) -> Plan | Refusal:
     """The words mapped onto `PARTS` by Gemini. Raises `AgentError` (its
     message scrubbed) when the call fails or the answer is not the JSON
     asked for; anything in it outside the vocabulary is dropped."""
-    config = config or load_config()
-    secrets = (config.api_key,) if config.api_key else ()
     text = " ".join(text.split())[:MAX_CHARS]
-    try:
-        from google.genai import types
-
-        client = client or takecoach.client_for(config)
-        reply = client.models.generate_content(
-            model=config.model,
-            contents=f"They typed: {text}",
-            config=types.GenerateContentConfig(
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    disable=True
-                ),
-                thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=SYSTEM,
-                response_mime_type="application/json",
-                response_json_schema=SCHEMA,
-                temperature=0.0,
-            ),
-        )
-        data = json_answer(reply)
-    except AgentError:
-        raise
-    except Exception as err:  # the network, the SDK, the JSON: one message
-        raise AgentError(
-            scrub(f"Gemini could not be reached: {err}", secrets)
-        ) from None
-    if not isinstance(data, dict):
-        raise AgentError("Gemini's answer was not the shape asked for.")
+    data = gemini.ask(
+        SYSTEM,
+        f"They typed: {text}",
+        SCHEMA,
+        temperature=0.0,
+        config=config,
+        client=client,
+    ).data
 
     def parts(key: str, extra=()) -> list[str]:
         got = data.get(key)

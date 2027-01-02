@@ -55,20 +55,20 @@
   window.synthlab ??= {};
   window.synthlab.wavEncode = toWav;
 
-  // Mic capture for the Song page's takes (songrec.js): the same opt-in
-  // MediaRecorder path, with the browser's voice processing off (a take is
-  // music). start() resolves once recording runs, with the ctx time it
-  // began; stop() releases the mic and resolves the decoded AudioBuffer.
+  // Mic capture for a take in time (songrec.js, samplerec.js; coach.js's
+  // talk): the shared recorder (recorder.js) on the mic, with the browser's
+  // voice processing off (a take is music). Resolves once it records, with
+  // the context time of its first sample; stop() releases the mic and
+  // resolves the audio; lag(s): how late what the player heard reaches it —
+  // the way out and the mic's own way in, else `s`, a calibration.
+  const MOST = 330; // s: the longest loop take (songrec.js micLimit) and its count-in
   async function capture(ctx) {
     const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    const r = new MediaRecorder(st), parts = [], input = st.getAudioTracks()[0]?.getSettings?.().latency || 0;
-    r.ondataavailable = (e) => e.data.size && parts.push(e.data);
-    const began = await new Promise((ok) => { r.onstart = () => ok(ctx.currentTime); r.start(); });
-    const stop = () => new Promise((ok, no) => {
-      r.onstop = async () => { st.getTracks().forEach((t) => t.stop()); try { ok(await ctx.decodeAudioData(await new Blob(parts).arrayBuffer())); } catch (err) { no(err); } };
-      if (r.state === "recording") r.stop(); else r.onstop();
-    });
-    return { began, input, stop };
+    const S = window.synthlab, src = ctx.createMediaStreamSource(st), tape = S.tape.roll(src, MOST), input = st.getAudioTracks()[0]?.getSettings?.().latency || 0;
+    const off = () => st.getTracks().forEach((t) => t.stop());
+    const stop = () => tape.stop().finally(off);
+    try { return { began: await tape.began, input, stop, lag: (s = 0) => (S.outLatency() || input ? S.outLatency() + input : s) }; }
+    catch (err) { off(); throw err; }
   }
   window.synthlab.voice = { capture, toWav };
 

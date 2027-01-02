@@ -29,7 +29,7 @@ from scipy import signal
 
 from ..core import SR
 from ..sampler import time_stretch
-from . import lyrics, takecoach
+from . import gemini, lyrics
 from .agent.client import AgentError
 from .agent.config import scrub
 
@@ -137,9 +137,9 @@ def _client(config):
 
 def _ask(what, config, client):
     """`what(client)`, its failures in words."""
-    config = config or takecoach.load_config()
+    config = config or gemini.load_config()
     if client is None:
-        if why := takecoach.available(config):
+        if why := gemini.available(config):
             raise AgentError(f"Google can't be asked: {why}", kind="unavailable")
         client = _client(config)
     try:

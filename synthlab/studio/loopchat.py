@@ -5,9 +5,9 @@ by one before they become a proposal (`loopcoach.propose`). Nothing
 reaches the loop until the player accepts it.
 
 The key, the model, the timeout and the scrub are the sound agent's
-(`takecoach.load_config`, read at call time — the one patch point a test
+(`gemini.load_config`, read at call time — the one patch point a test
 uses for a key — and `config.scrub`), and so is the SDK client
-(`takecoach.client_for`, which `tests/conftest.py` replaces: no test can
+(`gemini.client_for`, which `tests/conftest.py` replaces: no test can
 reach Gemini). Not the agent: not logged in `agent_log.json`, not counted
 against its budget — each reply carries its own tokens and "≈ $", shown
 in the thread.
@@ -27,10 +27,8 @@ from __future__ import annotations
 import math
 
 from ..sequencer import midi, name_of
+from . import gemini
 from . import loopcoach as lc
-from . import takecoach
-from .agent.client import AgentError, Reply, json_answer, reply_cost, usage_split
-from .agent.config import scrub
 from .state.model import ALL_DRUM_ROWS
 
 DRUM_VOICES = tuple(ALL_DRUM_ROWS)  # every row of either kit
@@ -142,8 +140,8 @@ def schema() -> dict:
 
 def available(config=None) -> str | None:
     """None when the coach can talk, else why not (a sentence)."""
-    config = config or takecoach.load_config()
-    why = takecoach.available(config)  # the SDK, the key: one answer for both
+    config = config or gemini.load_config()
+    why = gemini.available(config)  # the SDK, the key: one answer for both
     if why and not config.has_key:
         return (
             "add GEMINI_API_KEY=… to the checkout's .env (then ask again: no restart)"
@@ -461,67 +459,23 @@ def ask(
     """One call: {"reply": [str], "heard": str, "fixes": [str], "edits":
     [dict], "tokens": int, "cost": float | None}. Raises AgentError (its
     message scrubbed) when the call fails or the answer is not JSON."""
-    config = config or takecoach.load_config()  # read at call time: one patch point
-    secrets = (config.api_key,) if config.api_key else ()
-    try:
-        from google.genai import types
-
-        client = client or takecoach.client_for(config)
-        text = brief(info, message, spoken=audio is not None)
-        contents = (
-            [
-                types.Part.from_text(text=text),
-                types.Part.from_bytes(data=audio, mime_type="audio/wav"),
-            ]
-            if audio is not None
-            else text
-        )
-        reply = client.models.generate_content(
-            model=config.model,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    disable=True
-                ),
-                thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=SYSTEM,
-                response_mime_type="application/json",
-                response_json_schema=schema(),
-                temperature=0.4,
-            ),
-        )
-        data = json_answer(reply)
-    except AgentError:
-        raise
-    except Exception as err:  # the network, the SDK, the JSON: one message
-        raise AgentError(
-            scrub(f"Gemini could not be reached: {err}", secrets)
-        ) from None
-    if not isinstance(data, dict):
-        raise AgentError("Gemini's answer was not the shape asked for.")
-    usage = usage_split(getattr(reply, "usage_metadata", None))
-    model = str(getattr(reply, "model_version", "") or "")
-    cost = reply_cost(
-        Reply(text="", tokens=usage["tokens_in"] + usage["tokens_out"], **usage),
-        config.price(model or None),
+    text = brief(info, message, spoken=audio is not None)
+    got = gemini.ask(
+        SYSTEM,
+        text if audio is None else [text, (audio, "audio/wav")],
+        schema(),
+        temperature=0.4,
+        config=config,
+        client=client,
     )
-    edits = [e for e in data.get("edits") or [] if isinstance(e, dict)]
-    for e in edits:
-        if "why" in e:
-            e["why"] = scrub(str(e["why"]), secrets)[:160]
     return {
-        "reply": [
-            scrub(str(x), secrets)[:240]
-            for x in data.get("reply") or []
-            if str(x).strip()
-        ][:4],
-        "heard": scrub(str(data.get("heard") or ""), secrets)[:240],
-        "fixes": [str(x)[:40] for x in data.get("fixes") or []][:8],
-        "option": str(data.get("option") or "")[:40],
-        "edits": edits[: MAX_EDITS * 2],
-        "tokens": usage["tokens_in"] + usage["tokens_out"],
-        "cost": cost,
-        "model": model,
+        "reply": got.texts("reply", 4, 240),
+        "heard": got.text(got.data.get("heard"), 240),
+        "fixes": [str(x)[:40] for x in got.data.get("fixes") or []][:8],
+        "option": str(got.data.get("option") or "")[:40],
+        "edits": got.dicts("edits")[: MAX_EDITS * 2],
+        **got.used,
+        "model": got.model,
     }
 
 

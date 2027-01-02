@@ -383,7 +383,7 @@
       s.row ||= voice;
       s.lane = LANES[(LANES.indexOf(s.lane) + (e.key === "PageDown" ? 1 : 4)) % 5];
       draw(form);
-    } else if (/^[1-4]$/.test(e.key)) { take(); if (cell.checked) { set(form, voice, step, "r", Number(e.key)); fire(cell); } }
+    } else if (/^[1-4]$/.test(e.key) && !window.synthlab.takingNotes()) { take(); if (cell.checked) { set(form, voice, step, "r", Number(e.key)); fire(cell); } }
     else if (e.key === "+" || e.key === "=" || e.key === "-") { take(); edit(s.lane, e.key === "-" ? -1 : 1); }
     else if (e.key === "Delete" || e.key === "Backspace") { take(); if (cell.checked) { set(form, voice, step, "*"); fire(cell); } }
   }, true);

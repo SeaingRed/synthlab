@@ -30,7 +30,7 @@ from pathlib import Path
 from time import sleep
 
 from ...synth import Patch
-from .. import labchops, schema, song_bridge
+from .. import schema, song_bridge
 from ..clips import rename_clip
 from .model import (
     RESET_SCOPES,
@@ -509,15 +509,12 @@ class Persistence:
         """A clip `clips.rename_clip` has moved from `old` to `new`: every
         persisted reference follows it (`rename_clip_refs`), so do the
         songs in the undo ring (not an undo step: the file itself moved)
-        the Lab chop it was kept from (`labchops.clip_renamed`) and the
-        Voice page's carrier (`voice.clip_renamed`)."""
+        and every file that names it (`clipnames.follow`)."""
+        from .. import clipnames  # lazy: it reads this package's model
+
         self.rename_clip_refs(old, new)
         self.song_undo_remap(lambda c: new if c == old else c)
-        labchops.clip_renamed(self.data_dir, old, new)
-        from .. import projects, voice  # lazy: projects reads this package's model
-
-        voice.clip_renamed(self.data_dir, old, new)
-        projects.remap_clips(self.data_dir, lambda c: new if c == old else c)
+        clipnames.follow(self.data_dir, old, new)
 
     def rename_clip_everywhere(self, old: str, new: str) -> bool:
         """THE clip rename: the clip itself (`clips.rename_clip`), then
@@ -529,9 +526,6 @@ class Persistence:
         if not rename_clip(self.data_dir, old, new):
             return False
         self.follow_clip_rename(old, new)
-        from .. import loops  # lazy: loops reads this package's model
-
-        loops.clip_renamed(self.data_dir, old, new)  # a loop's audio follows
         self.save()
         return True
 
@@ -553,8 +547,8 @@ class Persistence:
         """Where the session holds each clip, read only: `{name: {"song":
         takes in the song, "lane": places on the clip lane, "drums": drum
         rows (the loop's and the song's drums tracks), "saved": revert
-        points, "undo": steps of the song's undo / redo ring, "projects": the
-        names of the saved projects that hold it (`projects.using`)}}`, a key only
+        points, "undo": steps of the song's undo / redo ring, "loops" and
+        "projects": the saved ones that play it (`clipnames.used`)}}`, a key only
         where the count is not 0. What deleting a clip says first: the
         traversal is `remap_clip_refs`'s, plus the ring (`song_undo_clips`)
         — an undo must not be the way a reference to a deleted file comes
@@ -583,10 +577,10 @@ class Persistence:
             note(set(held), "saved")
         for c, steps in self.song_undo_clips().items():
             note([c], "undo", steps)
-        from .. import projects  # lazy, as above
+        from .. import clipnames  # lazy, as above
 
-        for c, names in projects.using(self.data_dir).items():
-            out.setdefault(c, {})["projects"] = names
+        for c, held in clipnames.used(self.data_dir).items():
+            out.setdefault(c, {}).update(held)
         return out
 
     def long_usage(self) -> dict[str, dict]:

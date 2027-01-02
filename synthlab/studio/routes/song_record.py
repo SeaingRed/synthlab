@@ -20,7 +20,17 @@ from fastapi.responses import JSONResponse
 
 from ... import transitions
 from ...audio import read_pcm16
-from .. import clips, limits, meter, record, schema, takeclean, takecoach, takestack
+from .. import (
+    clips,
+    gemini,
+    limits,
+    meter,
+    record,
+    schema,
+    takeclean,
+    takecoach,
+    takestack,
+)
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..clips import clip_dir, clip_safe, delete_clip, rename_clip, save_clip
@@ -387,8 +397,8 @@ def take_clean(request: Request, form: StrForm, svc: Svc) -> Response | OutsideL
             scale_name=song["scale_name"],
         )
     )
-    config = takecoach.load_config()
-    why_not = takecoach.available(config) if form.get("ai", "1") == "1" else "off"
+    config = gemini.load_config()
+    why_not = gemini.available(config) if form.get("ai", "1") == "1" else "off"
     info = _coach_info(song, h, cleaned, steps)
     key = (song["root"], song["scale_name"])
 
@@ -435,7 +445,7 @@ def take_clean(request: Request, form: StrForm, svc: Svc) -> Response | OutsideL
                 root=key[0],
                 scale_name=key[1],
             )
-            report["tokens"] = got["tokens"]
+            report["used"] = gemini.bill(got["tokens"], got["cost"])
         with s.lock:
             return commit(pattern, report)
 

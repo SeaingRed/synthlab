@@ -248,6 +248,33 @@ class PrefixCaches:
 CACHES = PrefixCaches()
 
 
+def map_error(err: Exception, config: AgentConfig) -> AgentError:
+    """A failed call in words a player can act on, its secrets scrubbed."""
+    secrets = config.secrets()
+    name = type(err).__name__
+    code = getattr(err, "code", None)
+    msg = scrub(getattr(err, "message", None) or err, secrets)[:200]
+    log.warning("gemini call failed: %s %s %s", name, code, msg)
+    low = f"{name} {msg}".lower()
+    if "timeout" in low or "timed out" in low:
+        return AgentError("the model took too long to answer", kind="timeout")
+    if code in (401, 403) or "api key" in low or "api_key" in low:
+        return AgentError(
+            "Gemini refused the API key: check GEMINI_API_KEY in .env", kind="auth"
+        )
+    if code == 429:
+        return AgentError(
+            "Gemini rate limit or quota reached: try again shortly", kind="quota"
+        )
+    if code == 404:
+        return AgentError(f"model {config.model!r} not found: check GEMINI_MODEL")
+    if isinstance(code, int) and code >= 500:
+        return AgentError("Gemini is unavailable right now: try again")
+    if isinstance(err, OSError) or "connect" in low:
+        return AgentError("couldn't reach Gemini (offline?)", kind="timeout")
+    return AgentError(f"model call failed ({name}{f' {code}' if code else ''})")
+
+
 def sdk_available() -> bool:
     """Is the SDK installed: looked for, never imported. Every page asks as it
     is drawn, and the import is 0.6 s of the first one."""
@@ -507,12 +534,12 @@ class GeminiClient:
                     self._cache_failed(key, err, gone=self._is_gone(err) and not fresh)
                     left = timeout_s - (monotonic() - started)
                     if left < 1.0:  # it timed out: no time for a second go
-                        raise self._map_error(err) from None
+                        raise map_error(err, self._config) from None
         if resp is None:
             try:
                 resp = call(left, **static)
             except Exception as err:  # noqa: BLE001 - mapped, scrubbed, re-raised
-                raise self._map_error(err) from None
+                raise map_error(err, self._config) from None
         return self._reply(resp)
 
     def _reply(self, resp) -> Reply:
@@ -545,30 +572,3 @@ class GeminiClient:
             model=str(getattr(resp, "model_version", None) or ""),
             **split,
         )
-
-    def _map_error(self, err: Exception) -> AgentError:
-        secrets = self._config.secrets()
-        name = type(err).__name__
-        code = getattr(err, "code", None)
-        msg = scrub(getattr(err, "message", None) or err, secrets)[:200]
-        log.warning("gemini call failed: %s %s %s", name, code, msg)
-        low = f"{name} {msg}".lower()
-        if "timeout" in low or "timed out" in low:
-            return AgentError("the model took too long to answer", kind="timeout")
-        if code in (401, 403) or "api key" in low or "api_key" in low:
-            return AgentError(
-                "Gemini refused the API key: check GEMINI_API_KEY in .env", kind="auth"
-            )
-        if code == 429:
-            return AgentError(
-                "Gemini rate limit or quota reached: try again shortly", kind="quota"
-            )
-        if code == 404:
-            return AgentError(
-                f"model {self._config.model!r} not found: check GEMINI_MODEL"
-            )
-        if isinstance(code, int) and code >= 500:
-            return AgentError("Gemini is unavailable right now: try again")
-        if isinstance(err, OSError) or "connect" in low:
-            return AgentError("couldn't reach Gemini (offline?)", kind="timeout")
-        return AgentError(f"model call failed ({name}{f' {code}' if code else ''})")

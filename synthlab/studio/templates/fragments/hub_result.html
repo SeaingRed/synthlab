@@ -10,7 +10,7 @@
   <header class="hub-result-head">
     <span class="badge badge-accent">{{ r.plan.target }}</span>
     {% if r.ai.summary %}<span class="is-ai hub-summary">✦ {{ r.ai.summary }}</span>{% endif %}
-    {% if r.ai.tokens %}<small class="hub-tokens">{{ "{:,}".format(r.ai.tokens) }} tokens</small>{% endif %}
+    {% if r.ai.used %}<small class="hub-tokens">{{ r.ai.used }}</small>{% endif %}
   </header>
   <ul class="hub-said">
     {% for line in c.said %}<li>{{ line }}</li>{% endfor %}
@@ -44,7 +44,7 @@
             hx-vals='{{ {"seed": r.next_seed, "plan": r.plan_json} | tojson }}' hx-target="#hub-result" hx-swap="outerMorph"
             hx-sync="#hub-make:queue all" data-cmd="Another take" data-cmd-group="Clip hub"
             title="the same plan, another roll (seed {{ r.next_seed }})">↻ another take</button>
-    {% if r.ai.summary or r.ai.tokens %}
+    {% if r.ai.summary or r.ai.used %}
     <button type="button" class="btn btn-s btn-ai" hx-post="/hub/make" hx-include="#hub-make"
             hx-vals='{{ {"seed": r.next_seed, "ai": "1", "again": "1"} | tojson }}' hx-target="#hub-result"
             hx-swap="outerMorph" hx-sync="#hub-make:queue all" data-cmd="Ask Gemini again" data-cmd-group="AI"

@@ -14,7 +14,7 @@ win over it. Nothing is written until Apply.
 The key, model and timeout are the sound agent's (`agent.config.
 load_config`: `GEMINI_API_KEY` in the checkout's `.env`), so is the scrub
 (`config.scrub`) of everything that came off the network, and so is the
-SDK client: `takecoach.client_for`, read at call time — the suite's guard
+SDK client: `gemini.client_for`, read at call time — the suite's guard
 (`tests/conftest.py`) replaces it, so no test reaches Gemini. Not logged
 in `agent_log.json`, not counted against the agent's budget; the tokens
 an answer cost are shown with it.
@@ -29,9 +29,8 @@ import wave
 import numpy as np
 
 from ..core import SR
-from . import clipmake, takecoach
-from .agent.client import AgentError, json_answer, usage_split
-from .agent.config import AgentConfig, scrub
+from . import clipmake, gemini
+from .agent.config import AgentConfig
 
 MORPH_SECONDS = 8.0  # the most of a clip that is sent
 MORPH_RATE = 16000
@@ -109,7 +108,7 @@ def schema() -> dict:
 
 def available(config: AgentConfig | None = None) -> str | None:
     """None when Gemini can be asked, else why not (a sentence)."""
-    return takecoach.available(config)
+    return gemini.available(config)
 
 
 def clean_describe(text) -> str:
@@ -187,46 +186,21 @@ def ask(
     """Ask Gemini for a plan: {"plan": dict (raw, unchecked), "tokens":
     int}. Raises AgentError (its message scrubbed) when the call fails or
     the answer is not JSON."""
-    config = config or takecoach.load_config()  # read at call time: one patch point
-    secrets = (config.api_key,) if config.api_key else ()
-    try:
-        from google.genai import types
-
-        client = client or takecoach.client_for(config)
-        reply = client.models.generate_content(
-            model=config.model,
-            contents=[
-                types.Part.from_text(text=brief(info)),
-                types.Part.from_bytes(data=wav, mime_type="audio/wav"),
-            ],
-            config=types.GenerateContentConfig(
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    disable=True
-                ),
-                thinking_config=types.ThinkingConfig(thinking_level="low"),
-                system_instruction=SYSTEM,
-                response_mime_type="application/json",
-                response_json_schema=schema(),
-                temperature=0.4 if not seed else 0.9,
-                seed=int(seed) % (1 << 31),
-            ),
-        )
-        data = json_answer(reply)
-    except AgentError:
-        raise
-    except Exception as err:  # the network, the SDK, the JSON: one message
-        raise AgentError(
-            scrub(f"Gemini could not be reached: {err}", secrets)
-        ) from None
-    if not isinstance(data, dict):
-        raise AgentError("Gemini's answer was not the shape asked for.")
-    for k in ("summary",):
-        if isinstance(data.get(k), str):
-            data[k] = scrub(data[k], secrets)
+    got = gemini.ask(
+        SYSTEM,
+        [brief(info), (wav, "audio/wav")],
+        schema(),
+        temperature=0.4 if not seed else 0.9,
+        seed=int(seed) % (1 << 31),
+        config=config,
+        client=client,
+    )
+    data = got.data
+    if isinstance(data.get("summary"), str):
+        data["summary"] = got.text(data["summary"])
     if isinstance(data.get("why"), list):
-        data["why"] = [scrub(str(w), secrets) for w in data["why"][:8]]
-    usage = usage_split(getattr(reply, "usage_metadata", None))
-    return {"plan": data, "tokens": usage["tokens_in"] + usage["tokens_out"]}
+        data["why"] = got.texts("why", 8, 300)
+    return {"plan": data, **got.used}
 
 
 def merge(plan: dict, picked: dict) -> dict:

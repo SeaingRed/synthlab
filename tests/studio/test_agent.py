@@ -21,6 +21,7 @@ Pinned here:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import threading
@@ -32,7 +33,14 @@ from fastapi.testclient import TestClient
 from synthlab.params import MOD_DESTINATIONS, MOD_SOURCES, PARAMS
 from synthlab.studio.agent import context as actx
 from synthlab.studio.agent import tools as atools
-from synthlab.studio.agent.client import AgentError, Call, GeminiClient, Reply, ToolTurn
+from synthlab.studio.agent.client import (
+    AgentError,
+    Call,
+    GeminiClient,
+    Reply,
+    ToolTurn,
+    map_error,
+)
 from synthlab.studio.agent.config import AgentConfig, load_config, parse_dotenv, scrub
 from synthlab.studio.audition import PHRASES
 from synthlab.studio.curves import CURVABLE
@@ -436,9 +444,101 @@ def test_undo_turn_restores_the_whole_stack(tmp_path):
     r = client.post("/fragment/agent/undo", headers=EDITOR)
     assert r.status_code == 200
     assert actx.snapshot(s) == snap
-    assert svc.agent.turns[-1].undone
+    assert svc.agent.chat_turns()[-1].undone
     r = client.post("/fragment/agent/undo", headers=EDITOR)
     assert r.status_code == 422  # nothing left to undo
+
+
+FX_ONLY = calls(
+    ("set_fx_chain", {"scope": "master", "units": [{"kind": "reverb"}]}),
+    ("choose_phrase", {"phrase": "arp"}),
+)
+
+
+def _offers_undo(client):
+    log = client.get("/fragment/agent/log", headers=EDITOR).text
+    return "/fragment/agent/undo" in log
+
+
+def test_ctrl_z_takes_back_a_turn_that_left_the_patch_alone(tmp_path):
+    """It used to make no step, so Ctrl+Z undid the edit before it."""
+    client, svc, _ = agent_client(tmp_path, [FX_ONLY, Reply("A hall.")])
+    s = svc.state
+    client.post("/fragment/params", data={"cutoff": "900"}, headers=EDITOR)
+    snap = actx.snapshot(s)
+    turn(client, "add a hall")
+    assert s.fx_master and s.audition == "arp" and _offers_undo(client)
+    client.post("/fragment/undo", headers=EDITOR)
+    assert actx.snapshot(s) == snap
+    assert not _offers_undo(client) and svc.agent.turns[-1].undone
+
+
+def test_an_edit_after_a_turn_is_never_swallowed_by_its_undo(tmp_path):
+    client, svc, _ = agent_client(tmp_path, [FX_ONLY, Reply("A hall.")])
+    s = svc.state
+    turn(client, "add a hall")
+    s.push_undo_step(s.patch_snapshot() | {"cutoff": 1.0})  # the player's own
+    assert not _offers_undo(client)
+    for path in ("undo", "ab", "apply"):
+        r = client.post(f"/fragment/agent/{path}", headers=EDITOR)
+        assert r.status_code == 422 and "edited since" in r.text + str(r.headers)
+    assert s.fx_master
+    client.post("/fragment/undo", headers=EDITOR)
+    assert s.fx_master and _offers_undo(client)  # its own step is the newest again
+
+
+def test_undo_of_a_patch_change_leaves_the_other_layers(tmp_path):
+    client, svc, _ = agent_client(
+        tmp_path, [calls(("set_params", {"params": {"cutoff": 500}})), Reply("ok")]
+    )
+    s = svc.state
+    was = s.patch
+    turn(client)
+    s.layers[2]["gain"] = 0.25
+    client.post("/fragment/agent/undo", headers=EDITOR)
+    assert s.patch == was and s.layers[2]["gain"] == 0.25
+
+
+def test_an_edit_between_two_rounds_is_a_step_of_its_own(tmp_path):
+    holder = {"n": 0}
+
+    def on_call():
+        holder["n"] += 1
+        if holder["n"] == 2:
+            s = holder["svc"].state
+            with s.lock, s.sound_step():
+                s.patch = dataclasses.replace(s.patch, resonance=0.44)
+
+    client, svc, _ = agent_client(
+        tmp_path,
+        [
+            calls(("set_params", {"params": {"cutoff": 700}})),
+            calls(("set_params", {"params": {"cutoff": 300}})),
+            Reply("ok"),
+        ],
+        on_call=on_call,
+    )
+    holder["svc"], s = svc, svc.state
+    was = s.patch
+    turn(client)
+    seen = []
+    for _ in range(3):
+        client.post("/fragment/undo", headers=EDITOR)
+        seen.append((s.patch.cutoff, s.patch.resonance))
+    assert seen == [(700, 0.44), (700, was.resonance), (was.cutoff, was.resonance)]
+    assert not _offers_undo(client) and svc.agent.turns[-1].undone
+
+
+def test_a_turn_that_ends_where_it_began_is_no_step(tmp_path):
+    client, svc, _ = agent_client(tmp_path, [])
+    s, was = svc.state, svc.state.patch.cutoff
+    svc.agent.client().script[:] = [
+        calls(("set_params", {"params": {"cutoff": 700}})),
+        calls(("set_params", {"params": {"cutoff": was}})),
+        Reply("Left as it was."),
+    ]
+    turn(client)
+    assert not s._history and not svc.agent.turns[-1].changes
 
 
 def test_before_last_load_swaps_the_whole_stack_back(tmp_path):
@@ -540,7 +640,7 @@ def test_an_error_mid_turn_keeps_its_changes_and_toasts(tmp_path):
     assert "too long" in trig["studio-toast"]["message"]
     assert trig["studio-toast"]["kind"] == "error"  # red, an alert: not an info toast
     assert svc.state.patch.cutoff == 700
-    assert svc.agent.turns[-1].error and svc.agent.turns[-1].undoable
+    assert svc.agent.turns[-1].error and svc.agent.sound_turn(svc.state)
     assert not svc.agent.busy
 
 
@@ -653,14 +753,14 @@ def test_the_key_never_shows_in_a_repr_or_a_scrubbed_message():
 
 def test_sdk_errors_are_mapped_and_scrubbed(caplog):
     client = GeminiClient.__new__(GeminiClient)  # no SDK client, no network
-    client._config = AgentConfig(api_key=SECRET)
+    config = client._config = AgentConfig(api_key=SECRET)
 
     class ClientError(Exception):
         code = 400
         message = f"API key not valid. Please pass a valid API key. key={SECRET}"
 
     with caplog.at_level(logging.DEBUG):
-        err = client._map_error(ClientError())
+        err = map_error(ClientError(), config)
     assert err.kind == "auth" and "GEMINI_API_KEY" in err.message
     assert SECRET not in err.message and SECRET not in caplog.text
     assert SECRET not in repr(client)
@@ -803,7 +903,7 @@ def test_the_log_and_budget_survive_a_restart(tmp_path):
     assert [t.request for t in agent.turns] == ["make it darker"]
     t = agent.turns[0]
     assert t.reply == "Darker now." and t.changes and t.before and t.after
-    assert not t.undoable  # the stack snapshots were runtime only
+    assert not t.steps and t.snap is None  # runtime only
     page = again.get("/view/editor").text
     assert "Darker now." in page and "140 / 250,000 tokens" in page
     assert "↶ Undo turn" not in page
@@ -1139,10 +1239,12 @@ def test_a_turn_stops_when_another_layer_is_opened(tmp_path):
     assert s.layers[0]["patch"]["cutoff"] == 700
     assert not s._history  # the player's layer got no undo step of the turn's
     t = svc.agent.turns[-1]
-    assert len(t.changes) == 1 and t.undoable and not svc.agent.busy
-    assert "Select layer 1" in svc.agent.undo(svc)
-    s.select_layer(0)
-    assert svc.agent.undo(svc) is None
+    assert len(t.changes) == 1 and not svc.agent.busy
+    r = client.post("/fragment/agent/undo", headers=EDITOR)
+    assert r.status_code == 422 and s.patch.cutoff == 5000.0  # not this layer's
+    s.select_layer(0)  # its own ring holds the step
+    assert svc.agent.sound_turn(s) is t
+    client.post("/fragment/agent/undo", headers=EDITOR)
     assert s.patch.cutoff != 700
 
 

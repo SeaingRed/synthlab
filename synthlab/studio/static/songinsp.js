@@ -130,13 +130,7 @@
   // letters: the timeline's while it holds the keyboard, and the page's when
   // nothing does and the piano is folded away (open, they are its notes)
   const ours = (el) => el.closest?.("#song-arranger") || (el === document.body && document.querySelector(".keys-fold")?.getAttribute("aria-expanded") === "false");
-  const KEYS = { b: () => toggle("side"), a: () => toggle("auto"), c: () => toggle("compact"), k: () => document.querySelector(".keys-fold")?.click() };
-  window.addEventListener("keydown", (e) => {
-    const go = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && KEYS[e.key.toLowerCase()];
-    if (!go || !view() || S.isTypingTarget?.(e.target) || !ours(e.target) || S.songTake?.()?.kind === "notes") return; // (a take has the letters: they are its notes)
-    e.preventDefault(); e.stopImmediatePropagation();
-    go();
-  }, true);
+  S.shortcuts({ b: () => toggle("side"), a: () => toggle("auto"), c: () => toggle("compact"), k: () => document.querySelector(".keys-fold")?.click() }, (el) => view() && ours(el));
   document.addEventListener("htmx:after:settle", sync);
   document.addEventListener("htmx:response:error", () => { asked = ""; });
   document.addEventListener("DOMContentLoaded", sync);

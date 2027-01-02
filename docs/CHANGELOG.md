@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **The Assistant can redesign any sound in the song**: on the Song page, ask
+  for a bass that is wider, grittier or slower to open and it works on that
+  track's synth and effects as it does on Synths, in one undo step. It used to
+  manage only darker, brighter, louder and quieter.
+- **Ctrl+Z always takes back what the Assistant did**: a change to effects or
+  layers alone used to leave no step, and the panel's Undo could wipe out an
+  edit you had made since. The two are now the same undo.
+- **Recordings land in time**: a take of the microphone on the song could sit
+  70 ms late. Every recorder now starts on the same clock, and the count-in
+  follows the song's meter.
+- **Search finds the same things everywhere**: one rule for words in every
+  search box.
+- **Letter keys do one thing at a time**: a key that plays a note no longer
+  sets off a shortcut as well.
+- **Renaming a clip keeps every loop that plays it**, and deleting one says
+  which loops and projects use it.
+- **Each Gemini answer says what it used**, in tokens and money.
 - **A loop with chance bounces as one loop**: Bounce, Resample and sending a
   beat to the song as audio made a recording four times as long as the loop.
 - **A project opens with its own Voice page**: a project from before the Voice

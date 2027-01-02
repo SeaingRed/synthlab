@@ -541,10 +541,10 @@ def test_clean_up_takes_out_the_lean_and_the_wrong_key_and_undo_gives_it_back(cl
 
 
 def test_gemini_edits_land_on_the_cleaned_notes(client, monkeypatch):
-    from synthlab.studio import takecoach
+    from synthlab.studio import gemini, takecoach
 
     _take(client, notes=[[0, 1, 33, 0.8], [2, 1, 36, 0.8]], bars="1")
-    monkeypatch.setattr(takecoach, "available", lambda config=None: None)
+    monkeypatch.setattr(gemini, "available", lambda config=None: None)
     edits = [
         {"op": "add", "pitch": "E2", "step": 4, "velocity": 0.7, "why": "a lift"},
         {"op": "remove", "pitch": "C2", "step": 8},

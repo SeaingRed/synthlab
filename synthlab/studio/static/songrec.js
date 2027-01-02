@@ -45,22 +45,13 @@
   let armed = null, rec = null; // rec: the running take
   const KINDS = { synth: "notes", drums: "hits", audio: "mic" }; // a track's kind -> its take's
 
-  // ---- count-in ------------------------------------------------------------
-  function blip(t, accent) {
-    const c = S.getCtx(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = accent ? 1760 : 1320;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.4, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-    o.connect(g).connect(S.getMaster());
-    o.start(t); o.stop(t + 0.06);
-  }
+  // ---- count-in (click.js's tick: the speakers, never what ⏺ 30s records) ------
   S.songCountIn = (at, plan, first) => {
     if (!rec || rec.at0 != null) return 0;
     const s = plan.sections[first.i], st = s.bar_starts?.map((x) => x / plan.sr) || null;
     const [clicks, bb] = s.clicks ? [s.clicks, s.bar_beats] : S.clicks.FOUR;
     const bar = st ? (bb * 60) / s.bpm : s.cycle_samples / plan.sr / s.cycle_bars;
-    for (const [q, lvl] of clicks) blip(at + (q * bar) / bb, lvl > 0);
+    for (const [q, lvl] of clicks) S.clicks.tick(S.getCtx(), at + (q * bar) / bb, lvl);
     Object.assign(rec, { at0: at + bar, dur: s.cycle_samples / plan.sr, bar, bars: s.bars, st, ticks: [at + bar, bar / bb, clicks, bb, st] });
     if (rec.passes && rec.kind === "mic" && rec.dur > capSec()) {
       rec.passes = false;
@@ -144,10 +135,10 @@
   S.songTake = () => (rec && rec.at0 != null ? { at0: rec.at0, bar: rec.bar, grid: rec.ticks, kind: rec.kind } : null);
   S.songArmed = () => (armed ? { tid: armed, kind: $(`trk-${armed}`)?.dataset.kind } : null);
 
-  S.onNoteOn = (midi, vel) => {
+  S.onNoteOn = (midi, vel, due = 0) => { // due: the context time it sounds (the keys arp posts ahead), else now
     const r = rec;
     if (r?.kind !== "notes" || r.at0 == null) return;
-    const t = heard() - r.at0;
+    const t = heard() + Math.max(0, due - S.getCtx().currentTime) - r.at0;
     if (t > -r.bar / 8) r.events.push({ midi, t: Math.max(0, t), vel: typeof vel === "number" ? vel : 1 });
   };
 
@@ -191,8 +182,7 @@
     async close(r, t1) {
       const c = S.getCtx();
       try {
-        const buf = await r.mic.stop(), out = S.outLatency();
-        const lat = out || r.mic.input ? out + r.mic.input : (Number($("song-latency")?.value) || 0) / 1000;
+        const buf = await r.mic.stop(), lat = r.mic.lag((Number($("song-latency")?.value) || 0) / 1000);
         const sr = buf.sampleRate, from = Math.max(0, Math.round((r.at0 - r.mic.began + lat) * sr));
         const n = Math.min(buf.length - from, Math.round(Math.min(t1, micLimit(r)) * sr));
         if (n <= 0) return toast("The take was empty.", "error");

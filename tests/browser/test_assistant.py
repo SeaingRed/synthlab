@@ -10,7 +10,7 @@ import threading
 
 import pytest
 
-from synthlab.studio import songask, takecoach
+from synthlab.studio import gemini, songask
 from synthlab.studio.agent.client import Reply
 from tests.browser.test_song_playlist import use
 from tests.studio.test_agent import FakeClient, calls
@@ -74,9 +74,10 @@ def test_a_songs_answer_lands_on_synths(studio, server, monkeypatch):
     def answer(brief, config=None):
         hold.wait(15)
         act = {"op": "tone", "track": "t1", "amount": 1}
-        return {"actions": [act], "reply": "A bit more air."}
+        said = "A bit more air."
+        return {"actions": [act], "reply": said, "tokens": 0, "cost": None}
 
-    monkeypatch.setattr(takecoach, "available", lambda config=None: None)
+    monkeypatch.setattr(gemini, "available", lambda config=None: None)
     monkeypatch.setattr(songask, "ask", answer)
     use(server, song_dict())
     page = studio.open("song")
@@ -91,6 +92,40 @@ def test_a_songs_answer_lands_on_synths(studio, server, monkeypatch):
     assert page.locator("#view").get_attribute("data-view") == "editor"
     assert page.locator("#song-topbar, #song-arranger").count() == 0
     assert not page.evaluate("() => !!window.synthlab.songClock?.().playing")
+
+
+def test_a_tracks_sound_is_asked_for_and_undone_on_the_song(
+    studio, server, monkeypatch
+):
+    """A sound in more than dark or bright: the sound agent's, on a draft."""
+    monkeypatch.setattr(gemini, "available", lambda config=None: None)
+    _script(server)
+    use(server, song_dict())
+    page = studio.open("song")
+    was = server.state.song["tracks"][1]["patch"]["cutoff"]
+    _ask(page, "make the bass wider")
+    page.wait_for_selector(".ai-turn:has-text('Bass: Darker.')")
+    assert server.state.song["tracks"][1]["patch"]["cutoff"] == 777
+    assert "100 tokens" in page.locator(".ai-turn .ai-cost").inner_text()
+    page.click(".ai-turn [hx-post='/fragment/agent/undo']")
+    page.wait_for_selector(".ai-turn.is-undone")
+    assert server.state.song["tracks"][1]["patch"]["cutoff"] == was
+
+
+def test_the_panels_undo_goes_while_your_own_edit_is_the_newest(studio, server):
+    _script(server)
+    page = studio.open("editor")
+    _ask(page, "darker please")
+    undo = ".ai-turn [hx-post='/fragment/agent/undo']"
+    page.wait_for_selector(undo)
+    page.evaluate(
+        "() => synthlab.tweak(document.querySelector('[name=resonance]'), 0.6)"
+    )
+    page.wait_for_selector(undo, state="detached")
+    studio.quiet()
+    page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press("Control+z")
+    page.wait_for_selector(undo)  # the turn's own step is the newest again
 
 
 def test_asking_from_the_framed_sound_opens_this_pages_assistant(studio, server):
