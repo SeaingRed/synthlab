@@ -99,7 +99,7 @@ SYNTHLAB_NATIVE=0 uv run pytest -q         # the suite on the NumPy fallback
 # Chromium against a scratch studio. Opt-in — the `browser` dependency group is
 # not in `uv sync --all-extras`, and without it (or its Chromium) they skip
 uv run --group browser playwright install chromium   # once per machine
-uv run --group browser pytest tests/browser -q       # opt-in, on request: 241 journeys
+uv run --group browser pytest tests/browser -q       # opt-in, on request: 772 tests
 ```
 
 **Browser smoke tests** (opt-in, run on request, never a gate; `tests/browser/`, its `conftest.py` is the harness):

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The keys arp starts evenly**: when the page was busy as you pressed, the
+  first note came late by itself and the first gap was short, in what you heard
+  and in what print kept. Every step is now the same length.
 - **A whole stem can follow the song's tempo**: Follow tempo on its row
   stretches it at its own pitch, through sections with tempos of their own and
   through tempo ramps, with its drum hits kept sharp. One placed at another
