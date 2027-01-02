@@ -12,17 +12,18 @@ A mixin of `StudioService` (the package docstring says why mixins).
 
 from __future__ import annotations
 
-from .. import mixer, song_play
+from .. import fxrack, mixer, song_play
 from .. import song_model as sm
 from ..state import StudioState
 
 
 class MixPage:
-    """`mixer_context`."""
+    """`mixer_context`, and the one rack open over the strips."""
 
     # the service's fields this unit reads (set in StudioService.__init__;
     # test_service_split.py holds this list to the code)
     state: StudioState
+    mix_rack: str
 
     def mixer_context(self) -> dict:
         s = self.state
@@ -34,4 +35,28 @@ class MixPage:
             "mix_roles": [(r, sm.ROLE_LABELS[r]) for r in sm.TRACK_ROLES],
             "mix_bars": sum(sec["bars"] * sec["repeats"] for sec in song["sections"]),
             "loudness_targets": song_play.LOUDNESS_TARGETS,
+            **self.mix_rack_context(),
+        }
+
+    def racked_track(self) -> dict | None:
+        """The track whose rack the page shows, while the song has it."""
+        song = self.state.song
+        i = sm.track_index(song, self.mix_rack)
+        return song["tracks"][i] if i is not None else None
+
+    def mix_rack_context(self) -> dict:
+        """The effects of the track whose chain was last pressed
+        (`fragments/mix_rack.html`); none before that, or once it has gone."""
+        t = self.racked_track()
+        if t is None:
+            return {"mix_rack": None}
+        return {
+            "mix_rack": {
+                "id": t["id"],
+                "name": t["name"],
+                "kind": t["kind"],
+                "units": fxrack.rack_rows(t.get("fx")),
+                "kinds": [(k, spec["label"]) for k, spec in fxrack.FX_UNITS.items()],
+                "most": fxrack.MAX_UNITS,
+            }
         }

@@ -1,5 +1,5 @@
-"""The Song page's three asks: a part in plain words (`/song/ask`,
-songask.py), takes stacked on one track (`/song/take/stack`, takestack.py)
+"""The Song page's three asks: a part in plain words (`songask.py`,
+a turn of the Assistant), takes stacked on one track (`/song/take/stack`, takestack.py)
 and the words on a vocal clip (`/song/take/{clip}/words`, lyrics.py)."""
 
 import copy
@@ -33,6 +33,11 @@ from tests.studio.test_song_take import _take, _takes, _wav
 
 client = sr.client
 SR = 44100
+
+
+def asks(client, form):
+    """The words as the Assistant posts them from the Song page."""
+    return post(client, "/fragment/agent/turn", {"message": form["q"], **form})
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +94,7 @@ def test_nth_of_sections_without_numbers():
 
 def test_a_place_the_song_lacks_is_said_not_guessed(client):
     before = copy.deepcopy(song(client))
-    r = post(client, "/song/ask", {"q": "a bassline in the outro"})
+    r = asks(client, {"q": "a bassline in the outro"})
     refused(r, "outro")
     assert song(client) == before
 
@@ -99,7 +104,7 @@ def test_a_place_the_song_lacks_is_said_not_guessed(client):
 
 def test_a_part_is_written_played_and_is_one_undo_step(client):
     before = copy.deepcopy(song(client))
-    r = post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2"})
+    r = asks(client, {"q": "a warm pad", "section_id": "s2"})
     assert r.status_code == 200, r.text[:300]
     t = trigger(r)
     assert t["song-asked"]["by"] == "studio" and t["song-asked"]["said"]
@@ -109,7 +114,7 @@ def test_a_part_is_written_played_and_is_one_undo_step(client):
     sec = song(client)["sections"][1]
     assert song(client)["patterns"][sec["cells"][new[0]["id"]]]["cells"]
     # another go takes the last one back first: still one new track
-    r = post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2", "again": "1"})
+    r = asks(client, {"q": "a warm pad", "section_id": "s2", "again": "1"})
     assert r.status_code == 200 and len(song(client)["tracks"]) == 5
     post(client, "/song/undo")
     assert song(client) == before
@@ -123,9 +128,9 @@ def _turns(client):
 
 def test_a_turn_follows_its_own_step_not_its_words(client):
     ask = {"q": "a warm pad", "section_id": "s2"}
-    post(client, "/song/ask", ask)
+    asks(client, ask)
     one = copy.deepcopy(song(client))
-    post(client, "/song/ask", ask)
+    asks(client, ask)
     assert _turns(client) == [(False, False), (False, True)]
     post(client, "/song/undo")  # Ctrl+Z
     assert song(client) == one
@@ -143,16 +148,16 @@ def test_a_turn_follows_its_own_step_not_its_words(client):
     assert _turns(client) == [(False, False), (True, False)]
     # "Another version" of words whose step is not the newest takes back nothing
     n = len(song(client)["tracks"])
-    post(client, "/song/ask", ask | {"again": "1"})
+    asks(client, ask | {"again": "1"})
     assert len(song(client)["tracks"]) == n + 1
     assert _turns(client) == [(False, False), (True, False), (False, True)]
     # and of the newest, that one
-    post(client, "/song/ask", ask | {"again": "1"})
+    asks(client, ask | {"again": "1"})
     assert [u for u, _ in _turns(client)] == [False, True, True, False]
 
 
 def test_an_undone_turn_is_undone_in_the_log_too(client):
-    post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2"})
+    asks(client, {"q": "a warm pad", "section_id": "s2"})
     post(client, "/song/undo")
     log = client.app.state.svc.agent.log_path
     assert json.loads(log.read_text("utf-8"))["turns"][-1]["undone"] is True
@@ -229,10 +234,10 @@ def test_what_the_studio_is_not_sure_of_goes_to_gemini(client, monkeypatch):
         },
     )
     # sure of it: nothing is sent
-    post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2"})
+    asks(client, {"q": "a warm pad", "section_id": "s2"})
     assert not sent
     q = "a line that answers the bass on beat 2"
-    r = post(client, "/song/ask", {"q": q, "section_id": "s2"})
+    r = asks(client, {"q": q, "section_id": "s2"})
     said = trigger(r)["song-asked"]
     assert len(sent) == 1 and said["by"] == "gemini" and "answers" in said["reply"]
     pid = song(client)["sections"][1]["cells"]["t2"]
@@ -242,7 +247,7 @@ def test_what_the_studio_is_not_sure_of_goes_to_gemini(client, monkeypatch):
 def test_gemini_asked_for_the_impossible_changes_nothing(client, monkeypatch):
     _gemini(monkeypatch, {"reply": "", "actions": [{"op": "tone", "track": "Nobody"}]})
     before = copy.deepcopy(song(client))
-    refused(post(client, "/song/ask", {"q": "why does it sound off?"}))
+    refused(asks(client, {"q": "why does it sound off?"}))
     assert song(client) == before
 
 
@@ -276,7 +281,7 @@ def test_a_tracks_sound_is_redesigned_from_the_song_page(client, monkeypatch):
     )
     s = svc.state
     was, session = copy.deepcopy(song(client)), actx.snapshot(s)
-    r = post(client, "/song/ask", {"q": "make the bass wider", "section_id": "s2"})
+    r = asks(client, {"q": "make the bass wider", "section_id": "s2"})
     said = trigger(r)["song-asked"]
     assert said["said"] == ["Bass: Wide and slow."] and not sent
     now = _track(client)
@@ -302,8 +307,8 @@ def test_another_go_starts_from_the_sound_before_the_last(client, monkeypatch):
     svc, fake, _ = _agent(client, monkeypatch, WIDER, Reply("One."), up, Reply("Two."))
     was = copy.deepcopy(_track(client)["patch"])
     form = {"q": "make the bass wider", "section_id": "s2"}
-    post(client, "/song/ask", form)
-    r = post(client, "/song/ask", form | {"again": "1"})
+    asks(client, form)
+    r = asks(client, form | {"again": "1"})
     assert trigger(r)["song-asked"]["said"] == ["Bass: Two."]
     now = _track(client)
     assert now["patch"]["unison"] == was["unison"] and not now["fx"]
@@ -318,7 +323,7 @@ def test_a_sound_changed_while_it_worked_is_the_players(client, monkeypatch):
             _track(client)["patch"]["cutoff"] = 777.0
 
     fake.on_call = edited
-    refused(post(client, "/song/ask", {"q": "make the bass wider"}), "yours stays")
+    refused(asks(client, {"q": "make the bass wider"}), "yours stays")
     assert _track(client)["patch"]["cutoff"] == 777.0
     assert _track(client)["patch"]["unison"] != 5
 
@@ -331,7 +336,7 @@ def test_what_a_track_has_not_got_is_refused_to_the_model(client, monkeypatch):
         ("set_params", {"params": {"unison": 5}}),
     )
     svc, fake, _ = _agent(client, monkeypatch, script, Reply("A hall."))
-    r = post(client, "/song/ask", {"q": "more reverb on the drums"})
+    r = asks(client, {"q": "more reverb on the drums"})
     assert trigger(r)["song-asked"]["said"] == ["Drums: A hall."]
     drums = _track(client, "td")
     assert [u["kind"] for u in drums["fx"]] == ["reverb"] and not drums.get("patch")
@@ -350,7 +355,7 @@ def test_gemini_hands_a_sound_to_the_sound_agent(client, monkeypatch):
     svc, fake, sent = _agent(client, monkeypatch, WIDER, Reply("Wide."), answer=answer)
     gain = _track(client, "t2")["gain"]
     q = "why is the lead so narrow? fix it and tuck it in"
-    r = post(client, "/song/ask", {"q": q, "section_id": "s2"})
+    r = asks(client, {"q": q, "section_id": "s2"})
     assert len(sent) == 1 and "Request: wider" in fake.seen[0]["history"][0].text
     assert len(trigger(r)["song-asked"]["said"]) == 2
     lead = _track(client, "t2")
@@ -371,10 +376,10 @@ def test_what_the_studio_does_itself_stays_here(client, monkeypatch, words, op):
 
 
 def test_without_a_key_the_words_do_what_they_can(client):
-    r = post(client, "/song/ask", {"q": "make the bass darker and wider"})
+    r = asks(client, {"q": "make the bass darker and wider"})
     said = trigger(r)["song-asked"]
     assert said["said"] == ["Bass is darker."] and "without Gemini" in said["note"]
-    refused(post(client, "/song/ask", {"q": "make the bass wider"}), "Gemini")
+    refused(asks(client, {"q": "make the bass wider"}), "Gemini")
 
 
 # --- stacked takes -----------------------------------------------------------------

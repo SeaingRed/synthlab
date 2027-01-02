@@ -220,12 +220,14 @@ def events(
     arr,
     step_beats: float,
     bar: float,
+    rests: set | None = None,
 ) -> list[tuple]:
     """The lane's timeline under its guitar hand: `_lane_timeline`'s
     (start_beat, dur_beats, pitch, velocity, slide[, locks]) tuples, `dur`
     the sounding length over the gate. `starts`: the (pitch, step) every note
     starts on (what "as drawn" strikes); `bar`: the bar in beats. A step's
-    chance rests the stroke that falls on it, whole.
+    chance rests the stroke that falls on it, whole (`rests`, when given,
+    takes its (None, step): `arrange.note_rests`).
 
     The chord a stroke plays is what the grid sounds at its step. A string
     rings until it is struck again, the chord changes, a muted stroke
@@ -272,7 +274,11 @@ def events(
         for beat, kind, x, i in struck:
             step = b * spb + x
             chord = tuple(sorted(sounding[step])) if step < total else ()
-            if not chord or (chance and not note_plays(chance, step, chord)):
+            if not chord:
+                continue
+            if chance and not note_plays(chance, step, chord):
+                if rests is not None:
+                    rests.add((None, step))
                 continue
             if chord not in shapes:
                 shapes[chord] = voice(list(chord), shape)

@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- **A whole stem can follow the song's tempo**: Follow tempo on its row
+  stretches it at its own pitch, through sections with tempos of their own and
+  through tempo ramps, with its drum hits kept sharp. One placed at another
+  tempo follows from the start.
+- **A whole stem goes through its track**: the track's effects, pan, sends and
+  automation now reach it, without a break where a section repeats. A song that
+  already had a pan, a send or effects on such a track will sound different:
+  they were not heard on the stem before.
+- **Undo on the Mix and Song pages covers the master effects**, and Ctrl+Z on
+  the Mix page no longer takes back a sound tweak as well.
+- **A strip's effects open over the strip on the Mix page**, for every track and
+  return. While the song plays live, a synth's are heard as they change wherever
+  the live voice can play its sound.
+- **Sends can be automated**: throw a word or a hit into the reverb or delay, in
+  the export, the stems and while the song plays live.
+- **Effect names on the Mix page wrap** instead of being cut off; longer chains
+  are counted, with the full list in the tooltip.
+- **A saved loop can carry a beat under its notes**: keep the two together, hear,
+  edit and launch them as one loop, and send them to the song as a drums track
+  and a synth track. A beat made from a clip in the Clip hub is kept there too.
+- **The jam launches sections with their own meter or tempo**, tempo ramps
+  included. A whole scene changes the clock where it starts, a pad on another
+  clock says why it waits, and what you write to the timeline keeps its time.
+- **The note and drum grids show chance**: a note or hit that may rest is
+  hatched, and those resting in the pass you hear are dimmed and dashed.
+- **A project keeps all of its beat's variations**: B, C and D used to be lost
+  when it was closed.
+- **Opening a section in Perform says which tracks it leaves behind**.
+- **An exported project takes the long stems its song plays**, with the
+  recording they came from, so it opens whole on another computer. The file can
+  be much larger for it.
+- **Ring modulation with a sample on oscillator 2 no longer fails** when
+  oscillator 1 is a plain waveform.
+- **Edits on the Song page are quicker to come back**: an edit no longer resends
+  the menus it did not change, about half of each answer.
+- **The clip library's button counts clips and loops apart**, and "Drop for a
+  new track" is no longer cut off.
+
 - **One name for each thing on screen**: what you stack on the Loops page is a
   layer, a row of the song is a track, and a lane is only ever a row of values
   (velocity, chance, energy, automation). Audio placed in a section is an audio

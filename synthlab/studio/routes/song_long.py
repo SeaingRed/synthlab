@@ -94,11 +94,13 @@ def song_long(request: Request, form: StrForm, svc: Svc) -> Response:
       section's first pass; 1-based with `bar_base=1`, the Lab's form),
       or `bar` (1-based bar of the TIMELINE, as `set` takes it: a drop on
       the playlist, which may land on a repeat's pass), or none of them
-      (the song's first bar); `tempo=on` (the song takes the stem's tempo).
+      (the song's first bar); `tempo=on` (the song takes the stem's tempo;
+      without it a stem at another tempo follows the song's, `fit`).
     - `set` (`id`): any of `name`, `track_id`, `bar` (1-based), `section_id`
       (start at that section), `start` (seconds into the source), `bars`
       (how many song bars of it play; 0 or empty = to its end), `gain`,
-      `mute` (on / off), `trim` (signed bars off its head).
+      `mute` (on / off), `fit` (on / off: it follows the song's tempo, or
+      plays as recorded), `trim` (signed bars off its head).
     - `remove` (`id`); `tempo` (`id`): the song's tempo becomes the item's.
 
     A refusal is a 422 toast and changes nothing."""
@@ -126,6 +128,8 @@ def song_long(request: Request, form: StrForm, svc: Svc) -> Response:
             bar = sm.section_bar(song, form["section_id"], at)
         new = sm.add_long(song, track, fields.pop("source"), at_bar=bar, **fields)
         item = sm._long(song, new)
+        if form.get("tempo") != "on" and abs(item["bpm"] - song["bpm"]) > 0.005:
+            sm.set_long(song, new, fit=bool(item["bpm"]))
         tempo = _take_tempo(song, item) if form.get("tempo") == "on" else ""
         said["label"] = "place stem"
         said["text"] = f"Placed {item['name']}." + _said(svc, song, new) + tempo
@@ -143,9 +147,18 @@ def song_long(request: Request, form: StrForm, svc: Svc) -> Response:
             fields["at_bar"] = int(_num(form, "bar", "The bar")) - 1
         if "start" in form:
             fields["start"] = _num(form, "start", "The start")
+        if form.get("fit") in ("on", "off"):
+            if form["fit"] == "on" and not item["bpm"]:
+                raise sm.SongError("The Lab has no tempo for that song: set one there.")
+            fields["fit"] = form["fit"] == "on"
         if "bars" in form:
             n = _num(form, "bars", "The length") if form["bars"].strip() else 0.0
-            fields["length"] = max(0.0, n) * 4 * 60.0 / song["bpm"]
+            fields["length"] = (
+                max(0.0, n)
+                * 4
+                * 60.0
+                / (sm.fit_bpm(song, {**item, **fields}) or song["bpm"])
+            )
         if "gain" in form:
             fields["gain"] = _num(form, "gain", "The level")
         if form.get("mute") in ("on", "off"):

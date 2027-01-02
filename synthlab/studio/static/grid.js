@@ -95,12 +95,13 @@
       if (!x.running) x.running = !!x.g.toggleAttribute("data-running", true);
       if (!x.line || Math.abs(x.ms - ms) > 1 || x.calm !== calm() || (!(x.tick++ % 30) && x.w !== x.head.clientWidth)) build(x, ms);
       const at = Math.min(own * ms, ms - 0.01);
+      S().gridTurn?.(x.g, Math.floor((((t / dur) % (s.loopPasses?.() || 1)) * (loopBars || 1)) / (loopBars && x.bars ? x.bars : 1) + 1e-6));
       x.line.currentTime = at;
       if (x.led) x.led.currentTime = at;
     }
   }
   function rest() {
-    for (const x of grids || []) { x.line?.cancel(); x.led?.cancel(); x.line = x.led = null; x.running = x.g.toggleAttribute("data-running", false); }
+    for (const x of grids || []) { x.line?.cancel(); x.led?.cancel(); x.line = x.led = null; x.running = x.g.toggleAttribute("data-running", false); S().gridTurn?.(x.g, 0); }
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
   document.addEventListener("htmx:after:settle", () => { rest(); grids = null; wake(); });
@@ -113,8 +114,10 @@
   // arranger is (songline.js), and never within 4 s of a hand on the grid.
   let handled = -4000, looks = 0;
   for (const t of ["wheel", "pointerdown"]) document.addEventListener(t, (e) => { if (e.target.closest?.("#song-drawer .grid")) handled = performance.now(); }, { passive: true, capture: true });
-  S().gridLine = (ph, phase) => {
+  // `turn` / `repeat`: which time through the pattern, for what chance rests (rests.js)
+  S().gridLine = (ph, phase, turn = 0, repeat = 0) => {
     const sc = ph.parentElement;
+    S().gridTurn?.(sc.closest(".grid"), turn, repeat);
     if (!ph.hidden && !(looks++ % 12) && performance.now() - handled > 4000) { // read before the write, five times a second
       const head = ph.offsetLeft, x = phase * ph.clientWidth - sc.scrollLeft, room = sc.clientWidth - head;
       if (ph.clientWidth > room + 2 && (x < 0 || x > room)) sc.scrollLeft += x - 24;

@@ -202,7 +202,7 @@ def test_the_gate_admits_the_shape_on_osc1_and_osc2():
     # second payload, so the pair keeps the WAV path
     both = Patch(osc1="sampler", osc2="granular", sampler_sample=sid)
     assert "osc2" in blockers(both)
-    # nor a stereo cloud ringing a mono osc1 (the engine renders no such sound)
+    # nor a stereo cloud ringing a mono osc1 (the voice's ring keeps osc1 mono)
     ringing = Patch(osc2="granular", sampler_sample=sid, ring_mod=0.3)
     assert "osc2" in blockers(ringing)
     assert blockers(replace(ringing, osc1="granular")) == []

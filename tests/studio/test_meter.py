@@ -462,9 +462,9 @@ def test_the_playlist_is_time_true_a_slower_section_wider(client):
     html = client.get("/view/song").text
     assert 'data-x0="2.0" data-bs="0.9"' in html and "--bs: 0.9" in html
     assert 'class="sec-time"' in html and "data-timed" in html
-    # the jam cannot launch it: its one bar clock is the song's
+    # the jam launches it on its own clock, which its head says
     scene = html[html.index('id="jam-scene-s2"') :][:400]
-    assert 'aria-disabled="true"' in scene
+    assert 'data-bpm="' in scene and 'data-lines="' not in scene
 
 
 def _played(client, song: dict, tid: str, bars, **form) -> dict:

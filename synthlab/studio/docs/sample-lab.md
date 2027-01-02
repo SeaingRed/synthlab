@@ -452,12 +452,13 @@ it (`cliplib.stem_sets`).
 /song/long` `op=add` `mix=lanes` — `routes/song_long.py`, `song.md`,
 "Long audio"): the whole song, not the region — the ticked stems at the
 lanes' levels (the mix the region plays; nothing ticked is the
-recording), full length and **as recorded**, on the song's first audio
+recording), full length, on the song's first audio
 track (one is made when there is none), from the section and bar the
 panel's menus name. Its `start` is the Lab grid's first bar line
 (`lab.grid`'s `offset`: bar 1 of the source lands on the bar line), its
 `bpm` the grid's tempo, and with the box ticked (the default) **the song
-takes that tempo** to three decimals — a whole stem is never stretched.
+takes that tempo** to three decimals; unticked, the stem follows the song's
+(`fit`: stretched at its own pitch, `song.md`, "Long audio").
 The item is a reference: nothing is copied, the stem set must be on disk
 (else a toast), and the mix is fixed when it is placed (moving a lane
 afterwards does not move the song). The same item can be placed from the
@@ -879,19 +880,17 @@ of stems) and the levels do nothing; the key re-read
 
 ## Project export
 
-**Project export**: unchanged, and that is the rule. A clip or sampler
-sound made from a region is in the clip / sample store and travels in
-`/project.zip` when the session uses it; **sources and stems are never
-bundled** (tens to hundreds of MB each). `project.json` names a source
-in one case only: a song with a whole stem on it (`song["long"]`) holds
-the source's id and name — and still none of its audio
-(`test_the_project_bundle_names_the_source_and_never_carries_it`). On
-another machine that item is "missing" and silent until the song is
-imported and separated there; the id is a content hash, so it then
-plays with no edit. Moving machines means importing the song again (same
-id, so same stems folder name) and separating again. Carrying the played
-slice in the bundle was weighed and not built (20-25 MB an item as FLAC;
-it needs a store to import into).
+**Project export**: a clip or sampler sound made from a region is in the
+clip / sample store and travels in `/project.zip` when the session uses
+it. A source travels in one case: the song has long audio from it
+(`song["long"]`). Then the bundle carries its mix (the store needs it, and
+its content is its id), the stems that are played — not the whole set — and
+its name, tempo and key (`projectzip.long_sources`); `sources.install` puts
+them in the Lab there, leaving what is there alone. Until the song is
+separated on that machine the Lab shows it without stems. A source that
+would take the bundle past `MAX_PROJECT_ZIP_BYTES` (400 MB) is left out and
+named in NOTES.txt: that item is "missing" and silent until the song is
+imported and separated there — same content, same id, so it reconnects.
 
 ## Rights
 

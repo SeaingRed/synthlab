@@ -294,7 +294,7 @@ and Synths' **→ Song**, `loop-and-perform.md`): the main layer and every
 sounding layer as note patterns on synth tracks; the drums layer on the
 grid as the section's beat; the clip lane as audio blocks. **Every other
 variation of the beat that holds hits** (`StudioState.loop_beats`: A–D
-in `beat_vars`, session-only on the working loop) goes into the pool too — a
+in `beat_vars`, saved with the working loop) goes into the pool too — a
 section holds one pattern a track, so they wait there, "<section> beat
 B", for a cell to take (the section's own is then "<section> beat A",
 its letter); one identical to a pattern already in the pool is that
@@ -350,8 +350,9 @@ empty value is the song's again), the head a chip.
   bars and x through the heads' `data-x0` / `data-bs` (the marker, the
   range brace, a ruler click, an edge drag). A song with no timed
   section has none of these attributes.
-- **Audio blocks and long audio keep their own speed**, placed in seconds from
-  their bar through that section's clock; they are never stretched.
+- **Audio blocks keep their own speed**, placed in seconds from their bar
+  through that section's clock; so does a whole stem unless it follows the
+  song ("Long audio").
   The jam cannot launch a timed section (below, "The jam").
 - **A take is recorded in its section's clock** ("Recording"): the
   count-in and the metronome are the plan's `clicks` at the section's
@@ -574,7 +575,7 @@ recording (an octave, a reverb print) is its own audio and does not follow.
 
 ### Ask for a part
 
-**The Assistant on this page** (`agent.md`, "UI"; `POST /song/ask`,
+**The Assistant on this page** (`agent.md`, "UI"; `routes/song_ask.py`,
 `studio/songask.py`): plain words to a part on the timeline, one
 undo step, which then plays. While the inspector shows a track's Sound or
 FX, "it" is that track, whatever block is under the cursor: "make it darker"
@@ -617,7 +618,8 @@ this is neither.
    "start" (the second of the source that lands on that bar line),
    "length" (seconds; 0 = to the source's end), "gain", "mute",
    "bpm" (the source's tempo when placed: a label and the tempo
-   button's value), "seconds" (the source's length when placed)}
+   button's value), "seconds" (the source's length when placed),
+   "fit" (true: it follows the song; absent: as recorded)}
   ```
 
   Hostile values are clamped or dropped by `schema.LONG` (a source that
@@ -630,21 +632,30 @@ this is neither.
   moved, resized or deleted leave `at_bar` alone. The song is never
   lengthened: the item is cut at the song's end, and one whose bar is
   past the end is silent (`sm.long_spans`).
-- **Played as recorded, never stretched.** In time with the song only
+- **In the song's time, or as recorded.** With `fit` ("Follow tempo" on its
+  row, `op=set fit=on|off`) bar k of the stem sits on bar k of the song
+  from `at_bar` on, whatever tempo each section has; under a ramp every beat
+  does. It is counted at its own `bpm`, or that doubled or halved where it is
+  nearer the song's (`sm.fit_bpm`: a detector reads 174 as 87). `op=add`
+  turns it on for a stem at another tempo unless the song takes the stem's;
+  `start` and `length` stay seconds of the source. The stretch
+  (`synthlab/stretch.py`) keeps the pitch and the attacks: a drum loop's hits
+  land within 0.4 ms at 0.8-1.25 times the length, where the sampler's WSOLA
+  put half of them 5 ms or more out. Meter is not fitted: the stem's beats
+  run on through a section in three. Nobody has judged the sound.
+  Without it a stem is in time only
   when the song's tempo is the source's: `op=add` with `tempo=on` and
   `op=tempo` set `song["bpm"]` to the item's `bpm` to three decimals
   (the Song page's only tempo control; it retimes every pattern). An
   item whose `bpm` is not the song's says so on its row ("it drifts").
-  Whole-stem stretch was measured and not built (WSOLA moves 5 % of
-  drum hits by 15 ms or more).
 - **By reference.** Nothing is copied: the item names the source store's
   files. A source deleted in the Lab leaves the item on the song,
   **silent and marked "missing"** (the Lab's delete confirm says which
   items play it, the undo ring's steps included:
   `StudioState.long_usage`, `History.song_undo_long`,
   `longaudio.delete_note`). Importing and separating the same file again
-  reconnects it — same content, same id. The project bundle never
-  carries it (`sample-lab.md`, "Project export").
+  reconnects it — same content, same id. The project bundle
+  carries the mix and the stems played (`sample-lab.md`, "Project export").
 - **Edits** — `POST /song/long`, `op` add | set | remove | tempo, each a
   `commit_song` (one undo step; a dragged level joins by
   `key="long:<id>:gain"`). `set` takes `bar` (1-based), `section_id`
@@ -667,7 +678,7 @@ this is neither.
   sections join into one region at its true place and length. Under the
   arranger, `.long-list` — a row an item: name, from bar, start at…,
   ◂ bar / bar ▸ (trim), for N bars, track (when there are two), M,
-  level, "Song tempo → N" when it differs, ✕, and what it plays ("bars
+  level, Follow tempo, "Song tempo → N" when it drifts, ✕, and what it plays ("bars
   1–64 of its 78: the song ends first"). Each control posts itself (no
   enclosing form, `op` and `id` in `hx-vals`). `song_context` gives
   `song_long` (`longaudio.rows`), and the arranger's watch adds the
@@ -686,10 +697,10 @@ this is neither.
   timeline's own bar, as `set` does): `section_id` + `at_bar` can only
   name a section's first pass, and a drop may land on a repeat's.
 - **Rendering and keys**: `song-render-export.md`, "Long audio".
-- **Not built**: stretch to the song's tempo; long audio in the project
-  bundle; FX or lanes on long audio (an audio track's rack and lanes move
-  its audio blocks only — "An audio track's rack and lanes" below: a stem runs
-  across passes and a chain would have to as well); a pickup before the Lab's first
+- **Its track's strip reaches it**: the rack, the lanes of a section it plays
+  through (its row takes them with no audio block there), the pan and the
+  sends ("An audio track's rack and lanes" below).
+- **Not built**: a pickup before the Lab's first
   bar line; a preview of the region's new place while a section's edge is
   dragged (the item stays at its bar while the sections move under it;
   the drag's CSS preview moves the strip with its cell until the redraw).
@@ -824,7 +835,8 @@ points}]}` (`sm.set_lane` / `remove_lane`; one lane a target, ≤
 position runs across **one pass of the section** (each repeat replays
 it), the value maps onto `curves.lane_range(target)`. Targets: `gain`
 (every kind of track: the track's level, a fader *after* its FX;
-0..1 = x0..x2, 0.5 = unity) and any `CURVABLE` field (synth tracks),
+0..1 = x0..x2, 0.5 = unity), `send:<return id>` (every kind: a throw,
+below) and any `CURVABLE` field (synth tracks),
 clamped by construction to the registry's curve range. An audio track's
 lanes sit on its row in a section, under the same key ("An audio track's
 rack and lanes" below).
@@ -874,7 +886,20 @@ rack and lanes" below).
   control keeps keyboard focus. A lane on a section too long to render as
   one pass (`MAX_SECTION_SECONDS`) is refused. Undo is the song's own
   ring ("Undo and redo" below): a dragged lane slider is one step.
-- **Not automated** (FX-parameter lanes aside, below): master lanes, lanes on long
+- **Sends** (`curves.parse_send`, `tests/studio/test_send_lanes.py`): a
+  lane on a track's send to one of the mixer's returns, 0..1 as the strip's
+  knob — a delay thrown on the last word. In its section **the lane is the
+  send**; the strip's level plays in every section without one, and a new
+  lane starts at it. Rendered where the strip's send is
+  (`song-render-export.md`, "The mixer"). The menus offer both sends before
+  the returns exist ("send:@1", by place, as an FX unit without an id): the
+  first lane makes the default returns, in the same undo step
+  (`sm.claim_lane_target`). Removing a return removes its lanes (the toast
+  counts them, Ctrl+Z brings them back), and the schema drops a lane naming
+  a return the song has not. Live, the lane is read along as its pass
+  plays; the strip's knob is heard again in the next section without one.
+- **Not automated** (FX-parameter lanes aside, below): a return's own level
+  and effects, a pan, master lanes, lanes on long
   audio, lanes across section boundaries, curve
   shapes other than linear segments. "Open in Perform" and the MIDI
   export carry no lanes.
@@ -1006,8 +1031,7 @@ were drawn on, so they play the values they did.
   slider is — the first 1 % step from 100 Hz is 219 Hz); the other
   parameters (a reverb's decay and size are one convolution; rates,
   depths, a fold's amount, width, the comb's tune and feedback each want
-  a per-sample form and its test: none is built); FX lanes on the master
-  and on long audio; a lane is not carried when "Open in Perform"
+  a per-sample form and its test: none is built); FX lanes on the master; a lane is not carried when "Open in Perform"
   copies the track's chain (the unit keeps its id there).
 
 ### Automation moves
@@ -1078,9 +1102,9 @@ resonant low-pass swept open over eight bars.
 
 - **The rack is the track's `fx`** (the TRACK node every kind shares,
   `clean_chain`-validated: unknown kinds dropped, parameters clamped, a
-  unit's id kept). A synth or a drums track's chain is its SOUND's — edited
-  in the dock and mirrored into the track — so only an audio track's is
-  edited here: `POST /song/track/{id}/fx`, `op` add (`kind`) | remove
+  unit's id kept). A synth or a drums track's chain is its SOUND's, edited
+  in the dock too; the drawer draws only an audio track's, the Mix page
+  every track's ("The mixer", "The rack line"), on one route: `POST /song/track/{id}/fx`, `op` add (`kind`) | remove
   (`index`) | move (`index`, `dir` ±1) | set (`index`, `name` a parameter,
   `pattern`, `step`, `steps`, a gate's `preset` or `recall` — a ★ preset
   or "defaults" — `value`: `fxrack.edit_chain`, every rack's). Each is a
@@ -1100,15 +1124,15 @@ resonant low-pass swept open over eight bars.
 - **Where its lanes live**: under the key every lane has,
   `section["auto"][track_id]` — an audio track has no cell, so the key is
   its **row in the section**. They are read while the section holds an audio block
-  on the track (`sm.lanes_live`, the one predicate `set_lane`,
+  on the track or a whole stem plays through it (`sm.lanes_live`, the one predicate `set_lane`,
   `section_lanes` and the schema share), as a cell's are while it holds a
   pattern; the schema drops them from a section with none (its last audio block
-  removed or moved away), and a section cut keeps them on a part an audio block of
+  removed or moved away; a track with a whole stem anywhere keeps them), and a section cut keeps them on a part an audio block of
   the track lands in. Targets: `gain` and the parameters of its rack's
   units (`curves.FX_LANES`, through `_fx_lane_targets` / `fx_lane_menu` /
   `claim_fx_target` as on any track) — never a field: there is no sound.
 - **The render**: an audio track that sounds and has a rack or a lane in
-  the section (`sm._own_takes`) takes its audio blocks out of the one shared
+  the section (`sm._split`) takes its audio blocks out of the one shared
  audio-block stem (`arr.clips`) into a stem of its own, `clips:<track id>`
   (`SectionParts.takes`; a section with one renders through
   `_cycle_stems`). There they are placed as the shared stem places them
@@ -1126,8 +1150,9 @@ resonant low-pass swept open over eight bars.
   is not split, so a song whose audio tracks have neither keys and renders
   byte for byte as without the rack (the section keys of the routes'
   fixture song with two audio blocks a section are pinned); `RENDER_REV` is
-  unaffected. Long audio on the track stays dry: a whole
-  stem runs across passes, and so would have to its chain.
+  unaffected. A whole stem on the track is in the same stem, through a
+  run of the chain of its own (`longaudio.stem`; `song-render-export.md`,
+  "Long audio"), so a compressor hears the stem and the audio blocks apart.
 - **Measured** (white noise as the loop, `test_audio_fx.py`): a low-pass at
   500 Hz takes the spectral centroid from 11 kHz to 950 Hz; a cutoff lane
   from 100 Hz to 12 kHz at q 2 moves it from 2.2 kHz in the section's first
@@ -1143,11 +1168,11 @@ resonant low-pass swept open over eight bars.
   row with `.cell-auto`, as a cell. The FX badge on the track head
   ("fx N") counts its units, as on the others.
 - **Pan and sends**: a track with either has a stem of its own
-  (`sm._own_takes`), as one with a rack does; the mixer pans it and feeds
+  (`sm._split`), as one with a rack does; the mixer pans it and feeds
   the returns after its chain (`render._cycle_stems`). A centred track
   with no send, rack or lane stays in the shared audio-block stem, so its key
   and its audio are the ones it always had.
-- **Not built**: FX on long audio; the rack edited from the Mix view's strip; live keys never
+- Live keys never
   play audio blocks, so nothing live changes.
 
 ### The mixer
@@ -1197,11 +1222,23 @@ edit is a `commit_song` (one undo step, saved, `song-changed`).
 - **The keyboard**: every control is a Tab stop, in the strip's order,
   and its arrows are its own (← → pan a pan knob). The bar's **Mute strip / Solo
   strip** press the M / S of the strip last touched (its top edge lit).
-- **The rack line** under a strip names its units. On a synth or the
-  kit they are the SOUND's chain: the line is a button to the sound's
-  page (Synths or the Drum Lab, editing that track: `POST
-  /song/track/{id}/edit-sound`); an audio track's is plain text (its
-  rack is the Song page's drawer).
+- **The rack line** under a strip names its units (four, then "+2"; all of
+  them in its tooltip) on up to four lines: its row is one height in every
+  strip, so the rows above stay level. It is a button to **the rack itself,
+  in place**: one popover for every strip (`#mix-rack`,
+  `fragments/mix_rack.html`, region `mix-rack`; mixer.js opens it over the
+  strip), filled with the pressed track's (`POST /song/mix/rack/{id}`,
+  `svc.mix_rack`) — drawn in every strip, twelve racks would ride on each
+  fader's answer. THE rack (`fx_units.html`), posting to `POST
+  /song/track/{id}/fx` on every kind of track: each edit one song edit, a
+  knob's drag one step. A synth's or the drums' chain is the track's own
+  `fx`, the one its sound page edits too; that page is the button in the
+  rack's head (the one place for each drum's own effects). **Heard as the
+  inspector's FX tab is**: while the song plays live a synth track whose
+  rack is open plays on the live voice (songlive.js `opened`), so its chain
+  changes as the edit lands; any other track's stem is rendered and crossed
+  in. A return's rack opens from its strip likewise (`mixer_return.html`).
+  On the Song page the strip's line opens the FX tab beside it.
 - **Routes**: `POST /song/mix/strip/{track_id}` (only the fields posted;
   unknown fields ignored, a post naming none refused), `POST
   /song/mix/return/{return_id}` (`gain`, `p.<param>`), `POST /song/mix`
@@ -1245,8 +1282,9 @@ edit is a `commit_song` (one undo step, saved, `song-changed`).
   `#fx-rack` with
   the one scope `master` (`fx_scopes_for("mixer")`) — the session's master
   chain, which the song plays through — and the FX routes answer a request
-  from this view with `song-changed`, never a loop preview. It is not in
-  the song's undo ring (as on Synths).
+  from this view with `song-changed`, never a loop preview. Its edits are
+  steps of the song's undo ring too ("Undo and redo": "The master
+  effects").
 - **The master column is a mastering desk** (strips of a fixed width
   would stop at 1100 px of a 2560 px window and leave the master 1380 px
   of nothing).
@@ -1289,8 +1327,7 @@ edit is a `commit_song` (one undo step, saved, `song-changed`).
   heard from the next pass. Alt+M opens the view from anywhere.
 - **An empty song** (no track or no section) draws one `.empty-state`
   with the shared "Start a song" button.
-- Not built: a strip's rack edited in place (the FX routes' `scope=
-  track:<id>`), `send:<id>` lanes, sends in the starters' shapes.
+- Not built: sends in the starters' shapes.
 
 ### Undo and redo
 
@@ -1401,8 +1438,23 @@ cell").
 - **"Clear pattern" asks nothing** (no `hx-confirm`): Ctrl+Z is the
   way back. "Delete pattern" and the section / track
   deletes still confirm.
-- **Not undone**: the master FX chain and anything else outside
-  `state.song`; the clip store (a take's audio is never deleted or
+- **The master effects** (`push_fx_undo` -> `_song_master_step`;
+  `tests/studio/test_master_undo.py`). The chain is the session's, not the
+  song's, but the song plays through it: an edit of it, made on any page, is
+  a step of this ring AND of the patch ring ("Undo of a rack edit",
+  `synths.md`). So ↶ on Mix and Song takes back the latest change whichever
+  it was, redo too, and Ctrl+Z on Synths still takes back a master edit.
+  Each step holds the chain before and after, and moves it only while the
+  chain IS what the step left: one undone in the other ring, or replaced
+  since (a sound loaded), is passed over — never a second undo of one edit,
+  never an older chain over a newer one. The buttons name the step that
+  would move (`_song_next`). Such a step leaves `state.song` the same object,
+  which is how the route answers it (`routes/fx.py` `master_moved`: the
+  Mix page's rack redrawn, `song-changed`). The second hand's own master
+  chain is not the song's: no step here. **One key, one undo**: mixer.js
+  takes Ctrl+Z in capture and stops it; piano.js's patch undo used to fire
+  on the same press.
+- **Not undone**: anything else outside `state.song`; the clip store (a take's audio is never deleted or
   restored by undo — a clip deleted by hand stays deleted, and a step
   that refers to it then plays silence there, as any missing clip does);
   the working loop.
@@ -1602,11 +1654,6 @@ open; this is the same swap from where the hands are.
 
 ### The jam
 
-**A section with its own meter or tempo is not in the jam**:
-the jam plays every pad on the song's one bar clock (the song's meter's
-bar x 60 / bpm), so the
-scene and its pads are `aria-disabled` and their titles say why
-(`song_timed` in the context).
 
 **The jam** (`static/jam.js`,
 `fragments/jam_bar.html`, `studio/jam.py`, `routes/song_jam.py`;
@@ -1637,12 +1684,38 @@ and is said on the page ("tracks before the master chain"): no master
 chain and no returns; a ducked bass ducks to its own section's kick;
 whole stems do not play; mute and solo are ignored (the cell
 render ignores them); a pad plays at the track's level and has no fader.
-A bar is the song's meter's (`#jam` `data-bar-beats`: 3 in 3/4, 3.5 in
-7/8) x 60 / bpm seconds — it was 240 / bpm, a 4/4 bar, so a 3/4 song's
-pads launched a beat off the bar line and its log's bars were not its
-bars — its beat lamps and countdown count that bar's beats; a change of
-meter, as of tempo, forgets the log — and a loop is its decoded buffer — the
-launcher never reads `/song/plan.json`.
+A loop is its decoded buffer — the launcher never reads
+`/song/plan.json`.
+
+**The clock is the launched scene's own.** A scene's head carries its
+section's meter, tempo and bar (`jam.clock_of`, `jam_clocks` in the
+context: `data-meter`, `data-bpm`, `data-bar-beats`, and the words in
+`data-clock`); a bar is that meter's beats x 60 / bpm seconds, and the
+beat lamps and the countdown count its beats.
+
+- **A whole scene on another clock changes the clock** where it starts:
+  the next quantise point of the clock that runs. From there bars are the
+  new scene's, and "4 bars" counts from that point. The head says the
+  clock when it is not the song's ("3/4 · 140 bpm"), and so does the
+  read-out while it runs.
+- **A single pad plays only on the clock that runs**: one loop in 3/4 over
+  another in 4/4 would share no bar line to launch on and no section to be
+  captured in. A pad of a scene on another clock is `aria-disabled`, its
+  title says why, and a press answers in words; its scene's ▶ is the way
+  in. A scene whose own meter and tempo *equal* the running ones is on
+  the same clock, and its pads mix freely. While a clock change waits for
+  its point, pads are judged against the clock that is coming, and one
+  pressed then (or a ■) joins that launch.
+- **From silence** the first launch brings its clock, a pad's too.
+- **A tempo ramp is followed exactly**: the head carries where each bar
+  line of one pass falls (`data-lines`, seconds: the render's own
+  `Clock.bar_sample`), and the clock goes round with the section. A
+  ramped scene restarts its clock whenever it is launched; a pad of it
+  launched alone starts where the ramp comes round, whatever the quantise
+  says, or its tempo would not be the others'. Two sections' ramps are
+  never one clock.
+- **Editing the clock of a scene that was launched forgets the jam** (its
+  log's bars are not those bars); another scene's clock may change freely.
 
 **Launching is quantised, in groups** (`jamSchedule`, the pure half, run
 under node). A press makes one group — a pad (one track), a scene's head
@@ -1666,13 +1739,13 @@ sounds ("Jam · Verse", its bar) and what waits ("next: Chorus · 3
 beats", loading… before the first decode), and each waiting pad, scene
 or ■ carries the count in a filling ring (`data-wait`, `--q`:
 transport.js; `frontend.md`, "The transport is the same on every page"). After a song edit the loops that sound play on (old audio) and
-every buffer is dropped, so the next launch is the new render; a tempo
-change forgets the jam (its bars are not those bars).
+every buffer is dropped, so the next launch is the new render.
 
 **The log** is every group that fired: `{bar, track, target}` (a pad),
 `{bar, track}` (a row's stop), `{bar, scene}` (a whole column), `{bar}`
-(stop all); bars count from the first launch and **the clock stands
-still while nothing sounds**, so a pause is not bars of rest. It is
+(stop all); bars count from the first launch, each on the clock that was
+running (bar 4 may be a 3/4 bar where bar 3 was a 4/4 one), and **the
+clock stands still while nothing sounds**, so a pause is not bars of rest. It is
 always on — there is nothing to arm — and holds `MAX_JAM_EVENTS` (512;
 past it the page says so once and logs no more). "✕ forget" stops and
 empties it.
@@ -1687,6 +1760,12 @@ so **the log is kept**. `jam.timeline` reads the log as parts — a new
 one wherever the set of sounding cells changed, a relaunch included —
 and `jam.commit` writes a section a part:
 
+- **on the clock it was heard on**: its sources' meter and tempo. A part
+  of a ramped section is cut where the ramp comes round: whole passes keep
+  the ramp and repeat, a piece of one ramps between the tempos the ramp
+  had at its two ends — the same bar lengths (the tempo moves in a
+  straight line per beat). A log that has two clocks sounding at once is
+  refused: the launcher never plays one;
 - named and coloured for its section when every sounding track came
   from one ("Drop"), else "Jam N";
 - **a pattern by reference** where it starts on its own first bar —
@@ -2028,7 +2107,9 @@ that heard nothing says **silent**.
   selected section, from the ruler's marker when it stands in that section
   (`POST /loop/song` `layer=1`, `as=auto`); with no section yet it makes
   the first, which sets the song's tempo and key. In the jam it goes to the
-  scene that plays. A row's right-click menu has the rest (`.shelf-acts`:
+  scene that plays. A loop that carries a beat lands its beat on the drums
+  track, where that section has none (`loop-and-perform.md`, "A loop that
+  carries a beat"). A row's right-click menu has the rest (`.shelf-acts`:
   a new section, as audio, favourite, rename).
 - **The tabs, the search and the filters** (All / Notes / Beats / Audio /
   ★) are in `views/song.html`, outside both regions: a redraw keeps them.

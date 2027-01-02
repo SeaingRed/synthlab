@@ -693,16 +693,23 @@ def hub_apply(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLo
 
 
 def _keep_as_loop(s: StudioState, ref: Ref, target: str) -> str:
-    """A note part made from a clip, kept in the Loops list as a loop
-    (loops.py): the lane as applied, the sound now playing it, the tempo,
-    key and meter — its audio the clip it was made from, so audio -> loop
-    is one object — and open on the grid (`open_loop_edit`: an edit there
-    saves to it). "" for a beat or a sample (a loop is a note lane), or
-    when the store is full."""
-    if target != "notes":
+    """A note part or a beat made from a clip, kept in the Loops list as a
+    loop (loops.py) and open on its grid (`open_loop_edit`: an edit there
+    saves to it). Notes: the lane as applied, the sound now playing it, the
+    tempo, key and meter — its audio the clip it was made from, so audio ->
+    loop is one object. A beat: a new beat loop (never over another), its
+    hits the kit's, as every beat's. "" for a sound, or when the store is
+    full."""
+    if target not in ("notes", "beat"):
         return ""
     title = ref.name if ref.kind == "clip" else f"sample {ref.name[:8]}"
     try:
+        if target == "beat":
+            name = loops.free_name(s.data_dir, f"{title} beat")
+            pattern = s.pattern_from_arrangement(name)
+            name = loops.save_beat(s.data_dir, name, pattern, s.arrangement)
+            s.open_loop_edit(name, s.DRUM_LANE)
+            return name
         name = loops.save(
             s.data_dir,
             f"{title} notes",

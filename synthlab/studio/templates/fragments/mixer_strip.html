@@ -17,6 +17,7 @@
    Mute and solo are buttons. The meter is unlit here: mixer.js lights it
    from the plan (it steps at section boundaries; the master's is live). #}
 {% from "macros.html" import fill %}
+{% from "fragments/mix_chain.html" import chain_names %}
 {% set post = "/song/mix/strip/" ~ x.id %}
 <fieldset class="panel mix-strip module{{ ' muted' if not x.heard }}" data-strip="{{ x.id }}" data-kind="{{ x.kind }}"
           data-ctx="{{ x.name }}" style="--track-color: {{ x.color }}">
@@ -78,20 +79,15 @@
       {% for r, label in mix_roles %}<option value="{{ r }}"{{ oa("role", r) }} {% if x.role == r %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
   {#- the strip's rack, as a patch lead: in, each unit, out to the master.
-      A synth's or the kit's is its sound's chain: the units are a button
-      to it (Synths or the Drum Lab, editing this track); an audio track's
-      is its own, on the Song page's drawer, so here it is a line of text
-      (they were pills that looked pressable and were not) -#}
+      The units are a button to the rack itself, in place: on the Mix page the
+      popover over the strips (mix_rack.html, mixer.js), on the Song page
+      (`on_song`) the inspector's FX tab beside this one (songinsp.js) -#}
   <span class="mix-rack" title="{{ x.name }} → {% for u in x.rack %}{{ u }} → {% endfor %}master">
     <svg class="cable{{ ' off' if not x.heard }}" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 4C7 15 17 15 22 4"/><circle cx="2" cy="4" r="1.7"/><circle cx="22" cy="4" r="1.7"/></svg>
-    {% if x.kind != "audio" %}
-    <button type="button" class="btn btn-s btn-ghost mix-chain" hx-post="/song/track/{{ x.id }}/edit-sound" hx-swap="none"
-            data-menu="Edit its effects ↗"
-            aria-label="{{ x.name }}'s effects: {{ x.rack | join(', ') if x.rack else 'none' }} — edit on the {{ 'Drum Lab' if x.kind == 'drums' else 'Synths' }} page"
-            title="Its effects are its sound's: edit them on the {{ 'Drum Lab' if x.kind == 'drums' else 'Synths' }} page, editing {{ x.name }} ↗">{{ x.rack | join(' · ') if x.rack else 'dry' }} ↗</button>
-    {% else %}
-    <a class="btn btn-s btn-ghost mix-chain" {{ view_link("/view/song") }} data-insp-open="{{ x.id }}" data-insp-to="fx"
-       title="Its effects, on the Song page">{{ x.rack | join(' · ') if x.rack else 'dry' }} ↗</a>
-    {% endif %}
+    <button type="button" class="btn btn-s btn-ghost mix-chain" data-menu="Edit its effects"
+            {% if on_song %}data-insp-open="{{ x.id }}" data-insp-to="fx"{% else %}data-mix-rack="{{ x.id }}" hx-post="/song/mix/rack/{{ x.id }}" hx-swap="none" aria-haspopup="dialog"
+            data-cmd="Effects of {{ x.name }}" data-cmd-group="Mix"{% endif %}
+            aria-label="{{ x.name }}'s effects: {{ x.rack | join(', ') if x.rack else 'none' }} — edit them"
+            title="{{ x.rack | join(' → ') if x.rack else 'No effects' }} · click to add, order and set them">{{ chain_names(x.rack, "dry") }}</button>
   </span>
 </fieldset>

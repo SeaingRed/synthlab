@@ -31,10 +31,15 @@ exactly as played — to adjust and then move into the Song page. A loop is
             "idea" for an idea (Perform's launcher): a scene kept
             — `idea`, the loop in each lane's slot (the four layer slots,
             then the drums), `arr` its tempo, key and meter
+    drums   the beat a loop of notes CARRIES (`kind` stays notes): a PATTERN
+            as `beat`'s, on the loop's meter, going round under the notes.
+            Such a loop is as long as the two together (`bars_of`), and its
+            audio is always rendered — a take it was recorded from is the
+            keys alone (`audio_of`). `on_lane` is its half for a drum lane
     star    ★, a favourite
     tags    the loop's tags (lower case, no "#")
 
-(the last five absent when unset: a loop from before reads as it did).
+(the last six absent when unset: a loop from before reads as it did).
 A loop recorded or kept is NAMED FROM WHAT IT IS — its sound and what it
 plays: "Acid bass riff" (`auto_name`; its key, tempo and bars are the
 lists' fact cells, not its name); a loop an older version named by its
@@ -582,6 +587,32 @@ def place_free(
     return {"bars": bars, "steps_per_bar": steps, **out}
 
 
+# --- a loop that carries a beat ---------------------------------------------------
+
+
+def on_lane(loop: dict | None, drums: bool) -> dict | None:
+    """A loop as one lane plays it: on the drums, a loop of notes that
+    carries a beat is that beat (the shape a beat loop loads as); any other
+    loop, and every loop on a lane of notes, is itself."""
+    if not drums or loop is None or not loop.get("drums"):
+        return loop
+    return loop | {"kind": "beat", "beat": loop["drums"], "drums": None}
+
+
+def bars_of(loop: dict) -> int:
+    """The bars a loop lasts: its beat's or its notes' — of one that holds
+    both, until the two come round together (the working loop's own rule)."""
+    bars = int((loop["beat"] or loop["lane"])["bars"])
+    more = loop.get("drums")
+    return math.lcm(bars, int(more["bars"])) if more else bars
+
+
+def audio_of(loop: dict) -> str | None:
+    """The clip that IS the loop's audio, when it has one: its take —
+    never of a loop that carries a beat, whose take is the keys alone."""
+    return None if loop.get("drums") else loop["take"]
+
+
 # --- the store -------------------------------------------------------------------
 
 
@@ -615,13 +646,15 @@ def save(
     quantise: int = 100,
     beat: dict | None = None,
     free: dict | None = None,
+    drums: dict | None = None,
 ) -> str:
     """Keep a loop: `arr`'s note lane, tempo, key and meter, and `sound` (a
     format-2 preset payload, or None) — with the clip of its audio (`take`)
     and the notes as played (`played`) when it was recorded; or a beat
     (`beat`: a drum PATTERN, `arr` its tempo, key and meter and no notes);
     or a free loop (`free`: `{swing, take}`, its `played` the take as
-    shaped, `place_free`). The name it was kept under (never over another
+    shaped, `place_free`); `drums`, the beat a loop of notes carries (a
+    PATTERN). The name it was kept under (never over another
     loop). Refused past `limits.MAX_LOOPS`."""
     if len(names(data_dir)) >= limits.MAX_LOOPS:
         raise OSError(f"There are {limits.MAX_LOOPS} loops: delete one first.")
@@ -644,6 +677,7 @@ def save(
         "edited": False,
         "beat": beat,
         "free": free,
+        "drums": drums,
     }
     _write(data_dir, kept, raw)
     return kept
@@ -691,7 +725,7 @@ def clean_tags(text: str) -> list[str]:
 def update(data_dir: Path, name: str, **changes) -> bool:
     """Rewrite one loop: `arr` (fields of its arrangement: the note lane,
     the tempo, key, meter), `quantise`, `edited`, `take`, `name`, `star`,
-    `tags`, `beat`. False when it is not there (or not a loop)."""
+    `tags`, `beat`, `drums`. False when it is not there (or not a loop)."""
     raw = _raw(data_dir, name)
     if raw is None:
         return False
@@ -706,8 +740,9 @@ def load(data_dir: Path, name: str) -> dict | None:
     """A loop as the session takes it: `{name, at, lane (the note lane's
     fields), key (bpm, root, scale_name), meter, sound ((patch, extras) or
     None), take, played, quantise, edited, kind ("notes" | "beat"), star,
-    tags, beat (a PATTERN, or None)}`; None when there is no such loop or
-    its file is not one."""
+    tags, beat (a PATTERN, or None), drums (the beat a loop of notes
+    carries, or None)}`; None when there is no such loop or its file is
+    not one."""
     clean = _raw(data_dir, name)
     if clean is None:
         return None
@@ -733,6 +768,7 @@ def load(data_dir: Path, name: str) -> dict | None:
         "star": bool(clean.get("star")),
         "tags": list(clean.get("tags") or []),
         "beat": clean.get("beat"),
+        "drums": clean.get("drums"),
         "idea": clean.get("idea"),
         "idea2": clean.get("idea2"),
         "free": clean.get("free"),
@@ -774,7 +810,7 @@ def _summary(loop: dict) -> dict:
     lane, key, beat, idea = loop["lane"], loop["key"], loop["beat"], loop["idea"]
     patch = loop["sound"][0] if loop["sound"] else None
     sound = patch.name if patch is not None else ""
-    bars = beat["bars"] if beat else lane["bars"]
+    bars, drums = beat["bars"] if beat else lane["bars"], loop["drums"]
     # a beat is called what the bank or its style called it
     what = title(beat["name"], lane, key, bars, beat=True) if beat else None
     if idea:
@@ -782,6 +818,7 @@ def _summary(loop: dict) -> dict:
         notes = sum(1 for x in (*idea, *(loop["idea2"] or ())) if x)
     else:
         roll = beat_roll(beat) if beat else roll_of(lane)
+        roll = both_roll(loop) if drums else roll
         notes = len(beat["steps"]) if beat else len(lane["cells"])
     return {
         "name": loop["name"],
@@ -794,7 +831,10 @@ def _summary(loop: dict) -> dict:
         "star": loop["star"],
         "tags": loop["tags"],
         "at": loop["at"],
-        "bars": bars,
+        "bars": bars_of(loop),
+        # what each lane of the launcher plays of it
+        "lane_bars": [bars, drums["bars"] if drums else bars],
+        "drums": bool(drums),
         "steps": beat["steps_per_bar"] if beat else lane["steps_per_bar"],
         "meter": loop["meter"],
         "bpm": round(key["bpm"]),
@@ -950,6 +990,28 @@ def beat_roll(pattern: dict) -> dict:
         }
     )
     return {"d": "".join(bits), "w": total, "h": len(rows)}
+
+
+_RUN = re.compile(r"M([\d.]+) ([\d.]+)h([\d.]+)")
+
+
+def both_roll(loop: dict) -> dict:
+    """The sparkline of a loop that carries a beat: its notes, and under
+    them its drum rows, both going round to the bars they last together
+    (`bars_of`) — on sixteenths a bar, whatever grid each is on."""
+    total, bits, top = bars_of(loop) * 16, [], 0.0
+    for part, roll in (
+        (loop["lane"], roll_of(loop["lane"])),
+        (loop["drums"], beat_roll(loop["drums"])),
+    ):
+        k, turn = 16 / int(part["steps_per_bar"]), int(part["bars"]) * 16
+        for x, y, w in _RUN.findall(roll["d"]):
+            for at in range(0, total, turn):
+                bits.append(
+                    f"M{at + float(x) * k:g} {float(y) + top:g}h{float(w) * k:g}"
+                )
+        top += roll["h"] + 1
+    return {"d": "".join(bits), "w": total, "h": int(top - 1)}
 
 
 def roll_of_notes(notes, bars: float) -> dict:

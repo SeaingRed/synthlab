@@ -452,6 +452,118 @@ def test_the_jams_bar_is_the_songs_meters(tmp_path):
         use_song(c, three)
         html = c.get("/view/song").text
     jam_bar = html[html.index('id="jam"') :]
-    assert 'data-bar-beats="3' in jam_bar[:200]
+    assert 'data-bar-beats="3' in jam_bar[: jam_bar.index("jam-pad")]
     clock = jam_bar[jam_bar.index('class="jam-clock"') :]
     assert clock[: clock.index("</span>")].count('class="led"') == 3
+
+
+# --- a section's own clock ----------------------------------------------------------
+
+
+def clocked() -> dict:
+    """`wide()` with s2 in 3/4 at 140, and s3 (8 bars) ramping 120 -> 160."""
+    song = wide()
+    by = {s["id"]: s for s in song["sections"]}
+    by["s2"] |= {"meter": "3/4", "bpm": 140.0}
+    by["s3"]["ramp"] = 160.0
+    return clean(song)
+
+
+def test_a_scenes_clock_is_its_sections_own():
+    song = clocked()
+    by = {s["id"]: s for s in song["sections"]}
+    plain, own, ramp = (jam.clock_of(song, by[s]) for s in ("s1", "s2", "s3"))
+    assert (plain["meter"], plain["bpm"], plain["own"]) == ("4/4", 120.0, False)
+    assert "lines" not in plain and "lines" not in own
+    assert (own["says"], own["beats"], own["own"]) == ("3/4 · 140 bpm", 3.0, True)
+    # the ramp's bar lines are the render's own, its pass's end last
+    assert ramp["says"] == "4/4 · 120 → 160 bpm"
+    clock = sm.section_clock(song, by["s3"])
+    assert len(ramp["lines"]) == 9 and ramp["lines"][0] == 0
+    assert ramp["lines"][-1] == clock.samples(8) / 44100
+    steps = [b - a for a, b in zip(ramp["lines"], ramp["lines"][1:], strict=False)]
+    assert steps == sorted(steps, reverse=True)  # faster, bar by bar
+    # a 3/4 song's plain scenes are on the song's clock, not one of their own
+    three = clean(wide() | {"meter": "3/4"})
+    assert not jam.clock_of(three, three["sections"][0])["own"]
+
+
+def test_a_captured_section_keeps_the_clock_it_was_heard_on():
+    song = clocked()
+    events = [
+        {"bar": 0, "scene": "s1"},
+        {"bar": 4, "scene": "s2"},
+        {"bar": 5, "track": "t1"},  # a track let go: still the 3/4 clock
+        {"bar": 8, "scene": "s1"},
+    ]
+    ids, _ = check(song, events, 10)
+    got = [
+        (s.get("meter"), s.get("bpm"), s["bars"] * s["repeats"])
+        for s in sections(song, ids)
+    ]
+    assert got[0] == (None, None, 4) and got[-1] == (None, None, 2)
+    assert all(g[:2] == ("3/4", 140.0) for g in got[1:-1])
+    assert sum(g[2] for g in got[1:-1]) == 4  # bars of 3/4
+
+
+def test_sections_that_share_a_clock_keep_it_together():
+    song = clocked()
+    next(s for s in song["sections"] if s["id"] == "s4").update(meter="3/4", bpm=140.0)
+    song = clean(song)
+    events = [{"bar": 0, "scene": "s2"}, {"bar": 2, "track": "t1", "target": "s4"}]
+    ids, _ = jam.commit(song, events, 4)
+    assert all(s["meter"] == "3/4" and s["bpm"] == 140.0 for s in sections(song, ids))
+
+
+def test_a_ramp_is_cut_where_it_comes_round_and_every_bar_lasts_as_long():
+    song = clocked()
+    src = next(s for s in song["sections"] if s["id"] == "s3")
+    line = jam.clock_of(song, src)["lines"]
+    # two passes and a piece; then its bass let go mid-pass
+    for events, bars in (
+        ([{"bar": 0, "scene": "s3"}], 20),
+        ([{"bar": 0, "scene": "s3"}, {"bar": 2, "track": "t1"}], 11),
+    ):
+        mine = copy.deepcopy(song)
+        ids, _ = check(mine, events, bars)
+        out = sections(mine, ids)
+        assert all("ramp" in s for s in out)
+        heard_s, want = [], [line[i % 8 + 1] - line[i % 8] for i in range(bars)]
+        for s in out:
+            c = sm.section_clock(mine, s)
+            one = [c.seconds(b + 1) - c.seconds(b) for b in range(s["bars"])]
+            heard_s += one * s["repeats"]
+        assert heard_s == pytest.approx(want, abs=1e-4)
+    whole = copy.deepcopy(song)
+    ids, _ = jam.commit(whole, [{"bar": 0, "scene": "s3"}], 16)
+    (sec,) = sections(whole, ids)
+    assert (sec["bars"], sec["repeats"], sec["ramp"]) == (8, 2, 160.0)
+
+
+def test_cells_of_two_clocks_at_once_are_refused():
+    song = clocked()
+    events = [{"bar": 0, "scene": "s1"}, {"bar": 2, "track": "t1", "target": "s2"}]
+    with pytest.raises(sm.SongError, match="different meters or tempos"):
+        jam.commit(song, events, 4)
+
+
+def test_the_cap_is_the_parts_own_clock():
+    song = clocked()
+    sec = next(s for s in song["sections"] if s["id"] == "s2")
+    assert jam._cap(song, sec) == 64  # 1.29 s bars
+    assert jam._cap(song, dict(sec, meter="4/4", bpm=60.0)) == 28  # 4 s bars
+
+
+def test_the_launcher_offers_every_scene_with_its_clock(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        use_song(c, clocked())
+        html = c.get("/view/song").text
+        r = post(c, [{"bar": 0, "scene": "s2"}], 2)
+        assert r.status_code == 200
+        new = c.app.state.studio.song["sections"][-1]
+    grid = html[html.index('id="jam"') :]
+    assert 'data-meter="3/4"' in grid and 'data-bpm="140' in grid
+    assert grid.count("data-lines=") == 1
+    pads = [b for b in grid.split("<button") if "jam-pad" in b[:200]]
+    assert pads and not any("aria-disabled" in p.split(">")[0] for p in pads)
+    assert (new["meter"], new["bpm"]) == ("3/4", 140.0)

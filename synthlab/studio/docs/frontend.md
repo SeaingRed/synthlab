@@ -12,8 +12,8 @@ own grid is in `loop-and-perform.md`. Index: `README.md`.
 
 FastAPI + Jinja fragments + **vendored htmx 4.0.0** (`static/htmx.min.js`)
 plus the official `hx-prompt` extension (`static/hx-prompt.min.js`, which
-htmx 4 moved out of core; panel-preset save, preset rename, bounce, a
-take's ★ Keep, a loop's name and voice "keep" use it). It sends
+htmx 4 moved out of core; panel-preset save, preset rename, bounce,
+a loop's name and voice "keep" use it). It sends
 `encodeURI(value)` in `HX-Prompt`: read it only via
 `routing.prompt_value(request)`, which decodes it (read raw, "my bass"
 would be saved as `my_20bass`). **Every "name it" asks in one popover, never the
@@ -1265,6 +1265,15 @@ sound menu and twelve macro target menus, none of which had changed. Now
   the block whole. The Sounds list, the one sound menu and the clip
   drawer's rows are kept. Only a block nothing else redraws in part may
   be: an out-of-band region inside one would change it under its key;
+- **the Song page's menus** (a section's ⋯, a track's ⋯, the two copies of the
+  starter sheet) are written in `{% filter keep("<id>") %}`: the block is
+  drawn, hashed as drawn and left out if the page holds it (`kept.keep`), so
+  there is no list of what it reads to keep true. The names go in the header up
+  to 8,000 characters. A menu that htmx would leave as a stub is put back
+  before the swap (shell.js `htmx_before_swap`), its fields reset; one the page
+  has lost makes it ask for the view again. Duplicating a section answered
+  607 KB and answers 336, the last 80 of it from sending a region without its
+  indentation (`service/refresh.py`);
 - `page=<view>` in the same header says the page shows that view: the
   answer is the view alone, morphed into `#view`, with the regions round
   it that moved (`views-and-regions.md`, "A whole page's answer");

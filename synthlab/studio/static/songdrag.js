@@ -76,7 +76,7 @@
     [".arr-cell.filled", (el) => ({ kind: "cell", id: el.id, sid: el.dataset.sectionId, tid: el.dataset.trackId, pid: el.dataset.patternId, pkind: el.dataset.kind })],
     [".clip-row, .take-row[data-clip]", (el) => ({ kind: "clip", clip: el.dataset.clip, bars: +el.dataset.bars || 1 })],
     [".rise", (el) => ({ kind: "rise", rise: el.dataset.rise, way: el.dataset.way, leads: "leads" in el.dataset })],
-    [".lp-row[data-drag-loop]", (el) => ({ kind: "loop", ref: JSON.parse(el.dataset.dragLoop), what: el.dataset.what, audio: el.dataset.is === "audio", clip: el.dataset.name || "", bars: +el.dataset.bars || 1 })],
+    [".lp-row[data-drag-loop]", (el) => ({ kind: "loop", ref: JSON.parse(el.dataset.dragLoop), what: el.dataset.what, both: "withBeat" in el.dataset, audio: el.dataset.is === "audio", clip: el.dataset.name || "", bars: +el.dataset.bars || 1 })],
     [".cd-clip", (el) => ({ kind: "clip", clip: el.dataset.name, bars: +el.dataset.bars })],
     [".snd-row", (el) => ({ kind: "sound", value: el.dataset.value })],
     [".cd-stem", (el) => ({ kind: "stem", ...el.dataset })],
@@ -142,7 +142,7 @@
   }
   // a loop on a lane's cell or a jam pad: over a lane of its kind, an audio lane (its audio), or a lane of its own
   function loopOn(td, f, bar) {
-    const fit = (c) => (c.dataset.kind === "drums") === (f.what === "beat");
+    const fit = (c) => (c.dataset.kind === "drums") === (f.what === "beat") || f.both; // (one that carries a beat: its beat on the drums)
     if (td.matches(".arr-cell") && td.dataset.kind && (f.audio || !fit(td))) { // not this lane's: where it can play
       const sid = td.dataset.sectionId, drums = !f.audio && f.what === "beat" && lane(sid, "drums");
       return { ...loopOn(drums || strip(sid), f, bar), say: drums ? "on the drums" : OWN };

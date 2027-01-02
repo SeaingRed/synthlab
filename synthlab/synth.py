@@ -1406,7 +1406,8 @@ class Synth:
             **shape_kw,
         )
         if o2 is not None and p.ring_mod > 0:
-            o1 = o1 * (1.0 - p.ring_mod) + _times(o1, o2) * p.ring_mod
+            # (_plus: a sample on osc2 is stereo beside a mono osc1)
+            o1 = _plus(o1 * (1.0 - p.ring_mod), _times(o1, o2) * p.ring_mod)
         out = _times(p.osc1_level, o1)
 
         if o2 is not None:

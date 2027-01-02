@@ -10,6 +10,13 @@ time, each launched on a bar line, and keeps a log of what it started:
                                                 (a track with none there stops)
     {"bar": 12}                                 everything stops
 
+**The clock** is the launched section's own: its meter, its tempo, its ramp
+(`clock_of`, what the launcher reads off a scene's head). A whole scene on
+another clock changes it where it starts; a pad plays only on the clock that
+runs. So `bar` counts bars of whichever clock was running, one after the
+other — bar 4 may be a 3/4 bar where bar 3 was a 4/4 one — and every cell
+sounding at once is on one clock, which the captured section keeps.
+
 `commit` turns that log into sections appended to the song: one where the
 set of sounding cells changed, as long as the bars to the next change.
 Pure functions on the song dict, as `songops` is: no StudioState, no I/O;
@@ -34,7 +41,11 @@ its loop there, and the new section must start it from that bar:
 - where every sounding loop starts on its first bar and the part is a
   whole number of them, the section is one loop long and **repeats**;
 - a part longer than a section may be (`MAX_SECTION_BARS`,
-  `MAX_SECTION_SECONDS`) is several sections.
+  `MAX_SECTION_SECONDS`) is several sections;
+- a part of a section with a **tempo ramp** is cut where the ramp comes
+  round: whole passes keep the ramp (and repeat), a piece of one ramps
+  between the tempos the ramp had at its two ends — the tempo moves in a
+  straight line per beat, so the piece is that stretch of the ramp exactly.
 
 **Lanes and trimmed blocks** (`auto`, `spans`) are a section pass's, so
 they are carried only where the new section IS a pass of the source: the
@@ -50,8 +61,8 @@ not in the song — each scene of Perform's launcher made into a section
 the song has not been given (`song_bridge.add_scene_section`, its
 patterns already in the pool, its tracks already in the song). They are
 read exactly as the song's own; a captured part plays them by reference
-(and takes the source's own tempo and meter: the launcher plays every
-scene on one clock, so a scene's section keeps it), and they never join
+(and takes the source's own tempo and meter, when they came from one:
+Perform's launcher plays every scene on one clock), and they never join
 the song themselves.
 
 **Audio lanes** are launched too: a pad of an audio track is its takes in
@@ -71,6 +82,7 @@ from __future__ import annotations
 
 import math
 
+from ..core import SR
 from . import limits
 from . import meter as _meter
 from . import song_model as sm
@@ -78,6 +90,25 @@ from . import songops as so
 from .song_model import SongError
 
 NAME = "Jam"
+
+
+def clock_of(song: dict, sec: dict) -> dict:
+    """The clock a scene brings to the jam: its meter, tempo and bar in
+    beats, `says` in words, `own` when it is not the song's. A ramp's
+    `lines`: where each bar line of one pass falls, in seconds (the
+    render's own samples: `Clock.bar_sample`), the pass's end last."""
+    clock = sm.section_clock(song, sec)
+    m, bpm = sm.section_meter(song, sec), float(clock.bpm)
+    out = {"meter": m, "bpm": bpm, "beats": clock.bar_beats}
+    out["says"] = f"{m} · {bpm:g} bpm"
+    if clock.ramp:
+        bars = int(sec["bars"])
+        out["says"] = f"{m} · {bpm:g} → {float(sec['ramp']):g} bpm"
+        out["lines"] = [clock.bar_sample(b) / SR for b in range(bars)]
+        out["lines"].append(clock.samples(bars) / SR)
+    song_wide = (sm.section_meter(song, None), float(song["bpm"]))
+    out["own"] = bool(clock.ramp) or (m, bpm) != song_wide
+    return out
 
 
 def _ids(song: dict, scenes: dict | None = None) -> tuple[set, dict]:
@@ -156,10 +187,13 @@ def timeline(
     return parts
 
 
-def _cap(song: dict) -> int:
+def _cap(song: dict, sec: dict | None = None) -> int:
     """The longest part one section holds: `MAX_SECTION_BARS` and
-    `MAX_SECTION_SECONDS` at the song's tempo and meter, in whole fours."""
-    bar = _meter.bar_beats(sm.section_meter(song, None)) * 60.0 / float(song["bpm"])
+    `MAX_SECTION_SECONDS` at the song's tempo and meter (`sec`'s own, the
+    slower end of its ramp), in whole fours."""
+    bpm = sm.section_bpm(song, sec)
+    bpm = min(bpm, float((sec or {}).get("ramp") or bpm))
+    bar = _meter.bar_beats(sm.section_meter(song, sec)) * 60.0 / bpm
     most = min(limits.MAX_SECTION_BARS, int(limits.MAX_SECTION_SECONDS / bar))
     return max(4, most - most % 4)
 
@@ -170,10 +204,34 @@ class _Writer:
     def __init__(self, song: dict, scenes: dict | None = None):
         self.song = song
         self.sections = _ids(song, scenes)[1]
+        self.scenes = dict(scenes or {})
         self.made: dict[tuple, str] = {}
         self.out: list[str] = []
         self.loose = False  # a lane or a trimmed block was left behind
-        self.cap = _cap(song)
+
+    def _clocked(self, now: dict) -> dict | None:
+        """The section whose clock a part keeps: the one its sounding cells
+        share. None for the song's own — silence, or Perform's scenes of
+        several clocks, which its launcher played on one. The song's
+        sections are only ever launched together on one clock: a log that
+        says otherwise was not played."""
+        used = {s: self.sections[s] for s, _b in now.values()}
+        keys = {
+            (
+                sm.section_meter(self.song, x),
+                sm.section_bpm(self.song, x),
+                sid if x.get("ramp") else None,
+            )
+            for sid, x in used.items()
+        }
+        if len(keys) > 1:
+            if all(s in self.scenes for s in used):
+                return None
+            raise SongError(
+                "The jam's sections are in different meters or tempos now: "
+                "they can't be written as one. Forget the jam and play it again."
+            )
+        return next(iter(used.values()), None)
 
     def _phase(self, sid: str, launched: int, a: int) -> int:
         """Bars into the source's loop at bar `a`."""
@@ -210,23 +268,34 @@ class _Writer:
         song, length = self.song, b - a
         if length <= 0:
             return
+        clock = self._clocked(now)
+        cap = _cap(song, clock)
         if not now:  # a rest between two launches
-            n = min(length, self.cap)
+            n = min(length, cap)
             self._add(f"{NAME} rest", n, 1, {}, None)
             return self.part(a + n, b, now)
+        if clock and clock.get("ramp"):  # cut where the ramp comes round
+            bars = int(clock["bars"])
+            into = (a - min(at for _s, at in now.values())) % bars
+            n = bars - into if into else length // bars * bars
+            if n and n < length:
+                self.part(a, a + n, now)
+                return self.part(a + n, b, now)
         phases = {t: self._phase(s, at, a) for t, (s, at) in now.items()}
         # every loop on its first bar, and a whole number of them: repeats
         if not any(phases.values()):
             loop = math.lcm(
                 *(sm.cycle_bars(song, self.sections[s]) for s, _b in now.values())
             )
-            if loop <= self.cap and length >= loop and length % loop == 0:
+            # (a ramped section's one pass is never longer than it was)
+            fits = loop <= cap or bool(clock and clock.get("ramp"))
+            if fits and length >= loop and length % loop == 0:
                 reps = min(length // loop, limits.MAX_SECTION_REPEATS)
                 self._add(None, loop, reps, now, phases)
                 return self.part(a + loop * reps, b, now)
-        if length > self.cap:
-            self.part(a, a + self.cap, now)
-            return self.part(a + self.cap, b, now)
+        if length > cap:
+            self.part(a, a + cap, now)
+            return self.part(a + cap, b, now)
         wants = [
             self._want(t, s, phases[t], length)
             for t, (s, _b) in now.items()
@@ -238,6 +307,20 @@ class _Writer:
                 self.part(a, a + 4, now)
                 return self.part(a + 4, b, now)
         self._add(None, length, 1, now, phases)
+
+    def _keep_clock(self, sec: dict, src: dict, into: int) -> None:
+        """The captured section's meter and tempo: its source's, and of a
+        ramp the stretch it plays, from `into` bars into the pass."""
+        sec |= {k: src[k] for k in ("meter", "bpm") if src.get(k)}
+        if not src.get("ramp"):
+            return
+        if not into and int(sec["bars"]) == int(src["bars"]):
+            sec["ramp"] = src["ramp"]
+            return
+        clock = sm.section_clock(self.song, src)
+        ends = (into, into + int(sec["bars"]))
+        lo, hi = (clock.tempo(n * clock.bar_beats) for n in ends)
+        sec |= {"bpm": lo, "ramp": hi}
 
     def _takes(self, src: dict, tid: str, phase: int, bars: int) -> list[dict]:
         """An audio track's takes in a part `bars` long that starts `phase`
@@ -275,8 +358,8 @@ class _Writer:
         sec["repeats"] = reps
         if one is not None:
             sec["color"] = one["color"]
-            # a scene's own clock (the song's sections keep none in a jam)
-            sec |= {k: one[k] for k in ("meter", "bpm") if one.get(k)}
+        if clock := self._clocked(now) if one or not self.scenes else None:
+            self._keep_clock(sec, clock, next(iter((phases or {}).values()), 0))
         cells: dict = {
             t["id"]: None for t in song["tracks"] if t["kind"] in sm.CELL_KIND
         }

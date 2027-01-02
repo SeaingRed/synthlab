@@ -156,7 +156,7 @@
   "json": null,
   "lab": null,
   "labmake": null,
-  "lane_label": "(target: 'str') -> 'str'",
+  "lane_label": "(target: 'str', song: 'dict | None' = None) -> 'str'",
   "lane_range": null,
   "library_by_family": null,
   "library_tags": null,
@@ -225,9 +225,11 @@
   "_scene_on": "(self, row: 'dict', there: 'dict', mine: 'bool') -> 'bool'",
   "_section_cache_key": "(ident: 'dict', gain: 'float') -> 'str'",
   "_section_mix": "(self, ident: 'dict', parts, prev, master_fx, task: 'Task' = QUIET) -> 'np.ndarray'",
+  "_sections_named": "(self, song: 'dict') -> 'list[tuple]'",
   "_sing_context": "(self) -> 'dict'",
   "_song_content_key": "(self, song: 'dict', master_fx) -> 'str'",
   "_song_drawer": "(self) -> 'dict | None'",
+  "_song_drawer_open": "(self) -> 'tuple | None'",
   "_song_idents": "(self, song: 'dict', master_fx) -> 'dict'",
   "_song_raw": "(self, song: 'dict', master_fx=(), task: 'Task' = QUIET) -> 'np.ndarray'",
   "_sound_track": "(self, p: 'dict | None', sec, track) -> 'dict | None'",
@@ -248,6 +250,7 @@
   "calibration": "(self) -> 'dict'",
   "carry_level": "(self, old: 'dict', new: 'dict') -> 'None'",
   "chain_context": "(self) -> 'dict'",
+  "chance_rests": "(self, view: 'str') -> 'dict'",
   "chords_context": "(self, view: 'str' = '') -> 'dict'",
   "clip_library_context": "(self, request: 'Request', view: 'str', clips: 'list[dict] | None' = None, *, full: 'bool' = False) -> 'dict'",
   "clip_library_html": "(self, request: 'Request', view: 'str | None' = None, *, part: 'str' = 'fragments/clip_library.html', oob: 'bool' = False, full: 'bool' = False) -> 'str'",
@@ -303,6 +306,7 @@
   "loops_context": "(self, view: 'str', *, session: 'bool' = False, q: 'str' = '', bank: 'bool' = False) -> 'dict'",
   "macro_context": "(self) -> 'dict'",
   "match_swap": "(self, was: 'looplevel.Voice | None') -> 'None'",
+  "mix_rack_context": "(self) -> 'dict'",
   "mixer_context": "(self) -> 'dict'",
   "moved": "(self, view: 'str', before: 'dict[str, Hashable]') -> 'list[str]'",
   "oob_regions": "(self, request: 'Request', *names: 'str', view: 'str | None' = None, oob: 'bool' = True) -> 'str'",
@@ -312,6 +316,7 @@
   "pool_beats": "(self) -> 'dict'",
   "preview_inputs": "(self, view: 'str', *, patch: 'Patch | None' = None, chain: 'dict | None' = None, mix: 'bool | None' = None, arr: 'dict | None' = None, **fields) -> 'RenderInputs'",
   "preview_trigger": "(self, request: 'Request | None' = None, view: 'str | None' = None) -> 'dict'",
+  "racked_track": "(self) -> 'dict | None'",
   "ready": "(self, view: 'str', result: 'RenderResult') -> 'dict'",
   "refresh": "(self, request: 'Request', view: 'str', before: 'dict[str, Hashable]', response, suppressed: 'frozenset[str]' = frozenset([]), moved: 'list[str] | None' = None)",
   "render": "(self, view: 'str', *, patch: 'Patch | None' = None, chain: 'dict | None' = None, mix: 'bool | None' = None, post: 'str | None' = None, register: 'str | None' = None, arrangement: 'Arrangement | None' = None, parts: 'tuple[str, ...] | None' = None, once: 'bool' = False) -> 'RenderResult'",
@@ -365,10 +370,12 @@
   "lane_swaps",
   "loop_held",
   "mix_previews",
+  "mix_rack",
   "notes",
   "perf",
   "pianos",
   "quiet_plans",
+  "section_memo",
   "song_levels",
   "song_memo",
   "sound_browse",
@@ -760,6 +767,19 @@
    null
   ],
   [
+   "chance-rests",
+   "fragments/chance_rests.html",
+   [],
+   [
+    "drums",
+    "perform",
+    "song"
+   ],
+   "_w_chance_rests",
+   "_ctx_chance_rests",
+   null
+  ],
+  [
    "meter-pick",
    "fragments/meter_pick.html",
    [],
@@ -915,6 +935,17 @@
    null
   ],
   [
+   "mix-rack",
+   "fragments/mix_rack.html",
+   [],
+   [
+    "mixer"
+   ],
+   "_w_mix_rack",
+   "_ctx_mix_rack",
+   null
+  ],
+  [
    "breed-parent",
    "fragments/breed_parent.html",
    [],
@@ -1043,6 +1074,7 @@
    "drum-bank",
    "kit-source",
    "drum-panels",
+   "chance-rests",
    "key-takes"
   ],
   "perform": [
@@ -1055,6 +1087,7 @@
    "status-bar",
    "perform-drums",
    "transport",
+   "chance-rests",
    "meter-pick",
    "launcher",
    "slots",
@@ -1127,6 +1160,7 @@
    "arp-pattern",
    "clip-library",
    "status-bar",
+   "chance-rests",
    "song-arranger",
    "song-pool",
    "song-shelf",
@@ -1145,6 +1179,7 @@
    "clip-library",
    "status-bar",
    "mixer-strips",
+   "mix-rack",
    "key-takes"
   ],
   "visuals": [

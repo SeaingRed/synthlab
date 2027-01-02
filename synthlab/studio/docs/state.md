@@ -25,7 +25,8 @@ layer, followers, `lanes` / `loop_mix`, the strip's actions),
 or, `push_fx_undo`, one session FX rack's chain before an edit
 (`synths.md`, "Undo of a rack edit") — `stash_for_load`'s step, and
 a `sound_step`'s (`presets.py`), which holds the rest of the sound too,
-the pattern undo ring, the song's undo / redo ring), `song.py` (`SongBridge`: `loop_to_section`,
+the pattern undo ring, the song's undo / redo ring, where an edit of the
+master chain is a step as well), `song.py` (`SongBridge`: `loop_to_section`,
 `section_to_loop`, `apply_pool_beat`, the track-sound edit),
 `drums.py` (`DrumBank`: the bank and the pattern library files),
 `presets.py` (`Presets`: preset and panel-preset files, `load_sound`,
@@ -199,9 +200,9 @@ them (the session payload and `RenderInputs.key()` use it, never
 `asdict`), and a reset scope's snapshot leaves an unset one out (revert
 puts it back to unset). So no saved state, baseline, key or pinned
 fixture gains a key (`tests/studio/test_drum_hits.py`). The beat's
-variations (`beat_vars`, `beat_var`) and the last generator
-(`beat_gen`) are session-only runtime fields of `state/drums.py`, like
-`beat_style`: in no payload. Keep domain rules as
+variations (`beat_vars`, `beat_var`) are in the payload, absent when unset
+(`schema.PAYLOAD_OPTIONAL`); the last generator (`beat_gen`) is a
+session-only runtime field of `state/drums.py`, like `beat_style`. Keep domain rules as
 leaves (`params.clamp`, drumlab specs, `clean_chain`, `CURVABLE`) rather
 than re-deriving them there.
 

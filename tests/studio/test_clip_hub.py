@@ -384,9 +384,15 @@ def test_a_beat_from_the_clip_previews_then_applies_as_one_step(client):
     cut = [n for n in a.drum_samples.values() if n.startswith("loop ")]
     assert cut, a.drum_samples  # the clip's own hits (those that stand alone)
     assert 'id="hub-list"' in r.text and "hub-undo" in r.text  # the list, out of band
-    # the hub's Undo takes ALL of it back, the cut hits with it
+    # and it is a beat loop, open on the drum grid: an edit there saves to it
+    kept = loops.load(s.data_dir, "loop beat")
+    assert kept["kind"] == "beat" and ["kick", 0] in kept["beat"]["steps"]
+    assert s.loop_edit_of(s.DRUM_LANE)["name"] == "loop beat"
+    # the hub's Undo takes ALL of it back, the cut hits and the loop with it
     r = client.post("/hub/undo", headers=HX)
     assert r.status_code == 200
+    assert not loops.exists(s.data_dir, "loop beat")
+    assert s.loop_edit_of(s.DRUM_LANE) is None
     assert s.arrangement == arr0 and not list((s.data_dir / "clips").glob("loop *"))
 
 

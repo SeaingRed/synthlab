@@ -31,5 +31,12 @@
             {% if loop.first %}data-cmd="Save the layer as a loop" data-cmd-group="Loops"{% endif %}
             title="save the layer you edit as a loop of {{ n | plural('bar') }}: its grid, the sound with its layers, the tempo and key">{{ n }}</button>
     {% endfor %}
+    <span class="caps" title="the layer and the drum grid’s beat, as one loop">+ beat</span>
+    {% for n in lp.loop_bars %}
+    <button type="button" class="btn btn-s barchip" hx-post="/loop/save" hx-swap="none"
+            hx-vals='{{ {"lane": "1", "bars": n, "beat": "1"} | tojson }}' hx-prompt="Name the loop (blank: named from what it is)"
+            {% if loop.first %}data-cmd="Save the layer and the beat as one loop" data-cmd-group="Loops"{% endif %}
+            title="save the layer you edit as a loop of {{ n | plural('bar') }} with the drum grid's beat in it: the two play, open and go to the song together">{{ n }}</button>
+    {% endfor %}
   </p>
 </div>

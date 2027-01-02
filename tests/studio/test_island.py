@@ -331,7 +331,9 @@ def test_every_island_states_a_budget_and_keeps_it():
     # recorder.js is the one recorder every take in time goes through;
     # findwords.js is what a search box means by a word — 135
     # keytempo.js is rendered keys kept at the tempo of the song — 136
-    assert len(islands) == 136, [p.name for p in islands]
+    # rests.js marks the notes and hits chance rests on every grid (roll.js and
+    # steps.js, the two grids, are each within a few lines of full) — 137
+    assert len(islands) == 137, [p.name for p in islands]
     stubs = {
         "roll.js": 292,
         "notefeel.js": 45,
@@ -339,7 +341,7 @@ def test_every_island_states_a_budget_and_keeps_it():
         "zoom.js": 70,
         "steps.js": 325,  # 270 + Kit's stacked hit lanes + the articulation lane
         "songsel.js": 120,
-        "jam.js": 260,  # 240 + the transport's hooks + a loop dropped in plays
+        "jam.js": 300,  # 260 + the clock a scene brings, a ramp in the pure half
     }
     for path in islands:
         if path.name in stubs:
@@ -514,6 +516,7 @@ def test_no_other_scripts_in_page(tmp_path):
         "/static/playdeck.js",
         "/static/projects.js",
         "/static/recorder.js",
+        "/static/rests.js",
         "/static/roll.js",
         "/static/rowsounds.js",
         "/static/samplerec.js",

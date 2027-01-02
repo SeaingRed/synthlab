@@ -17,6 +17,12 @@ is replaced (a project import, a revert or reset of the "song" scope, the
 v2 migration's note): it remembers which song object its steps lead to
 (`_song_undo_head`) and empties itself when the session's song is another.
 
+The master chain belongs to both: the loop and the song play through it. An
+edit of it is a step of the patch ring AND of the song's (`push_fx_undo`),
+each holding the chain before and after. A step moves the chain only while
+the chain is what that step left, so an edit undone in one ring (or a chain
+replaced since) is passed over in the other, and no undo takes two edits back.
+
 A mixin: an undo step is a snapshot of `patch` / `arrangement`, and a pop
 assigns them.
 """
@@ -133,6 +139,7 @@ class History:
     _song_undo_at: float
     _song_undo_head: dict | None
     _song_undo_sound: dict | None
+    fx_master: list
     active_layer: int
     baselines: dict
     macros: list[dict]
@@ -560,9 +567,11 @@ class History:
             if lane == DRUM_LANE:
                 # (the beat keeps the name the bank or its style gave it)
                 was = loops.load(self.data_dir, e["name"]) or {}
-                word = (was.get("beat") or {}).get("name") or e["name"]
-                beat = self.pattern_from_arrangement(word)
+                held = was.get("beat") or was.get("drums") or {}
+                beat = self.pattern_from_arrangement(held.get("name") or e["name"])
                 changes = {"beat": beat, "arr": {"bars": beat["bars"]}, "edited": True}
+                if was.get("kind") == "notes":  # the beat its notes carry
+                    changes = {"drums": beat}
             else:
                 moved = any(
                     now.get(k) != e["base"].get(k)
@@ -616,20 +625,27 @@ class History:
         targets back too. The step
         remembers the track whose sound was being edited (None: the
         loop's), and is skipped by an undo made outside that edit: a drum
-        track's kit edit swaps the drum bus without swapping this ring."""
+        track's kit edit swaps the drum bus without swapping this ring. The
+        master chain is the song's too: its edit is a step of the song's ring
+        as well (`_song_master_step`), except under the second hand, whose
+        master chain is its own."""
         chain = self.fx_chain(scope)
         if chain is None or chain == before:
             return
+        if scope == "master" and not self.hand_live:
+            self._song_master_step(before, key)
         now = monotonic()
         last = self._history[-1] if self._history else {}
         joins = key and _FX_STEP in last and last["key"] == key
         if joins and now - self._history_at < self.UNDO_COALESCE_S:
             self._history_at = now
+            last["after"] = copy.deepcopy(chain)
             return
         self._history.append(
             {
                 _FX_STEP: scope,
                 "chain": copy.deepcopy(before),
+                "after": copy.deepcopy(chain),
                 "key": key,
                 "track": self.song_edit_track,
                 **({"knob_targets": knobs} if knobs is not None else {}),
@@ -672,6 +688,10 @@ class History:
                     self.baselines["sound"] = base
                 return True
             chain = self.fx_chain(step[_FX_STEP])
+            # the master chain moved on since (undone on the Mix page, edited
+            # while another layer's ring was in): that edit is not this step's
+            if step[_FX_STEP] == "master" and chain != step["after"]:
+                continue
             if chain is not None and step["track"] == self.song_edit_track:
                 chain[:] = copy.deepcopy(step["chain"])
                 self.tidy_drum_fx()
@@ -689,6 +709,9 @@ class History:
     # often it is undone and redone: {"undone": bool}. Who made the edit keeps
     # it (a turn of the Assistant) and knows its step from another of the same
     # label, and whether it stands, after the ring has let go of it too.
+    # An edit of the master chain is a step with `master` = {"before", "after"}
+    # in place of a song (the song object is the same one): undo and redo put
+    # that chain back, and pass over a step the chain has moved on from.
 
     SONG_UNDO_CAP = 48
     # the steps' songs as compact JSON, both stacks together. Measured: a
@@ -734,16 +757,48 @@ class History:
     def _song_size(song: dict) -> int:
         return len(json.dumps(song, separators=(",", ":"), default=str))
 
-    def _song_step(self, before: dict, label: str, key: str | None) -> None:
+    def _song_step(
+        self,
+        before: dict | None,
+        label: str,
+        key: str | None,
+        master: dict | None = None,
+    ) -> None:
         stamp = {"undone": False}
         step = {"label": label, "key": key, "song": before, "stamp": stamp}
-        self._song_undo.append({**step, "size": self._song_size(before)})
+        if master is not None:
+            step["master"] = master
+        self._song_undo.append({**step, "size": self._song_size(master or before)})
         self._song_redo = []
         del self._song_undo[: -self.SONG_UNDO_CAP]
         while (
             len(self._song_undo) > 1 and self.song_undo_bytes() > self.SONG_UNDO_BYTES
         ):
             del self._song_undo[0]
+
+    def _song_master_step(self, before: list, key: str | None) -> None:
+        """The master chain has just moved off `before`: one step of the
+        song's ring, a knob's drag (`key`) joined as a fader's is."""
+        self._song_ring(self.song)
+        now = monotonic()
+        top = self._song_undo[-1] if self._song_undo else {}
+        joins = key is not None and "master" in top and top["key"] == key
+        if joins and now - self._song_undo_at < self.UNDO_COALESCE_S:
+            top["master"]["after"] = copy.deepcopy(self.fx_master)
+        else:
+            move = {"before": before, "after": self.fx_master}
+            self._song_step(None, "master effects", key, copy.deepcopy(move))
+        self._song_undo_at = now if key is not None else -math.inf
+
+    def _song_stands(self, step: dict, side: str) -> bool:
+        """Can this step still be moved? A song's always; the master chain's
+        while the chain is the `side` ("after" to undo, "before" to redo)
+        the step would move it from."""
+        return "master" not in step or self.fx_master == step["master"][side]
+
+    def _song_next(self, steps: list[dict], side: str) -> dict | None:
+        """The step an undo (`side` "after") or a redo ("before") moves."""
+        return next((s for s in reversed(steps) if self._song_stands(s, side)), None)
 
     def song_undo_relabel(self, label: str) -> None:
         """Name the newest step for what it now holds: a run of starters is
@@ -795,13 +850,24 @@ class History:
         self._song_undo_at = now if key is not None else -math.inf
         self._song_sound_sync()
 
-    def _song_swap(self, source: list[dict], sink: list[dict]) -> str | None:
-        self._song_ring(self.song)
+    def _song_swap(self, undoing: bool) -> str | None:
+        self._song_ring(self.song)  # (may replace either stack: read them after)
+        source, sink = self._song_undo, self._song_redo
+        have, want = "after", "before"
+        if not undoing:
+            source, sink, have, want = sink, source, want, have
+        while source and not self._song_stands(source[-1], have):
+            source.pop()
         if not source:
             return None
         step = source.pop()
+        step["stamp"]["undone"] = undoing
+        if "master" in step:
+            self.fx_master[:] = copy.deepcopy(step["master"][want])
+            sink.append(step)
+            self._song_undo_at = -math.inf
+            return step["label"]
         sink.append({**step, "song": self.song, "size": self._song_size(self.song)})
-        step["stamp"]["undone"] = sink is self._song_redo
         self.song = self._song_undo_head = step["song"]
         self._song_undo_at = -math.inf  # the next edit is a fresh step
         self._song_sound_sync()
@@ -809,12 +875,14 @@ class History:
 
     def song_undo(self) -> str | None:
         """Put the song back as it was before the newest step's edit.
-        Returns the step's label, or None when there is nothing to undo."""
-        return self._song_swap(self._song_undo, self._song_redo)
+        Returns the step's label, or None when there is nothing to undo.
+        A master chain's step puts that chain back and leaves the song object
+        alone (which is how a route tells the two apart)."""
+        return self._song_swap(True)
 
     def song_redo(self) -> str | None:
         """Take back the last undo. Returns its label, or None."""
-        return self._song_swap(self._song_redo, self._song_undo)
+        return self._song_swap(False)
 
     def song_undo_state(self) -> dict:
         """What the Song page's undo / redo buttons say: the label of the
@@ -822,9 +890,11 @@ class History:
         are, and the keys of the undone steps (a take whose step is undone
         has no undo of its own left: `routes/song.py`)."""
         self._song_ring(self.song)
+        undo = self._song_next(self._song_undo, "after")
+        redo = self._song_next(self._song_redo, "before")
         return {
-            "undo": self._song_undo[-1]["label"] if self._song_undo else None,
-            "redo": self._song_redo[-1]["label"] if self._song_redo else None,
+            "undo": undo["label"] if undo else None,
+            "redo": redo["label"] if redo else None,
             "depth": len(self._song_undo),
             "undone": [s["key"] for s in self._song_redo if s["key"]],
         }
@@ -832,12 +902,15 @@ class History:
     def song_undo_stamp(self) -> dict | None:
         """Which step is the newest: its own `stamp`, or None."""
         self._song_ring(self.song)
-        return self._song_undo[-1]["stamp"] if self._song_undo else None
+        step = self._song_next(self._song_undo, "after")
+        return step["stamp"] if step else None
 
     def song_before(self) -> dict | None:
-        """The song the newest step would bring back (read, never written)."""
+        """The song the newest step would bring back (read, never written);
+        None when there is none, or the step is the master chain's."""
         self._song_ring(self.song)
-        return self._song_undo[-1]["song"] if self._song_undo else None
+        step = self._song_next(self._song_undo, "after")
+        return step["song"] if step else None
 
     def song_undo_sound(self, track_id: str, label: str) -> None:
         """Synths is about to edit a track's sound in place: remember the
@@ -852,7 +925,8 @@ class History:
         (`rename_clip_refs` rewrites the live song in place), or an undo
         would bring back a name the clip store no longer has."""
         for step in self._song_undo + self._song_redo:
-            _map_song(step["song"], fn)
+            if step["song"] is not None:
+                _map_song(step["song"], fn)
 
     def song_undo_clips(self) -> dict[str, int]:
         """How many of the ring's steps (undo and redo) hold each clip, as
@@ -865,6 +939,8 @@ class History:
             return {}
         out: dict[str, int] = {}
         for step in self._song_undo + self._song_redo:
+            if step["song"] is None:
+                continue
             takes, shots = song_clip_names(step["song"])
             for c in set(takes) | set(shots):
                 out[c] = out.get(c, 0) + 1
@@ -878,6 +954,6 @@ class History:
             return {}
         out: dict[str, int] = {}
         for step in self._song_undo + self._song_redo:
-            for sid in {x["source"] for x in step["song"].get("long") or ()}:
+            for sid in {x["source"] for x in (step["song"] or {}).get("long") or ()}:
                 out[sid] = out.get(sid, 0) + 1
         return out

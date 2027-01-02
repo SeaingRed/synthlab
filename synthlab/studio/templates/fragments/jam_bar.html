@@ -13,6 +13,10 @@
    renders — so nothing here is a second render path, and the bar says what
    that means: tracks before the master chain.
 
+   A scene's head carries its section's clock (meter, tempo, a ramp's bar
+   lines): launching it makes that the jam's, and a pad of a section on
+   another clock then waits for its scene (jam.js says so on the pad).
+
    Included from song_arranger.html (inside #song-arranger, so every song
    edit redraws it with the playlist; jam.js lays what is sounding and
    queued back over the new markup). Rendered only when a pad would be:
@@ -21,7 +25,7 @@
    and the log are the page's. One tab stop (the grid: jam.js gives it a
    roving cursor); every action is a `data-cmd`. #}
 {%- set jam_beats = meter.bar_beats(song.get("meter") or "4/4") -%}
-<div id="jam" class="jam" data-bpm="{{ song.bpm }}" data-bar-beats="{{ jam_beats }}" data-max-events="{{ limits.MAX_JAM_EVENTS }}">
+<div id="jam" class="jam" data-max-events="{{ limits.MAX_JAM_EVENTS }}">
   <div class="jam-bar module" role="toolbar" aria-label="Jam">
     {#- the bar clock: the beat of the jam's bar, and what lands next -#}
     <span class="jam-clock" aria-hidden="true">{% for _ in range(jam_beats | round(0, "ceil") | int) %}<i class="led"></i>{% endfor %}</span>
@@ -63,13 +67,15 @@
                          7: 'data-cmd="Launch scene 7" data-keys="Alt+7"', 8: 'data-cmd="Launch scene 8" data-keys="Alt+8"',
                          9: 'data-cmd="Launch scene 9" data-keys="Alt+9"'} %}
           {% for sec in song.sections %}
+          {% set clk = jam_clocks[sec.id] %}
           <th scope="col" class="jam-col" style="--section-color: {{ sec.color }}">
             <button type="button" class="jam-scene" id="jam-scene-{{ sec.id }}" data-jam="scene" data-section-id="{{ sec.id }}" tabindex="-1"
-                    aria-pressed="false"{% if sec.id in song_timed %} aria-disabled="true"{% endif %}
+                    aria-pressed="false" data-meter="{{ clk.meter }}" data-bpm="{{ clk.bpm }}" data-bar-beats="{{ clk.beats }}"
+                    data-clock="{{ clk.says }}"{% if clk.lines is defined %} data-lines="{{ clk.lines | tojson }}"{% endif %}
                     {% if loop.index in cmds %}{{ cmds[loop.index] | safe }} data-cmd-group="Jam"{% endif %}
-                    title="Launch {{ sec.name }}: every track's part of it, on the next quantise point{% if loop.index <= 9 %} (Alt+{{ loop.index }}){% endif %}{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
+                    title="Launch {{ sec.name }}: every track's part of it, on the next quantise point{% if loop.index <= 9 %} (Alt+{{ loop.index }}){% endif %}{% if clk.own %} · {{ clk.says }}: the jam's bars become its own as it starts{% endif %}">
               <span class="jam-scene-name">▶ {{ sec.name }}</span>
-              <span class="jam-scene-len">{{ sec.bars }} bar{{ "" if sec.bars == 1 else "s" }}</span>
+              <span class="jam-scene-len">{{ sec.bars }} bar{{ "" if sec.bars == 1 else "s" }}{% if clk.own %} · {{ clk.says }}{% endif %}</span>
             </button>
           </th>
           {% endfor %}
@@ -94,10 +100,10 @@
           <td class="jam-cell" data-section-id="{{ sec.id }}" data-track-id="{{ t.id }}" data-kind="{{ {'drums': 'drums', 'synth': 'notes'}.get(t.kind, 'audio') }}">
             {% if p or art %}
             <button type="button" class="jam-pad" id="jam-pad-{{ sec.id }}-{{ t.id }}" data-jam="pad" tabindex="-1"
-                    data-section-id="{{ sec.id }}" data-track-id="{{ t.id }}" aria-pressed="false"{% if sec.id in song_timed %} aria-disabled="true"{% endif %}
+                    data-section-id="{{ sec.id }}" data-track-id="{{ t.id }}" aria-pressed="false"
                     style="--pattern-color: {{ track_colors[t.id] }}"
                     aria-label="{{ t.name }}: {{ name }}, from {{ sec.name }}"
-                    title="{{ t.name }} plays {{ name }} (its part of {{ sec.name }}) from the next quantise point · Shift+Enter: the whole scene · Backspace: stop the track{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
+                    title="{{ t.name }} plays {{ name }} (its part of {{ sec.name }}) from the next quantise point · Shift+Enter: the whole scene · Backspace: stop the track">
               <span class="jam-pic" aria-hidden="true">
                 {%- if p %}<svg class="cell-thumb-{{ p.kind }}" viewBox="0 0 1 1" preserveAspectRatio="none"><use href="#thumb-{{ pid }}" width="1" height="1"/></svg>
                 {%- elif art.wave %}<i class="wave" style="--wave: url('{{ art.wave }}')"></i>{% endif -%}

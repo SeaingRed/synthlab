@@ -199,7 +199,8 @@
 
   // ---- drags: a Loops panel row onto a slot, a slot onto a slot -------------------------
   let from = null;
-  const fits = (c, kind) => c && (kind === "beat") === (c.dataset.kind === "beat");
+  // (a loop of notes that carries a beat goes on the drums too: its beat plays there)
+  const fits = (c, kind) => c && ((kind === "beat") === (c.dataset.kind === "beat") || (!from && "lpBeat" in root.dataset));
   document.addEventListener("dragstart", (e) => {
     const b = e.target.closest?.("#slots .sl-slot[draggable]");
     if (!b) return;

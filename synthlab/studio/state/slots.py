@@ -126,6 +126,14 @@ class Slots:
         rows[row]["slots"][lane] = name
         self._set_rows(rows, undo=undo)
 
+    def place_loop(self, lane: int, row: int, name: str, beat: bool) -> None:
+        """A loop dropped on slot (`lane`, `row`); `beat`: the beat it
+        carries into the row's drums slot too. One undo step."""
+        rows = self._rows_to(row)
+        for i in {lane, DRUM_LANE} if beat else {lane}:
+            rows[row]["slots"][i] = name
+        self._set_rows(rows)
+
     def move_slot(self, frm: tuple[int, int], to: tuple[int, int], keep: bool) -> None:
         """A slot dragged onto another (of a lane of its kind): the loop
         goes there, and — `keep`, a Ctrl-drag — stays where it was too."""

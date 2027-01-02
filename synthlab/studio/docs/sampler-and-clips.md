@@ -137,11 +137,10 @@ drawer it opens.
   is in no clip group (`cliplib.LOOP_GROUPS`: its audio and its
   loop are one row), and the drawer's watch leaves a take's files and its
   usage to the Loops' watch (`looplib.watch`). **The rail's number is
-  the loops'** (`looplib.context`'s `total`, `.loop-count`; not the
-  clip store's, which counts a loop's audio and the risers in it — "Loops
-  6" with 2 loops); the comfy top bar adds "· clips N" (`.clip-count`,
-  `cliplib.library`'s `clips`: the clips that are not a loop's audio),
-  which the compact rail leaves out. On Song a row with audio drags onto an audio track as a
+  the clips'** (`.clip-count`, `cliplib.library`'s `clips`: those that are
+  not a loop's audio); "· loops N" (`.loop-count`, `looplib.context`'s
+  `total`) follows it where there is room, and is in the button's
+  accessible name in the compact rail, which leaves it out. On Song a row with audio drags onto an audio track as a
   clip row does.
 - **Groups**, from each clip's meta (`cliplib.kind_of`), in this order:
   one per Lab song *and the stems the clip plays* ("WOMAN IN LOVE ·
@@ -249,8 +248,8 @@ drawer it opens.
 
 **A keys take** (⏺ Rec in the keyboard dock: `keys-and-midi.md`, "⏺ Rec";
 `keytakes.py`) is a clip whose meta says `source: "keys"` and carries
-what it is: `kept` (true: one Rec keeps it with its loop; false on an
-older take until ★ Keep), bpm, bars, `at`,
+what it is: `kept` (true: one Rec keeps it with its loop; false on a
+take an older version saved), bpm, bars, `at`,
 the key, the meter when not 4/4, and `sound` — the id of the whole sound that played it in
 `studio_data/takesounds/` (by content: a format-2 preset; not in a
 project bundle, so a bundled take keeps its notes and audio, not its
@@ -1303,7 +1302,8 @@ duplicates, `limits.MAX_PROJECT_ZIP_MEMBERS` / `_UNCOMPRESSED`, each
 entry read no further than it declares, clips plain 16-bit PCM WAVs,
 metas JSON objects. The Voice page's take is `voice/<id>.wav` (mono 16-bit
 at `SR`, a take's length at most; one that doesn't hash to its name is
-skipped), and its carrier clip is among the clips. The project loads first; then samples whose content
+skipped), and its carrier clip is among the clips. Long audio's Lab songs
+are `sources/<id>/` (`sample-lab.md`, "Project export"). The project loads first; then samples whose content
 doesn't hash to their name are **skipped** (logged), and a clip **never
 overwrites**: same name + same bytes is reused, a name taken by different
 audio installs the incoming clip as "name 2" (clear of the bundle's own

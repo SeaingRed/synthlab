@@ -828,8 +828,8 @@ bit for bit).
   true-stereo sample's right side rides `OR` (osc1) / `OR2` (osc2) into the
   stack's right channel — osc2's ringing osc1 per channel and bending it by
   its mean (`synth._mono`). A cloud on osc2 ringing a mono osc1 is refused:
-  the engine's ring (`_times(o1, o2)`, mono times stereo) raises there, so
-  no render exists to match.
+  the engine's ring makes osc1 stereo there (`synth._plus`), which the
+  voice's does not, so the keys take the `/note` WAV.
 - **Both engines run it in JS** (as the sampler's reads and pluck's loop):
   the module has no granular shape, so a voice holding a cloud runs the JS
   stack and post() in the module. No voice.ts change, no new module bytes.

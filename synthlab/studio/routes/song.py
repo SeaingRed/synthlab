@@ -98,6 +98,7 @@ from ..service.songpage import lane_choices
 from ..state import ALL_DRUM_ROWS, Arrangement, key_ladder, kit_rows
 from ..words import plural
 from .drums import _extend_hits, _extend_vel
+from .fx import master_moved
 from .songedit import (
     clean_title,
     commit_song,
@@ -383,12 +384,15 @@ def pattern_play_wav(
 def song_undo(request: Request, svc: Svc) -> Response:
     """Ctrl+Z on the Song page: the song as it was before its newest edit
     (any `commit_song`, "Add loop to song", a track's sound edited on Synths).
-    Every stroke, tool, cell, section, track, lane and take is one step."""
+    Every stroke, tool, cell, section, track, lane and take is one step,
+    and so is an edit of the master effects, whichever page made it."""
     s = svc.state
     old = s.song
     label = s.song_undo()
     if label is None:
         return svc.toast("Nothing to undo in the song.")
+    if s.song is old:
+        return master_moved(svc, request, f"Undid: {label}")
     return song_moved(svc, old, f"Undid: {label}")
 
 
@@ -401,6 +405,8 @@ def song_redo(request: Request, svc: Svc) -> Response:
     label = s.song_redo()
     if label is None:
         return svc.toast("Nothing to redo in the song.")
+    if s.song is old:
+        return master_moved(svc, request, f"Redid: {label}")
     return song_moved(svc, old, f"Redid: {label}")
 
 
@@ -893,15 +899,15 @@ def _dock_follows(s, track_id, request: Request) -> None:
 
 @router.get("/song/track/{track_id}/lanes")
 def track_lanes(track_id: str, svc: Svc) -> Response:
-    """What a track can automate, as a menu's options: its level, its
-    sound's fields, a group an effect. The playlist's "automate…" menu asks
+    """What a track can automate, as a menu's options: its level, its sends,
+    its sound's fields, a group an effect. The playlist's "automate…" menu asks
     as it is reached for: drawn in every row it was a hundred options a
     track, in a region every edit redraws."""
     song = svc.state.song
     ti = sm.track_index(song, track_id)
     if ti is None:
         return Response(status_code=404)
-    plain, units = lane_choices(song["tracks"][ti])
+    plain, units = lane_choices(song, song["tracks"][ti])
     out = ['<option value="" selected>＋ automate…</option>']
     out += [
         f'<option value="{escape(target)}">{escape(label)}</option>'
@@ -1221,8 +1227,9 @@ def _lane_points(raw: str) -> list[list[float]]:
 @router.post("/song/cell/auto")
 def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
     """A cell's automation lanes (`song_model.set_lane`): `section_id`,
-    `track_id`, `target` ("gain", a curvable field, or a parameter of one
-    of the track's FX units: "fx:<unit id>:<kind>:<param>") and `op`:
+    `track_id`, `target` ("gain", its send to a return: "send:<return id>",
+    a curvable field, or a parameter of one of the track's FX units:
+    "fx:<unit id>:<kind>:<param>") and `op`:
 
     - `add`: a new lane, flat at where the sound rests (`sm.lane_rest`), so
       nothing moves until it is shaped;
@@ -1235,9 +1242,10 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
       0..1 (the drawer's graph, lanepoints.js), 2 to MAX_LANE_POINTS;
     - `remove` (also of a lane whose FX unit is gone).
 
-    The drawer's menu names an FX unit that has no id yet by its place
-    ("fx:@<index>:<kind>:<param>"); `add` gives the unit its id
-    (`sm.claim_fx_target`) in the same commit, so one Ctrl+Z takes both
+    The menus name an FX unit that has no id yet by its place
+    ("fx:@<index>:<kind>:<param>"), and a return not made yet by its
+    ("send:@1"); `add` gives the unit its id, or makes the default return
+    (`sm.claim_lane_target`), in the same commit, so one Ctrl+Z takes both
     back. A lane makes the section render as one pass, so a section too long for
     that (`MAX_SECTION_SECONDS`) refuses the lane. The drawer and the cell's
     marker come back by their region watches."""
@@ -1249,8 +1257,8 @@ def cell_auto(request: Request, form: StrForm, svc: Svc) -> Response:
         if op == "remove":
             sm.remove_lane(song, sid, tid, posted)
             return
-        target = sm.claim_fx_target(track, posted) if op == "add" else posted
-        if target not in sm.lane_targets(track):
+        target = sm.claim_lane_target(song, track, posted) if op == "add" else posted
+        if target not in sm.lane_targets(track, song):
             raise sm.SongError(f"{track['name']} can't automate that.")
         if op == "add":
             if any(ln["target"] == target for ln in sm.cell_lanes(sec, tid)):
@@ -1845,18 +1853,34 @@ def section_to_loop(request: Request, section_id: str, svc: Svc) -> Response:
     (`HX-Location`). The song itself is unchanged."""
     s = svc.state
     i = sm.section_index(s.song, section_id)
-    trimmed = s.song["sections"][i].get("spans") if i is not None else None
-    if not s.section_to_loop(section_id):
+    sec = s.song["sections"][i] if i is not None else {}
+    trimmed, left = sec.get("spans"), []
+    sends = any(
+        t.get("sends") for t in s.song["tracks"] if sec.get("cells", {}).get(t["id"])
+    )
+    if not s.section_to_loop(section_id, left):
         return svc.toast("No such section.")
     s.save()
     loc = {"path": "/view/perform", "target": "#view", "swap": "outerHTML"}
     headers = {"HX-Location": json.dumps(loc)}
+    said = []
+    if left:
+        said.append(
+            f"The loop has {limits.LAYER_SLOTS} layers: {', '.join(left)} stayed in "
+            "the song."
+        )
     if trimmed:
         # the loop has one pattern a lane, start to end: no spans
         n = len(trimmed)
-        said = (
+        said.append(
             f"The loop has no trimmed blocks: {n} block{'' if n == 1 else 's'} of "
             "this section opened as the whole pattern."
         )
+    if stays := [
+        x for x, on in (("automation", sec.get("auto")), ("sends", sends)) if on
+    ]:
+        said.append(f"The section's {' and '.join(stays)} stayed in the song.")
+    if said:
+        said = " ".join(said)
         headers["HX-Trigger"] = json.dumps({"studio-toast": {"message": said}})
     return Response(status_code=200, headers=headers)

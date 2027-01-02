@@ -24,7 +24,9 @@
 //     frozen track (❄) keep their rendered source.
 // Sources ring past their pass (the tail is in the buffer), so nothing is
 // folded and a pass cut short rings on as a stopped note does.
-// Budget: <= 436 code lines. (430 -> 436: a ramped pass's tempo)
+//   - A send's lane (a throw) is read along as its pass plays; the strip's
+//     own level is back where the next pass has none.
+// Budget: <= 446 code lines. (430 -> 436: a ramped pass's tempo; 446: a send's lane)
 
 (() => {
   "use strict";
@@ -126,6 +128,17 @@
     if (same || asked > h.at + HAND) { hand.delete(t.id); return t; }
     return { ...t, ...said };
   }
+  // the sends a lane moves in the pass that sounds: {"track return": its level
+  // now}; it holds the send, and the last of one hands it back to the strip
+  let thrown = new Map();
+  setInterval(() => {
+    if (!on || !graph) return;
+    const t = now(), was = thrown, h = [...handles].find((x) => x.m && !x.dead && x.e.at <= t && t < x.e.at + x.e.dur);
+    thrown = new Map();
+    for (const tr of h?.m.tracks ?? []) for (const [rid, v] of Object.entries(tr.send_lanes ?? {})) thrown.set(`${tr.id} ${rid}`, v[Math.min(v.length - 1, Math.round((t - h.e.at + h.e.offset) * h.m.lane_hz))]);
+    for (const [k, x] of thrown) { const [id, rid] = k.split(" "), s = graph.tracks.get(id)?.sends.get(rid); if (s) to(s.gain, x, 0.015); }
+    if ([...was.keys()].some((k) => !thrown.has(k))) mix();
+  }, 25);
   let desk = null; // the newest manifest: every strip as the server has it
   function mix() {
     if (!desk || !graph) return;
@@ -136,7 +149,7 @@
       for (const [id, level] of g.sends) {
         let s = n.sends.get(id);
         if (!s) { s = new GainNode(ctx, { gain: 0 }); n.out.connect(s).connect(ret(id).in); n.sends.set(id, s); }
-        to(s.gain, level);
+        to(s.gain, thrown.get(`${g.id} ${id}`) ?? level);
       }
     }
     for (const t of rows) if (voice?.tid === t.id) voice.level(t.gain, t.trim);
@@ -253,13 +266,14 @@
 
   // ---- the live voice ------------------------------------------------------------
   const frozen = () => new Set((store("synthlab.frozen") || "").split(",").filter(Boolean));
-  // the synth track whose Sound or FX is open (songinsp.js), unless ❄
-  function voiced() {
-    const part = $("view")?.dataset.insp, d = $("song-drawer");
-    if (!on || !["sound", "fx"].includes(part) || !$("song-dock")?.dataset.track) return "";
-    const id = $("song-dock").dataset.track, kind = $(`trk-${id}`)?.dataset.kind;
-    return kind === "synth" && !frozen().has(id) && d ? id : "";
+  // the synth track whose Sound or FX is open (songinsp.js; on the Mix page
+  // the strip's own rack, mixer.js), unless ❄
+  function opened() {
+    const rack = $("mix-rack"), id = $("song-dock")?.dataset.track;
+    if (rack) return rack.matches(":popover-open") ? rack.dataset : {};
+    return id && $("song-drawer") && ["sound", "fx"].includes($("view")?.dataset.insp) ? { track: id, kind: $(`trk-${id}`)?.dataset.kind } : {};
   }
+  const voiced = () => { const { track: id, kind } = opened(); return on && kind === "synth" && !frozen().has(id) ? id : ""; };
   let voice = null; // {tid, now (the score it plays), ask(h), begin(h), level(g), push(field, value), end()}
   const byVoice = (h, id) => voice?.tid === id && !!h.score?.live;
   function makeVoice(tid) {
@@ -459,9 +473,9 @@
       const id = tr.id.slice(4);
       tr.toggleAttribute("data-voiced", !!voice?.now?.live && voice.tid === id); tr.toggleAttribute("data-frozen", ice.has(id));
     }
-    const say = $("insp-live");
+    const say = $("insp-live") ?? $("mix-rack-live");
     if (say) {
-      const id = $("song-dock")?.dataset.track, rendered = "It plays its render: a change is heard about a second later";
+      const id = opened().track ?? $("song-dock")?.dataset.track, rendered = "It plays its render: a change is heard about a second later";
       const txt = !clock().playing ? "" : voice?.now?.live ? "live: heard as you turn it" : voice?.now?.why ? `rendered: ${voice.now.why}` : ice.has(id) ? "❄ frozen: it plays its render" : "";
       if (say.textContent !== txt) { say.textContent = txt; say.title = voice?.now?.why ? rendered : ""; }
     }
@@ -508,6 +522,7 @@
   }, 1500);
   document.addEventListener("htmx:after:settle", wire);
   document.addEventListener("synthlab:insp", wire);
+  document.addEventListener("toggle", (e) => { if (e.target.id === "mix-rack") wire(); }, true); // (the Mix page's rack opened or shut)
   document.addEventListener("DOMContentLoaded", () => { wire(); paint(); });
   Object.assign(S, { songLive: { pass, soon, prep, ended, edited, enter, off, get on() { return on; }, get pinned() { return pinned; } } });
 })();

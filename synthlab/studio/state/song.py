@@ -288,11 +288,12 @@ class SongBridge:
                 self._layer_undo.pop(i, None)
         self.show_notes()  # the roll's window back on the loop's notes
 
-    def section_to_loop(self, section_id) -> bool:
+    def section_to_loop(self, section_id, left: list[str] | None = None) -> bool:
         """Open a section in the working loop: its patterns and its tracks'
         sounds — the main lane into the active slot, the other lanes into
-        the other slots in order (a lane past the third has no slot and is
-        left out) — but a lane that is one of the second hand's sounds goes
+        the other slots in order (past the third there is no slot: a silent
+        lane is left out first, and the names of those left out go in
+        `left`) — but a lane that is one of the second hand's sounds goes
         back to that hand (`take_section_lanes`). The master FX stay the
         session's. Ends any track edit.
         ONE pattern undo step (Ctrl+Z on Perform) puts the loop back as it
@@ -332,9 +333,15 @@ class SongBridge:
             active["muted"] = bool(p["main"]["muted"])
             active["silent"] = bool(p["main"]["silent"])
             active["gain"] = p["main"]["gain"]
-        others = self.take_section_lanes(
-            [schema.conform(lay, n.LAYER) for lay in p["layers"]]
-        )
+        lanes = [schema.conform(lay, n.LAYER) for lay in p["layers"]]
+        names = {id(lay): x for lay, x in zip(lanes, p["lane_names"][1:], strict=True)}
+        others = self.take_section_lanes(lanes)
+        room = len(self.layers) - 1
+        kept = sorted(others, key=lambda lay: bool(lay["muted"]))[:room]
+        gone = [lay for lay in others if not any(lay is k for k in kept)]
+        others = [lay for lay in others if any(lay is k for k in kept)]
+        if left is not None:
+            left += [names[id(lay)] for lay in gone]
         for j in range(len(self.layers)):
             if j != self.active_layer:
                 self.layers[j] = others.pop(0) if others else _empty_layer()

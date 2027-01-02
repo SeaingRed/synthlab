@@ -4,6 +4,7 @@
 {% from "macros.html" import fill %}
 {% from "fragments/fx_units.html" import units %}
 {% from "fragments/fx_adder.html" import adder %}
+{% from "fragments/mix_chain.html" import chain_names %}
 {% set post = "/song/mix/return/" ~ r.id %}
 <fieldset class="panel mix-strip mix-return module" data-return="{{ r.id }}" data-ctx="Return {{ r.slot }}">
   <legend><span class="panel-name" title="{{ r.name }}: {{ r.rack | join(' → ') }}, fully wet · {{ r.feeds }} track{{ '' if r.feeds == 1 else 's' }} sending">{{ r.name }}</span>
@@ -30,7 +31,7 @@
   <span class="mix-rack" title="{{ r.feeds }} track{{ '' if r.feeds == 1 else 's' }} sending → {{ r.rack | join(' → ') }} → master">
     <svg class="cable{{ ' off' if not r.feeds }}" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 4C7 15 17 15 22 4"/><circle cx="2" cy="4" r="1.7"/><circle cx="22" cy="4" r="1.7"/></svg>
     <button type="button" class="btn btn-s btn-ghost mix-chain" popovertarget="ret-fx-{{ r.id }}" data-cmd="Effects of {{ r.name }}" data-cmd-group="Mix"
-            title="Its effects: add, order and set them. Every track sending here goes through all of it">{{ r.rack | join(' · ') if r.rack else 'no effects' }}</button>
+            title="{{ r.rack | join(' → ') if r.rack else 'No effects' }} · click to add, order and set them. Every track sending here goes through all of it">{{ chain_names(r.rack, "no effects") }}</button>
   </span>
   <div popover id="ret-fx-{{ r.id }}" class="pop return-fx" role="dialog" aria-label="Effects of {{ r.name }}">
     <fieldset class="fx-scope" aria-label="{{ r.name }} effects">

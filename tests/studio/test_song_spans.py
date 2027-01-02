@@ -1167,3 +1167,20 @@ def test_the_drawers_watch_follows_the_open_cells_span(spans):
     r = post_span(spans, section_id="s1", track_id="t1", at=1, len=1)
     assert watch(spans.app.state.svc, "song") != before
     assert 'id="song-drawer"' in r.text and "plays bars 2–2 of Intro" in r.text
+
+
+def test_open_in_perform_names_what_stayed_in_the_song(tmp_path):
+    """Six synth tracks into four layers: the two left out are named, a
+    muted one first."""
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        s = c.app.state.studio
+        c.post("/song/start", data={"style": "trance"}, headers=HX)
+        sec = max(s.song["sections"], key=lambda x: len(x["cells"]))
+        synth = [t for t in s.song["tracks"] if t["kind"] == "synth"]
+        on = [t for t in synth if sec["cells"].get(t["id"])]
+        assert len(on) == 6
+        on[1]["mute"] = True
+        r = c.post(f"/song/section/{sec['id']}/to-loop", headers=HX)
+        said = json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
+        assert f"{on[1]['name']}, {on[5]['name']} stayed in the song" in said
+        assert [bool(x.get("patch")) for x in s.layers].count(True) >= 3

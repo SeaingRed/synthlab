@@ -644,3 +644,109 @@ def test_every_strips_rows_line_up(tiled, server, size):
              Math.round(f.getBoundingClientRect().bottom))"""
     )
     assert len(set(faders)) == 1, faders  # the returns' too
+
+
+def test_a_strips_effects_open_over_it_and_one_undo_takes_one_edit_back(studio, server):
+    """A strip's chain used to leave the page; and one Ctrl+Z here took a
+    song edit back and the sound page's last tweak with it."""
+    page = _open(studio, server)
+    page.click('[data-mix-rack="t2"]')
+    page.wait_for_selector('#mix-rack:popover-open[data-track="t2"]')
+    assert page.locator('#view[data-view="mixer"]').count()
+    page.click("#mix-rack .empty-fx")
+    _wait(page, lambda: len(track(server, "t2")["fx"]) == 1, "the unit")
+    page.wait_for_selector("#mix-rack:popover-open .fx-unit")
+    studio.quiet()
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#mix-rack:not(:popover-open)", state="attached")
+
+    # a tweak of the sound the Synths page holds, then a master effect
+    page.evaluate(
+        """() => htmx.ajax('POST', '/fragment/patch',
+             {values: {cutoff: 700}, swap: 'none'})"""
+    )
+    _wait(page, lambda: abs(server.state.patch.cutoff - 700) < 1, "the tweak")
+    page.evaluate(
+        """() => htmx.ajax('POST', '/fragment/fx/add',
+             {values: {kind: 'delay', scope: 'master'}, swap: 'none'})"""
+    )
+    _wait(page, lambda: len(server.state.fx_master) == 1, "the master effect")
+    studio.quiet()
+    page.keyboard.press("Control+z")
+    _wait(page, lambda: not server.state.fx_master, "the master effect's undo")
+    studio.quiet()
+    assert len(track(server, "t2")["fx"]) == 1
+    assert abs(server.state.patch.cutoff - 700) < 1
+    page.keyboard.press("Control+z")
+    _wait(page, lambda: not track(server, "t2")["fx"], "the strip's undo")
+    page.keyboard.press("Control+Shift+z")
+    _wait(page, lambda: len(track(server, "t2")["fx"]) == 1, "the redo")
+    studio.quiet()
+    assert abs(server.state.patch.cutoff - 700) < 1
+
+
+@pytest.mark.parametrize("size", [(1366, 768), (1920, 1000)])
+def test_effect_names_are_read_whole(tiled, server, size):
+    from fastapi.testclient import TestClient
+
+    open_, _bare = tiled
+    hx = {"HX-Request": "true", "HX-Current-URL": f"{server.url}/view/mixer"}
+    c = TestClient(server.app, base_url=server.url)
+    c.post("/song/start", data={"style": "trance"}, headers=hx)
+    page = open_("mixer", *size)
+    cut = page.evaluate(
+        """() => [...document.querySelectorAll('.mix-chain')].filter((e) =>
+             e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+             .map((e) => e.textContent)"""
+    )
+    assert not cut
+
+
+def test_a_throw_is_heard_in_the_live_mixer_where_its_lane_is_up(studio, server):
+    """A send's lane, read along as the song plays live: the return is silent
+    while the lane is at nothing and sounds where it is up."""
+    from synthlab.studio import mixer
+    from synthlab.studio import song_model as sm
+
+    page = _open(studio, server)
+    made: list[str] = []
+
+    def throw(song: dict) -> None:
+        song["sections"][0] |= {"bars": 4, "repeats": 4}
+        made.append(mixer.slot_return(song, 1, make=True))
+        lane = [[0.0, 0.0], [0.5, 0.0], [0.51, 1.0], [1.0, 1.0]]
+        sm.set_lane(song, "s1", "td", f"send:{made[0]}", lane)
+
+    server.state.edit_song(throw)
+    page.reload()
+    page.wait_for_selector(f'.mix-return[data-return="{made[0]}"]')
+    page.click("#mix-play")
+    studio.wait_sound()
+    page.evaluate("() => { window.synthlab.songLive.enter(); }")
+    page.wait_for_function("() => window.synthlab.songLive.on", timeout=30000)
+    got = page.evaluate(
+        """(rid) => new Promise((done) => {
+             const S = window.synthlab, ctx = S.getCtx(), end = ctx.currentTime + 12;
+             const el = document.querySelector(`[data-meter="${rid}"]`);
+             const put = S.meterPut, seen = [];
+             S.meterPut = (e, name, v) => {
+               if (e === el && name === "--level") {
+                 const p = S.songClock().at(ctx.currentTime);
+                 if (p) seen.push([(ctx.currentTime - p.at + p.offset) / 8, v ?? 0]);
+               }
+               return put(e, name, v);
+             };
+             const timer = setInterval(() => {
+               if (ctx.currentTime < end) return;
+               clearInterval(timer); S.meterPut = put; done(seen);
+             }, 100);
+           })""",
+        made[0],
+    )
+    low = [v for at, v in got if 0.35 < at < 0.48]
+    high = [v for at, v in got if 0.6 < at < 0.98]
+    assert low and high, got[:5]
+    # (a second pass begins under the last one's echoes, dying away)
+    assert max(high) > 0.05 and max(low) < 0.1 * max(high), (max(low), max(high))
+    assert min(low) < 0.005
+    page.keyboard.press("Space")

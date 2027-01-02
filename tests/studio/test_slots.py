@@ -115,7 +115,7 @@ def test_the_launcher_draws_lanes_scenes_and_slots(client):
     # (⟲ Capture is the keys'), and the clip drawer's button "Clips"
     assert ">Scene → Song</button>" in html and "⟲ Capture → Song" not in html
     assert 'data-cmd="Scene → Song: the scenes you launched, as sections"' in html
-    assert '<span class="cb-label">Clips <span class="loop-count">' in html
+    assert '<span class="cb-label">Clips <span class="clip-count">' in html
     assert (
         "Drawer" not in html.split('id="clip-library"', 1)[1].split("</button>", 1)[0]
     )

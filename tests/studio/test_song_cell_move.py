@@ -89,7 +89,7 @@ def test_a_moved_pattern_longer_than_its_new_section_grows_it():
         (("s1", "t2", "s2", "t2"), "empty"),  # nothing to move
         (("s1", "t1", "s2", "td"), "can't go on"),  # notes onto drums
         (("s1", "td", "s2", "t1"), "can't go on"),
-        (("s1", "t1", "s2", "ta"), "takes"),  # an audio track
+        (("s1", "t1", "s2", "ta"), "hold audio"),  # an audio track
         (("zz", "t1", "s2", "t1"), "section"),
         (("s1", "t1", "zz", "t1"), "section"),
         (("s1", "zz", "s2", "t1"), "track"),
@@ -196,7 +196,7 @@ def test_the_open_drawer_follows_a_moved_cell(client):
     [
         (("s1", "t2"), ("s2", "t2"), "empty"),
         (("s1", "t1"), ("s2", "td"), "go on a drums track"),
-        (("s1", "t1"), ("s2", "ta"), "takes"),
+        (("s1", "t1"), ("s2", "ta"), "hold audio"),
         (("zz", "t1"), ("s2", "t1"), "No such section"),
         (("s1", "t1"), ("s2", "zz"), "No such track"),
         (("", ""), ("", ""), "No such section"),

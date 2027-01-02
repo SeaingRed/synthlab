@@ -92,6 +92,8 @@
     if (!s) return;
     solo = null;
     mark(s, false);
+    const g = document.querySelector("#song-drawer .grid");
+    if (g) S.gridTurn?.(g, 0); // what chance rests: the first time through again (rests.js)
     $("song-drawer")?.querySelector(".take-at")?.setAttribute("hidden", "");
     S.transport?.release("solo");
     s.bus.gain.setTargetAtTime(0, S.getCtx().currentTime, 0.01);
@@ -140,7 +142,7 @@
       const bars = Number(document.querySelector('#drawer-grid [name="bars"]')?.value) || 1;
       const d = $("song-drawer"), pos = ((t % s.dur) / s.dur) * (Number(b.dataset.cycleBars) || bars) - (Number(d.dataset.at) || 0);
       ph.hidden = pos < 0 || pos >= (Number(d.dataset.len) || Infinity); // a trimmed block: silent outside it
-      S.gridLine(ph, (Math.max(0, pos) % bars) / bars);
+      S.gridLine(ph, (Math.max(0, pos) % bars) / bars, Math.floor(pos / bars));
     }
     requestAnimationFrame(tick);
   }

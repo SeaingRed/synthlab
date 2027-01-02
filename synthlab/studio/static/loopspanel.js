@@ -182,8 +182,9 @@
     e.dataTransfer.effectAllowed = "copy";
     e.dataTransfer.setData("text/x-synthlab-loop", dragged.dataset.dragLoop);
     root.dataset.lpDrag = dragged.dataset.what;
+    if ("withBeat" in dragged.dataset) root.dataset.lpBeat = ""; // its beat fits a drums slot (slots.js)
   });
-  document.addEventListener("dragend", () => { dragged = null; delete root.dataset.lpDrag; });
+  document.addEventListener("dragend", () => { dragged = null; delete root.dataset.lpDrag; delete root.dataset.lpBeat; });
   const target = (e) => (dragged && e.target.closest?.("#transport, #perform-drums")) || null;
   document.addEventListener("dragover", (e) => { if (target(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
   document.addEventListener("drop", (e) => {

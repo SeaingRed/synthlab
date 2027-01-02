@@ -858,3 +858,24 @@ def test_the_songs_audio_paths_all_hear_a_hits_data(song):
     ]
     _post(c, "/song/undo", view="song")
     assert heard()["section"] == plain["section"]  # and back, byte for byte
+
+
+def test_variations_are_saved_with_the_session_and_a_project(tmp_path):
+    """B-D used to be lost at a restart and left out of a project."""
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        s = c.app.state.studio
+        assert not {"beat_vars", "beat_var"} & set(s.project_payload())
+        s.arrangement = replace(s.arrangement, drums=[["kick", 0]])
+        c.post("/fragment/drums/var", data={"var": "B"}, headers=_hx("drums"))
+        s.arrangement = replace(s.arrangement, drums=[["snare", 4]])
+        s.flush()
+        s.save()
+        payload = s.project_payload()
+        assert payload["beat_var"] == "B" and set(payload["beat_vars"]) == {"A"}
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        s = c.app.state.studio
+        assert s.project_payload() == payload
+        assert s.beat_var == "B" and s.beat_variation("A")
+        assert [list(h) for h in s.arrangement.drums] == [["kick", 0]]
+        s.load_project(payload)
+        assert s.beat_var == "B" and list(s.beat_vars) == ["A"]

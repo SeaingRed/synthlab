@@ -17,7 +17,9 @@ first `[autofocus]` in swapped-in content). No script restores anything.
 **Undo.** Every edit that moves a chain is one step of the patch ring
 (`state.push_fx_undo`): "Undo the last tweak" (Ctrl+Z on Synths, the reset
 menu's ↩ on every page that has it) takes it back. A knob's drag is one
-step, as a patch slider's is.
+step, as a patch slider's is. The master chain's edits are steps of the
+song's ring too: ↶ on the Song and Mix pages takes back the latest change,
+whichever it was.
 """
 
 from __future__ import annotations
@@ -115,6 +117,17 @@ def _fx_response(
     except RenderError as err:
         return svc.toast(str(err))
     return HTMLResponse(fx_rack_fragment(svc, view, focus), headers=headers)
+
+
+def master_moved(svc: StudioService, request: Request, said: str) -> Response:
+    """An undo or a redo on the Song or Mix page put the master chain back
+    (`state.song_undo`): saved, the player told as a rack edit tells it, and
+    the Mix page's rack redrawn where it stands."""
+    svc.state.save_soon()
+    mix = svc.view_of(request) == "mixer"
+    rack = fx_rack_fragment(svc, "mixer", only="master") if mix else ""
+    changed = {"song-changed": {"sections": []}, "studio-toast": {"message": said}}
+    return HTMLResponse(rack, headers={"HX-Trigger": json.dumps(changed)})
 
 
 @router.post("/fragment/fx/reset")

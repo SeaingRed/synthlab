@@ -178,7 +178,7 @@
   "save_panel_preset": "(self, group: 'str', name: 'str') -> 'Path'",
   "save_preset": "(self, name: 'str', include_layers: 'bool' = False, keys: 'dict | None' = None) -> 'Path'",
   "save_soon": "(self, delay: 'float' = 2.0) -> 'None'",
-  "section_to_loop": "(self, section_id) -> 'bool'",
+  "section_to_loop": "(self, section_id, left: 'list[str] | None' = None) -> 'bool'",
   "select_layer": "(self, index: 'int') -> 'None'",
   "set_follow": "(self, index: 'int', octave: 'int | None') -> 'None'",
   "set_layer_gain": "(self, index: 'int', gain: 'float') -> 'None'",

@@ -230,9 +230,6 @@ def test_a_section_or_another_loop_on_the_grid_ends_the_edit(client):
     assert s.loop_edit  # adding the loop to the song reads it
     client.post(f"/song/section/{sid}/to-loop", headers=PERFORM)
     assert not s.loop_edit
-    _edit(client)
-    client.post("/loop/load", data={"name": "keys-1"}, headers=PERFORM)
-    assert not s.loop_edit  # → Perform puts a copy on the grid
 
 
 def test_another_lane_on_screen_writes_nothing_to_the_loop(client):

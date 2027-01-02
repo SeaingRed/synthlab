@@ -585,6 +585,63 @@ def add(data_dir: Path, data: bytes, filename: str, analyse=None) -> dict:
     return read_meta(data_dir, sid)  # type: ignore[return-value]
 
 
+def flac_ok(data: bytes, sid: str | None = None) -> bool:
+    """Is `data` a FLAC this store could have written: 16-bit stereo at
+    `SR`, at most `MAX_SOURCE_SECONDS` — and, for a source's own mix, the
+    audio its id names (`sid`)?"""
+    try:
+        with _sf().SoundFile(io.BytesIO(data)) as f:
+            cap = int(limits.MAX_SOURCE_SECONDS * SR)
+            form = (f.format, f.subtype, f.samplerate, f.channels)
+            if form != ("FLAC", "PCM_16", SR, 2) or not 0 < f.frames <= cap:
+                return False
+            x = f.read(cap + 1, dtype="int16", always_2d=True)
+    except Exception:  # libsndfile's errors, a cut file, no soundfile here
+        return False
+    if sid is None:
+        return 0 < len(x) <= cap
+    h = hashlib.sha1(f"{x.shape}".encode())
+    h.update(x.astype("<i2").tobytes())
+    return h.hexdigest()[:16] == sid
+
+
+def install(data_dir: Path, sid: str, meta: dict, files: dict[str, bytes]) -> bool:
+    """A source a project brought (`projectzip`): its mix ("mix") and the
+    stems its song plays ("<model>/<stem>"), FLACs as this store writes
+    them. What is here already is left alone; a stem that is missing is put
+    beside it. False, and nothing written, for a mix that is not the audio
+    its id names, or with no room in the Lab."""
+    d = source_dir(data_dir, sid)
+    if d is None:
+        return False
+    with _LOCK:
+        new = read_meta(data_dir, sid) is None
+        if new and not flac_ok(files.get(MIX, b""), sid):
+            return False
+        size = sum(len(x) for x in files.values())
+        if store_bytes(data_dir) + size > limits.MAX_SOURCES_BYTES or (
+            new and len(list_sources(data_dir)) >= limits.MAX_SOURCES
+        ):
+            return False
+        d.mkdir(parents=True, exist_ok=True)
+        for name, data in sorted(files.items()):
+            model, _, stem = name.rpartition("/")
+            folder = _stem_dir(d, model) if model else d
+            path = folder / f"{stem}.flac"
+            if path.exists() or (model and not flac_ok(data)):
+                continue
+            folder.mkdir(exist_ok=True)
+            with _sf().SoundFile(io.BytesIO(data)) as f:
+                _save_peaks(folder, stem, f.read(dtype="float32", always_2d=True))
+            tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+            tmp.write_bytes(data)
+            os.replace(tmp, path)
+        if new:
+            now = {"added": time.time(), "opened": time.time()}
+            _write_json(d / "meta.json", clean_meta({**meta, **now}, sid))
+    return True
+
+
 def delete(data_dir: Path, sid: str) -> bool:
     d = source_dir(data_dir, sid)
     if d is None or not d.is_dir():
@@ -750,11 +807,12 @@ def stem_path(data_dir: Path, sid: str, name: str, model: str = "") -> Path | No
     # a model this build knows, or the one the (cleaned) meta itself names:
     # nothing else is ever joined into a path
     known = model in stems.MODELS or model == meta["stems"]["model"]
-    if not model or not known or not stem_dir_ok(d, model):
+    if not model or not known or name not in stem_names(model):
         return None
-    if name not in stem_names(model):
-        return None
-    return _stem_dir(d, model) / f"{name}.flac"
+    # the file, not the whole set: a project brought here carries only the
+    # stems its song plays (`install`)
+    path = _stem_dir(d, model) / f"{name}.flac"
+    return path if path.is_file() else None
 
 
 def wav_blocks(path: Path):

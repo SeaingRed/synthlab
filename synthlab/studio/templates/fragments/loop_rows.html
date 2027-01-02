@@ -27,6 +27,8 @@
    - ✂ Shape (a free take, or the free loop made of one);
    - → Song ▸ pattern (a section, its notes on a track with its sound) |
      audio (a section, its take on an audio track) — notes only;
+   - + The drum grid's beat (`/loop/drums`: a loop of notes carries a beat
+     too; its name has a "+ beat" badge) | Take its beat out;
    - Quantise ▸ (`quantise_items`) a rate (the meter's steps) and a
      strength, 0 = as played: placed again from the notes as played (an
      edited grid asks first); ✦ the clean-up of its take's notes; ↶;
@@ -129,10 +131,10 @@
   <li class="{{ 'cd-clip' if drawer else 'kt-take' }} lp-row{% if r.earlier and not panel %} kt-earlier{% endif %}{% if r.editing %} lp-editing{% endif %}" tabindex="0"
       data-ctx="loop {{ r.name }}" data-what="{{ r.what }}" data-kind="{{ r.kind }}" data-find="{{ r.find }}"
       data-at="{{ r.at }}" data-bpm="{{ r.bpm or 0 }}" data-rank="{{ r.rank }}" data-title="{{ r.title | lower }}"
-      data-tags="{{ r.tags | join(' ') }}"{% if r.star %} data-star{% endif %}{% if r.kind == "loop" and not scene %} data-loop-name="{{ r.name }}"{% endif %}
-      {%- if can_drag %} draggable="true"{% if r.audio %} data-name="{{ r.audio }}" data-bars="{{ clip_bars.get(r.audio, 1) }}"{% endif %}
+      data-tags="{{ r.tags | join(' ') }}"{% if r.star %} data-star{% endif %}{% if r.drums %} data-with-beat{% endif %}{% if r.kind == "loop" and not scene %} data-loop-name="{{ r.name }}"{% endif %}
+      {%- if can_drag %} draggable="true"{% if r.heard %} data-name="{{ r.heard }}" data-bars="{{ clip_bars.get(r.audio, 1) }}"{% endif %}
       {%- if r.what in ("notes", "beat") %} data-drag-loop='{{ v }}' data-loop-bars="{{ r.bars or 1 }}"{% endif %}
-      title="Drag it onto the song: {{ 'a beat onto the drums track' if beat else 'its notes onto a synth track' }} (a pattern from that bar) or onto a section's head (a new section there){% if r.audio %}; its audio onto an audio track{% endif %} · double-click: {{ 'open it' if beat else 'edit it' }} · right-click: every action"
+      title="Drag it onto the song: {{ 'a beat onto the drums track' if beat else 'its notes onto a synth track' }} (a pattern from that bar){% if r.drums %}, its beat onto the drums track{% endif %} or onto a section's head (a new section there){% if r.heard %}; its audio onto an audio track{% endif %} · double-click: {{ 'open it' if beat else 'edit it' }} · right-click: every action"
       {#- (no title on the panel's rows: a tip on every row the pointer
           crosses; the panel's head says what a row does) -#}
       {%- elif panel and not r.editing and not scene %} draggable="true" data-drag-loop='{{ v }}'{% endif %}>
@@ -145,14 +147,14 @@
     <span class="btn btn-icon btn-s btn-ghost kt-play lp-scene-mark" aria-hidden="true">{{ '◆' if r.what == 'idea' else '§' }}</span>
     {% else %}
     <button type="button" class="btn btn-icon btn-s btn-ghost kt-play lp-play listen" data-preview='{{ v }}' tabindex="-1"
-            {%- if r.audio %} data-take-url="/clip/{{ r.audio | urlencode }}.wav"{% endif %} data-loop-bpm="{{ r.bpm or 0 }}"
+            {%- if r.heard %} data-take-url="/clip/{{ r.heard | urlencode }}.wav"{% endif %} data-loop-bpm="{{ r.bpm or 0 }}"
             data-menu="▷ Listen" aria-label="listen to {{ r.title }}"
-            title="▷ listen: a quiet preview in time — from the next bar line of what plays, at its tempo{% if not r.audio %} (rendered the first time){% endif %}; it never stops what plays, and stops when the transport starts">▷</button>
+            title="▷ listen: a quiet preview in time — from the next bar line of what plays, at its tempo{% if not r.heard %} (rendered the first time){% endif %}; it never stops what plays, and stops when the transport starts">▷</button>
     {% endif %}
     {% if r.editing %}
     <span class="kt-name lp-name"><span class="lp-on" title="open on the Loops page's note grid: every change there saves to it">✎ editing</span> {{ r.title }} <small>on the grid · saves as you go</small></span>
     {% else %}
-    <span class="kt-name lp-name">{% if beat %}<span class="badge lp-kind" title="{{ 'a slot of the beat bank' if r.kind == 'bank' else 'a beat of the old beat library' if r.kind == 'lib' else 'a beat' }}">{{ r.kind if r.kind in ('bank', 'lib') else 'beat' }}</span> {% elif scene %}<span class="badge lp-kind" title="{{ 'a scene of the launcher, kept' if r.what == 'idea' else 'a section of the song' }}">{{ r.what }}</span> {% endif %}{{ r.title }} {{ facts(r) }}</span>
+    <span class="kt-name lp-name">{% if beat %}<span class="badge lp-kind" title="{{ 'a slot of the beat bank' if r.kind == 'bank' else 'a beat of the old beat library' if r.kind == 'lib' else 'a beat' }}">{{ r.kind if r.kind in ('bank', 'lib') else 'beat' }}</span> {% elif scene %}<span class="badge lp-kind" title="{{ 'a scene of the launcher, kept' if r.what == 'idea' else 'a section of the song' }}">{{ r.what }}</span> {% elif r.drums %}<span class="badge lp-kind" title="a loop of notes with a beat under them">+ beat</span> {% endif %}{{ r.title }} {{ facts(r) }}</span>
     {% endif %}
     {% if r.kind != "section" %}
     <button type="button" class="btn btn-ghost btn-icon btn-s lp-star" hx-post="/loop/star" hx-swap="none" tabindex="-1"
@@ -200,12 +202,25 @@
         <button type="button" class="btn btn-s" hx-post="/loop/song" hx-swap="none" data-menu="as a pattern"
                 hx-vals='{{ (r.ref | combine({"as": "pattern"})) | tojson }}'{% if newest %} data-cmd="Newest loop → Song as a pattern" data-cmd-group="Loops"{% endif %}
                 aria-label="{{ r.name }} into the song as a pattern"
-                title="a new section: its notes as a pattern in the pool, on a track that plays its sound (Ctrl+Z on Song undoes it)">pattern</button>
+                title="a new section: its notes as a pattern in the pool, on a track that plays its sound{% if r.drums %}, its beat on the drums track{% endif %} (Ctrl+Z on Song undoes it)">pattern</button>
         <button type="button" class="btn btn-s" hx-post="/loop/song" hx-swap="none" data-menu="as audio"
                 hx-vals='{{ (r.ref | combine({"as": "audio"})) | tojson }}'{% if newest %} data-cmd="Newest loop → Song as audio" data-cmd-group="Loops"{% endif %}
                 aria-label="{{ r.name }} into the song as audio"
-                title="a new section: its audio as played, an audio block on an audio track{% if not r.audio %} (rendered from its notes first){% endif %} (Ctrl+Z on Song undoes it)">audio</button>
+                title="a new section: its audio as played, an audio block on an audio track{% if not r.heard %} (rendered from its notes{% if r.drums %} and its beat{% endif %} first){% endif %} (Ctrl+Z on Song undoes it)">audio</button>
       </span>
+      {% endif %}
+      {#- the beat it carries: the drum grid's kept with its notes, or none -#}
+      {% if r.kind == "loop" and r.what == "notes" %}
+      <button type="button" class="btn btn-s lp-drums" hx-post="/loop/drums" hx-swap="none" hx-vals='{{ {"name": r.name, "on": "1"} | tojson }}'
+              {%- if r.drums %} hx-confirm="Keep the drum grid's beat with “{{ r.title }}” in place of the one it has?"{% endif %}
+              {%- if newest %} data-cmd="Keep the drum grid's beat with the newest loop" data-cmd-group="Loops"{% endif %}
+              data-menu="{{ 'Use the drum grid’s beat instead' if r.drums else '+ The drum grid’s beat' }}"
+              title="keep the beat on the drum grid in this loop, under its notes: they play, open and go to the song together">+ beat</button>
+      {% if r.drums %}
+      <button type="button" class="btn btn-s lp-drums-off" hx-post="/loop/drums" hx-swap="none" hx-vals='{{ {"name": r.name, "on": "0"} | tojson }}'
+              hx-confirm="Take the beat out of “{{ r.title }}”? Its notes stay." data-menu="Take its beat out"
+              title="the loop is its notes alone again (the drum grid keeps playing what it holds)">− beat</button>
+      {% endif %}
       {% endif %}
       {% if not r.editing and r.played and r.rates %}
       <span class="lp-pick lp-q" data-menu-group="Quantise ({{ r.quantise }}%)">{{ quantise_items(r, newest) }}</span>

@@ -582,3 +582,67 @@ def test_rule_1_holds_on_the_launcher(tiled, server, song):
         assert small == 0, (w, small)
     print(f"\nrule 1, the launcher ({song}): bare background {got} %")
     assert all(v < 5.0 for v in got.values()), got
+
+
+# --- a section's own clock -----------------------------------------------------------
+
+
+def test_a_scene_brings_its_clock_and_a_pad_waits_for_it(studio, server):
+    song = fast()
+    s1, s2 = song["sections"][:2]
+    s2 |= {"meter": "3/4", "bpm": 180.0}  # a bar is 1 s, where s1's is 1.2
+    song["sections"].append(
+        dict(s1, id="s9", name="Rush", bars=2, ramp=100.0, cells=dict(s1["cells"]))
+    )
+    page = _open(studio, server, song)
+    was = len(server.state.song["sections"])
+    page.click("#jam-toggle")
+    bar = lambda: page.evaluate(f"() => {J}.bar()")  # noqa: E731
+
+    page.click("#jam-scene-s1")
+    _wait(page, lambda: sounding(page).get("t1") == "s1", "the first scene")
+    wait_started(page)
+    assert bar() == pytest.approx(1.2)
+
+    # a pad of the 3/4 scene waits: it says why, and nothing is queued
+    other = page.locator(pad("s2", "t2"))
+    assert other.get_attribute("aria-disabled") == "true"
+    assert "3/4 · 180 bpm" in other.get_attribute("title")
+    other.click(force=True)
+    page.wait_for_selector("text=Launch the whole scene to change the clock")
+    assert (
+        "s2" not in sounding(page).values() and not page.locator("#jam .queued").count()
+    )
+
+    # its scene changes the clock, on a bar line of the one before
+    t0 = page.evaluate(f"() => {J}.t0()")
+    page.click("#jam-scene-s2")
+    _wait(page, lambda: set(sounding(page).values()) == {"s2"}, "the 3/4 scene")
+    assert bar() == pytest.approx(1.0)
+    turned = (page.evaluate(f"() => {J}.t0()") - t0) / 1.2
+    assert turned == pytest.approx(round(turned), abs=1e-6) and turned >= 1
+    wait_started(page)
+    assert other.get_attribute("aria-disabled") is None
+    assert page.locator(pad("s1", "t1")).get_attribute("aria-disabled") == "true"
+    page.wait_for_function(
+        "() => document.querySelector('#jam-says').textContent.includes('3/4 · 180')"
+    )
+
+    # a ramp runs on its own bar lines
+    page.click("#jam-scene-s9")
+    _wait(page, lambda: set(sounding(page).values()) == {"s9"}, "the ramp")
+    wait_started(page)
+    lines = page.evaluate(
+        "() => JSON.parse(document.querySelector('#jam-scene-s9').dataset.lines)"
+    )
+    durs = page.evaluate(f"() => {J}.sounding().map((x) => x.dur)")
+    assert all(
+        d / lines[-1] == pytest.approx(round(d / lines[-1]), abs=1e-4) for d in durs
+    )
+
+    page.click("#jam-capture")
+    _wait(page, lambda: len(server.state.song["sections"]) > was, "the capture")
+    new = captured(server, was)
+    clocks = [(s.get("meter"), s.get("bpm"), "ramp" in s) for s in new]
+    assert clocks[0] == (None, None, False)
+    assert ("3/4", 180.0, False) in clocks and clocks[-1][2]

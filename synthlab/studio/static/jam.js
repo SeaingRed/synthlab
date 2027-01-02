@@ -7,8 +7,14 @@
 //   (GET /song/cell/{section}/{track}.wav: that track alone, at its level in
 //   the mix, no master chain), through the track's own gain and analyser
 //   (a real meter on the row) into audio.js's master bus. No second render
-//   path and no plan: a bar is the song's meter's (#jam data-bar-beats, 3 in
-//   3/4) x 60 / bpm seconds, a loop its buffer.
+//   path and no plan: a loop is its buffer.
+// - The clock: bars are the launched scene's own (its head's data-meter,
+//   data-bpm, data-bar-beats, and data-lines for a tempo ramp: where each bar
+//   line of one pass falls, in seconds). A scene on another clock changes the
+//   clock where it starts, on a quantise point of the one before; a pad
+//   plays only on the clock that runs (or the one that waits to), and says
+//   so when it cannot. From silence the first launch brings its clock. A
+//   ramp goes round with its section, so a pad of it starts where it does.
 // - Launching: a pad queues its cell, a scene head every track's cell of
 //   that section (a track with none there stops), a row's stop its track —
 //   each for the next quantise point: the next bar, the next fourth bar, or
@@ -40,43 +46,80 @@
 //   sounding jam is a claim and a waiting launch a wait in the dock's
 //   read-out — the queued pads count down there and on themselves.
 //
-// Budget: <= 260 code lines (tests/studio/test_island.py).
+// 260 -> 300: the clock a scene brings (the ramp's bar lines in the pure
+// half, a launch that changes it, the pads that wait out another one).
+// Budget: <= 300 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
   window.synthlab ??= {};
   const S = window.synthlab;
 
   // ---- the schedule (pure) -------------------------------------------------
-  // c: {t0, bar, q, ref, beats} — the ctx time of the jam's bar 0 (null while
-  // nothing sounds), seconds a bar, the quantise (1 | 4 | "end"), for
-  // "end" the loop it waits for ({at, dur}; none: the bar), the bar's beats (4)
+  // c: {t0, bar, q, ref, beats, lines, bar0} — the ctx time the running clock
+  // started (null while nothing sounds), seconds a bar, the quantise (1 | 4 |
+  // "end"), for "end" the loop it waits for ({at, dur}; none: the bar), the
+  // bar's beats (4), a ramp's bar lines over one pass ([0, …, the pass];
+  // none: every bar lasts `bar`), and the log's bar the clock started on (0)
   const EPS = 1e-6;
-  const grid = (c) => (c.q === "end" ? (c.ref ? [c.ref.at, c.ref.dur] : [c.t0, c.bar]) : [c.t0, c.bar * c.q]);
+  // `n` bars into the clock -> seconds, and back (bars, with the part of one)
+  function secs(n, c) {
+    if (!c.lines) return n * c.bar;
+    const N = c.lines.length - 1, i = Math.floor(n), k = ((i % N) + N) % N;
+    return Math.floor(i / N) * c.lines[N] + c.lines[k] + (n - i) * (c.lines[k + 1] - c.lines[k]);
+  }
+  function barsIn(t, c) {
+    if (!c.lines) return t / c.bar;
+    const N = c.lines.length - 1, pass = Math.floor(t / c.lines[N] + EPS), at = t - pass * c.lines[N];
+    let i = 0;
+    while (i < N - 1 && c.lines[i + 1] <= at + EPS) i++;
+    return pass * N + i + (at - c.lines[i]) / (c.lines[i + 1] - c.lines[i]);
+  }
+  const loops = (c) => c.q === "end" && c.ref;
   // the first quantise point at or after `now`; from silence, now
   function point(now, c) {
     if (c.t0 == null) return now;
-    const [from, step] = grid(c);
-    return from + Math.max(0, Math.ceil((now - from) / step - EPS)) * step;
+    if (loops(c)) return c.ref.at + Math.max(0, Math.ceil((now - c.ref.at) / c.ref.dur - EPS)) * c.ref.dur;
+    const q = c.q === "end" ? 1 : c.q;
+    return c.t0 + secs(Math.max(0, Math.ceil(barsIn(now - c.t0, c) / q - EPS)) * q, c);
   }
   // a launch whose buffer missed its point: the following one
-  const defer = (at, c) => (c.t0 == null ? at : at + grid(c)[1]);
-  const barAt = (at, c) => Math.round((at - c.t0) / c.bar);
-  const beats = (now, at, c) => Math.max(0, Math.ceil(((at - now) / c.bar) * (c.beats || 4) - EPS));
-  S.jamSchedule = { point, defer, barAt, beats };
+  function defer(at, c) {
+    if (c.t0 == null) return at;
+    return loops(c) ? at + c.ref.dur : c.t0 + secs(Math.round(barsIn(at - c.t0, c)) + (c.q === "end" ? 1 : c.q), c);
+  }
+  const barAt = (at, c) => (c.bar0 || 0) + Math.round(barsIn(at - c.t0, c));
+  const beats = (now, at, c) => Math.max(0, Math.ceil((barsIn(at - c.t0, c) - barsIn(now - c.t0, c)) * (c.beats || 4) - EPS));
+  // are two scenes on one clock? A ramp is its own section's alone
+  const same = (a, b) => a.meter === b.meter && a.bpm === b.bpm && String(a.lines || "") === String(b.lines || "") && (!a.lines || a.sid === b.sid);
+  S.jamSchedule = { point, defer, barAt, beats, secs, barsIn, same };
   if (typeof document === "undefined") return;
 
   // ---- the launcher ----------------------------------------------------------
   // tracks: tid -> {sid, src, g, at, dur} (sounding, or starting within LOOK);
-  // queue: tid -> {sid | null, grp}; grp: {at, scene, size} — `scene` is the
-  // section a whole-column press named (null: stop all, undefined: pads)
+  // queue: tid -> {sid | null, grp}; grp: {at, scene, size, clk} — `scene` is
+  // the section a whole-column press named (null: stop all, undefined: pads),
+  // `clk` the clock it brings (none: it starts on the one that runs)
   const LEAD = 0.06, LOOK = 0.12, TICK = 25, FADE = 0.006, STORE = "synthlab.jam", KEEP = 64, SOLO = '[data-cell-solo][aria-pressed="true"]';
-  let on = false, t0 = null, held = 0, timer = 0, raf = 0, log = [], bpm = 0, bb = 4, cur = "", inGrid = false, chain = Promise.resolve();
+  const IDLE = { meter: "4/4", bpm: 120, beats: 4, bar: 2, says: "" };
+  let on = false, t0 = null, held = 0, clk = IDLE, timer = 0, raf = 0, log = [], cur = "", inGrid = false, chain = Promise.resolve();
+  const clocks = new Map(); // sid -> the clock it was launched on: an edit of it forgets the jam
   const tracks = new Map(), queue = new Map(), strips = new Map(), bufs = new Map(), ready = new Map();
   const $ = (id) => document.getElementById(id), el = () => $("jam"), cx = () => S.getCtx();
   const fail = (err) => S.toast?.(String(err?.message || err), "error");
-  const bar = () => (bb * 60) / bpm, url = (sid, tid) => `/song/cell/${encodeURIComponent(sid)}/${encodeURIComponent(tid)}.wav`;
-  const conf = (tid) => ({ t0, bar: bar(), q: $("jam-q")?.value === "end" ? "end" : +$("jam-q")?.value || 1,
-    ref: tracks.get(tid) || [...tracks.values()].sort((a, b) => b.dur - a.dur)[0] });
+  const bar = () => clk.bar, url = (sid, tid) => `/song/cell/${encodeURIComponent(sid)}/${encodeURIComponent(tid)}.wav`;
+  // a scene's clock, as its head says it
+  function clockOf(sid) {
+    const d = $(`jam-scene-${sid}`)?.dataset;
+    if (!d) return null;
+    const lines = d.lines ? JSON.parse(d.lines) : null, n = +d.barBeats || 4;
+    return { sid, meter: d.meter, bpm: +d.bpm, beats: n, bar: lines ? lines.at(-1) / (lines.length - 1) : (n * 60) / +d.bpm, lines, says: d.clock };
+  }
+  const now0 = () => ({ ...clk, t0, bar0: held });
+  const conf = (tid, whole) => ({ ...now0(), q: $("jam-q")?.value === "end" ? "end" : +$("jam-q")?.value || 1,
+    ref: tracks.get(tid) || [...tracks.values()].sort((a, b) => b.dur - a.dur)[0], ...(whole && clk.lines && { q: "end", ref: { at: t0, dur: clk.lines.at(-1) } }) });
+  // a clock change that waits for its point, and the clock a pad must be on
+  const turning = () => [...queue.values()].find((x) => x.grp.clk)?.grp;
+  const due = () => turning()?.clk || (t0 == null && !queue.size ? null : clk);
   const pref = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ on, q: $("jam-q")?.value || pref().q })); } catch { /* blocked */ } };
 
@@ -120,7 +163,7 @@
   }
   const events = () => log.filter(Boolean);
   // the log's length in bars: the bar in progress counts whole
-  const bars = () => (t0 == null ? held : Math.max(0, Math.ceil((cx().currentTime - t0) / bar() - EPS)));
+  const bars = () => (t0 == null ? held : held + Math.max(0, Math.ceil(barsIn(cx().currentTime - t0, clk) - EPS)));
 
   function pump() {
     const now = cx().currentTime;
@@ -130,9 +173,10 @@
       const okay = mine.every(([tid, x]) => !x.sid || ready.has(url(x.sid, tid)));
       if (t0 == null) grp.at = now + LEAD; // from silence: as soon as it is decoded
       if (grp.at - now > LOOK) continue;
-      if (!okay) { if (t0 != null) grp.at = defer(grp.at, conf(mine[0][0])); continue; }
-      if (t0 == null) t0 = grp.at - held * bar();
-      const at = barAt(grp.at, { t0, bar: bar() });
+      if (!okay) { if (t0 != null) grp.at = defer(grp.at, conf(mine[0][0], grp.round)); continue; }
+      const at = t0 == null ? held : barAt(grp.at, now0());
+      if (grp.clk || t0 == null) { clk = grp.clk || clk; t0 = grp.at; held = at; } // its bars from here
+      for (const [, x] of mine) if (x.sid) clocks.set(x.sid, clockOf(x.sid));
       for (const [tid, x] of mine) { queue.delete(tid); fire(tid, x.sid, grp.at); }
       if (grp.scene !== undefined && mine.length === grp.size) note(grp.scene ? { bar: at, scene: grp.scene } : { bar: at });
       else for (const [tid, x] of mine) note(x.sid ? { bar: at, track: tid, target: x.sid } : { bar: at, track: tid });
@@ -152,8 +196,13 @@
     if (!el() || !list.length || (t0 == null && !queue.size && !list.some(([, sid]) => sid))) return; // a stop in silence
     S.ensureCtx(); cx().resume();
     S.transport?.take("jam", "Jam"); // the song, the loop preview, the drawer's solo: one thing plays
-    const waiting = t0 == null && [...queue.values()][0]?.grp; // from silence: one group, so one grid
-    const grp = waiting || { at: point(cx().currentTime + LEAD, conf(list[0][0])), scene, size: list.length };
+    const first = list.find(([, sid]) => sid)?.[1], k = first && clockOf(first), on2 = due();
+    if (first && !k) return; // a section just gone
+    if (!scene && k && on2 && !same(k, on2)) return S.toast?.(`${scn(first)} ${other(k, on2)}. Launch the whole scene to change the clock.`, "error");
+    // a pad (or a ■) joins the launch that waits to start the clock: one group, so one grid
+    const waiting = !scene && turning(), round = !scene && !!k?.lines;
+    const grp = waiting || { at: point(cx().currentTime + LEAD, conf(list[0][0], round)), scene, size: list.length, round,
+      clk: k && (t0 == null || (scene && (k.lines || !same(k, clk)))) ? k : undefined };
     if (waiting) grp.scene = undefined;
     for (const [tid, sid] of list) { queue.set(tid, { sid, grp }); want(tid); }
     timer ||= setInterval(pump, TICK);
@@ -178,9 +227,11 @@
   // track sounds, a wait (with its pads) while a launch waits for its point
   const scn = (sid) => $(`jam-scene-${sid}`)?.querySelector(".jam-scene-name")?.textContent.replace("▶ ", "").trim() || "";
   const JAM = { kind: "Jam", stop: () => stopAll(true), label: () => [...new Set([...tracks.values()].map((t) => scn(t.sid)))].join(" + "),
-    pos: () => { const b = t0 == null ? -1 : Math.max(0, (cx().currentTime - t0) / bar()); // bars into the jam: the line is the bar
-      return b >= 0 && { text: `bar ${Math.floor(b + EPS) + 1}`, frac: b % 1, beat: (b * bb) % 1 }; } };
-  const forget = () => { stopAll(); log = []; held = 0; paint(); };
+    pos: () => { const b = t0 == null ? -1 : Math.max(0, barsIn(cx().currentTime - t0, clk)); // bars into the jam: the line is the bar
+      return b >= 0 && { text: `bar ${held + Math.floor(b + EPS) + 1}`, frac: b % 1, beat: (b * clk.beats) % 1 }; } };
+  const forget = () => { stopAll(); log = []; held = 0; clocks.clear(); paint(); };
+  // why a pad of clock `k` cannot start on the clock `c`
+  const other = (k, c) => `is in ${k.says}, and the jam ${turning() ? "is about to run" : "runs"} in ${c.says}`;
   function capture() {
     if (!events().length) return S.toast?.("Nothing to capture yet: press a pad first.", "error");
     S.post("/song/jam/commit", { events: JSON.stringify(events()), bars: String(bars()), replace: $("jam-to")?.value || "" });
@@ -199,7 +250,15 @@
   // ---- what the page shows ---------------------------------------------------
   function paint() {
     const root = el(); if (!root) return;
+    const c = due(), off = new Map(); // the scenes on another clock: their pads wait for the whole scene
+    for (const h of root.querySelectorAll(".jam-scene")) { const k = c && clockOf(h.dataset.sectionId); off.set(h.dataset.sectionId, k && !same(k, c) ? other(k, c) : ""); }
     for (const p of root.querySelectorAll(".jam-pad")) {
+      const why = off.get(p.dataset.sectionId);
+      if (!!why !== p.hasAttribute("aria-disabled")) {
+        p.dataset.says ??= p.title;
+        p.title = why ? `${p.dataset.says} · waits: ${scn(p.dataset.sectionId)} ${why}. Its scene's ▶ changes the clock` : p.dataset.says;
+        if (why) p.setAttribute("aria-disabled", "true"); else p.removeAttribute("aria-disabled");
+      }
       const t = tracks.get(p.dataset.trackId), q = queue.get(p.dataset.trackId), live = t?.sid === p.dataset.sectionId;
       p.setAttribute("aria-pressed", String(live));
       p.classList.toggle("queued", q?.sid === p.dataset.sectionId);
@@ -228,14 +287,16 @@
       const jm = $(`jam-meter-${tid}`); if (jm) S.meterPut ? S.meterPut(jm, "--level", pk) : jm.style.setProperty("--level", `${Math.min(100, pk * 100).toFixed(0)}%`);
     }
     for (const [tid, t] of tracks) $(`jam-pad-${t.sid}-${tid}`)?.style.setProperty("--p", (now < t.at ? 0 : ((now - t.at) % t.dur) / t.dur).toFixed(3));
-    const beat = t0 == null || now < t0 ? -1 : Math.floor((((now - t0) / bar()) % 1) * bb);
+    const beat = t0 == null || now < t0 ? -1 : Math.floor((barsIn(now - t0, clk) % 1) * clk.beats), lamps = root.querySelector(".jam-clock");
+    while (t0 != null && lamps.children.length < clk.beats) lamps.append(lamps.firstElementChild.cloneNode());
+    while (t0 != null && lamps.children.length - 1 >= clk.beats) lamps.lastElementChild.remove();
     root.querySelectorAll(".jam-clock .led").forEach((led, i) => { if (i === beat) led.dataset.on = next ? "armed" : ""; else delete led.dataset.on; });
     const name = next && (next.grp.scene ? $(`jam-scene-${next.grp.scene}`)?.querySelector(".jam-scene-name")?.textContent.replace("▶ ", "")
       : next.sid ? $(`jam-pad-${next.sid}-${[...queue].find(([, x]) => x === next)[0]}`)?.querySelector(".jam-pad-name")?.textContent.trim() : "stop");
-    const n = next && t0 != null ? beats(c.currentTime, next.grp.at, { bar: bar(), beats: bb }) : 0;
-    S.transport?.queue("jam", next && { label: name || "stop", at: t0 == null ? null : next.grp.at, beat: 60 / bpm, sel: "#jam .queued", cancel: () => stopAll() });
+    const n = next && t0 != null ? beats(c.currentTime, next.grp.at, now0()) : 0;
+    S.transport?.queue("jam", next && { label: name || "stop", at: t0 == null ? null : next.grp.at, beat: bar() / clk.beats, sel: "#jam .queued", cancel: () => stopAll() });
     const says = next ? (t0 == null ? `loading ${name}…` : `next: ${name} in ${n} beat${n === 1 ? "" : "s"}`)
-      : tracks.size && t0 != null ? `bar ${Math.max(1, Math.floor((now - t0) / bar() + EPS) + 1)}` : events().length ? "stopped · capture it, or play on" : "Press a pad: it plays.";
+      : tracks.size && t0 != null ? `bar ${held + Math.max(1, Math.floor(barsIn(now - t0, clk) + EPS) + 1)}${clk.says ? ` · ${clk.says}` : ""}` : events().length ? "stopped · capture it, or play on" : "Press a pad: it plays.";
     if ($("jam-says") && $("jam-says").textContent !== says) $("jam-says").textContent = says;
   }
 
@@ -252,9 +313,8 @@
     document.getElementById("view")?.classList.toggle("jam-on", on);
     btn.setAttribute("aria-pressed", String(on));
     if (!root) return;
-    const nb = +root.dataset.barBeats || 4; // another tempo or meter: the log's bars are not these bars
-    if (bpm && (+root.dataset.bpm !== bpm || nb !== bb)) forget();
-    bpm = +root.dataset.bpm || 120; bb = nb;
+    // another tempo or meter on a scene that was launched: the log's bars are not these bars
+    if ([...clocks].some(([sid, k]) => { const c = clockOf(sid); return c && !same(c, k); })) forget();
     if ($("jam-q") && pref().q) $("jam-q").value = pref().q;
     const at = (cur && $(cur)) || root.querySelector(".jam-pad, .jam-scene");
     root.querySelectorAll(".jam-grid button").forEach((b) => { b.tabIndex = b === at ? 0 : -1; });
@@ -268,8 +328,9 @@
 
   // ---- the hand --------------------------------------------------------------
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-jam]"); if (!b || b.getAttribute("aria-disabled") === "true") return;
-    const a = b.dataset.jam, sid = b.dataset.sectionId, tid = b.dataset.trackId;
+    const b = e.target.closest("[data-jam]"), a = b?.dataset.jam;
+    if (!b || (a !== "pad" && b.getAttribute("aria-disabled") === "true")) return; // (a pad says why: `launch`)
+    const sid = b.dataset.sectionId, tid = b.dataset.trackId;
     if (a === "toggle") setOn(!on);
     else if (a === "pad") launch([[tid, sid]]);
     else if (a === "scene") scene(sid);

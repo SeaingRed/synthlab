@@ -772,7 +772,8 @@ def test_a_drums_cell_offers_its_level_and_a_pool_pattern_no_lanes(studio):
     html = studio.get("/view/song", headers=HX).text
     menu = html[html.index('class="lane-add"') :]
     menu = menu[: menu.index("</form>")]
-    assert menu.count("<option") == 1 and ">Level<" in menu
+    # its level, and its send to each return (test_send_lanes.py)
+    assert menu.count("<option") == 3 and ">Level<" in menu
     post(studio, "/song/drawer", {"pattern_id": "p1"})
     assert "drawer-lanes" not in studio.get("/view/song", headers=HX).text
 

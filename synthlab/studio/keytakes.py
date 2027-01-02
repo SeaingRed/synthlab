@@ -7,7 +7,7 @@ in its meta:
 
     source  "keys"
     kept    True when Rec kept it with its loop (loops.py); False on a
-            take an older version saved, until ★ Keep. Every take has it: a
+            take an older version saved. Every take has it: a
             "keys" clip without it is an older dock recording
             (no notes), which is no take (`is_take`; the clip
             library files it with the jams)
@@ -41,8 +41,7 @@ watch):
     other   a live recording's: the indices the other hand played (two hands)
 
 A take from before the sidecar kept these three in its meta: `read_notes`
-reads either (the sidecar wins), every write goes to the sidecar, and ★
-Keep — the meta's one rewrite — moves them out of the meta (`migrate`).
+reads either (the sidecar wins), and every write goes to the sidecar.
 
 Pure functions on the clip store and the arrangement: no session. A meta
 or a sidecar is a file anyone can edit (a bundle carries both:
@@ -208,17 +207,6 @@ def write_notes(data_dir: Path, name: str, doc: dict) -> None:
     path.parent.mkdir(exist_ok=True)
     text = json.dumps(clean_doc(doc), separators=(",", ":"))
     path.write_text(text, encoding="utf-8")
-
-
-def migrate(data_dir: Path, name: str, meta: dict) -> dict:
-    """`meta` without the notes a take from before the sidecar kept in it,
-    which go to its sidecar first when it has none (the sidecar wins over
-    them anyway). For a write of the meta: ★ Keep."""
-    if not any(k in meta for k in NOTE_KEYS):
-        return meta
-    if not clips.sidecar(data_dir, NOTES, name).is_file():
-        write_notes(data_dir, name, meta)
-    return {k: v for k, v in meta.items() if k not in NOTE_KEYS}
 
 
 # a meta file read once, by its (path, mtime, size): the take's meta, or

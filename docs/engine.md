@@ -300,6 +300,17 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   segment's half, a shortest line), so NumPy stays vectorised: 10 s of
   stereo in 0.04 / 0.02 / 0.5 s (i9); live 0.2 / 0.5 / 0.8 % of an
   audio thread. No existing unit moved: no `RENDER_REV`.
+- **Stretching a recording** (`stretch.py`, `tests/test_stretch.py`): `stretch`
+  by a factor and `warp` along a time map, for whole passes of a stem (studio
+  `docs/song.md`, "Long audio"). Not `sampler.time_stretch`'s WSOLA, whose
+  grains slide 10 ms: here the recording is copied, each attack (`attacks`)
+  lands exactly where the map puts it with the 60 ms after it untouched, and
+  the gaps between are made up by 50 ms splices where the two sides match.
+  Hits within 0.4 ms at 0.8-1.25 (WSOLA: median 5, worst 14.5), a tone's pitch
+  exact and its level within 1 dB, 10-20 times as fast. A low bass is a little
+  rougher than WSOLA's (about 1 dB more spectral error), chords cleaner. The
+  ends are the recording's own samples, so pieces join. Nothing is random; not
+  causal, and no oscillator.
 - `sequencer.py` — `Song`: beat-based multitrack timeline. `note_span()` is
   the one definition of how long a note's buffer is: its own length plus the
   patch's release (capped at `MAX_NOTE_TAIL`). It was a flat `dur * 1.15`
@@ -990,9 +1001,9 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   once), 11.3 % at 10, 29.2 % at 40; past 64 grains at once in a voice
   (`studio/paramui.py` `LIVE_GRAINS`) the keys take the `/note` WAV
   (`synthlab/studio/docs/live-voice.md`, "The granular oscillator").
-  A cloud on osc2 ringing a mono osc1 (`ring_mod` > 0) raises in
-  `_osc_stack` (`_times` of a mono and a stereo signal) — not rendered
-  by either side; the gate keeps it off the keys.
+  A cloud (or any sample) on osc2 ringing a mono osc1 (`ring_mod` > 0)
+  makes the ring stereo in `_osc_stack` (`_plus`); the live voice's ring
+  does not, so the gate keeps it on the `/note` WAV.
 - **Spectral oscillator** (`synthlab/spectral.py`, shape `"spectral"`,
   Patch `spectral_*`, `tests/test_spectral.py`): the sampler's sample
   (its span or loop — `spectral.region`, the granular rule — its root

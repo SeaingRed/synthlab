@@ -36,7 +36,7 @@ from dataclasses import asdict
 
 from fastapi.responses import HTMLResponse
 
-from . import clips, limits, schema, song_bridge
+from . import clips, limits, loops, schema, song_bridge
 from . import meter as meter_of
 from . import song_model as sm
 from .state import Arrangement, StudioState
@@ -232,6 +232,7 @@ def scene_parts(
         if lp is None:
             continue
         drum = i == s.DRUM_LANE
+        lp = loops.on_lane(lp, drum)
         if lp["meter"] != meter or (lp["kind"] == "beat") != drum:
             out.append(lp["name"])
         elif drum:
@@ -262,7 +263,7 @@ def audio_turns(data_dir, loop: dict, clip: str) -> dict:
     turn — the loop's, or as many as were played when the audio ran on
     past its grid (a ring of under a fifth of a bar is not another bar)."""
     bpm = float(loop["key"]["bpm"])
-    bars = (loop["beat"] or loop["lane"])["bars"]
+    bars = loops.bars_of(loop)
     bar_s = meter_of.bar_beats(loop["meter"]) * 60.0 / bpm
     played = math.ceil(clips.seconds(data_dir, clip) / bar_s - 0.2)
     turn = min(limits.MAX_SECTION_BARS, max(int(bars), played, 1))

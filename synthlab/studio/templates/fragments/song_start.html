@@ -14,7 +14,8 @@
    the genre, the blurb names it first, so "start a song trance" finds
    Arm In Arm. #}
 {% set first = song_style or song_style_last or song_styles[0].key %}
-<div class="start-sheet" role="group" aria-label="Start a song" data-default="{{ first }}">
+{% filter keep("start-sheet-" ~ sheet) %}
+<div id="start-sheet-{{ sheet }}" class="start-sheet" role="group" aria-label="Start a song" data-default="{{ first }}">
   <div class="start-head">
     <h3 class="caps">start a song</h3>
     <span class="start-opts" id="start-opts-{{ sheet }}" role="group" aria-label="Key, tempo and seed for the next start">
@@ -86,3 +87,4 @@
   </article>
   <p class="start-foot">Each part can be rolled again afterwards (a track’s ⋯ menu) · Ctrl+Z takes the whole song back</p>
 </div>
+{% endfilter %}

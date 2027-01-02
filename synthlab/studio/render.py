@@ -47,7 +47,7 @@ from .arrange import (
     nudge_of,
     strum_beats,
 )
-from .curves import GAIN, lane_array
+from .curves import GAIN, lane_array, send_target
 from .fxrack import (
     build_chain,
     clean_chain,
@@ -1476,10 +1476,14 @@ def section_audio(
         raise RenderError(f"Curve couldn't be applied — {err}") from err
     if parts.under:
         # this pass's slice of the song's long audio (`sm.pass_cuts`): dry,
-        # read by range from the source store, with no tail of its own
+        # read by range from the source store, with no tail of its own — less
+        # what is in its track's own stem (`_take_stems`)
         from . import longaudio
 
-        buf[:n] += longaudio.under(clip_root, parts.under, n)
+        own = {name for name, _clips, _units in parts.takes}
+        dry = [c for c in parts.under if c.get("stem") not in own]
+        if dry:
+            buf[:n] += longaudio.under(clip_root, dry, n)
     return SectionAudio(
         base=buf[:n].copy(), tail=buf[n:end].copy(), out=out, levels=levels
     )
@@ -1635,9 +1639,10 @@ def _cycle_stems(
     the finished stem past its fader: the drums' own level (a synth's is
     in its stem, before its chain), the pan (`effects.pan`, which keeps a
     stereo image), then each return's input, the sum of its senders' stems
-    times their send levels, through the return's chain fully wet
-    (`_return_stems`) — one more stem, named `return:<id>`. Neither is in
-    a track's stem key (a pan or a send re-renders no note and no chain);
+    times their send levels (a send lane's, sample by sample), through the
+    return's chain fully wet (`_return_stems`) — one more stem, named
+    `return:<id>`. Neither is in a track's stem key (a pan or a send
+    re-renders no note and no chain);
     the return's own key holds its inputs' keys, levels, pans and lanes.
 
     `only`: one stem by name and nothing else (`section_stem`)."""
@@ -1779,6 +1784,8 @@ def _take_job(flat, take: tuple, n: int, clip_root) -> tuple:
                 [*fx_units, *(u for c in clips for u in c.get("fx") or ())], arr
             ),
             **({"fx_auto": lanes} if lanes else {}),
+            # its whole stems' slice of this pass
+            **_under_key([c for c in flat.under if c.get("stem") == name], clip_root),
         },
     )
     return fx_units, lanes, arr, key
@@ -1795,9 +1802,10 @@ def _take_stems(
     reverb or a delay rings on into the next pass like any stem's — with its
     FX-parameter lanes (`flat.fx_auto`, `fxauto.render`: two rings, as a synth
     stem's). Its level lane (`flat.gains`) scales the finished stem, past the cache.
-    Keyed by the takes' content, the chain and its clock, the cycle and the lanes
-    the chain plays."""
-    from . import fxauto
+    A whole stem on the track is in it too, through a run of the chain of its own
+    (`longaudio.stem`). Keyed by the takes' content, the chain and its clock, the
+    cycle and the lanes the chain plays."""
+    from . import fxauto, longaudio
 
     span = 2 * n / SR
 
@@ -1805,31 +1813,17 @@ def _take_stems(
         name, _clips, _units = take
         fx_units, lanes, arr, key = _take_job(flat, take, n, clip_root)
 
+        cuts = [c for c in flat.under if c.get("stem") == name]
+
         def render() -> np.ndarray | _LaneStem:
-            dry = np.zeros((2 * n, 2))
-            # the takes with no effects of their own together, then each of
-            # the others through its chain, over the pass and its ring
-            plain = [c for c in arr.clips if not c.get("fx")]
-            own = [c for c in arr.clips if c.get("fx")]
-            for group in ([plain] if plain or not own else []) + [[c] for c in own]:
-                placed = build_clips_song(
-                    dc_replace(arr, clips=group), clip_root, ("clips",)
-                )
-                raw = to_stereo(np.asarray(placed.render(normalize=0), np.float64))
-                part = np.zeros((2 * n, 2))
-                part[:n] = _pad_trim(raw, n)
-                if group and (units := group[0].get("fx")):
-                    chain = build_chain(units, arr, span=span)
-                    part = _pad_trim(np.asarray(fx_chain(part, chain)), 2 * n)
-                dry += part
-            ring = None
-            if lanes:
-                dry, ring = fxauto.render(dry, fx_units, arr, lanes, n, span=span)
-            elif fx_units:
-                dry = fx_chain(dry, build_chain(fx_units, arr, span=span))
-            y = _pad_trim(np.asarray(dry), 2 * n)
-            if ring is not None:
-                ring = _pad_trim(np.asarray(ring), 2 * n)[n:]
+            y, ring = (
+                placed() if arr.clips or not cuts else (np.zeros((2 * n, 2)), None)
+            )
+            if cuts:
+                whole = longaudio.stem(clip_root, cuts, n, fx_units, lanes, arr)
+                y[: len(whole)] += whole
+                if ring is not None:
+                    ring[: len(whole) - n] += whole[n:]
             # kept to what rings (nothing, dry): a take hands on no more
             keep = max(
                 len(_trim_ring(y[n:])), len(_trim_ring(ring)) if ring is not None else 0
@@ -1841,6 +1835,32 @@ def _take_stems(
                 _check_finite(ring)
                 got = _LaneStem(got, ring)
             return got
+
+        def placed() -> tuple[np.ndarray, np.ndarray | None]:
+            dry = np.zeros((2 * n, 2))
+            # the takes with no effects of their own together, then each of
+            # the others through its chain, over the pass and its ring
+            plain = [c for c in arr.clips if not c.get("fx")]
+            own = [c for c in arr.clips if c.get("fx")]
+            for group in ([plain] if plain or not own else []) + [[c] for c in own]:
+                laid = build_clips_song(
+                    dc_replace(arr, clips=group), clip_root, ("clips",)
+                )
+                raw = to_stereo(np.asarray(laid.render(normalize=0), np.float64))
+                part = np.zeros((2 * n, 2))
+                part[:n] = _pad_trim(raw, n)
+                if group and (units := group[0].get("fx")):
+                    chain = build_chain(units, arr, span=span)
+                    part = _pad_trim(np.asarray(fx_chain(part, chain)), 2 * n)
+                dry += part
+            ring = None
+            if lanes:
+                dry, ring = fxauto.render(dry, fx_units, arr, lanes, n, span=span)
+            elif fx_units:
+                dry = fx_chain(dry, build_chain(fx_units, arr, span=span))
+            if ring is not None:
+                ring = _pad_trim(np.asarray(ring), 2 * n)[n:].copy()
+            return _pad_trim(np.asarray(dry), 2 * n).copy(), ring
 
         got = once(cache, key, render)
         stem, ring = (got.stem, got.out) if isinstance(got, _LaneStem) else (got, None)
@@ -1910,7 +1930,7 @@ def _return_stems(flat, feeds: list, n: int, cache: StemCache | None) -> list:
         ins = [
             (name, key, stem, ring, flat.mix[name]["sends"][rid])
             for name, key, stem, ring in feeds
-            if flat.mix[name]["sends"].get(rid)
+            if flat.mix[name]["sends"].get(rid)  # a level, or a lane's points
         ]
         if not ins:
             return None
@@ -1953,7 +1973,7 @@ def _render_return(ins: list, units: list, gain: float, arr, n: int):
             if rings and ring is not None:
                 stem = np.concatenate([stem[:n], ring])
             m = min(len(stem), 2 * n)
-            x[:m] += level * stem[:m]
+            x[:m] += _sent(stem[:m], level, n)
         y = _pad_trim(_wet(x, units, arr, 2 * n / SR), 2 * n) * gain
         _check_finite(y)
         return y
@@ -1969,6 +1989,15 @@ def _render_return(ins: list, units: list, gain: float, arr, n: int):
     return _LaneStem(
         np.concatenate([y[:n], _pad_trim(tail, keep)]), _pad_trim(other, keep).copy()
     )
+
+
+def _sent(stem: np.ndarray, level, n: int) -> np.ndarray:
+    """A sender's stem at its send: a level, or a lane's points across the
+    cycle's `n` samples, its last value held over what rings past it (as a
+    level lane's: `_lane_gain`)."""
+    if isinstance(level, list):
+        return _under_lane(stem, lane_array(level, send_target("lane"), n), n)
+    return level * stem
 
 
 def _wet(x: np.ndarray, units: list, arr, span: float) -> np.ndarray:
@@ -2011,8 +2040,10 @@ def _lane_gain(stem: np.ndarray, points, n: int) -> np.ndarray:
     No lane: the stem itself, untouched. A copy otherwise — the cache's
     stem is shared."""
     env = lane_array(points, GAIN, n) if points else None
-    if env is None:
-        return stem
+    return stem if env is None else _under_lane(stem, env, n)
+
+
+def _under_lane(stem: np.ndarray, env: np.ndarray, n: int) -> np.ndarray:
     out = stem.copy()
     out[:n] *= env[:, None]
     out[n:] *= env[-1]
@@ -2082,7 +2113,7 @@ def section_key(parts, clip_root) -> str:
             **_takes_key(parts, clip_root),
             # the long audio this pass plays, by content address and by
             # what is on disk (`longaudio.keyed`); absent without any
-            **_under_key(parts, clip_root),
+            **_under_key(parts.under, clip_root),
         },
         sort_keys=True,
     ).encode()
@@ -2107,12 +2138,12 @@ def _takes_key(parts, clip_root) -> dict:
     }
 
 
-def _under_key(parts, clip_root) -> dict:
-    if not parts.under:
+def _under_key(cuts, clip_root) -> dict:
+    if not cuts:
         return {}
     from . import longaudio
 
-    return {"under": longaudio.keyed(clip_root, parts.under)}
+    return {"under": longaudio.keyed(clip_root, cuts)}
 
 
 def _cycle_fixes(parts) -> dict:

@@ -645,12 +645,11 @@ EXPECTED_ROUTES = [
     (["POST"], "/loop/board-effect"),
     (["POST"], "/loop/board-list"),
     (["POST"], "/loop/board-render"),
-    (["POST"], "/loop/bounce"),
     (["POST"], "/loop/delete"),
+    (["POST"], "/loop/drums"),  # the beat a loop of notes carries
     (["POST"], "/loop/edit"),
     (["POST"], "/loop/edit/done"),
     (["POST"], "/loop/length"),
-    (["POST"], "/loop/load"),
     (["POST"], "/loop/preview"),
     (["POST"], "/loop/quantise"),
     (["POST"], "/loop/rename"),
@@ -673,7 +672,6 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/arrange"),
     # the playlist tools (routes/song_arr.py): an edit at a bar of the
     # timeline (cut / insert / delete), a transition on a boundary
-    (["POST"], "/song/ask"),  # the chat bar: a part in plain words
     (["POST"], "/song/bars"),
     (["POST"], "/song/boundary"),
     (["POST"], "/song/calibration"),
@@ -701,6 +699,7 @@ EXPECTED_ROUTES = [
     (["POST"], "/song/mix"),  # the mixer: balance, a return added / removed
     (["POST"], "/song/mix/compare"),
     (["POST"], "/song/mix/overlap"),
+    (["POST"], "/song/mix/rack/{track_id}"),  # whose rack the Mix page shows
     (["POST"], "/song/mix/return/{return_id}"),
     (["POST"], "/song/mix/return/{return_id}/fx"),  # a return's rack
     (["POST"], "/song/mix/strip/{track_id}"),
@@ -754,15 +753,12 @@ EXPECTED_ROUTES = [
     (["POST"], "/take/keys"),
     (["POST"], "/take/keys/capture"),
     (["POST"], "/take/keys/clean"),
-    (["POST"], "/take/keys/clear"),
     (["POST"], "/take/keys/discard"),
     # free record (routes/freerec.py): the free take, the shaper's ▶ and Make loop
     (["POST"], "/take/keys/free"),
     (["POST"], "/take/keys/free/hear"),
     (["POST"], "/take/keys/free/loop"),
-    (["POST"], "/take/keys/keep"),
     (["POST"], "/take/keys/notes"),
-    (["POST"], "/take/keys/sample"),
     (["POST"], "/take/keys/unclean"),
     # the live vocal chain's ⏺: the processed take and the dry one; → Song
     # a live recording (routes/livetake.py): kept, and a loop cut from it
@@ -880,8 +876,7 @@ RENDER_OUTSIDE_LOCK = {
     # ✦ Clean up a take: Gemini's call with the lock released, the cleaned
     # pattern committed under it again
     "/song/take/clean",
-    # the chat bar, and the words of a vocal: Gemini, then the edit under it
-    "/song/ask",
+    # the words of a vocal: Gemini, then the edit under it
     "/song/take/{clip}/hear",
     "/song/take/{clip}/rewrite",
     "/song/take/sing",
@@ -1062,6 +1057,9 @@ def test_lean_fragments_render_exactly_what_the_full_context_renders(tmp_path):
     )
     from synthlab.studio.service import REGIONS
 
+    def drawn(html: str) -> str:  # (a region is sent without its indentation)
+        return re.sub(r"\n\s+", "\n", html)
+
     # every region's own (lean) render is what the page's full context draws
     for name, region in REGIONS.items():
         tpl = svc.templates.get_template(region.template)
@@ -1075,7 +1073,8 @@ def test_lean_fragments_render_exactly_what_the_full_context_renders(tmp_path):
                 }[name]
                 full = {**full, "viz_id": name, "svg": full[key]}
             expect = tpl.render({**full, "oob": True})
-            assert svc.oob_regions(req, name, view=view) == expect, (name, view)
+            lean = svc.oob_regions(req, name, view=view)
+            assert drawn(lean) == drawn(expect), (name, view)
     assert svc.drum_panels_fragment(req) == svc.drum_panels_fragment(req, need=ALL)
     lean, full = svc.bank_response(req), svc.bank_response(req, need=ALL)
     assert lean.body == full.body

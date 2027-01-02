@@ -32,6 +32,7 @@ from .. import (
     longaudio,
     loopcoach,
     looplib,
+    mixer,
     samplerview,
 )
 from .. import song_model as sm
@@ -518,6 +519,14 @@ def _w_transport(svc: StudioService, view: str) -> str:
     )
 
 
+def _w_chance_rests(svc: StudioService, view: str) -> str:
+    return _sig(svc.chance_rests(view))
+
+
+def _ctx_chance_rests(svc: StudioService, request: Request, view: str) -> dict:
+    return {"chance_rests": svc.chance_rests(view)}
+
+
 def _w_launcher(svc: StudioService, view: str) -> str:
     # exactly what it draws: the heading's source, each beat's id and name,
     # the playing mark — so a bank rename shows while the pool is empty,
@@ -841,6 +850,7 @@ def _w_mixer(svc: StudioService, view: str) -> str:
     return _sig(
         mix,
         song.get("returns"),
+        [mixer.feeding(song, r["id"]) for r in song.get("returns") or ()],
         [(sec["id"], sec["name"]) for sec in song["sections"]],
         undo["undo"],
         undo["redo"],
@@ -849,6 +859,15 @@ def _w_mixer(svc: StudioService, view: str) -> str:
 
 def _ctx_mixer(svc: StudioService, request: Request, view: str) -> dict:
     return svc.mixer_context()
+
+
+def _w_mix_rack(svc: StudioService, view: str) -> str:
+    t = svc.racked_track()
+    return _sig(t and (t["id"], t["name"], t["kind"], t["fx"]))
+
+
+def _ctx_mix_rack(svc: StudioService, request: Request, view: str) -> dict:
+    return svc.mix_rack_context()
 
 
 @dataclass(frozen=True)
@@ -1042,6 +1061,15 @@ REGIONS: dict[str, Region] = {
     "transport": Region(
         "fragments/transport.html", BAR_NEEDS, frozenset({"perform"}), _w_transport
     ),
+    # what chance rests in the page's grids (rests.js marks the cells): its
+    # own region, since a grid's own post never redraws the grid
+    "chance-rests": Region(
+        "fragments/chance_rests.html",
+        frozenset(),
+        frozenset({"perform", "drums", "song"}),
+        _w_chance_rests,
+        _ctx_chance_rests,
+    ),
     # the loop's meter by Perform's bpm (the live strip is no region)
     "meter-pick": Region(
         "fragments/meter_pick.html",
@@ -1127,6 +1155,14 @@ REGIONS: dict[str, Region] = {
         frozenset({"mixer"}),
         _w_mixer,
         _ctx_mixer,
+    ),
+    # ... and the one rack open over them: a strip's effects, in place
+    "mix-rack": Region(
+        "fragments/mix_rack.html",
+        frozenset(),
+        frozenset({"mixer"}),
+        _w_mix_rack,
+        _ctx_mix_rack,
     ),
     # Breed: which sounds are parents, and the generation strip (the board
     # itself is what the breed routes swap)

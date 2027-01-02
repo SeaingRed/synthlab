@@ -1,0 +1,6 @@
+{# synthlab/studio/templates/fragments/mix_chain.html — a strip's effects by
+   name, as the Mix page's chain buttons say them (a track's, a return's). #}
+{%- macro chain_names(rack, bare) -%}
+{#- the first four units, then how many more: the title has them all -#}
+{%- if rack -%}{{ rack[:4] | join(" · ") }}{% if rack | length > 4 %} +{{ rack | length - 4 }}{% endif %}{%- else -%}{{ bare }}{%- endif -%}
+{%- endmacro -%}

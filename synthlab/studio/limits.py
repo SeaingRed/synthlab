@@ -38,11 +38,11 @@ MAX_INCIDENTS = 200
 # of stereo 16-bit at 44.1 kHz), so this is ~30 of them. It is also the
 # path's BodySizeLimit cap (the route can't know which form it gets until
 # it has read it), and the route holds a JSON body to the tighter cap above.
-MAX_PROJECT_ZIP_BYTES = 160_000_000
+MAX_PROJECT_ZIP_BYTES = 400_000_000
 MAX_PROJECTS = 200  # kept by name in this studio (projects.py)
 MAX_PROJECT_NAME = 60
 MAX_PROJECT_ZIP_MEMBERS = 512  # entries in a bundle, project.json included
-MAX_PROJECT_ZIP_UNCOMPRESSED = 200_000_000  # all entries, unpacked
+MAX_PROJECT_ZIP_UNCOMPRESSED = 420_000_000  # all entries, unpacked
 MAX_CLIP_META_BYTES = 64_000  # one clips/<name>.meta.json in a bundle
 # /fragment/pattern/import: a .mid file. A dense four-minute, sixteen-track
 # file is ~300 kB; the track and event caps bound what the reader walks.
@@ -311,6 +311,8 @@ MAX_LONG_AUDIO = 4
 MAX_LONG_BAR = 2047
 LONG_START_RANGE = (-6.0, 600.0)  # seconds into the source (MAX_SOURCE_SECONDS)
 LONG_FADE_SECONDS = 0.005  # an item's own first and last samples
+LONG_SEAM_SECONDS = 0.020  # one pass into the next, through a track's effects
+LONG_LEAD_SECONDS = 6.0  # ... which are run in over this much of what came before
 # note recording (routes/song.py record): note-ons per post (one loop wrap),
 # the take undo ring, and the take window a post may name
 MAX_RECORD_EVENTS = 512

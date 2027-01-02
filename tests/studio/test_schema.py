@@ -155,6 +155,7 @@ def _payload_example() -> dict:
     take's audio track, so the SONG post-hook drops the take)."""
     ex = _example(N.PAYLOAD)
     ex["song"] = _song_example()
+    del ex["beat_vars"][ex["beat_var"]]  # the letter on the grid is not set aside
     _loops_go_round_whole(ex)
     ex["baselines"]["song"]["data"]["state.song"] = _song_example()
     return ex

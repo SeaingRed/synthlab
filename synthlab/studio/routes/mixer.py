@@ -15,8 +15,11 @@ change is heard from the next pass. The regions follow by their watches
   `POST /song/track/{id}/mix`, as on the Song page.
 - `POST /song/mix/return/{return_id}`: a return's `gain` and its first
   unit's parameters (`p.<name>`).
-- `POST /song/track/{track_id}/fx`: an audio track's rack, unit by unit
-  (`mixer.edit_rack`; the Song page's drawer on the track's row draws it).
+- `POST /song/track/{track_id}/fx`: a track's rack, unit by unit
+  (`mixer.edit_rack`; the Mix page's rack, and the Song page's drawer on an
+  audio track's row).
+- `POST /song/mix/rack/{track_id}`: whose rack the Mix page's popover shows
+  (region `mix-rack`). A look, not an edit.
 - `POST /song/mix/return/{return_id}/fx`: a return's rack, likewise
   (`mixer.edit_return`).
 - `POST /song/mix`: `op=balance | return-add | return-remove`. Balance
@@ -33,9 +36,10 @@ from functools import partial
 from fastapi import Request, Response
 
 from .. import clips, irs, mixer, takecomp
+from .. import song_model as sm
 from ..render import RenderError
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
-from .songedit import commit_song, heard_in
+from .songedit import commit_song, edit_answer, heard_in
 
 router = studio_router()
 
@@ -101,12 +105,21 @@ def mix_strip(request: Request, track_id: str, form: StrForm, svc: Svc) -> Respo
 
 @router.post("/song/track/{track_id}/fx")
 def track_rack(request: Request, track_id: str, form: StrForm, svc: Svc) -> Response:
-    """An audio track's rack (`mixer.edit_rack`): `op` add (`kind`), remove
+    """A track's rack (`mixer.edit_rack`): `op` add (`kind`), remove
     (`index`), move (`index`, `dir`) or set (`index`, `name`, `value`).
     One undo step each; a slider's posts share a key, so a drag is one.
-    A synth or drums track's rack is its sound's (the dock): refused.
     An edit never starts the transport."""
     return rack_edit(svc, form, partial(mixer.edit_rack, track_id=track_id))
+
+
+@router.post("/song/mix/rack/{track_id}")
+def show_rack(request: Request, track_id: str, form: StrForm, svc: Svc) -> Response:
+    """The Mix page's rack shows this track's effects from now on: the region
+    comes back with them (and with every edit of them), and the page opens it."""
+    if sm.track_index(svc.state.song, track_id) is None:
+        return svc.toast("That track is no longer in the song.")
+    svc.mix_rack = track_id
+    return edit_answer()
 
 
 @router.post("/song/mix/return/{return_id}/fx")
@@ -161,12 +174,15 @@ def song_mix(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLoc
         def remove(song: dict) -> None:
             r = next((r for r in mixer.returns(song) if r["id"] == rid), None)
             sends = sum(1 for t in song["tracks"] if (t.get("sends") or {}).get(rid))
-            gone.update(name=r["name"] if r else "", sends=sends)
+            lanes = mixer.send_lanes(song, rid)
+            gone.update(name=r["name"] if r else "", sends=sends, lanes=lanes)
             mixer.remove_return(song, rid)
 
         def tell() -> dict:
             n = gone["sends"]
             sent = f" and {n} send{'' if n == 1 else 's'} to it" if n else ""
+            if n := gone["lanes"]:
+                sent += f" and {n} automation lane{'' if n == 1 else 's'} on it"
             return {
                 "studio-toast": {
                     "message": f"Removed {gone['name']}{sent} · Ctrl+Z brings it back.",

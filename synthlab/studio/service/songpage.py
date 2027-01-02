@@ -21,6 +21,7 @@ from .. import (
     aivoice,
     clips,
     gemini,
+    jam,
     limits,
     locks,
     longaudio,
@@ -35,7 +36,7 @@ from .. import (
     takestack,
 )
 from .. import song_model as sm
-from ..curves import GAIN, LANE_TARGETS, lane_range, parse_fx
+from ..curves import GAIN, LANE_TARGETS, lane_range, parse_fx, parse_send
 from ..fxrack import FX_UNITS, MAX_UNITS, clean_chain, rack_rows
 from ..gen import chordtrack
 from ..paramui import spec_of
@@ -56,26 +57,31 @@ FX_PARAM_UNITS = {
 }
 
 
-def lane_label(target: str) -> str:
+def lane_label(target: str, song: dict | None = None) -> str:
     """An automation target as the Song page names it: "Level" for the
-    track's gain, a field's own panel label (`paramui`), "Reverb mix" for
-    an FX unit's parameter."""
+    track's gain, "Send A Reverb" for a send to that return of `song`, a
+    field's own panel label (`paramui`), "Reverb mix" for an FX unit's
+    parameter."""
     if target == GAIN:
         return "Level"
+    if rid := parse_send(target):
+        buses = {r["id"]: r["name"] for r in (song or {}).get("returns") or ()}
+        return f"Send {buses.get(rid, '')}".strip()
     if fx := parse_fx(target):
         return f"{FX_UNITS[fx[1]]['label']} {fx[2].replace('_', ' ')}"
     spec = spec_of(target)
     return spec.label if spec else target
 
 
-def _cell_lane_row(lane: dict, track: dict) -> dict:
+def _cell_lane_row(lane: dict, track: dict, song: dict) -> dict:
     """`_lane_row` for a lane on one of `track`'s cells. An FX lane names
     its unit as the drawer's menu does ("Reverb 2 mix" when the chain holds
     two); `missing`: an FX lane whose unit the track no longer has — it
     plays nothing, and the drawer offers only its removal."""
     row = _lane_row(lane)
     target = lane["target"]
-    row["missing"] = target not in sm.lane_targets(track)
+    row["label"] = lane_label(target, song)
+    row["missing"] = target not in sm.lane_targets(track, song)
     for unit, choices in sm.fx_lane_menu(track):
         for t, param in choices:
             if t == target:
@@ -96,7 +102,7 @@ def _lane_scale(target: str) -> tuple[float, float, int, str]:
     """How a lane's 0..1 reads: (bottom, top, decimals, unit) in the unit
     shown — what `_lane_text` prints and the graph's fields take."""
     lo, hi = lane_range(target)
-    if target == GAIN:
+    if target == GAIN or parse_send(target):
         return lo * 100, hi * 100, 0, "%"
     wide = hi - lo >= 100
     if fx := parse_fx(target):
@@ -138,7 +144,7 @@ def auto_rows(song: dict) -> dict[str, list[dict]]:
         rows: dict[str, dict] = {}
         for sec in song["sections"]:
             for lane in sm.cell_lanes(sec, t["id"]):
-                cell = _cell_lane_row(lane, t)
+                cell = _cell_lane_row(lane, t, song)
                 row = rows.setdefault(
                     lane["target"],
                     {
@@ -156,10 +162,16 @@ def auto_rows(song: dict) -> dict[str, list[dict]]:
     return out
 
 
-def lane_choices(track: dict) -> tuple[list, list]:
+def lane_choices(song: dict, track: dict) -> tuple[list, list]:
     """What a track can automate: ([(target, name)], [(FX unit, [(target,
-    parameter)])]) — the playlist's "automate…" menu."""
-    plain = [(t, lane_label(t)) for t in sm.lane_targets(track) if not parse_fx(t)]
+    parameter)])]) — the "automate" menus: its level, its sends, its
+    sound's fields, a group an effect."""
+    fields = [t for t in sm.lane_targets(track)[1:] if not parse_fx(t)]
+    plain = [
+        (GAIN, lane_label(GAIN)),
+        *sm.send_lane_menu(song),
+        *((t, lane_label(t)) for t in fields),
+    ]
     return plain, list(sm.fx_lane_menu(track))
 
 
@@ -638,9 +650,8 @@ class SongPage:
             # the time-true axis (`time_true`): None for a 4/4 song at one
             # tempo, else each section's place and bar width in base bars
             "song_time": time_true(song),
-            # the sections that keep their own clock (`sm.timed`): the jam
-            # cannot launch them (its one bar clock is the song's)
-            "song_timed": {s["id"] for s in song["sections"] if sm.timed(song, s)},
+            # the clock each scene of the jam brings (`jam.clock_of`)
+            "jam_clocks": {s["id"]: jam.clock_of(song, s) for s in song["sections"]},
             "song_seconds": sm.song_seconds(song),
             "song_edit": edit,
             # the section whose part of that track Synths' ▶ plays
@@ -674,7 +685,7 @@ class SongPage:
             **songcraft_context(song, self.state.arrangement, self.state.layers),
             "lane_labels": {t: lane_label(t) for t in LANE_TARGETS}
             | {
-                ln["target"]: lane_label(ln["target"])
+                ln["target"]: lane_label(ln["target"], song)
                 for sec in song["sections"]
                 for lanes in sec.get("auto", {}).values()
                 for ln in lanes
@@ -815,6 +826,20 @@ class SongPage:
             "mix_roles": [(r, sm.ROLE_LABELS[r]) for r in sm.TRACK_ROLES],
         }
 
+    def _song_drawer_open(self) -> tuple | None:
+        """(pattern, section, track) the pattern editor is open on; the last
+        two None for a pattern of the pool. None: no pattern is open."""
+        want, song = self.state.song_drawer or {}, self.state.song
+        si = sm.section_index(song, want.get("section_id"))
+        ti = sm.track_index(song, want.get("track_id"))
+        if si is not None and ti is not None:
+            sec, track = song["sections"][si], song["tracks"][ti]
+            p = song["patterns"].get(sec["cells"].get(track["id"]))
+            return (p, sec, track) if p else None
+        pid = want.get("pattern_id")
+        p = song["patterns"].get(pid) if isinstance(pid, str) else None
+        return (p, None, None) if p else None
+
     def _song_drawer(self) -> dict | None:
         s = self.state
         want = s.song_drawer or {}
@@ -893,15 +918,19 @@ class SongPage:
             hidden = sum(c[0] not in rows for c in p["cells"])
             roll = self._drawer_roll(p, sec, track, shown)
         # an audio track's row in a section: its rack and its lanes, which
-        # take a take of it in the section as a cell's take a pattern
+        # take a take of it in the section (or a whole stem through it) as a
+        # cell's take a pattern
         audio = bool(track and track["kind"] == "audio")
         lanes = (
             sm.cell_lanes(sec, track["id"]) if sec and track and (p or audio) else []
         )
         used = {ln["target"] for ln in lanes}
-        live = bool(p and sec) or bool(audio and sec and sm.has_takes(sec, track["id"]))
+        live = bool(p and sec) or bool(
+            audio and sec and sm.has_audio(song, sec, track["id"])
+        )
         rows, take = self._drawer_takes(sec, track) if audio else ([], None)
         room = live and len(lanes) < limits.MAX_CELL_LANES
+        plain, by_unit = lane_choices(song, track) if room else ((), ())
         using = set(sm.pattern_usage(song, p["id"])) if p else set()
         return {
             "pattern": p,
@@ -928,16 +957,12 @@ class SongPage:
             "shared_in": [s["name"] for s in song["sections"] if s["id"] in using],
             # the cell's automation lanes as the drawer draws them, and the
             # targets it can still add (none on a pool pattern)
-            "lanes": [_cell_lane_row(ln, track) for ln in lanes],
-            "lane_choices": [
-                (t, lane_label(t))
-                for t in (sm.lane_targets(track) if room else ())
-                if t not in used and not parse_fx(t)
-            ],
+            "lanes": [_cell_lane_row(ln, track, song) for ln in lanes],
+            "lane_choices": [(t, name) for t, name in plain if t not in used],
             # ... and its FX units' parameters, a group per unit
             "lane_fx_choices": [
                 (unit, left)
-                for unit, choices in (sm.fx_lane_menu(track) if room else ())
+                for unit, choices in by_unit
                 if (left := [(t, name) for t, name in choices if t not in used])
             ],
             # the lanes' ruler: one pass of the section, in its bars' beats

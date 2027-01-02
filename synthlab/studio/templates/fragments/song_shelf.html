@@ -12,11 +12,11 @@
     {% for r in song_shelf %}
     {% set v = r.ref | tojson %}
     <li class="lp-row shelf-row" tabindex="0" draggable="true" data-ctx="loop {{ r.name }}" data-drag-loop='{{ v }}'
-        data-what="{{ r.what }}" data-is="{{ r.is }}" data-name="{{ r.audio }}" data-bars="{{ r.long }}" data-find="{{ 'silent ' if r.silent }}{{ r.find }} {{ r.label | lower }} {{ r.tag | lower }}"{% if r.star %} data-star{% endif %}{% if r.silent %} data-silent{% endif %}
+        data-what="{{ r.what }}" data-is="{{ r.is }}" data-name="{{ r.heard }}" data-bars="{{ r.long }}" data-find="{{ 'silent ' if r.silent }}{{ r.find }} {{ r.label | lower }} {{ r.tag | lower }}"{% if r.star %} data-star{% endif %}{% if r.drums %} data-with-beat{% endif %}{% if r.silent %} data-silent{% endif %}
         style="--pattern-color: {{ r.color }}"
         title="{{ r.title }} · {{ r.detail }} · drag it onto the timeline, or double-click to lay it over the selected section">
       <button type="button" class="btn btn-icon btn-s btn-ghost lp-play listen" data-preview='{{ v }}' tabindex="-1"
-              {%- if r.audio %} data-take-url="/clip/{{ r.audio | urlencode }}.wav"{% endif %} data-loop-bpm="{{ r.bpm or 0 }}"
+              {%- if r.heard %} data-take-url="/clip/{{ r.heard | urlencode }}.wav"{% endif %} data-loop-bpm="{{ r.bpm or 0 }}"
               data-menu="▷ Listen" aria-label="listen to {{ r.title }}" title="▷ listen, in time with what plays">▷</button>
       <span class="shelf-pic is-{{ r.is }}" aria-hidden="true">
         {%- if r.wave %}<i class="wave" style="--wave: url('{{ r.wave }}')"></i>
@@ -24,7 +24,7 @@
       </span>
       <span class="shelf-text">
         <span class="shelf-name">{% if r.star %}<i class="shelf-star">★</i>{% endif %}<span>{{ r.label }}</span>{% if r.tag %} <small class="shelf-tag">{{ r.tag }}</small>{% endif %}</span>
-        <small class="shelf-facts"><b>{{ r.long }}</b> bar{{ "" if r.long == 1 else "s" }}{% if r.facts.bpm %} · {{ r.facts.bpm }}{% endif %}{% if r.facts.key %} · {{ r.facts.key }}{% endif %}{% if r.silent %} · <em>silent</em>{% elif r.is != "notes" %} · {{ r.is }}{% endif %}</small>
+        <small class="shelf-facts"><b>{{ r.long }}</b> bar{{ "" if r.long == 1 else "s" }}{% if r.facts.bpm %} · {{ r.facts.bpm }}{% endif %}{% if r.facts.key %} · {{ r.facts.key }}{% endif %}{% if r.drums %} · + beat{% endif %}{% if r.silent %} · <em>silent</em>{% elif r.is != "notes" %} · {{ r.is }}{% endif %}</small>
       </span>
       <button type="button" class="btn btn-icon btn-s shelf-add" data-shelf-add="layer" tabindex="-1" data-menu="＋ Over the selected section"
               aria-label="add {{ r.title }} over the selected section" title="＋ over the selected section, on a track of its own (in the jam: a new pad, playing from the next bar)">＋</button>

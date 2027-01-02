@@ -48,6 +48,8 @@ from .curves import (
     fx_target,
     lane_range,
     parse_fx,
+    parse_send,
+    send_target,
     unit_id_ok,
 )
 
@@ -866,6 +868,12 @@ def _vary_notes(song: dict, p: dict, seed: int) -> list[list]:
 # a remove button), read by nothing (`section_lanes`), so the section
 # renders and keys as if it were not there.
 #
+# And it may move a track's SEND to one of the mixer's returns (a throw:
+# "send:<return id>", on a track of any kind). In its section the lane is
+# the send, 0..1; the strip's own level plays everywhere else. Removing the
+# return removes its lanes (`mixer.remove_return`), and the schema drops one
+# naming a return the song has not.
+#
 # An audio track has takes, not cells: its lanes (the level and its FX
 # units' parameters, never a field) sit on its ROW in a section, under the
 # same key, `section["auto"][track_id]`, and are read while the section
@@ -888,15 +896,15 @@ def _fx_lane_targets(track: dict) -> tuple[str, ...]:
     )
 
 
-def lane_targets(track: dict) -> tuple[str, ...]:
+def lane_targets(track: dict, song: dict | None = None) -> tuple[str, ...]:
     """What a track's cells (an audio track's row in a section) can
-    automate: its level, on a synth track every curvable field of its
-    sound, and the parameters of its FX units a lane can move (the units
-    with an id: `fx_lane_menu` lists the rest, `claim_fx_target` gives one
-    its id)."""
-    if track["kind"] == "synth":
-        return (*LANE_TARGETS, *_fx_lane_targets(track))
-    return (GAIN, *_fx_lane_targets(track))
+    automate: its level, its send to each return of `song`, on a synth
+    track every curvable field of its sound, and the parameters of its FX
+    units a lane can move (the units with an id: `fx_lane_menu` lists the
+    rest, `claim_lane_target` gives one its id)."""
+    fields = LANE_TARGETS[1:] if track["kind"] == "synth" else ()
+    sends = (send_target(r["id"]) for r in (song or {}).get("returns") or ())
+    return (GAIN, *sends, *fields, *_fx_lane_targets(track))
 
 
 def has_takes(section: dict, track_id) -> bool:
@@ -904,13 +912,21 @@ def has_takes(section: dict, track_id) -> bool:
     return any(a["track_id"] == track_id for a in section.get("audio") or ())
 
 
-def lanes_live(section: dict, track: dict) -> bool:
+def lanes_live(song: dict, section: dict, track: dict) -> bool:
     """Whether a track's lanes in a section are read: on a cell that holds
-    a pattern or — an audio track — while the section holds one of its
-    takes."""
+    a pattern or — an audio track — while it has a take there or a whole
+    stem plays through it."""
     if track["kind"] == "audio":
-        return has_takes(section, track["id"])
+        return has_audio(song, section, track["id"])
     return section["cells"].get(track["id"]) is not None
+
+
+def has_audio(song: dict, section: dict, track_id) -> bool:
+    """Whether an audio track has anything in a section: a take, or a whole
+    stem on its way through."""
+    return has_takes(section, track_id) or track_id in long_crosses(song).get(
+        section["id"], ()
+    )
 
 
 FX_SLOT = "@"  # "fx:@<index>:<kind>:<param>": a unit named by its place
@@ -939,6 +955,36 @@ def fx_lane_menu(track: dict) -> list[tuple[str, list[tuple[str, str]]]]:
         uid = u["id"] if unit_id_ok(u.get("id")) else f"{FX_SLOT}{i}"
         out.append((label, [(fx_target(uid, kind, p), p) for p in FX_LANES[kind]]))
     return out
+
+
+def send_lane_menu(song: dict) -> list[tuple[str, str]]:
+    """The send choices of the "automate" menus, `(target, name)` a slot: the
+    song's returns, then the default ones it has not made yet, named by their
+    place ("send:@1") — as a first send on a strip makes them, a first lane
+    does (`claim_lane_target`)."""
+    from . import mixer  # lazy: mixer imports this module
+
+    have = len(song.get("returns") or ())
+    full = {"tracks": [], "returns": list(song.get("returns") or ())}
+    while len(full["returns"]) < limits.MAX_RETURNS:
+        mixer.add_return(full)
+    return [
+        (send_target(r["id"] if i < have else f"{FX_SLOT}{i}"), f"Send {r['name']}")
+        for i, r in enumerate(full["returns"])
+    ]
+
+
+def claim_lane_target(song: dict, track: dict, target) -> str:
+    """A lane target as it is stored: one a menu names by its place (an FX
+    unit without an id, a return not made yet) gets what it names."""
+    from . import mixer  # lazy: mixer imports this module
+
+    if isinstance(target, str) and target.startswith(f"send:{FX_SLOT}"):
+        slot = target.removeprefix(f"send:{FX_SLOT}")
+        if slot not in {str(i) for i in range(limits.MAX_RETURNS)}:
+            raise SongError("No such send.")
+        return send_target(mixer.slot_return(song, int(slot), make=True))
+    return claim_fx_target(track, target)
 
 
 def claim_fx_target(track: dict, target) -> str:
@@ -971,10 +1017,12 @@ def cell_lanes(section: dict, track_id) -> list[dict]:
 
 def lane_rest(track: dict, target: str) -> float:
     """Where a new lane starts out, 0..1 of its range: unity for the level,
-    the sound's own value for a field — so adding a lane moves nothing
-    until it is shaped."""
+    the strip's own send for a send, the sound's own value for a field — so
+    adding a lane moves nothing until it is shaped."""
     if target == GAIN:
         return GAIN_UNITY
+    if rid := parse_send(target):
+        return float((track.get("sends") or {}).get(rid, 0.0))
     lo, hi = lane_range(target)
     if fx := parse_fx(target):  # the unit's own setting
         unit = next((u for u in track.get("fx") or () if u.get("id") == fx[0]), {})
@@ -1001,9 +1049,9 @@ def set_lane(song: dict, section_id, track_id, target, points) -> None:
     track can't automate, and past MAX_CELL_LANES."""
     sec = _section(song, section_id)
     track = _track(song, track_id)
-    if not isinstance(target, str) or target not in lane_targets(track):
+    if not isinstance(target, str) or target not in lane_targets(track, song):
         raise SongError(f"{track['name']} can't automate that.")
-    if not lanes_live(sec, track):
+    if not lanes_live(song, sec, track):
         if track["kind"] == "audio":
             raise SongError(
                 f"{track['name']} has no audio in {sec['name']}: "
@@ -1050,9 +1098,9 @@ def section_lanes(song: dict, section: dict) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for tid, lanes in (section.get("auto") or {}).items():
         t = tracks.get(tid)
-        if t is None or not lanes_live(section, t):
+        if t is None or not lanes_live(song, section, t):
             continue
-        ok = lane_targets(t)
+        ok = lane_targets(t, song)
         keep = [
             ln
             for ln in lanes
@@ -1074,7 +1122,8 @@ def section_lanes(song: dict, section: dict) -> dict[str, list[dict]]:
 # belongs to an audio
 # track — its row, gain, mute and solo — but to no section: it sits at a bar
 # of the timeline (`at_bar`, every bar of every repeat counted) and plays
-# linearly, as recorded, through whatever sections lie under it. So a
+# linearly through whatever sections lie under it: as recorded or, with
+# `fit`, in the song's time, its bars on the sections' bars. So a
 # section that repeats plays the NEXT bars of it on each pass, and sections
 # moved, added or removed leave it where it is.
 
@@ -1129,7 +1178,7 @@ def add_long(song: dict, track_id, source: str, **fields) -> str:
     return item["id"]
 
 
-LONG_FIELDS = ("name", "at_bar", "start", "length", "gain", "mute", "track_id")
+LONG_FIELDS = ("name", "at_bar", "start", "length", "gain", "mute", "track_id", "fit")
 
 
 def set_long(song: dict, item_id, **fields) -> dict:
@@ -1149,9 +1198,12 @@ def trim_long(song: dict, item_id, bars: int) -> dict:
     SONG's (the timeline is what must not move). Held at the song's first
     bar and at the first bar line the source has."""
     item = _long(song, item_id)
-    bar = 4 * 60.0 / song["bpm"]
+    fit = fit_bpm(song, item)
+    bar = 4 * 60.0 / (fit or song["bpm"])
     clock = clock_at_bar(song, item["at_bar"])
-    if clock is not None and clock != _meter.Clock(float(song["bpm"])):
+    if clock is not None and fit:
+        bar = clock.bar_beats * 60.0 / fit
+    elif clock is not None and clock != _meter.Clock(float(song["bpm"])):
         bar = clock.seconds(1)  # the bar of the section it starts in
     back = int((item["start"] - limits.LONG_START_RANGE[0]) // bar)
     n = max(int(bars), -item["at_bar"], -back)
@@ -1181,6 +1233,110 @@ def _passes(song: dict):
             bar += cycle
 
 
+def long_crosses(song: dict) -> dict[str, frozenset]:
+    """{section id: the audio tracks a whole stem plays through there}, in
+    seconds: it is asked while a section's cycle is being decided, so it
+    reads none (`section_lanes` -> `cycle_bars` -> `_passes`). A muted
+    stem counts, as a silenced track keeps its lanes."""
+    if "long_at" in song:  # `in_meter`'s copy: the whole song's answer
+        return song["long_at"]
+    items = long_items(song)
+    if not items:
+        return {}
+    out: dict[str, set] = {}
+    left: dict[str, float] = {}  # what an item still has to play: seconds or beats
+    bar = 0
+    for sec in song["sections"]:
+        clock = section_clock(song, sec)
+        bars, reps = sec["bars"], sec["repeats"]
+        for x in items:
+            at = x["at_bar"]
+            if at >= bar + bars * reps:
+                continue
+            fit = fit_bpm(song, x)
+            if x["id"] not in left:
+                left[x["id"]] = _long_seconds(x) * (fit / 60.0 if fit else 1.0)
+            if left[x["id"]] <= 1e-3:
+                continue
+            out.setdefault(sec["id"], set()).add(x["track_id"])
+            into = max(0, at - bar)
+            if fit:
+                left[x["id"]] -= (bars * reps - into) * clock.bar_beats
+            else:
+                gone = (into // bars) * clock.seconds(bars) + clock.seconds(into % bars)
+                left[x["id"]] -= reps * clock.seconds(bars) - gone
+        bar += bars * reps
+    return {sid: frozenset(tids) for sid, tids in out.items()}
+
+
+def _long_seconds(x: dict) -> float:
+    """How many seconds of its source a long item plays: its `length`, else
+    to the source's end, else as far as a source can go."""
+    whole = max(0.0, (x["seconds"] or limits.MAX_SOURCE_SECONDS) - x["start"])
+    return min(whole, x["length"]) if x["length"] else whole
+
+
+def fit_bpm(song: dict, x: dict) -> float:
+    """The tempo a long item that follows the song is counted at — its own,
+    or its double or half where that is nearer the song's (a detector reads
+    174 as 87) — and 0 for one that plays as recorded."""
+    if not (x.get("fit") and x["bpm"]):
+        return 0.0
+    return x["bpm"] * 2.0 ** round(math.log2(float(song["bpm"]) / x["bpm"]))
+
+
+def _fitted(song: dict, x: dict, passes: list, clocks: list) -> dict[int, list]:
+    """A following item's time map, {pass number: [[sample of the pass,
+    sample of the source], ...]}: straight lines between, from where it
+    comes in to where it ends. One line a pass; a beat each under a ramp.
+    One pass ends on the source sample the next begins with, so what is
+    stretched a pass at a time (`longaudio`) joins exactly."""
+    bpm = fit_bpm(song, x)
+    beats, done = _long_seconds(x) * bpm / 60.0, 0.0
+    out: dict[int, list] = {}
+    for k, (i, _j, _p0, n, b0, bars) in enumerate(passes):
+        if b0 + bars <= x["at_bar"]:
+            continue
+        if beats - done < 1e-6:
+            break
+        clock = clocks[i]
+        first = max(0, x["at_bar"] - b0) * clock.bar_beats
+        last = min(bars * clock.bar_beats, first + beats - done)
+        through = last >= bars * clock.bar_beats - 1e-9
+        marks = [first]
+        if clock.ramp:
+            marks += [float(b) for b in range(math.floor(first) + 1, math.ceil(last))]
+        points = [
+            [
+                min(n, int(round(clock.at(m) * SR))),
+                int(round((x["start"] + (done + m - first) * 60.0 / bpm) * SR)),
+            ]
+            for m in (*marks, last)
+        ]
+        if through:
+            points[-1][0] = n
+        if points[-1][0] > points[0][0]:
+            out[k] = points
+        done += last - first
+    return out
+
+
+def long_maps(song: dict) -> dict[str, list]:
+    """{id of an item that follows the song: [(timeline sample, source
+    sample), ...]} over the whole song: what the page draws it by."""
+    passes = list(_passes(song))
+    clocks = [section_clock(song, s) for s in song["sections"]]
+    return {
+        x["id"]: [
+            (passes[k][2] + o, s)
+            for k, points in _fitted(song, x, passes, clocks).items()
+            for o, s in points
+        ]
+        for x in long_items(song)
+        if fit_bpm(song, x)
+    }
+
+
 def long_spans(song: dict) -> dict[str, tuple[int, int]]:
     """Where each long item plays on the timeline, {item id: (first sample,
     end sample)}. The end is its own (`length`, else the source's own end,
@@ -1194,6 +1350,15 @@ def long_spans(song: dict) -> dict[str, tuple[int, int]]:
     clocks = [section_clock(song, s) for s in song["sections"]]
     out = {}
     for x in long_items(song):
+        if fit_bpm(song, x):
+            points = _fitted(song, x, passes, clocks)
+            if points:
+                k0, k1 = min(points), max(points)
+                out[x["id"]] = (
+                    passes[k0][2] + points[k0][0][0],
+                    passes[k1][2] + points[k1][-1][0],
+                )
+            continue
         at = next(
             (
                 p0 + clocks[i].bar_sample(x["at_bar"] - b0)
@@ -1204,11 +1369,7 @@ def long_spans(song: dict) -> dict[str, tuple[int, int]]:
         )
         if at is None:
             continue
-        whole = x["seconds"] or limits.MAX_SOURCE_SECONDS
-        length = max(0.0, whole - x["start"])
-        if x["length"]:
-            length = min(length, x["length"])
-        end = min(at + int(round(length * SR)), total)
+        end = min(at + int(round(_long_seconds(x) * SR)), total)
         if end > at:
             out[x["id"]] = (at, end)
     return out
@@ -1225,7 +1386,16 @@ def pass_cuts(song: dict) -> dict[int, list[tuple]]:
     the item's own extent relative to that sample (it may begin before the
     pass or end after it — its fades sit at `a` and `b`); `gain` the
     item's times its track's. A muted item, or one on a track the mix
-    silences (`audible`), plays nothing."""
+    silences (`audible`), plays nothing. Absent unless used:
+
+    - `fit`: the item follows the song: its time map over this pass
+      (`_fitted`), in place of `frm`.
+    - `stem`: its track has a stem of its own in the section (`_split`: a
+      rack, a lane, a pan, a send), which the cut is part of. Under a rack
+      the chain is run in over what the track played before the pass and a
+      moment after it (`longaudio.stem`), so a track whose audio runs over
+      either end of the pass has every cut of it that sounds there, and a
+      following one its neighbours' maps as well (`near`)."""
     tracks = {t["id"]: t for t in song["tracks"]}
     spans = long_spans(song)
     live = [
@@ -1238,30 +1408,94 @@ def pass_cuts(song: dict) -> dict[int, list[tuple]]:
     ]
     if not live:
         return {}
+    from .fxrack import active  # lazy: fxrack imports state
+
+    passes = list(_passes(song))
+    clocks = [section_clock(song, s) for s in song["sections"]]
+    maps = {x["id"]: _fitted(song, x, passes, clocks) for x in live if fit_bpm(song, x)}
+    racked = {t["id"] for t in song["tracks"] if active(t.get("fx") or [])}
+    split = [_split(song, s, section_lanes(song, s)) for s in song["sections"]]
+    seam = int(limits.LONG_SEAM_SECONDS * SR)
+
+    def over(tid: str, at: int) -> bool:
+        return any(
+            x["track_id"] == tid and spans[x["id"]][0] < at < spans[x["id"]][1]
+            for x in live
+        )
+
     out: dict[int, dict[int, tuple]] = {}
     count: dict[int, int] = {}
-    for i, j, p0, n, _b0, _bars in _passes(song):
+    for k, (i, j, p0, n, _b0, _bars) in enumerate(passes):
         count[i] = j + 1
         cuts = []
         for x in live:
             at, end = spans[x["id"]]
-            if at >= p0 + n or end <= p0:
+            tid = x["track_id"]
+            lo, hi = p0, p0 + n
+            if tid in split[i] and tid in racked:
+                lo -= n if over(tid, lo) else 0
+                hi += seam if over(tid, hi) else 0
+            if at >= hi or end <= lo:
                 continue
-            cuts.append(
-                {
-                    "source": x["source"],
-                    "model": x["model"],
-                    "stems": list(x["stems"]),
-                    "levels": dict(x["levels"]),
-                    "frm": int(round(x["start"] * SR)) + (p0 - at),
-                    "a": at - p0,
-                    "b": end - p0,
-                    "gain": min(1.5, x["gain"] * tracks[x["track_id"]]["gain"]),
-                }
-            )
+            cut = {
+                "source": x["source"],
+                "model": x["model"],
+                "stems": list(x["stems"]),
+                "levels": dict(x["levels"]),
+                "frm": int(round(x["start"] * SR)) + (p0 - at),
+                "a": at - p0,
+                "b": end - p0,
+                "gain": min(1.5, x["gain"] * tracks[tid]["gain"]),
+            }
+            if tid in split[i]:
+                cut["stem"] = f"clips:{tid}"
+            if x["id"] in maps:
+                del cut["frm"]
+                mine = maps[x["id"]]
+                cut["fit"] = mine.get(k, [])
+                near = [
+                    [[o + passes[m][2] - p0, s] for o, s in points]
+                    for m, points in mine.items()
+                    if m != k
+                    and passes[m][2] + points[0][0] < hi
+                    and passes[m][2] + points[-1][0] > lo
+                ]
+                if near:
+                    cut["near"] = near
+            cuts.append(cut)
         if cuts:
             out.setdefault(i, {})[j] = tuple(cuts)
     return {i: [by.get(j, ()) for j in range(count[i])] for i, by in out.items()}
+
+
+def _split(song: dict, section: dict, lanes: dict) -> dict[str, list]:
+    """The audio tracks whose sound in a section is a stem of its own, {track
+    id: its clean chain}, in song order: one that sounds, has a take or a
+    whole stem there, and has a rack, a lane, a pan or a send, or a take with
+    effects of its own. The others share the one takes stem, as every song
+    from before the audio rack does."""
+    from .fxrack import clean_chain  # lazy: fxrack imports state
+
+    crossed = long_crosses(song).get(section["id"], ())
+    placed = {a["track_id"] for a in section["audio"]}
+    treated = {a["track_id"] for a in section["audio"] if a.get("fx")}
+    out = {}
+    for t in song["tracks"]:
+        tid = t["id"]
+        if t["kind"] != "audio" or not audible(song, t):
+            continue
+        if tid not in placed and tid not in crossed:
+            continue
+        chain = clean_chain(list(t.get("fx") or []))
+        if (
+            chain
+            or tid in treated
+            or lanes.get(tid)
+            or t.get("pan")
+            or any(v > 0 for v in (t.get("sends") or {}).values())
+        ):
+            out[tid] = chain
+    return out
 
 
 # --- timing -----------------------------------------------------------------------
@@ -1542,7 +1776,10 @@ def in_meter(song: dict, section: dict) -> dict:
     fitted = dict(pool)
     for pid in need:
         fitted[pid] = fit_pattern(pool[pid], m)
-    return {**song, "patterns": fitted, "bpm": bpm}
+    out = {**song, "patterns": fitted, "bpm": bpm}
+    if song.get("long"):  # where the stems lie is the song's own tempo's answer
+        out["long_at"] = long_crosses(song)
+    return out
 
 
 def song_seconds(song: dict) -> float:
@@ -1679,7 +1916,8 @@ class SectionParts:
     # item crosses, which is every pass of a song without one
     under: tuple = ()
     # the mixer (`_with_mix`): {stem name: {"pan": -1..1, "sends": {return
-    # id: 0..1}, "gain" (the drums' fader)}} for the stems that have any, and
+    # id: 0..1, or a lane's points}, "gain" (the drums' fader)}} for the stems
+    # that have any, and
     # the returns they feed
     # as ({"id", "fx" (fully wet), "gain"}, ...). Both empty for a song
     # that uses neither — every song from before the mixer — so no key
@@ -1930,7 +2168,7 @@ def section_arrangement(song: dict, section: dict) -> SectionParts:
         stems["drums"] = next(
             (t["id"] for t in song["tracks"] if t["kind"] == "drums"), None
         )
-        return _with_mix(out, song, section, stems, own_takes)
+        return _with_mix(out, song, section, stems, own_takes, lanes)
 
     parts = SectionParts(
         arr=arr,
@@ -2007,61 +2245,48 @@ def _own_takes(
     song: dict, section: dict, clips: list, lanes: dict
 ) -> tuple[tuple, list]:
     """The section's takes split by who renders them: `(own, rest)`. `own`
-    is one `(stem name, takes, chain)` an audio track that sounds and has
-    a rack, a lane here, a pan or a send (`SectionParts.takes`), in song
-    order; `rest`
+    is one `(stem name, takes, chain)` a track of `_split`
+    (`SectionParts.takes`), in song order — no takes when only a whole stem
+    plays there; `rest`
     the placed takes (`clips`, as `song_bridge.section_loop` lists them)
     that stay in the one shared takes stem. No such track: `((), clips)`,
     so every song from before the audio rack keeps its stems and keys."""
-    from .fxrack import clean_chain  # lazy: fxrack imports state
-
     audio = {t["id"]: t for t in song["tracks"] if t["kind"] == "audio"}
     whose = [
         a["track_id"]
         for a in section["audio"]
         if a["track_id"] in audio and audible(song, audio[a["track_id"]])
     ]
-    chains = {
-        tid: clean_chain(list(t.get("fx") or []))
-        for tid, t in audio.items()
-        if tid in whose
-    }
-    # ... and one with a take that has effects of its own
-    treated = {a["track_id"] for a in section["audio"] if a.get("fx")}
-    split = [
-        tid
-        for tid, t in audio.items()
-        if tid in chains
-        and (
-            chains[tid]
-            or tid in treated
-            or lanes.get(tid)
-            or t.get("pan")
-            or any(v > 0 for v in (t.get("sends") or {}).values())
-        )
-    ]
+    split = _split(song, section, lanes)
     if not split:
         return (), clips
     own = tuple(
         (
             f"clips:{tid}",
             tuple(c for c, w in zip(clips, whose, strict=True) if w == tid),
-            tuple(chains[tid]),
+            tuple(chain),
         )
-        for tid in split
+        for tid, chain in split.items()
     )
     rest = [c for c, w in zip(clips, whose, strict=True) if w not in split]
     return own, rest
 
 
 def _with_mix(
-    parts: SectionParts, song: dict, section: dict, stems: dict, own_takes=()
+    parts: SectionParts,
+    song: dict,
+    section: dict,
+    stems: dict,
+    own_takes=(),
+    lanes: dict | None = None,
 ):
     """`parts` carrying the mixer's pan and sends (`stems`: {stem name:
     track id}, the names `render._stem_jobs` gives the main lane, layer i
     and the drums). Only a track that sounds and has a pan, a send above
     0, a trim or (the drums) a level off 1 gets an entry, and only a return such
     a track feeds is carried — its chain fully wet (`mixer.wet_chain`).
+    A send under a lane here (`lanes`, `section_lanes`) is the lane's points
+    in place of the strip's level (`render._return_stems` reads either).
     Nothing is flattened here: the renderer takes the cycle-stems path for
     a section with an entry."""
     from . import mixer
@@ -2090,6 +2315,13 @@ def _with_mix(
             for rid, v in (t.get("sends") or {}).items()
             if v > 0 and rid in buses and buses[rid].get("gain", 1.0) > 0
         }
+        for ln_ in (lanes or {}).get(tid, ()):
+            rid = parse_send(ln_["target"])
+            if rid is None:
+                continue
+            sends.pop(rid, None)
+            if buses[rid].get("gain", 1.0) > 0 and any(p[1] > 0 for p in ln_["points"]):
+                sends[rid] = [list(p) for p in ln_["points"]]
         if sends:
             own["sends"] = sends
         if own:
@@ -2135,6 +2367,7 @@ def _with_lanes(
       `render._stem_jobs` gives the main lane, layer i and the drums.
     - An FX-parameter lane goes to `fx_auto` under the same stem names:
       the stem's chain plays it (`render._cycle_stems`, `fxauto`).
+    - A send lane is the mixer's: `_with_mix` puts it on the send.
     - An audio track's (`take_tids`: those whose takes are a stem of their
       own, "clips:<id>") are a level and its FX: on its takes' stem."""
     f = parts.flatten()
@@ -2150,6 +2383,8 @@ def _with_lanes(
             points = [list(pt) for pt in row["points"]]
             if row["target"] == GAIN:
                 gains[stem] = points
+            elif parse_send(row["target"]):
+                continue  # the mixer's (`_with_mix`)
             elif parse_fx(row["target"]):
                 fx_auto.setdefault(stem, []).append([row["target"], points])
             else:

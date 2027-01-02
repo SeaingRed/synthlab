@@ -28,12 +28,13 @@
 // - Keys. Every control is a tab stop and its arrows are its own: ← → pan
 //   a pan knob as ↑ ↓ do (a strip is not one tab stop with ← → moving
 //   between its controls, which would leave the pan knob's arrows unable to pan).
-//   Alt+M opens the view from anywhere; Ctrl+Z / Ctrl+Shift+Z are the
-//   song's undo and redo.
+//   Alt+M opens the view from anywhere; Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y
+//   are the song's undo and redo (the master effects' edits among them).
 // 130 -> 145: the master's stereo meter, read off the bus (not a mirror
 // of the mono status meter).
 // While the song plays live every meter is live (songlive.js).
 // 147 -> 153: one plan asked for at a time, and dropped on the way out.
+// - A strip's effects open over it, in place (`[data-mix-rack]`, #mix-rack).
 // Budget: <= 153 code lines.
 
 (() => {
@@ -123,11 +124,34 @@
     const strip = document.querySelector(".mix-strip[data-focus][data-strip]") || document.querySelector(".mix-strip[data-strip]");
     strip?.querySelector(`[data-mix="${what}"]`)?.click();
   });
+  // ---- a strip's effects, in place (fragments/mix_rack.html) ---------------------
+  // one popover for every strip: the press asks for its track's rack (hx-post)
+  // and it opens over the strip once the region holds it
+  let asked = "", shut = "";
+  const rack = () => $("mix-rack"), chainOf = (id) => document.querySelector(`.mix-strip [data-mix-rack="${CSS.escape(id)}"]`);
+  function openRack() {
+    const r = rack();
+    if (!asked || r?.dataset.track !== asked) return;
+    const from = chainOf(asked);
+    asked = "";
+    if (r.matches(":popover-open")) r.hidePopover(); // (over another strip: it moves)
+    if (from) r.showPopover({ source: from });
+  }
+  // the press on the strip whose rack is open closes it (the click-away has already)
+  document.addEventListener("pointerdown", () => { shut = rack()?.matches(":popover-open") ? rack().dataset.track : ""; }, true);
+  document.addEventListener("click", (e) => {
+    const id = e.target.closest?.("[data-mix-rack]")?.dataset.mixRack;
+    if (!id) return;
+    if (shut === id && e.detail) { shut = ""; rack().hidePopover(); return; }
+    asked = id; openRack();
+  });
   window.addEventListener("keydown", (e) => {
-    const mod = e.ctrlKey || e.metaKey;
-    if (e.altKey && !mod && e.key.toLowerCase() === "m") { e.preventDefault(); document.querySelector('a.view[href="/view/mixer"]')?.click(); return; }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "m") { e.preventDefault(); document.querySelector('a.view[href="/view/mixer"]')?.click(); return; }
     if (!here()) return;
-    if (mod && !e.altKey && e.key.toLowerCase() === "z" && !S.isTypingTarget?.(e.target)) { e.preventDefault(); $(e.shiftKey ? "mix-redo" : "mix-undo")?.click(); }
+    const id = S.songEdit.key(e, S.isTypingTarget?.(e.target), false);
+    if (!id) return;
+    e.preventDefault(); e.stopImmediatePropagation(); // one key, one undo: not piano.js's patch undo as well
+    if (id !== "wait") $(id.replace("song-", "mix-"))?.click();
   }, true);
 
   // ---- after a swap, and every frame ---------------------------------------------
@@ -183,6 +207,6 @@
     if (queued || !recs.some((r) => [...r.addedNodes].some((n) => n.id === "view" || n.id === "mixer-strips"))) return;
     queued = true; queueMicrotask(() => { queued = false; sync(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("htmx:after:settle", () => { if (here()) sync(); });
+  document.addEventListener("htmx:after:settle", () => { if (here()) { sync(); openRack(); } });
   document.addEventListener("DOMContentLoaded", () => { sync(); S.onWake?.(() => { mixRaf ||= requestAnimationFrame(frame); }); mixRaf ||= requestAnimationFrame(frame); });
 })();

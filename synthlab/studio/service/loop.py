@@ -222,7 +222,7 @@ class LoopRender:
         `arrangement` (a loop view, not a bench) is the loop as it would be
         with that on the edited lane, heard as the main lane — the notes, the
         clock, the tempo and key of a kept loop, rendered without being put
-        on the grid (`/loop/bounce`, with the loop's sound as `patch` /
+        on the grid (`routes/takes._bounce`, with the loop's sound as `patch` /
         `chain`); `parts` the parts heard in place of the view's own
         (`view_parts`). Neither touches the session."""
         s = self.state

@@ -103,7 +103,8 @@ some rounds keeps their changes and toasts via `HX-Trigger`.
 **The Assistant** (`fragments/assistant.html`, `static/assistant.js`,
 `assistant.css`) is one chat panel for both pages, a column at the right
 edge outside `#view`: on Synths a line is a turn of this agent, on Song it
-is `POST /song/ask` ("The Song page's requests" below). Its button ends the
+is a part on the timeline ("The Song page's requests" below): one route for
+both, `POST /fragment/agent/turn`. Its button ends the
 status strip (`[data-ai-toggle]`). Open is `<html data-ai="open">` and a
 cookie `ai`, which the server reads for the first paint; under 1400 px it
 lies over the page instead of beside it, under the top dock. A framed Synths
@@ -246,7 +247,8 @@ scrub, and what the call used (`Answer.used`: tokens and dollars;
 
 ## The Song page's requests, and a vocal's words
 
-**`POST /song/ask`** (`songask.py`; `song.md`, "Ask for a part") calls
+**A line on the Song page** (`songask.py`, `routes/song_ask.py` `ask_song`;
+`song.md`, "Ask for a part") calls
 Gemini only when the words are not understood here: one call with a JSON
 schema, text only — the song's tempo, key and chords, its sections and
 tracks by name, the notes of what plays in the section, and the request.

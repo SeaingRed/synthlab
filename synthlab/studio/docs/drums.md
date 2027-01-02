@@ -125,6 +125,10 @@ three. So it is the same in every process, and:
   nothing cached from when every pass was alike is served. No
   `RENDER_REV` bump.
 - The MIDI file holds the ROLLED result (each pass's hits), not the odds.
+- **The grid shows what rests**: the hits chance leaves out of the pass now
+  heard (the first while stopped) are dashed and dim, and a row with a
+  chance of its own hatches its hits — `rests.py` off `drum_rests`, drawn by
+  rests.js (`loop-and-perform.md`, "The chance lane");
 - **The note grid has the same rule**: a step's chance
   on Perform's roll (`Arrangement.note_chance`, `arrange.note_roll`) is
   `hit_roll` of the step and a seed of the pitch classes starting there —
@@ -325,11 +329,11 @@ style of another meter takes the loop there first.
   variation is the whole drums layer — cells, velocities, shape, per-hit
   data, row swings; the kit, the tempo and the kit's swing are the
   family's. One pattern undo step, which takes the LETTER back too (a
-  step is tagged with it). **Session-only**, like the Randomise
-  settings: a restart keeps the one on the grid; "Save to slot" keeps
-  any. A bank slot, a kit or a pool beat loads INTO the variation on
-  the grid; opening a section in Perform or loading a session drops
-  them.
+  step is tagged with it). **Saved** with the session and a project
+  (`beat_vars` / `beat_var` in the payload, absent when unset); "Save to
+  slot" keeps any one apart. A bank slot, a kit or a pool beat loads INTO the variation on
+  the grid; opening a section in Perform drops them, and a
+  loaded session brings its own.
 - **In the Song** a beat's variations are its **family**: pool patterns
   sharing `fam`, each with a `var` (A-D, `fill`). The drawer's letters:
   one the family has is `POST /song/cell` (this section picks it); one
@@ -677,7 +681,8 @@ form's `name`) keeps the grid's beat as a beat loop in the Loops panel and
 the drawer only — the bank and the library are not written; a name another
 loop has gets "… 2" (never written over), a blank name is the generated one
 ("Techno beat · 124 · 1b"), and a beat a loop already holds is not kept
-twice (the toast names it). **Beats ▸** opens the drawer searched for
+twice (the toast names it). A loop of notes can carry the grid's beat too
+(`loop-and-perform.md`, "A loop that carries a beat"). **Beats ▸** opens the drawer searched for
 "beat"; on this page only, the drawer's Loops list also holds the bank's
 slots and the beat library's beats (`service.loops_context`: `view ==
 "drums"`), as the Loops panel does everywhere. **Open** on any of them puts

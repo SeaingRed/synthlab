@@ -175,6 +175,8 @@
               </span>
               <button type="button" class="btn btn-icon btn-s btn-ghost sec-menu-btn" popovertarget="secmenu-{{ sec.id }}"
                       aria-label="{{ sec.name }} section options" title="Section options">⋯</button>
+              {#- kept by the page while it says the same (kept.py) -#}
+              {% filter keep("secmenu-" ~ sec.id) %}
               <div id="secmenu-{{ sec.id }}" class="pop menu-pop" popover role="group" aria-label="{{ sec.name }} section options">
                   <form class="menu-row" hx-post="/song/section/{{ sec.id }}/rename" hx-swap="none">
                     <label>name <input class="field field-s" name="name" value="{{ sec.name }}" maxlength="40" autocomplete="off" required></label>
@@ -322,6 +324,7 @@
                             hx-swap="none" hx-confirm="Delete the section {{ sec.name }}? Its patterns stay in the pool.">Delete</button>
                   </div>
               </div>
+              {% endfilter %}
               </div>
               {#- a repeat's pass: where it starts, and which it is -#}
               {% for k in range(1, sec.repeats) %}<i class="sec-pass" style="--pass: {{ k }}" aria-hidden="true">{{ k + 1 }}</i>{% endfor %}
@@ -411,6 +414,7 @@
                       aria-label="arm {{ t.name }} for recording">●</button>
               <button type="button" class="btn btn-icon btn-s btn-ghost sec-menu-btn on-hover" popovertarget="trkmenu-{{ t.id }}"
                       aria-label="{{ t.name }} track options" title="Track options">⋯</button>
+              {% filter keep("trkmenu-" ~ t.id) %}
               <div id="trkmenu-{{ t.id }}" class="pop menu-pop" popover role="group" aria-label="{{ t.name }} track options">
                   <form class="menu-row" hx-post="/song/track/{{ t.id }}/rename" hx-swap="none">
                     <label>name <input class="field field-s" name="name" value="{{ t.name }}" maxlength="40" autocomplete="off" required></label>
@@ -484,6 +488,7 @@
                             hx-swap="none" hx-confirm="Delete the track {{ t.name }}?">Delete track</button>
                   </div>
               </div>
+              {% endfilter %}
             </div>
             {% set tfx = t.get("fx") or [] %}
             {% set pan = t.get("pan") or 0 %}
@@ -836,7 +841,7 @@
       along, and `op` / `id` travel in hx-vals. -#}
   {% set audio_rows = song.tracks | selectattr("kind", "equalto", "audio") | list %}
   <section class="long-list" id="long-list" aria-label="Whole stems on the song">
-    <h3 class="caps" title="Played as recorded, from their bar on through every section and repeat under them">Whole stems</h3>
+    <h3 class="caps" title="They play from their bar on, through every section and repeat under them">Whole stems</h3>
     {% for x in song_long["items"] %}
     {% set vals = '{"op": "set", "id": "' ~ x.id ~ '"}' %}
     <div class="long-row{% if x.status %} missing{% endif %}" id="long-{{ x.id }}" data-long="{{ x.id }}" role="group" aria-label="{{ x.name }}">
@@ -879,10 +884,16 @@
              data-default="1" hx-post="/song/long" hx-vals='{{ vals }}' hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
              style="--fill: {{ (x.gain / 1.5 * 100) | round(1) }}%"
              aria-label="{{ x.name }} level" title="Level {{ (x.gain * 100) | round | int }}%">
+      {% if x.bpm %}
+      <button type="button" class="btn btn-s long-fit" aria-pressed="{{ 'true' if x.fit else 'false' }}" hx-post="/song/long" hx-swap="none"
+              hx-vals='{"op": "set", "id": "{{ x.id }}", "fit": "{{ 'off' if x.fit else 'on' }}"}'
+              title="{{ 'It follows the song: stretched to each section’s tempo, at its own pitch. Press to play it as recorded' if x.fit else 'Stretch it to the song’s tempo, at its own pitch, so its bars stay on the song’s' }}"
+              >Follow tempo</button>
+      {% endif %}
       {% if x.off %}
       <button type="button" class="btn btn-s long-tempo" hx-post="/song/long" hx-swap="none"
               hx-vals='{"op": "tempo", "id": "{{ x.id }}"}'
-              title="A whole stem is never stretched: it is in time only when the song's tempo is its own. This retimes every pattern in the song."
+              title="Play the song at this recording's own tempo instead. This retimes every pattern in the song."
               >Song tempo → {{ x.bpm | round(2) }}</button>
       {% endif %}
       <button type="button" class="btn btn-s btn-icon btn-danger long-x" hx-post="/song/long" hx-swap="none"
@@ -893,7 +904,8 @@
         {%- elif x.bars is none %}not heard: it starts after the song's last bar ({{ song_bars }})
         {%- else %}{{ x.what }} · bars {{ x.bars }}–{{ x.end_bar }}{% if x.cut %} of its {{ x.own_bars }}: the song ends first{% endif %}
         {%- endif %}
-        {%- if x.off %} · recorded at {{ x.bpm | round(2) }} bpm, the song is {{ song.bpm | round(2) }}: it drifts{% endif -%}
+        {%- if x.off %} · recorded at {{ x.bpm | round(2) }} bpm, the song is {{ song.bpm | round(2) }}: it drifts
+        {%- elif x.fit %} · {{ x.bpm | round(2) }} bpm, in the song's time{% endif -%}
       </span>
     </div>
     {% endfor %}

@@ -17,6 +17,12 @@ to another machine rendered silence. The bundle carries them:
                               (`keytakes.py`: the clip's sidecar)
     voice/<16 hex>.wav        the Voice page's take, when it has one
                               (`voicekeep.py`)
+    sources/<16 hex>/...      the Lab songs its long audio plays: each one's
+                              mix.flac (the store needs it, and its id is
+                              its content), meta.json (name, tempo, key) and
+                              <model>/<stem>.flac for the stems played. One
+                              that would take the bundle past what an
+                              import reads is left out, and NOTES.txt says
     NOTES.txt                 what the project plays that the bundle does
                               not carry: the acoustic kit (its credit and
                               licence, CC-BY 4.0), when a beat uses it.
@@ -60,7 +66,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import sampler
-from . import keytakes, limits, voicekeep
+from . import keytakes, limits, sources, voicekeep
 from .clips import (
     META_SETTINGS,
     TAKE_NOTES,
@@ -82,9 +88,17 @@ _SAMPLE = re.compile(r"samples/([0-9a-f]{16})\.wav")
 _CLIP = re.compile(r"clips/([^/\\]+?)(\.meta\.json|\.wav)")
 _NOTES = re.compile(rf"{TAKE_NOTES}/([^/\\]+?)\.json")
 _VOICE = re.compile(r"voice/([0-9a-f]{16})\.wav")
+_SOURCE = re.compile(
+    r"sources/([0-9a-f]{16})/(mix\.flac|meta\.json|([\w.-]+)/(\w+)\.flac)"
+)
 _WAV_HEADER = 4096  # room for a WAV's chunks beside its audio
 _SAMPLE_BYTES = int(sampler.MAX_SAMPLE_SECONDS * sampler.SR) * 4 + _WAV_HEADER
+# a FLAC is never much longer than its own PCM
+_SOURCE_BYTES = int(limits.MAX_SOURCE_SECONDS * sampler.SR) * 4 + 65_536
 _CLIP_BYTES = int(limits.MAX_STORED_CLIP_SECONDS * limits.MAX_SR) * 4 + _WAV_HEADER
+
+
+_SPARE = 2_000_000  # room for the zip's own records and a note
 
 
 class BundleError(ValueError):
@@ -178,6 +192,24 @@ def kit_notes() -> str:
     )
 
 
+def long_sources(payload: dict, data_dir: Path) -> dict[str, dict[str, Path]]:
+    """The Lab songs the song's long audio plays that this studio has:
+    {source id: {"mix" or "<model>/<stem>": its file}}."""
+    out: dict[str, dict[str, Path]] = {}
+    song = payload.get("song") if isinstance(payload, dict) else None
+    for x in (song or {}).get("long") or ():
+        sid, model = x["source"], x["model"]
+        mix = sources.stem_path(data_dir, sid, sources.MIX)
+        if mix is None:
+            continue
+        files = out.setdefault(sid, {sources.MIX: mix})
+        for stem in x["stems"] if model in sources.stems.MODELS else ():
+            path = sources.stem_path(data_dir, sid, stem, model)
+            if path is not None:
+                files[f"{model}/{stem}"] = path
+    return out
+
+
 # --- writing -------------------------------------------------------------------
 
 
@@ -188,13 +220,9 @@ def build(payload: dict, data_dir: Path) -> bytes:
     so one session's bundle is the same bytes whenever it is built."""
     buf = io.BytesIO()
     clips = clip_dir(data_dir)
+    left: list[str] = []  # Lab songs there is no room for
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         zip_write(z, PROJECT, project_text(payload))
-        notes = (kit_notes() if uses_kit(payload) else "") + (
-            piano_notes() if uses_piano(payload) else ""
-        )
-        if notes:
-            zip_write(z, NOTES, notes)
         # audio is stored, not deflated: 16-bit PCM barely compresses (the
         # stems export measured deflating it as half its time)
         for sid in sorted(sample_refs(payload)):
@@ -217,6 +245,29 @@ def build(payload: dict, data_dir: Path) -> bytes:
         take = voicekeep.clean(payload.get("voice")).get("take")
         if take and (data := voicekeep.audio(data_dir, take)) is not None:
             zip_write(z, f"voice/{take}.wav", data, zipfile.ZIP_STORED)
+        for sid, files in sorted(long_sources(payload, data_dir).items()):
+            meta = sources.read_meta(data_dir, sid)
+            size = sum(p.stat().st_size for p in files.values())
+            so_far = sum(i.file_size for i in z.infolist())
+            if meta is None or size + so_far + _SPARE > limits.MAX_PROJECT_ZIP_BYTES:
+                left.append(meta["name"] if meta else sid)
+                continue
+            about = {k: meta[k] for k in ("name", "seconds", "analysis", "user")}
+            zip_write(z, f"sources/{sid}/meta.json", json.dumps(about, indent=1))
+            for name, path in sorted(files.items()):
+                data = path.read_bytes()
+                zip_write(z, f"sources/{sid}/{name}.flac", data, zipfile.ZIP_STORED)
+        notes = (kit_notes() if uses_kit(payload) else "") + (
+            piano_notes() if uses_piano(payload) else ""
+        )
+        if left:
+            notes += (
+                "Too large for this bundle: "
+                + ", ".join(left)
+                + ".\nImport it in the Lab on the other computer.\n"
+            )
+        if notes:
+            zip_write(z, NOTES, notes)
     return buf.getvalue()
 
 
@@ -230,6 +281,9 @@ class Bundle:
     clips: dict[str, tuple[bytes, dict | None]] = field(default_factory=dict)
     notes: dict[str, dict] = field(default_factory=dict)  # a take's, clean_doc'd
     voice: dict[str, bytes] = field(default_factory=dict)  # id -> WAV bytes
+    # a Lab song's: id -> {"mix" / "<model>/<stem>": FLAC bytes}, and its meta
+    sources: dict[str, dict[str, bytes]] = field(default_factory=dict)
+    about: dict[str, dict] = field(default_factory=dict)
 
 
 def _member(z: zipfile.ZipFile, info: zipfile.ZipInfo, cap: int) -> bytes:
@@ -327,6 +381,8 @@ def read(data: bytes) -> Bundle:
     metas: dict[str, bytes] = {}
     notes: dict[str, dict] = {}
     voice: dict[str, bytes] = {}
+    songs: dict[str, dict[str, bytes]] = {}
+    about: dict[str, dict] = {}
     for info in infos:
         name = info.filename
         if info.is_dir() or info.flag_bits & 0x1:  # a directory; encrypted
@@ -350,8 +406,24 @@ def read(data: bytes) -> Bundle:
         elif (m := _NOTES.fullmatch(name)) and clip_safe(m[1]) == m[1]:
             raw = _member(z, info, limits.MAX_TAKE_NOTES_BYTES)
             notes[m[1]] = keytakes.clean_doc(_json(m[1], raw, "notes"))
+        elif m := _SOURCE.fullmatch(name):
+            sid, what, model, stem = m.groups()
+            if what == "meta.json":
+                raw = _member(z, info, limits.MAX_CLIP_META_BYTES)
+                meta = _json(sid, raw, "meta")
+                about[sid] = meta if isinstance(meta, dict) else {}
+                continue
+            if model and (
+                model not in sources.stems.MODELS
+                or stem not in sources.stem_names(model)
+            ):
+                raise BundleError(f"unexpected entry {name!r}")
+            part = f"{model}/{stem}" if model else sources.MIX
+            songs.setdefault(sid, {})[part] = _member(z, info, _SOURCE_BYTES)
         else:
             raise BundleError(f"unexpected entry {name!r}")
+    if any(sources.MIX not in files for files in songs.values()):
+        raise BundleError("a Lab song's stems without its mix")
     if not isinstance(project, dict):
         raise BundleError("no project.json")
     if set(metas) - set(wavs):
@@ -366,7 +438,7 @@ def read(data: bytes) -> Bundle:
         if legacy is not None and n not in notes and keytakes.is_take(meta):
             notes[n] = keytakes.clean_doc({"notes": legacy})
         clips[n] = (w, meta)
-    return Bundle(project, samples, clips, notes, voice)
+    return Bundle(project, samples, clips, notes, voice, songs, about)
 
 
 # --- installing ----------------------------------------------------------------
@@ -420,6 +492,10 @@ def install(bundle: Bundle, state: StudioState) -> Installed:
             keytakes.write_notes(state.data_dir, name_here, bundle.notes[name])
         else:  # a stray sidecar here would be read as this clip's notes
             sidecar(state.data_dir, TAKE_NOTES, name_here).unlink(missing_ok=True)
+    for sid, files in bundle.sources.items():
+        if not sources.install(state.data_dir, sid, bundle.about.get(sid, {}), files):
+            done.skipped.append(sid)
+            log.warning("project import: Lab song %s not installed", sid)
     for tid, data in bundle.voice.items():
         if voicekeep.take_id(data) == tid:
             voicekeep.store(state.data_dir, data)

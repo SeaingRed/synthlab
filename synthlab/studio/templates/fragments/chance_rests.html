@@ -1,0 +1,6 @@
+{# synthlab/studio/templates/fragments/chance_rests.html #}
+{# What chance rests in the page's grids, time through after time through
+   (studio/rests.py): data for static/rests.js, which marks the cells. A
+   region of its own, so an edit of the grid, which never redraws the grid
+   under the hand, still brings it. #}
+<i id="chance-rests" hidden data-rests="{{ chance_rests | tojson | forceescape }}"{% if oob %} hx-swap-oob="outerMorph"{% endif %}></i>

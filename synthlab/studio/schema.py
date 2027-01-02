@@ -49,7 +49,7 @@ from . import guitar, limits
 from . import lane as ln
 from . import meter as _meter
 from .clips import clip_safe
-from .curves import CURVABLE, GAIN, LANE_TARGETS, parse_fx
+from .curves import CURVABLE, GAIN, LANE_TARGETS, parse_fx, parse_send
 from .drumlab import DRUM_PARAMS
 from .files import safe_name
 from .lane import clean_feel, clean_locks, clean_nudge  # noqa: F401 - re-exported
@@ -842,7 +842,14 @@ def take_post(out: dict, raw: dict) -> dict:
 SLOT_LANES = limits.LAYER_SLOTS + 1
 # the session's keys ABSENT WHEN UNSET (`_payload_post`), as `ARR_OPTIONAL`
 # are an arrangement's: none of them is in a file that never used it
-PAYLOAD_OPTIONAL = ("perform_slots", "arp_slots", "sound_variants", "hand")
+PAYLOAD_OPTIONAL = (
+    "perform_slots",
+    "arp_slots",
+    "sound_variants",
+    "hand",
+    "beat_vars",
+    "beat_var",
+)
 
 
 def _slot_row_empty(row: dict) -> bool:
@@ -865,6 +872,21 @@ def _payload_post(out: dict, raw: dict) -> dict:
         out.pop("sound_variants", None)
     if out.get("hand") is None:
         out.pop("hand", None)
+    # the beat's variations: those set aside, never the letter on the grid,
+    # each on the beat's own meter
+    on = out.get("beat_var") or "A"
+    aside = {k: v for k, v in (out.get("beat_vars") or {}).items() if v and k != on}
+    for lane in aside.values():
+        _fit_steps(
+            lane,
+            (out.get("arrangement") or {}).get("meter", _meter.DEFAULT),
+            (None, "drum_steps"),
+        )
+    for key, value, unset in (("beat_vars", aside, {}), ("beat_var", on, "A")):
+        if value == unset:
+            out.pop(key, None)
+        else:
+            out[key] = value
     return out
 
 
@@ -973,6 +995,7 @@ def nodes() -> SimpleNamespace:
         Arrangement,
         _empty_layer,
     )
+    from .state.drums import DrumBank
 
     unit = Num(0.0, 1.0)
     step = Num(0, limits.MAX_GRID_STEPS - 1, integer=True, clamp=False)
@@ -1296,6 +1319,17 @@ def nodes() -> SimpleNamespace:
         return out
 
     arrangement = Record(arr_fields, post=arr_post, label="Arrangement")
+
+    def beat_lane_post(out: dict, raw: dict) -> dict:
+        on = {f"{v}.{int(st)}" for v, st in out["drums"]}
+        out["drum_hits"] = {
+            k: v for k, v in (out.get("drum_hits") or {}).items() if k in on
+        }
+        return out
+
+    beat_lane = Record(
+        {k: arr_fields[k] for k in DrumBank._VAR_FIELDS}, post=beat_lane_post
+    )
     # a default skips the post: it must not carry the unset optional keys
     # either (`raw` with its own drum clock, so nothing is taken for
     # pre-split state)
@@ -1686,8 +1720,20 @@ def nodes() -> SimpleNamespace:
         out["kind"] = "idea" if idea else "beat" if out.get("beat") else None
         if idea:
             out["beat"] = None
+        # the beat a loop of notes carries: no other kind, and never an empty one
+        if out["kind"] or not (out.get("drums") or {}).get("steps"):
+            out["drums"] = None
         return _unset(
-            out, "kind", "star", "tags", "beat", "idea", "idea2", "free", "pair"
+            out,
+            "kind",
+            "star",
+            "tags",
+            "beat",
+            "idea",
+            "idea2",
+            "free",
+            "pair",
+            "drums",
         )
 
     def track_post(out: dict, raw: dict) -> dict:
@@ -1866,9 +1912,10 @@ def nodes() -> SimpleNamespace:
     # target, or without a start and an end, is no lane at all. A target is
     # the level, a curvable field, or a whitelisted parameter of an FX unit
     # named by id (`curves.parse_fx`; whether the unit exists is the
-    # render's question — a lane whose unit is gone is kept, and inert).
+    # render's question — a lane whose unit is gone is kept, and inert), or a
+    # send (`curves.parse_send`; `song_post` drops one to no return).
     def lane_target(x) -> str:
-        if isinstance(x, str) and (x in LANE_TARGETS or parse_fx(x)):
+        if isinstance(x, str) and (x in LANE_TARGETS or parse_fx(x) or parse_send(x)):
             return x
         raise Invalid("not a lane target")
 
@@ -1987,6 +2034,8 @@ def nodes() -> SimpleNamespace:
         }
         if not out["model"]:
             out["stems"], out["levels"] = [], {}  # the recording itself
+        if not (out.get("fit") and out["bpm"]):
+            out.pop("fit", None)  # absent: it plays as recorded
         return out
 
     stem_name = Choice(_ALL_STEMS)
@@ -2007,6 +2056,8 @@ def nodes() -> SimpleNamespace:
             "gain": Num(0.0, 1.5, 1.0),
             "mute": Bool(),
             "bpm": Num(0.0, limits.LAB_BPM_RANGE[1], 0.0),
+            # it follows the song's tempo, from its own `bpm`
+            "fit": Bool(),
             # the source's own length when placed (0: unknown): where a
             # `length` of 0 ends, without the song model opening a file
             "seconds": Num(0.0, limits.MAX_SOURCE_SECONDS, 0.0),
@@ -2046,7 +2097,8 @@ def nodes() -> SimpleNamespace:
         missing or audio track drops the cell); a take names an audio track;
         a section is at least as long as its longest pattern; automation
         lanes sit on a cell that holds a pattern (an audio track's, on its
-        row in a section that holds one of its takes), and a drums cell's
+        row in a section that holds one of its takes, or on a track with a
+        whole stem), and a drums cell's
         (an audio row's) lanes are its level and its FX units' parameters;
         a block's span sits on
         a cell that holds a pattern and inside its section (`at` in
@@ -2063,7 +2115,9 @@ def nodes() -> SimpleNamespace:
         for pid, p in pool.items():
             p["id"] = pid
         kinds = {t["id"]: t["kind"] for t in out["tracks"]}
+        buses = {r["id"] for r in out.get("returns") or ()}
         song_meter = out.get("meter") or _meter.DEFAULT
+        stemmed = {x["track_id"] for x in out.get("long", ())}
         for sec in out["sections"]:
             if sec.get("meter") == song_meter:
                 del sec["meter"]
@@ -2096,7 +2150,8 @@ def nodes() -> SimpleNamespace:
             if stacks:
                 sec["stacks"] = stacks
             # an audio track's lanes sit on its row, while it has a take here
-            taking = {a["track_id"] for a in sec["audio"]}
+            # or a whole stem anywhere (`sm.lanes_live`: read where it plays)
+            taking = stemmed | {a["track_id"] for a in sec["audio"]}
             auto = {
                 tid: keep
                 for tid, lanes in sec.get("auto", {}).items()
@@ -2105,9 +2160,13 @@ def nodes() -> SimpleNamespace:
                     keep := [
                         ln
                         for ln in lanes
-                        if kinds[tid] == "synth"
-                        or ln["target"] == GAIN
-                        or parse_fx(ln["target"])
+                        if (rid := parse_send(ln["target"])) in buses
+                        or rid is None
+                        and (
+                            kinds[tid] == "synth"
+                            or ln["target"] == GAIN
+                            or parse_fx(ln["target"])
+                        )
                     ]
                 )
             }
@@ -2134,7 +2193,6 @@ def nodes() -> SimpleNamespace:
         # song creation: a title, a chord track with slots, returns and how
         # the song was started — each absent unless set; a send names a
         # return the song has
-        buses = {r["id"] for r in out.get("returns") or ()}
         for t in out["tracks"]:
             if "sends" in t:
                 t["sends"] = {k: v for k, v in t["sends"].items() if k in buses}
@@ -2309,6 +2367,11 @@ def nodes() -> SimpleNamespace:
         # row holds anything: `_payload_post`), so no session saved before
         # it, nor one that never used it, gains a key
         "perform_slots": Opt(ListOf(slot_row, max_len=limits.MAX_SLOT_ROWS)),
+        # the beat's variations A-D set aside (`DrumBank.beat_vars`: a drums
+        # layer a letter) and the letter on the grid. ABSENT WHEN UNSET (none
+        # set aside; the letter is A), as the launcher is
+        "beat_vars": Record({v: beat_lane for v in DrumBank.VARIANTS}, partial=True),
+        "beat_var": Choice(DrumBank.VARIANTS, example="B"),
         # the arp pattern's 12 slots (arppattern.SLOTS): a pattern each or
         # None. ABSENT WHEN UNSET (no slot holds one: `_payload_post`), as
         # the launcher is
@@ -2514,6 +2577,9 @@ def nodes() -> SimpleNamespace:
                     unique=str,
                 ),
                 "beat": Opt(pattern),
+                # a loop of NOTES that carries a beat too: the drum lane
+                # played under them, as `beat` is a beat's. Absent without one
+                "drums": Opt(pattern),
                 # an idea (Perform's launcher): a scene
                 # kept as a loop — the loop in each lane's slot (the four
                 # layer slots, then the drums), `arr` its tempo, key and meter

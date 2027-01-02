@@ -35,6 +35,7 @@ from . import (
     fxcatalog,
     guitar,
     irs,
+    kept,
     limits,
     meter,
     modmixes,
@@ -258,6 +259,7 @@ def make_templates() -> Jinja2Templates:
     templates.env.filters["smooth_path"] = smooth_path
     # "1 bar" / "2 bars": the one rule, Python's and the templates' (words.py)
     templates.env.filters["plural"] = plural
+    templates.env.filters["keep"] = kept.keep
     # a frequency read-out: "233 Hz", "12.7 kHz" (words.py)
     templates.env.filters["hz"] = hz
     # a beat style as a menu shows it ("filter-house-break": "Filter house break")

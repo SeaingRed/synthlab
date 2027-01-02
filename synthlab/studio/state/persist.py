@@ -58,6 +58,8 @@ class Persistence:
     data_dir: Path
     patch: Patch
     arrangement: Arrangement
+    beat_vars: dict[str, dict]
+    beat_var: str
     slot_a: Patch | None
     slot_b: Patch | None
     ab_live: str | None
@@ -285,6 +287,8 @@ class Persistence:
         self._layer_undo = {}
         self._pattern_undo = []
         self.drop_variations()  # the old loop's (state/drums.py)
+        self.beat_vars = clean.get("beat_vars") or {}
+        self.beat_var = clean.get("beat_var") or "A"
         self.take_history = []  # the old song's takes: undo must not reach it
         # the old session's board is gone: a litter still breeding for it
         # must not land on this one (routes/breed.py)

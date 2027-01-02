@@ -478,7 +478,7 @@ def test_the_banner_says_leaving_synths_ends_the_edit(client):
     page = client.get("/view/editor").text
     banner = page[page.index('id="track-edit-banner"') :][:1500]
     assert "Leaving Synths ends the edit" in banner
-    assert "into the loop, not the track" in banner
+    assert "into the working loop, not the track" in banner
 
 
 # -- security ---------------------------------------------------------------------

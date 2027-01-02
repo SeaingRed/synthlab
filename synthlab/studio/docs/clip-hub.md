@@ -243,7 +243,11 @@ under the lock as a hand edit writes it:
 
 - a beat: the cut hits saved as clips (`free_clip_name`, `source` "hub:
   <clip>") on their rows, `drum_vel`, the kit's params, the tempo, then
-  `StudioState.apply_pattern`; the drum bus FX; the beat style;
+  `StudioState.apply_pattern`; the drum bus FX; the beat style; **and a
+  beat loop** (`_keep_as_loop`): "<clip> beat" in the Loops list, open on
+  the drum grid (an edit there saves to it), deleted again by the hub's
+  ↶ Undo. It holds the pattern, as every beat loop does: the clip's cut
+  hits are the kit's;
 - notes: `loop_refusal` first, then the note lane, bars and 16 steps
   (`steps_per_bar`), the key if it moved; the sound through `load_sound`
   (+ `push_undo_step`, as `adopt_audio` does) and the layer's FX; **and a
@@ -253,8 +257,7 @@ under the lock as a hand edit writes it:
   (`take`) is the clip it was made from, so audio → loop is the Loops
   list's one object (`loop-and-perform.md`, "Loops"), open on the grid
   (`open_loop_edit`: an edit on Perform saves to it). The hub's ↶ Undo
-  deletes it again (`Made.loop`). A beat is not kept as a loop (a loop
-  is a note lane: a loop that carries a beat is not built), nor a sound;
+  deletes it again (`Made.loop`). A sound is not kept as a loop;
 - a sound (and → Chop keys): `routes.sampler.adopt_audio` itself (it
   lands on Synths). Synths' whole page goes into the body
   (`HX-Retarget: body`, `HX-Reswap: innerMorph`): Apply's form targets

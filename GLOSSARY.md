@@ -21,7 +21,7 @@ What is playing and being edited on Perform now.
 _Avoid_: Loop (on its own)
 
 **Loop**:
-A saved item in the Loops list, kept to be opened, launched or put in a song. It holds notes and their sound unless it is a beat or an idea, and may have the take it was made from.
+A saved item in the Loops list, kept to be opened, launched or put in a song. It holds notes and their sound unless it is a beat or an idea, may carry a beat under its notes, and may have the take it was made from.
 _Avoid_: Using "loop" for what is playing now
 
 **Beat**:

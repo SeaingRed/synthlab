@@ -7,7 +7,7 @@
 <section id="song-strip" class="song-strip" aria-label="Mix of the selected track"
          {% if not st %}hidden{% endif %} {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
   {% if st %}
-  {% set mix = st.mix %}{% set mix_roles = st.mix_roles %}
+  {% set on_song = true %}{% set mix = st.mix %}{% set mix_roles = st.mix_roles %}
   {% if st.x %}{% set x = st.x %}{% set i = 0 %}{% include "fragments/mixer_strip.html" %}{% endif %}
   {% for r in mix.returns %}{% include "fragments/mixer_return.html" %}{% endfor %}
   <span class="strip-more">

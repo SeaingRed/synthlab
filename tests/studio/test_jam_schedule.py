@@ -151,3 +151,67 @@ def test_the_countdown_counts_the_meters_beats(tmp_path):
     three = {**ctx(), "bar": 1.5, "beats": 3}
     got = run([["beats", 10.0, 11.5, three], ["beats", 11.0, 11.5, three]], tmp_path)
     assert got == [3, 1]
+
+
+# a ramp's bar lines over one pass of four bars: each bar shorter
+LINES = [0.0, 2.0, 3.8, 5.4, 6.8]
+
+
+def test_a_ramps_bars_last_as_long_as_they_play(tmp_path):
+    c = ctx() | {"lines": LINES}
+    got = run(
+        [
+            ["point", 10.5, c],
+            ["point", 13.9, c],
+            ["point", 16.0, c],  # the last bar: the pass comes round
+            ["point", 17.0, c],  # the second pass: its first bar lasts 2 s
+            ["defer", 12.0, c],
+            ["point", 12.5, c | {"q": 4}],
+            ["secs", 6, c],
+            ["barsIn", 6.8 + 2.9, c],
+        ],
+        tmp_path,
+    )
+    assert got == pytest.approx([12.0, 15.4, 16.8, 18.8, 13.8, 16.8, 10.6, 5.5])
+
+
+def test_a_ramps_lines_are_whole_bars_of_the_log_pass_after_pass(tmp_path):
+    c = ctx() | {"lines": LINES, "bar0": 7}
+    at = run([["secs", n, c] for n in range(40)], tmp_path)
+    bars = run([["barAt", 10.0 + t, c] for t in at], tmp_path)
+    assert bars == [7 + n for n in range(40)]
+    assert run([["point", 10.0 + t, c] for t in at], tmp_path) == pytest.approx(
+        [10.0 + t for t in at]
+    )
+
+
+def test_a_clock_counts_from_where_it_started(tmp_path):
+    # 3/4 at 140 took over on the log's bar 6: four bars are four of its own
+    bar = 3 * 60 / 140
+    c = {"t0": 22.0, "bar": bar, "q": 4, "ref": None, "beats": 3, "bar0": 6}
+    got = run(
+        [
+            ["point", 22.1, c],
+            ["barAt", 22.0 + 4 * bar, c],
+            ["beats", 22.0, 22.0 + bar, c],
+        ],
+        tmp_path,
+    )
+    assert got == pytest.approx([22.0 + 4 * bar, 10, 3])
+
+
+def test_two_scenes_share_a_clock_when_meter_and_tempo_agree(tmp_path):
+    a = {"sid": "s1", "meter": "4/4", "bpm": 120, "lines": None}
+    got = run(
+        [
+            ["same", a, a | {"sid": "s2"}],
+            ["same", a, a | {"meter": "3/4"}],
+            ["same", a, a | {"bpm": 121}],
+            ["same", a | {"lines": LINES}, a],
+            # two sections' ramps never run together, equal or not
+            ["same", a | {"lines": LINES}, a | {"sid": "s2", "lines": LINES}],
+            ["same", a | {"lines": LINES}, a | {"lines": LINES}],
+        ],
+        tmp_path,
+    )
+    assert got == [True, False, False, False, False, True]

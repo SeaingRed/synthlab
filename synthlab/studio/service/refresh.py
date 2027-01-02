@@ -14,6 +14,7 @@ A mixin of `StudioService` (the package docstring says why mixins).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Hashable
 
 from fastapi import Request, Response
@@ -24,6 +25,10 @@ from ..cliplib import sig_memo
 from ..events import ORIGIN_HEADER, EventBus
 from ..state import StudioState
 from .regions import PAGE_REGIONS, REGIONS
+
+# a template's indentation: a fifth of a song edit's answer
+_INDENT = re.compile(r"\n\s+")
+_KEEPS_SPACE = re.compile(r"<(?:pre|textarea)\b")
 
 
 class Refresh:
@@ -60,7 +65,8 @@ class Refresh:
             region = REGIONS[n]
             ctx = region.context(self, request, v) if region.context else shared
             tpl = self.templates.get_template(region.template)
-            out.append(tpl.render({**ctx, "oob": oob}))
+            html = tpl.render({**ctx, "oob": oob, "request": request})
+            out.append(html if _KEEPS_SPACE.search(html) else _INDENT.sub("\n", html))
         return "".join(out)
 
     def watch_page(self, view: str) -> dict[str, Hashable]:

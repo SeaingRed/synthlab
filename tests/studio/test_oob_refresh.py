@@ -195,6 +195,17 @@ def _a_beat(client) -> None:
     loops.save_beat(s.data_dir, "techno", s.drum_bank[0], s.arrangement)
 
 
+def _a_loop_with_a_beat(client) -> None:
+    s = _st(client)
+    sound = s.sound_payload()
+    loops.save(s.data_dir, "both", s.arrangement, sound, drums=s.drum_bank[0])
+
+
+def _loop_by_the_beat(client) -> None:
+    _a_loop(client)
+    _beat_on_grid(client)
+
+
 def _beat_on_grid(client) -> None:
     client.post("/fragment/drums/bank/load/1", headers=_hx("perform"))
 
@@ -299,6 +310,12 @@ def _song_mixed(client) -> None:
         if t["id"] == "t2":
             t["role"] = "lead"
     use_song(client, s)
+
+
+def _song_racked(client) -> None:
+    """The fixture song with t1's rack open on the Mix page."""
+    _song(client)
+    client.app.state.svc.mix_rack = "t1"
 
 
 def _song_long(client) -> None:
@@ -788,6 +805,7 @@ def _live_take(client) -> None:
     )
 
 
+_PAD = {"message": "a warm pad", "section_id": "s1"}
 _CUT = {"take": "live-t", "a": "0", "b": "1.5", "bars": "1", "seam": "0.01"}
 
 
@@ -1662,28 +1680,26 @@ CASES: list[Case] = [
     C("/take/live/cut", "perform", _CUT, _live_take),
     C("/take/live/cut", "editor", _CUT, _live_take),
     C("/take/live/cut", "editor", {**_CUT, "bars": "16"}, _live_take),  # toast
-    C("/take/keys/keep", "editor", {"name": "keys-t", "new": "riff"}, _keys_take),
-    C("/take/keys/keep", "perform", {"name": "keys-t"}, _keys_take),
     C("/take/keys/discard", "editor", {"name": "keys-t"}, _keys_take),
     C("/take/keys/discard", "perform", {"name": "keys-t"}, _keys_take),
-    C("/take/keys/clear", "editor", setup=_keys_take),
     # → Perform: a whole page, landing there
     C("/take/keys/notes", "editor", {"name": "keys-t"}, _keys_take),
     C("/take/keys/notes", "perform", {"name": "keys-t"}, _keys_take),
-    C("/take/keys/sample", "perform", {"name": "keys-t"}, _keys_take),
     # a cleaned take's notes are in its sidecar: the strip moves, nothing
     # the clip library draws (no suppress: its watch never sees them)
     C("/take/keys/clean", "editor", {"name": "keys-t", "ai": "0"}, _keys_take),
     C("/take/keys/clean", "perform", {"name": "keys-t", "ai": "0"}, _keys_take),
     C("/take/keys/unclean", "editor", {"name": "keys-t"}, _cleaned_take),
-    # loops (loops.py): saved from a take or the lane, into Perform, bounced
+    # loops (loops.py): saved from a take or the lane
     C("/loop/save", "editor", {"name": "keys-t", "bars": "2"}, _keys_take),
     C("/loop/save", "perform", {"lane": "1", "bars": "1", "loop": "lane"}),
-    C("/loop/load", "perform", {"name": "riff"}, _a_loop),
-    C("/loop/load", "editor", {"name": "riff"}, _a_loop),
+    C("/loop/save", "perform", {"lane": "1", "bars": "1", "beat": "1"}, _beat_on_grid),
+    C("/loop/drums", "perform", {"name": "riff", "on": "1"}, _loop_by_the_beat),
+    C("/loop/drums", "perform", {"name": "both", "on": "0"}, _a_loop_with_a_beat),
+    C("/loop/edit", "perform", {"name": "both"}, _a_loop_with_a_beat),
+    C("/loop/song", "song", {"name": "both"}, _a_loop_with_a_beat),
     C("/loop/rename", "perform", {"name": "riff", "new": "riff two"}, _a_loop),
     C("/loop/delete", "editor", {"name": "riff"}, _a_loop),
-    C("/loop/bounce", "perform", {"name": "riff"}, _a_loop),
     # one Rec = a take and its loop: Edit (a whole page, landing on Perform;
     # a take from before makes its loop first), Done, Quantise, → Song
     C("/loop/edit", "perform", {"name": "keys-r"}, _recorded),
@@ -2021,7 +2037,7 @@ CASES: list[Case] = [
         _song,
         files=lambda c: {"file": ("t.wav", _wav(), "audio/wav")},
     ),
-    C("/song/ask", "song", {"q": "a warm pad", "section_id": "s1"}, _song),
+    C("/fragment/agent/turn", "song", _PAD, _song),
     C(
         "/song/take/stack",
         "song",
@@ -2174,6 +2190,15 @@ CASES: list[Case] = [
         {"op": "add", "kind": "eq"},
         _song_mixed,
         url="/song/mix/return/0a0b0c0d/fx",
+    ),
+    C("/song/mix/rack/{track_id}", "mixer", {}, _song, url="/song/mix/rack/t1"),
+    # ... and edited there: the strip's chain and the rack follow
+    C(
+        "/song/track/{track_id}/fx",
+        "mixer",
+        {"op": "add", "kind": "reverb"},
+        _song_racked,
+        url="/song/track/t1/fx",
     ),
     # an audio track's rack: from the Song page's drawer (the drawer and
     # the arranger's fx badge follow), and seen from the Mix view's strip

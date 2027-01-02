@@ -4,6 +4,8 @@ range, and expand to a per-sample array applied via `patch.tweak(...)`.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
 from ..params import PARAMS
@@ -127,6 +129,7 @@ FX_LANE_RANGES: dict[tuple[str, str], tuple[float, float]] = {
 }
 FX_PREFIX = "fx:"
 _UNIT_ID = frozenset("0123456789abcdef")
+_SONG_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")  # as the schema keeps one
 UNIT_ID_LEN = 8
 
 
@@ -150,13 +153,35 @@ def parse_fx(target) -> tuple[str, str, str] | None:
     return (bits[0], bits[1], bits[2]) if bits[2] in FX_LANES.get(bits[1], ()) else None
 
 
+# --- send lanes --------------------------------------------------------------
+# A track's send to one of the mixer's returns, over one pass of a section (a
+# throw): "send:<return id>", 0..1 as the strip's own send is. Where there is
+# a lane it IS the send; the strip's level plays everywhere else.
+SEND_PREFIX = "send:"
+
+
+def send_target(rid: str) -> str:
+    return f"{SEND_PREFIX}{rid}"
+
+
+def parse_send(target) -> str | None:
+    """The return id a send lane's target names, else None. Says nothing
+    about whether the song has that return."""
+    if not isinstance(target, str) or not target.startswith(SEND_PREFIX):
+        return None
+    rid = target[len(SEND_PREFIX) :]
+    return rid if _SONG_ID.fullmatch(rid) else None
+
+
 def lane_range(target: str) -> tuple[float, float]:
     """The range a lane's 0..1 maps onto: the registry's curve range for a
-    Patch field (`CURVABLE`), x0..x2 for `gain`, the rack slider's own range
-    for an FX parameter (`fxrack.FX_UNITS`; `FX_LANE_RANGES` where the
-    slider has grown past the lane's)."""
+    Patch field (`CURVABLE`), x0..x2 for `gain`, 0..1 for a send, the rack
+    slider's own range for an FX parameter (`fxrack.FX_UNITS`;
+    `FX_LANE_RANGES` where the slider has grown past the lane's)."""
     if target == GAIN:
         return (0.0, GAIN_MAX)
+    if parse_send(target):
+        return (0.0, 1.0)
     fx = parse_fx(target)
     if fx is None:
         return CURVABLE[target]

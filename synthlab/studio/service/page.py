@@ -318,6 +318,8 @@ class Page:
             "arrangement": s.arrangement,
             # the keyboard dock's key, every page (the song's on Song and Mix)
             "keys_key": self.keys_key(view),
+            # what chance rests in the page's grids (rests.js)
+            "chance_rests": self.chance_rests(view),
             # the status strip, every page
             **self.status_context(view),
             "pitch_rows": grid_rows(s.arrangement, s.grid_span, s.grid_oct),
@@ -806,7 +808,8 @@ class Page:
                         "lane": ln["i"],
                         "name": name,
                         "title": titles.get(name, name) if name else None,
-                        "bars": info["bars"] if info else 0,
+                        # (a loop that carries a beat: this lane's half)
+                        "bars": info["lane_bars"][ln["kind"] == "beat"] if info else 0,
                         "gone": bool(name) and info is None,
                         "playing": bool(name) and ln["row"] == r and not ln["stopped"],
                         "quiet": ln["quiet"],

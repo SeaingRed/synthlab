@@ -1,7 +1,9 @@
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
+from synthlab.core import SR
 from synthlab.synth import Patch, Synth
 
 
@@ -225,3 +227,15 @@ def test_from_dict_ignores_voice_fx_even_if_present():
     # it through to the dataclass constructor.
     p = Patch.from_dict({**Patch().to_json(), "voice_fx": ["not callable"]})
     assert p.voice_fx == []
+
+
+@pytest.mark.parametrize("shape", ["sampler", "granular", "spectral"])
+def test_a_sample_on_osc2_rings_a_mono_osc1(shape):
+    """Ring mod of a mono osc1 by a stereo osc2 used to raise."""
+    from synthlab import sampler
+
+    t = np.arange(20000) / SR
+    tone = np.sin(2 * np.pi * np.outer(t, [220.0, 221.0])) * 0.5
+    p = Patch(osc2=shape, ring_mod=0.5, sampler_sample=sampler.register(tone))
+    x = Synth(p).note("C4", 0.2)
+    assert x.shape[1] == 2 and np.isfinite(x).all() and np.abs(x).max() > 0.01

@@ -114,6 +114,8 @@ def _find(r: dict) -> str:
             loops.key_short(r["root"], r["scale"]),
             key_words(r["root"], r["scale"]),
         ]
+    if r.get("drums"):
+        bits.append("+ beat")
     if r.get("bpm"):
         bits.append(f"{r['bpm']} bpm")
     if r.get("meter"):
@@ -215,9 +217,12 @@ def _loop_row(lp: dict, wavs: set, takes: dict) -> dict:
         "what": "beat" if beat else "notes",
         "ref": {"name": lp["name"]},
         "audio": audio,
+        # what ▷ and a drag of its audio play: none for one that carries a
+        # beat (its take is the keys alone: it is rendered)
+        "heard": "" if lp["drums"] else audio,
         "seconds": seconds,
         "facts": f,
-        "detail": said(f, root, scale),
+        "detail": said(f, root, scale) + (" · + beat" if lp["drums"] else ""),
         "rates": [] if beat else loops.rates(lp["meter"]),
         "cleanable": take is not None and take["notes"] > 0,
         "cleaned": take is not None and take["cleaned"],
@@ -379,6 +384,7 @@ def rows(data_dir: Path, bank=(), sections=None, lib=()) -> list[dict]:
     out += _bank_rows(bank, kept, lib)
     out += _section_rows(sections)
     for r in out:
+        r.setdefault("heard", r["audio"])
         r["find"] = _find(r)
         root = r.get("root") if r["what"] in ("notes", "idea") else ""  # a beat: no key
         r["rank"] = loops.key_rank(root, r.get("scale") or "") if root else -1
@@ -459,7 +465,7 @@ def watch(ctx: dict, *, strip: bool = False) -> tuple:
     launcher that plays is such a loop: one open on its lane.)"""
     return tuple(
         (r["name"], "editing", r["audio"], r["kind"], r["title"], r["star"], r["tags"])
-        + (r.get("bpm"),)  # (its row's data-bpm, and ▶'s tempo)
+        + (r.get("bpm"), r.get("drums"))  # (its data-bpm, ▷'s tempo; its menu)
         + ((r.get("bars"),) if ctx.get("view") == "song" else ())
         if r["editing"]
         else tuple(

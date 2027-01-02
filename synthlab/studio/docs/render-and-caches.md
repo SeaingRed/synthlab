@@ -24,8 +24,8 @@ in every view. Don't call `render_loop`/`render_audio` from a route.
 
 A render of something not in the session goes through it too, by
 override, never by putting the session in its place and back: a browse
-audition's `patch` / `chain` / `mix`, and a loop's bounce
-(`/loop/bounce`) — `arrangement=` (the edited layer's notes, clock, tempo
+audition's `patch` / `chain` / `mix`, and a loop made
+a clip (`routes/takes.py` `_bounce`) — `arrangement=` (the edited layer's notes, clock, tempo
 and key, heard as the main layer; a loop view only) and `parts=` (the
 parts heard instead of `view_parts`), with the loop's sound as `patch` /
 `chain`. Neither override touches the session (`test_key_takes.py` holds

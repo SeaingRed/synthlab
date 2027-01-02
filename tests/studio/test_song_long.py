@@ -22,6 +22,7 @@ import io
 import json
 import re
 import wave
+import zipfile
 
 import numpy as np
 import pytest
@@ -509,17 +510,21 @@ def test_every_edit_is_one_undo_step(client, tmp_path):
     assert [x["id"] for x in long(client)] == [item]
 
 
-def test_the_project_bundle_names_the_source_and_never_carries_it(client, tmp_path):
-    """Sources never travel (the Lab's rule, kept): a bundle of a song under
-    a whole stem holds the item, by the source's id and name, and no audio
-    of it; on another machine it is "missing" until that song is imported
-    and separated there — same content, same id, so it finds it again."""
+def test_a_source_left_out_of_a_bundle_is_missing_until_imported(
+    client, tmp_path, monkeypatch
+):
+    """A source too large for the bundle: it holds the item, by the source's
+    id and name, and no audio of it; on another machine it is "missing"
+    until that song is imported and separated there — same content, same id,
+    so it finds it again."""
     import zipfile
 
     sid = make_source(tmp_path)
     use_song(client, audio_song((2, 1)))
     post(client, op="add", source=sid, model=MODEL, stems="vocals")
-    bundle = client.get("/project.zip")
+    with monkeypatch.context() as m:
+        m.setattr(limits, "MAX_PROJECT_ZIP_BYTES", 2_100_000)
+        bundle = client.get("/project.zip")
     assert bundle.status_code == 200
     names = zipfile.ZipFile(io.BytesIO(bundle.content)).namelist()
     assert not [n for n in names if "source" in n or n.endswith(".flac")]
@@ -622,3 +627,47 @@ def test_a_strip_carries_what_a_drag_and_its_edges_need(client, tmp_path):
     assert html.count("long-edge long-edge-l") == 1
     assert html.count("long-edge long-edge-r") == 1
     assert html.index("long-edge-l") < html.index("long-edge-r")
+
+
+def test_a_bundle_carries_the_stems_the_song_plays(tmp_path):
+    """On another computer the long audio plays, with only the mix and the
+    stems it uses brought along; a mix that is not its id is refused."""
+    from synthlab.studio import projectzip
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    with TestClient(create_app(data_dir=a)) as c:
+        sid = make_source(a)
+        song = audio_song((4, 1))
+        place(song, a, sid)
+        use_song(c, song)
+        item = c.app.state.studio.song["long"][0]
+        cut = {k: item[k] for k in ("source", "model", "stems", "levels", "gain")}
+        cut |= {"a": 0, "b": SR, "frm": 0}
+        want = longaudio.read(a, cut, SR)
+        data = c.get("/project.zip").content
+    names = {n for n in projectzip.read(data).sources[sid]}
+    assert names == {"mix", f"{MODEL}/vocals"}
+    with TestClient(create_app(data_dir=b)) as c:
+        r = c.post("/project/import", files={"file": ("p.zip", data)}, headers=HX)
+        assert r.status_code == 200
+        assert longaudio.status(b, c.app.state.studio.song["long"][0]) == ""
+        assert np.array_equal(longaudio.read(b, cut, SR), want) and np.any(want)
+        assert c.get("/view/song").status_code == 200
+        assert sources.read_meta(b, sid)["name"] == "tune"
+        # the whole set made here later takes the partial one's place
+        assert sources.models_on_disk(b, sid) == ()
+    files = projectzip.read(data).sources[sid]
+    assert not sources.install(tmp_path / "c", sid, {}, files | {"mix": b"fLaC"})
+    other = files[f"{MODEL}/vocals"]
+    assert not sources.install(tmp_path / "c", sid, {}, files | {"mix": other})
+
+
+def test_a_bundle_says_which_lab_song_was_too_large(tmp_path, monkeypatch):
+    with TestClient(create_app(data_dir=tmp_path)) as c:
+        song = audio_song((4, 1))
+        place(song, tmp_path, make_source(tmp_path))
+        use_song(c, song)
+        monkeypatch.setattr(limits, "MAX_PROJECT_ZIP_BYTES", 2_100_000)
+        with zipfile.ZipFile(io.BytesIO(c.get("/project.zip").content)) as z:
+            assert not [n for n in z.namelist() if n.startswith("sources/")]
+            assert "tune" in z.read("NOTES.txt").decode()

@@ -380,6 +380,55 @@ def test_balance_refuses_a_song_with_no_roles_or_no_sections(client, tmp_path):
         refused(post(c, "/song/mix", {"op": "balance"}, MIX), "no sections")
 
 
+# --- a strip's effects, in place -------------------------------------------------
+
+
+def test_a_strips_effects_are_edited_on_the_mix_page(client):
+    """One popover for every strip: pressed, it holds that track's rack, and
+    each edit of it — any kind of track — is one song edit that redraws it."""
+    page = client.get("/view/mixer").text
+    assert 'id="mix-rack"' in page and "fx-units" not in page.split('id="mix-rack"')[1]
+    assert "/edit-sound" not in page  # no strip leaves for another page
+    for tid in ("t1", "td", "ta"):
+        r = post(client, f"/song/mix/rack/{tid}", {}, MIX)
+        assert f'data-track="{tid}"' in r.text and "mix-rack" in r.text
+        before, depth = len(track(client, tid)["fx"]), undo_depth(client)
+        url = f"/song/track/{tid}/fx"
+        r = post(client, url, {"op": "add", "kind": "reverb"}, MIX)
+        assert f'hx-post="{url}"' in r.text and 'data-unit="reverb"' in r.text
+        assert "song-changed" in trigger(r)
+        for v in ("0.2", "0.4"):  # a drag: one step
+            at = {"op": "set", "index": str(before), "name": "mix", "value": v}
+            post(client, url, at, MIX)
+        assert track(client, tid)["fx"][before]["params"]["mix"] == 0.4
+        assert undo_depth(client) == depth + 2
+        post(client, "/song/undo", {}, MIX)
+        r = post(client, "/song/undo", {}, MIX)
+        assert len(track(client, tid)["fx"]) == before and 'id="mix-rack"' in r.text
+    refused(post(client, "/song/mix/rack/zz", {}, MIX), "no longer")
+    # the track goes: the rack is empty, not another's
+    r = post(client, "/song/track/ta/delete", {}, MIX)
+    assert client.app.state.svc.mix_rack_context()["mix_rack"] is None
+
+
+def test_a_racks_edit_reaches_a_sound_open_on_the_song_page(client):
+    """The Song page docks Synths on a track (its working sound is the
+    track's): an edit of the track's rack is that sound's too."""
+    s = client.app.state.studio
+    post(client, "/song/track/t1/edit-sound", {"dock": "1"})
+    post(client, "/song/track/t1/fx", {"op": "add", "kind": "chorus"})
+    assert s.song_edit_track == "t1"
+    assert s.layers[s.active_layer]["fx"][-1]["kind"] == "chorus"
+
+
+def test_a_long_chain_is_named_and_counted(client):
+    for kind in ("eq", "reverb", "delay", "chorus", "drive", "phaser"):
+        post(client, "/song/track/ta/fx", {"op": "add", "kind": kind}, MIX)
+    page = client.get("/view/mixer").text
+    assert "EQ · Reverb · Delay · Chorus +2</button>" in page
+    assert "EQ → Reverb → Delay → Chorus → Drive → Phaser" in page
+
+
 # --- the master strip -------------------------------------------------------------
 
 

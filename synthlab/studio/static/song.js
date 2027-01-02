@@ -520,7 +520,7 @@
       // the block's first bar, and nothing plays outside it
       const bars = Number(d.querySelector('#drawer-grid [name="bars"]')?.value) || 1, into = loc.pos - (Number(d.dataset.at) || 0);
       g.hidden = into < 0 || into >= (Number(d.dataset.len) || Infinity);
-      S.gridLine(g, (Math.max(0, into) % bars) / bars);
+      S.gridLine(g, (Math.max(0, into) % bars) / bars, Math.floor(into / bars), Math.floor(loc.at / plan.sections[loc.i].bars + 1e-6));
     }
   }
 
@@ -532,7 +532,9 @@
     run?.anim.cancel(); run = null;
     document.querySelectorAll(".song-playhead").forEach((ph) => { ph.hidden = true; });
     document.querySelectorAll(".arr-section.playing").forEach((x) => x.classList.remove("playing"));
-    document.querySelector("#song-drawer .grid .playhead")?.style.removeProperty("--phase");
+    const line = document.querySelector("#song-drawer .grid .playhead");
+    line?.style.removeProperty("--phase");
+    if (line) S.gridTurn?.(line.closest(".grid"), 0);
     lastSid = null; geo = null;
   }
 

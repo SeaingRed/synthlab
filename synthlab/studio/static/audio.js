@@ -1079,6 +1079,7 @@
     // stopped — the one truth piano.js's loopSeconds() reads instead of
     // re-deriving bars * 4 * (60 / bpm) from page state that can be stale.
     loopDuration: () => (current ? current.cycle : null),
+    loopPasses: () => (current ? Math.round(current.duration / current.cycle) : 1), // how many the buffer holds
     // when the playing loop began, on the context's clock (null when stopped)
     loopStart: () => (current ? current.startedAt : null),
     tempo, barBeats, heardTime, lineTime, outLatency, nextBar, toastOf, // the shared clock, and a 422's words

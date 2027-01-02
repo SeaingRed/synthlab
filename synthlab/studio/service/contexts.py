@@ -45,6 +45,7 @@ from .. import (
     locks,
     longaudio,
     meter,
+    rests,
     rollview,
     samplerview,
     song_bridge,
@@ -63,6 +64,7 @@ from ..gen import loop as gen_loop
 from ..kitjobs import KitJobs
 from ..labjobs import LabJobs
 from ..paramui import CONTINUOUS_CHOICES, MACRO_CHOICES, PARAM_GROUPS, spec_of
+from ..render import LOOP_CAP_SECONDS, RenderInputs
 from ..soundmeta import envelope_svg
 from ..state import ACOUSTIC_ROWS, RESET_SCOPES, RESET_VIEWS, StudioState, kit_rows
 from ..state.model import SPAN_NOTES, grid_rows, materialise, octave_range
@@ -825,6 +827,21 @@ class Contexts:
             "can_double": a.bars * 2 in limits.loop_bar_choices(a.steps_per_bar),
             "can_double_drums": a.drum_bars * 2 in limits.BAR_CHOICES,
         }
+
+    def chance_rests(self, view: str) -> dict:
+        """What chance rests in the grids `view` draws (`rests.py`): the
+        working loop's on Loops and Kit, the open pattern's on Song; {}
+        while nothing may rest, and on every other page."""
+        s = self.state
+        if view == "song":
+            d = self._song_drawer_open()
+            return rests.of_pattern(s.song, *d) if d else {}
+        if view not in ("perform", "drums"):
+            return {}
+        inp = RenderInputs(
+            patch=s.patch, arr=s.arrangement, parts=self.view_parts(view)
+        )
+        return rests.of_loop(inp, LOOP_CAP_SECONDS)
 
     def loop_chord_lane(self) -> dict:
         """What Perform's chord lane draws (fragments/loop_chords.html, in

@@ -348,3 +348,38 @@ def test_a_row_dragged_onto_a_cell_fills_it_and_a_double_click_selects_that_cell
     page.wait_for_selector("#transport .ed-head.is-saved")
     _wait(page, lambda: server.state.loop_edit_of()["name"] == other, "the loop open")
     assert studio.unexplained() == []
+
+
+def test_a_loop_keeps_the_beat_plays_it_and_goes_in_both_cells(studio, server):
+    """The layer saved with the drum grid's beat: one row that says so and is
+    heard (notes and beat), dragged onto a layer's cell it fills the drums'
+    too, dragged onto the drums' its beat goes alone."""
+    s = server.state
+    s.arrangement = Arrangement(
+        bpm=120, bars=1, cells=[["A2", 0], ["C3", 8]], drums=[["kick", 0], ["clap", 4]]
+    )
+    page = studio.open("perform")
+    studio.settle()
+    page.locator(".view-head h1").click()
+    page.keyboard.press("Alt+O")
+    page.locator("#loops-dock button[hx-vals*='\"beat\"']").first.click()
+    name_it(page, "Groove")
+    _wait(page, lambda: loops.exists(server.data_dir, "Groove"), "the loop saved")
+    studio.quiet()
+    assert loops.load(server.data_dir, "Groove")["drums"]["steps"]
+    s.end_loop_edits()  # (an open row is drawn by its name alone)
+    studio.open("perform")
+    studio.settle()
+    row = _row(page, "groove")
+    assert "+ beat" in row.locator(".lp-name").inner_text()
+    with page.expect_response("**/loop/preview") as got:
+        row.locator(".lp-play").click()
+    assert "/preview/" in got.value.headers["x-preview-url"]
+    cell = '#slots .sl-cell[data-lane="{}"][data-row="{}"]'
+    row.drag_to(page.locator(cell.format(1, 0)))
+    _wait(page, lambda: s.slot_at(1, 0) == "Groove", "the layer's cell")
+    assert s.slot_at(s.DRUM_LANE, 0) == "Groove"
+    studio.quiet()
+    _row(page, "groove").drag_to(page.locator(cell.format(4, 1)))
+    _wait(page, lambda: s.slot_at(s.DRUM_LANE, 1) == "Groove", "the drums' cell")
+    assert not s.slot_at(1, 1)

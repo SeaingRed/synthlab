@@ -380,10 +380,11 @@ wider margins:
   edited slot's, so a master or drum-bus step pushed on layer 1 is undone
   from layer 1; a step is skipped outside the track edit it was taken in
   (`song_edit_track`: a drum track's kit edit swaps the drum bus without
-  swapping the ring). **Not covered**: Ctrl+Z on the Mix view is the
-  song's undo, which never reaches the master chain (the session's, not
-  the song's; Synths' ↶ Undo does); Ctrl+Z on Drums is the pattern undo
-  (the reset menu's ↩ takes a drum-bus edit back); the vocal booth's rack
+  swapping the ring). A master chain's edit is a step of the song's ring
+  as well, and is moved only while the chain is what that edit left
+  (`song.md`, "Undo and redo": "The master effects"). **Not covered**:
+  Ctrl+Z on Loops and on Drums is the pattern undo
+  (the reset menu's ↩ takes a rack edit back); the vocal booth's rack
   has no undo (`voice_lab.json`, outside every ring). A Song audio
   track's rack is undoable too, one song edit each (`song.md`).
 - **The modules' frame, measured** (style.css 17.3; comfy, 2560): every

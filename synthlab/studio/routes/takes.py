@@ -18,16 +18,11 @@ keyboard dock makes (static/keyrec.js), and the Loops list that picks one
   a track with its sound, or its audio as a take on an audio track.
 - A row of a take no loop names (`take=` in place of `name=`) makes its
   loop first (`_loop_named`): what was recorded before is never lost.
-- `POST /take/keys/keep`: ★ Keep — named (the prompt), `kept: true` (a take
-  from before one Rec made a loop; the list no longer offers it).
-- `POST /take/keys/discard`, `/take/keys/clear`: ✕ one, or every unkept one.
+- `POST /take/keys/discard`: ✕.
 - `POST /take/keys/notes`: → Perform as notes — onto the edited lane's note
   grid (`keytakes.to_grid`), one pattern undo step; the page lands on Perform.
-- `POST /take/keys/sample`: → Perform as a sample — the take's audio is the
-  edited lane's sampler sound (`sampler.use_clip`), landing on Perform.
 - `POST /take/keys/clean`, `/take/keys/unclean`: ✦ Clean up its notes, ↶.
-- `POST /loop/save`, `/loop/load`, `/loop/rename`, `/loop/delete`,
-  `/loop/bounce`: loops (`loops.py`).
+- `POST /loop/save`, `/loop/rename`, `/loop/delete`: loops (`loops.py`).
 
 A clean-up writes only the take's notes sidecar, never its meta: nothing
 the clip library or the hub draws moves.
@@ -73,7 +68,6 @@ from ..clips import (
     delete_clip,
     free_clip_name,
     save_clip,
-    write_meta,
 )
 from ..render import RenderError, loop_refusal
 from ..routing import (
@@ -91,7 +85,6 @@ from ..state.model import Arrangement, loop_window, materialise
 from ..words import plural
 from .clips import kept_as
 from .pattern import with_toast
-from .sampler import use_clip
 from .songedit import commit_song
 
 router = studio_router()
@@ -722,27 +715,6 @@ def _lane_refused(svc) -> Response | None:
     return None
 
 
-@router.post("/take/keys/keep")
-def take_keep(request: Request, form: StrForm, svc: Svc) -> Response:
-    """★ Keep: the take is named (the prompt; blank keeps its name) and
-    kept — the strip lets it go, the clip library files it under Takes.
-    A rename moves every reference to the clip, as the library's does
-    (`StudioState.rename_clip_everywhere`), and its notes' sidecar with it.
-    The meta's one rewrite, so a take from before the sidecar has its
-    notes moved out of it here (`keytakes.migrate`)."""
-    s: StudioState = svc.state
-    got = _take_or_toast(svc, form)
-    if isinstance(got, Response):
-        return got
-    name, meta = got
-    raw = (prompt_value(request) or form.get("new", "")).strip()
-    new = clip_safe(raw) if raw else name
-    if new != name and not s.rename_clip_everywhere(name, new):
-        return svc.toast(f"There is already a clip called “{new}”.")
-    write_meta(s.data_dir, new, {**kt.migrate(s.data_dir, new, meta), "kept": True})
-    return with_toast(HTMLResponse(""), f"Kept “{new}”: Clips → Takes.")
-
-
 @router.post("/take/keys/discard")
 def take_discard(request: Request, form: StrForm, svc: Svc) -> Response:
     """✕: the take's clip is deleted (a kept one's button asks first)."""
@@ -751,17 +723,6 @@ def take_discard(request: Request, form: StrForm, svc: Svc) -> Response:
         return got
     delete_clip(svc.state.data_dir, got[0])
     return HTMLResponse("")
-
-
-@router.post("/take/keys/clear")
-def take_clear(request: Request, svc: Svc) -> Response:
-    """Clear takes: every unkept take is deleted — the one way the strip is
-    pruned (nothing goes by itself)."""
-    s: StudioState = svc.state
-    gone = [t["name"] for t in kt.takes(s.data_dir) if not t["kept"]]
-    for name in gone:
-        delete_clip(s.data_dir, name)
-    return with_toast(HTMLResponse(""), f"Cleared {plural(len(gone), 'unkept take')}.")
 
 
 def _play_sound(s: StudioState, sound, label: str) -> bool:
@@ -956,14 +917,20 @@ def loop_save(request: Request, form: StrForm, svc: Svc) -> Response:
     its sound, bpm and key) or `lane=1` (Perform's edited lane as it is:
     its grid, the sound, the loop's bpm and key), `bars` 1, 2 or 4 (a
     take's notes past them are dropped; unasked, a take's own length — the
-    first choice that holds it), named by the prompt (or `loop`)."""
+    first choice that holds it), named by the prompt (or `loop`). `beat=1`
+    with `lane`: the drum grid's beat kept in it too."""
     s: StudioState = svc.state
     try:
         bars = int(form.get("bars", "") or 0)
     except ValueError:
         bars = 0
     asked = (prompt_value(request) or form.get("loop", "")).strip()
+    drums = None
     if form.get("lane") == "1":
+        if form.get("beat") == "1":
+            if not s.arrangement.drums:
+                return svc.toast("The drum grid is empty: no beat to keep with it.")
+            drums = _grid_beat(s)
         if bars not in loops.BAR_CHOICES:
             bars = s.arrangement.bars
         arr = replace(s.arrangement, bars=bars)
@@ -997,15 +964,63 @@ def loop_save(request: Request, form: StrForm, svc: Svc) -> Response:
         sound = kt.sound_payload(s.data_dir, meta.get("sound")) or s.sound_payload()
         asked = asked or name
     try:
-        kept = loops.save(s.data_dir, asked, arr, sound)
+        kept = loops.save(s.data_dir, asked, arr, sound, drums=drums)
     except OSError as err:
         return svc.toast(str(err))
-    said = f"Saved the loop “{kept}”: {plural(bars, 'bar')}."
+    said = f"Saved the loop “{kept}”: {plural(bars, 'bar')}"
+    said += " and its beat." if drums else "."
+    if drums:  # (the drum grid is the loop's beat, whatever its notes' bars)
+        s.open_loop_edit(kept, s.DRUM_LANE)
     if form.get("lane") == "1" and bars == s.arrangement.bars:
         # the grid IS the loop now: what is drawn next saves to it
         s.open_loop_edit(kept)
         said += " The grid edits it now: every change saves to it."
     return with_toast(HTMLResponse(""), said)
+
+
+def _grid_beat(s: StudioState) -> dict:
+    """The drum grid's beat as a loop keeps it, named as ✚ Keep names one:
+    the bank slot it came from, else the style that made it."""
+    slot = s.active_slot
+    held = s.drum_bank[slot] if slot is not None and slot < len(s.drum_bank) else None
+    word = (held or {}).get("name") or (s.beat_style or "beat").capitalize()
+    return s.pattern_from_arrangement(word)
+
+
+@router.post("/loop/drums")
+def loop_drums(request: Request, form: StrForm, svc: Svc) -> Response:
+    """The beat a saved loop of notes carries: `on=1`, the drum grid's as it
+    is now (in place of the one it had), and — when the loop is open on the
+    note grid — the drum grid edits it from now on; `on=0`, none: the drum
+    grid keeps playing what it holds."""
+    s: StudioState = svc.state
+    got = _loop_named(svc, form)
+    if isinstance(got, Response):
+        return got
+    loop = loops.load(s.data_dir, got)
+    if loop is None or loop["kind"] != "notes":
+        return svc.toast("Only a loop of notes can carry a beat.")
+    title = _title(s, got)
+    if form.get("on") != "1":
+        loops.update(s.data_dir, got, drums=None)
+        open_ = s.loop_edit_of(s.DRUM_LANE)
+        if open_ is not None and open_["name"] == loop["name"]:
+            s.end_loop_edit(s.DRUM_LANE)
+        return with_toast(HTMLResponse(""), f"“{title}” is its notes alone now.")
+    a = s.arrangement
+    if not a.drums:
+        return svc.toast("The drum grid is empty: no beat to keep with it.")
+    if loop["meter"] != a.meter:
+        return svc.toast(
+            f"“{title}” is in {loop['meter']}, and the beat is in {a.meter}."
+        )
+    loop["drums"] = _grid_beat(s)
+    if refusal := loop_refusal(Arrangement(cells=[]), _loop_lane(s, loop)[0]):
+        return svc.toast(refusal)
+    loops.update(s.data_dir, got, drums=loop["drums"])
+    if (s.loop_edit_of() or {}).get("name") == loop["name"]:
+        s.open_loop_edit(loop["name"], s.DRUM_LANE)
+    return with_toast(HTMLResponse(""), f"“{title}” keeps the drum grid's beat too.")
 
 
 # an idea (a scene of Perform's launcher kept) is no lane of notes
@@ -1017,7 +1032,8 @@ def _loop(svc, form: StrForm):
 
 
 def _loop_lane(s: StudioState, loop: dict) -> tuple[Arrangement, str]:
-    """The loop arrangement with `loop` on the edited lane — its grid, its
+    """The loop arrangement with `loop` on the edited lane (and the beat it
+    carries on the drum lane, else the drums as they are) — its grid, its
     tempo and key — and the words for what moved (`_adopt`). Nothing in
     the session is touched. A loop with a grid arp of its own (a take of
     "the keys I held") brings it; a loop without one leaves the lane's —
@@ -1025,32 +1041,10 @@ def _loop_lane(s: StudioState, loop: dict) -> tuple[Arrangement, str]:
     arr = replace(s.arrangement, **loop["lane"])
     if "arp_mode" not in loop["lane"] and (arr.arp_pattern or {}).get("held"):
         arr = replace(arr, arp_mode="off", arp_pattern={})
+    if loop.get("drums"):
+        arr = replace(arr, **s.pattern_fields(loop["drums"]), drum_vel={})
     key = loop["key"]
     return _adopt(arr, key["bpm"], (key["root"], key["scale_name"]))
-
-
-@router.post("/loop/load")
-@pattern_edit
-def loop_load(request: Request, form: StrForm, svc: Svc) -> Response:
-    """→ Perform: the loop into the lane being edited — its notes (one
-    pattern undo step), its sound with its lanes (one sound undo step), its
-    bpm and key — landing on Perform."""
-    s: StudioState = svc.state
-    loop = _loop(svc, form)
-    if loop is None:
-        return svc.toast("That loop is gone.")
-    if loop["kind"] == "idea":
-        return svc.toast(_IDEA)
-    where = _to_main_lane(s)
-    _play_sound(s, loop["sound"], loop["name"])
-    s.arrangement, word = _loop_lane(s, loop)
-    s.show_notes()  # the roll's window on its notes, as Edit's
-    s.end_loop_edit()  # a copy on the grid: edits stay the working loop's
-    s.save()
-    said = f"“{_title(s, loop['name'])}” is on the grid{where}" + (
-        f" · {word}" if word else ""
-    )
-    return svc.land_on(request, "perform", f"{said}. Ctrl+Z takes the notes back.")
 
 
 def _pair_on_grid(s: StudioState, loop: dict) -> tuple[dict | None, str]:
@@ -1081,7 +1075,9 @@ def loop_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     working loop's as it was; the loop keeps every edit made). The grid's
     octave window moves to where the notes are. Lands on Perform. A loop of a
     two-hand take opens both (`_open_pair`): this one on the hand being
-    edited, its pair on the other, and Ctrl+Z puts both back."""
+    edited, its pair on the other, and Ctrl+Z puts both back. The beat a
+    loop carries opens on the drum grid beside its notes, saved to as they
+    are; a loop without one leaves the drum grid alone."""
     s: StudioState = svc.state
     got = _loop_named(svc, form)
     if isinstance(got, Response):
@@ -1111,6 +1107,9 @@ def loop_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     s.show_notes()
     s.push_pattern_undo(before)
     s.open_loop_edit(loop["name"])
+    if loop["drums"]:
+        s.active_slot = None
+        s.open_loop_edit(loop["name"], s.DRUM_LANE)
     if pair is not None:
         with s.other_hand():
             _to_main_lane(s)
@@ -1132,9 +1131,12 @@ def loop_edit(request: Request, form: StrForm, svc: Svc) -> Response:
 def loop_edit_done(request: Request, form: StrForm, svc: Svc) -> Response:
     """Done: the grid stops editing the saved loop — it keeps every edit
     made, and the notes stay on the grid as the working loop's."""
-    name = svc.state.end_loop_edit()
+    s: StudioState = svc.state
+    name = s.end_loop_edit()
     if name is None:
         return svc.toast("No saved loop is open on the grid.")
+    if (s.loop_edit_of(s.DRUM_LANE) or {}).get("name") == name:
+        s.end_loop_edit(s.DRUM_LANE)  # the beat it carries, with it
     return with_toast(
         HTMLResponse(""),
         f"“{_title(svc.state, name)}” is saved. The grid is the working loop again.",
@@ -1258,12 +1260,13 @@ def _render_loop(svc, loop: dict, bpm: float | None = None, *, once=False):
 def _loop_args(s: StudioState, loop: dict, bpm: float | None) -> dict:
     """How a loop of notes renders (`_render_loop`): `svc.render("perform",
     ...)`'s arguments — its lane on its clock and key at its own tempo or
-    `bpm`, the synths alone, in its sound."""
+    `bpm`, the synths (and the beat it carries), in its sound."""
     arr, _word = _loop_lane(s, loop)
     sound = loop["sound"]
     heard = {"patch": sound[0], "chain": sound[1], "mix": True} if sound else {}
     arr = replace(arr, bpm=bpm or loop["key"]["bpm"])
-    return {"arrangement": arr, "parts": ("synth",), **heard}
+    parts = ("synth", "drums") if loop.get("drums") else ("synth",)
+    return {"arrangement": arr, "parts": parts, **heard}
 
 
 def _keys_gain(
@@ -1286,7 +1289,7 @@ def _bounce(svc, loop: dict) -> str | Response:
     made = _render_loop(svc, loop, once=True)
     if isinstance(made, Response):
         return made
-    bars = loop["beat"]["bars"] if loop["kind"] == "beat" else loop["lane"]["bars"]
+    bars = loops.bars_of(loop)
     kept = free_clip_name(s.data_dir, loop["name"])
     meta = {"bpm": loop["key"]["bpm"], "bars": bars, "source": f"loop: {loop['name']}"}
     # a loop's audio is at the keys' level, as a take's
@@ -1302,8 +1305,10 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
     (the default): its notes a pool pattern on a synth track that plays its
     sound (its other lanes too; a track already playing that sound is
     reused: `song_bridge.add_lanes_section`), a beat its pattern on the
-    drums track; `as=audio`: its audio (the take; a loop with none is
-    bounced first, and the clip is its audio from then on) as a take from
+    drums track, one that carries a beat both (the section as long as the
+    two together); `as=audio`: its audio (the take; a loop with none is
+    bounced first, and the clip is its audio from then on — one that
+    carries a beat is bounced each time, `loops.audio_of`) as a take from
     the section's first bar on an audio track. The first loop into an empty
     song sets its tempo and key. One song undo step.
 
@@ -1331,9 +1336,11 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
         return svc.toast("That loop is gone.")
     if loop["kind"] == "idea":
         return svc.toast(_IDEA)
-    name, beat = loop["name"], loop["kind"] == "beat"
     at_track = sm.track_index(s.song, form.get("track_id", ""))
-    on_audio = at_track is not None and s.song["tracks"][at_track]["kind"] == "audio"
+    on = s.song["tracks"][at_track]["kind"] if at_track is not None else ""
+    # on the drums track, one that carries a beat is its beat
+    loop, on_audio = loops.on_lane(loop, on == "drums"), on == "audio"
+    name, beat = loop["name"], loop["kind"] == "beat"
     silent = not beat and not loop["lane"]["cells"]
     audio = form.get("as") == "audio" or on_audio
     if silent and not audio:
@@ -1351,12 +1358,13 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
     at_section = _int_or_none(form.get("at_section"))
     # the loop as an arrangement, conformed as the song keeps one
     arr = tosong.loop_arr(loop)
-    clip = loop["take"] if audio else None
+    clip = loops.audio_of(loop) if audio else None
     if audio and not (clip and clips_exist(s, clip)):
         made = _bounce(svc, loop)
         if isinstance(made, Response):
             return made
-        loops.update(s.data_dir, name, take=made)  # its audio from now on
+        if not loop["drums"]:
+            loops.update(s.data_dir, name, take=made)  # its audio from now on
         clip = made
     turns = tosong.audio_turns(s.data_dir, loop, clip) if audio else {}
     said: list[str] = []
@@ -1439,6 +1447,15 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
                 ]
                 sid = sids[0]
                 how = "as a pattern on a track with its sound"
+                if loop["drums"]:
+                    for one in sids:
+                        _carried(s, song, index, one, loop)
+                    if not rest:  # until its notes and its beat come round
+                        whole = song["sections"][sm.section_index(song, sid)]
+                        whole["bars"] = min(
+                            loops.bars_of(loop), limits.MAX_SECTION_BARS
+                        )
+                    how += ", its beat on the drums track"
                 if pair is not None:
                     how += ", the other hand's on its own"
         except song_bridge.TrackCap as err:
@@ -1486,13 +1503,28 @@ def _scene_clock(s: StudioState, meter: str, bpm: float) -> dict:
     }
 
 
+def _carried(s: StudioState, song: dict, index: dict, sid: str, loop: dict) -> str:
+    """The beat `loop` carries on the drums track of section `sid`."""
+    return song_bridge.add_beat(
+        song,
+        index,
+        sid,
+        loop["name"],
+        loop["drums"],
+        kit=asdict(s.arrangement),
+        fx_drums=s.fx_drums,
+    )
+
+
 def _layered(
     s, song, index, form, loop, arr, title, clip, turns, pair
 ) -> tuple[str, list[str]]:
     """A loop over what section `section_id` plays, from `at_bar`: its
     notes on tracks that play its sound and are empty there (else new
     ones, named by the sound), a beat on the drums, its audio (`clip`,
-    `turns`) on the audio lane named (`track_id`) or one of its own.
+    `turns`) on the audio lane named (`track_id`) or one of its own. The
+    beat its notes carry goes on the drums only where they are silent here:
+    what the section plays is never replaced.
     What the toast says, and the tracks it went on."""
     i = sm.section_index(song, form.get("section_id", ""))
     if i is None:
@@ -1539,6 +1571,16 @@ def _layered(
             onto=tosong.onto_of(form),
         )
         how = ""
+        if loop["drums"]:
+            kit = next((t["id"] for t in song["tracks"] if t["kind"] == "drums"), "")
+            if sec["cells"].get(kit):
+                gone = " Its beat stayed out: this section has one (drop it on the "
+                gone += "drums track to use it)."
+            else:
+                drums = _carried(s, song, index, sid, loop)
+                if bar:
+                    sm.set_span(song, sid, drums, bar, sec["bars"] - bar)
+                tids = [*tids, drums]
     on = ", ".join(song["tracks"][sm.track_index(song, t)]["name"] for t in tids)
     at = f", from bar {bar + 1}" if bar else ""
     if sec["bars"] > was:
@@ -1633,28 +1675,6 @@ def clips_exist(s: StudioState, name: str) -> bool:
     return (clip_dir(s.data_dir) / f"{clip_safe(name)}.wav").is_file()
 
 
-@router.post("/loop/bounce")
-def loop_bounce(request: Request, form: StrForm, svc: Svc) -> Response:
-    """⤓ Bounce to audio: the loop's synths — its notes on its clock, tempo
-    and key, played by the sound it kept with its layers (the session's
-    when it kept none) — through the one render entry
-    (`svc.render("perform", arrangement=, parts=("synth",))`: Perform's
-    render as it would be with the loop on the grid, the drums left out)
-    into the clip store as `<loop name>` (never over a clip), with its bpm
-    and bars. The session is not touched — the loop is not put on the grid
-    — so the page stays where it is and the clip library comes back by its
-    watch."""
-    loop = _loop(svc, form)
-    if loop is None:
-        return svc.toast("That loop is gone.")
-    kept = _bounce(svc, loop)
-    if isinstance(kept, Response):
-        return kept
-    return with_toast(
-        HTMLResponse(""), f"Bounced the loop “{loop['name']}” to the clip “{kept}”."
-    )
-
-
 # --- the Loops panel: ★, tags, ▶ in time, beats --------------------------------------
 
 
@@ -1704,7 +1724,8 @@ def loop_preview(request: Request, form: StrForm, svc: Svc) -> Response:
     plays it next time without asking). At another tempo, a render of its
     notes (or its beat) at that tempo, from the render cache
     (`/preview/{key}.wav`): in time and in tune, where the take's audio
-    would drift or, sped up, change key. A bank slot (`slot`) is rendered
+    would drift or, sped up, change key; so is a loop that carries a beat at
+    any tempo (its take is the keys alone). A bank slot (`slot`) is rendered
     through the session's kit at the tempo asked, or the loop's."""
     s: StudioState = svc.state
     bpm = _number(form.get("bpm", ""), *limits.BPM_RANGE)
@@ -1725,7 +1746,8 @@ def loop_preview(request: Request, form: StrForm, svc: Svc) -> Response:
     loop = loops.load(s.data_dir, got)
     if loop is None:
         return svc.toast("That loop is gone.")
-    if bpm is None or abs(bpm - loop["key"]["bpm"]) < 0.01:
+    own = bpm is None or abs(bpm - loop["key"]["bpm"]) < 0.01
+    if own and not loop["drums"]:  # (one that carries a beat: always rendered)
         clip = loop["take"]
         if not (clip and clips_exist(s, clip)):
             made = _bounce(svc, loop)
@@ -1738,13 +1760,16 @@ def loop_preview(request: Request, form: StrForm, svc: Svc) -> Response:
         made = _render_loop(svc, loop, bpm)
         if isinstance(made, Response):
             return made
-        url = f"/preview/{made.key}.wav"
+        # (at the keys' level, as its take plays)
         gain = _keys_gain(svc, loop, made, bpm)
-        if gain is not None:  # at the keys' level, as its take plays
-            return HTMLResponse(
-                "", headers={"X-Preview-Url": url, "X-Preview-Gain": str(gain)}
-            )
-    return HTMLResponse("", headers={"X-Preview-Url": url})
+        return _heard(f"/preview/{made.key}.wav", gain)
+    return _heard(url)
+
+
+def _heard(url: str, gain: float | None = None) -> Response:
+    """▷'s answer: what the page plays, and the gain it plays it at."""
+    more = {} if gain is None else {"X-Preview-Gain": str(gain)}
+    return HTMLResponse("", headers={"X-Preview-Url": url, **more})
 
 
 @router.post("/loop/beat")
@@ -1772,7 +1797,7 @@ def loop_beat(request: Request, form: StrForm, svc: Svc) -> Response:
         got = _loop_named(svc, form)
         if isinstance(got, Response):
             return got
-        loop = loops.load(s.data_dir, got)
+        loop = loops.on_lane(loops.load(s.data_dir, got), True)
         if loop is None or loop["kind"] != "beat":
             return svc.toast("That beat is gone.")
         before = s.pattern_snapshot()
@@ -1833,18 +1858,6 @@ def loop_beat_keep(request: Request, form: StrForm, svc: Svc) -> Response:
     return with_toast(HTMLResponse(""), f"Kept the beat “{kept}” in the Loops.")
 
 
-@router.post("/take/keys/sample")
-def take_sample(request: Request, form: StrForm, svc: Svc) -> Response:
-    """→ Perform as a sample: the take's audio becomes the edited lane's
-    sampler sound (the clip library's "⤷ sampler"), one undo step, landing
-    on Perform: its grid plays it."""
-    got = _take_or_toast(svc, form)
-    if isinstance(got, Response):
-        return got
-    say = f"“{got[0]}” is the sampler sound: the note grid plays it."
-    return use_clip(request, svc, got[0], say=say, land="perform")
-
-
 @router.post("/loop/board-list")
 def board_list(request: Request, svc: Svc) -> Response:
     from fastapi.responses import JSONResponse
@@ -1889,7 +1902,7 @@ def board_render(request: Request, form: StrForm, svc: Svc) -> Response:
     clip = _bounce(svc, loop)
     if isinstance(clip, Response):
         return clip
-    bars = (loop["beat"] or loop["lane"])["bars"]
+    bars = loops.bars_of(loop)
     return HTMLResponse(
         "", headers={"X-Clip-Name": quote(clip), "X-Board-Bars": str(bars)}
     )

@@ -9,7 +9,8 @@ What a strip's controls ARE:
 - **pan** (`track["pan"]`, -1..1) and **sends** (`track["sends"]` =
   {return id: 0..1}): rendered by `render._cycle_stems` on the finished
   stem; both absent when unset, so a song without them keys and renders
-  as it always did;
+  as it always did. A section may move a send with a lane
+  (`curves.send_target`), which is then the send there;
 - **duck**: the depth of the track's first `sidechain` unit (added on the
   first touch above 0, its release read off the tempo);
 - **eq**: the three gains of the track's first `eq` unit (added likewise).
@@ -25,6 +26,7 @@ import math
 
 from . import fxrack, limits
 from . import song_model as sm
+from .curves import send_target
 from .fxrack import FX_UNITS, MAX_UNITS, clean_chain
 
 # the two returns a first send makes, in slot order (A, B)
@@ -137,13 +139,41 @@ def add_return(song: dict) -> str:
 
 
 def remove_return(song: dict, rid) -> None:
-    """The return and every send to it."""
+    """The return, every send to it and every lane on one."""
     have = returns(song)
     if not any(r["id"] == rid for r in have):
         raise sm.SongError("No such return.")
     song["returns"] = [r for r in have if r["id"] != rid]
     for t in song["tracks"]:
         (t.get("sends") or {}).pop(rid, None)
+        for sec in song["sections"]:
+            sm.remove_lane(song, sec["id"], t["id"], send_target(rid))
+
+
+def send_lanes(song: dict, rid) -> int:
+    """How many lanes, over the whole song, move a send to a return."""
+    return sum(
+        ln["target"] == send_target(rid)
+        for sec in song["sections"]
+        for lanes in (sec.get("auto") or {}).values()
+        for ln in lanes
+    )
+
+
+def feeding(song: dict, rid) -> int:
+    """How many tracks send to a return: by their strip, or by a lane in
+    some section."""
+    lane = send_target(rid)
+    by_lane = {
+        tid
+        for sec in song["sections"]
+        for tid, lanes in (sec.get("auto") or {}).items()
+        if any(ln["target"] == lane for ln in lanes)
+    }
+    return sum(
+        bool((t.get("sends") or {}).get(rid)) or t["id"] in by_lane
+        for t in song["tracks"]
+    )
 
 
 def slot_return(song: dict, slot: int, make: bool) -> str | None:
@@ -296,32 +326,29 @@ def set_strip(song: dict, track_id, values: dict) -> tuple[str, str | None]:
     return said, key
 
 
-# --- an audio track's rack ----------------------------------------------------------
+# --- a track's rack -----------------------------------------------------------------
 #
-# A synth or a drums track's chain is its sound's: edited in the dock (Synths
-# or the Drum Lab, mirrored into the track). An audio track has no sound to
-# edit, so its rack is edited here, on the song itself (`POST
-# /song/track/{id}/fx`, the Song page's drawer on the track's row): a unit
-# added, removed, moved one place, or a parameter set — each one song edit.
+# A track's chain edited on the song itself (`POST /song/track/{id}/fx`: the
+# Mix page's rack on any strip, the Song page's drawer on an audio track's
+# row): a unit added, removed, moved one place, or a parameter set — each one
+# song edit. A synth's or the drums' chain is its sound's too, edited in the
+# dock (Synths or the Drum Lab, mirrored into the track): the track is the one
+# place it is kept, and a dock left open follows it (`follow_track_edit`).
 # A move carries the unit as it is, id included, so a lane follows it.
 
 RACK_OPS = fxrack.RACK_OPS
 
 
 def edit_rack(song: dict, track_id, op: str, values: dict) -> tuple[str, str | None]:
-    """An audio track's rack: `fxrack.edit_chain` (`op` add / remove / move
-    / set) on the track's `fx`. Returns (the undo step's name, the key a
-    slider's posts share — None for a button). Refused for a track that is
-    not audio, and for whatever `edit_chain` refuses (an unknown kind, a
-    full rack, a unit that is gone, a parameter it does not have)."""
+    """A track's rack: `fxrack.edit_chain` (`op` add / remove / move / set)
+    on its `fx`. Returns (the undo step's name, the key a slider's posts
+    share — None for a button). Refused for whatever `edit_chain` refuses
+    (an unknown kind, a full rack, a unit that is gone, a parameter it does
+    not have)."""
     i = sm.track_index(song, track_id)
     if i is None:
         raise sm.SongError("No such track.")
     t = song["tracks"][i]
-    if t["kind"] != "audio":
-        raise sm.SongError(
-            f"{t['name']}'s effects are its sound's: edit them in the dock."
-        )
     try:
         t["fx"], said, at = fxrack.edit_chain(t.get("fx") or [], op, values)
     except fxrack.RackError as err:
@@ -460,9 +487,7 @@ def context(song: dict, levels: dict | None = None, focus: str | None = None) ->
                     for u in fxrack.rack_rows(r.get("fx"))
                 ],
                 "full": len(r.get("fx") or ()) >= MAX_UNITS,
-                "feeds": sum(
-                    1 for t in song["tracks"] if (t.get("sends") or {}).get(r["id"])
-                ),
+                "feeds": feeding(song, r["id"]),
                 "level": meter_pct(rms),
                 "peak": meter_pct(peak),
             }

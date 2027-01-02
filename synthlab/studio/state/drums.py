@@ -49,8 +49,8 @@ class DrumBank:
 
     # -- the beat's variations A-D ---------------------------------------------
     # The grid holds ONE variation (the arrangement's drum lane, the only
-    # render input); the others wait here by letter. Session-only: a
-    # restart keeps the one on the grid, and "Save to slot" keeps any.
+    # render input); the others wait here by letter, saved with the
+    # session and a project (schema.PAYLOAD `beat_vars`, absent when unset).
     VARIANTS = ("A", "B", "C", "D")
     # what a variation is: the drum lane's cells, lanes, shape, per-hit
     # data and row swings, and its sound source (the acoustic kit and its

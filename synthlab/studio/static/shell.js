@@ -38,9 +38,12 @@
 // 8. The blocks a page keeps (studio/kept.py): a request that morphs names
 //    the `data-kept` blocks its target holds (`X-Kept`), and the stub the
 //    answer draws for one is skipped: the block stays as it is. `page=` says
-//    which view the page shows: the answer is then that view alone.
-// Budget: <= 158 code lines (118 -> 130: preserve #sound-dock / #preset-list
-// scroll across htmx swaps; -> 158: the kept blocks).
+//    which view the page shows: the answer is then that view alone. An edit
+//    names the blocks of the out-of-band regions too (a section's menu): one
+//    swapped whole gets the live element back in its stub's place.
+// Budget: <= 176 code lines (118 -> 130: preserve #sound-dock / #preset-list
+// scroll across htmx swaps; -> 158: the kept blocks; -> 176: kept inside a
+// region that is swapped whole, a fifth of a song edit's answer).
 
 (() => {
   "use strict";
@@ -192,12 +195,31 @@
     htmx_config_request(el, { ctx }) {
       const into = typeof ctx.target === "string" ? document.querySelector(ctx.target) : ctx.target;
       const morphs = /Morph/.test(ctx.swap || "") && into;
+      const edits = ctx.request.method !== "GET";
       // (any answer may carry the clip drawer out of band, and it morphs)
       const held = [...document.querySelectorAll("[data-kept]:not([data-stub])")]
-        .filter((b) => b.id === "clip-rows" || (morphs && into.contains(b))).map((b) => `${b.id}=${b.dataset.kept}`);
+        .filter((b) => b.id === "clip-rows" || (morphs && into.contains(b)) || (edits && b.closest("#song-arranger, #song-topbar"))).map((b) => `${b.id}=${b.dataset.kept}`);
       const view = morphs && into === document.body && document.getElementById("view")?.dataset.view;
       if (view) held.push(`page=${view}`);
       if (held.length) ctx.request.headers["X-Kept"] = held.join(" ");
+    },
+    htmx_before_swap(_el, { tasks }) {
+      let lost = false;
+      for (const t of tasks) {
+        if (/Morph/.test(t.swapSpec?.style ?? t.swapSpec ?? "")) continue;
+        for (const stub of t.fragment?.querySelectorAll?.("[data-stub]:not([hx-get])") ?? []) {
+          const live = document.getElementById(stub.id);
+          if (live?.dataset.kept !== stub.dataset.kept || live.hasAttribute("data-stub")) { lost = true; continue; }
+          for (const f of live.querySelectorAll("input, select")) { // what was typed and not taken goes, as in a redraw
+            if (f.type === "checkbox" || f.type === "radio") f.checked = f.defaultChecked;
+            else if (f.tagName === "INPUT") f.value = f.defaultValue;
+            else { const o = [...f.options].findIndex((x) => x.defaultSelected); f.selectedIndex = Math.max(o, 0); }
+          }
+          stub.replaceWith(live);
+        }
+      }
+      // (another answer moved the block while this one was on its way: the page again, whole)
+      if (lost) setTimeout(() => htmx.ajax("GET", location.pathname, { target: "#view", swap: "outerMorph" }));
     },
     htmx_before_morph_node(was, { newNode: n }) {
       if (!n.hasAttribute?.("data-stub") || was.dataset.kept !== n.dataset.kept || was.hasAttribute("data-stub")) return;

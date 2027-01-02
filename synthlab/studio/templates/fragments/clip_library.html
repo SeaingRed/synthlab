@@ -17,14 +17,13 @@
           data-cmd="Clips: the loops and clips drawer" data-cmd-group="Go to"
           hx-get="/fragment/clips?whole=1" hx-target="#clip-library" hx-swap="outerMorph" hx-sync="#clip-library:replace"
           hx-include="#clip-q, #clip-place"
-          title="Clips: your loops (what ⏺ Rec made: audio and notes; the count) and the clip library — bounces, resamples, Lab chops and stems"
+          title="Clips: your loops (what ⏺ Rec made: audio and notes) and the clip library — bounces, resamples, Lab chops and stems (the count)"
           aria-label="loops and clips: {{ loop_lib.total }} loop{{ '' if loop_lib.total == 1 else 's' }}, {{ lib.clips }} clip{{ '' if lib.clips == 1 else 's' }}">
     <svg class="vi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9h16M8 13v2M11 12v4M14 13v2M17 12.5v3"/></svg>
-    {#- the count is the loops' (not the clip store's, which counts a
-        loop's audio and the risers in it too); the clips beside it on
-        the comfy top bar, never in the compact rail. Named "Clips": the
-        rail already has a "Loops" view -#}
-    <span class="cb-label">Clips <span class="loop-count">{{ loop_lib.total }}</span><span class="cb-more"> loops · <span class="clip-count">{{ lib.clips }}</span> clips</span></span>
+    {#- the number beside "Clips" is the clips' (a loop's own audio is not
+        one of them); the loops after it, in the narrow rail's tooltip and
+        name only -#}
+    <span class="cb-label">Clips <span class="clip-count">{{ lib.clips }}</span><span class="cb-more"> · loops <span class="loop-count">{{ loop_lib.total }}</span></span></span>
   </button>
   <aside id="clip-drawer" class="drawer clip-drawer" popover aria-label="Clip library">
     <header class="cd-head">

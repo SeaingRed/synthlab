@@ -243,12 +243,12 @@ def test_one_rec_is_a_loop_to_edit_on_perform_and_put_in_the_song(studio, server
     assert studio.unexplained() == []
 
 
-def test_a_rec_on_perform_lands_in_its_bin_and_the_rail_counts_loops(studio, server):
+def test_a_rec_on_perform_lands_in_its_bin_and_is_counted_as_a_loop(studio, server):
     """⏺ Rec on Perform lands the take in Perform's Loops bin, not only the
     dock's strip, without a reload: keyrec.js's fetch() sends
     HX-Current-URL, or the server reads the post as Synths' and never
-    re-sends the Perform-only bin. And the rail's count is the loops', not
-    the clip store's ("Loops 6" with 2 loops)."""
+    re-sends the Perform-only bin. And the drawer's button counts the loops
+    apart from the clips: a loop's own audio is no clip."""
     page = _bench(studio, bars="1")
     studio.nav("perform")
     studio.settle()

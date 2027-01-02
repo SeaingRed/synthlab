@@ -333,7 +333,7 @@ def test_a_hostile_rack_post_is_a_toast_and_changes_nothing(studio, data, word):
     assert json.dumps(song(studio), sort_keys=True) == before
 
 
-def test_the_rack_refuses_a_bad_setting_a_full_rack_and_a_synth_track(studio):
+def test_the_rack_refuses_a_bad_setting_a_full_rack_and_no_track(studio):
     _fx(studio, op="add", kind="lowpass")
     refused(_fx(studio, op="set", index=0, name="decay", value="1"), "no such")
     refused(_fx(studio, op="set", index=0, name="cutoff", value="nan"), "number")
@@ -341,8 +341,6 @@ def test_the_rack_refuses_a_bad_setting_a_full_rack_and_a_synth_track(studio):
     for _ in range(MAX_UNITS - 1):
         _fx(studio, op="add", kind="eq")
     refused(_fx(studio, op="add", kind="eq"), "full")
-    # a synth track's rack is its sound's: the dock edits it
-    refused(post(studio, "/song/track/t1/fx", {"op": "add", "kind": "eq"}), "dock")
     refused(post(studio, "/song/track/zz/fx", {"op": "add", "kind": "eq"}), "track")
 
 

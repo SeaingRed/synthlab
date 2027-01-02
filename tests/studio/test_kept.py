@@ -186,7 +186,7 @@ WHOLE = {
     " sampler/sfz sampler/zone/add sampler/zones/map undo wavetable/clip"
     " wavetable/draw",
     "drums": "drums/bank/factory drums/kit drums/source",
-    "perform": "layer/add layer/select /loop/edit /loop/load /take/keys/notes",
+    "perform": "layer/add layer/select /loop/edit /take/keys/notes",
     "map": "load",
     "clips": "/hub/keep /hub/tune/keep /hub/tune/update",
 }
@@ -294,3 +294,27 @@ def test_a_search_is_always_answered_with_rows(client):
     assert "data-stub" not in r.text
     found = client.get("/fragment/clips?q=hit 03", headers=_hx("song")).text
     assert KEPT.findall(found) != KEPT.findall(drawer), "a search is another list"
+
+
+def test_a_song_edit_leaves_out_the_menus_it_did_not_change(client):
+    """A section's menu, a track's and the starter sheet, in regions that are
+    sent whole: a stub each while the page holds that very markup
+    (`kept.keep`), and a menu the edit did change as it now is."""
+    hx = _hx("song")
+    client.post("/song/start", data={"style": "trance", "seed": "1"}, headers=hx)
+    page = _view(client, "song")
+    held = {k: v for k, v in KEPT.findall(page) if "menu-" in k or "sheet" in k}
+    song = client.app.state.svc.state.song
+    assert len(held) == len(song["sections"]) + len(song["tracks"]) + 1
+    sid = song["sections"][1]["id"]
+    say = {"X-Kept": " ".join(f"{k}={v}" for k, v in held.items())}
+    r = client.post(
+        f"/song/section/{sid}/repeats", data={"delta": "1"}, headers={**hx, **say}
+    )
+    stubs = re.findall(r'id="([\w-]+)" data-kept="\w+" data-stub', r.text)
+    assert set(stubs) == set(held) - {f"secmenu-{sid}"}
+    assert f'id="secmenu-{sid}" class=' in r.text
+    client.post("/song/undo", headers=hx)
+    whole = client.post(f"/song/section/{sid}/repeats", data={"delta": "1"}, headers=hx)
+    assert "data-stub" not in whole.text
+    assert len(r.text) < 0.7 * len(whole.text)

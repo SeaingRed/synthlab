@@ -693,7 +693,8 @@ def add_lanes_section(
     track that plays its sound (reused when one reproduces it), no beat and
     no drums track. `arr` is a conformed arrangement dict. `at`: the
     running order's index it goes in (a drop on the timeline), else last;
-    `onto`: the track cap's choice (`place_lanes`). Raises SongError on a
+    `onto`: the track cap's choice (`place_lanes`). A beat the loop
+    carries is `add_beat`'s. Raises SongError on a
     song cap (`TrackCap` when the choice is wanted)."""
     m = arr.get("meter") or "4/4"
     sid = _new_section(song, name, arr["bars"], m, at)
@@ -711,6 +712,20 @@ def beat_data(slot: dict) -> dict:
     pattern — `bank_data`, and the per-hit data, kit and mics (absent when none,
     so its content hash is a bank slot's)."""
     return beats.convert(slot, beats.BANK, beats.PATTERN)
+
+
+def add_beat(song: dict, index: dict, sid: str, name: str, beat: dict, **kit) -> str:
+    """A beat loop's PATTERN on the drums track of section `sid` (the track
+    made from `kit`: `kit`, an arrangement dict, and `fx_drums`, when the
+    song has none), in the section's meter: the track's id."""
+    sec = song["sections"][sm.section_index(song, sid)]
+    meter, data = sm.section_meter(song, sec), beat_data(beat)
+    if meter != "4/4":
+        data["meter"] = meter
+    drums = ensure_drums_track(song, kit["kit"], kit["fx_drums"])
+    pid = intern_pattern(song, index, "drums", f"{name} beat", data)
+    sm.set_cell(song, sid, drums, pid)
+    return drums
 
 
 def add_scene_section(
@@ -746,10 +761,7 @@ def add_scene_section(
         return {**data, "meter": meter} if meter != "4/4" else data
 
     if beat is not None:
-        drums = ensure_drums_track(song, kit, fx_drums)
-        data = metered(beat_data(beat))
-        pid = intern_pattern(song, index, "drums", f"{name} beat", data)
-        sm.set_cell(song, sid, drums, pid)
+        add_beat(song, index, sid, name, beat, kit=kit, fx_drums=fx_drums)
     if lanes:
         first = lanes[0]["arr"]
         _note_cells(song, index, sid, name, first, lanes, curves, metered, None, onto)
@@ -868,6 +880,8 @@ def section_loop(song: dict, section: dict) -> dict:
         # (section rendering needs each lane's own grid; a layer dict has
         # only its cells)
         "lane_patterns": [p["id"] for _t, p in lanes],
+        # ...and their tracks' names
+        "lane_names": [t["name"] for t, _p in lanes],
         # ... and the tracks (`to_loop`: each lane's own mute, curves and
         # sequencing when the section is opened as the working loop)
         "lane_tracks": [t["id"] for t, _p in lanes],

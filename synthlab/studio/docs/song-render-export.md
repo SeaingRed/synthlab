@@ -191,8 +191,15 @@ note and no chain.
   a muted track sends nothing — so each stem carries its own share of the
   returns, and the stems still sum to the mixdown (1e-9 with linear
   returns, pinned). There is no stem for a return on its own.
-- Not built: a `send:<id>` lane (a throw), sends in the working loop
-  ("Open in Perform" leaves them behind and does not say so yet).
+- **A send lane** (`send:<return id>`: a throw, `song.md`, "Automation")
+  stands in the mix where the strip's level would
+  (`SectionParts.mix[stem]["sends"][id]` is its points, `_with_mix`): each
+  sample of the sender's stem times the lane, its last value held over the
+  tail, so the folds and the stems' sum above hold. It is in the section's
+  key and the return's, never in a track's: reshaping one re-renders the
+  return alone. A song without one has the keys it had (no `RENDER_REV`).
+- Not built: sends in the working loop
+  ("Open in Perform" leaves them behind, and says so).
 
 ## Song playback and export
 
@@ -286,7 +293,8 @@ across passes, so **under it no two passes of a section are one WAV**.
   levels, frm, a, b, gain}` — `frm` the source sample at the pass's first
   sample, `[a, b)` the item's own extent relative to it, `gain` the
   item's times its track's (capped at 1.5, as an audio block's). A muted item, or
-  one on a track the mix silences, gives none.
+  one on a track the mix silences, gives none. One that follows the song
+  carries `fit` in place of `frm`: its time map over the pass (`sm._fitted`).
 - `SectionParts.under` carries one pass's cuts. `render.section_audio`
   adds them onto the cycle after its stems (`longaudio.under`): each
   stem's range decoded from its FLAC (**never a whole stem in memory**),
@@ -298,6 +306,25 @@ across passes, so **under it no two passes of a section are one WAV**.
   the song's end when that cuts it. The master chain runs over it, per
   pass, with the caveats it has per section. A section keeps its
   `cycle_bars`.
+- **Following the song, a pass is stretched alone** (`stretch.warp` along
+  `fit`). The result's first and last samples are the recording's, and a pass
+  ends on the source sample the next begins with, so the joins are the
+  recording's own. Some 16 s take 0.1 s (i9); the last 128 MB are kept in
+  memory, so an edit to another track stretches nothing again.
+- **On a track with a stem of its own** (`sm._split`: a rack, a lane, a pan, a
+  send) the cut names it (`stem`) and `render._take_stems` adds it there, so
+  the level lane, pan and sends reach it; `section_audio` adds only the rest.
+  Through a rack (`longaudio.stem`) the chain must not start again at each
+  pass: it is run in over what the track played before — 6 s
+  (`LONG_LEAD_SECONDS`), or one pass length for a unit on the beat, a lane or a
+  ramp, which start again with each pass — and a pass hands the next a 20 ms
+  fade (`LONG_SEAM_SECONDS`) that the next comes in under, not its ring.
+  Where the stem ends it rings on up to a pass. Six passes through a reverb are
+  the one long piece through it within 2 % RMS; a tone through a compressor
+  steps by less than 6 % at a seam. The cuts of such a pass reach back a pass
+  and on by the fade, and are in its key. Left: a ring longer than the run-in
+  is cut to it; a unit that makes sound of its own (vinyl's crackle) runs
+  twice where the section also has audio blocks.
 - **Keys.** `section_key` adds `"under"` = `longaudio.keyed(...)` only
   for a pass that plays long audio: the cut and each stem file's size on
   disk (None when missing). A pass without long audio — every pass of a

@@ -204,57 +204,6 @@ def test_this_sessions_takes_come_first_newest_first(client, monkeypatch):
     assert [t["earlier"] for t in rows] == [False, False, True]
 
 
-def test_keep_names_it_and_the_library_files_it_under_takes(client):
-    _take(client)
-    r = client.post(
-        "/take/keys/keep",
-        data={"name": "keys-1"},
-        headers={**_hx("editor"), "HX-Prompt": "my%20riff"},
-    )
-    assert r.status_code == 200
-    assert "Kept" in json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
-    meta = _meta(client, "my riff")
-    assert meta["kept"] is True and meta["name"] == "my riff"
-    # the notes moved with it: the rename carries the sidecar
-    assert _notes(client, "my riff") == {"notes": NOTES}
-    d = _st(client).data_dir
-    assert not (d / "clips" / "keys-1.wav").exists()
-    assert not (d / keytakes.NOTES / "keys-1.json").exists()
-    # the strip let it go, the library has it under Takes
-    assert (
-        'id="key-takes"' in r.text
-        and "my riff" not in r.text.split('id="clip-library"')[0]
-    )
-    kinds = {c["name"]: cliplib.kind_of(c)[0] for c in list_clips(_st(client).data_dir)}
-    assert kinds == {"my riff": "take"}
-
-
-def test_keep_onto_a_taken_name_is_refused(client):
-    _take(client)
-    save_clip(_st(client).data_dir, "taken", [[0.1, 0.1]] * 10)
-    r = client.post("/take/keys/keep", data={"name": "keys-1", "new": "taken"})
-    assert r.status_code == 422
-    assert _meta(client, "keys-1")["source"] == "keys"  # left as it was
-
-
-def test_keep_renames_the_clip_everywhere_the_library_would(client, monkeypatch):
-    """★ Keep's rename is the clip library's (`rename_clip_everywhere`):
-    the session's references, the song's undo ring and the Lab chop the
-    clip was kept from follow it."""
-    from synthlab.studio import labchops
-
-    s = _st(client)
-    _take(client)
-    s.arrangement = replace(
-        s.arrangement, clips=[{"clip": "keys-1", "at_bar": 0, "gain": 1.0}]
-    )
-    told = []
-    monkeypatch.setattr(labchops, "clip_renamed", lambda *a: told.append(a[1:]))
-    client.post("/take/keys/keep", data={"name": "keys-1", "new": "hook"})
-    assert told == [("keys-1", "hook")]
-    assert [c["clip"] for c in s.arrangement.clips] == ["hook"]
-
-
 def test_one_plural_for_python_and_the_templates(client):
     from synthlab.studio.words import plural
 
@@ -288,21 +237,14 @@ def test_the_docks_recordings_from_before_takes_are_jams_not_takes(client):
     assert client.post("/take/keys/notes", data={"name": "old rec"}).status_code == 422
 
 
-def test_discard_and_clear_delete_and_only_takes(client):
-    """✕ deletes a take; "clear takes" the unkept ones a take from before
-    one Rec kept them all may still be."""
-    d = _st(client).data_dir
+def test_discard_deletes_a_take_and_only_a_take(client):
+    """✕ deletes a take, never another clip."""
     _take(client, name="one")
-    save_clip(d, "two", [[0.1, 0.1]] * 10, meta={"source": "keys", "kept": False})
     _take(client, name="kept")
     save_clip(_st(client).data_dir, "a jam", [[0.1, 0.1]] * 10, meta={"source": "jam"})
     assert client.post("/take/keys/discard", data={"name": "a jam"}).status_code == 422
     r = client.post("/take/keys/discard", data={"name": "one"}, headers=_hx("editor"))
     assert r.status_code == 200 and 'id="key-takes"' in r.text
-    r = client.post("/take/keys/clear", headers=_hx("editor"))
-    assert (
-        "Cleared 1 " in json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
-    )
     left = sorted(c["name"] for c in list_clips(_st(client).data_dir))
     assert left == ["a jam", "kept"]
 
@@ -367,15 +309,6 @@ def test_a_take_with_no_notes_or_on_a_following_lane_changes_nothing(client):
     assert r.status_code == 422
 
 
-def test_as_a_sample_it_is_the_sampler_sound_on_perform(client):
-    _take(client)
-    r = client.post("/take/keys/sample", data={"name": "keys-1"}, headers=_hx("editor"))
-    assert r.status_code == 200, r.text[:300]
-    assert r.headers.get("HX-Push-Url") == "/view/perform"
-    patch = _st(client).patch
-    assert patch.osc1 == "sampler" and patch.sampler_sample
-
-
 # --- a meta anyone can edit ----------------------------------------------------
 
 
@@ -415,9 +348,8 @@ def test_a_hand_edited_meta_never_breaks_the_strip(client):
 # --- the notes' sidecar, and the takes from before it ---------------------------------
 
 
-def test_a_take_from_before_the_sidecar_is_read_and_kept_into_one(client):
-    """Its notes in its meta (the round before): read from there, cleaned
-    into a sidecar, and moved out of the meta by ★ Keep."""
+def test_a_take_from_before_the_sidecar_is_read(client):
+    """Its notes in its meta (the round before): read from there."""
     d = _st(client).data_dir
     meta = {"source": "keys", "kept": False, "bpm": 120, "bars": 2, "at": 2.0}
     save_clip(d, "legacy", [[0.1, 0.1]] * 100, meta={**meta, "notes": NOTES})
@@ -426,10 +358,6 @@ def test_a_take_from_before_the_sidecar_is_read_and_kept_into_one(client):
     assert keytakes.read_notes(d, "legacy")["notes"] == NOTES
     r = client.post("/take/keys/notes", data={"name": "legacy"}, headers=_hx("perform"))
     assert r.status_code == 200
-    client.post("/take/keys/keep", data={"name": "legacy", "new": "kept one"})
-    kept = _meta(client, "kept one")
-    assert kept["kept"] is True and "notes" not in kept
-    assert _notes(client, "kept one") == {"notes": NOTES}
 
 
 def test_a_clean_up_writes_the_sidecar_never_the_meta(client):
@@ -584,23 +512,6 @@ def test_a_take_saved_as_a_loop_keeps_its_bars_notes_and_sound(client):
     assert loop["key"]["bpm"] == 96.0 and loop["sound"][0].name == "Glass Lead"
 
 
-def test_a_loop_goes_into_perform_with_its_sound_and_tempo(client):
-    s = _st(client)
-    s.patch = replace(s.patch, name="Pad One")
-    s.arrangement.cells = [["C2", 0], ["E2", 2]]
-    s.arrangement.bpm = 100.0
-    client.post("/loop/save", data={"lane": "1", "bars": "2", "loop": "pad"})
-    s.patch = replace(s.patch, name="Else")
-    s.arrangement.cells = []
-    s.arrangement.bpm = 130.0
-    r = client.post("/loop/load", data={"name": "pad"}, headers=_hx("editor"))
-    assert r.status_code == 200 and r.headers.get("HX-Push-Url") == "/view/perform"
-    a = s.arrangement
-    assert sorted(map(tuple, a.cells)) == [("C2", 0), ("E2", 2)] and a.bars == 2
-    assert a.bpm == 100.0 and s.patch.name == "Pad One"
-    assert s.pop_pattern_undo() is None and s.arrangement.cells == []
-
-
 def test_loops_rename_delete_and_refuse_what_is_not_there(client):
     s = _st(client)
     client.post("/loop/save", data={"lane": "1", "bars": "1", "loop": "a"})
@@ -622,7 +533,7 @@ def test_loops_rename_delete_and_refuse_what_is_not_there(client):
     client.post("/loop/rename", data={"name": "B", "new": "b"})
     assert client.post("/loop/delete", data={"name": "b"}).status_code == 200
     assert client.post("/loop/delete", data={"name": "b"}).status_code == 422
-    assert client.post("/loop/load", data={"name": "nope"}).status_code == 422
+    assert client.post("/loop/edit", data={"name": "nope"}).status_code == 422
 
 
 def _session(s) -> str:
@@ -642,16 +553,18 @@ def test_a_loop_bounces_to_a_clip_of_its_synths_and_touches_nothing(client):
     s.arrangement.bpm = 130.0
     before = _session(s)
     undo = (len(s._history), len(s._pattern_undo))
-    r = client.post("/loop/bounce", data={"name": "riff"}, headers=_hx("perform"))
+    r = client.post(
+        "/loop/board-render", data={"name": "riff", "bpm": "100", "meter": "4/4"}
+    )
     assert r.status_code == 200, r.text[:300]
     assert _session(s) == before  # byte for byte
     assert (len(s._history), len(s._pattern_undo)) == undo
     assert "HX-Push-Url" not in r.headers  # no landing: nothing was put anywhere
-    assert "Bounced" in json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
+    assert unquote(r.headers["X-Clip-Name"]) == "riff"
     (clip,) = [c for c in list_clips(s.data_dir) if c["name"] == "riff"]
     assert clip["source"] == "loop: riff" and clip["bars"] == 2 and clip["bpm"] == 100
     assert clip["seconds"] == pytest.approx(2 * 4 * 60 / 100, abs=0.6)
-    # it is the render → Perform would have played: the loop's sound, notes
+    # it is the render Edit would have played: the loop's sound, notes
     # and tempo on the edited lane, its synths alone
     loop = loops.load(s.data_dir, "riff")
     arr = replace(s.arrangement, **loop["lane"], **loop["key"])

@@ -1,27 +1,21 @@
-"""The Song page's chat bar: `POST /song/ask`, plain words to a part on the
-timeline (`songask`: what the words mean, and Gemini when a key is set)."""
+"""The Song page's half of the Assistant: plain words to a part on the timeline
+(`songask`: what the words mean, and Gemini when a key is set). Posted as a
+turn of its chat (`POST /fragment/agent/turn`, routes/agent.py)."""
 
 from __future__ import annotations
 
 import random
 
-from fastapi import Request, Response
+from fastapi import Response
 
 from .. import gemini, limits, songask
 from .. import song_model as sm
 from ..agent.client import AgentError
 from ..agent.service import clean_message
-from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
+from ..routing import OutsideLock, Svc, studio_router
 from .songedit import commit_song, edit_answer
 
 router = studio_router()
-
-
-@router.post("/song/ask")
-@render_outside_lock
-def song_ask(request: Request, form: StrForm, svc: Svc) -> Response | OutsideLock:
-    """`ask_song`, by its own address."""
-    return ask_song(form, svc)
 
 
 def _about(song: dict, sid: str, tid: str) -> str:

@@ -23,13 +23,16 @@ region inside one would change it under its key.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 
 from fastapi import Request
+from jinja2 import pass_context
 
 from . import sounds
 
 HEADER = "x-kept"
+MAX_HEADER = 8000  # a block is some 30 characters; a full song has 60 menus
 # the templates and the shipped sounds are fixed while the studio runs: a
 # page left open over a restart gets every block once more
 _RUN = secrets.token_hex(4)
@@ -42,8 +45,26 @@ def _key(*inputs) -> str:
 def held(request: Request | None) -> dict[str, str]:
     """{block id: key}: what the asking page says it holds."""
     raw = request.headers.get(HEADER, "") if request is not None else ""
-    pairs = (part.partition("=") for part in raw[:400].split())
+    pairs = (part.partition("=") for part in raw[:MAX_HEADER].split())
     return {name: key for name, eq, key in pairs if eq}
+
+
+_OPENS = re.compile(r"\s*<([a-z]+)([^>]*)>")
+
+
+@pass_context
+def keep(ctx, html: str, block: str) -> str:
+    """The `keep` filter, round one element whose id is `block`: a block an
+    edit seldom changes inside a region it does (a section's menu, the
+    starter sheet), keyed by its own markup — so there are no inputs to
+    list, and it is drawn here even when it is then not sent. The page holds
+    that very markup: a stub of it, which shell.js puts the live element
+    back in place of."""
+    m = _OPENS.match(html)
+    key = _key(html)
+    if held(ctx.get("request")).get(block) == key:
+        return f'<{m[1]} id="{block}" data-kept="{key}" data-stub></{m[1]}>'
+    return f'<{m[1]}{m[2]} data-kept="{key}">{html[m.end() :]}'
 
 
 def list_key(saved: list[dict]) -> str:

@@ -494,7 +494,7 @@ def chance_passes(chance: Mapping, at: int) -> dict:
     }
 
 
-def _chanced(by_pitch: dict, arr, breaks=()) -> dict:
+def _chanced(by_pitch: dict, arr, breaks=(), rests: set | None = None) -> dict:
     """`by_pitch` (a lane's playing steps) less the notes whose step's
     chance rests them (`note_plays`). A note is a run of its row's steps
     (split at the row's cuts and `breaks`), whose chance is its START
@@ -502,7 +502,8 @@ def _chanced(by_pitch: dict, arr, breaks=()) -> dict:
     this is a filter in front of every scheduler — the per-row path and
     `_lane_timeline` alike, and the MIDI export through `note_schedule`.
     Under an arp every step plays the cycle's next pitch: `_lane_timeline`
-    rolls those step by step instead. No chance: `by_pitch` itself."""
+    rolls those step by step instead. No chance: `by_pitch` itself.
+    `rests`, when given, takes every (pitch, step) it rests (`note_rests`)."""
     chance = getattr(arr, "note_chance", None)
     if not chance or arr.arp_mode != "off":
         return by_pitch
@@ -516,15 +517,30 @@ def _chanced(by_pitch: dict, arr, breaks=()) -> dict:
             starts.setdefault(start, set()).add(midi(p))
     out: dict = {}
     for p, rs in runs.items():
-        kept = [
-            s
-            for start, n in rs
-            if note_plays(chance, start, starts[start])
-            for s in range(start, start + n)
-        ]
+        kept = []
+        for start, n in rs:
+            run = range(start, start + n)
+            if note_plays(chance, start, starts[start]):
+                kept.extend(run)
+            elif rests is not None:
+                rests.update((p, s) for s in run)
         if kept:
             out[p] = kept
     return out
+
+
+def note_rests(arr: Arrangement, breaks=(), arp: tuple = ()) -> set:
+    """What `arr`'s chance lane rests, {(pitch, step)} — a whole note, every
+    step of it — or (None, step) where the chance is the step's, not a
+    row's (an arp's step, a guitar's stroke). Read off `_lane_timeline`
+    itself, the schedule the render and the MIDI file play, so what the
+    grid shows resting (`rests.py`) can never be rolled otherwise; the
+    note grid's `drum_rests`."""
+    rests: set = set()
+    if getattr(arr, "note_chance", None):
+        step_beats = bar_beats(arr) / arr.steps_per_bar
+        _lane_timeline(_playing_steps(arr), arr, step_beats, breaks, arp, rests)
+    return rests
 
 
 # How much of its length a grid note is held before its release: every
@@ -945,6 +961,7 @@ def _lane_timeline(
     step_beats: float,
     breaks=(),
     arp: tuple = (),
+    rests: set | None = None,
 ) -> list[tuple]:
     """One lane's notes as (start_beat, dur_beats, pitch, vel, slide)
     tuples for `_timeline_notes`, read off `arr`'s own sequencing: its arp
@@ -959,14 +976,15 @@ def _lane_timeline(
     period, lo, hi): the arp plays only the cycle's steps [lo, hi) and
     counts its phase from `lo` (`song_model._flat`). The three-value form
     plays as it always did. A step's chance (`note_chance`) rests the
-    notes its roll says (`note_plays`): under an arp, step by step."""
+    notes its roll says (`note_plays`): under an arp, step by step.
+    `rests`, when given, takes what it rested (`note_rests`)."""
     timeline: list[tuple] = []
     chance = getattr(arr, "note_chance", None)
     locks = locks_of(arr)  # a note's step locks ride as a 6th element
     if arr.arp_mode == "pattern":
         if arppattern.of(arr).get("held"):  # the keys held: a take's arp
-            return _held_timeline(by_pitch, arr, step_beats, breaks)
-        return _pattern_timeline(by_pitch, arr, step_beats, arp)
+            return _held_timeline(by_pitch, arr, step_beats, breaks, rests)
+        return _pattern_timeline(by_pitch, arr, step_beats, arp, rests)
     if arr.arp_mode != "off":
         pitches = list(arp[0]) if arp else list(by_pitch)
         seq = _arp_sequence(pitches, arr.arp_mode, arr.arp_octaves)
@@ -980,6 +998,8 @@ def _lane_timeline(
             phase = (arp[1] + s_i - (gate[0] if gate else 0)) % arp[2] if arp else s_i
             pitch = seq[phase % len(seq)]
             if chance and not note_plays(chance, s_i, (midi(pitch),)):
+                if rests is not None:
+                    rests.add((None, s_i))
                 continue
             ev = (s_i * step_beats + shift, dur, pitch, vel, False)
             timeline.append(_lock_ev(ev, locks, s_i))
@@ -990,8 +1010,8 @@ def _lane_timeline(
             for pitch, steps in by_pitch.items()
             for start, _n in _merge_runs(steps, _row_breaks(breaks, arr.cuts, pitch))
         }
-        return guitar.events(by_pitch, starts, arr, step_beats, bar_beats(arr))
-    by_pitch = _chanced(by_pitch, arr, breaks)
+        return guitar.events(by_pitch, starts, arr, step_beats, bar_beats(arr), rests)
+    by_pitch = _chanced(by_pitch, arr, breaks, rests)
     slide_steps = set(arr.slides)
     nudge = nudge_of(arr)
     feel = notefeel.of(arr)
@@ -1037,7 +1057,11 @@ def played_order(by_pitch: dict[str, list[int]]) -> list[str]:
 
 
 def _pattern_timeline(
-    by_pitch: dict[str, list[int]], arr: Arrangement, step_beats: float, arp: tuple
+    by_pitch: dict[str, list[int]],
+    arr: Arrangement,
+    step_beats: float,
+    arp: tuple,
+    rests: set | None = None,
 ) -> list[tuple]:
     """The grid arp in "pattern" mode (`arr.arp_pattern`, arppattern.py):
     `_lane_timeline`'s tuples. The chord it holds is the grid arp's — every
@@ -1054,18 +1078,24 @@ def _pattern_timeline(
     so the chunks rendered apart are the cycle rendered whole. A hit
     sounds `gate` of its step (`dur` is that over `NOTE_GATE`); its
     velocity is the grid's lane at the step it falls on times the step's
-    `vel`; the grid's chance lane rolls there too, after the step's own."""
+    `vel`; the grid's chance lane rolls there too, after the step's own.
+    `rests` takes the grid steps where it rests every hit (`note_rests`)."""
     out: list[tuple] = []
+    rested, played = set(), set()
     chance = getattr(arr, "note_chance", None)
     locks = locks_of(arr)
     for _i, base, rate, g, hits in _pattern_walk(by_pitch, arr, step_beats, arp):
         vel = arr.velocities.get(str(g), 0.9)
         for off, m, scale, gate in hits:
             if chance and not note_plays(chance, g, (m,)):
+                rested.add((None, g))
                 continue
+            played.add((None, g))
             at = base + off * rate
             dur = gate / NOTE_GATE * rate
             out.append(_lock_ev((at, dur, name_of(m), vel * scale, False), locks, g))
+    if rests is not None:
+        rests |= rested - played
     return out
 
 
@@ -1173,7 +1203,9 @@ HELD_READ_S = 0.05
 STRIKE_S = 0.1
 
 
-def held_notes(by_pitch: dict, arr: Arrangement, step_beats: float, breaks=()):
+def held_notes(
+    by_pitch: dict, arr: Arrangement, step_beats: float, breaks=(), rests=None
+):
     """A lane's notes as the keys held them: (start, end, midi, velocity)
     in beats, sorted by start — each note's own feel where it has one (a
     take placed as played), else its run; a start a hair before the loop's
@@ -1181,7 +1213,7 @@ def held_notes(by_pitch: dict, arr: Arrangement, step_beats: float, breaks=()):
     (`_held_timeline`)."""
     feel = getattr(arr, "note_feel", None) or {}
     out = []
-    for pitch, steps in _chanced(by_pitch, arr, breaks).items():
+    for pitch, steps in _chanced(by_pitch, arr, breaks, rests).items():
         for start, run in _merge_runs(steps, _row_breaks(breaks, arr.cuts, pitch)):
             vel = arr.velocities.get(str(start), 0.9)
             f = feel.get(f"{pitch}.{start}")
@@ -1197,7 +1229,11 @@ def held_notes(by_pitch: dict, arr: Arrangement, step_beats: float, breaks=()):
 
 
 def _held_timeline(
-    by_pitch: dict[str, list[int]], arr: Arrangement, step_beats: float, breaks=()
+    by_pitch: dict[str, list[int]],
+    arr: Arrangement,
+    step_beats: float,
+    breaks=(),
+    rests: set | None = None,
 ) -> list[tuple]:
     """The grid arp in "pattern" mode with a HELD pattern (`arp_pattern
     ["held"]`: a take recorded as "the keys I held", loop-and-perform.md,
@@ -1218,7 +1254,8 @@ def _held_timeline(
     note's times the step's `vel`; "played" walks the notes in the order
     they were struck."""
     pat = arppattern.of(arr)
-    notes = held_notes(by_pitch, replace(arr, arp_mode="off"), step_beats, breaks)
+    off = replace(arr, arp_mode="off")
+    notes = held_notes(by_pitch, off, step_beats, breaks, rests)
     if not notes:
         return []
     bps = float(arr.bpm) / 60.0

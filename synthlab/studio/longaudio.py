@@ -13,6 +13,12 @@ else, so no render ever holds a whole stem.
   first and last `LONG_FADE_SECONDS` are faded (a stem entered mid-phrase
   clicks); a seam between two passes is not: the next pass reads the next
   sample. Audio that is not on disk is silence, never an error.
+  A cut that follows the song (`fit`) is **stretched**, a pass at a time
+  (`synthlab/stretch.py`: attacks kept, pitch kept), from the source sample
+  the pass before ended on to the one the next begins with, so its seams are
+  the recording's own.
+- `stem(data_dir, cuts, n, units, lanes, arr)`: one track's cuts through its
+  effects, for a track with a stem of its own (`render._take_stems`).
 - `keyed(data_dir, cuts)`: what a pass's render key carries for its cuts
   — the cut itself (source id = a content hash, model id, stems, levels,
   sample positions, gain) and each file's size on disk, None when it is
@@ -23,10 +29,13 @@ else, so no render ever holds a whole stem.
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
 
+from .. import stretch
 from ..core import SR
 from . import limits, sources
 from . import song_model as sm
@@ -76,45 +85,139 @@ def _fade(out: np.ndarray, a: int, b: int) -> None:
         out[lo:hi] *= ramp[::-1][lo - (b - k) : hi - (b - k), None]
 
 
-def read(data_dir, cut: dict, n: int) -> np.ndarray:
-    """One cut over a pass of `n` samples, (n, 2) float64 (module
-    docstring). Samples the source does not have — before its start, past
-    its end, or all of it when it is not on disk — are silence."""
+def _source(files: list, levels: dict, at: int, n: int) -> np.ndarray:
+    """`n` samples of a cut's stems from sample `at` of the source on, each
+    at its level, summed. What the source does not have — before its start,
+    past its end — is silence, and so is all of a damaged file."""
     out = np.zeros((n, 2))
-    lo, hi = max(0, int(cut["a"])), min(n, int(cut["b"]))
-    files = _files(Path(data_dir), cut["source"], cut["model"], cut["stems"])
-    if hi <= lo or not files:
-        return out
-    first = int(cut["frm"]) + lo  # the source sample at out[lo]
-    skip = max(0, -first)
-    want = hi - lo - skip
-    if want <= 0:
+    skip = max(0, -at)
+    if n <= skip:
         return out
     try:
         sf = sources._sf()
         for name, path in files:
-            level = 10.0 ** (sources.level_db(cut["levels"].get(name)) / 20.0)
+            level = 10.0 ** (sources.level_db(levels.get(name)) / 20.0)
             with sf.SoundFile(str(path)) as f:
-                if f.samplerate != SR or f.channels != 2 or first + skip >= f.frames:
+                if f.samplerate != SR or f.channels != 2 or at + skip >= f.frames:
                     continue
-                f.seek(first + skip)
-                got = f.read(want, dtype="float32", always_2d=True)
-            out[lo + skip : lo + skip + len(got)] += got * level
+                f.seek(at + skip)
+                got = f.read(n - skip, dtype="float32", always_2d=True)
+            out[skip : skip + len(got)] += got * level
     except Exception:  # noqa: BLE001 - a damaged file is silence, not a 500
         return np.zeros((n, 2))
-    _fade(out, int(cut["a"]), int(cut["b"]))
+    return out
+
+
+# stretched passes, newest last, {what was read and its map: the audio}: an
+# edit to another track re-renders a pass without stretching its stem again
+_WARPED: OrderedDict[str, np.ndarray] = OrderedDict()
+_WARPED_BYTES = 128 * 2**20
+_LOCK = threading.Lock()
+
+
+def _warped(files: list, levels: dict, points: list) -> np.ndarray:
+    """The source along one pass's time map (`song_model._fitted`), from its
+    first point to its last."""
+    (o0, s0), (o1, s1) = points[0], points[-1]
+    if s1 - s0 == o1 - o0 and len(points) == 2:
+        return _source(files, levels, s0, s1 - s0)
+    rel = [[o - o0, s - s0] for o, s in points]
+    ident = [[str(p), p.stat().st_size] for _n, p in files]
+    key = repr((ident, sorted(levels.items()), s0, rel))
+    with _LOCK:
+        if key in _WARPED:
+            _WARPED.move_to_end(key)
+            return _WARPED[key]
+    got = stretch.warp(
+        _source(files, levels, s0, s1 - s0), [s for _o, s in rel], [o for o, _s in rel]
+    )
+    with _LOCK:
+        _WARPED[key] = got
+        while sum(a.nbytes for a in _WARPED.values()) > _WARPED_BYTES:
+            _WARPED.popitem(last=False)
+    return got
+
+
+def read(data_dir, cut: dict, n: int, frm: int = 0) -> np.ndarray:
+    """One cut over samples `frm..n` of its pass, (n - frm, 2) float64 (module
+    docstring): under the pass itself, from 0 on. Audio that is not on disk
+    is silence."""
+    out = np.zeros((n - frm, 2))
+    a, b = int(cut["a"]), int(cut["b"])
+    files = _files(Path(data_dir), cut["source"], cut["model"], cut["stems"])
+    if not files:
+        return out
+    if "fit" in cut:
+        for points in (cut["fit"], *cut.get("near", ())):
+            if not points:
+                continue
+            lo, hi = max(frm, points[0][0]), min(n, points[-1][0])
+            if hi > lo:
+                got = _warped(files, cut["levels"], points)
+                at = points[0][0]
+                out[lo - frm : hi - frm] = got[lo - at : hi - at]
+    else:
+        lo, hi = max(frm, a), min(n, b)
+        if hi > lo:
+            first = int(cut["frm"]) + lo  # the source sample at `lo`
+            out[lo - frm : hi - frm] = _source(files, cut["levels"], first, hi - lo)
+    _fade(out, a - frm, b - frm)
     gain = float(cut["gain"])
     return out * gain if gain != 1.0 else out
 
 
-def under(data_dir, cuts, n: int) -> np.ndarray | None:
-    """Every cut of a pass, summed; None when it plays no long audio."""
-    if not cuts:
-        return None
-    out = np.zeros((n, 2))
+def under(data_dir, cuts, n: int, frm: int = 0) -> np.ndarray:
+    """Every cut of a pass, summed."""
+    out = np.zeros((n - frm, 2))
     for cut in cuts:
-        out += read(data_dir, cut, n)
+        out += read(data_dir, cut, n, frm)
     return out
+
+
+def stem(data_dir, cuts, n: int, units: list, lanes: list, arr) -> np.ndarray:
+    """One track's long audio in a pass through its effects, `(n.., 2)`: the
+    pass, then what it hands on.
+
+    A reverb or a compressor never hears a pass begin: where the audio runs
+    in from the pass before, the chain is **run in** over what played there —
+    `LONG_LEAD_SECONDS` of it, or a whole pass for a unit on the beat, a
+    ramp or a lane, which all start again with each pass — and what it made
+    of that is dropped. Where the audio runs on into the next pass, this one
+    hands on a fade of `LONG_SEAM_SECONDS` and no ring (the next has run in
+    its own), and the next comes in under it. Where it ends, it rings on for
+    up to a pass, as any stem does."""
+    from ..effects import chain as fx_chain
+    from . import fxauto
+    from .fxlive import CLOCK, TRANSPORT
+    from .fxrack import active, build_chain, synced_beats
+
+    playing = active(units)
+    if not playing:
+        return under(data_dir, cuts, n)
+    into = any(c["a"] < 0 < c["b"] for c in cuts)
+    on = any(c["a"] < n < c["b"] for c in cuts)
+    timed = any(u["kind"] in CLOCK | TRANSPORT or synced_beats(u) > 0 for u in playing)
+    lead = 0
+    if into:
+        whole = bool(timed or lanes or arr.ramp)
+        lead = n if whole else min(n, int(limits.LONG_LEAD_SECONDS * SR))
+    seam = int(limits.LONG_SEAM_SECONDS * SR)
+    end = n + (seam if on else n)
+    x = np.zeros((lead + end, 2))
+    heard = n + (seam if on else 0)
+    x[: lead + heard] = under(data_dir, cuts, heard, -lead)
+    span = len(x) / SR
+    if lanes:
+        y, _rest = fxauto.render(x, units, arr, lanes, n, span=span)
+    else:
+        y = fx_chain(x, build_chain(units, arr, span=span))
+    y = np.array(y, dtype=np.float64)[lead : lead + end]
+    rise = (0.5 - 0.5 * np.cos(np.pi * (np.arange(seam) + 0.5) / seam))[:, None]
+    if into:
+        y[:seam] *= rise[: len(y)]
+    if on:
+        y[n:] *= 1.0 - rise[: len(y) - n]
+    return y
 
 
 # --- what the page shows ------------------------------------------------------------
@@ -210,7 +313,8 @@ def rows(data_dir, song: dict) -> dict:
       silent), `what` (its stems), `bars` / `end_bar` (the timeline bars it
       plays, 1-based, None when its bar is past the song's end), `cut`
       (True when the song ends before it does), `own_bars` (its whole
-      length in song bars), `off` (True when its tempo is not the song's);
+      length in song bars), `off` (True when it plays as recorded and its
+      tempo is not the song's: it drifts);
     - `parts`: {(section id, track id): [{id, name, left, width, path,
       head, tail, at, bars, skip, status}]} — the strip each section's
       audio cell shows: the item's share of the section's WHOLE span (all
@@ -224,7 +328,7 @@ def rows(data_dir, song: dict) -> dict:
         return {"items": [], "parts": {}}
     spans = sm.long_spans(song)
     bpm = song["bpm"]
-    bar = sm.bar_sample(1, bpm)
+    maps = sm.long_maps(song)
     out, parts = [], {}
     bounds, at = [], 0
     for sec in song["sections"]:
@@ -237,6 +341,10 @@ def rows(data_dir, song: dict) -> dict:
         span = spans.get(x["id"])
         whole = (x["seconds"] or 0.0) - x["start"]
         whole = min(whole, x["length"]) if x["length"] else whole
+        fit = sm.fit_bpm(song, x)
+        # a bar of it in its own samples, and the source under the timeline
+        bar = sm.bar_sample(1, fit or bpm)
+        line = np.array(maps[x["id"]]).T if maps.get(x["id"]) else None
         row = {
             **x,
             "status": st,
@@ -247,30 +355,36 @@ def rows(data_dir, song: dict) -> dict:
             "own_bars": max(1, int(round(whole * SR / bar))) if whole > 0 else 0,
             # the length the user set, in song bars (0: to its end)
             "set_bars": int(round(x["length"] * SR / bar)) if x["length"] else 0,
-            "off": bool(x["bpm"]) and abs(x["bpm"] - bpm) > 0.005,
+            "off": not fit and bool(x["bpm"]) and abs(x["bpm"] - bpm) > 0.005,
         }
         if span is not None:
             a, b = span
+
+            def played(at: int, a=a, line=line) -> int:  # samples of it, by then
+                return (
+                    at - a if line is None else int(np.interp(at, *line) - line[1][0])
+                )
+
             row["bars"] = x["at_bar"] + 1
-            row["end_bar"] = x["at_bar"] + max(1, int(np.ceil((b - a) / bar - 1e-6)))
-            row["cut"] = whole > 0 and (b - a) < int(round(whole * SR)) - 1
+            row["end_bar"] = x["at_bar"] + max(1, int(np.ceil(played(b) / bar - 1e-3)))
+            row["cut"] = whole > 0 and played(b) < int(round(whole * SR)) - 1
             for sid, s0, s1 in bounds:
                 lo, hi = max(a, s0), min(b, s1)
                 if hi <= lo:
                     continue
-                t0 = x["start"] + (lo - a) / SR
+                t0, t1 = (x["start"] + played(at) / SR for at in (lo, hi))
                 parts.setdefault((sid, x["track_id"]), []).append(
                     {
                         "id": x["id"],
                         "name": x["name"],
                         "left": round(100.0 * (lo - s0) / (s1 - s0), 3),
                         "width": round(100.0 * (hi - lo) / (s1 - s0), 3),
-                        "path": _wave(pk, x["seconds"], t0, t0 + (hi - lo) / SR),
+                        "path": _wave(pk, x["seconds"], t0, t1),
                         "head": lo == a,
                         "tail": hi == b,
                         "at": x["at_bar"],
                         "bars": row["end_bar"] - x["at_bar"],
-                        "skip": int(round((lo - a) / bar)),
+                        "skip": int(round(played(lo) / bar)),
                         "status": st,
                         "mute": x["mute"],
                     }

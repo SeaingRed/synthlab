@@ -954,6 +954,28 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
   a value under 1 (`arrangement_from_form`), a form without them keeps the
   lane (`_merge_arrangement`), and steps past a shrunk grid keep theirs,
   as velocities do.
+- **On the notes themselves** (`studio/rests.py`, `static/rests.js`,
+  region `chance-rests`): a note whose step is under 100 % is hatched along
+  its length (`data-p`), and a note that rests in the pass now heard — the
+  first one while stopped — is a dashed, dimmed shell (`data-resting`).
+  The drum grids show the same: a hit's own chance was hatched already, a
+  row with a chance of its own (`drum_mix`'s `prob`) hatches its hits
+  (`data-prob`), and both rest visibly. **Nothing is rolled for the page**:
+  `arrange.note_rests` is what `_lane_timeline` itself leaves out (a set it
+  fills as it schedules, as `drum_hits` fills `drum_rests`), read off the
+  loop tiled as ▶ tiles it (`song_model.loop_passes`), so a turn on the page
+  is the turn in the audio; no key and no render reads it. Under an arp or a guitar hand the chance is the step's:
+  every cell on that step rests (a strummed chord's earlier strings may
+  still ring through it). The answer is `{turns, odds, rests: {cell: mask}}`,
+  a turn one time through the grid (a 1-bar grid in a 2-bar loop of four
+  passes has eight); grid.js tells rests.js which turn the line is in
+  (`synthlab.gridTurn`, off `loopPasses()`). It is a region of its own, so
+  an edit of the grid, which never redraws the grid under the hand, still
+  brings it. On the Song page the open pattern shows each repeat of its
+  section (`sm.repass`, up to 128 turns; past that the hatch alone), a pool
+  pattern its first time through; a pattern on a silent track, or in a
+  section whose meter it is fitted to, shows its odds alone
+  (`tests/studio/test_chance_rests.py`, `tests/browser/test_chance_rests.py`).
 - **On a hash, never the dice** (drums.md, "Chance: a hash"):
   `arrange.note_roll` is `hit_roll(crc32("notes:" + the pitch classes
   that start on the step), step)`. So a chord plays or rests whole; a
@@ -1007,7 +1029,7 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
   one pass (the grid's, piano.js's, the launcher's playheads and
   `S.loopBar`), the buffer loops all four. The loop's MIDI file
   (`/export/loop.mid`) writes the four passes the audio plays; a bounce
-  (`/loop/bounce`), a resample and → Song as audio are **one** pass
+  (`/clip/bounce`), a resample and → Song as audio are **one** pass
   (`StudioService.render(once=True)`: a bounce four times as long as its
   loop never lined up with it; `tests/studio/test_chance_bounce.py`). Nothing changes for a loop with
   no chance.
@@ -1322,6 +1344,7 @@ clip (`studio/loops.py`, `studio_data/loops/<name>.json`,
 | `played` | the notes **exactly as played**, `[start, length, midi, velocity]` in beats from the take's first downbeat — never rewritten; the arp's notes as they sounded |
 | `quantise` | the strength the grid holds them at, 0-100 |
 | `edited` | the grid was changed by hand since it was placed |
+| `drums` | the beat a loop of notes carries, a PATTERN as a beat loop's `beat` ("A loop that carries a beat" below; absent otherwise) |
 | `pair` | the other hand's loop of the same take (`synths.md`, "Two hands"; absent otherwise): Edit opens both, → Song puts both in, a rename follows |
 
 An older loop file without these keys reads as one with no audio and
@@ -1506,8 +1529,8 @@ edits it.
   (another meter: the loop's other grids fitted first, `set_meter`; refused
   past the loop cap), the octave window where its notes are; **while the
   edited layer follows the main one it opens on the main layer** (the edited
-  layer moves there, `_to_main_lane`, and the toast says so — `/loop/load`
-  too; it was a refusal, "draw its own first", which read as Edit being
+  layer moves there, `_to_main_lane`, and the toast says so;
+  it was a refusal, "draw its own first", which read as Edit being
   broken); **one pattern
   undo step, which is the edit's mark**. From then on the grid **is the
   loop**: `StudioState.loop_edit` (runtime, **one entry a layer** —
@@ -1525,7 +1548,7 @@ edits it.
   ("✎ editing", `looplib.watch`), so a stroke on the grid redraws no list.
   **It ends** at **Done** (`/loop/edit/done`: the loop keeps everything,
   the notes stay on the grid as the working loop's), when another loop,
-  take or section is put on the grid (`/loop/load`, `/take/keys/notes`,
+  take or section is put on the grid (`/take/keys/notes`,
   `section_to_loop` — the Song page's "Open in Perform" —, a loaded
   session; on its own layer only: another loop on that layer), when the
   loop is deleted, and
@@ -1582,15 +1605,11 @@ edits it.
   name. A clip renamed anywhere takes its loop's `take` with it
   (`loops.clip_renamed`, from `rename_clip_everywhere`).
 
-Older routes still answer: **→ notes**
-(`/take/keys/notes`: a take's notes and sound onto the grid, quantised
-over the take's length — `keytakes.to_grid`), **→ sample**
-(`/take/keys/sample`: its audio as the layer's sampler sound), a loop's
-**→ Perform** (`/loop/load`: a copy on the grid, no edit), **⤓ audio**
-(`/loop/bounce`: the loop's synths rendered — `svc.render("perform",
-patch=, chain=, mix=True, arrangement=, parts=("synth",))` — into the
-clip store, the session untouched), ★ Keep and "clear takes" (an older
-take). The list does not offer them: Edit and → Song are the flow.
+**→ notes** (`/take/keys/notes`) puts a take's notes and sound on the grid,
+quantised over the take's length (`keytakes.to_grid`). A loop as audio
+(→ Song as audio, a clip slot of the looper) is `_bounce`: its synths
+rendered — `svc.render("perform", patch=, chain=, mix=True, arrangement=,
+parts=("synth",))` — into the clip store, the session untouched.
 
 **Like for like** (`tests/studio/test_loops.py`,
 `test_like_for_like_play_edit_and_song_render_the_same_loop`): a loop's
@@ -1690,6 +1709,41 @@ it), → Song as a pattern (the section is normalised song-wide).
 `tests/studio/test_loops.py`, `test_key_takes.py`,
 `tests/browser/test_key_takes.py` (the journey: record 2 bars ->
 Loops -> Edit -> an edit saves -> → Song -> the song plays it).
+
+**A loop that carries a beat** (`drums` in the file;
+`tests/studio/test_loop_beats.py`): a loop of notes with the drum lane
+played under them, so a groove is one thing to keep, open and place. Its
+`kind` stays notes; the field is absent without one, so no other loop's
+file moved.
+
+- **Keeping one**: the Loops panel's "loop the layer", its **+ beat** buttons
+  (`POST /loop/save` `beat=1`: the layer and the drum grid's beat, both
+  grids then editing it), or a row's menu, **+ The drum grid's beat** /
+  **Take its beat out** (`POST /loop/drums`, `on` 1 / 0; refused in words
+  when the grid is empty or in another meter).
+- **Its length** is the two together (`loops.bars_of`, their least common
+  multiple: a 1-bar riff on a 2-bar beat is 2 bars), and its row says
+  "+ beat" and draws the hits under the notes (`loops.both_roll`).
+- **▷, as audio and the looper's boards render it** (`_render_loop`: synths
+  and drums, through the session's kit, as every beat; at the keys' level).
+  A take it was recorded from is the keys alone, so it stays as its `take`
+  but is never played for the loop (`loops.audio_of`, the row's `heard`).
+- **Edit** opens the notes on the note grid and the beat on the drum grid,
+  one pattern undo step; `loop_edit` names it on both layers and each grid
+  writes its own half (`mirror_loop_edit`). Done ends both. Quantise places
+  the notes again and leaves the beat; a loop without a beat leaves the
+  drum grid as it is.
+- **→ Song**: its notes on a track with its sound, its beat on the drums
+  track, in every section it makes. Over a section (the shelf, a drop) the
+  beat goes in only where the drums are silent there — what the section
+  plays is never replaced, and the toast says so; dropped on the drums
+  track it is its beat.
+- **The launcher**: each lane plays its half (`loops.on_lane`). Dropped on a
+  layer's cell it goes in the scene's drums cell too when that is empty, so
+  the scene plays both; on the drums' column, its beat alone. Clicking one
+  of the cells launches that half.
+- Not in it: the kit (a beat never holds one); there is no MIDI file of a
+  saved loop (`/export/loop.mid` is the working loop: Edit it first).
 
 ### The Loops panel
 
@@ -1814,7 +1868,8 @@ tweak it and build on it.
   the session's kit (nothing kept).
 - **Drag** a panel row **onto a launcher cell** of its kind to put it
   there (slots.js: `/fragment/perform/slot/place`; a beat only onto the
-  drums' column, a loop of notes onto a layer; the cell under the
+  drums' column, a loop of notes onto a layer, one that carries a beat onto
+  either; the cell under the
   pointer outlined, `data-drop`) — or onto the note grid (`#transport`)
   or the drum grid (`#perform-drums`): its Edit (notes) or Open (a beat)
   is pressed, as a click (the rule above: a loop a cell holds selects

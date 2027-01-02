@@ -17,6 +17,9 @@ Pure functions over the song and the renderer:
   (soundmatch.py) is past its chain: the page's too (`trim`, a factor). The
   drums' fader is past their bus: theirs are rendered at 1.
 - `parts_of`: one pass of one section of it, as the renderer takes it.
+- a send's lane (a throw) is the page's as the send is: its values ride the
+  manifest (`send_lanes`) and `parts_of` takes it off the parts, which keep
+  the pass it makes of the section.
 - `manifest`: every track's source, strip and key, the returns, the master.
 - `voice`: one synth lane as notes and a patch for the live voice, on the
   engine's own schedule (`arrange.note_schedule`), or why it can't be.
@@ -30,8 +33,7 @@ to it (the mix, which has no beat then, does not duck).
 from __future__ import annotations
 
 import copy
-import hashlib
-import json
+from dataclasses import replace
 
 import numpy as np
 
@@ -39,10 +41,10 @@ from .. import sampler, wavetables
 from ..core import SR, note_to_hz
 from ..kits import piano as kit_piano
 from ..synth import Patch, at_bpm
-from . import longaudio, mixer, worklet
+from . import mixer, worklet
 from . import song_model as sm
 from .arrange import NOTE_GATE, _auto_arrays, note_schedule
-from .curves import CURVABLE, GAIN, curve_array, lane_array
+from .curves import CURVABLE, GAIN, curve_array, lane_array, parse_send
 from .fxlive import live_chain, offline_units
 from .fxrack import kick_loop
 from .paramui import UI
@@ -74,24 +76,22 @@ def song_of(song: dict) -> tuple[dict, dict[str, float]]:
 
 def parts_of(bare: dict, index: int, at: int) -> SectionParts:
     """Pass `at` of section `index` of `bare` (`song_of`'s), chance rolled
-    for that pass as the finished mix rolls it."""
+    for that pass as the finished mix rolls it. No send is in it: a lane's
+    is the page's too."""
     parts = sm.section_arrangement(bare, bare["sections"][index])
-    return sm.repass(parts, at) if sm.parts_chance(parts) else parts
+    if parts.returns:
+        mix = {k: {**v, "sends": {}} for k, v in parts.mix.items()}
+        parts = replace(parts, mix=mix, returns=())
+    parts = sm.repass(parts, at) if sm.parts_chance(parts) else parts
+    # (every audio track has a stem of its own here, its whole stems in it)
+    cuts = sm.pass_cuts(bare).get(index) or ()
+    return replace(parts, under=cuts[at]) if at < len(cuts) else parts
 
 
 def passes_differ(bare: dict, index: int, parts: SectionParts) -> bool:
     """Whether a section's passes are not one another's copies: chance, or
     long audio crossing it."""
     return sm.parts_chance(parts) or index in sm.pass_cuts(bare)
-
-
-def _long_cuts(bare: dict, tid: str, index: int, at: int) -> tuple:
-    """What pass `at` of a section plays of one track's long audio."""
-    mine = [x for x in bare.get("long") or () if x["track_id"] == tid]
-    if not mine:
-        return ()
-    rows = sm.pass_cuts({**bare, "long": mine}).get(index) or []
-    return rows[at] if at < len(rows) else ()
 
 
 def _stems_of(parts: SectionParts) -> dict[str, str]:
@@ -106,16 +106,9 @@ def track_keys(bare: dict, index: int, at: int, parts, clip_root) -> dict[str, s
     names, out = _stems_of(parts), {}
     for t in bare["tracks"]:
         key = keys.get(names.get(t["id"], ""))
-        cuts = _long_cuts(bare, t["id"], index, at) if t["kind"] == "audio" else ()
-        if cuts:
-            key = f"{key or 'long'}:{longaudio_key(cuts)}"
         if key:
             out[t["id"]] = key
     return out
-
-
-def longaudio_key(cuts: tuple) -> str:
-    return hashlib.sha1(json.dumps(cuts, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def track_audio(
@@ -129,16 +122,11 @@ def track_audio(
     name = _stems_of(parts).get(tid)
     sec = bare["sections"][index]
     once = len(sm.section_timeline(bare, sec)) == 1
-    audio = (
+    return (
         section_stem(parts, name, stem_cache=stems, clip_root=clip_root, out=once)
         if name
         else np.zeros((n, 2))
     )
-    under = longaudio.under(clip_root, _long_cuts(bare, tid, index, at), n)
-    if under is not None:
-        audio = audio.copy()
-        audio[:n] += under
-    return audio
 
 
 def _strip(t: dict) -> dict:
@@ -151,12 +139,26 @@ def _strip(t: dict) -> dict:
     }
 
 
+def _send_lanes(song: dict, section: dict, n: int) -> dict[str, dict]:
+    """{track id: {return id: its send `LANE_HZ` times a second}} for the
+    sends a lane moves in this section."""
+    out: dict[str, dict] = {}
+    for tid, lanes in sm.section_lanes(song, section).items():
+        for ln in lanes:
+            if rid := parse_send(ln["target"]):
+                v = lane_array(ln["points"], ln["target"], n)
+                out.setdefault(tid, {})[rid] = _sampled(v, n)
+    return out
+
+
 def manifest(song: dict, master_fx, index: int, at: int, gain: float, root) -> dict:
     """`/song/live/{section}.json`: pass `at` of a section as live sources.
 
-        {section_id, pass, every (whether passes differ), sr, samples, gain,
+        {section_id, pass, every (whether passes differ), sr, samples,
+         lane_hz, gain,
          tracks: [{id, name, kind, gain, pan, mute, solo, sends, ref,
-                  trim, url}],
+                  trim, url, send_lanes ({return id: values}, absent
+                  without one)}],
          returns: [{id, gain, fx, offline}], master: {fx, offline}}
 
     `gain` is the song's, applied past the master chain as in the finished
@@ -167,11 +169,14 @@ def manifest(song: dict, master_fx, index: int, at: int, gain: float, root) -> d
     parts = parts_of(bare, index, at)
     flat = parts.flatten()
     keys = track_keys(bare, index, at, parts, root)
+    throws = _send_lanes(song, sec, parts.clock.samples(parts.cycle_bars))
     tracks = []
     for t in song["tracks"]:
         row = {"id": t["id"], "name": t["name"], "kind": t["kind"], **_strip(t)}
         row["ref"] = ref[t["id"]]
         row["trim"] = 10 ** (float(t.get("trim") or 0.0) / 20)
+        if t["id"] in throws:
+            row["send_lanes"] = throws[t["id"]]
         if key := keys.get(t["id"]):
             row["url"] = f"/song/live/{sec['id']}/{t['id']}.wav?p={at}&k={key}"
         tracks.append(row)
@@ -190,6 +195,7 @@ def manifest(song: dict, master_fx, index: int, at: int, gain: float, root) -> d
         "every": passes_differ(bare, index, parts),
         "sr": SR,
         "samples": parts.clock.samples(parts.cycle_bars),
+        "lane_hz": SR / (SR // LANE_HZ),
         "gain": gain,
         "tracks": tracks,
         "returns": returns,

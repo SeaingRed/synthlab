@@ -326,8 +326,8 @@ def _sampler_gate(ok: Callable[[Any], bool]) -> Callable[[Any], bool]:
 def _osc2_ok(p) -> bool:
     # a grain cloud on osc2 reads the sample as stored; osc1's sampler reads
     # it prepared, and the voice holds one payload: not the two at once. A
-    # cloud (stereo) ringing a mono osc1 is no sound the engine renders
-    # (synth._osc_stack's ring broadcasts one way only): not live either
+    # cloud (stereo) ringing a mono osc1 makes osc1 stereo, which the voice's
+    # ring does not do: the keys take the rendered note
     ring = bool(np.any(np.asarray(p.ring_mod) > 0)) and p.osc1 != "granular"
     granular = p.osc2 == "granular" and p.osc1 != "sampler" and not ring
     return p.osc2 is None or p.osc2 in SHAPES or granular

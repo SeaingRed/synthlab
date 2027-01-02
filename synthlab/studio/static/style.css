@@ -3260,7 +3260,9 @@ button.track-name:focus-visible { outline: 2px solid var(--focus); outline-offse
    stem, the first audio track). A thin strip until something is in hand */
 .song-arranger .arranger-grid .arr-new-audio .arr-cell { height: 24px; border-block: 1px dashed var(--line); }
 .arr-new-audio .arr-add-track { display: flex; align-items: center; gap: var(--s15); height: 100%; white-space: nowrap; }
-.new-lane-says { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--s2); white-space: nowrap;
+/* the words run on over the sections after a short first one */
+.arr-new-audio th + .arr-cell { z-index: 1; }
+.new-lane-says { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; padding: 0 var(--s2); white-space: nowrap;
   font-size: var(--fs-xs); color: var(--text-dim); pointer-events: none; }
 .dragging-loop .arr-new-audio .arr-cell, .dragging-audio .arr-new-audio:not([data-has-audio]) .arr-cell {
   border-color: var(--accent); background-color: color-mix(in oklab, var(--accent) 10%, transparent); }
@@ -5440,7 +5442,10 @@ h4.subhead[data-rest="folded"]::before, legend[data-rest="folded"] > .panel-name
 .fx-browse[data-none] .fxb-none { display: block; }
 .fxb-foot { padding: var(--s1) var(--s2); border-top: 1px solid var(--line); font-size: var(--fs-2xs); color: var(--text-dim); }
 /* a return's rack (mixer_return.html) */
-.return-fx { width: min(860px, 94vw); max-height: 70vh; overflow: auto; }
+/* ... and a track's (mix_rack.html): over the strip whose chain was pressed */
+.return-fx { inset: auto; width: min(860px, 94vw); max-height: 70vh; overflow: auto; margin: var(--s1) 0; position-area: top span-right;
+  position-try-fallbacks: --rack-left, flip-block; }
+@position-try --rack-left { position-area: top span-left; }
 .return-fx > .fx-scope { border: 0; }
 .fx-units { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15) 0; }
 .fx-units > .cable { width: 22px; height: 13px; margin-inline: -1px; }
@@ -6748,7 +6753,7 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
    every row under it is as tall in one strip as in the next */
 .mix-strip { flex: 0 0 var(--strip-w); width: var(--strip-w); margin: 0; min-width: 0;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2) var(--s1);
-  grid-template-rows: auto minmax(96px, 1fr) minmax(var(--h-s), auto) repeat(3, var(--ctl-h, auto)) var(--ctl-h, 58px); padding: var(--s2); }
+  grid-template-rows: auto minmax(96px, 1fr) minmax(var(--h-s), auto) repeat(3, var(--ctl-h, auto)) 58px; padding: var(--s2); }
 /* (floated, a legend is a row of the grid like any other: on the fieldset's
    edge, as legends stand, the board's top cut the names in half) */
 .mix-strip > legend { float: left; grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-height: var(--h-s); margin: 0; padding: 0; display: flex; align-items: center; gap: var(--s1); max-width: 100%; }
@@ -6785,13 +6790,16 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
 /* a synth's match knob stands beside its lead, which stacks: a row under it
    made the synths' faders shorter than the kit's and a recording's */
 .mix-match { grid-row: 7; grid-column: 1; }
-.mix-board .mix-match ~ .mix-rack { grid-column: 2 / -1; flex-direction: column; align-items: start; padding-left: var(--s1); }
-/* the units in a line of text (a button to the sound's page on a synth or the kit) */
-.mix-chain { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--fs-xs); color: var(--text-dim); }
-.mix-rack:has(> .mix-chain) { flex-wrap: nowrap; }
-.mix-rack > .mix-chain { flex: 0 1 auto; display: block; }
-.mix-rack > .btn.mix-chain { min-height: 0; height: auto; padding: 1px var(--s1); text-align: left; color: var(--signal-text); }
+.mix-match > .caps { max-width: none; overflow: visible; } /* (a laptop's strip: 3 px over its column, and whole) */
+.mix-board .mix-match ~ .mix-rack { grid-column: 2 / -1; }
+/* the units by name, a button to the rack itself: on as many lines as they
+   take, up to the four the row holds (the template names four units and
+   counts the rest), so they read at 1366 as at 2560. The row is one height in
+   every strip, so nothing above it moves; the names want the lead's room */
+.mix-board .mix-rack > .cable { display: none; }
+.mix-rack > .btn.mix-chain { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 0; height: auto; max-height: 100%; padding: 1px var(--s1);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; white-space: normal;
+  text-align: left; font-size: var(--fs-xs); line-height: 13px; letter-spacing: 0; color: var(--signal-text); }
 /* ... where the role's icon left its name under the arrow */
 @media (max-width: 1599px) { .mix-board .mix-role > select[data-i]::before { display: none; } }
 /* a laptop's nine strips (~95 px): the captions and the role menu whole ("DU…", "Drum▾") */
@@ -8133,6 +8141,17 @@ ws-float > :is(#perform-pads, #drumxy-panel, #perf-fx, #perform-launch) { displa
 .grid.roll > .chancerow,
 html[data-roll-lane="chance"] .grid.roll[data-chance] > .velrow:not(.chancerow) { display: none; }
 html[data-roll-lane="chance"] .grid.roll > .chancerow { display: grid; }
+/* ... and on the notes and hits themselves (rests.js, studio/rests.py): a
+   note whose step may rest is hatched, as a drum hit is (section 26), and
+   so is every hit of a drum row with a chance of its own; what rests in
+   the turn now heard — the first, stopped — is a dashed shell */
+.grid.roll .gridrow:not(.sliderow) .cell:checked[data-p], .drumrow[data-prob] .cell:checked:not([data-p]) {
+  --m-p: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in oklab, var(--bg-inset), transparent 35%) 3px 5px); }
+.grid.roll .gridrow:not(.sliderow) .cell:checked[data-p] {
+  background: var(--m-p), linear-gradient(180deg, color-mix(in oklch, var(--accent), var(--white) 24%), var(--accent) 45%,
+    color-mix(in oklab, var(--accent), var(--bg) 24%)); }
+.grid .gridrow:is(.gridrow, .drumrow):not(.sliderow) .cell:checked[data-resting] {
+  opacity: .3; border-style: dashed; box-shadow: none; }
 .rowlabel.lane-flip { border: 0; padding: 0 3px; background: none; font: inherit; font-size: var(--fs-xs);
   color: var(--text-dim); cursor: pointer; border-radius: var(--r-s); justify-self: start; }
 .rowlabel.lane-flip:hover { color: var(--accent-text); }

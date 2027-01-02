@@ -1,0 +1,37 @@
+{# synthlab/studio/templates/fragments/mix_rack.html — one track's effects
+   rack, edited on the Mix page (region `mix-rack`; context
+   `MixPage.mix_rack_context`; `rk`, none until a strip's chain is pressed).
+
+   One popover for every strip: a rack is some 10 KB a unit, and twelve of
+   them in the strips would ride on every fader. A strip's chain asks for its
+   own (POST /song/mix/rack/{track}), mixer.js opens it over the strip, and
+   the region keeps it true from then on (an edit, an undo). THE rack
+   (fx_units.html) on the track's own route, one song edit each, as the Song
+   page's drawer draws an audio track's. Re-sent MORPHED: it stays open and a
+   knob in the hand keeps its node. #}
+{% from "fragments/fx_units.html" import units %}
+{% from "fragments/fx_adder.html" import adder %}
+{% set rk = mix_rack %}
+<div popover id="mix-rack" class="pop return-fx" role="dialog" aria-label="{{ rk.name ~ '’s effects' if rk else 'Effects' }}"
+     {%- if rk %} data-track="{{ rk.id }}" data-kind="{{ rk.kind }}"{% endif %}{% if oob %} hx-swap-oob="outerMorph"{% endif %}>
+  {% if rk %}
+  {% set url = "/song/track/" ~ rk.id ~ "/fx" %}
+  {% set suits = {"synth": "synth", "drums": "drums"}.get(rk.kind, "voice") %}
+  <fieldset class="fx-scope" aria-label="{{ rk.name }} effects">
+    <legend><span class="panel-name" title="{{ rk.name }} plays through these, in every section, in this order">{{ rk.name }} FX</span>
+      {{ adder(url, {}, rk.name, rk.kinds, rk.units | length, rk.most, suits, fx_for[suits]) }}
+      <output id="mix-rack-live" class="insp-live" aria-live="off"></output>
+      {% if rk.kind != "audio" %}
+      {% set page = "Kit" if rk.kind == "drums" else "Synths" %}
+      <button type="button" class="btn btn-s btn-ghost" hx-post="/song/track/{{ rk.id }}/edit-sound" hx-swap="none"
+              title="The whole sound of {{ rk.name }}{{ ', each drum’s own effects included' if rk.kind == 'drums' }}, on the {{ page }} page">Edit on {{ page }} ↗</button>
+      {% endif %}
+    </legend>
+    {% set r = {"url": url, "vals": {}, "id": "trk-" ~ rk.id, "title": rk.name ~ " FX", "group": "Mix",
+                "value": 'hx-swap="none"', "shape": 'hx-swap="none"', "out": "fader" if rk.kind == "drums" else "pan", "edges": true} %}
+    {% call units(rk.units, r) %}<p class="empty-state fx-none">No effects: {{ rk.name }} plays dry.
+      <button type="button" class="btn btn-s empty-fx" hx-post="{{ url }}" hx-vals='{{ {"op": "add", "kind": "reverb"} | tojson }}' hx-swap="none"
+              title="Put a reverb on this track">＋ Reverb</button></p>{% endcall %}
+  </fieldset>
+  {% endif %}
+</div>
