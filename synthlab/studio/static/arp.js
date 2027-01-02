@@ -18,8 +18,8 @@
 //   the loop — the first one the next step (one struck up to 30 ms late
 //   sounds at once, on that step); nothing playing but a ⏺ Rec take on its
 //   own bars, on the take's (keyrec.js S.keyRecGrid: a take from silence
-//   lands on its grid); else from the press. Swing delays the odd steps,
-//   as the loop's swing does (arrange.py).
+//   lands on its grid); else from its first note, at the press. Swing delays the
+//   odd steps, as the loop's swing does (arrange.py).
 // - In time: each note is posted ahead (LOOK) with the context time it is
 //   due (`at`): the worklet holds it to its block (voice-worklet.js), a WAV
 //   key waits its timer; its end likewise, `gate` of a step on.
@@ -36,7 +36,7 @@
 // Per browser (localStorage synthlab.arp); the deck, the palette and Alt+A
 // reach the switch. arpSchedule is the pure half (cycle / pick / stepAt),
 // run under node by tests/studio/test_keys_arp.py.
-// Budget: <= 153 code lines (150 -> 153: the strum).
+// Budget: <= 154 code lines (150 -> 153: the strum; 154: a free run's start).
 
 (() => {
   "use strict";
@@ -114,11 +114,13 @@
   // every step due within LOOK: its notes on, and off `gate` of a step on
   function pump() {
     while (run && run.t - ctx().currentTime < LOOK) {
-      const notes = held(), step = stepSec();
+      const notes = held(), step = stepSec(), now = ctx().currentTime; // (read once: it ticks on meanwhile)
       if (!notes.length) return stop();
+      // a free run counts from when its first note can sound: the page was busy since the press
+      if (!run.n && !grid()) run.ref = run.base = run.t = Math.max(run.t, now);
       // steps the timers slept through (a hidden tab) are skipped, not played in a heap
-      if (run.t < ctx().currentTime - 0.05) Object.assign(run, stepAt(run.ref, ctx().currentTime, step, set.swing));
-      const at = Math.max(run.t, ctx().currentTime);
+      if (run.t < now - 0.05) Object.assign(run, stepAt(run.ref, now, step, set.swing));
+      const at = Math.max(run.t, now);
       const vel = notes[notes.length - 1].vel ?? 1, gate = Math.max(0.1, Math.min(1, set.gate));
       // [offset, midi, velocity scale, gate]: a pattern's step may rest, repeat, transpose
       if (strumming()) S.guitar.strum(run.k, notes.map((h) => h.midi), vel, at);

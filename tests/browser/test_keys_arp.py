@@ -214,6 +214,32 @@ def test_rec_takes_the_arpeggio_as_it_sounds(studio, server):
     assert all(abs(n[1] - 0.25) < 0.02 for n in notes), notes  # half a step long
 
 
+def test_a_busy_press_does_not_shorten_the_first_step(studio, server):
+    """A free arp counts its steps from when its first note sounds: a page busy
+    for a moment after the press starts the whole run later, never the first
+    note alone (it was late by itself, and the print's first gap short)."""
+    page = _bench(studio, server)
+    page.evaluate("""() => {
+      window.__due = [];
+      const on = window.synthlab.piano.noteOn;
+      window.synthlab.piano.noteOn = (id, m, vel, at, ...rest) => {
+        if (String(id).startsWith("arp:")) window.__due.push(at);
+        return on(id, m, vel, at, ...rest);
+      };
+      document.addEventListener("chord-on", () => {
+        const until = performance.now() + 40;
+        while (performance.now() < until);
+      }, { once: true });
+    }""")
+    page.keyboard.down("a")
+    page.wait_for_function("() => window.__due.length >= 4")
+    page.keyboard.up("a")
+    due = page.evaluate("() => window.__due")
+    for a, b in zip(due, due[1:], strict=False):
+        assert abs(b - a - 0.25) < 0.001, due  # an eighth at 120 bpm
+    assert studio.unexplained() == []
+
+
 def test_print_puts_what_the_arp_played_in_a_loop(studio, server):
     """The arp panel's ⤓ print: what the keys arp just played —
     never Rec'd — as a loop of its own notes; a note played with the arp off

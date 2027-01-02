@@ -986,7 +986,9 @@ to a second row at 1920 comfy (`test_the_toolbar_is_one_row_at_1920`).
   take's bar lines (keyrec.js `S.keyRecGrid`: its first downbeat as the
   cut and the stamps put it, `at + lag`), so an arp take from silence is on
   its grid — the owner's (2026-11-22) had counted from each press and no
-  grid held it. Else: from the press. **Swing** (0-60 % of a step) delays the odd steps, as the
+  grid held it. Else: from its first note, at the press (a page
+  busy just then moves the whole run, never that note alone). **Swing**
+  (0-60 % of a step) delays the odd steps, as the
   loop's swing does (`arrange.py`). **Each note is posted 60 ms ahead with
   the context time it is due** (`at`): the worklet holds it in `due` to
   the render quantum nearest that time (half a quantum either side —
