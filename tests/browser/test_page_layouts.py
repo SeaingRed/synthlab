@@ -433,3 +433,30 @@ def test_a_track_fader_steps_from_the_keyboard_and_reads_back(studio, server):
         "() => document.querySelector('#trk-td .track-gain')?.title"
         ".startsWith('Level 99%')"
     )
+
+
+def test_kit_rows_stay_whole_under_the_empty_beat_note(sized, server):
+    """At 1920 x 1000 with a song and no beat, the note took the steps' height:
+    rows of 17 px under 20 px knobs, and the last one cut by the lanes."""
+    from fastapi.testclient import TestClient
+
+    hx = {"HX-Request": "true", "HX-Current-URL": f"{server.url}/view/drums"}
+    c = TestClient(server.app, base_url=server.url)
+    c.post("/song/start", data={"style": "trance"}, headers=hx)
+    open_, _bare = sized
+    page = open_("drums", 1920, 1000)
+    assert page.locator(".grid-hint").count() == 1
+    got = page.evaluate(
+        """() => { const box = (e) => e.getBoundingClientRect();
+          const rows = [...document.querySelectorAll('#drum-grid .drumrow')];
+          const last = rows.at(-1);
+          return { h: rows.map((r) => box(r).height),
+            knob: Math.max(...[...last.querySelectorAll('.knob')]
+              .map((k) => box(k).bottom)),
+            lane: box(document.querySelector('#drum-grid .velrow')).top,
+            cut: [...document.querySelectorAll('#drumkit .param .seg > label')]
+              .filter((l) => l.scrollWidth > l.clientWidth + 1).length }; }"""
+    )
+    assert len(got["h"]) == 8 and min(got["h"]) >= 21, got
+    assert got["knob"] <= got["lane"] + 1, got
+    assert got["cut"] == 0, got  # "analog" inside its key

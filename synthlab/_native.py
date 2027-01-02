@@ -30,11 +30,24 @@ OFF = frozenset(
     k.strip() for k in os.environ.get("SYNTHLAB_NATIVE_OFF", "").split(",") if k.strip()
 )
 _warned = False
+# called before every kernel (`before_kernel`): where a background render
+# can stand aside for a moment (`sequencer.stand_aside`)
+_before = None
+
+
+def before_kernel(fn) -> None:
+    """Have `fn()` called each time the engine looks a kernel up: some
+    dozens of times a note, never with a kernel running. It must be cheap
+    when it has nothing to do."""
+    global _before
+    _before = fn
 
 
 def kernel(name: str):
     """The native kernel `name`, or None to use the NumPy path."""
     global _warned
+    if _before is not None:
+        _before()
     if not ENABLED:
         if _dsp is None and not _warned and os.environ.get("SYNTHLAB_NATIVE") != "0":
             _warned = True

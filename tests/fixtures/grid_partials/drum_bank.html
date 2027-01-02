@@ -1,7 +1,7 @@
 <section id="drum-bank" class="drum-bank module" data-module="drums.bank" aria-label="The beat"
-         ><i class="module-glow" aria-hidden="true"></i>
-  <div class="pattern-tools" role="toolbar" aria-label="Drum pattern tools">
-    <div class="pt-group" role="group" aria-label="move the beat">
+         ><i class="module-glow" aria-hidden="true"></i><div class="bank-top">
+    <div class="pattern-tools" role="toolbar" aria-label="Drum pattern tools">
+      <div class="pt-group" role="group" aria-label="move the beat">
       <button type="button" class="btn btn-s btn-icon pt" hx-post="/fragment/pattern/drums/shift_left" hx-target="#drum-bank" hx-swap="outerMorph"
               data-anim="left" title="Shift the beat a step earlier (wraps round)" aria-label="shift the beat left" data-cmd="Shift the beat left" data-cmd-group="Pattern">◀</button>
       <button type="button" class="btn btn-s btn-icon pt" hx-post="/fragment/pattern/drums/shift_right" hx-target="#drum-bank" hx-swap="outerMorph"
@@ -30,7 +30,7 @@
       <button type="button" class="btn btn-s btn-icon pt" hx-post="/fragment/pattern/undo" hx-target="#drum-bank" hx-swap="outerMorph"
               title="Undo the last pattern edit (Ctrl+Z)" aria-label="undo the last pattern edit" data-cmd="Undo the last pattern edit" data-cmd-group="Pattern">↶</button>
     </div>
-    <div class="beat-bar" role="toolbar" aria-label="Beat variations and generators">
+      <div class="beat-bar" role="toolbar" aria-label="Beat variations and generators">
       <span class="caps">beat</span>
       <div class="seg var-pick" role="group" aria-label="beat variation">
         <button type="button" data-var="A" class="" aria-pressed="true"
@@ -87,8 +87,14 @@
                 title="The beat becomes a roll over the grid's bars (two at least): quarters, eighths, sixteenths, 32nds — the snare getting louder and higher. Ctrl+Z brings the beat back">⚄ build</button>
       </div>
     </div>
-    <button type="button" class="btn btn-icon btn-s btn-ghost pt-hint" aria-label="How to draw in the drum grid"
-            title="drag across to paint · right-click erases · a row's name selects it: its hits take the lane under the grid (vel / chance / ratchet / nudge / tune) · arrows move, Space toggles, 1-4 ratchet, + − the lane's value, Alt+← → nudge, PageUp / PageDown the lane, Alt+1-4 variation · a row's ⋯ (or a right click on its name) fills, Euclids and shifts it · Ctrl+Z undoes">?</button>
+      <button type="button" class="btn btn-icon btn-s btn-ghost pt-hint" aria-label="How to draw in the drum grid"
+              title="drag across to paint · right-click erases · a row's name selects it: its hits take the lane under the grid (vel / chance / ratchet / nudge / tune) · arrows move, Space toggles, 1-4 ratchet, + − the lane's value, Alt+← → nudge, PageUp / PageDown the lane, Alt+1-4 variation · a row's ⋯ (or a right click on its name) fills, Euclids and shifts it · Ctrl+Z undoes">?</button>
+    </div>
+    <form class="bank-notation" aria-label="Notation" hx-post="/fragment/drums/notation" hx-target="#drum-bank" hx-swap="outerHTML">
+      <label>pattern <input class="field field-s" name="notation" value="[bd ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~], [~ ~ ~ ~] [sn ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~], [~ ~ hh ~] [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~]" placeholder="bd*4 [~ sn] hh*8"
+                            autocomplete="off" spellcheck="false" title="bd sn hh cp · ~ rest · [a b] subdivide · x*n repeat · , layers"></label>
+      <button type="submit" class="btn btn-s" data-cmd="Apply the beat notation">Apply</button>
+    </form>
   </div>
   <form id="drum-grid" class="drum-grid"
         hx-post="/fragment/drums/grid" hx-trigger="input delay:150ms, submit" hx-sync="this:queue last" hx-swap="none">
@@ -3084,11 +3090,6 @@
   <form id="euclid-drum-grid-crash" class="euclid-form" hx-post="/fragment/drums/row/crash/euclid"
         hx-vals='{"voice": "crash"}' hx-target="#drum-bank" hx-swap="outerMorph" hidden></form>
 
-  <form class="bank-notation" aria-label="Notation" hx-post="/fragment/drums/notation" hx-target="#drum-bank" hx-swap="outerHTML">
-    <label>pattern <input class="field field-s" name="notation" value="[bd ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~], [~ ~ ~ ~] [sn ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~], [~ ~ hh ~] [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~]" placeholder="bd*4 [~ sn] hh*8"
-                          autocomplete="off" spellcheck="false" title="bd sn hh cp · ~ rest · [a b] subdivide · x*n repeat · , layers"></label>
-    <button type="submit" class="btn btn-s" data-cmd="Apply the beat notation">Apply</button>
-  </form>
   <div class="bank-tools">
     <form class="bank-gen" aria-label="Generate" hx-post="/fragment/drums/randomise" hx-target="#drum-bank" hx-swap="outerHTML">
       <label>style <select class="field field-s" name="style">

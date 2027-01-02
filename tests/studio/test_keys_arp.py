@@ -175,6 +175,9 @@ def test_a_note_due_later_starts_in_the_block_nearest_its_time(tmp_path):
         # its end goes with it: no second message is needed to let it go
         [[0, {**on, "at": 40 * q + 0.3 * q, "end": 80 * q + 0.2 * q}]],
         [[0, {**on, "at": 40 * q}], [10, off]],  # let go before it is due
+        # shorter than a block: its end is read after its start, never before
+        [[0, {**on, "at": 40 * q + 0.1 * q, "end": 40 * q + 0.3 * q}]],
+        [[40, on], [40, off]],
     ]
     job = {"p": p, "blocks": 160, "plans": plans}
     (tmp_path / "w.cjs").write_text(WORKLET, encoding="utf-8")
@@ -193,7 +196,7 @@ def test_a_note_due_later_starts_in_the_block_nearest_its_time(tmp_path):
         check=True,
         timeout=300,
     )
-    timed, plain, late, plain_late, dropped, ended, cancelled = (
+    timed, plain, late, plain_late, dropped, ended, cancelled, tick, plain_tick = (
         np.array(x) for x in json.loads(res.stdout)
     )
     assert np.abs(timed[: 40 * 128]).max() == 0  # nothing before its block
@@ -203,3 +206,4 @@ def test_a_note_due_later_starts_in_the_block_nearest_its_time(tmp_path):
     assert np.abs(dropped).max() == 0
     assert np.array_equal(ended, plain)
     assert np.abs(cancelled).max() == 0  # (it started, and nothing ended it)
+    assert np.array_equal(tick, plain_tick) and np.abs(tick[-128:]).max() < 1e-3

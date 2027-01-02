@@ -1232,12 +1232,12 @@ def _beat_arr(s: StudioState, pattern: dict, bpm: float) -> Arrangement:
     return replace(s.arrangement, **lane, drum_vel={}, bpm=bpm)
 
 
-def _render_loop(svc, loop: dict, bpm: float | None = None):
+def _render_loop(svc, loop: dict, bpm: float | None = None, *, once=False):
     """A loop rendered as it is — a loop of notes: its synths, on its
     clock, key and sound (`svc.render("perform", arrangement=, parts=
     ("synth",))`); a beat: the Drums view's render of it through the
-    session's kit — at its own tempo, or `bpm`. The `RenderResult`, or the
-    toast."""
+    session's kit — at its own tempo, or `bpm`; `once`: one pass of it,
+    whatever rests by chance. The `RenderResult`, or the toast."""
     s: StudioState = svc.state
     own = loop["key"]["bpm"]
     if loop["kind"] == "idea":
@@ -1245,9 +1245,11 @@ def _render_loop(svc, loop: dict, bpm: float | None = None):
     try:
         if loop["kind"] == "beat":
             return svc.render(
-                "drums", arrangement=_beat_arr(s, loop["beat"], bpm or own)
+                "drums",
+                arrangement=_beat_arr(s, loop["beat"], bpm or own),
+                once=once,
             )
-        return svc.render("perform", **_loop_args(s, loop, bpm))
+        return svc.render("perform", **_loop_args(s, loop, bpm), once=once)
     except RenderError as err:
         return svc.toast(str(err))
 
@@ -1263,29 +1265,31 @@ def _loop_args(s: StudioState, loop: dict, bpm: float | None) -> dict:
     return {"arrangement": arr, "parts": ("synth",), **heard}
 
 
-def _keys_gain(svc, loop: dict, made, bpm: float | None = None) -> float | None:
+def _keys_gain(
+    svc, loop: dict, made, bpm: float | None = None, *, once=False
+) -> float | None:
     """The dB that plays `made` (`_render_loop`'s render of `loop`) at the
     keys' level — where the key bus put the same notes (`keylevel`) — or
     None: a beat, or no notes."""
     if loop["kind"] != "notes":
         return None
-    inp = svc.render_inputs("perform", **_loop_args(svc.state, loop, bpm))
+    args = _loop_args(svc.state, loop, bpm)
+    inp = svc.render_inputs("perform", **args, once=once)
     return keylevel.playback_db(inp, made)
 
 
 def _bounce(svc, loop: dict) -> str | Response:
-    """The loop rendered into a clip (`loop_bounce`, `_render_loop`): the
-    clip's name, or the toast."""
+    """The loop rendered into a clip, one pass of it: its own bars
+    (`loop_bounce`, `_render_loop`). The clip's name, or the toast."""
     s: StudioState = svc.state
-    made = _render_loop(svc, loop)
+    made = _render_loop(svc, loop, once=True)
     if isinstance(made, Response):
         return made
     bars = loop["beat"]["bars"] if loop["kind"] == "beat" else loop["lane"]["bars"]
     kept = free_clip_name(s.data_dir, loop["name"])
     meta = {"bpm": loop["key"]["bpm"], "bars": bars, "source": f"loop: {loop['name']}"}
-    gain = _keys_gain(
-        svc, loop, made
-    )  # a loop's audio is at the keys' level, as a take's
+    # a loop's audio is at the keys' level, as a take's
+    gain = _keys_gain(svc, loop, made, once=True)
     audio = made.audio() * (10 ** (gain / 20) if gain is not None else 1.0)
     save_clip(s.data_dir, kept, audio, meta=meta, cap=limits.MAX_KEY_TAKE_SECONDS)
     return kept

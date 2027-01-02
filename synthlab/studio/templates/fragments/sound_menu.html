@@ -7,11 +7,14 @@
    (soundmenu.js), which also asks GET /fragment/sound-menu for it again
    as its menu opens — a sound saved since the page loaded is in it.
    `data-layered`: the sound brings layers (a load asks what it replaces);
-   `data-star`: a ★ of yours (the menu's ★ filter). #}
-<template id="lane-sounds">
+   `data-star`: a ★ of yours (the menu's ★ filter). A page that holds this
+   very menu keeps it (kept.py). #}
+{% if menu_kept %}<template id="lane-sounds" data-kept="{{ menu_key }}" data-stub hx-get="/fragment/sound-menu" hx-trigger="load" hx-swap="outerHTML"></template>{% else %}
+<template id="lane-sounds" data-kept="{{ menu_key }}"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
   {% for label, items in sound_menu %}
   <optgroup label="{{ label }}">
     {% for source, name, layered, star in items %}<option value="{{ source }}:{{ name }}"{% if layered %} data-layered{% endif %}{% if star %} data-star{% endif %}>{{ name }}</option>{% endfor %}
   </optgroup>
   {% endfor %}
 </template>
+{% endif %}

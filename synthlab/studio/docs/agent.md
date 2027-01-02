@@ -99,23 +99,38 @@ edge outside `#view`: on Synths a line is a turn of this agent, on Song it
 is `POST /song/ask` ("The Song page's requests" below). Its button ends the
 status strip (`[data-ai-toggle]`). Open is `<html data-ai="open">` and a
 cookie `ai`, which the server reads for the first paint; under 1400 px it
-lies over the page instead of beside it.
+lies over the page instead of beside it, under the top dock. A framed Synths
+(the Song page's Sound tab) has no panel and writes no cookie: asking there
+opens the page round it (`song.md`, "Ask for a part").
 
 - **The chat** is the region `assistant-log` (`assistant_log.html`): a turn
   is the request, the reply, what changed, and its own **Undo** (an undone
   turn stays, struck: `.is-undone`); before → after numbers, check chips and
   tokens fold under it. A request shows at once over three dots until the
   server's chat replaces it; refused, its words go back in the box.
+- **An answer is for the page that asked** (a whole page for Synths, regions
+  for Song). Landing on another page — only the browser knows — it is not
+  swapped and none of its events fire but a toast: assistant.js asks for the
+  chat as this page shows it (`GET /fragment/agent/log`) and for the page
+  itself again (events.js `catchUp`, as after an edit in another tab). What
+  was asked is done either way. Leaving Synths for a page that closes a
+  song track's sound, or the other hand, ends the turn (`_moved`).
+- **A Song turn is its own undo step**, never its words: it holds the step's
+  `stamp` (`state/history.py`), which the ring marks undone and redone, so
+  Ctrl+Z, the page's ↶ ↷ and the panel all say the same. Its Undo and
+  "Another version" are offered while that step is the newest.
 - **The box** (`#ai-text` in `#ai-form`): Enter sends, Shift+Enter is a new
   line, ↑ in an empty one brings the last request back, Esc shuts the
-  panel. Over it, what the request is about: on Song the open block, else
+  panel once nothing lies over it. A suggestion and "Another version" are
+  sent beside the box: a half-typed draft stays. Over it, what the request is about: on Song the open block, else
   the selected section, which ride the form as `here` and `it`. Under it,
   what would leave the machine. The microphone is the browser's own speech
   recognition.
 - **An empty chat suggests** three things drawn from this song or sound;
   each song suggestion is one `songask.read` understands without Gemini.
 - **Chats** are kept (`POST /fragment/agent/new`, `/fragment/agent/chat`);
-  the usage popover holds the budget (tokens, $, turns) and "New budget"
+  "What it has used" holds the budget (tokens, $, turns) and "Start a new
+  budget"
   (`/fragment/agent/budget`: zeroes it, keeps the log). With no key the
   panel says so and the Song page's own words still work.
 
@@ -126,7 +141,7 @@ lies over the page instead of beside it.
 the newest `limits.MAX_AGENT_LOG_TURNS` (50) turns; tempfile +
 `os.replace`; display fields only). A turn's stack snapshots stay
 runtime, so after a restart the logged turns are history, not undoable.
-Because the budget survives restarts, "New budget" is how a spent one
+Because the budget survives restarts, "Start a new budget" is how a spent one
 is renewed.
 
 ## Money estimate

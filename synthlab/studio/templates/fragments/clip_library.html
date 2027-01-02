@@ -74,6 +74,10 @@
     {% elif lib.view == "song" %}
     <p class="cd-empty">Add a section to the song to place clips into it.</p>
     {% endif %}
+    {# where the session uses each clip, which a delete asks about: it moves
+       with every step of the song's undo ring, the rows below do not
+       (shell.js gives a row's "sure?" what this says as it is pressed) #}
+    {% if not lib.shut %}<div id="clip-uses" hidden data-uses="{{ dict(lib.uses) | tojson | forceescape }}"></div>{% endif %}
     <div class="cd-list" id="clip-list">
       {#- shut, the list is not in the page (700 clips were 10,000 elements
           of every page switch): the button asks for it as it opens, and
@@ -81,6 +85,11 @@
       {% if lib.shut %}
       <p class="cd-empty" hx-get="/fragment/clips" hx-trigger="intersect once" hx-sync="#clip-library:drop"
          hx-target="#clip-list" hx-swap="innerHTML" hx-include="#clip-q, #clip-place">Reading the clips…</p>
+      {% elif clips_kept %}
+      {#- the page holds this very list: the morph leaves it be (kept.py);
+          a page that has lost it meanwhile asks for it -#}
+      <div id="clip-rows" data-kept="{{ clips_key }}" data-stub hx-get="/fragment/clips" hx-trigger="load"
+           hx-target="#clip-list" hx-swap="innerHTML" hx-include="#clip-q, #clip-place"></div>
       {% else %}
       {% include "fragments/clip_list.html" %}
       {% endif %}

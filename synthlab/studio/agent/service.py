@@ -16,7 +16,10 @@ per data dir in `agent_log.json` (`schema.AGENT_LOG`: validated on load,
 capped at `limits.MAX_AGENT_LOG_TURNS`, written atomically, every string
 scrubbed of the key first); "New budget" zeroes the budget and keeps the
 log. The snapshots `undo` needs stay runtime: after a restart the logged
-turns are history, not undoable.
+turns are history, not undoable. A turn on the Song page is undone by the
+song's own ring, and follows it: it holds its step's `stamp`
+(`state/history.py`), which says whether that step is undone, whoever undid
+or redid it.
 """
 
 from __future__ import annotations
@@ -54,6 +57,11 @@ MAX_CALLS_PER_ROUND = 12
 MAX_TURNS_SHOWN = 30
 MAX_CHATS_SHOWN = 20
 UNDO_DEPTH = 8
+# where the one control that helps is (fragments/assistant.html, _log.html)
+NEW_BUDGET = (
+    "To go on, open “What it has used” (the bars at the top of the "
+    "Assistant) and press “Start a new budget”."
+)
 
 CHIPS = (
     ("darker", "Make it darker"),
@@ -92,7 +100,8 @@ class Turn:
     patch_after: dict | None = None
     active_layer: int = 0
     track: str | None = None  # the song track whose sound was being edited
-    step: str = ""  # a song turn's undo step, by its label
+    hand: int = 0  # which hand's sound (state/hands.py)
+    step: dict | None = None  # a song turn's undo step: the ring's own stamp
 
     @property
     def undoable(self) -> bool:
@@ -119,7 +128,7 @@ class Turn:
 
 
 # what `agent_log.json` leaves out of a turn: the runtime snapshots
-_RUNTIME = ("snap", "patch_after", "active_layer", "track", "step")
+_RUNTIME = ("snap", "patch_after", "active_layer", "track", "hand", "step")
 
 
 def clean_message(raw: str) -> str:
@@ -272,16 +281,12 @@ class AgentService:
         return rows[:MAX_CHATS_SHOWN]
 
     def log_song(
-        self, q: str, about: str, said: dict, step: str = "", again: bool = False
+        self, q: str, about: str, said: dict, step: dict | None = None
     ) -> None:
         """A request on the Song page and what came of it (`routes/song_ask`),
-        under the lock: a turn of the chat on the panel. `step` is the label
-        of the song's undo step, `again` a go that took the last one back."""
-        if again:
-            for t in reversed(self.turns):
-                if t.step == step:
-                    t.undone = True
-                    break
+        under the lock: a turn of the chat on the panel. `step` is the stamp
+        of the undo step it made (None: it made none)."""
+        self._follow_song()
         self.turns.append(
             Turn(
                 self._next_id,
@@ -294,12 +299,29 @@ class AgentService:
                 about=about,
                 chat=self.chat,
                 at=time(),
-                step=step if said.get("said") else "",
+                step=step,
             )
         )
         self._next_id += 1
         del self.turns[: -limits.MAX_AGENT_LOG_TURNS]
         self._save_log()
+
+    def _follow_song(self) -> bool:
+        """Song turns stand or are undone as their steps are: Ctrl+Z, the
+        page's buttons and the panel's Undo all move the one ring. Whether any
+        turn moved."""
+        moved = [t for t in self.turns if t.step and t.undone != t.step["undone"]]
+        for t in moved:
+            t.undone = t.step["undone"]
+        return bool(moved)
+
+    def song_turn(self, state) -> Turn | None:
+        """The turn that made the song's newest undo step, or None: some
+        other edit did."""
+        stamp = state.song_undo_stamp()
+        if stamp is None:
+            return None
+        return next((t for t in self.turns if t.step is stamp), None)
 
     # -- availability ------------------------------------------------------
     def _refresh_config(self) -> None:
@@ -331,19 +353,19 @@ class AgentService:
             self._client = factory(self.config)
         return self._client
 
-    def view(self, page: str = "editor", song_step: str | None = None) -> dict:
-        """The panel's context on `page`: cheap, no I/O beyond the .env read.
-        `song_step` is the song's newest undo step: a song turn can be taken
-        back from here while it is that one."""
+    def view(self, page: str = "editor", state=None) -> dict:
+        """The panel's context on `page`: cheap, no I/O beyond the .env read
+        (and the log, when an undo of the song moved a turn). On the Song page
+        a turn can be taken back from here while its step is the newest of
+        `state`'s song ring."""
         self._refresh_config()
+        if self._follow_song():
+            self._save_log()
         reason = self.unavailable_reason()
         turns = self.chat_turns()[-MAX_TURNS_SHOWN:]
         undo = self.last_turn() if page == "editor" else None
-        if page == "song" and song_step:
-            undo = next(
-                (t for t in reversed(turns) if t.step == song_step and not t.undone),
-                None,
-            )
+        if page == "song" and state is not None:
+            undo = self.song_turn(state)
         # the budget's money: its priced turns, "+" when some had no price,
         # nothing at all when none had one (no estimate beats a wrong one)
         cost = money(self.cost_usd) if self.tokens_used else ""
@@ -391,13 +413,13 @@ class AgentService:
             return svc.toast(f"Sound agent unavailable. {reason}")
         if self.tokens_used >= self.config.token_budget:
             return svc.toast(
-                f"The agent budget is spent ({self.tokens_used:,} tokens): "
-                "start another with New budget in the drawer."
+                f"The Assistant has used its budget of {self.config.token_budget:,} "
+                f"tokens. {NEW_BUDGET}"
             )
         if self.turns_used >= self.config.turn_budget:
             return svc.toast(
-                f"The budget's {self.config.turn_budget} agent turns are used: "
-                "start another with New budget in the drawer."
+                f"The Assistant has used its budget of {self.config.turn_budget} "
+                f"requests. {NEW_BUDGET}"
             )
         with self._guard:
             if self.busy:
@@ -421,6 +443,7 @@ class AgentService:
             before=before,
             active_layer=s.active_layer,
             track=s.song_edit_track,
+            hand=s.hand_live,
             about=s.patch.name or "Untitled",
             chat=self.chat,
             at=time(),
@@ -538,9 +561,11 @@ class AgentService:
     @staticmethod
     def _moved(s, turn: Turn) -> bool:
         """Whether another sound is being edited than when the turn began (a
-        layer selected, a song track's sound opened or closed): the lock is
-        free while the model thinks, and its tools write to the edited one."""
-        return (s.active_layer, s.song_edit_track) != (turn.active_layer, turn.track)
+        layer selected, a song track's sound opened or closed, the other
+        hand's): the lock is free while the model thinks, and its tools write
+        to the edited one."""
+        now = (s.active_layer, s.song_edit_track, s.hand_live)
+        return now != (turn.active_layer, turn.track, turn.hand)
 
     def _finish(self, svc, request, turn: Turn):
         """Under the lock: book the turn, make it one undo step, answer
@@ -599,9 +624,11 @@ class AgentService:
     @staticmethod
     def _changes_left(s, turn: Turn) -> list[str]:
         """The changes of a turn whose layer is no longer the edited one,
-        read off the slot it was put away in. (A song track's edit has no
-        slot: nothing to list, and nothing to undo from here.)"""
-        if turn.track is not None or s.song_edit_track is not None:
+        read off the slot it was put away in. (A song track's edit and the
+        other hand's have no slot here: nothing to list, and nothing to undo
+        from here.)"""
+        elsewhere = turn.track is not None or s.song_edit_track is not None
+        if elsewhere or s.hand_live != turn.hand:
             return []
         i, after = turn.active_layer, ctx.snapshot(s)
         put_away = after["layers"][i]

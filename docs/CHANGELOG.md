@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- **A loop with chance bounces as one loop**: Bounce, Resample and sending a
+  beat to the song as audio made a recording four times as long as the loop.
+- **A project opens with its own Voice page**: a project from before the Voice
+  page was saved used to pick up whatever take was there, and a save then kept
+  it. It opens empty now. An AI voice that arrives after you have opened
+  another project is kept as a clip instead of landing in the wrong one, and
+  renaming a clip the vocoder uses no longer breaks it.
+- **Voice takes no longer pile up on disk**: one is kept when a project is
+  saved, and takes no project or version uses are removed after a week.
+- **Tempo changes inside a section reach everything synced**: a reverse delay
+  turns on the beat, and a sound's own synced LFOs and envelopes keep time.
+- **A delay's sync is a menu** of note lengths, where it was a knob from 0 to 5.
+- **Kit and Mix line up**: the drum rows keep their height on a full HD
+  screen with the crash row whole, and every strip's fader and knobs sit level.
+- **The Assistant keeps to its page**: an answer that arrives after you have
+  changed page no longer pulls you back, each request on the Song page undoes
+  its own change even when you asked the same thing twice, and a suggestion
+  leaves what you were typing alone. Its buttons are in reach in small windows,
+  and it can be asked from a song track's Sound tab.
+- **The Sound tab on the Song page has its XY pad, Effects and Bass check
+  back**, and Check the song opens under its button.
+- **Picking a sound on Synths is quicker**: the page stops for less than half
+  as long, because the sound list and its menus are no longer sent and redrawn
+  each time.
+- **Editing a song while it renders is quicker**: your edit goes first and the
+  background work waits, and with the clip drawer open an edit no longer sends
+  every clip again.
+- **A very short note always ends**: one let go of within a few milliseconds
+  could be left on.
 - **Everything you have saved drops onto the song**: sounds, beats, loops,
   transitions and recordings. Drop one on a lane it does not suit and it gets
   a lane it does, and the pointer says so first. The block shows the moment

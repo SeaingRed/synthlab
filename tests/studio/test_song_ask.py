@@ -103,6 +103,52 @@ def test_a_part_is_written_played_and_is_one_undo_step(client):
     assert song(client) == before
 
 
+def _turns(client):
+    """(undone, can be undone from the panel) a turn, as the page shows it."""
+    a = client.app.state.svc.agent_context("song")
+    return [(t.undone, t is a["undo"]) for t in a["turns"]]
+
+
+def test_a_turn_follows_its_own_step_not_its_words(client):
+    ask = {"q": "a warm pad", "section_id": "s2"}
+    post(client, "/song/ask", ask)
+    one = copy.deepcopy(song(client))
+    post(client, "/song/ask", ask)
+    assert _turns(client) == [(False, False), (False, True)]
+    post(client, "/song/undo")  # Ctrl+Z
+    assert song(client) == one
+    assert _turns(client) == [(False, True), (True, False)]
+    post(client, "/song/redo")
+    assert _turns(client) == [(False, False), (False, True)]
+    # the panel's Undo, pressed twice: the second is refused, not turn one's
+    last = client.app.state.svc.agent.turns[-1].id
+    r = post(client, "/fragment/agent/undo", {"turn": str(last)})
+    assert r.status_code == 200 and song(client) == one
+    refused(post(client, "/fragment/agent/undo", {"turn": str(last)}), "edited since")
+    assert _turns(client) == [(False, True), (True, False)]
+    # an edit after the undo: nothing to redo, and the turn stays undone
+    post(client, "/song/section/add", {"name": "More"})
+    assert _turns(client) == [(False, False), (True, False)]
+    # "Another version" of words whose step is not the newest takes back nothing
+    n = len(song(client)["tracks"])
+    post(client, "/song/ask", ask | {"again": "1"})
+    assert len(song(client)["tracks"]) == n + 1
+    assert _turns(client) == [(False, False), (True, False), (False, True)]
+    # and of the newest, that one
+    post(client, "/song/ask", ask | {"again": "1"})
+    assert [u for u, _ in _turns(client)] == [False, True, True, False]
+
+
+def test_an_undone_turn_is_undone_in_the_log_too(client):
+    post(client, "/song/ask", {"q": "a warm pad", "section_id": "s2"})
+    post(client, "/song/undo")
+    log = client.app.state.svc.agent.log_path
+    assert json.loads(log.read_text("utf-8"))["turns"][-1]["undone"] is True
+    r = post(client, "/song/redo")
+    assert 'id="assistant-log"' in r.text and "Undone" not in r.text
+    assert json.loads(log.read_text("utf-8"))["turns"][-1]["undone"] is False
+
+
 def test_a_full_song_puts_the_part_on_the_track_that_sounds_like_it(trance):
     s = copy.deepcopy(trance)
     while sum(t["kind"] == "synth" for t in s["tracks"]) < limits.MAX_SYNTH_TRACKS:

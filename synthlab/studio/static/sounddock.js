@@ -8,7 +8,10 @@
 // (one line a sound, per browser). It was audio.js's, which outgrew its
 // budget with it (frontend.md, "JS islands"). What a sound is, the search's
 // words, the traits and "Goes with" / "Like this" are soundfind.js's.
-// Budget: <= 348 code lines (tests/studio/test_island.py).
+// A list filtered is marked `data-applied`: a settle that left it alone (the
+// page keeps it through a whole answer: studio/kept.py) lights the head again
+// and goes through no card. 348 -> 357.
+// Budget: <= 357 code lines (tests/studio/test_island.py).
 (() => {
   "use strict";
   const S = (window.synthlab ??= {});
@@ -225,21 +228,31 @@
       } catch (err) { S.toast?.(String(err.message || err),"error"); }
     }
   });
-  function applyDockFilter() {
-    const box = document.getElementById("dock-filter");
-    if (!box) return;
-    const list = document.getElementById("preset-list");
-    if (!list) return;
-    const genre = genreWant;
-    const q = S.finder.tokens(box.value), active = !!q.length || !!dockType || !!genre || recentOnly || S.finder.traits().length > 0;
-    if (active && !discovery) void indexDock();
-    showExpansion(list,genre,q);
+  function dressHead(list) { // the head's chips, and the match shelf
     S.finder.draw(list,drawCard);
     for (const btn of document.querySelectorAll("[data-dock-type]"))
       btn.setAttribute("aria-pressed",String(btn.dataset.dockType === dockType));
     for (const btn of document.querySelectorAll("[data-dock-group]"))
       btn.setAttribute("aria-pressed",String(btn.dataset.dockGroup === dockGroup));
     document.getElementById("dock-recent")?.setAttribute("aria-pressed",String(recentOnly));
+  }
+  function settled() {
+    const list = document.getElementById("preset-list"), select = document.getElementById("dock-genre");
+    if (!list?.hasAttribute("data-applied")) return applyDockFilter();
+    if (select && select.value !== genreWant) select.value = genreWant;
+    dressHead(list);
+  }
+  function applyDockFilter() {
+    const box = document.getElementById("dock-filter");
+    if (!box) return;
+    const list = document.getElementById("preset-list");
+    if (!list) return;
+    const genre = genreWant;
+    list.dataset.applied = "";
+    const q = S.finder.tokens(box.value), active = !!q.length || !!dockType || !!genre || recentOnly || S.finder.traits().length > 0;
+    if (active && !discovery) void indexDock();
+    showExpansion(list,genre,q);
+    dressHead(list);
     regroupDock();
     // a sound on two shelves (the Core's and its own) is shown once in an answer
     const seen = new Set();
@@ -297,7 +310,7 @@
       if (name) { collapsedShelves.has(name) ? collapsedShelves.delete(name) : collapsedShelves.add(name); applyDockFilter(); }
     }
   });
-  document.addEventListener("htmx:after:settle", applyDockFilter);
+  document.addEventListener("htmx:after:settle", settled);
   // The sounds list is ONE Tab stop, as the step grids are (it was 3-6
   // stops a card, 60 cards before the sound bar: 501 Tabs to ▶). Only the
   // cursor's card's load button takes Tab; ↑ / ↓ / Home / End move the

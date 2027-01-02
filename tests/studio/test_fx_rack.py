@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from synthlab import effects as fx
@@ -638,3 +639,28 @@ def test_a_synced_unit_draws_no_rate_until_it_is_free_again(tmp_path):
     assert " hidden>" in rate(r.text)
     r = client.post("/fragment/fx/set", data={**at, "value": "0"})
     assert " hidden>" not in rate(r.text)
+
+
+@pytest.mark.parametrize("kind", ["delay", "tape_echo", "pingpong", "reverse"])
+def test_a_delays_sync_is_a_menu_of_the_beats_it_always_named(kind):
+    """It was a knob from 0 to 5. The stored number is the same, and one the
+    knob left between two reads as it always did: the one below."""
+    from synthlab.studio.fxrack import rack_rows
+
+    (row,) = rack_rows([{"kind": kind, "params": {"sync": 2.0}}])
+    (sync,) = [p for p in row["params"] if p["name"] == "sync"]
+    assert len(sync["choices"]) == 6
+    beats = {
+        "1/4": 1,
+        "1/8": 0.5,
+        "dotted 1/8": 0.75,
+        "1/16": 0.25,
+        "1/8 triplet": 1 / 3,
+    }
+    arr = Arrangement(bpm=120.0)
+    for i, label in enumerate(sync["choices"]):
+        (u,) = clean_chain([{"kind": kind, "params": {"sync": i, "time": 0.2}}])
+        time = resolve_unit(u, arr)[1]["time"]
+        assert time == pytest.approx(beats[label] * 0.5 if i else 0.2), label
+    (u,) = clean_chain([{"kind": kind, "params": {"sync": 2.7}}])
+    assert u["params"]["sync"] == 2.0

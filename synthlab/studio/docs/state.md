@@ -373,9 +373,18 @@ the menu reads one line a project. `projects/open.json` names the open one.
   vocoder's, the booth's, the live chain's and the AI voice's settings are
   the payload's `voice`, beside the session's own keys (the page is files,
   not session state, so `state.json` has none of it). The take is kept by
-  content in `voice_kept/<id>.wav` and named by id. Opening puts the page
-  back, the take it replaces in the page's history first; New empties it.
-  A project from before this has no `voice` and leaves the page alone.
+  content in `voice_kept/<id>.wav` and named by id, **written when a
+  project is** (`voicekeep.keep`: a save, an autosave, an export, a
+  version), never by looking at one. Opening puts the page
+  back, the take it replaces in the page's history first; New empties it,
+  and so does a project from before this (no `voice`): left alone, the page
+  was another song's take and the next save put it in this one.
+  A start of the studio removes the kept takes no project, version or
+  deleted project names and nothing has touched for a week
+  (`voicekeep.sweep`); one file it cannot read and it removes none.
+  A clip's rename reaches the page's vocoder carrier (`voice.clip_renamed`),
+  and an AI voice that lands after another project was opened
+  (`state.session_no`) is kept as a clip, not put in that project's page.
 - **Audio is shared, not copied**: a project names clips, samples and Lab
   sources. A clip's rename is made in every project (`remap_clips`, the
   deleted ones too); deleting one names the projects that play it

@@ -11,6 +11,7 @@
    palette finds clips by name through the server. #}
 {% set lib = clip_lib %}
 {% set keep = "#clip-q, #clip-place" %}
+<div id="clip-rows" data-kept="{{ clips_key }}">
 {#- the Loops, first (looplib.py): every loop ⏺ Rec made — its audio and
     its notes, one row — the loops saved and the ones made from a clip;
     the search narrows them too. loop_rows.html's rows -#}
@@ -183,3 +184,4 @@
   </ul>
 </section>
 {% endif %}
+</div>

@@ -19,6 +19,7 @@
       {% endfor %}
     </span>
   </div>
+  <template id="macro-params">{% for value, label in macro_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</template>
   <div class="macro-row">
     {% for m in macros %}
     {% set i = loop.index0 %}
@@ -49,11 +50,10 @@
           {% for slot in range(3) %}
           {% set t = m.targets[slot] if slot < m.targets|length else none %}
           <div class="macro-target">
-            <select name="param" class="field field-s" aria-label="{{ m.name }} target {{ slot + 1 }}">
+            <select name="param" class="field field-s" data-options="macro-params" aria-label="{{ m.name }} target {{ slot + 1 }}">
               <option value="">—</option>
-              {% for value, label in macro_choices %}
-              <option value="{{ value }}" {% if t and t.param == value %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
+              {#- the one held; the rest as the popover opens (soundmenu.js) #}
+              {%- for value, label in macro_choices if t and t.param == value %}<option value="{{ value }}" selected>{{ label }}</option>{% endfor %}
             </select>
             <input type="range" name="amt" min="-1" max="1" step="0.05"
                    value="{{ t.amt if t and t.amt is defined else 1 }}" data-default="1"

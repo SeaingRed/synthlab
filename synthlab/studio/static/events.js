@@ -112,6 +112,7 @@
     const near = d.whole || d.view === view() || (d.regions || []).some((r) => document.getElementById(r));
     need(near ? 400 : 2500);
   }
+  S.catchUp = () => need(0); // an answer for the page this was (assistant.js)
   for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
     window.addEventListener(type, () => { down = type === "pointerdown"; }, true);
   }

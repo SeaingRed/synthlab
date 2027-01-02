@@ -159,15 +159,10 @@
     <form hx-post="/fragment/dna" hx-target="body" hx-swap="innerMorph" class="ab-load-form">
       <strong>Sound DNA</strong>
       <label>Borrow settings from
-        <select name="donor" class="field field-s">
+        {#- data-options: every sound, from the page's one menu (#lane-sounds), as
+            the panel opens (soundmenu.js) -#}
+        <select name="donor" class="field field-s" data-options="lane-sounds">
           <option value="">Current sound only</option>
-          {% for grp, items in sound_menu or [] %}
-          <optgroup label="{{ grp }}">
-            {% for src, name, _lay, _star in items %}
-            <option value="{{ src }}:{{ name }}">{{ name }}</option>
-            {% endfor %}
-          </optgroup>
-          {% endfor %}
         </select>
       </label>
       <small>Only checked groups change. Use zero Madness for an exact transfer.</small>
@@ -182,15 +177,7 @@
   <div id="ab-load-pop" class="pop menu" popover aria-label="Load sound into A/B slot">
     <form hx-post="/fragment/ab/load" hx-target="body" hx-swap="innerMorph" class="ab-load-form">
       <label class="caps">Morph target
-        <select name="pick" class="field field-s" aria-label="sound to load into A/B slot">
-          {% for grp, items in sound_menu or [] %}
-          <optgroup label="{{ grp }}">
-            {% for src, name, _lay, _star in items %}
-            <option value="{{ src }}:{{ name }}">{{ name }}</option>
-            {% endfor %}
-          </optgroup>
-          {% endfor %}
-        </select>
+        <select name="pick" class="field field-s" aria-label="sound to load into A/B slot" data-options="lane-sounds"></select>
       </label>
       <div class="ab-load-acts">
         <button type="submit" name="slot" value="a" class="btn btn-s" popovertarget="ab-load-pop" popovertargetaction="hide">Load → A</button>

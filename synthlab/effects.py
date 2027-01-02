@@ -3945,11 +3945,15 @@ def _reverse(x, time=0.5, feedback=0.3, mix=0.5, sr=SR):
     signal back into the line (held under `REVERSE_MAX_FEEDBACK`), so a
     reversal is reversed again. Each channel its own. wet = the reversed
     alone: `dry * (1 - mix) + wet * mix`. Computed half a segment at a
-    time: each block reads only what the ones before it wrote."""
+    time: each block reads only what the ones before it wrote. A `time`
+    that is `Synced` cuts the segments on its clock's beats
+    (`_reverse_in_tempo`)."""
     a = np.asarray(x, dtype=np.float64)
     n = len(a)
     if n == 0:
         return x
+    if isinstance(time, Synced):
+        return _reverse_in_tempo(a, time, feedback, mix, sr)
     st = a.reshape(n, -1)
     d = reverse_segment(time, sr)
     h = d // 2
@@ -3973,6 +3977,35 @@ def _reverse(x, time=0.5, feedback=0.3, mix=0.5, sr=SR):
             line[i:j] = st[i:j] + fb * wet[i:j]
     out = _mix_owned(st, wet, mix)
     return out.reshape(a.shape)
+
+
+def _reverse_in_tempo(a, time: Synced, feedback, mix, sr: int) -> np.ndarray:
+    """`_reverse` on a clock whose tempo moves: a segment is `time.beats`
+    beats wherever it starts, so each one is as long as the tempo makes it
+    and turns on the beat. Each is still played back sample for sample (no
+    pitch bends); the heads' windows are read off the beat, so they sum to
+    one as they do at one tempo."""
+    n = len(a)
+    st = a.reshape(n, -1)
+    fb = float(np.clip(feedback, 0.0, REVERSE_MAX_FEEDBACK))
+    turns = time.turns(n, sr)
+    half = np.floor(2.0 * turns + 1e-9).astype(np.int64)  # which half segment
+    edges = np.flatnonzero(np.diff(half)) + 1
+    starts = np.concatenate(([0], edges, [n]))
+    win_a = np.sin(np.pi * turns) ** 2
+    line = st.copy() if fb > 0 else st
+    wet = np.zeros_like(st)
+    for k in range(1, len(starts) - 1):  # (nothing has passed in the first)
+        i, j = starts[k], starts[k + 1]
+        at = np.arange(i, j)
+        # the head that turned here, and the one half way through its segment
+        for head, start in ((half[i] % 2, i), (1 - half[i] % 2, starts[k - 1])):
+            src = 2 * start - at - 1  # backwards from where its segment starts
+            g = win_a[i:j] if head == 0 else 1.0 - win_a[i:j]
+            wet[i:j] += (g * (src >= 0))[:, None] * line[np.maximum(src, 0)]
+        if fb > 0:
+            line[i:j] = st[i:j] + fb * wet[i:j]
+    return _mix_owned(st, wet, mix).reshape(a.shape)
 
 
 def reverse(time=0.5, feedback=0.3, mix=0.5):

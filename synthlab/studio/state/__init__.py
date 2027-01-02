@@ -127,6 +127,8 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "_unsaved": ("persist",),
     # when the open song's next automatic version is due (projects.autosave)
     "version_due": ("persist",),
+    # which session this is: counted up when a project takes its place
+    "session_no": ("persist",),
     # is_dirty's answers inside a `dirty_memo` block
     "_dirty_memo": ("scopes",),
     # the edited slot's patch undo ring: pushed and popped by history; swapped
@@ -336,6 +338,7 @@ class StudioState(
         # failed one stays pending for the retry and for flush()
         self._unsaved = False
         self.version_due = 0.0
+        self.session_no = 0
         # how many saves were asked for (save / save_soon): a request that
         # moved it committed something, which is what the route wrapper
         # announces to the pages open elsewhere (`StudioService.announce`)

@@ -58,8 +58,9 @@ def kept_as(resp: Response, asked: str, kept: str, said: str = "") -> Response:
 
 @router.post("/clip/bounce")
 def clip_bounce(request: Request, form: RawForm, svc: Svc) -> Response:
-    """Persist the current view's preview — the exact samples ▶ plays
-    (`svc.render(view).audio()`, the same cached result) — as a named clip.
+    """Persist the current view's preview — the samples ▶ plays
+    (`svc.render(view, once=True)`: of a loop with chance, one pass, so the
+    clip is the loop's length and loops) — as a named clip.
     The durable 'record a sound' primitive every recording feature
     builds on."""
     name = prompt_value(request) or str(form.get("name") or "")
@@ -68,10 +69,10 @@ def clip_bounce(request: Request, form: RawForm, svc: Svc) -> Response:
     s: StudioState = svc.state
     v = svc.view_of(request)
     try:
-        stereo = svc.render(v).audio()
+        stereo = svc.render(v, once=True).audio()
     except RenderError as err:
         return svc.toast(str(err))
-    arr = svc.render_inputs(v).arr  # the loop's clock, for the clip's meta
+    arr = svc.render_inputs(v, once=True).arr  # the loop's clock, for the clip's meta
     meta = {"bpm": arr.bpm, "bars": arr.bars, "source": s.patch.name}
     kept = free_clip_name(s.data_dir, name)
     save_clip(s.data_dir, kept, stereo, meta=meta)

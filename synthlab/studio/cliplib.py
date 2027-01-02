@@ -470,6 +470,15 @@ def library(
         # a keys take is one of the Loops (looplib.py, drawn above the
         # groups): its audio and its loop are one row there, not two
         "groups": [g for g in found if g["key"] not in LOOP_GROUPS],
+        # {clip: what deleting it asks first}, for the rows' clips in use
+        # (a Loop's row says its own: `looplib.watch`)
+        "uses": {
+            c["name"]: c["used"]
+            for g in found
+            if g["key"] not in LOOP_GROUPS
+            for c in g["clips"]
+            if c["used"]
+        },
         "stems": stems,
         "view": view,
         "place": place_context(song, section, at_bar, track) if view == "song" else {},

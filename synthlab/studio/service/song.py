@@ -28,6 +28,7 @@ from dataclasses import replace
 import numpy as np
 
 from ...core import SR, scan
+from ...sequencer import carry_live
 from .. import longaudio, song_bridge, song_play
 from .. import meter as meter_
 from .. import song_model as sm
@@ -84,6 +85,7 @@ class SongRender:
     stems: StemCache
     song_levels: LRU[tuple[float, float]]
     song_memo: LRU[dict]
+    section_memo: LRU[tuple]
     sound_browse: dict[str, list]
     stem_levels: LRU[dict]
     events: EventBus
@@ -192,6 +194,48 @@ class SongRender:
         ).encode()
         return hashlib.sha1(blob).hexdigest()
 
+    def _sections_named(self, song: dict) -> list[tuple]:
+        """Each section as `(parts, its section_key)`: `section_arrangement`
+        and the key of what it renders to, some ten milliseconds a section.
+        Kept by what the section is made of, so an edit names only the
+        sections it touched (a repeat added to one of nine: one). That holds
+        because nothing else is handed over: the song a section is built
+        from here has itself as its one section and the patterns of its own
+        cells. A song under long audio is not kept: a pass reads the store."""
+        from ..arrange import kit_ready
+        from ..clips import clip_hash
+
+        root, out = self.state.data_dir, []
+        whole = {k: v for k, v in song.items() if k not in ("sections", "patterns")}
+        pool = song["patterns"]
+        blobs = {pid: json.dumps(p, sort_keys=True) for pid, p in pool.items()}
+        kits = [t.get("drum_samples") or {} for t in song["tracks"]]
+        shots = {str(v) for kit in kits for v in kit.values()}
+        head = json.dumps([whole, kit_ready()], sort_keys=True, default=str)
+        for sec in song["sections"]:
+            used = [p for p in dict.fromkeys(sec["cells"].values()) if p in pool]
+            clips = sorted(shots | {a["clip"] for a in sec["audio"]})
+            sha = hashlib.sha1(head.encode())
+            sha.update(json.dumps(sec, sort_keys=True, default=str).encode())
+            for pid in used:
+                sha.update(f"|{pid}:{blobs[pid]}".encode())
+            sha.update(repr([clip_hash(root, n) for n in clips]).encode())
+            key = sha.hexdigest()
+            named = None if song.get("long") else self.section_memo.get(key)
+            if named is None:
+                alone = whole | {
+                    "sections": [sec],
+                    "patterns": {pid: pool[pid] for pid in used},
+                }
+                # its own copy: the parts are kept, the song handed in is
+                # the live one (an edit's) or a snapshot its route drops
+                alone = copy.deepcopy(alone)
+                parts = sm.section_arrangement(alone, alone["sections"][0])
+                named = parts, section_key(parts, root)
+                self.section_memo.put(key, named)
+            out.append(named)
+        return out
+
     def _song_idents(self, song: dict, master_fx) -> dict:
         """Every section's two passes as (ident, parts, previous parts):
         `passes[i] = (head, loop)`, and — only for a section the song's
@@ -217,9 +261,9 @@ class SongRender:
         extra = {"master": master} if master else {}
         cuts = sm.pass_cuts(song)  # {} for a song without long audio
         passes, each, prev, prev_key = [], {}, None, None
+        named = self._sections_named(song)
         for i, sec in enumerate(song["sections"]):
-            parts = sm.section_arrangement(song, sec)
-            own = section_key(parts, root)
+            parts, own = named[i]
             fold = prev_key if prev is not None else "start"
             # a section whose notes rest by chance rolls every pass afresh
             # (`sm.repass`): there, too, each pass is its own WAV
@@ -477,13 +521,13 @@ class SongRender:
             return
         pool = section_pool()
         jobs = [
-            wanted_on(pool, self._master_audio, own, parts, master_fx)
+            wanted_on(pool, carry_live(self._master_audio), own, parts, master_fx)
             for own, parts in todo.items()
         ]
         for job in jobs:  # in order: the first error is the serial loop's
             job.result()
         jobs = [
-            wanted_on(pool, self._pass_levels, *one, master_fx)
+            wanted_on(pool, carry_live(self._pass_levels), *one, master_fx)
             for one in passes.values()
         ]
         for job in jobs:

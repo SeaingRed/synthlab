@@ -34,6 +34,7 @@ from .. import (
     beatpick,
     chords,
     cliplib,
+    kept,
     limits,
     loopchat,
     loopcoach,
@@ -269,6 +270,7 @@ class Page:
         if view != "voice":
             need = need - {"voice"}
         s = self.state
+        has = kept.held(request)  # the blocks the asking page keeps
         patch_values = {
             spec.name: getattr(s.patch, spec.name)
             for _, specs in PARAM_GROUPS
@@ -446,8 +448,14 @@ class Page:
             ctx["panel_presets"] = {
                 name: s.list_panel_presets(name) for name, _ in PARAM_GROUPS
             }
+            # the Sounds list the page already shows is not drawn again
+            ctx["sounds_key"] = kept.list_key(ctx["presets"])
+            ctx["sounds_kept"] = has.get("preset-list") == ctx["sounds_key"]
         if "sounds" in need:
-            ctx["sound_menu"] = sounds.menu(s, ctx.get("presets"))
+            saved = ctx["presets"] if "presets" in ctx else sounds.yours(s)
+            ctx["menu_key"] = kept.menu_key(s, saved)
+            ctx["menu_kept"] = has.get("lane-sounds") == ctx["menu_key"]
+            ctx["sound_menu"] = [] if ctx["menu_kept"] else sounds.menu(s, saved)
         if "library" in need:
             ctx["library"] = library_by_family()
             if view == "library":
@@ -519,13 +527,27 @@ class Page:
         that for the handful of actions that deliberately move you somewhere
         else (picking a Library sound lands on Synths); pair it with an
         HX-Push-Url so the URL agrees with the screen."""
-        view = view or self.view_of(request)
-        ctx = self.page_context(request, view)
+        here = self.view_of(request)
+        view = view or here
+        # the page it will be morphed into shows this view already: the view
+        # alone, and `refresh` adds the regions round it that moved (kept.py)
+        around = view == here and kept.held(request).get("page") == view
+        need = ALL - {"cliplib"} if around else ALL
+        ctx = self.page_context(request, view, need=need)
         ctx["view_template"] = f"views/{view}.html"
-        resp = self.templates.TemplateResponse(request, "view_page.html", ctx)
+        page = ctx["view_template"] if around else "view_page.html"
+        resp = self.templates.TemplateResponse(request, page, ctx)
+        if around:
+            resp.headers["HX-Retarget"] = "#view"
+            resp.headers["HX-Reswap"] = "outerMorph"
+            if not ctx["menu_kept"]:  # a sound saved or starred since: no region's
+                tpl = self.templates.get_template("fragments/sound_menu.html")
+                resp.body += tpl.render({**ctx, "oob": True}).encode()
+                resp.headers["content-length"] = str(len(resp.body))
+            resp.around = True
         for k, v in (extra_headers or {}).items():
             resp.headers[k] = v
-        resp.whole_page = True  # every region is in it: `refresh` adds none
+        resp.whole_page = True  # (every region is in it, `around` aside: `refresh`)
         return resp
 
     def full_page_with_preview(
@@ -879,26 +901,35 @@ class Page:
         section = self.asked(request, "place_section")
         if clips is None:
             clips = list_clips(s.data_dir)
+        loops = self.loops_context(view, q=self.asked(request, "q"))
+        # on Song a clip drags onto a lane: how many song bars it is
+        # long, for the drop's preview (seconds x bpm / 240)
+        bars = {
+            c["name"]: round(c["seconds"] * s.song["bpm"] / 240.0, 2)
+            for c in (clips if view == "song" else ())
+        }
+        lib = cliplib.library(
+            s.data_dir,
+            view,
+            s.song,
+            s.clip_usage(),
+            q=self.asked(request, "q"),
+            section=section,
+            at_bar=self.asked(request, "at_bar") if section else "",
+            track=self.asked(request, "track_id") if section else "",
+            clips=clips,
+            shut=not full and drawer_shut(request),
+        )
+        # the list the page holds already is not sent again (kept.py)
+        key = (
+            "" if lib["shut"] else kept.clips_key(view, lib, looplib.watch(loops), bars)
+        )
         return {
-            "loop_lib": self.loops_context(view, q=self.asked(request, "q")),
-            # on Song a clip drags onto a lane: how many song bars it is
-            # long, for the drop's preview (seconds x bpm / 240)
-            "clip_bars": {
-                c["name"]: round(c["seconds"] * s.song["bpm"] / 240.0, 2)
-                for c in (clips if view == "song" else ())
-            },
-            "clip_lib": cliplib.library(
-                s.data_dir,
-                view,
-                s.song,
-                s.clip_usage(),
-                q=self.asked(request, "q"),
-                section=section,
-                at_bar=self.asked(request, "at_bar") if section else "",
-                track=self.asked(request, "track_id") if section else "",
-                clips=clips,
-                shut=not full and drawer_shut(request),
-            ),
+            "loop_lib": loops,
+            "clip_bars": bars,
+            "clip_lib": lib,
+            "clips_key": key,
+            "clips_kept": bool(key) and kept.held(request).get("clip-rows") == key,
         }
 
     def clip_library_html(

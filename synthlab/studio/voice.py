@@ -287,6 +287,13 @@ def write_lab(data_dir: Path, **changes) -> dict:
     return lab
 
 
+def clip_renamed(data_dir: Path, old: str, new: str) -> None:
+    """The carrier clip `old` is called `new` now."""
+    settings = read_lab(data_dir)["settings"]
+    if settings["clip"] == old:
+        write_lab(data_dir, settings={**settings, "clip": new})
+
+
 # --- the take's history, and what lands in it -----------------------------------------
 
 

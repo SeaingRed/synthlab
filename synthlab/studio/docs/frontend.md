@@ -413,7 +413,7 @@ meters, the log and the grid's roving focus; its pure half
 a new song on its head plan: `songcraft.md`; one is the bench views' (`bench.js`, <= 234 — the
 mod matrix's patch-bay leads and its jack-to-jack drag, the shared
 `.player`: `synths.md`, "The bench tiles the
-window"); `assistant.js`, <= 130, is the Assistant (`agent.md`, "UI"),
+window"); `assistant.js`, <= 140, is the Assistant (`agent.md`, "UI"),
 `playdeck.js`, <= 44, the play deck at the keys (`synths.md`, "The play bar
 and its deck"), `menus.js`, <= 44, the folded pickers; `menu.js`, <= 90, is THE context menu, the only one — "One context menu"
 under "Design system" below; four are the shell's (`palette.js`,
@@ -1248,6 +1248,29 @@ Song 516 -> 174, a sound loaded 1096 -> 450):
   (shell.js `restoreDock`): the write lays the page out.
 - The sound list's cards out of sight are neither styled nor laid out
   (`content-visibility`, as the Library's shelves below the fold).
+
+**An answer leaves out the blocks the page keeps** (`studio/kept.py`,
+`tests/studio/test_kept.py`). A sound clicked in the Synths list
+answered 1.9 MB: the list (960 KB, 7,100 elements), three copies of the
+sound menu and twelve macro target menus, none of which had changed. Now
+- a block that carries `data-kept` (a hash of what it draws) is named on
+  the request (`X-Kept: preset-list=<key> …`, shell.js) and comes back as
+  an empty stub with `data-stub`, which the morph skips: the element,
+  its filters, folds, scroll and focus stay. A key that differs brings
+  the block whole. The Sounds list, the one sound menu and the clip
+  drawer's rows are kept. Only a block nothing else redraws in part may
+  be: an out-of-band region inside one would change it under its key;
+- `page=<view>` in the same header says the page shows that view: the
+  answer is the view alone, morphed into `#view`, with the regions round
+  it that moved (`views-and-regions.md`, "A whole page's answer");
+- a long `<select>` in a popover carries `data-options="<template id>"`
+  and is filled as the popover opens (soundmenu.js);
+- bench.js keeps the folds a morph would take off (`arrived`) and measures
+  what rests after the frame; sounddock.js goes through no card when the
+  list stayed.
+
+A load is 495-541 KB and its first freeze 148-206 ms, where it was
+1939-1985 KB and 430-500 (one run of each, i9's E-cores).
 
 **No `:has()` on a big container.** Chromium keeps one invalidation set
 for every `:has()` rule on the page, and a DOM change (a node in or out,

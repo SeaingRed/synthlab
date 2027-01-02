@@ -6,10 +6,12 @@
 // it), kept in this browser. A panel put away goes on working: the looper's
 // loops play round, Space still records. So its tab carries a lamp while it
 // holds a loop or records, and a recording begun with the deck shut opens it.
+// In the Song page's frame there is no looper, and what is open there is kept
+// apart: a deck open on Synths must not eat the inspector's height.
 // Budget: <= 44 code lines.
 (() => {
   "use strict";
-  const KEY = "synthlab.playdeck", root = document.documentElement, $ = (id) => document.getElementById(id);
+  const root = document.documentElement, framed = root.hasAttribute("data-embed"), KEY = framed ? "synthlab.playdeck.frame" : "synthlab.playdeck", $ = (id) => document.getElementById(id);
   const tabs = () => document.querySelectorAll("[data-deck-tab]");
   function paint() {
     for (const b of tabs()) {
@@ -28,7 +30,7 @@
     const tab = $("pd-looper"), box = $("looper"), rec = $("looper-rec");
     if (!tab || !box) return;
     const now = rec?.dataset.state ? "rec" : box.hasAttribute("data-empty") ? "" : "loops";
-    if (now === "rec" && tab.dataset.lamp !== "rec" && !root.dataset.play) open("looper");
+    if (now === "rec" && !framed && tab.dataset.lamp !== "rec" && !root.dataset.play) open("looper");
     if (tab.dataset.lamp !== now) tab.dataset.lamp = now;
   }
   const seen = new MutationObserver(lamp);

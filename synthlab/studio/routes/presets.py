@@ -8,7 +8,7 @@ import json
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 
-from .. import soundfind, sounds
+from .. import kept, soundfind, sounds
 from ..factory import FACTORY
 from ..recipes import core_cards
 from ..routing import RawForm, StrForm, Svc, prompt_value, studio_router
@@ -24,9 +24,10 @@ router = studio_router()
 
 
 def preset_list_fragment(svc: StudioService, just_saved: str = "") -> HTMLResponse:
-    s: StudioState = svc.state
+    saved = sounds.yours(svc.state)
     html = svc.templates.get_template("fragments/presets.html").render(
-        presets=sounds.yours(s),
+        presets=saved,
+        sounds_key=kept.list_key(saved),
         just_saved=just_saved,
         factory=[{k: e[k] for k in ("name", "tags", "spectrum")} for e in FACTORY],
         # the dock's other shelves, as the page draws them (page_context's
@@ -173,8 +174,21 @@ def sound_menu(request: Request, svc: Svc) -> Response:
     so a sound saved, starred or renamed since the page was loaded is in
     it — a view swap never redraws base.html's copy. Changes nothing (a
     missing meta file is backfilled, as Synths' list does)."""
+    saved = sounds.yours(svc.state)
     tpl = svc.templates.get_template("fragments/sound_menu.html")
-    return HTMLResponse(tpl.render(sound_menu=sounds.menu(svc.state)))
+    return HTMLResponse(
+        tpl.render(
+            sound_menu=sounds.menu(svc.state, saved),
+            menu_key=kept.menu_key(svc.state, saved),
+        )
+    )
+
+
+@router.get("/fragment/sound-list")
+def sound_list(svc: Svc) -> Response:
+    """Synths' Sounds list again: what a stub loads when the list it stood
+    for is not on the page (kept.py)."""
+    return preset_list_fragment(svc)
 
 
 @router.get("/preset/{name}/audition.wav")

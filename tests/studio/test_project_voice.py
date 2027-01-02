@@ -1,12 +1,13 @@
 """The Voice page in a project (`studio/voicekeep.py`): its take, the take's
 words and its settings are saved with a named project and carried by the
-project zip; a project from before this leaves the page alone, and a hostile
+project zip; a project from before this opens on an empty page, and a hostile
 one is held to the page's own rules."""
 
 from __future__ import annotations
 
 import io
 import json
+import time
 import zipfile
 
 import numpy as np
@@ -16,6 +17,7 @@ from fastapi.testclient import TestClient
 from synthlab.core import SR
 from synthlab.studio import projects, projectzip, voice, voicekeep
 from synthlab.studio.clips import save_clip
+from synthlab.studio.routes import voicelab
 from synthlab.studio.server import create_app
 
 HX = {"HX-Request": "true", "HX-Current-URL": "http://testserver/view/voice"}
@@ -119,15 +121,90 @@ def test_the_zip_carries_the_take_and_its_carrier_clip(tmp_path):
     assert held["voice"]["settings"]["clip"] == "choir 2"
 
 
-def test_a_project_from_before_leaves_the_page_alone(tmp_path):
-    client = _client(tmp_path)
-    s = client.app.state.studio
-    old = json.loads(json.dumps(s.project_payload()))
-    assert old.pop("voice") == {}
+def _before(root, pid) -> None:
+    """Project `pid`'s file as one saved before the page was kept."""
+    path = projects._path(root, pid)
+    data = projects._load(path)
+    data["project"].pop("voice")
+    projects._put(path, data["meta"], data["project"])
+
+
+def test_a_project_from_before_opens_on_an_empty_page_and_takes_no_others(tmp_path):
+    s = _client(tmp_path).app.state.studio
+    old = projects.save(s, "Old")
+    _before(tmp_path, old["id"])
     _sing(tmp_path)
     page = _page(tmp_path)
-    s.load_project(old)
+    mine = projects.save(s, "Mine", new=True)
+    projects.open_(s, old["id"])
+    assert _page(tmp_path)["audio"] is None
+    assert projects.unsaved(s) == [] and not projects.changed(s)
+    projects.open_(s, mine["id"])  # leaving it saves nothing of Mine's in it
     assert _page(tmp_path) == page
+    assert not projects.payload(tmp_path, old["id"])[1].get("voice")
+
+
+def test_only_a_save_or_an_export_keeps_the_take(tmp_path):
+    client = _client(tmp_path)
+    kept = tmp_path / voicekeep.FOLDER
+    for hz in (220.0, 330.0, 440.0):
+        _sing(tmp_path, hz)
+        assert client.get("/fragment/projects", headers=HX).status_code == 200
+    assert not list(kept.glob("*.wav"))
+    projects.save(client.app.state.studio, "One")
+    assert len(list(kept.glob("*.wav"))) == 1
+
+
+def test_a_take_in_no_project_goes_after_its_week(tmp_path):
+    s = _client(tmp_path).app.state.studio
+    ids = []
+    for hz in (220.0, 330.0):  # the first is only in a version now
+        ids.append(voicekeep.take_id(_sing(tmp_path, hz)))
+        made = projects.save(s, "One", note=f"{hz:g}")
+    spare = voicekeep.store(tmp_path, _sing(tmp_path, 440.0))
+    later = time.time() + voicekeep.SPARE_S + 60
+    assert voicekeep.sweep(tmp_path) == 0  # its week is not over
+    bad = tmp_path / "projects" / "versions" / made["id"] / f"{'0' * 12}.json.gz"
+    bad.write_bytes(b"half a file")
+    assert voicekeep.sweep(tmp_path, later) == 0  # it might name any of them
+    bad.unlink()
+    projects.delete(tmp_path, made["id"])  # a deleted one can come back
+    assert voicekeep.sweep(tmp_path, later) == 1
+    assert voicekeep.audio(tmp_path, spare) is None
+    assert all(voicekeep.audio(tmp_path, tid) for tid in ids)
+
+
+def test_a_renamed_carrier_clip_is_followed_by_the_page_and_its_project(tmp_path):
+    s = _client(tmp_path).app.state.studio
+    save_clip(tmp_path, "pad", np.column_stack([_tone(440.0)] * 2))
+    _sing(tmp_path, carrier="clip", clip="pad")
+    made = projects.save(s, "One")
+    assert s.rename_clip_everywhere("pad", "warm")
+    assert voice.read_lab(tmp_path)["settings"]["clip"] == "warm"
+    projects.save(s)
+    held = projects.payload(tmp_path, made["id"])[1]["voice"]
+    assert held["settings"]["clip"] == "warm"
+
+
+def test_an_ai_voice_made_for_another_project_is_a_clip_not_its_take(
+    tmp_path, monkeypatch
+):
+    client = _client(tmp_path)
+    s = client.app.state.studio
+    other = projects.save(s, "Other")
+    _sing(tmp_path)
+    projects.save(s, "Mine", new=True)
+
+    def say(*_a, **_k):  # the answer comes once another project is open
+        projects.open_(s, other["id"])
+        return _tone(550.0), []
+
+    monkeypatch.setattr(voicelab.aivoice, "say", say)
+    monkeypatch.setattr(voicelab.takecoach, "available", lambda _c: "")
+    r = client.post("/voice/ai", data={"text": "hello"}, headers=HX)
+    assert r.status_code == 200 and "AI voice" in r.headers["HX-Trigger"]
+    assert _page(tmp_path)["audio"] is None
+    assert (tmp_path / "clips" / "AI voice.wav").is_file()
 
 
 @pytest.mark.parametrize(

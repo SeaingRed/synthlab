@@ -22,7 +22,7 @@ from starlette.background import BackgroundTask
 from ... import midifile
 from ...audio import EXPORT_FORMATS, CodecUnavailable, codec, encode
 from ...effects import to_stereo
-from .. import limits, midi_bridge, projects, projectzip, song_play
+from .. import limits, midi_bridge, projects, projectzip, song_play, voicekeep
 from ..files import zip_write
 from ..render import _to_wav_bytes
 from ..routing import (
@@ -48,6 +48,7 @@ def _attachment(ext: str) -> dict:
 def project_export(svc: Svc) -> Response:
     s: StudioState = svc.state
     s.flush()
+    voicekeep.keep(s.data_dir)
     return Response(
         projectzip.project_text(s.project_payload()),
         media_type="application/json",
@@ -65,6 +66,7 @@ def project_bundle(svc: Svc) -> OutsideLock:
     long stems is hundreds of MB, and every edit waited for them."""
     s: StudioState = svc.state
     s.flush()
+    voicekeep.keep(s.data_dir)
     payload, data_dir = copy.deepcopy(s.project_payload()), s.data_dir
 
     def run() -> Response:

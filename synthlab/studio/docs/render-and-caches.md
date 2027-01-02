@@ -40,8 +40,16 @@ on the shared pools, a key's `/note` warm-up — waits for it
 shared pools an edit's stems queued behind a whole song's, and ~30 song
 threads took turns on the GIL with it: a knob posted while
 `/song/plan.json` rendered took up to 1.3-1.65 s (54-84 ms otherwise),
-now 0.40-0.51 s at worst. A job already running is not stopped: the rest
-of that wait is it.
+now 0.40-0.51 s at worst. **A job already running stops at its next
+kernel** (`sequencer.stand_aside`, called by `_native.kernel` at each
+lookup): only on the shared pools' threads, and never later than
+`LIVE_PAUSE_S` (1 s) after the live work began, so a lock a paused job
+holds cannot deadlock the work that wants it. It pauses, and never
+changes what is rendered or which plan is published. Live work that hands
+jobs to another pool wraps them in `carry_live`, or they would stand
+aside for the request waiting on them. An edit's whole request is live
+too, not only its render (`routing-and-boundary.md`, "An edit comes
+before the renders behind it").
 
 ## Render pipeline (`render.py`): stems and their keys
 

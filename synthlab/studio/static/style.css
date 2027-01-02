@@ -1543,7 +1543,7 @@ html[data-looper-rec="rec"] #piano::before {
 .keys-dock:not(.folded) .kbd-sum { display: none; }
 /* a page in a frame (the Song page's sound dock): there, not drawn — the
    page round the frame has its own, and typing in the frame still plays */
-html[data-embed] .keys-dock > :not(.kbd-head), html[data-embed] .kbd-head > :not(.play-bar), html[data-embed] :is(.deck-tabs, .play-deck) { display: none; }
+html[data-embed] .keys-dock > :not(.kbd-head), html[data-embed] .kbd-head > :not(.play-bar), html[data-embed] :is(#pd-looper, .bass-page), html[data-embed][data-part="fx"] .deck-tabs { display: none; } /* (the looper, and a link to another page, are Synths' own) */
 .keys-dock.folded { padding-block: var(--s1); }
 .keys-dock .pkey { height: 72px; }
 .keys-dock .pkey.black { height: 44px; }
@@ -2122,6 +2122,7 @@ html[data-motion="calm"] .grid .playhead { display: none !important; }
 .panels > .drum-panel > .param:is([data-kind="select"], :has(> .seg > :nth-child(3))) { order: 1; }
 .panels > .drum-panel > .param:has(> .seg > :nth-child(3)) { grid-column: 1 / span 4; }
 .drum-panel > .param > .seg { flex-wrap: nowrap; max-width: 100%; }
+#view .drum-panel > .param > .seg > label { padding-inline: 1px; } /* (its span has the room: with both, "analog" ran out of its key) */
 #view .drum-panel > .param > .seg span { padding-inline: 5px; font-size: var(--fs-2xs); letter-spacing: 0; }
 .drum-panel > .param > :is(label, :where(.param-name)) { order: 2; max-width: 100%; font-size: var(--fs-2xs); line-height: 1.15;
   letter-spacing: 0; text-transform: none; color: var(--text-dim); text-align: center; }
@@ -2488,6 +2489,8 @@ html:not([data-typeto="pads"]) :is(.perform-pads .pad-key, .pfx kbd) { color: va
   .drums-view .bank-lib:has(> .empty-state) { display: none; }
 }
 .glyph-row b.on { background: var(--accent); }
+.bank-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+.bank-top > .bank-notation { flex: 1 1 360px; }
 .bank-notation { display: flex; gap: 8px; align-items: center; }
 .bank-notation label { display: flex; gap: 6px; align-items: center; flex: 1;
   font-size: var(--fs-xs); color: var(--text-dim); }
@@ -5660,6 +5663,10 @@ fieldset.fx-scope:has(> .fx-units > .fx-none) > .fx-units { flex: 1 1 10em; min-
   #view[data-view="editor"]:not(.dock-collapsed) {
     grid-template-areas: "head strip" "dock strip" "dock chain" "dock panels" "dock fx" "dock macros" "dock deck" "dock keys"; }
   #view[data-view="editor"]:not(.dock-collapsed) > .view-head { border-right: 1px solid var(--line); flex-wrap: nowrap; }
+  /* a song track's sound: what is being edited goes under the title, which it
+     lay over (and it pushed the tools onto the sound bar) */
+  #view[data-view="editor"]:not(.dock-collapsed) > .view-head:has(> .track-edit-banner:not([hidden])) { flex-wrap: wrap; }
+  #view[data-view="editor"]:not(.dock-collapsed) > .view-head > .track-edit-banner > .teb-line { order: 1; flex: 1 0 100%; }
 }
 @media (min-width: 1200px) and (max-width: 1599.98px) {
   /* three columns of panels, each headed by what is reached for first:
@@ -6741,7 +6748,7 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
    every row under it is as tall in one strip as in the next */
 .mix-strip { flex: 0 0 var(--strip-w); width: var(--strip-w); margin: 0; min-width: 0;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2) var(--s1);
-  grid-template-rows: auto minmax(96px, 1fr) minmax(var(--h-s), auto) repeat(3, var(--ctl-h, auto)) var(--rack-h, 40px); padding: var(--s2); }
+  grid-template-rows: auto minmax(96px, 1fr) minmax(var(--h-s), auto) repeat(3, var(--ctl-h, auto)) var(--ctl-h, 58px); padding: var(--s2); }
 /* (floated, a legend is a row of the grid like any other: on the fieldset's
    edge, as legends stand, the board's top cut the names in half) */
 .mix-strip > legend { float: left; grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-height: var(--h-s); margin: 0; padding: 0; display: flex; align-items: center; gap: var(--s1); max-width: 100%; }
@@ -6775,12 +6782,18 @@ input[type="range"].knob.fader { width: 22px; height: auto; min-height: 56px; al
 .mix-rack { grid-row: 7; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-content: start;
   align-items: center; gap: var(--s1); min-width: 0; overflow: hidden; }
 .mix-rack > .cable { width: 22px; height: 13px; }
+/* a synth's match knob stands beside its lead, which stacks: a row under it
+   made the synths' faders shorter than the kit's and a recording's */
+.mix-match { grid-row: 7; grid-column: 1; }
+.mix-board .mix-match ~ .mix-rack { grid-column: 2 / -1; flex-direction: column; align-items: start; padding-left: var(--s1); }
 /* the units in a line of text (a button to the sound's page on a synth or the kit) */
 .mix-chain { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--fs-xs); color: var(--text-dim); }
 .mix-rack:has(> .mix-chain) { flex-wrap: nowrap; }
 .mix-rack > .mix-chain { flex: 0 1 auto; display: block; }
 .mix-rack > .btn.mix-chain { min-height: 0; height: auto; padding: 1px var(--s1); text-align: left; color: var(--signal-text); }
+/* ... where the role's icon left its name under the arrow */
+@media (max-width: 1599px) { .mix-board .mix-role > select[data-i]::before { display: none; } }
 /* a laptop's nine strips (~95 px): the captions and the role menu whole ("DU…", "Drum▾") */
 .mix-strip .caps { letter-spacing: 0.04em; }
 .mix-role > .field { padding-left: var(--s1); padding-right: 14px; background-position: right 4px center; }
@@ -9106,6 +9119,12 @@ html[data-look="brushed-metal"] input[type="range"].knob[data-bipolar]:not(.fade
   position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; }
 :is(.song-more, .block-more, .chord-pop):popover-open { display: grid; gap: var(--s2); }
 .block-more { max-height: 70vh; overflow: auto; }
+/* "Check the song" is a row of the Song menu and takes the menu's own place:
+   anchored to its button, which stands there when the palette opens it too */
+.song-menu-btn { anchor-name: --song-menu; }
+.song-check[popover] { inset: auto; margin: var(--s1) 0 0; position-anchor: --song-menu; position-area: bottom span-right;
+  position-try-fallbacks: flip-inline; max-height: calc(100dvh - var(--top-h) - 90px); overflow: auto; }
+.song-more:has(~ .song-check:popover-open) { visibility: hidden; }
 :is(.arr-add-pop, .song-view-pop):popover-open { gap: 1px; padding: 6px; min-width: 290px; }
 .song-length { margin: 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 

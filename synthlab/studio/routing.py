@@ -16,6 +16,11 @@ The one exception to "the render happens under the lock" is a route marked
 `@render_outside_lock` (the song exports, its plan and section WAVs, a breed
 generation): renders of seconds, which used to stall every other request.
 Its handler snapshots under the lock and renders after releasing it.
+
+A request that changes something comes before those renders: while it holds
+the lock it is live work (`sequencer.live`), and a background render — a
+song's plan being prepared — stands aside at its next kernel. It never
+waited for the lock; it took turns on the GIL with a dozen render threads.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ import inspect
 import json
 import re
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Annotated
 from urllib.parse import unquote
@@ -33,6 +39,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 from starlette.datastructures import FormData
 
+from ..sequencer import live
 from . import limits
 from .events import ORIGIN_HEADER
 from .service import StudioService
@@ -384,7 +391,9 @@ def _under_state_lock(endpoint):
         # no stale regions: a state-changing request's answer carries every
         # region of its page whose state it moved (`StudioService.refresh`)
         page = svc.view_of(req) if req.method not in _READS else None
-        with svc.state.lock:
+        # (live once it has the lock, never while it waits for it: what holds
+        # it may be a render this would pause)
+        with svc.state.lock, live() if page else nullcontext():
             _track_edit_before(svc.state, view, req)
             lent = _hand_before(svc.state, view, req)
             before = svc.watch_page(page) if page else None
@@ -409,7 +418,7 @@ def _under_state_lock(endpoint):
                 result = _settle(svc, req, page, before, mark, result, suppressed)
         if deferred and isinstance(result, OutsideLock):
             result = result.run()  # the lock is released: render
-            with svc.state.lock:
+            with svc.state.lock, live() if page else nullcontext():
                 # what the deferred half changed (the sound agent applies
                 # its patch edits there) is the track's too: mirrored here,
                 # or the Song page's next request would take it for a

@@ -6,11 +6,18 @@
 // - What a request is about: on Song the open block, else the selected
 //   section, which ride the form as "here" and "it"; on Synths the sound.
 // - A request shows at once, over three dots, until the server's own chat
-//   replaces it; refused, its words go back in the box.
+//   replaces it; refused, its words go back in the box. A suggestion and
+//   "Another version" are asked beside the box: what is half typed stays.
+// - An answer is the page's it was asked on. Landing on another, it is
+//   dropped but for its words (a toast): this page asks for the chat and for
+//   itself again (events.js catchUp), since what was asked is done.
 // - Enter sends, Shift+Enter is a new line, Up in an empty box brings the
-//   last request back, Esc shuts the panel.
+//   last request back, Esc shuts the panel, unless something lies over it.
+// - The framed Synths on the Song page has no panel: asking there opens this
+//   page's, about the track whose sound the frame shows.
 // - The microphone is the browser's own speech recognition.
-// Budget: <= 130 code lines.
+// 130 -> 140: an answer that lands on another page, and asking from the frame.
+// Budget: <= 140 code lines.
 (() => {
   "use strict";
   const S = (window.synthlab ??= {}), root = document.documentElement;
@@ -21,10 +28,15 @@
     editor: ["Darker and wider, with more movement", "Its settings and a two-second clip go to Gemini"],
   };
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let last = "", from = null, hear = null;
+  const asked = new WeakMap(); // a request of the panel's -> the page it was asked on
+  let last = "", beside = null, waiting = "", from = null, hear = null;
 
   function open(on) {
-    if (on) { root.dataset.ai = "open"; from = document.activeElement; } else delete root.dataset.ai;
+    if (root.hasAttribute("data-embed")) return void window.parent.synthlab?.assistant?.open(on);
+    if (on) { // (a menu's row is gone once it is pressed: back to the menu's button)
+      const row = document.activeElement?.closest("[popover]:not(#assistant *)");
+      root.dataset.ai = "open"; from = (row && document.querySelector(`[popovertarget="${row.id}"]:not(#${row.id} *)`)) || document.activeElement;
+    } else delete root.dataset.ai;
     document.cookie = `ai=${on ? "open" : ""}; max-age=${on ? 31536000 : 0}; path=/; samesite=lax`;
     paint();
     window.dispatchEvent(new Event("synthlab-geometry"));
@@ -35,10 +47,12 @@
 
   function set(el, key, value) { if (el && el[key] !== value) el[key] = value; }
   const text = (el, sel) => el?.querySelector(sel)?.textContent.trim() || "";
+  // the song track whose sound is being edited (the inspector's Sound or FX)
+  const docked = () => { const d = $("view")?.dataset.pane === "dock" && $("song-dock"); return (d && !d.hidden && d.dataset.track) || ""; };
   function about() {
     if (view() !== "song") return [text($("sound-id"), ".sid-name"), text($("sound-id"), ".sid-meta")].filter(Boolean).join(", ");
     const td = S.songGrid?.cursor(), here = td && S.songGrid.at(td), sid = S.songClock?.().sel || here?.section_id || "";
-    const tid = (here?.section_id === sid && here?.track_id) || "";
+    const tid = docked() || (here?.section_id === sid && here?.track_id) || "";
     set($("ai-section"), "value", sid); set($("ai-track"), "value", tid);
     return [text($(`trk-${tid}`), ".track-name"), text($(`sec-${sid}`), ".section-name")].filter(Boolean).join(", ") || "The whole song";
   }
@@ -50,17 +64,19 @@
     set($("ai-mic"), "hidden", !Speech); // (a whole-page morph puts the server's `hidden` back)
     if (!says || !isOpen() || !box) return;
     set($("ai-about"), "textContent", about());
-    set(box, "placeholder", says[0]); set($("ai-privacy"), "textContent", says[1]);
+    set(box, "placeholder", docked() ? "Make it darker" : says[0]); set($("ai-privacy"), "textContent", says[1]);
   }
 
   // ---- asking --------------------------------------------------------------
   function ask(words, again = false) {
-    $("ai-text").value = words;
-    $("ai-again").value = again ? "1" : "";
+    beside = { words, again: again ? "1" : "" };
     $("ai-form").requestSubmit();
+    beside = null;
   }
   function pending(words) {
-    const log = $("assistant-log"), box = Object.assign(document.createElement("div"), { className: "ai-turn ai-wait", id: "ai-wait" });
+    const log = $("assistant-log");
+    if (!log || !SAYS[view()]) return;
+    const box = Object.assign(document.createElement("div"), { className: "ai-turn ai-wait", id: "ai-wait" });
     const me = Object.assign(document.createElement("p"), { className: "ai-me", textContent: words });
     const dots = Object.assign(document.createElement("p"), { className: "ai-dots", ariaLabel: "Working on it" });
     dots.append(...[0, 1, 2].map(() => document.createElement("i")));
@@ -72,20 +88,42 @@
   const settled = () => { $("ai-wait")?.remove(); const log = $("assistant-log"); if (log) delete log.dataset.waiting; };
   document.addEventListener("submit", (e) => {
     if (e.target.id !== "ai-form") return;
-    const box = $("ai-text"), words = box.value.trim();
+    const words = (beside?.words ?? $("ai-text").value).trim();
     if (!words || $("ai-wait")) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     about();
     last = words;
   }, true);
   document.addEventListener("htmx:before:request", (e) => {
+    const ctx = e.detail.ctx;
+    if (ctx.sourceElement?.closest?.("#assistant")) asked.set(ctx, view());
     if (e.target.id !== "ai-form") return;
-    pending(last); $("ai-text").value = ""; $("ai-again").value = "";
+    pending(waiting = last);
+    if (!ctx.beside) $("ai-text").value = "";
+  });
+  document.addEventListener("htmx:config:request", (e) => {
+    const ctx = e.detail.ctx;
+    if (!beside || ctx.sourceElement?.id !== "ai-form") return;
+    ctx.beside = true;
+    ctx.request.body.set("message", beside.words); ctx.request.body.set("again", beside.again);
+  });
+  document.addEventListener("htmx:before:response", (e) => {
+    const ctx = e.detail.ctx, was = asked.get(ctx);
+    if (ctx.sourceElement?.id === "ai-form") waiting = "";
+    if (!was || was === view() || ctx.response.status >= 400) return;
+    e.preventDefault(); // no swap, and none of its events: they are the other page's
+    ctx.response.raw.body?.cancel();
+    const said = JSON.parse(ctx.hx.trigger || "{}")["studio-toast"];
+    ctx.hx.trigger = said ? JSON.stringify({ "studio-toast": said }) : "";
+    if (!said && !SAYS[view()]) S.toast?.(`The Assistant is done: see it on ${was === "song" ? "Song" : "Synths"}.`, "done");
+    htmx.ajax("GET", "/fragment/agent/log", { swap: "none", source: $("post-from") });
+    S.catchUp?.();
   });
   document.addEventListener("htmx:finally:request", (e) => {
-    if (e.target.id !== "ai-form") return;
-    settled();
-    const status = e.detail?.ctx?.response?.status;
-    if ((!status || status >= 400) && !$("ai-text").value) $("ai-text").value = last;
+    const ctx = e.detail.ctx;
+    if (ctx.sourceElement?.id !== "ai-form") return;
+    settled(); waiting = "";
+    const status = ctx.response?.status;
+    if ((!status || status >= 400) && !ctx.beside && !$("ai-text").value) $("ai-text").value = last;
     foot();
   });
 
@@ -112,13 +150,13 @@
   document.addEventListener("keydown", (e) => {
     if (!e.target.closest?.("#assistant")) return;
     const box = e.target.id === "ai-text" && e.target;
-    if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("#assistant [popover]:popover-open")) open(false);
+    if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[popover]:not([popover='manual']):popover-open, dialog[open]")) open(false);
     else if (box && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ai-form").requestSubmit(); }
     else if (box && e.key === "ArrowUp" && !box.value && last) { e.preventDefault(); box.value = last; }
   });
   document.addEventListener("focusin", (e) => { if (isOpen() && e.target.closest?.("#assistant, #song-arranger")) paint(); });
   document.addEventListener("pointerup", () => { if (isOpen()) setTimeout(paint); });
-  document.addEventListener("htmx:after:swap", page);
+  document.addEventListener("htmx:after:swap", () => { page(); if (waiting && !$("ai-wait")) pending(waiting); }); // (a page change draws the chat again)
   document.addEventListener("htmx:after:settle", paint);
   addEventListener("DOMContentLoaded", () => { paint(); foot(); });
   S.assistant = { open, ask };

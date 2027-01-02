@@ -245,13 +245,22 @@ def _take_meta(path: Path, stat: tuple) -> dict | None:
 # and WAV, and the notes' sidecars: another clip's bounce, rename or
 # delete reads nothing again
 _TAKES: LRU[tuple] = LRU(8)
+# ...and the store's listing it was last found in: a song edit asks a dozen
+# times, and each went through the name of every clip (700: 15 ms a time)
+_LISTED: LRU[tuple] = LRU(8)
 
 
 def takes(data_dir: Path) -> list[dict]:
     """Every keys take in the store, newest first: `{name, seconds, bpm,
     bars, notes (how many), kept, at, beat, sound, cleaned, fixes}`."""
+    listed = clips_sig(data_dir), dir_sig(Path(data_dir) / NOTES, ".json")
+    held = _LISTED.by_sig(str(data_dir), listed, lambda: _takes(data_dir, *listed))
+    return [dict(t) for t in held]
+
+
+def _takes(data_dir: Path, listing: tuple, notes: tuple) -> tuple:
     d = clip_dir(data_dir)
-    stats = {n: (mtime, size) for n, mtime, size in clips_sig(data_dir)}
+    stats = {n: (mtime, size) for n, mtime, size in listing}
     found, metas = [], {}
     for n, stat in stats.items():
         if not n.endswith(".meta.json"):
@@ -262,13 +271,12 @@ def takes(data_dir: Path) -> list[dict]:
         if meta is not None:
             found.append((name, stat, wav))
             metas[name] = meta
-    listing = (tuple(found), dir_sig(Path(data_dir) / NOTES, ".json"))
 
     def build() -> tuple:
         rows = [_row(data_dir, name, metas[name]) for name, *_ in found]
         return tuple(sorted(rows, key=lambda t: (-t["at"], t["name"])))
 
-    return [dict(t) for t in _TAKES.by_sig(str(data_dir), listing, build)]
+    return _TAKES.by_sig(str(data_dir), (tuple(found), notes), build)
 
 
 def cut_of(meta: dict) -> str:

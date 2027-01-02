@@ -52,7 +52,10 @@
   </section>
   {% endif %}
 {% endmacro %}
-<div class="sound-library" id="preset-list">
+{# the page that holds this very list keeps it: a stub, which the morph skips
+   (kept.py; shell.js) #}
+{% if sounds_kept %}<div class="sound-library" id="preset-list" data-kept="{{ sounds_key }}" data-stub hx-get="/fragment/sound-list" hx-trigger="load" hx-swap="outerHTML"></div>{% else %}
+<div class="sound-library" id="preset-list" data-kept="{{ sounds_key }}">
   {# client-side narrowing over user + factory cards, same machinery as the
      Library view's search: its box, #dock-filter, is in the
      dock's sticky head (views/editor.html), outside this refreshed list #}
@@ -133,3 +136,4 @@
   <button type="button" class="btn btn-s" id="dock-next" hidden>More sounds</button>
   <a class="dock-more" {{ view_link("/view/library") }}>The Library page: compare and filter →</a>
 </div>
+{% endif %}

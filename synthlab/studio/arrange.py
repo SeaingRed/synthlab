@@ -386,6 +386,20 @@ def _secs(song: Song, start: float, beats: float) -> float:
     return beats * song.beat_seconds
 
 
+def _in_tempo(song: Song, patch: Patch, start: float, seconds: float) -> Patch:
+    """The patch a note at beat `start` holding for `seconds` plays: under a
+    ramp its tempo-synced LFOs and envelope stages at the tempo the note is
+    held at (its beats over its seconds, so a note of four beats has four
+    cycles of a 1/4 LFO), which `build_song` had resolved at the opening
+    one. Every other patch and song: `patch` itself. A step's lock or a
+    curve on the same field is put on after this, and wins."""
+    if not isinstance(song, TempoSong) or seconds <= 0:
+        return patch
+    clock = song.clock
+    beats = clock.beat_at(clock.at(start) + seconds) - start
+    return at_bpm(patch, beats * 60.0 / seconds)
+
+
 def _row_breaks(breaks, cuts, pitch) -> set[int]:
     """Where one row's held notes attack again: the lane's `breaks` (a
     tiled section's repeat starts) and the row's own cuts (two notes side
@@ -662,7 +676,8 @@ def _timeline_notes(
         timeline if ordered else sorted(timeline)
     ):
         dur = _secs(song, start, dur_beats)
-        locked = _locked(patch, lk)  # its step's locks: for the whole note
+        # (its step's locks: for the whole note)
+        locked = _locked(_in_tempo(song, patch, start, dur), lk)
         span = note_span(dur, locked)
         note_n = n_samples(span, SR)
         start_sample = song.beats_to_samples(start)
@@ -683,6 +698,7 @@ def _timeline_notes(
             if tweaks
             # under a ramp a beat's length depends on where it is
             else (pitch, dur if ramped else dur_beats, vel, from_pitch, p.glide, rr)
+            + ((dur_beats,) if ramped else ())
             + (tuple(lk) if lk else ())
         )
         if key not in jobs:
@@ -736,7 +752,8 @@ def _mono_timeline(
     for k, line in enumerate(lines):
         start, _dur, pitch, vel, _slide, *lk = items[line.first]
         rr = strike(pitch)
-        locked = _locked(patch, lk)  # the line's first note's step locks
+        # (the line's first note's step locks)
+        locked = _locked(_in_tempo(song, patch, start, line.dur), lk)
         span = note_span(line.dur, locked)
         n = n_samples(span, SR)
         at = song.beats_to_samples(start)
@@ -768,6 +785,8 @@ def _mono_timeline(
                 cut,
                 rr,
             )
+            # under a ramp its synced rates are where it starts
+            + ((start,) if isinstance(song, TempoSong) else ())
             + (tuple(lk) if lk else ())
         )
         if key not in jobs:

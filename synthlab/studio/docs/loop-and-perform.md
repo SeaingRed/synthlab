@@ -1007,7 +1007,9 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
   one pass (the grid's, piano.js's, the launcher's playheads and
   `S.loopBar`), the buffer loops all four. The loop's MIDI file
   (`/export/loop.mid`) writes the four passes the audio plays; a bounce
-  (`/loop/bounce`) is four passes long. Nothing changes for a loop with
+  (`/loop/bounce`), a resample and → Song as audio are **one** pass
+  (`StudioService.render(once=True)`: a bounce four times as long as its
+  loop never lined up with it; `tests/studio/test_chance_bounce.py`). Nothing changes for a loop with
   no chance.
 - **The Song carries it**: a song pattern keeps
   `note_chance` (and `note_nudge`) — → Song, a scene's →§, Scene → Song,

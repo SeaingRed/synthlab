@@ -153,10 +153,10 @@ class Contexts:
     def agent_context(self, view: str) -> dict:
         """The Assistant's panel on `view`: its chat, what it may be asked
         there, and whether the newest answer can be taken back from it."""
+        out = self.agent.view(view, self.state)
         if view != "song":
-            return self.agent.view(view)
+            return out
         song = self.state.song
-        out = self.agent.view("song", self.state.song_undo_state()["undo"])
         asks = songask.suggestions(song, gemini=out["available"])
         return out | {"chips": [(q, q) for q in asks], "empty": not song["sections"]}
 

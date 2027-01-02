@@ -85,6 +85,7 @@ class LoopRender:
     store: RenderStore
     song_levels: LRU[tuple[float, float]]
     song_memo: LRU[dict]
+    section_memo: LRU[tuple]
     stem_levels: LRU[dict]
     loop_held: looplevel.Held | None
     lane_swaps: dict[int, looplevel.Swap]
@@ -106,6 +107,7 @@ class LoopRender:
         self.stems = StemCache(store=self.store)
         self.song_levels = LRU(1024)
         self.song_memo = LRU(16)
+        self.section_memo = LRU(256)
         self.stem_levels = LRU(4096)
         self.loop_held = None
         self.lane_swaps = {}
@@ -129,13 +131,16 @@ class LoopRender:
         register: str | None = None,
         arrangement: Arrangement | None = None,
         parts: tuple[str, ...] | None = None,
+        once: bool = False,
     ) -> RenderInputs:
         """`_view_inputs` (what `view` sounds like: its docstring) as the
         loop plays it — the loop's own stack whichever hand is being edited,
         and the second hand's lanes with it (`_both_hands`): a loop whose
         notes rest by chance is several passes of its grid, each rolled
         afresh (`song_model.loop_passes`; every other loop is its one pass,
-        key for key)."""
+        key for key). `once`: one pass whatever rests by chance (the first
+        ▶ plays) — what becomes audio of the loop's own length: a bounce, a
+        resample."""
         asked = dict(
             patch=patch,
             chain=chain,
@@ -153,7 +158,7 @@ class LoopRender:
             inp = self._view_inputs(view, **asked)
             if loop and mix:  # a sound tried on the edited lane, in the loop
                 inp = self._both_hands(inp)
-        return sm.loop_passes(inp, LOOP_CAP_SECONDS)
+        return inp if once else sm.loop_passes(inp, LOOP_CAP_SECONDS)
 
     def _both_hands(self, inp: RenderInputs) -> RenderInputs:
         """A loop with the other hand's lanes after its own (state/hands.py
@@ -341,6 +346,7 @@ class LoopRender:
         register: str | None = None,
         arrangement: Arrangement | None = None,
         parts: tuple[str, ...] | None = None,
+        once: bool = False,
     ) -> RenderResult:
         """THE way the studio renders a loop: what `view` sounds like
         (`render_inputs`, with an audition's `patch`/`chain`/`mix`, or a
@@ -366,6 +372,7 @@ class LoopRender:
             register=register,
             arrangement=arrangement,
             parts=parts,
+            once=once,
         )
         result = self._ensure(inp)
         if post is None:

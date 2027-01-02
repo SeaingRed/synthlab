@@ -99,6 +99,10 @@ drawer it opens.
   page's own Esc already stands down while any popover is open
   (`song.js`: `:popover-open`), so one Esc never closes both. No island
   of its own.
+- **The rows are sent when a row changed** (`#clip-rows` is a kept block:
+  `frontend.md`, "Page weight"). Where the session uses each clip is JSON
+  beside them (`#clip-uses`), and a delete's "sure?" takes its words from
+  there as it is clicked (shell.js), so they are never as of an old row.
 - **Every redraw of it morphs** (`outerMorph`, targeted or out of band):
   the popover element survives, so it stays open and keeps its scroll
   and the keyboard's place. Anything that swaps it must do the same

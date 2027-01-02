@@ -10,6 +10,7 @@ from fastapi import Request, Response
 from .. import limits, songask, takecoach
 from .. import song_model as sm
 from ..agent.client import AgentError
+from ..agent.service import clean_message
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
 from .songedit import commit_song, edit_answer
 
@@ -38,10 +39,10 @@ def ask_song(form: dict, svc: Svc) -> Response | OutsideLock:
     (outside the lock), and are done as well as the words alone allow when
     none is, or it cannot be reached. One undo step, "ask: …", which plays.
 
-    `again=1`: another go — the last ask is taken back first, if it is still
-    the newest step, and the same words are done with another seed. Answers
-    `song-asked`: {said: [a sentence an action], reply, by: "studio" |
-    "gemini", note, again}, and is a turn of the Assistant's chat
+    `again=1`: another go — the last ask of these words is taken back first, if
+    its own step is still the newest, and the same words are done with another
+    seed. Answers `song-asked`: {said: [a sentence an action], reply, by:
+    "studio" | "gemini", note, again}, and is a turn of the Assistant's chat
     (`AgentService.log_song`)."""
     s = svc.state
     q = " ".join(form.get("q", "").split())[: songask.MAX_WORDS]
@@ -63,9 +64,11 @@ def ask_song(form: dict, svc: Svc) -> Response | OutsideLock:
 
     def commit(actions: list[dict], reply: str, by: str, note: str = "") -> Response:
         """Under the lock."""
-        took_back = again and s.song_undo_state()["undo"] == label
+        last = svc.agent.song_turn(s) if again else None
+        took_back = last is not None and last.request == clean_message(q)
         if took_back:
             s.song_undo()
+        was = s.song_undo_stamp()
         done: dict = {}
 
         def change(song):
@@ -90,7 +93,8 @@ def ask_song(form: dict, svc: Svc) -> Response | OutsideLock:
         resp = commit_song(svc, change, label=label, then=then)
         if resp.status_code < 400:
             said = {"said": done["said"], "reply": reply, "by": by, "note": note}
-            svc.agent.log_song(q, about, said, label, again=took_back)
+            step = s.song_undo_stamp()
+            svc.agent.log_song(q, about, said, step if step is not was else None)
         if took_back and resp.status_code >= 400:
             s.song_redo()  # nothing came of it: the last one stands
         return resp

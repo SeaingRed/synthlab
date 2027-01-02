@@ -39,7 +39,7 @@ import numpy as np
 from ..analysis.features import Features, extract
 from ..analysis.texture import Texture, texture
 from ..core import SR
-from ..sequencer import note_span
+from ..sequencer import carry_live, note_span
 from ..synth import Patch, Synth, at_bpm
 from .scale import BREED_SCALE, BREED_VECTOR
 
@@ -160,7 +160,7 @@ def pmap(fn, items: list) -> list:
     with _POOL_LOCK:
         if _POOL is None:
             _POOL = ThreadPoolExecutor(_WORKERS, thread_name_prefix="breed-probe")
-    return list(_POOL.map(fn, items))
+    return list(_POOL.map(carry_live(fn), items))
 
 
 def probe_many(patches: list[Patch], bpm: float = PROBE_BPM) -> list[Probe | None]:

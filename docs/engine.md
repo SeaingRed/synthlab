@@ -279,7 +279,8 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   `reverse_segment` samples — even — each played backwards once passed
   by two heads half a segment apart under sin^2 windows that sum to one;
   a head at p of its segment reads 2p + 1 behind now; fed back under
-  `REVERSE_MAX_FEEDBACK`; wet the reversed alone), `freeze` (a one-pole
+  `REVERSE_MAX_FEEDBACK`; wet the reversed alone; under a section's tempo
+  ramp its segments are cut on the beats, `_reverse_in_tempo`), `freeze` (a one-pole
   follower on the power marks a note where it crosses `threshold` and
   catches it once it falls `drop` dB under its peak: the last `size` s,
   `freeze_loop`'s quarter crossfaded, held 60 dB a `decay` down to

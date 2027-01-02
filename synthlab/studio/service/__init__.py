@@ -266,6 +266,7 @@ OWNERS: dict[str, tuple[str, ...]] = {
     # replaces them with the rest
     "song_levels": ("song", "loop"),
     "song_memo": ("song", "loop"),
+    "section_memo": ("song", "loop"),
     # each section's stems' levels, as its render recorded them (the
     # mixer's meters and Balance): written and read with the plan
     "stem_levels": ("song", "loop"),
@@ -348,6 +349,9 @@ class StudioService(
         self.song_levels: LRU[tuple[float, float]] = LRU(1024)
         # a song's section idents and gain, by content (`_song_idents`)
         self.song_memo: LRU[dict] = LRU(16)
+        # a section's parts and its render's key, by what it is made of: an
+        # edit names only the sections it touched (`_sections_named`)
+        self.section_memo: LRU[tuple] = LRU(256)
         # {track or return id: (peak, RMS)} of each section's stems at gain
         # 1, by the section's key: what its render saw (`_master_audio`)
         self.stem_levels: LRU[dict] = LRU(4096)

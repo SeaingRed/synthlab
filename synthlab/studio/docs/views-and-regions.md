@@ -50,6 +50,12 @@ unless the response already draws it (its main target, e.g. `bank_response`'s
 regions (a bodiless 204 whose state moved becomes a 200): a whole page
 (`full_view_page` marks `whole_page`), `HX-Location`/redirects, JSON,
 toasts and errors get none (htmx 4 processes OOB even on a 4xx).
+**A whole page's answer, for a page that shows the view already** (a
+sound load, an undo: `X-Kept: page=<view>`, `kept.py`) is the view alone
+(`around`): retargeted to `#view`, `outerMorph`, and it does get the
+regions drawn round the view whose watch moved, and the sound menu when
+its key did. From another view, or without the header, it is the whole
+page as before (`frontend.md`, "Page weight").
 **Suppress the form that posted** when redrawing it would drop the
 gesture: the drum grid (`drum-bank`), a drum tempo/feel edit
 (`drum-transport`), a non-structural `/fragment/arrangement`
@@ -98,6 +104,12 @@ includes**: it sits in `base.html`'s top bar (`sampler-and-clips.md`,
   `routing._form` leaves the parsed form on `request.state.form` for
   that. A post that carries none (every post from outside the drawer)
   redraws it unfiltered.
+
+- **Its rows are kept** (`#clip-rows`, `kept.clips_key`): a song edit
+  moves the undo ring, so where clips are used, so this region's watch —
+  and with the drawer open every row went with every edit (1.8 MB at 700
+  clips). Where a clip is used is now said once, beside the rows
+  (`#clip-uses`), and the rows come only when a row changed.
 
 Its watch runs on every page, so it is the dearest thing the snapshot
 does where clips are many: 0.75 ms with 30 clips and 12 separated Lab

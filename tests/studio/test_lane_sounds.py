@@ -78,7 +78,7 @@ def test_the_menu_holds_every_sound_once_a_page_and_marks_layers_and_stars(clien
     assert any(label.startswith("Core · ") for label in groups)
     for view in ("perform", "editor", "song", "drums"):
         page = client.get(f"/view/{view}").text
-        assert page.count('<template id="lane-sounds">') == 1, view
+        assert page.count('<template id="lane-sounds"') == 1, view
         assert page.count('id="sound-pick"') == 1, view
     page = client.get("/view/perform").text
     assert '<option value="preset:Starlight stack" data-layered>' in page
@@ -86,7 +86,7 @@ def test_the_menu_holds_every_sound_once_a_page_and_marks_layers_and_stars(clien
     # a view swap redraws no page frame: the menu asks for itself again
     s.save_preset("Saved since")
     again = client.get("/fragment/sound-menu").text
-    assert '<template id="lane-sounds">' in again
+    assert '<template id="lane-sounds"' in again
     assert '<option value="preset:Saved since">' in again
 
 

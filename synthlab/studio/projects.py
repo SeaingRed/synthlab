@@ -36,7 +36,7 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 
 from ..synth import Patch
-from . import limits, schema, songdiff, songhistory
+from . import limits, schema, songdiff, songhistory, voicekeep
 from .state.model import STATE_VERSION, Arrangement, _patch_to_json, map_clip_refs
 
 log = logging.getLogger("synthlab.studio")
@@ -190,6 +190,7 @@ def save(
     project's meta and id; it is the open one. It is a version too, named
     `note` (`songhistory.add`; `by`: "save" a person's, "auto")."""
     data_dir, now = state.data_dir, current(state.data_dir)
+    voicekeep.keep(data_dir)
     project = state.project_payload()
     if now and not new:
         pid, name = now["id"], now["name"]
@@ -241,6 +242,7 @@ def autosave(state) -> None:
             save(state, by="auto")
         return
     _seed(data_dir, now["id"])
+    voicekeep.keep(data_dir)
     project = state.project_payload()
     about = _about(now["name"], project)
     songhistory.add(data_dir, now["id"], about, project, by="auto")

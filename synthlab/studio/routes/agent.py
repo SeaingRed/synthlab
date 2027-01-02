@@ -7,12 +7,17 @@ the studio lock only to validate and snapshot (`AgentService.begin`), and
 the Gemini calls happen after the lock is released — a 10 s model answer
 must never stall /health, a slider or a key. Each round of tool calls
 re-takes the lock to apply and render. Every answer is the whole page (the
-panels, layer strip, FX racks and the drawer's log all moved) or a toast.
+panels, layer strip, FX racks and the chat all moved) or a toast.
+
+An answer is made for the page that asked. Whoever asked may be on another by
+the time it lands, and only the browser knows: static/assistant.js then drops
+it and asks for the chat (`GET /fragment/agent/log`) and its own page again.
 """
 
 from __future__ import annotations
 
 from fastapi import Request, Response
+from fastapi.responses import HTMLResponse
 
 from ..routing import OutsideLock, StrForm, Svc, render_outside_lock, studio_router
 from .song import song_undo
@@ -43,19 +48,25 @@ def agent_turn(request: Request, form: StrForm, svc: Svc) -> Response:
     return OutsideLock(whole_page)
 
 
+@router.get("/fragment/agent/log")
+def agent_log(request: Request, svc: Svc) -> Response:
+    """The chat as the page asking shows it, out of band: for an answer that
+    came back to another page than it was asked on."""
+    return HTMLResponse(svc.oob_regions(request, "assistant-log"))
+
+
 @router.post("/fragment/agent/undo")
-def agent_undo(request: Request, svc: Svc) -> Response:
+def agent_undo(request: Request, form: StrForm, svc: Svc) -> Response:
     """Undo turn: the whole stack as it was before the newest turn; on the
-    Song page, the song as it was before the request (its newest step)."""
+    Song page, the song as it was before the request, while its step is the
+    newest (`turn`, the one whose button was pressed: a second press must not
+    take back the turn before it)."""
     if svc.view_of(request) == "song":
-        step = svc.state.song_undo_state()["undo"]
-        turn = svc.agent.view("song", step)["undo"]
-        if turn is None:
+        turn = svc.agent.song_turn(svc.state)
+        if turn is None or form.get("turn", str(turn.id)) != str(turn.id):
             return svc.toast(
                 "The song has been edited since: Ctrl+Z goes back a step at a time."
             )
-        turn.undone = True
-        svc.agent._save_log()
         return song_undo(request, svc)
     err = svc.agent.undo(svc)
     return svc.toast(err) if err else svc.full_page_with_preview(request)

@@ -246,6 +246,11 @@ FX included. Keep it that way: never add a second tiling.
   of a 480 s, 8-synth song. That is what lets `MAX_SONG_SECONDS` be
   480. Against a float64 master: 1e-7 of full scale, the same LUFS and true peak, at most one
   LSB in the 16-bit file. The "peak" export never goes through it.
+- **A section's key is made once** (`svc.section_memo`, 256): its parts
+  and `section_key`, by the content of that section, the patterns it
+  plays and the song's head. An edit compares both songs' sections, and
+  rebuilding every one was 60 % of a repeats edit. Not used for a
+  song that holds long audio.
 - **Memos**: `svc.song_memo` holds a song's section idents and gain by
   content (`_song_content_key`), `svc.song_levels` holds each pass's
   levels (`song_play.levels`, one `core.scan` — measured by the
@@ -399,15 +404,19 @@ what is played keeps the echo time of the tempo it was played at
 (`effects._echoes_in_tempo`: the input cut a beat at a time, at most
 sixteen stretches a cycle, each through the unit at its own time, summed).
 The first echo is on the grid to a twentieth of its length; later ones
-drift from it while the tempo moves on. That costs up to sixteen delays. Not followed:
-`reverse` (a synced one runs at the section's opening tempo: its segments
-are laid end to end from the start, and lengths that change would leave
-them off the beat or overlapping), a patch's own synced LFOs and envelope
-times (resolved once, `at_bpm`: a note is rendered without knowing where it
-starts) and the live keys, which play at the opening tempo. A chain that
-follows a ramp has `ramp_fx` in its stem key (`render._chain_clock`), as has
-every ramped section's key (`section_key`: the master's units follow as
-well); a section without a ramp keeps its render and its key. A stem key
+drift from it while the tempo moves on. That costs up to sixteen delays.
+**A reverse delay** cuts its segments on the ramp's beats
+(`effects._reverse_in_tempo`), each as long as the tempo makes it and
+played back sample for sample, its two heads' windows read off the beat.
+**A sound's own synced LFOs and envelope stages** are resolved a note at a
+time (`arrange._in_tempo`): at the tempo the note is held at, its beats over
+its seconds, so a four-beat note has four cycles of a 1/4 LFO (even ones:
+inside a note the rate does not move); a step's lock or a curve on the same
+field wins. Not followed: the live keys, which play at the opening tempo. A
+chain that follows a ramp has `ramp_fx` in its stem key
+(`render._chain_clock`), a lane whose sound is synced `ramp_sync`
+(`_ramp_synced`), and every ramped section's key `ramp_fx` (`section_key`:
+the master's units follow as well); a section without a ramp keeps its render and its key. A stem key
 carries the meter and the ramp only when set
 (`render._bar_clock`).
 

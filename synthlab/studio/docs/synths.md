@@ -177,7 +177,8 @@ them). Two parts:
 - **The play deck** (`#play-deck` in `views/editor.html`,
   `static/playdeck.js`): the looper, the XY pad, the Perform FX and the
   bass check, **one at a time over the keys, or none**. Which is open is
-  `<html data-play>`, kept per browser (`synthlab.playdeck`). A pane put
+  `<html data-play>`, kept per browser (`synthlab.playdeck`; in the Song
+  page's frame, which has no looper, `synthlab.playdeck.frame`). A pane put
   away goes on working — the looper's loops play round and Space still
   records — so its tab carries a lamp, and a recording begun with the deck
   shut opens it. The panes are not modules of the workspace.

@@ -172,8 +172,9 @@ def regenerate(song, sid, seed):
 def backup(state):
     from hashlib import sha256
 
-    from . import projectzip
+    from . import projectzip, voicekeep
 
+    voicekeep.keep(state.data_dir)
     data = projectzip.build(state.project_payload(), state.data_dir)
     projectzip.read(data)
     key = sha256(data).hexdigest()

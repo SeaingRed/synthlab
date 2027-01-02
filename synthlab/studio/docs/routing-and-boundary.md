@@ -153,6 +153,17 @@ exception) and `flush()` writes it at shutdown
 lock. A new route needs nothing: take `form: StrForm` and write it as a
 plain `def`.
 
+### An edit comes before the renders behind it
+
+**A request that changes something is live work while it holds the lock**
+(`routing.py`, `sequencer.live`; `tests/studio/test_edit_priority.py`).
+A song edit never waited for the lock: the plan renders outside it. It
+took turns on the GIL with a dozen render threads, so 0.1 s of Python
+took 0.3-0.7. Now a background render stands aside at its next kernel
+(`render-and-caches.md`, "An edit's render goes first"). Live only once
+the lock is held, never while waiting for it: what holds it may be a
+render this would pause. A GET is not live.
+
 ### Long renders run outside the lock
 
 **Long renders run outside the lock** (`@render_outside_lock`,

@@ -46,7 +46,10 @@
 //    weight"). 190 -> 200.
 // 200 -> 210: the mod matrix at rest; nothing measured while nothing moved.
 // 210 -> 229: a big window's spare height opens the sections at rest (`fill`).
-// Budget: <= 240 code lines.
+// 229 -> 252: a whole page's answer (a sound loaded) keeps the folds (`arrived`):
+// the morph took them off, so every load unfolded all 36 sections and laid the
+// page out again to fold them.
+// Budget: <= 252 code lines.
 
 (() => {
   "use strict";
@@ -198,15 +201,30 @@
     const ctls = run.flatMap((n) => [...n.querySelectorAll("input, select")]).filter((c) => c.offsetParent && !c.closest("[popover]"));
     return ctls.length > 0 && ctls.every((c) => c.closest(".param[data-idle]") || still(c));
   };
+  // a whole page's morph brings heads without our marks: they stay as they stand (nothing unfolds
+  // to be folded again) and are told from one the hand has on show by being in `arrived`
+  const arrived = new Set();
+  const OURS = new Set(["data-seen", "data-rest", "data-rested", "tabindex", "role", "aria-expanded", "title"]);
+  globalThis.htmx?.registerExtension?.("bench-rest", {
+    htmx_before_morph_attr(el, { attrName, newValue }) {
+      if (newValue !== null || !(OURS.has(attrName) || attrName === "style")) return;
+      if (el.hasAttribute("data-seen")) { arrived.add(el); return attrName === "style"; }
+      if (attrName === "data-rested" || (attrName === "style" && el.matches(".pcol"))) return false;
+    },
+  });
   // what a rest is decided from, read without unfolding anything: the same as last time, nothing to do
   // (unfolding to measure lays the whole page out twice)
   let known = "";
   const told = (heads) => heads.map(([h, run]) => [!!h.offsetParent, h.hasAttribute("data-seen"), h.dataset.rest, opened.has(keyOf(h)),
+    h.dataset.rest === "open" && arrived.has(h) && !opened.has(keyOf(h)),
     run.every((n) => n.hasAttribute("data-rested")), ...run.flatMap((n) => [...n.querySelectorAll("input, select")]).map((c) => (c.closest(".param[data-idle]") || still(c) ? 1 : 0))].join()).join(";")
     + Object.values(document.querySelector("#view[data-switches]")?.dataset ?? {}).join() + routes().map((r) => r.src).join();
-  function rest() {
+  let later = 0;
+  function rest(now) {
     const heads = [...document.querySelectorAll(HEADS)].map((h) => [h, runOf(h)]);
-    if (told(heads) === known) return;
+    if (told(heads) === known) return arrived.clear();
+    // (the answer is on the screen first: what rests in it is measured after that frame)
+    if (arrived.size && now !== true) { later ||= setTimeout(() => { later = 0; rest(true); }); return; }
     for (const [, run] of heads) run.forEach((n) => n.removeAttribute("data-rested")); // measured as laid out unfolded
     document.querySelectorAll("#patch > .pcol").forEach((c) => c.style.removeProperty("--room"));
     const rests = heads.map(([h, run]) => !!h.offsetParent && atRest(run, h)); // every read before any write
@@ -214,7 +232,7 @@
     // a section folds as its page arrives (a head not yet `data-seen`: a load, a morph), and stays as it
     // was after: an edit's own swaps find the idle marks a beat behind, and never fold what is on show
     heads.forEach(([h, run], i) => {
-      const may = !h.hasAttribute("data-seen") || h.dataset.rest === "folded" || h.dataset.rest === "room";
+      const may = !h.hasAttribute("data-seen") || arrived.has(h) || h.dataset.rest === "folded" || h.dataset.rest === "room";
       h.setAttribute("data-seen", "");
       const own = h.matches("h4") ? ["title"] : []; // (a legend's title is its panel's note)
       if (!rests[i]) { for (const a of ["data-rest", "tabindex", "role", "aria-expanded", ...own]) h.removeAttribute(a); return; }
@@ -225,6 +243,7 @@
       if (fold) run.forEach((n) => n.setAttribute("data-rested", ""));
     });
     fill(heads, tall);
+    arrived.clear();
     known = told(heads);
   }
   // a big window (style.css 17.3, 2200 px): a column's spare height opens its folded sections, top

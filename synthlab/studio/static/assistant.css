@@ -23,7 +23,11 @@ html[data-clips="pinned"] { --ai-r: var(--clips-w); }
   html[data-ai="open"]:is([data-page="editor"], [data-page="song"]) #toasts { right: calc(var(--ai-w) + var(--ai-r, 0px) + var(--s4)); }
   html[data-ai="open"]:is([data-page="editor"], [data-page="song"])[data-deck="bottom"] #deck-panel { right: calc(var(--ai-w) + var(--ai-r, 0px)); }
 }
-@media (max-width: 1399px) { .assistant { box-shadow: var(--e3); } }
+/* (and under the top dock, which lies over everything at the top edge: its
+   own head stays in reach, and so does the strip) */
+@media (max-width: 1399px) {
+  html[data-ai="open"]:is([data-page="editor"], [data-page="song"]) .assistant { top: var(--top-h, 0px); box-shadow: var(--e3); }
+}
 
 /* ---- its button, at the end of the status strip ------------------------ */
 .ai-open { display: none; align-items: center; gap: 7px; height: 17px; margin-left: var(--s2); padding: 0 11px 0 9px; font: inherit; font-size: var(--fs-s);

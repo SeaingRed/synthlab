@@ -556,9 +556,28 @@ def test_requests_that_cannot_start_are_toasts(tmp_path):
         },
     )
     assert r.status_code == 422 and "Synths" in r.text
-    svc.agent.tokens_used = svc.agent.config.token_budget
-    r = turn(client)
-    assert r.status_code == 422 and "budget" in r.text
+    for spent in ("tokens_used", "turns_used"):
+        svc.agent.tokens_used = svc.agent.turns_used = 0
+        setattr(svc.agent, spent, 10**9)
+        r = turn(client)
+        assert r.status_code == 422 and "budget" in r.text
+        # it names the controls by their names on the page
+        for name in ("What it has used", "Start a new budget"):
+            assert name in r.text and name in client.get("/view/editor").text
+
+
+def test_the_chat_alone_is_the_asking_pages(tmp_path):
+    """`GET /fragment/agent/log`: what a page asks for when an answer made for
+    another one came back to it."""
+    client, _svc, _ = agent_client(tmp_path, [Reply("Nothing to do.")])
+    turn(client, "darker please")
+    at = {**EDITOR, "HX-Current-URL": "http://testserver/view/song"}
+    r = client.get("/fragment/agent/log", headers=at)
+    assert r.status_code == 200 and "darker please" in r.text
+    assert "hx-swap-oob" in r.text and 'id="view"' not in r.text
+    off = {**EDITOR, "HX-Current-URL": "http://testserver/view/drums"}
+    assert "ai-turn" in r.text  # a page without the panel: no conversation
+    assert "ai-turn" not in client.get("/fragment/agent/log", headers=off).text
 
 
 # --- no key, no SDK -----------------------------------------------------------------

@@ -252,8 +252,9 @@ def test_the_rollback_spares_exactly_the_fields_persist_owns_alone():
     # `coach` (the loop coach's runtime thread, written by loopcoach.py
     # outside the package) is persist's alone too, but as a field a load
     # drops: a failed load must put it back like the rest of the session. So
-    # is `version_due`, when the song's next automatic version is due
-    load_drops = {"coach", "version_due"}
+    # is `version_due`, when the song's next automatic version is due, and
+    # `session_no`, which counts the sessions
+    load_drops = {"coach", "version_due", "session_no"}
     assert (
         set(Persistence._SAVE_FIELDS)
         == {f for f, owners in state.OWNERS.items() if owners == ("persist",)}

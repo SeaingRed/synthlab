@@ -340,6 +340,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/export/song/loudness"),
     (["GET"], "/export/stems.zip"),
     (["GET"], "/factory/{name}/audition.wav"),
+    (["GET"], "/fragment/agent/log"),
     (["GET"], "/fragment/bass"),
     (["GET"], "/fragment/chordlib"),
     # the clip library drawer: its list for a search, itself when opened
@@ -371,6 +372,7 @@ EXPECTED_ROUTES = [
     (["GET"], "/fragment/song/check"),
     (["GET"], "/fragment/song/clips"),  # the browser's Clips tab, as it opens
     (["GET"], "/fragment/song/take/menu"),  # a placed take's menu, as it opens
+    (["GET"], "/fragment/sound-list"),  # Synths' Sounds list, again (kept.py)
     (["GET"], "/fragment/sound-menu"),  # the one sound menu, again (soundmenu.js)
     (["GET"], "/fragment/vocal"),  # the live vocal chain's panel, when it opens
     (["GET"], "/fragment/voice/voices"),  # the AI voices a search finds

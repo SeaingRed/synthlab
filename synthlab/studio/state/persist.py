@@ -77,6 +77,7 @@ class Persistence:
     _save_timer: threading.Timer | None
     _unsaved: bool
     version_due: float
+    session_no: int
     edits: int
     board_epoch: int
     baselines: dict
@@ -188,7 +189,8 @@ class Persistence:
     def project_payload(self) -> dict:
         """Everything save() writes (including its own "v"), tagged so
         import can recognise it, and the Voice page beside it
-        (`voicekeep.payload`: in files of its own, so in no state.json)."""
+        (`voicekeep.payload`: in files of its own, so in no state.json). What
+        writes it somewhere keeps the page's take first (`voicekeep.keep`)."""
         from .. import voicekeep
 
         voice = {"voice": voicekeep.payload(self.data_dir)}
@@ -206,6 +208,7 @@ class Persistence:
         from .. import voicekeep
 
         self.version_due = 0.0  # another session: its versions start over
+        self.session_no += 1
         self.save()
         try:
             voicekeep.restore(self.data_dir, data.get("voice"))
@@ -506,12 +509,14 @@ class Persistence:
         """A clip `clips.rename_clip` has moved from `old` to `new`: every
         persisted reference follows it (`rename_clip_refs`), so do the
         songs in the undo ring (not an undo step: the file itself moved)
-        and the Lab chop it was kept from (`labchops.clip_renamed`)."""
+        the Lab chop it was kept from (`labchops.clip_renamed`) and the
+        Voice page's carrier (`voice.clip_renamed`)."""
         self.rename_clip_refs(old, new)
         self.song_undo_remap(lambda c: new if c == old else c)
         labchops.clip_renamed(self.data_dir, old, new)
-        from .. import projects  # lazy: projects reads this package's model
+        from .. import projects, voice  # lazy: projects reads this package's model
 
+        voice.clip_renamed(self.data_dir, old, new)
         projects.remap_clips(self.data_dir, lambda c: new if c == old else c)
 
     def rename_clip_everywhere(self, old: str, new: str) -> bool:

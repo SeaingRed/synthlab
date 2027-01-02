@@ -660,11 +660,15 @@ class History:
         return False
 
     # -- the song's ring ---------------------------------------------------------
-    # A step is {label, key, song, size}: the whole song as it was before
+    # A step is {label, key, song, size, stamp}: the whole song as it was before
     # one edit (the object the session held: an edit commits a fresh copy,
     # so keeping the old one costs no copy), what to call the edit, and the
     # control it came from. Undo swaps the session's song with the newest
     # step's and moves the step to the redo stack; a new edit empties that.
+    # `stamp` is which step it is, one object from push to the end, however
+    # often it is undone and redone: {"undone": bool}. Who made the edit keeps
+    # it (a turn of the Assistant) and knows its step from another of the same
+    # label, and whether it stands, after the ring has let go of it too.
 
     SONG_UNDO_CAP = 48
     # the steps' songs as compact JSON, both stacks together. Measured: a
@@ -711,7 +715,8 @@ class History:
         return len(json.dumps(song, separators=(",", ":"), default=str))
 
     def _song_step(self, before: dict, label: str, key: str | None) -> None:
-        step = {"label": label, "key": key, "song": before}
+        stamp = {"undone": False}
+        step = {"label": label, "key": key, "song": before, "stamp": stamp}
         self._song_undo.append({**step, "size": self._song_size(before)})
         self._song_redo = []
         del self._song_undo[: -self.SONG_UNDO_CAP]
@@ -776,6 +781,7 @@ class History:
             return None
         step = source.pop()
         sink.append({**step, "song": self.song, "size": self._song_size(self.song)})
+        step["stamp"]["undone"] = sink is self._song_redo
         self.song = self._song_undo_head = step["song"]
         self._song_undo_at = -math.inf  # the next edit is a fresh step
         self._song_sound_sync()
@@ -802,6 +808,11 @@ class History:
             "depth": len(self._song_undo),
             "undone": [s["key"] for s in self._song_redo if s["key"]],
         }
+
+    def song_undo_stamp(self) -> dict | None:
+        """Which step is the newest: its own `stamp`, or None."""
+        self._song_ring(self.song)
+        return self._song_undo[-1]["stamp"] if self._song_undo else None
 
     def song_undo_sound(self, track_id: str, label: str) -> None:
         """Synths is about to edit a track's sound in place: remember the

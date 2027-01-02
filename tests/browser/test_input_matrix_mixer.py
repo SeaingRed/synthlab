@@ -613,3 +613,34 @@ def test_mix_asks_for_the_plan_once_and_lets_go_of_it(studio, server):
     page.locator('nav a[href*="/view/drums"]').first.click()
     page.wait_for_selector('#view[data-view="drums"]')
     page.wait_for_function("() => plans.open === 0")
+
+
+@pytest.mark.parametrize("size", [(1366, 768), (1920, 1000)])
+def test_every_strips_rows_line_up(tiled, server, size):
+    """A synth's match knob had a row of its own, so the kit's and a
+    recording's faders ran further down and every knob under them sat lower."""
+    from fastapi.testclient import TestClient
+
+    open_, _bare = tiled
+    hx = {"HX-Request": "true", "HX-Current-URL": f"{server.url}/view/mixer"}
+    c = TestClient(server.app, base_url=server.url)
+    c.post("/song/start", data={"style": "trance"}, headers=hx)
+    c.post(
+        "/song/mix/strip/" + server.state.song["tracks"][1]["id"],
+        data={"send.0": "0.4"},
+        headers=hx,
+    )
+    page = open_("mixer", *size)
+    rows = page.evaluate(
+        """() => [...document.querySelectorAll('.mix-strip[data-strip]')].map((s) =>
+             [s.dataset.kind, ...['.fader', '.mix-ms', '[name=pan]', '[name=duck]',
+               '[name="eq.low"]', '.mix-rack'].map((q) =>
+               Math.round(s.querySelector(q).getBoundingClientRect().bottom))])"""
+    )
+    assert {"synth", "drums"} <= {r[0] for r in rows}
+    assert len({tuple(r[1:]) for r in rows}) == 1, rows
+    faders = page.evaluate(
+        """() => [...document.querySelectorAll('.mix-strip .fader')].map((f) =>
+             Math.round(f.getBoundingClientRect().bottom))"""
+    )
+    assert len(set(faders)) == 1, faders  # the returns' too

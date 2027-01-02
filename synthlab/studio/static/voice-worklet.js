@@ -387,7 +387,8 @@ class SynthlabVoice extends AudioWorkletProcessor {
 
   onMessage(m) {
     // a note that knows its end (the keys arp's `end`): its off waits here with it, so no stalled page leaves it on
-    if (m.end) { (this.due ??= []).push({ type: "noteOff", id: m.id, at: m.end }); m = { ...m, end: 0 }; }
+    // (queued after its start: the two can fall in one block)
+    if (m.end) { this.onMessage({ ...m, end: 0 }); (this.due ??= []).push({ type: "noteOff", id: m.id, at: m.end }); return; }
     // a note due later (the keys arp's `at`): held for its block (process)
     if (m.at && m.at > currentTime && (m.type === "noteOn" || m.type === "noteOff")) { (this.due ??= []).push(m); return; }
     if (m.type === "tables") { this.setTables(m.meta, m.data); return; }

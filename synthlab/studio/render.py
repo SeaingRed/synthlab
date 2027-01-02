@@ -32,7 +32,7 @@ from ..effects import pan as fx_pan
 from ..effects import to_stereo
 from ..params import ENV_SYNC_TIMES, MOD_SLOTS
 from ..sequencer import Song, is_live, live, live_blocked, yield_to_live
-from ..synth import Patch, Synth
+from ..synth import Patch, Synth, at_bpm
 from . import guitar, notefeel
 from .arrange import (
     NoteMemo,
@@ -752,6 +752,15 @@ def _bar_clock(arr: Arrangement) -> dict:
     return out
 
 
+def _ramp_synced(patch: Patch, arr: Arrangement) -> dict:
+    """A lane's stem key under a ramp, when its sound has a tempo-synced
+    rate or stage: each note plays it at its own tempo
+    (`arrange._in_tempo`), where it once played the opening one. Absent for
+    every other sound, so no other key moves."""
+    synced = getattr(arr, "ramp", None) and at_bpm(patch, arr.bpm) is not patch
+    return {"ramp_sync": 1} if synced else {}
+
+
 def _arp_keyed(mode, pattern: dict, arr: Arrangement) -> dict:
     """A stem payload's arp pattern entries: the pattern (when there is one
     of its own) and the key a step's `tr` counts in — only for a lane whose
@@ -966,6 +975,7 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 "curves": inp.curves or {},
                 **({"curve_at": list(inp.curve_at)} if inp.curve_at else {}),
                 **_timing(lane),
+                **_ramp_synced(inp.patch, lane),
                 **({"breaks": sorted(breaks)} if breaks else {}),
                 **({"gain": inp.main_gain} if inp.main_gain != 1.0 else {}),
                 **({"arp": [list(arp[0]), *arp[1:]]} if arp else {}),
@@ -1005,6 +1015,7 @@ def _stem_jobs(inp: RenderInputs) -> list[_StemJob]:
                 "layer": lay,
                 "velocities": under.velocities,
                 **_timing(under),
+                **_ramp_synced(Patch.from_dict(lay["patch"]), under),
                 # (its pattern rides in `lay`; the key it transposes in here)
                 **_arp_keyed(lay.get("arp_mode"), {}, under),
             },
@@ -2059,8 +2070,9 @@ def section_key(parts, clip_root) -> str:
             # FX-parameter lanes ride the stems' chains, not `inp`
             **({"fx_auto": parts.fx_auto} if parts.fx_auto else {}),
             # a ramp: the synced effects, the master's among them (not in
-            # this key), follow it; absent without one
-            **({"ramp_fx": 1} if parts.arr.ramp else {}),
+            # this key), follow it, and (2) a synced reverse delay and the
+            # sounds' own synced rates; absent without one
+            **({"ramp_fx": 2} if parts.arr.ramp else {}),
             # the mixer: pans and sends sit on the finished stems, the
             # returns are stems of their own; absent without any
             **({"mix": parts.mix} if parts.mix else {}),

@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextvars
 import os
 import threading
+import time
 import zlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -23,6 +24,7 @@ import numpy as np
 
 from . import drums as dr
 from . import effects as fx
+from ._native import before_kernel
 from .core import SR
 from .sampler import Strikes
 
@@ -135,9 +137,14 @@ LIVE = contextvars.ContextVar("synthlab_live_render", default=False)
 # ...and while one runs, a background render's next note or stem waits for
 # it (`yield_to_live`): a pool of its own was not enough — some 30 song
 # threads still took turns on the GIL with it (a knob 0.6-1.0 s, not 60 ms).
-_live = {"n": 0, "blocked": 0}
+_live = {"n": 0, "blocked": 0, "since": 0.0}
 _live_cv = threading.Condition()
 LIVE_YIELD_S = 2.0  # the longest a background job waits: never starved
+# ...and a job already running stops at its next kernel (`stand_aside`), for
+# at most this long after the live work began: an edit is a tenth of a second
+# of Python, and a dozen renders taking turns on the GIL made it half a one
+LIVE_PAUSE_S = 1.0
+_BACKGROUND = ("note_", "stem_", "section_")  # the shared pools' threads
 
 
 def is_live() -> bool:
@@ -149,6 +156,8 @@ def live():
     """A render someone waits on: its notes take `_live_note_pool`, and the
     background renders' jobs hold back until it is done."""
     with _live_cv:
+        if not _live["n"]:
+            _live["since"] = time.monotonic()
         _live["n"] += 1
     token = LIVE.set(True)
     try:
@@ -185,6 +194,41 @@ def yield_to_live() -> None:
     if _live["n"] and not _live["blocked"] and not is_live():
         with _live_cv:
             _live_cv.wait_for(lambda: not _live["n"] or _live["blocked"], LIVE_YIELD_S)
+
+
+def stand_aside() -> None:
+    """A background render's next kernel: wait while live work runs, so a
+    job that began before it gives up the GIL too. Only on the shared pools'
+    threads — whoever else renders is waited on by someone — and never past
+    `LIVE_PAUSE_S` from when the live work began, whatever it waits for
+    itself (a lock a paused job holds: `live_blocked` is the quick way out,
+    this the certain one)."""
+    if not _live["n"] or _live["blocked"]:
+        return
+    here = threading.current_thread().name
+    if not here.startswith(_BACKGROUND) or LIVE.get():  # (`carry_live`)
+        return
+    with _live_cv:
+        left = _live["since"] + LIVE_PAUSE_S - time.monotonic()
+        if left > 0:
+            _live_cv.wait_for(lambda: not _live["n"] or _live["blocked"], left)
+
+
+before_kernel(stand_aside)
+
+
+def carry_live(fn: Callable) -> Callable:
+    """`fn` for another pool's thread, as live as the thread asking: a live
+    job handed to a shared pool would hold back for the very request that
+    waits on it."""
+    if not is_live():
+        return fn
+
+    def run(*args):
+        with live():
+            return fn(*args)
+
+    return run
 
 
 def render_each(thunks: list) -> list:

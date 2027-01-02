@@ -123,8 +123,9 @@ def take_song(request: Request, form: RawForm, svc: Svc) -> Response:
 def voice_ai(form: StrForm, svc: Svc) -> Response | OutsideLock:
     """The words said or sung (`aivoice.say` / `sing`), then put where the
     editor says new audio goes (`voice.land`): in place of the take, after
-    it, or at the picked part. The words and the style are sent to Google;
-    no audio is."""
+    it, or at the picked part. Another project opened while it was made has a
+    page of its own: the voice is kept as a clip instead. The words and the
+    style are sent to Google; no audio is."""
     s = svc.state
     ask = aivoice.clean({k: form[k] for k in aivoice.DEFAULTS if k in form})
     lab.write_lab(s.data_dir, ai=ask)
@@ -137,6 +138,7 @@ def voice_ai(form: StrForm, svc: Svc) -> Response | OutsideLock:
     key = f"{arr.root.rstrip('0123456789')} {arr.scale_name.replace('_', ' ')}"
     bpm = float(arr.bpm)
     sung = ask["mode"] == "sing"
+    asked_in = s.session_no
 
     def run() -> Response:
         try:
@@ -150,6 +152,14 @@ def voice_ai(form: StrForm, svc: Svc) -> Response | OutsideLock:
             return svc.toast(str(err))
         said = f"AI voice: {aivoice.spoken(ask['text']).strip()[:60]}"
         with s.lock:
+            if s.session_no != asked_in:
+                kept = free_clip_name(s.data_dir, "AI voice")
+                save_clip(s.data_dir, kept, x, cap=lab.MAX_TAKE_SECONDS)
+                return _panel(
+                    svc,
+                    "Another project was opened while the voice was made: it is "
+                    f"in Clips as “{kept}”.",
+                )
             lab.land(s.data_dir, x, said, form, words=words)
             return _panel(svc, **{"voice-made": {}})
 

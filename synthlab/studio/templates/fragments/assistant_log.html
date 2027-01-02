@@ -73,7 +73,7 @@
       {% elif t.where == "song" and a.undo is sameas t %}
       <div class="ai-acts" role="group" aria-label="This change">
         <button type="button" class="btn btn-s" data-i="dice" data-ai-again="{{ t.request }}" title="The same words again: this one is taken back first">Another version</button>
-        <button type="button" class="btn btn-s" data-i="undo" hx-post="/fragment/agent/undo" hx-swap="none"
+        <button type="button" class="btn btn-s" data-i="undo" hx-post="/fragment/agent/undo" hx-vals='{"turn": "{{ t.id }}"}' hx-swap="none"
                 title="Take it back (Ctrl+Z)">Undo</button>
       </div>
       {% endif %}

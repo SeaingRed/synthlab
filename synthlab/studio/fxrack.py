@@ -82,6 +82,8 @@ LFO_SYNC = (
     "1/4 triplet",
     "1/8 triplet",
 )
+# a delay's own (`_DELAY_BEATS`), in the order its stored index has always had
+DELAY_SYNC = ("off (s)", "1/4", "1/8", "dotted 1/8", "1/16", "1/8 triplet")
 LFO_BEATS = (0.0, 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 0.75, 2.0 / 3.0, 1.0 / 3.0)
 assert len(LFO_BEATS) == len(LFO_SYNC)
 
@@ -169,7 +171,7 @@ FX_UNITS: dict[str, dict] = {
             "insert": (0.0, 5.0, 0.0),
             "insert_amt": (0.0, 1.0, 0.5),
         },
-        "choices": {"insert": fx.DELAY_INSERTS},
+        "choices": {"sync": DELAY_SYNC, "insert": fx.DELAY_INSERTS},
         "added": ("damping", "insert", "insert_amt"),
     },
     "reverb": {
@@ -364,7 +366,7 @@ FX_UNITS: dict[str, dict] = {
             "insert": (0.0, 5.0, 0.0),
             "insert_amt": (0.0, 1.0, 0.5),
         },
-        "choices": {"insert": fx.DELAY_INSERTS},
+        "choices": {"sync": DELAY_SYNC, "insert": fx.DELAY_INSERTS},
         "added": ("insert", "insert_amt"),
     },
     # effects.bandpass twice at `centre`, `width` octaves wide, then driven
@@ -533,7 +535,7 @@ FX_UNITS: dict[str, dict] = {
             "insert": (0.0, 5.0, 0.0),
             "insert_amt": (0.0, 1.0, 0.5),
         },
-        "choices": {"insert": fx.DELAY_INSERTS},
+        "choices": {"sync": DELAY_SYNC, "insert": fx.DELAY_INSERTS},
         "added": ("insert", "insert_amt"),
     },
     # a spring tank: dispersive (every echo a chirp — `drip`), dark (`tone`)
@@ -696,6 +698,7 @@ FX_UNITS: dict[str, dict] = {
             "feedback": (0.0, 0.9, 0.3),
             "mix": (0.0, 1.0, 0.5),
         },
+        "choices": {"sync": DELAY_SYNC},
     },
     # a freeze: a released note hangs on — the last `size` s held as a loop
     # once the note falls `drop` dB under its peak, until the next note
@@ -2846,12 +2849,15 @@ def clean_chain(units) -> list[dict]:
         params: dict = {}
         raw = u.get("params")
         raw = raw if isinstance(raw, dict) else {}
+        choices = spec.get("choices") or {}
         for name, (lo, hi, default) in spec["params"].items():
             try:
                 v = float(raw.get(name, default))
             except TypeError, ValueError, OverflowError:  # a 400-digit JSON int
                 v = default
             params[name] = min(hi, max(lo, v))
+            if choices.get(name) is DELAY_SYNC:  # a knob once, read whole
+                params[name] = float(int(params[name]))
             if name in spec.get("choices", ()) or name in spec.get(
                 "whole", ()
             ):  # a choice: its index
@@ -3206,7 +3212,7 @@ class RampClock:
 
 
 _RAMP_LFOS = frozenset({"chorus", "phaser", "flanger", "autofilter", "tremolo"})
-_RAMP_ECHOES = frozenset({"delay", "tape_echo", "pingpong"})
+_RAMP_ECHOES = frozenset({"delay", "tape_echo", "pingpong", "reverse"})
 _RAMP_CLOCKED = frozenset({"gate", "beat_repeat", "stop"})
 
 

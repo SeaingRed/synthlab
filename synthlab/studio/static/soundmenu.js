@@ -27,7 +27,10 @@
 //   swap the sound as they go (debounced), so a playing ▶ Play or song is
 //   heard through each (`song-changed` {now}: where it stands). One open,
 //   or one run of steps on the button, is one `browse` token: ONE undo step.
-// Budget: <= 211 code lines.
+// - a `select[data-options]` (the A/B slots' "Load", Sound DNA's donor; a
+//   macro's targets) is filled from the template it names as its popover
+//   opens: 1,600 options drawn into every answer otherwise.
+// Budget: <= 222 code lines.
 
 (() => {
   "use strict";
@@ -212,6 +215,17 @@
     const layered = btn.closest(".lib-card")?.hasAttribute("data-layered") ?? false;
     if (stack() < 2 && !layered) { at = { card: btn, lib: true }; return send("", "whole"); }
     open(btn, { card: btn, layered, lib: true });
+  }, true);
+
+  document.addEventListener("beforetoggle", (e) => {
+    if (e.newState !== "open") return;
+    for (const sel of e.target.querySelectorAll("select[data-options]:not([data-filled])")) {
+      const all = $(sel.dataset.options)?.content.cloneNode(true), was = sel.value;
+      if (!all) continue;
+      sel.replaceChildren(...[...sel.options].filter((o) => !o.value), ...all.children);
+      sel.dataset.filled = ""; // (the next morph takes it off, and the options with it)
+      [...sel.options].find((o) => o.value === was)?.setAttribute("selected", "");
+    }
   }, true);
 
   document.addEventListener("input", (e) => { if (e.target.id === "spk-q") filter(); });

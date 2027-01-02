@@ -126,12 +126,15 @@ class Refresh:
         moved since `before`, out of band — except one the response already
         draws (its main target, or an outer region carrying an inner one)
         and the `suppressed`. Only an HTML answer that swaps part of the
-        page gets regions: a whole page (`full_view_page`), a redirect or
+        page gets regions: a whole page (`full_view_page`, unless it answered
+        `around`: the view alone, to a page that shows it), a redirect or
         an `HX-Location`, an error or a toast, JSON or a WAV need none.
         A bodiless 204 whose state moved becomes a 200 carrying them.
         `moved` is `self.moved(view, before)` when the caller already has
         it (the route wrapper, which also announces it: `announce`)."""
-        if not isinstance(response, Response) or getattr(response, "whole_page", False):
+        if not isinstance(response, Response):
+            return response
+        if getattr(response, "whole_page", False) and not hasattr(response, "around"):
             return response
         headers = response.headers
         if any(h in headers for h in ("hx-location", "hx-redirect", "hx-refresh")):

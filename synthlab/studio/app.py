@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -43,6 +44,7 @@ from . import (
     projects,
     security,
     soundfind,
+    voicekeep,
     workspace,
 )
 from .fxrack import chain_browser
@@ -275,6 +277,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # kept voice takes nothing names any more (beside the start, not in it)
+        sweep, root = voicekeep.sweep, app.state.data_dir
+        threading.Thread(target=sweep, args=(root,), daemon=True).start()
         yield
         # end the /events streams (under uvicorn the signal handler has
         # already: it waits for open connections before it gets here)

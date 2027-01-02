@@ -49,9 +49,15 @@ browsing ("The drawer's sound: change it while it plays"). So:
   song), or the next mirror would put the undone edit back;
 - **a framed page drops its shell**: `Sec-Fetch-Dest: iframe` ->
   `<html data-embed>` (`service/page.py`), which hides the rail, the top
-  dock, the banner, the looper and the layers. Framing is same-origin only
-  (`security.CSP` `frame-ancestors 'self'`, `X-Frame-Options:
-  SAMEORIGIN`);
+  dock, the banner, the looper, the layers and the piano. It keeps the play
+  bar and, on the Sound tab, the play deck's other three panels: the XY pad,
+  Effects (Perform FX: what the frame itself plays, not the song) and Bass
+  check, without its link to the Low roots page (leaving Synths ends the
+  edit). Which one is open is kept apart from Synths' own
+  (`synthlab.playdeck.frame`). Evolve's "Ask the Assistant" opens this
+  page's Assistant, about the track ("Ask for a part"). Framing is
+  same-origin only (`security.CSP` `frame-ancestors 'self'`,
+  `X-Frame-Options: SAMEORIGIN`);
 - **the playing song follows mid-pass**: songdock.js hears every request
   the framed page finishes and dispatches `song-changed` with `{now}`;
   song.js re-reads the plan and `swapNow` crossfades (40 ms) the PLAYING
@@ -570,7 +576,10 @@ recording (an octave, a reverb print) is its own audio and does not follow.
 
 **The Assistant on this page** (`agent.md`, "UI"; `POST /song/ask`,
 `studio/songask.py`): plain words to a part on the timeline, one
-undo step, which then plays. `read` turns the words into actions (`OPS`:
+undo step, which then plays. While the inspector shows a track's Sound or
+FX, "it" is that track, whatever block is under the cursor: "make it darker"
+turns the sound in the frame. It is not the sound agent of Synths: on a
+track's sound it does darker, brighter and louder or quieter. `read` turns the words into actions (`OPS`:
 part, busier / sparser / again, tone, level, clear) over the generators in
 `gen/`; it is `sure` when every word that asks for something was understood,
 and then **nothing is sent anywhere**. Otherwise Gemini answers with the same

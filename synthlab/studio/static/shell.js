@@ -35,7 +35,12 @@
 // 6. The views' jump keys, Alt+Shift+1…0 in the rail's order.
 // 7. Full screen (#fullscreen-btn, the rail): the Fullscreen API on the
 //    whole document; pressed while it holds, however it was left (Esc).
-// Budget: <= 130 code lines (118 -> 130: preserve #sound-dock / #preset-list scroll across htmx swaps).
+// 8. The blocks a page keeps (studio/kept.py): a request that morphs names
+//    the `data-kept` blocks its target holds (`X-Kept`), and the stub the
+//    answer draws for one is skipped: the block stays as it is. `page=` says
+//    which view the page shows: the answer is then that view alone.
+// Budget: <= 158 code lines (118 -> 130: preserve #sound-dock / #preset-list
+// scroll across htmx swaps; -> 158: the kept blocks).
 
 (() => {
   "use strict";
@@ -181,6 +186,37 @@
   };
   document.addEventListener("htmx:after:swap", restoreDock);
   document.addEventListener("htmx:after:settle", () => { restoreDock(); dockScroll = null; });
+
+  // ---- the blocks the page keeps ------------------------------------------
+  globalThis.htmx?.registerExtension("kept", {
+    htmx_config_request(el, { ctx }) {
+      const into = typeof ctx.target === "string" ? document.querySelector(ctx.target) : ctx.target;
+      const morphs = /Morph/.test(ctx.swap || "") && into;
+      // (any answer may carry the clip drawer out of band, and it morphs)
+      const held = [...document.querySelectorAll("[data-kept]:not([data-stub])")]
+        .filter((b) => b.id === "clip-rows" || (morphs && into.contains(b))).map((b) => `${b.id}=${b.dataset.kept}`);
+      const view = morphs && into === document.body && document.getElementById("view")?.dataset.view;
+      if (view) held.push(`page=${view}`);
+      if (held.length) ctx.request.headers["X-Kept"] = held.join(" ");
+    },
+    htmx_before_morph_node(was, { newNode: n }) {
+      if (!n.hasAttribute?.("data-stub") || was.dataset.kept !== n.dataset.kept || was.hasAttribute("data-stub")) return;
+      was.querySelector(".just-saved")?.classList.remove("just-saved"); // (said once: the next answer's list has no such row)
+      return false;
+    },
+    // the dock's own measures (keysbar.js) are not the server's to take: without
+    // them it was a page wide for a frame, and everything was laid out twice more
+    htmx_before_morph_attr: (el, { attrName }) => (attrName === "style" && el.id === "keys-dock" ? false : undefined),
+  });
+
+  // a clip's "sure?" asks with where it is used now (the drawer's head), not
+  // as of when its row was drawn: before htmx reads it off the button
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("#clip-rows .del button"), at = b && document.getElementById("clip-uses");
+    if (!at) return;
+    const said = JSON.parse(at.dataset.uses)[b.closest("[data-name]")?.dataset.name];
+    if (said) b.setAttribute("hx-confirm", said); else b.removeAttribute("hx-confirm");
+  }, true);
 
   // ---- the status strip's task line ---------------------------------------
   const box = document.getElementById("toasts");

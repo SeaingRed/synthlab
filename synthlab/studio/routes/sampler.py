@@ -341,12 +341,13 @@ def sampler_record(
 def sampler_resample(request: Request, form: StrForm, svc: Svc) -> Response:
     """Resample: `source=loop` is the Perform loop as ▶ plays it there
     (synths, drums, clips, FX), `phrase` the Synths ▶ render — the same
-    audio ⏺ Bounce keeps, straight into a sampler. This layer's rack and
-    curves are in it, so they are cleared with the load (`_baked_in`)."""
+    audio ⏺ Bounce keeps (one pass of a loop with chance), straight into a
+    sampler. This layer's rack and curves are in it, so they are cleared with
+    the load (`_baked_in`)."""
     source = form.get("source", "loop")
     view = "perform" if source == "loop" else "editor"
     try:
-        audio = svc.render(view).audio()
+        audio = svc.render(view, once=True).audio()
     except RenderError as err:
         return svc.toast(str(err))
     if sv.silent(audio):
@@ -358,7 +359,7 @@ def sampler_resample(request: Request, form: StrForm, svc: Svc) -> Response:
     # took and the way back — nothing else on the page names the change
     s: StudioState = svc.state
     what = "the working loop" if source == "loop" else "the phrase"
-    bars = plural(svc.render_inputs(view).arr.bars, "bar")
+    bars = plural(svc.render_inputs(view, once=True).arr.bars, "bar")
     say = (
         f"Layer {s.active_layer + 1} is now a sampler of {what} ({bars}): "
         f"chop it in Source. Ctrl+Z gives “{s.patch.name or 'the sound'}” back."
@@ -396,8 +397,9 @@ def sampler_rebake(request: Request, form: StrForm, svc: Svc) -> Response:
     rack = s.fx_chain("layer") or []
     chain = {"main_fx": fxrack.active(rack), "curves": s.curves, "layers": None}
     try:
-        inp = svc.render_inputs("editor", patch=s.patch, chain=chain, mix=False)
-        audio = svc.render("editor", patch=s.patch, chain=chain, mix=False).audio()
+        asked = {"patch": s.patch, "chain": chain, "mix": False, "once": True}
+        inp = svc.render_inputs("editor", **asked)
+        audio = svc.render("editor", **asked).audio()
     except RenderError as err:
         return svc.toast(f"Couldn't resample: {err}")
     secs = len(audio) / sampler.SR
