@@ -3,8 +3,8 @@
 The song model beside the working loop, the Song contracts (model,
 bridges, recording, risers, automation lanes — on the level, a sound's
 fields and an FX unit's parameters — whole stems, block spans) and the
-Song page (the playlist: a bar ruler over time-true lanes, zoom, seek, the
-edges; pool, drawer, pattern making, drags onto a lane, the shared
+Song page (the playlist: a bar ruler over time-true tracks, zoom, seek, the
+edges; pool, drawer, pattern making, drags onto a track, the shared
 step-grid macros), the song's undo ring and the drawer's solo audition.
 Section rendering, playback, export and MIDI are in
 `song-render-export.md`.
@@ -13,10 +13,10 @@ Index: `README.md`.
 ## Song model beside the working loop
 
 **Song model beside the working loop** (`state.song`, `song_model.py`,
-`song_bridge.py`): the loop (patch/arrangement/layers) is the only
-render input for the other views. A section's main lane is its
-first synth track (song order) with a pattern; the other lanes are
-layers — `place_lanes` keeps a loop's main lane first when it adds one.
+`song_bridge.py`): the working loop (patch/arrangement/layers) is the only
+render input for the other views. A section's main track is its
+first synth track (song order) with a pattern; the other tracks are
+layers — `place_lanes` keeps a loop's main layer first when it adds one.
 `state.song_edit_track` (runtime only) marks a synth track whose sound
 Synths is editing; `routing._under_state_lock` calls
 `mirror_patch_to_track()` after every route, the one place every patch
@@ -27,17 +27,17 @@ mutation passes through.
 ("The inspector" below). `/song/track/{id}/edit-sound` with `dock=1`
 stays on the Song page and frames **Synths itself** (`/view/editor`; the
 Drum Lab for the drums track's kit), editing that track, and moves the
-open block to it. **A lane's sound menu** (the `<select>` in a synth
+open block to it. **A track's sound menu** (the `<select>` in a synth
 track's head, `POST /song/track/{id}/sound`, `sound=<source>:<name>` as
 `sounds.find` knows it; the list is `sounds.menu`: yours,
 factory, recipes, the core library's categories, the library's families
 — on the page ONCE, as `<template id="lane-sounds">`
 (`fragments/sound_menu.html`, base.html's: Perform's
-lane heads search the same list), and copied into a menu by
-soundmenu.js as it is reached for: ~150 options a lane inside the
+layer heads search the same list), and copied into a menu by
+soundmenu.js as it is reached for: ~150 options a track inside the
 arranger's region were redrawn with every edit) swaps the track's patch in
 one undo step — a recipe or a saved format-2 sound brings its FX and
-curves, a plain patch leaves the lane's FX — and the notes, level and
+curves, a plain patch leaves the track's FX — and the notes, level and
 mix stay. The dock follows a sound picked for the track it holds. The
 editor drawer's head picks the same track sound, searchable and
 browsing ("The drawer's sound: change it while it plays"). So:
@@ -51,7 +51,7 @@ browsing ("The drawer's sound: change it while it plays"). So:
   `<html data-embed>` (`service/page.py`), which hides the rail, the top
   dock, the banner, the looper, the layers and the piano. It keeps the play
   bar and, on the Sound tab, the play deck's other three panels: the XY pad,
-  Effects (Perform FX: what the frame itself plays, not the song) and Bass
+  Effects (Perform FX: they bend the song too, `pfx.js` `hold`) and Bass
   check, without its link to the Low roots page (leaving Synths ends the
   edit). Which one is open is kept apart from Synths' own
   (`synthlab.playdeck.frame`). Evolve's "Ask the Assistant" opens this
@@ -70,24 +70,24 @@ browsing ("The drawer's sound: change it while it plays"). So:
   plays — and play beside the song;
 - its watch is the track alone (`_w_track_edit`), so nothing else
   redraws the frame; a whole-view refetch morphs round it (checked).
-**The dock is where a lane is edited first**: a lane's name
+**The dock is where a track is edited first**: a track's name
 and its ✎ open it; the whole page is the other choice — "Open on the
 Synths page ↗" / "Open on the Drum Lab page ↗" in the track's ⋯ menu,
 and "↗" on the bar. While it is open it **follows what is reached for**:
-a cell or a pool pattern opened in the drawer moves it to that lane
-(`routes/song.py` `_dock_follows`: a pattern's first lane in song
-order; an audio lane leaves it where it was). Closed, nothing opens it.
+a cell or a pool pattern opened in the drawer moves it to that track
+(`routes/song.py` `_dock_follows`: a pattern's first track in song
+order; an audio track leaves it where it was). Closed, nothing opens it.
 
 **The drums track's kit** is the same edit made from the Drum Lab
-(`state.edit_track` on a drums track -> `_edit_kit`): the loop's kit
+(`state.edit_track` on a drums track -> `_edit_kit`): the working loop's kit
 (`song_bridge.KIT`: `drum_params` / `drum_mix` / `drum_samples`) and
 `fx_drums` are set aside in `_edit_saved` (`kit`), the track's stand in
 their place, `track_edit_view()` says "drums", and a request from the
 Drums view mirrors them into the track (`_kit_sound`). The saved
-session keeps the loop's own (`persist._live_payload`), the song's undo
+session keeps the working loop's own (`persist._live_payload`), the song's undo
 ring takes the kit as one step (`history._TRACK_SOUND`), "Add loop to
-song" and "Make this loop a song" end the edit first (the loop's OWN
-sound and kit go in). **The Drum Lab's grid and bank stay the loop's
+song" and "Make this loop a song" end the edit first (the working loop's OWN
+sound and kit go in). **The Drum Lab's grid and bank stay the working loop's
 beat** — a song's beats are its patterns — and the banner there says so.
 
 **Another tab does not close it**: a second tab of the studio refreshes
@@ -103,15 +103,15 @@ view, and the opening page going elsewhere, end it.
 `track_heard`, through `LoopRender.heard` — `do_render` and
 `preview_trigger` only, so the agent's measure, a bounce and a resample
 keep the sound's own render): one loop of **the block last opened in
-the drawer** — a cell of this lane, or the first section where the
+the drawer** — a cell of this track, or the first section where the
 drawer's pool pattern plays on it — else the first section that plays
 the track (`song_bridge.heard_section`), at the song's level
 (`song_head_gain`): **this pattern** alone (`state.song_edit_hear`
 "alone", the default — `/song/cell/..wav`'s render, "Solo this cell":
-the pattern clicked and no other lane) or **in the mix** ("mix":
+the pattern clicked and no other track) or **in the mix** ("mix":
 `/song/section/{id}.wav?loop=1`'s render, every track, the mixer, the
 master chain). The drawer's answer carries `dock-reheard` while the dock
-holds a synth lane, and songdock.js has the frame render again (a plain
+holds a synth track, and songdock.js has the frame render again (a plain
 fetch of `/fragment/preview` from the frame, so it is not taken for an
 edit), so the frame's next ▶ is the block just opened. No second render path; cached under the section's key +
 ":meter" so Synths' readouts are measured. It renders a copy of the
@@ -124,16 +124,16 @@ trance song's pad: −14.8 dB rms vs −32.9 in the song) and not sound the
 same. While a synth track is edited, the sound
 bar shows **Hear** (the radios ride the bar's post, `edit_hear` in
 `fragment_arrangement`) and the song's tempo and key in place of the
-loop's phrase, bpm and key, which ▶ does not play (the loop's root and
+loop's phrase, bpm and key, which ▶ does not play (the working loop's root and
 scale ride along hidden: an absent key would reset; `#t-bpm` carries the
 song's tempo unnamed, for audio.js's bar-line swap); `sound_id` names the
 track instead of "Layer n of 4"; the layer strip is one line (the slots
-are the loop's, and picking one ends the edit). A track no section plays
+are the working loop's, and picking one ends the edit). A track no section plays
 keeps the phrase, in the song's key (`render_inputs`). Pinned by
 `test_play_on_synths_hears_the_track_at_its_level_in_the_song`.
 
 **Not built**: the Mix view (FX, returns) and the Voice lab in the bar,
-and the lane played by the live voice in time with the song (the
+and the track played by the live voice in time with the song (the
 real-time path).
 
 ## Song contracts, in one place
@@ -147,7 +147,7 @@ synth ≤ 8, audio ≤ 3; the sound lives on the
 track, and so may a `role`: `songcraft.md`), a pattern pool
 shared by reference (the notes live in the pattern; `make_unique` /
 `variation` fork one cell), sections (bars, repeats, `cells`
-{track: pattern}, `audio` takes at 0-based `at_bar`, and — only when a
+{track: pattern}, `audio` audio blocks at 0-based `at_bar`, and — only when a
 block is trimmed — `spans`, "Block spans" below), and — only when
 the song holds one — `long`, whole stems on the timeline ("Long audio"
 below). Every node is in `schema.SONG` with caps in `limits.py`.
@@ -185,7 +185,7 @@ pattern to the longest that does.
 
 ### Bridges
 
-(With two hands a section takes both hands' lanes, and gives each its own
+(With two hands a section takes both hands' layers, and gives each its own
 back: `synths.md`, "Two hands".)
 
 **Bridges**: `loop_to_section` ("Add loop to song"), `section_to_loop`
@@ -195,8 +195,8 @@ edits pool patterns by id and never touches the working loop.
 `section_to_loop` runs `section_loop` (the render bridge)
 then `song_bridge.to_loop`, which turns the pieces into loop state:
 a layer whose pattern has other bars/steps than the main lane's is
-regridded (`song_model._regrid`) and every lane tiled onto one grid of
-lcm(lane bars) (capped at 4) — the loop has one step grid; each layer
+regridded (`song_model._regrid`) and every track tiled onto one grid of
+lcm(track bars) (capped at 4) — the working loop has one step grid; each layer
 gets its pattern's `seq`, its track's `curves`, and `silent` when only
 the mix muted it. `loop_to_section` writes a layer's `seq` back into
 its pattern (`layer_note_data`).
@@ -205,7 +205,7 @@ its pattern (`layer_note_data`).
 pattern | audio, `POST /loop/song`; `loop-and-perform.md`, "Loops"):
 not the working loop but a loop from the store, as a new last section of
 its bars, one song undo step — **pattern**: its notes a pool pattern on a
-synth track that plays its sound and its other sounding lanes
+synth track that plays its sound and its other sounding layers
 (`song_bridge.add_lanes_section`: `place_lanes` and `intern_pattern` as
 "Add loop to song" uses them, no beat and no drums track); **audio**: its
 take — the audio ⏺ Rec recorded with it, or its synths rendered first —
@@ -215,7 +215,7 @@ its tempo and key. A loop in another meter makes a section in its meter.
 
 **Where it lands, and what it asks** (`studio/tosong.py`, `tests/studio/test_to_song.py`):
 `/loop/song` also takes `section_id` + `track_id` + `at_bar` (a drop on a
-lane, "Drags onto a lane" below: the loop's main lane — or a beat — a
+track, "Drags onto a track" below: the working loop's main layer — or a beat — a
 pool pattern in that cell from that bar of the pass to the section's end,
 a block span when it is not bar 1; **in the track's own sound**, by
 design: a pattern on a track plays that track) and `at_section` (a
@@ -227,16 +227,16 @@ press, each choice the same post with one more value, or a link; the song
 is untouched until one is picked):
 
 - **The 8-synth-track cap** (`song_bridge.place_lanes(onto=)`,
-  `TrackCap`): a lane with no track to reproduce its sound and no room for
+  `TrackCap`): a layer with no track to reproduce its sound and no room for
   one names its sound and the synth tracks the section does not use yet;
   each is offered twice — "<track>: becomes <sound>" (`replace`: the
-  track's patch, FX, curves, gain and mute become the lane's — every
+  track's patch, FX, curves, gain and mute become the layer's — every
   section it plays in hears it) and "<track>: keeps <its sound>"
   (`keep`), plus "Free a track on Song ▸". The pick goes back as `onto`
-  (JSON, [[track id, how], …], taken in order by each lane that needs a
+  (JSON, [[track id, how], …], taken in order by each layer that needs a
   track), so a scene of two new sounds asks twice. A track a choice puts
-  out of song order makes a layer the main lane by song order (the main
-  lane alone plays its track's curves).
+  out of song order makes a layer the main track by song order (the main
+  track alone plays its track's curves).
 - **Already in the song** (`tosong.already`): a plain → Song (no place
   given, not `again`) whose new section would hold nothing another
   section does not already hold — every pattern in its cells (the pool's
@@ -265,11 +265,11 @@ of a step on a note's start step) and its chance lane (`note_chance`) —
 a step's timing only on a note, no chance of 1), so no pattern from
 before them gains a key or moves its content hash
 (`song_bridge._NOTE_OPTIONAL`: `note_data`, `layer_note_data`,
-`section_loop`'s main lane; `pattern_seq` / `lane_render` for a layer,
+`section_loop`'s main track; `pattern_seq` / `lane_render` for a layer,
 regridded with its notes; `songops`' windows; the drawer's tools carry
 them as the loop's do, a grid post keeps the timing on the notes still
-there; `to_loop` puts them back on the loop). So → Song as a pattern, a
-scene's →§, Scene → Song and a drop on a lane play a free-played loop as
+there; `to_loop` puts them back on the working loop). So → Song as a pattern, a
+scene's →§, Scene → Song and a drop on a track play a free-played loop as
 it plays — the section's onsets are the loop's (`test_song_chance.py`,
 `tests/browser/test_song_chance.py`, ±12 ms from the audio). A section's
 render, its chunks, the mixdown, the stems and the MIDI export read them
@@ -290,17 +290,17 @@ cycle from its own place (`SectionParts.curve_at`;
 `tests/studio/test_take_exact.py`).
 
 **What "Add loop to song" carries** (the Song page's button, Perform's
-and Synths' **→ Song**, `loop-and-perform.md`): the main lane and every
-sounding layer as note patterns on synth tracks; the drum lane on the
-grid as the section's beat; the clip lane as takes. **Every other
+and Synths' **→ Song**, `loop-and-perform.md`): the main layer and every
+sounding layer as note patterns on synth tracks; the drums layer on the
+grid as the section's beat; the clip lane as audio blocks. **Every other
 variation of the beat that holds hits** (`StudioState.loop_beats`: A–D
-in `beat_vars`, session-only on the loop) goes into the pool too — a
+in `beat_vars`, session-only on the working loop) goes into the pool too — a
 section holds one pattern a track, so they wait there, "<section> beat
 B", for a cell to take (the section's own is then "<section> beat A",
 its letter); one identical to a pattern already in the pool is that
 pattern (`intern_pattern`). **The kit**: the first loop into a song makes
-its drums track from the loop's kit; after that the drums track keeps
-its own (`ensure_drums_track`) and the loop's beat plays through it — →
+its drums track from the working loop's kit; after that the drums track keeps
+its own (`ensure_drums_track`) and the working loop's beat plays through it — →
 Song says so and offers `POST /song/drums/loop-kit`, which puts the
 loop's `KIT` (the voices' shaping, the mixer, the rows' samples, not the
 drum bus FX) on that track: every section's beat changes with it, one
@@ -344,13 +344,13 @@ empty value is the song's again), the head a chip.
   `--bs` base bars wide — a base bar is a 4/4 bar at the song's tempo, a
   6/8 bar 0.75 of one, a bar at 80 bpm in a 120 song 1.5, a ramp's bars
   their average — through one CSS rule (`.song-view [style*="--bs:"]`
-  rescales `--bar-w` off `--bar-w-base`), so every block, echo, take and
+  rescales `--bar-w` off `--bar-w-base`), so every block, echo, audio block and
   lane inside it follows. The ruler draws a run of ticks a section
   (`.ruler-seg`) and its numbers where their bars are; songline.js maps
   bars and x through the heads' `data-x0` / `data-bs` (the marker, the
   range brace, a ruler click, an edge drag). A song with no timed
   section has none of these attributes.
-- **Takes and long audio keep their own speed**, placed in seconds from
+- **Audio blocks and long audio keep their own speed**, placed in seconds from
   their bar through that section's clock; they are never stretched.
   The jam cannot launch a timed section (below, "The jam").
 - **A take is recorded in its section's clock** ("Recording"): the
@@ -364,7 +364,7 @@ empty value is the song's again), the head a chip.
 ### Tuning
 
 The song has one tuning (`song["tuning"]`, a `core.TUNINGS` name, absent in
-12-TET; the topbar's select, `POST /song/meta`): → Song brings the loop's
+12-TET; the topbar's select, `POST /song/meta`): → Song brings the working loop's
 with its tempo and key (`song_bridge.song_wide`), and every section plays
 in it. A loop in the Loops list keeps none and plays in the session's. A
 MIDI file carries note numbers only: it plays in the reader's tuning.
@@ -380,14 +380,14 @@ second tiling.
 ### Recording
 
 **● Record here** (`data-rec-here`, songrec.js `begin(here)`): on a block's
-or an empty place's right-click menu, and on an audio lane's (`#lane-menu`).
-It arms that lane and records into that section at once, with no selecting
+or an empty place's right-click menu, and on an audio track's (`#lane-menu`).
+It arms that track and records into that section at once, with no selecting
 or arming first. One bar counts in, the section goes round, ■ stops. On an
-audio lane it is the microphone. While a take of notes runs the letters are
+audio track it is the microphone. While a take of notes runs the letters are
 its notes: the page's own plain keys (A, B, C, K, L) give way
 (`S.songTake().kind`). The status says "count-in…" until the first bar: a
 note before it is not kept. The keys sound as the top bar's sound; the take
-plays back in the lane's own.
+plays back in the track's own.
 
 **Recording** (`routes/song_record.py`, `record.py`, `songrec.js`):
 one armed track (runtime only). Notes: the browser stamps note-ons in
@@ -420,7 +420,7 @@ import or load, and a revert/reset of the "song" scope through
 beside Ctrl+Z is under "Undo and redo"). Mic: `/song/take` stores a PCM WAV take as
 `take-YYYYmmdd-HHMMSS` (capped at MAX_CLIP_SECONDS and kept; deleted
 again if the song refuses the placement) at its bar — a section can't
-be shortened past a take's bar; the browser shifts it by input +
+be shortened past an audio block's bar; the browser shifts it by input +
 output latency (voice.js `capture`'s `lag`), else by
 `studio_data/calibration.json` (`/song/calibration`,
 `schema.CALIBRATION`). Takes rename inline (`/song/take/{clip}/rename`; the Lab chop a take's
@@ -429,13 +429,13 @@ clip was kept from follows, `labchops.clip_renamed`).
 **Finger drums and ✦ Clean up** (`static/songtake.js`,
 `takeclean.py`, `takecoach.py`, `routes/song_record.py` `take_clean`;
 `tests/studio/test_take_clean.py`, `tests/browser/test_song_take.py`).
-- **The drums lane arms** like a synth lane. While it is armed the keys
+- **The drums track arms** like a synth track. While it is armed the keys
   A S D F G H J K and Z X C V B N M , play kick snare hat ohat clap tom
   rim crash (two keys a voice), MIDI pads play them by the General MIDI
   drum map (`midi.js` asks `S.drumNote` before the synth), and
   `#finger-drums` floats the eight pads (click, touch, pen pressure). The
   sound is the drums TRACK's kit (`GET /song/track/{id}/hit/{voice}.wav`,
-  not the loop's `/drum/{voice}/hit.wav`). Every hit goes to songrec.js
+  not the working loop's `/drum/{voice}/hit.wav`). Every hit goes to songrec.js
   (`S.onHit`); a take stamps and posts hits as it does notes, and the
   record route writes them onto the drums pattern (`record.quantize_hits` /
   `merge_hits`: a hit's velocity is its own `hits[..]["v"]`); an empty
@@ -474,15 +474,15 @@ bar, audio track — "first audio track", or a new one when the song has
 none) and a **Place** button on every clip, posting `POST
 /song/section/{id}/clip` (`clip`, `at_bar` 0-based, `track_id`;
 `song_record.place_clip` -> `sm.place_take`). It is a `commit_song`, so one
-undo step ("place clip") and no confirm; the take appears on its track
+undo step ("place clip") and no confirm; the audio block appears on its track
 and the drawer stays open on the section and bar that were chosen. The
 Sample Lab's "→ Song" calls the same `place_clip`. On the playlist a clip
-row also **drags** out of the drawer onto an audio lane, through the same
-route ("Drags onto a lane").
+row also **drags** out of the drawer onto an audio track, through the same
+route ("Drags onto a track").
 
-**A placed take** (`POST /song/take/edit`, `routes/song_record.py`;
+**An audio block** (`POST /song/take/edit`, `routes/song_record.py`;
 `sm.move_take`, `sm.remove_take`; `tests/studio/test_song_take.py`) is
-moved or removed. A take has no id, so it is named as the page draws it —
+moved or removed. An audio block has no id, so it is named as the page draws it —
 `section_id`, `track_id`, `clip`, `at_bar` (the first match). `op=move`
 takes `to_section` / `to_track` (default: where it is) and `to_bar`
 (0-based; 1-based with `bar_base=1`, the take menu's field), clamped into
@@ -506,7 +506,7 @@ at_bar, gain, …}]}` holds the whole takes and is **absent until two takes
 overlap** (so no older song or key moved); what is heard stays in
 `section["audio"]`, as pieces: a take with a `skip` (beats of its clip it
 leaves out) and a `span` (beats it plays). **The stack is never rendered**:
-the render, a move, a level and the undo ring see placed takes. Two pieces
+the render, a move, a level and the undo ring see audio blocks. Two pieces
 that meet cross over 8 ms (`arrange._piece`, `PIECE_FADE`); a piece that is
 the whole of its take again is the plain take it was.
 
@@ -539,10 +539,10 @@ The chip draws each line where it is sung (`lyrics.lines`, only the words
 whose middle a piece plays) and lights it as it plays; under 44 px wide they
 are in its tooltip.
 
-**A take's menu is fetched as it opens** (`GET /fragment/song/take/menu`,
+**An audio block's menu is fetched as it opens** (`GET /fragment/song/take/menu`,
 `fragments/take_menu.html`, songstack.js), and again after an edit while it
 is open; the playlist holds an empty shell (`data-menu`,
-`hx-morph-skip-children`). A song with a hundred takes carried a hundred
+`hx-morph-skip-children`). A song with a hundred audio blocks carried a hundred
 menus: 3,700 elements and 0.6 MB on every visit.
 
 **In the inspector** (`fragments/song_drawer.html`) each take of the list
@@ -601,7 +601,7 @@ back first. Each answer is a turn of the chat with its own Undo.
 `tests/studio/test_song_long.py`, the journey in
 `tests/browser/test_lab.py`, opt-in `tests/test_long_real.py`): a whole
 stem of a Sample Lab source (or a mix of its stems, or the recording)
-under the arrangement. A clip is 30 s and a take lives in one section;
+under the arrangement. A clip is 30 s and an audio block lives in one section;
 this is neither.
 
 - **On the song, not in a section**: `song["long"]`, at most
@@ -652,7 +652,7 @@ this is neither.
   empty = all), `gain`, `mute`, `name`, `track_id`, and `trim` (signed
   bars off its head: `sm.trim_long` moves `at_bar` and `start` together,
   so what still plays stays where it was). An audio track that holds an
-  item is not removed (named in the refusal, as for takes).
+  item is not removed (named in the refusal, as for audio blocks).
 - **Getting there**: the clip library's Stems group on this page (**→
   Song** beside each stem's download link: that stem as separated, at the
   "Place into" section and bar, with the tempo box) and the Sample Lab's
@@ -673,7 +673,7 @@ this is neither.
   `song_long` (`longaudio.rows`), and the arranger's watch adds the
   items and what is on disk **only when the song holds one**.
 - **On the playlist** (`tests/browser/test_song_playlist.py`): a strip **drags** along the timeline
-  (songdrag.js: `op=set` `bar`, and `track_id` on another audio lane),
+  (songdrag.js: `op=set` `bar`, and `track_id` on another audio track),
   keeping the bar it was grabbed by — each strip carries the item's
   first bar, its played bars and how many lie before the strip
   (`data-at`, `data-bars`, `data-skip`); the first strip's left edge
@@ -682,13 +682,13 @@ this is neither.
   play** (`op=set bars`) — songline.js's `.long-edge`, which moves only
   a tag by the pointer (the strips are drawn in the server's
   percentages); and a stem of the clip library's Stems group drags onto
-  an audio lane (`op=add`). **`op=add` also takes `bar`** (1-based, the
+  an audio track (`op=add`). **`op=add` also takes `bar`** (1-based, the
   timeline's own bar, as `set` does): `section_id` + `at_bar` can only
   name a section's first pass, and a drop may land on a repeat's.
 - **Rendering and keys**: `song-render-export.md`, "Long audio".
 - **Not built**: stretch to the song's tempo; long audio in the project
   bundle; FX or lanes on long audio (an audio track's rack and lanes move
-  its takes only — "An audio track's rack and lanes" below: a stem runs
+  its audio blocks only — "An audio track's rack and lanes" below: a stem runs
   across passes and a chain would have to as well); a pickup before the Lab's first
   bar line; a preview of the region's new place while a section's edge is
   dragged (the item stays at its bar while the sections move under it;
@@ -720,7 +720,7 @@ cell's pattern need not fill its section.
   destination's bars (a block without one fills the cell it lands on);
   `make_unique` / `variation` leave it. Shortening a section cuts its
   spans to fit; a section cannot end at or before a block's `at`
-  (refused, naming the block — as for a take).
+  (refused, naming the block — as for an audio block).
 - **`POST /song/cell/span`** (`routes/song.py`): `section_id`,
   `track_id`, `at`, `len` (a span covering the section clears it: "Fill
   section"); or `base=1` with `from` / `to`, the drawer's 1-based
@@ -740,7 +740,7 @@ cell's pattern need not fill its section.
   crosses a boundary.
 - **The render rule** is `song-render-export.md`, "Block spans": a
   section with a trimmed block is one flat cycle, its whole length (as
-  with a take or a lane), so it must fit `MAX_SECTION_SECONDS` (120 s) —
+  with an audio block or a lane), so it must fit `MAX_SECTION_SECONDS` (120 s) —
   the refusal names the block. Automation lanes still run across one
   pass of the SECTION, not the block. Everything downstream — chunks,
   the stem cache, tails, the plan, the export, stems, MIDI, solo cell —
@@ -751,7 +751,7 @@ cell's pattern need not fill its section.
   (`test_song_spans.py`; largest sample difference): one piece against
   the by-hand section's native loop 0, against it flattened 0; chunked
   2.2e-16; through track FX (reverb, drive) 0; repeats and tails into
-  the next section 0; under a level lane, a field lane on the main lane
+  the next section 0; under a level lane, a field lane on the main track
   and on a layer 0; with a whole stem under it 0; solo cell 0 LSB; each
   stem 0; the MIDI notes equal.
 - **Recording** (`record.step_of(block=)`): a note's time is taken from
@@ -760,7 +760,7 @@ cell's pattern need not fill its section.
   was played — the toast counting them ("2 notes fell outside the block
   (bars 3-4) and were not recorded."). Replace mode's window is shifted
   the same way. Five vectors in `tests/fixtures/record_vectors.json`.
-- **"Open in Perform"**: the loop has no spans (`song_bridge.to_loop`
+- **"Open in Perform"**: the working loop has no spans (`song_bridge.to_loop`
   carries none), so a trimmed block opens as its whole pattern and the
   route's toast says so.
 - **The page**: the block is drawn at its bars with its echoes
@@ -786,10 +786,10 @@ through the same clips: "Playlist tools" below): `synthlab.transitions` renders 
 the song's bpm (bars cut to the section and `MAX_CLIP_SECONDS`) into
 the clip store (`riser-up-2bar-b60-t40-124bpm`; meta `source:
 transition` + the settings, which a repeat post matches to re-place the
-clip unrendered) and places it as a take: on `track_id`, else the
+clip unrendered) and places it as an audio block: on `track_id`, else the
 first audio track, else a new "FX" audio track. `direction` up (riser,
 reversed impact) ends on the section's last bar line, down starts at
-bar 0. A refused commit deletes a clip it wrote. The take is audio: a
+bar 0. A refused commit deletes a clip it wrote. The audio block is audio: a
 later bpm change doesn't re-render it.
 
 **Six kinds** (`transitions.GENERATORS`; the form lists all
@@ -834,7 +834,7 @@ rack and lanes" below).
   lane. A layer track ignores its sound's curves — a lane is
   the one automation it plays (its render dict's `"auto"`).
 - **Render**: a section with a lane is one flat cycle the length of
-  the section (`cycle_bars`, like a take), so plan, export, stems and
+  the section (`cycle_bars`, like an audio block), so plan, export, stems and
   MIDI all follow from `section_timeline`. Field lanes are resolved
   per note by `build_song(auto=)` through `_curved_notes` /
   `_timeline_notes`: `auto` = {curves, at, n} is the lane over the
@@ -857,7 +857,7 @@ rack and lanes" below).
 - **Schema**: `LANE` / `SECTION.auto`; hostile values are clamped
   (positions, values), sorted, or dropped (unknown or non-curvable
   target, < 2 points, a second lane on a target, a lane on an empty
-  cell or on an audio track's row in a section without one of its takes,
+  cell or on an audio track's row in a section without one of its audio blocks,
   a field lane on drums or audio). Clearing a cell or removing its
   track drops its lanes; duplicating a section copies them.
 - **UI**: `POST /song/cell/auto` (`op` add / set / remove) from the
@@ -1045,7 +1045,7 @@ with one is the section with that lane drawn by hand.
 - **Racks**: the lane code addresses the TRACK's `fx` on every kind, so the
   moves do too: a synth's and a drums track's chain (the sound's, mirrored
   into the track), an audio track's rack. A cell must hold a pattern (an
-  audio track: a take) in the section (`lanes_live`), else the move is
+  audio track: an audio block) in the section (`lanes_live`), else the move is
   refused. While the sound dock is editing a synth track, its working FX are
   mirrored over the track's after each Synths request
   (`mirror_patch_to_track`), as for any lane's unit id; the song's move
@@ -1060,7 +1060,7 @@ with one is the section with that lane drawn by hand.
 
 **Effects go on anything that sounds**: a layer, one drum
 (`Arrangement.drum_fx`, absent when unset), the drum bus, an audio track,
-one take (`fx` on the take, before the track's), a mixer return, the live
+one audio block (`fx` on the audio block, before the track's), a mixer return, the live
 vocal chain, the booth, the master. Each rack's "+ add…" opens the one
 **effects browser** (`fxcatalog.py`, `fragments/fx_browser.html`,
 `static/fxbrowse.js`): every unit with a line saying what it does, grouped,
@@ -1071,7 +1071,7 @@ holds 12 (`fxrack.MAX_UNITS`), a cell 8 lanes (`limits.MAX_CELL_LANES`).
 **An audio track's rack and lanes** (`mixer.edit_rack`,
 `routes/mixer.py` `track_rack`, `song_model._own_takes`,
 `render._take_stems`; `tests/studio/test_audio_fx.py`,
-`tests/browser/test_song_audio_fx.py`). A track of takes — a mic take, a
+`tests/browser/test_song_audio_fx.py`). A track of audio blocks — a mic take, a
 clip placed from the library, a Sample Lab chop — has an FX chain and
 automation lanes like the other kinds, so a sampled loop can have its
 resonant low-pass swept open over eight bars.
@@ -1099,17 +1099,17 @@ resonant low-pass swept open over eight bars.
   and so do its pan and sends.
 - **Where its lanes live**: under the key every lane has,
   `section["auto"][track_id]` — an audio track has no cell, so the key is
-  its **row in the section**. They are read while the section holds a take
+  its **row in the section**. They are read while the section holds an audio block
   on the track (`sm.lanes_live`, the one predicate `set_lane`,
   `section_lanes` and the schema share), as a cell's are while it holds a
-  pattern; the schema drops them from a section with none (its last take
-  removed or moved away), and a section cut keeps them on a part a take of
+  pattern; the schema drops them from a section with none (its last audio block
+  removed or moved away), and a section cut keeps them on a part an audio block of
   the track lands in. Targets: `gain` and the parameters of its rack's
   units (`curves.FX_LANES`, through `_fx_lane_targets` / `fx_lane_menu` /
   `claim_fx_target` as on any track) — never a field: there is no sound.
 - **The render**: an audio track that sounds and has a rack or a lane in
-  the section (`sm._own_takes`) takes its takes out of the one shared
-  takes stem (`arr.clips`) into a stem of its own, `clips:<track id>`
+  the section (`sm._own_takes`) takes its audio blocks out of the one shared
+ audio-block stem (`arr.clips`) into a stem of its own, `clips:<track id>`
   (`SectionParts.takes`; a section with one renders through
   `_cycle_stems`). There they are placed as the shared stem places them
   and cut at the section's end, and the chain runs ONCE over the cycle and
@@ -1117,7 +1117,7 @@ resonant low-pass swept open over eight bars.
   any stem's (kept to what rings; a dry stem hands on nothing). FX lanes
   run in the chain (`fxauto.render`: the two rings, as on a synth), the
   level lane scales the finished stem past the cache. The stem is cached
-  under `cycle-takes:` (the takes and their clips' content, the chain and
+  under `cycle-takes:` (the audio blocks and their clips' content, the chain and
   its clock, the cycle, the lanes the chain plays); `section_key` adds
   `"takes"` and the lanes add `gains` / `fx_auto` under the stem's name.
   Another audio track stays in the shared stem, and the two sum to the mix
@@ -1125,7 +1125,7 @@ resonant low-pass swept open over eight bars.
 - **Absent means absent**: an audio track with an empty rack and no lane
   is not split, so a song whose audio tracks have neither keys and renders
   byte for byte as without the rack (the section keys of the routes'
-  fixture song with two takes a section are pinned); `RENDER_REV` is
+  fixture song with two audio blocks a section are pinned); `RENDER_REV` is
   unaffected. Long audio on the track stays dry: a whole
   stem runs across passes, and so would have to its chain.
 - **Measured** (white noise as the loop, `test_audio_fx.py`): a low-pass at
@@ -1133,22 +1133,22 @@ resonant low-pass swept open over eight bars.
   from 100 Hz to 12 kHz at q 2 moves it from 2.2 kHz in the section's first
   quarter to 7.8 kHz in its last.
 - **The page**: an audio track's ⋯ menu has **Effects and lanes…** (the
-  drawer on its row, in the first section that holds one of its takes),
-  and so has each take's menu (that take's section). The drawer on an
+  drawer on its row, in the first section that holds one of its audio blocks),
+  and so has each audio block's menu (that audio block's section). The drawer on an
   audio row is titled "Effects and lanes": the rack (`fieldset.drawer-fx`,
   the pedalboard classes, "+ add…", each unit's ‹ › ✕ and knobs, each
   posting itself with `hx-swap="none"`; the drawer comes back by its
   watch, a morph) and then the lanes, as a cell's — or, in a section
-  without a take of it, a line saying so. The arranger marks an automated
+  without an audio block of it, a line saying so. The arranger marks an automated
   row with `.cell-auto`, as a cell. The FX badge on the track head
   ("fx N") counts its units, as on the others.
 - **Pan and sends**: a track with either has a stem of its own
   (`sm._own_takes`), as one with a rack does; the mixer pans it and feeds
   the returns after its chain (`render._cycle_stems`). A centred track
-  with no send, rack or lane stays in the shared takes stem, so its key
+  with no send, rack or lane stays in the shared audio-block stem, so its key
   and its audio are the ones it always had.
 - **Not built**: FX on long audio; the rack edited from the Mix view's strip; live keys never
-  play takes, so nothing live changes.
+  play audio blocks, so nothing live changes.
 
 ### The mixer
 
@@ -1181,7 +1181,7 @@ edit is a `commit_song` (one undo step, saved, `song-changed`).
   when the chain holds `MAX_UNITS`), left in place at 0 afterwards. A new
   duck's release is read off the tempo (`mixer.duck_release`: 0.28 s at
   122 bpm, 0.18 s at 138). A drums track does not duck; an audio track
-  has all but the duck (its chain runs over its takes: "An audio
+  has all but the duck (its chain runs over its audio blocks: "An audio
   track's rack and lanes" above).
 - **Returns** (`song["returns"]`, at most `limits.MAX_RETURNS` = 2):
   `{id, name, fx, gain}`. The defaults are `mixer.DEFAULT_RETURNS`: "A
@@ -1313,9 +1313,9 @@ cell").
   replaces the song, and the song it replaced goes to
   `state.song_undo_push(old, label, key, window)`. So *every* edit is one
   step without code of its own — cells, the drawer's grid / tools /
-  length, sections, tracks and their mix, lanes, the pool, takes and
+  length, sections, tracks and their mix, lanes, the pool, audio blocks and
   placed clips, the Lab's beat, "Add loop to song"
-  (`state.loop_into_song`) and the loop's kit on the drums — and a new
+  (`state.loop_into_song`) and the working loop's kit on the drums — and a new
   one is covered by calling it. The routes call it through `commit_song`,
   which only turns a `SongError` into a 422 toast and answers with the
   regions. Its `label=` is what the buttons say. Never assign
@@ -1377,10 +1377,10 @@ cell").
   page uses the ring, whatever the visit left is ONE step ("sound of
   Bass") — so entering is a boundary and leaving pushes a step, if
   anything changed. *"Open in Perform"* copies a section into the
-  working loop and changes nothing in the song: no step. The loop's own
+  working loop and changes nothing in the song: no step. The working loop's own
   edits belong to Perform's pattern ring and the patch ring; they reach
   the song only through "Add loop to song", which adds a section and is
-  one step. Nothing on the Song page undoes into the loop, and nothing
+  one step. Nothing on the Song page undoes into the working loop, and nothing
   on Perform undoes into the song.
 - **The page** (`songedit.js`): the keys click the topbar's two buttons
   (their own `hx-post`: no other field on the page rides along), in
@@ -1406,11 +1406,11 @@ cell").
   restored by undo — a clip deleted by hand stays deleted, and a step
   that refers to it then plays silence there, as any missing clip does);
   the working loop.
-- **Steps hold clips by name.** A step is a whole song, and a take in
+- **Steps hold clips by name.** A step is a whole song, and an audio block in
   it is `{clip: <name>, ...}`, never audio. So: a clip *renamed* is
   renamed in every step (`song_undo_remap`); a clip *deleted* is asked
   about first — the clip library's delete counts the undo and redo
-  steps that hold it beside the live song's takes
+  steps that hold it beside the live song's audio blocks
   (`History.song_undo_clips`, `StudioState.clip_usage`) — and a step
   restored afterwards plays silence where it was; and the Sample Lab's
   "Update clip", the one deliberate overwrite of a clip's audio, changes
@@ -1445,14 +1445,14 @@ of a song never rendered yet it is 1, within a few dB, until it is known.
 Without `quick` (the jam's pads) the song's own gain is waited for.
 **Its button is "▶ Play", a `.btn-play`**, and **a pool pattern
 has one too**: `GET /song/pattern/{id}/play.wav?track=` loops a pattern
-no section plays (or not on that lane) through a lane's sound —
+no section plays (or not on that track) through a track's sound —
 `StudioService.pattern_heard`: a section of its own, the pattern's bars,
 appended to a copy of the song, then this same solo render of it at the
-song's head gain. The lane is the drawer's **through** (`song_drawer
-["through"]`, posted to `/song/drawer`; else the synth lane the dock
+song's head gain. The track is the drawer's **through** (`song_drawer
+["through"]`, posted to `/song/drawer`; else the synth track the dock
 edits, else `song_bridge.pattern_lane`), the dock follows it, and the
-dock's own ▶ plays the pool pattern through its lane too
-(`track_heard`). Changing the lane keeps the loop going through the new
+dock's own ▶ plays the pool pattern through its track too
+(`track_heard`). Changing the track keeps the loop going through the new
 one (songedit.js follows `data-solo-pattern`). So a sound is designed in
 the dock against any pattern of the pool, heard as each change lands.
 
@@ -1515,7 +1515,12 @@ and returns, the master chain.
   its first drop): sound after 10.3 -> 3.7 s, every track in after 10.2 ->
   5.5, silence in the first 55 s 22 -> 0.
 - **A source whose song moved on answers 204** (an edit while it was on its
-  way), and the page asks for the pass again.
+  way), and the page asks for the pass again. So does a section an edit
+  removed (`GONE`): nothing, never a 404. **A pass past the section's own
+  count is one of its passes** (`_found`): a head plan goes round its first
+  section up to 64 times, and what is fetched ahead beside the finished mix
+  asked for pass 5 of a section with one, a 404 in the console and no
+  sources ready.
 - **A head plan is one section going round** until the rest has rendered
   (`HEAD_PASSES`). Live needs no render, so `whole()` swaps in the song's
   own plan (`/song/plan.json?shape=1`, which renders nothing) before the
@@ -1560,12 +1565,12 @@ A post from a page script names `#post-from` as its source: sent from
 
 The inspector's bar names **the
 sound the pattern plays with** — its track's (`song_drawer.sound_track`:
-a cell's synth track, or a pool pattern's "through" lane; none for a
+a cell's synth track, or a pool pattern's "through" track; none for a
 beat, an audio row or a stand-in) — as a picker, `#drawer-sound`. The
 track heads are scrolled away while the editor is
 open; this is the same swap from where the hands are.
 - **The menu is THE sound menu**: `#sound-pick` over `#lane-sounds`
-  (`fragments/sound_pick.html`, soundmenu.js — Perform's lane heads'),
+  (`fragments/sound_pick.html`, soundmenu.js — Perform's layer heads'),
   searchable, ★, ↑ ↓, Enter or a click; its head reads "<Track> · every
   section", and nothing is asked (a track holds one sound: no "replace
   this layer / the whole sound"). A pick posts the **track's** route,
@@ -1577,8 +1582,8 @@ open; this is the same swap from where the hands are.
   rest (160 / 220 ms), so the drawer's ▶ Play, or the song, is
   heard through sound after sound (`now`, above: where it stands). The
   button's name changes at once; the drawer's redraw follows. Nothing
-  starts playing by itself. **The wheel never swaps a sound**: every lane's
-  head has this button, so scrolling the lanes ran over them and changed
+  starts playing by itself. **The wheel never swaps a sound**: every track's
+  head has this button, so scrolling the tracks ran over them and changed
   the sounds of a song without a click.
 - **Undo: one browse is one step.** Every swap of one browse carries the
   same `browse` token (one open of the menu; one run of steps on the
@@ -1591,7 +1596,7 @@ open; this is the same swap from where the hands are.
   holds posts nothing (a pick reloads the sound, so a sound shaped in
   the dock under the same name would lose its changes).
 - **Alt+S** opens it: from inside the drawer, or anywhere on a page with
-  no Perform lane head (`data-keys="Alt+S"` on the button).
+  no Perform layer head (`data-keys="Alt+S"` on the button).
 - **Render**: nothing new — the swap is the track-sound route, and no
   render key moves for an unchanged session.
 
@@ -1609,7 +1614,7 @@ scene and its pads are `aria-disabled` and their titles say why
 `tests/browser/test_input_matrix_jam.py`): "◉ Jam" in the topbar (Alt+J)
 puts a **launcher** in the playlist's place — a column a section (a
 *scene*), a row a track, a *pad* what it plays there: a cell's pattern or
-an audio lane's takes, drawn (the notes, or the waveform) under its name. It is a mode of the Song page, not a view: `jam-on` on `#view`
+an audio track's audio blocks, drawn (the notes, or the waveform) under its name. It is a mode of the Song page, not a view: `jam-on` on `#view`
 (jam.js) and style.css section 29 swap the launcher for the arranger's
 other children; the loop shelf stays beside it, and a loop dropped on a
 pad, the "+ lane" row or "+ scene" (or its ＋) is a pad that plays from the
@@ -1696,8 +1701,8 @@ and `jam.commit` writes a section a part:
   ×4); past `MAX_SECTION_REPEATS` another section carries on;
 - 5-7 bars holding an 8-bar pattern are two sections (4 + the rest), a
   part longer than `MAX_SECTION_BARS` / `MAX_SECTION_SECONDS` several;
-- **an audio lane's takes** as the part holds them (`jam._takes`): a loop
-  by the turns the part heard; a plain take in the part its
+- **an audio track's audio blocks** as the part holds them (`jam._takes`): a loop
+  by the turns the part heard; an audio block in the part its
   first bar falls in (the toast says when one stayed behind);
 - **lanes and trimmed blocks only with a whole pass** (the same length
   as the source section, from its first bar): elsewhere the block plays
@@ -1761,15 +1766,15 @@ set"); a refusal is a 422 toast and nothing changed.
   appended at the song's end, "Set 1", "Set 2"…, at the set's tempo
   (`bpm` on a section when it is not the song's) and meter; the first set
   into a song with no sections sets the song's.
-- **A lane a slot**: per section and per slot that sounds in it, the
+- **A track a slot**: per section and per slot that sounds in it, the
   slot's audio over those bars — each run tiled from the phase its play
   gave it with the loop that play named (a slot cleared and recorded
   again holds another loop), silence where it was stopped — as a clip
   **named by its
   content** (`loop-a-<sha1>`): a loop passing through a section the same
-  way every time is one clip, stored once. A take at bar 0 on the slot's
+  way every time is one clip, stored once. An audio block at bar 0 on the slot's
   audio track ("Loop A", made the first time, reused after).
-- **Its level**: the take's gain when it held still through the section;
+- **Its level**: the audio block's gain when it held still through the section;
   else gain 1 and a gain lane on the row (value = level / 2): a change on
   its own a step (two points at one place), changes closer than a gap — a
   knob dragged — one ramp from where it started to where it ended, the gap
@@ -1781,7 +1786,7 @@ set"); a refusal is a 422 toast and nothing changed.
   slot's solo) is `dress`, the page's Web Audio nodes written out — held to
   Chrome's own by `tests/browser/test_looper_live.py`. Moves within an
   eighth of a bar of each other are one straight line. A slot muted through
-  a section is no take. The first section of a low-passed loop is a clip of
+  a section is no audio block. The first section of a low-passed loop is a clip of
   its own (the filter starts empty), so it does not fold into the repeats.
 - **A play or a stop with a `tape`** (bars, at most
   `loopshape.MAX_TAPE_BARS`) comes up to speed, or runs down past its bar —
@@ -1797,8 +1802,8 @@ set"); a refusal is a 422 toast and nothing changed.
   is a refusal in words; so is a set of more than `looperset.MAX_LOOPS`
   (48) loops, and each clip is read once however many loops name it.
 - **Twelve audio tracks** (`limits.MAX_AUDIO_TRACKS`, was 3;
-  `MAX_TRACKS` 21): an audio take is a clip read, no render, so a set's
-  twelve lanes fit beside the song's own.
+  `MAX_TRACKS` 21): an audio block is a clip read, no render, so a set's
+  twelve tracks fit beside the song's own.
 
 ## Song view
 
@@ -1824,7 +1829,7 @@ inspector's bar (`song_insp`) and its pane — the pattern editor
 (`song_strip`). What shows is an attribute on `#view`, kept by
 songinsp.js across a refresh: `data-insp` (the tab), `data-pane` (what it
 shows), `data-show` (the timeline's optional rows, and `compact`: 26 px
-lanes with no fader line, C on the timeline), `data-side` (the
+tracks with no fader line, C on the timeline), `data-side` (the
 browser). None is on the server; the last two are `localStorage`. The htmx
 swap to `/view/song` cues no loop preview. Its regions build
 `song_context` only when a context names the `"song"` section
@@ -1832,18 +1837,18 @@ swap to `/view/song` cues no loop preview. Its regions build
 
 ### The inspector
 
-(A track of takes has **Takes | FX | Mix**: Takes lists every take of the
+(A track of audio blocks has **Takes | FX | Mix**: Takes lists every audio block of the
 track by section, and the open one's level, fades, words and its own
 effects — `fragments/take_forms.html`, `POST /song/take/fx`. Its pane is a
-container, `takes`: the list stands beside the picked take, over it when
+container, `takes`: the list stands beside the picked audio block, over it when
 narrow, and the wave and the words take the height that is left, so
 nothing is cut off under the playlist or beside it.)
 
 **Hearing one thing from the inspector** (`songedit.js`, one player):
-▶ in a take's row plays it once; **▶ Take** loops the picked one, hears
+▶ in an audio block's row plays it once; **▶ Take** loops the picked one, hears
 every edit as it lands and follows the pick; **▶ Track** (an audio track,
 or a track opened with no block) is all the track plays in the open
-section, or in the first where it plays; ▶ Block as before. A take is
+section, or in the first where it plays; ▶ Block as before. An audio block is
 `GET /song/take/{section}/{track}.wav?clip&at_bar&skip`
 (`song_play.take_song`): through its own effects then the track's, at its
 level in the mix, whole bars from where it starts. Its section is cut to
@@ -1862,7 +1867,7 @@ of the page to draw: style.css 50 hides the rest, the working loop's own
 beat on the Kit tab included (another grid at another tempo).
 
 **The playing line is on the notes.** It crosses a section's column at
-`bars * --bw` a pass, so a block's thumbnail (`.cell-thumb`) and a take's
+`bars * --bw` a pass, so a block's thumbnail (`.cell-thumb`) and an audio block's
 waveform span the block edge to edge, past its border and the 1 px gap; only
 the name is inset. The drawer's line is `S.gridLine` (grid.js): its track is a
 grid item as wide as the pattern, never the part in view, and the box pages
@@ -1874,7 +1879,7 @@ reads `S.lineTime()`. Held by `tests/browser/test_playing_line.py`.
 `.song-side`, one column folded with **B**: **Sounds** (songbrowse.js:
 every sound, over the page's one list; a click puts it on the selected
 synth track and the arrows step through them, one visit = one undo step; ▷
-or Enter plays its phrase and changes nothing; in columns, as on Synths; a row drags onto a synth lane), **Beats**
+or Enter plays its phrase and changes nothing; in columns, as on Synths; a row drags onto a synth track), **Beats**
 and **Loops** (the loop shelf), **Patterns** (the pool), **Clips**
 (`GET /fragment/song/clips`, `songshelf.clip_rows`, asked for the first time
 the tab is opened): the saved transitions first, then every recording —
@@ -1889,23 +1894,23 @@ take it out and to either edge to dock it, double-click the bar or press ⧉
 to pop it out or back, ✕ or **B** to fold it — folded, an edge button
 brings it back.
 
-### A sound tried on a lane
+### A sound tried on a track
 
 `POST /song/track/{id}/sound` (the browser, the sound menu, a drop) puts a
 sound on a track **as loud as the one it replaces** (`soundmatch.py`). Both
-are measured on the lane's own notes, in the section that plays (`at`), as
+are measured on the track's own notes, in the section that plays (`at`), as
 BS.1770 loudness of the stem the page fetches next, so the measuring is the
 render. The difference is the track's `trim` (dB, ±24, absent at 0): past its
 chain in the mix, in the manifest live, never in the fader or the patch. A
 short sound is not pushed past the old one's peak by more than 3 dB. Every
 sound of one browse is matched to the one it began on. The strip's **match**
 knob (the Mix view, the inspector's Mix tab) shows it; double-click: off.
-Measured on one bass lane, five sounds: -33 to -12 dB RMS before, -15 to -12
+Measured on one bass track, five sounds: -33 to -12 dB RMS before, -15 to -12
 after.
 
 The answer is the track's own button (`fragments/song_pill.html`), not the
 playlist (900 KB, redrawn for a name). A swap overtaken by a newer one while
-it was measured answers 204 and changes nothing. Where the lane has no block
+it was measured answers 204 and changes nothing. Where the track has no block
 in the section that plays, the sound's own phrase is heard over the song.
 
 ### What the timeline shows
@@ -1918,15 +1923,15 @@ right **Add ▾** (`#arr-add-pop`: a track, empty bars **I**, a transition
 (`#song-view-pop`: the browser, Chords, Automation **A**, Energy, compact
 lanes, the section jumps, Select blocks), Jam, ● Record and **Export ▾**.
 Every row is still a command. Only Chords is on at first. **The range tools
-stand over the lanes' foot** (`#arr-tools`) only while blocks are selected.
+stand over the tracks' foot** (`#arr-tools`) only while blocks are selected.
 
 **A track's head is quiet**: its colour, its name over its sound, M, S and
 its level as a thin line. ●, ⋯, pan and ∿ come under the pointer or the
 focus (`.on-hover`), the line turns into a fader, and one that is armed,
 panned or has lanes stays.
 
-**A lane is one colour**: its head's strip, its sound's pill, its blocks,
-takes, jam pads and its patterns in the pool and the inspector
+**A track is one colour**: its head's strip, its sound's pill, its blocks,
+audio blocks, jam pads and its patterns in the pool and the inspector
 (`songpage.track_colors`, `pattern_colors`), by what the track is for (its
 role, or what its name says), a second and a third of a kind a little round
 the wheel. The colours are the theme's (`--lane-*` in style.css), day and
@@ -1938,7 +1943,7 @@ its `+` only under the pointer, the cursor or range mode.
 window, measured again as the window, a pane or the song's length changes,
 until a zoom step is picked; `fit` takes it back. Down to 4 px a bar with a
 mouse; a finger's smallest is 16. **Arriving costs no layout of its own**
-(songline.js `arrive`): the zoom is set with nothing read, from the lanes'
+(songline.js `arrive`): the zoom is set with nothing read, from the tracks'
 width as last seen (`localStorage` `synthlab.song.lanes`), and put right by
 a ResizeObserver, whose sizes come with it once the page is laid out. A
 read in the settle laid out some 10,000 elements twice (409-640 ms at 2048
@@ -1954,17 +1959,17 @@ nothing does and the piano is folded away: open, letters are its notes.
 under the top dock and nothing on it scrolls the page:
 
 - **the left column** is full height (its splitter drags `--pool-w`);
-- **the playlist's pane** (`.song-arranger`) holds the lanes
+- **the playlist's pane** (`.song-arranger`) holds the tracks
   (`.arr-scroll`, a size container that scrolls both ways) at the pane's
   whole width, and under them the whole stems' rows and the foot.
-  **A lane is its share of the pane's height**: `.arr-cell`'s height is
+  **A track is its share of the pane's height**: `.arr-cell`'s height is
   `clamp(40px, (100cqh - 96px) / --tracks - gap, 120px)` (`--tracks` is on
-  `#song-arranger`), so four tracks are four tall lanes with readable
+  `#song-arranger`), so four tracks are four tall tracks with readable
   thumbnails and sixteen are sixteen short ones, with no script. The
   table is `max(100%, its bars)` wide and its last column takes the rest:
   the time axis runs on to the pane's edge;
 - **the inspector is docked** under the timeline, a pane of the grid.
-  Closed there is no pane: the lanes take its height. Its row is
+  Closed there is no pane: the tracks take its height. Its row is
   `fit-content(48%)`, a framed page's `min(52%, 100% - 300px)`, so the
   timeline keeps 300 px at least; a dragged `--drawer-h` is held to 70 %.
   From 2200 px ⬓ / ◨ (`data-tab="beside"` on `#view`, per browser) stands
@@ -2041,7 +2046,7 @@ that heard nothing says **silent**.
 ### A loop's audio
 
 **A loop with no notes goes in as its audio**, never as an empty pattern
-(`as=auto`), and as a *loop*: the placed take carries `fit` (the bpm it was
+(`as=auto`), and as a *loop*: the audio block carries `fit` (the bpm it was
 played at), `turn` (the bars of one time round) and `turns` (how many),
 each absent when unset — so no saved song and no render key moved, and
 `RENDER_REV` did not. The render stretches it from `fit` to the song's
@@ -2052,7 +2057,7 @@ tempo with its pitch kept, one turn at a time, on the bar lines
   ran on past its grid (`tosong.audio_turns`: a looper loop cut at 60 s is
   25 bars at 100 bpm).
 - **Placed** (`tosong.place_audio`) it goes round to the section's end, on
-  the audio lane it was dropped on, else a lane of its own: the one that
+  the audio track it was dropped on, else a track of its own: the one that
   plays this clip in another section, else a new one named for the loop
   (past `MAX_AUDIO_TRACKS`, any that is empty there). A longer loop grows a
   section that holds nothing else; one with parts in it keeps its length
@@ -2082,7 +2087,7 @@ and a quarter of the picture.
   **It does not inherit** (`@property`, style.css): the ruler, the section
   heads and the columns take it by an explicit `inherit` chain, and
   everything in a cell is laid out as shares of the cell (`--bw`, 100 % over
-  its bars and passes; a take's waves as percentages of its chip). So a zoom
+  its bars and passes; an audio block's waves as percentages of its chip). So a zoom
   step restyles the frame alone, not every block and note: 167 -> 19 ms of
   styling and layout on a 14,000-element song. A rule inside a cell must use
   `--bw`, never `--bar-w`.
@@ -2118,16 +2123,16 @@ and a quarter of the picture.
   on an echo falls through to the cell. `.blk-edge-l` / `.blk-edge-r`
   are the block's edges. An empty cell offers `+` across the first pass.
 - **The drawing bound.** A legal song is at most 200 bars (240 s at
-  200 bpm), so a lane is at most 200 thumbnail tiles; an over-cap import
+  200 bpm), so a track is at most 200 thumbnail tiles; an over-cap import
   can be far longer, so `songpage.blocks` counts tiles and stops at
   `limits.MAX_PLAYLIST_TILES` (10,000): blocks past it are plain colour.
   Nothing is ever drawn per step.
-- **Takes.** `.take-chip` at its bar, `take_bars` wide — its clip's
+- **Audio blocks.** `.take-chip` at its bar, `take_bars` wide — its clip's
   seconds × bpm / 240, two decimals, from the WAV's header — cut at the
   section's end with `.take-cut` (the render cuts it there), echoed like
   a block. Its menu is a popover (`.take-menu`: rename, "starts at bar",
   Use as sampler, Remove). The arranger's watch holds the song's tempo
-  and the file stats of **the clips the song holds as takes** (an
+  and the file stats of **the clips the song holds as audio blocks** (an
   "Update clip" can change a length; another clip in the store is not
   this region's business).
 - **Narrow tiers.** <= 900px: the same timeline, scrolled sideways,
@@ -2147,7 +2152,7 @@ runs under node in `test_song_playlist.py`):
   0 arrive here as `zoom-step` and the playlist and the piano roll zoom
   by the same hands; a plain wheel and Shift+wheel scroll and never
   change a value (the bar under the pointer stays put).
-  "fit" is the width that shows the whole song in the lanes, to a
+  "fit" is the width that shows the whole song in the tracks, to a
   quarter px, inside the steps' range (the smallest when none does), not
   the largest step under it, which would leave up to a fifth of a wide
   window empty. Per browser (`localStorage`); a stored value that is not
@@ -2177,7 +2182,7 @@ runs under node in `test_song_playlist.py`):
 - **The playhead** (song.js): `songSchedule.locate` also returns `at`,
   bars into the section across ALL its passes, so it sweeps a repeated
   section once. Its height is the grid's, set with the section's geometry
-  (`bottom: 0` is only the pane's: the line stopped there once the lanes
+  (`bottom: 0` is only the pane's: the line stopped there once the tracks
   scrolled). **Follow**: an
   `IntersectionObserver` on `.song-playhead`; when it leaves the
   scroller on the right the scroller pages on by 80 %, and when it is
@@ -2260,8 +2265,8 @@ sections under it.
     i / (n - 1), so the naive k / bars is a sample off by the end of a
     half) — the same curve, sample for sample; never more than
     `MAX_LANE_POINTS`;
-  - **takes** go to the half their bar is in; one that would play across
-    the cut **refuses it by name** (a section's end cuts a take);
+  - **audio blocks** go to the half their bar is in; one that would play across
+    the cut **refuses it by name** (a section's end cuts an audio block);
   - **the section's chords and energy**: both halves keep the energy;
     the right half gets the chord track in force rotated to the cut's
     phase (`rotate_chords`), so the harmony reads on from where it was;
@@ -2269,7 +2274,7 @@ sections under it.
 - **Exactness** (pinned in `test_song_ops.py` through `svc._song_raw`,
   largest sample difference): every bar of an 8-bar section under 1-bar,
   2-bar and 4-bar patterns, once and twice, **4e-16**; chunked 4e-16;
-  with trimmed blocks 4e-16; with takes 4e-16; under a whole stem < 1e-9;
+  with trimmed blocks 4e-16; with audio blocks 4e-16; under a whole stem < 1e-9;
   through a reverb, a filter, an EQ, a comb 1e-13 or better; under a lane
   with nothing ringing over the cut < 1e-9. **Not exact, and the cut says
   so in its toast** ("Not exactly as before: …"):
@@ -2293,10 +2298,10 @@ sections under it.
   `song-render-export.md`): a cut is one more boundary for it.
 - **Unroll** (`songops.unroll`; a section's menu, "Unroll ×N"): a section
   that plays N times becomes N sections that play once — the same
-  patterns by reference, its lanes, spans, takes, chords and energy on
-  each. **N sections, not one of N x the bars**: a section with a lane, a
-  take or a span is one pass of its whole length, so one long section
-  would stretch the lane over N passes, need N copies of every take and
+  patterns by reference, its lanes, spans, audio blocks, chords and energy on
+  each. **N sections, not one of N x the bars**: a section with a lane, an
+  audio block or a span is one pass of its whole length, so one long section
+  would stretch the lane over N passes, need N copies of every audio block and
   block (the model holds one block a cell) and have to fit
   `MAX_SECTION_BARS` and `MAX_SECTION_SECONDS`; N sections meet only
   `MAX_SECTIONS` and render from the cycle already cached. Exact: 0.0
@@ -2323,7 +2328,7 @@ sections under it.
   (`songops.twins`).
 - **A range of cells** (`POST /song/cells`: `cells` = "section:track,…",
   at most `MAX_RANGE_CELLS` (96), refused whole past it; `op`):
-  `clear` (blocks with their lanes and spans, an audio cell's takes);
+  `clear` (blocks with their lanes and spans, an audio cell's audio blocks);
   `copy` / `move` to (`to_section`, `to_track`) — by reference, exactly
   (an empty cell of the range empties where it lands), a span with it, a
   MOVE along a track carries lanes and a copy never does (`move_cell`'s
@@ -2344,7 +2349,7 @@ sections under it.
   is a one-cell range and a drag a box. A selected cell is `.sel` and its
   context menu is the range's (`#range-menu`). Delete clears; Ctrl+C then
   Ctrl+V at the cursor copies; Ctrl+D duplicates; Alt+arrows move it;
-  Esc, a plain arrow or a press elsewhere on the lanes ends it.
+  Esc, a plain arrow or a press elsewhere on the tracks ends it.
 - **The energy lane** (`section["energy"]`, 0..1, absent until drawn;
   `POST /song/energy`): a row under the heads, a bar a section — as wide
   as the section, as tall as it is full, hatched while undrawn. Each is a
@@ -2360,7 +2365,7 @@ sections under it.
   0.2, hats, no kick, the full beat, everything from 0.9; a low-pass
   opening into a fuller section or closing after one). Nothing is
   written. The fullest section is the source and is left alone; an
-  arranged section keeps its id, name, colour, length, repeats, takes and
+  arranged section keeps its id, name, colour, length, repeats, audio blocks and
   own chords and LOSES its own blocks, lanes and spans (the button
   confirms; Ctrl+Z takes it back); the timeline never grows (a part
   longer than a section sits out; the 8-bar beat-with-a-fill gives way to
@@ -2469,7 +2474,7 @@ browser-driven):
   purpose: its MutationObserver callback runs before song.js's queued
   `sync`, which only refocuses the arranger when focus is still lost.
 - **`static/songdrag.js`** (island 23, <= 140 code lines): every drop
-  on a lane — "Drags onto a lane" below.
+  on a track — "Drags onto a track" below.
 - **`static/songline.js`** (island 27, <= 300 code lines): the time
   axis — "The playlist" and "Playlist tools" above.
 - **`static/songsel.js`** (<= 120 code lines): the range of cells and
@@ -2485,9 +2490,9 @@ browser-driven):
   (click the drums cell, ArrowDown, Delete, Enter: the drawer of the
   cell under the cursor, not the first cell's).
 
-### Drags onto a lane
+### Drags onto a track
 
-**Drags onto a lane** (`static/songdrag.js`;
+**Drags onto a track** (`static/songdrag.js`;
 `tests/studio/test_song_cell_move.py`, `test_song_take.py`,
 `tests/browser/test_song.py`, `test_song_playlist.py`). All native drag
 and drop: the browser's own movement threshold keeps a click a click
@@ -2499,30 +2504,30 @@ acts only on a drag it saw start (its own `from`) — never on
 |---|---|---|
 | a pool pattern | a cell of its kind | `POST /song/cell` — it fills the section |
 | a block | another cell | `POST /song/cell/move`; **Ctrl or Alt**: `POST /song/cell` |
-| a clip row of the library drawer, the Clips tab or the inspector's take list | an audio lane | `POST /song/section/{id}/clip` (`clip`, `at_bar`, `track_id`) |
-| the same | a synth or drum lane, the strip under the lanes | the same with `own=1`: an audio lane free in that section, else a new one named for the clip |
-| a "Make one" button | any lane | `POST /song/section/{id}/transition` |
-| a sound of the Sounds tab | a synth lane | that lane plays it |
-| a sound | any other lane, the strip | `POST /song/track` `sound`: a new synth lane with it |
-| a placed take | an audio lane | `POST /song/take/edit` `op=move`; Ctrl or Alt: the clip route |
-| a whole stem's strip | an audio lane | `POST /song/long` `op=set` (`bar`, `track_id`) |
-| a stem of the library | an audio lane | `POST /song/long` `op=add` (`bar`) |
-| a loop row of the shelf or the drawer (notes or a beat) | a lane of its kind | `POST /loop/song` (`section_id`, `track_id`, `at_bar`) |
+| a clip row of the library drawer, the Clips tab or the inspector's take list | an audio track | `POST /song/section/{id}/clip` (`clip`, `at_bar`, `track_id`) |
+| the same | a synth or drum track, the strip under the tracks | the same with `own=1`: an audio track free in that section, else a new one named for the clip |
+| a "Make one" button | any track | `POST /song/section/{id}/transition` |
+| a sound of the Sounds tab | a synth track | that track plays it |
+| a sound | any other track, the strip | `POST /song/track` `sound`: a new synth track with it |
+| an audio block | an audio track | `POST /song/take/edit` `op=move`; Ctrl or Alt: the clip route |
+| a whole stem's strip | an audio track | `POST /song/long` `op=set` (`bar`, `track_id`) |
+| a stem of the library | an audio track | `POST /song/long` `op=add` (`bar`) |
+| a loop row of the shelf or the drawer (notes or a beat) | a track of its kind | `POST /loop/song` (`section_id`, `track_id`, `at_bar`) |
 | a loop row | a section's head, the + column, the jam's + scene | `POST /loop/song` `at_section` |
-| a loop row with audio | an audio lane | `POST /loop/song` `layer=1` (`track_id`, `at_bar`): "A loop's audio" |
-| a loop row | the "+ lane" strip under the lanes, the jam's "+ lane" row | `POST /loop/song` `layer=1`: a lane of its own |
-| a loop row | a pad of the jam | as its lane, from bar 1; it plays (`loop-placed`) |
+| a loop row with audio | an audio track | `POST /loop/song` `layer=1` (`track_id`, `at_bar`): "A loop's audio" |
+| a loop row | the "+ lane" strip under the tracks, the jam's "+ lane" row | `POST /loop/song` `layer=1`: a track of its own |
+| a loop row | a pad of the jam | as its track, from bar 1; it plays (`loop-placed`) |
 
 **A loop out of the drawer**: on the Song page the
 drawer's Loops rows of notes and beats are draggable (`data-drag-loop`,
-the row's ref; a row with audio also keeps its `data-name`). Onto a lane
+the row's ref; a row with audio also keeps its `data-name`). Onto a track
 of its kind it lands **from the bar of the pass under the pointer to the
 section's end** (bar 1 fills the section) in the track's own sound — the
 `.drop-at` preview is that stretch. Onto a section's head the head shows
 an edge where its new section goes (`.drop-before` / `.drop-after`, the
 half under the pointer); the + column is the end. Since every saved thing
-has somewhere to go, a lane it does not suit sends it to one it does — a beat
-to the drums, audio or stray notes to a lane of their own — and `#drop-say`
+has somewhere to go, a track it does not suit sends it to one it does — a beat
+to the drums, audio or stray notes to a track of their own — and `#drop-say`
 by the pointer says so before the drop. A loop is never moved
 — the store keeps it — so a drop always copies and Ctrl / Alt change
 nothing. Perform's slots are not on the Song page: a
@@ -2532,7 +2537,7 @@ slot's loop is the drawer's row, a whole scene goes by →§.
   a time axis a block is an object at a place — a drag that leaves a copy
   behind reads as a bug — and Ctrl is the OS's
   own copy modifier (the cursor shows it). **Touch** has no modifier: a
-  drop of a block or a take that began under a finger or a pen opens a
+  drop of a block or an audio block that began under a finger or a pen opens a
   small popover, "Move here / Copy here" (Esc or a tap outside: neither).
 - **A move is one undo step**: `POST /song/cell/move` (`from_section`,
   `from_track` -> `section_id`, `track_id`) points the destination at
@@ -2551,33 +2556,33 @@ slot's loop is the drawer's row, a whole scene goes by →§.
 - **Where it lands.** A pattern fills its section: position comes
   afterwards, from the block's edges (a drop a few pixels off must not
   make an accidental late entry). Audio lands on the bar under the
-  pointer: a clip or a take on that bar **of the pass** (a drop on an
+  pointer: a clip or an audio block on that bar **of the pass** (a drop on an
   echo is the same bar of the first pass), a stem on the timeline's own
-  bar. A take and a strip keep the bar they were grabbed by.
-- **The drop preview**: while it hovers the lane shows `.drop-at`, an
+  bar. An audio block and a strip keep the bar they were grabbed by.
+- **The drop preview**: while it hovers the track shows `.drop-at`, an
   outline at the snapped bar as long as what would land (the section for
-  a pattern, its clip's bars for a clip or a take — `data-bars`); the
+  a pattern, its clip's bars for a clip or an audio block — `data-bars`); the
   cell gets `.drop-ok`, dashed with `.drop-copy`, and a cell of the other
   kind `.drop-no`.
-- **From the drop to the answer** the block stands on its lane, named and
+- **From the drop to the answer** the block stands on its track, named and
   pulsing (`.drop-wait`): the answer takes a few seconds while a song
   renders, and with nothing shown a drop that had landed looked lost.
 - **Out of the drawer.** The clip library is a top-layer popover over
   the right of the page. While one of its rows is dragged `#clip-library`
   gets `.dragging-out` (`opacity: 0.25; pointer-events: none`, set a
-  frame after `dragstart` so the drag image is taken first), so the lanes
+  frame after `dragstart` so the drag image is taken first), so the tracks
   under it take the drop; `dragend` restores it. It is never closed
   mid-drag, and it does not close itself: the browser's light dismiss
   needs a pointer press outside the popover, and a drag begins with the
-  press inside it. Driven in Chromium, a lane under the drawer included
+  press inside it. Driven in Chromium, a track under the drawer included
   (`test_a_clip_dragged_out_of_the_library_drawer_lands_at_the_bar_
-  under_the_pointer`). Under the lanes a "+ lane" strip always
-  stands: a loop dropped on it gets a lane of its own; a clip or a stem
+  under_the_pointer`). Under the tracks a "+ lane" strip always
+  stands: a loop dropped on it gets a track of its own; a clip or a stem
   makes the first audio track there (with one, `data-has-audio`, they go
   on it).
 - **Without a drag**: the library's "Place into" bar and Place button;
-  a take's menu ("starts at bar", Remove) and **Delete** on a focused
-  take; the whole-stem rows; Ctrl+C / Ctrl+V, N, Enter and the pick list
+  an audio block's menu ("starts at bar", Remove) and **Delete** on a focused
+ audio block; the whole-stem rows; Ctrl+C / Ctrl+V, N, Enter and the pick list
   for patterns.
 - **Every post goes out from an element with no field under it**
   (`.song-view h1`): `htmx.ajax` sends every named input beneath its

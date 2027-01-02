@@ -57,7 +57,7 @@ field) plus one mixin per concern:
 `song_stems`), `browse.py` (`Browse`: `audition`, `adopt`),
 `contexts.py` (`Contexts`: the per-area template contexts, `space_store`,
 and the helpers routes import — `group_specs`, `dxy_spec`, `xy_norm`,
-`xy_value`), `songpage.py` (`SongPage`: `song_context`, the drawer, lane
+`xy_value`), `songpage.py` (`SongPage`: `song_context`, the drawer, track
 rows, `_thumb`, `calibration`), `mixpage.py` (`MixPage`:
 `mixer_context`, the Mix view's strips and returns — no level: the page
 lights its meters from the plan), `page.py` (`Page`: the lean-context sets,

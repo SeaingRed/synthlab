@@ -25,7 +25,7 @@ certificate that it is music.
   edit in between, or an undo, closes the step (`state/history.py`).
   Pinned by `tests/studio/test_gen_undo.py`.
 - **Everything made is ordinary song model.** Tracks, pool patterns,
-  sections, repeats, spans, lanes, takes: all editable where a hand-made
+  sections, repeats, spans, lanes, audio blocks: all editable where a hand-made
   one is. A generated pattern also carries `gen` (which generator, its
   seed, its settings), so it can be rolled again; a hand edit leaves
   `gen` alone, and rolling writes over the edit.
@@ -97,7 +97,7 @@ the part's register and its stream.
 |---|---|
 | `bass_rolling` | steps 1, 2, 3 of every beat and never the kick's step, one step long each with a **cut** between (two cells of one pitch side by side are otherwise one held note), on the chord's root. `figure`: `roll`, `octave` (the third an octave up), `gallop` (2, 3), `offbeat` (2). The seed moves which beats' last note pops to the chord's fifth or the octave. `bass_pair` is the two tracks from one seed: the mid with its pops, the sub an octave under on the roots |
 | `bass_root`, `bass_offbeat`, `bass_walk`, `bass_2step` | long roots · an offbeat eighth · a syncopated funk line with a slide · a two-step sub with gaps |
-| `bass_switch` | call and response between bass sounds: `bass_switch(ctx, voices=2, every=2.0)` is one lane a voice, `generate("bass_switch", ctx, voice=k, voices=n, every=b)` lane k. Time is cut into windows of `every` beats (split at every bar line); voice k sounds only where `window % voices == k`, one short figure from a table of five (it always opens on the window's first step) on the root of the chord under the window's start, silence elsewhere. The seed draws the figures from one stream for every voice, so no step is held in two lanes. `leave_kick` moves a note that would start on a kick's step one step on: for a voice whose chain has no duck. Written in 4/4 like the rest and put on another meter's beats by `meterops.beat_fit` (each bar's first note carries a cut so a fitted bar cannot run into the one before) |
+| `bass_switch` | call and response between bass sounds: `bass_switch(ctx, voices=2, every=2.0)` is one track a voice, `generate("bass_switch", ctx, voice=k, voices=n, every=b)` track k. Time is cut into windows of `every` beats (split at every bar line); voice k sounds only where `window % voices == k`, one short figure from a table of five (it always opens on the window's first step) on the root of the chord under the window's start, silence elsewhere. The seed draws the figures from one stream for every voice, so no step is held in two tracks. `leave_kick` moves a note that would start on a kick's step one step on: for a voice whose chain has no duck. Written in 4/4 like the rest and put on another meter's beats by `meterops.beat_fit` (each bar's first note carries a cut so a fitted bar cannot run into the one before) |
 | `chords` | the progression voiced (`close`: voice-led; `wide`; `anthem`; `power`), `rhythm` `held` / `stabs` (offbeats) / `pump` / `push` |
 | `pad` | held, wide |
 | `arp` | the chord's tones as explicit notes: `up`, `down`, `updown`, `random`, `pedal`; `rate` 1 or 2 sixteenths, `gate`, `octaves` |
@@ -158,7 +158,7 @@ bass on `arp` "pedal" in the bass register, tucked; brass pushes, then
 stabs in the choruses; a bridge with no drums swelling into the last
 chorus) and `future_bass` (*Future Bass*, 150 half time: supersaw chords
 on Future Pump, vowel chops, a bent pluck, the `future-build` beat
-climbing into each drop, an impact take on the first, a sub drop take
+climbing into each drop, an impact on the first, a sub drop
 under the second); and, with plain labels too ("Style packs: lo-fi,
 ambient, chiptune, hardstyle, phonk"), `lofi` (*Lo-Fi Hip-Hop*, 80, swung 0.24: the
 Dusty Keys pushed off the beat and held in the break, a drifting jazz
@@ -167,7 +167,7 @@ the same Dusty Tape as the keys; a quiet fill, a swell into the second
 hook), `ambient` (*Ambient / Cinematic*, 70: no drums in the opening,
 the drift or the fade — 48 of 112 bars quiet; a drone tucked under the
 toms' kick; a lane walking the scanning pad's table across the rise;
-swells (takes) into the climaxes, whose toms end in a fill; the braam a
+swells (audio blocks) into the climaxes, whose toms end in a fill; the braam a
 `hit` part on each climax's first beat; its long form doubles only the
 second climax — both would pass the length cap at 70 bpm), `chiptune`
 (*Chiptune*, 140: the square lead, then the pulse lead in the second
@@ -194,14 +194,14 @@ half-time solo, a fill and never a riser). Melodic techno's label is
 blurbs' genres are the genre's — "Style packs: garage, techno, house,
 electro, trance"), and five styles play that pack's sounds: melodic techno a Reese, a dark arp, a sung
 choir lead and the drops' **Impact** as a track of its own (a `hit` part,
-role `fx`) where the impact takes were; trance the big-room pad, the
-pluck-lead and a sub drop (a take) under the climax, its drums through
+role `fx`) where the impacts were; trance the big-room pad, the
+pluck-lead and a sub drop (an audio block) under the climax, its drums through
 Drum Punch's transient shaper; filter house the envelope-filter funk bass
 and the string machine; garage the felt piano keys and a vowel pad
 through the OTT; electro the transient shaper in front of its squashed
 drums. **No starter fills the eighth synth track**
 (`limits.MAX_SYNTH_TRACKS`): with eight, the checklist's "Add a bass" and
-its kin have no room, so the sub drops stay takes. Each: tempo and its
+its kin have no room, so the sub drops stay audio blocks. Each: tempo and its
 range, keys (the seed draws one), progressions, the kit
 (`drumfactory.DRUM_KITS`), drums variants as short pipelines of
 `gen/drums.py` calls, a track list (key, role, name, recipe Sound,
@@ -214,7 +214,7 @@ the vocabulary.
 
 Three things the shapes are built around:
 
-- **A section with a lane, a take or a span renders as one pass of its
+- **A section with a lane, an audio block or a span renders as one pass of its
   whole length**, and every repeat replays it. So the moving sections are
   8 or 16 bars and a 32-bar drop is 8 bars x 4 (with an impact on its
   first bar line, which then lands every 8 bars). A breakdown where a
@@ -259,8 +259,8 @@ Three things the shapes are built around:
   plays the loop's own patterns by reference on the tracks its row names;
   the beat's variants are derived patterns that only ever have fewer
   hits; the full beat is tiled to 8 bars with a fill in bar 8 — the one
-  thing generated. Tracks get a role (`guess_roles`: the lowest lane is
-  the bass, a lane of three notes at once the chords) and a name for it
+  thing generated. Tracks get a role (`guess_roles`: the lowest track is
+  the bass, a track of three notes at once the chords) and a name for it
   ("Bass · Sub Bomb"). `source=<section id>` shapes one section in place;
   `add=intro|outro` adds one thinned section at that end.
 - **`POST /song/gen`** (`track_id`; `kind` again | busier | sparser | a
@@ -330,10 +330,10 @@ route the page already has.
 | Finding | When | Fix |
 |---|---|---|
 | no intro / no ending | the first (last) section has a kick and four sounding synth tracks or more | "Add an intro / outro" (`/song/arrange add=`) |
-| nothing changes for N bars | 32 bars or more of the same patterns with no lane, span, take or fill | "Add a fill every 8 bars" (`/song/gen kind=fill`); when the **energy lane** steps inside the stretch (`checklist.energy_steps`: two neighbours 0.15 apart) the finding says "though the energy lane does" and the fix is "Arrange by energy" (`/song/energy op=arrange`) |
+| nothing changes for N bars | 32 bars or more of the same patterns with no lane, span, audio block or fill | "Add a fill every 8 bars" (`/song/gen kind=fill`); when the **energy lane** steps inside the stretch (`checklist.energy_steps`: two neighbours 0.15 apart) the finding says "though the energy lane does" and the fix is "Arrange by energy" (`/song/energy op=arrange`) |
 | no bass in the fullest section | no `bass` role sounds there | "Add a bass that follows the chords" |
 | a bass on the kick's steps, unducked | note-ons on kick steps and no `pump` / `sidechain` | "Duck the bass under the kick" |
-| nothing leads into the fullest section | no take ends on its first bar line | "Add a riser" |
+| nothing leads into the fullest section | no audio block ends on its first bar line | "Add a riser" |
 | a track muted everywhere / playing nowhere | | "Unmute" / "Remove the track" |
 | over a cap / under two minutes (info) | from the numbers | — |
 
@@ -375,7 +375,7 @@ reverse bass as a bass with a slow attack whose drop notes miss every
 kick step, a hard-synced lead, a cowbell read as a struck fm4 lead with a
 non-integer ratio, the kit's rim tuned to 500 Hz or more and playing).
 A drop's hit is read by the sound's grammar, never its name
-(`checklist._drop_hit`): a take of the kind on the drop's first bar line,
+(`checklist._drop_hit`): an audio block of the kind on the drop's first bar line,
 or an `fx` track hitting its first beat whose patch falls onto its note
 (an impact: a pitch envelope of 12 st or more gone in 0.3 s, no
 sustain; a sub drop: a sine under 500 Hz falling onto it, or bending on

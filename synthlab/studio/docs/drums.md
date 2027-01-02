@@ -232,8 +232,9 @@ and the schedule is the one it always was.
 `fxrack.kick_steps` (the kicks a `sidechain` unit ducks on, and part of
 its stem's key) reads the schedule's own rolls (`arrange.drum_rests`):
 **a kick its chance, or its row's, rests ducks nothing**, pass by pass.
-The live keys know one pass of a loop that plays several, so they duck on
-every kick that may play (`kick_steps(arr, rolled=False)`, `fxlive`).
+The live keys are told every pass the loop plays (`routes/audio.keys_beat`:
+the render's own tiled beat, when a hit of it has a chance), so a held key
+ducks where a kick sounds and nowhere else.
 What a hit says about WHEN is followed too: a **nudged** kick ducks where it lands (a step number with a fraction;
 one nudged before step 0 at the loop's end) and a **ratcheted** kick on
 every retrigger. Swing — the kit's or the row's — is not followed. A
@@ -318,10 +319,10 @@ style of another meter takes the loop there first.
 
 - **Variations A-D** (`POST /fragment/drums/var`, `DrumBank.
   beat_variation`): the grid holds ONE variation (the arrangement's
-  drum lane, the only render input); the others wait in
+  drums layer, the only render input); the others wait in
   `state.beat_vars` by letter. A press on a letter that holds nothing
   copies the grid into it; `copy` overwrites one with another. A
-  variation is the whole drum lane — cells, velocities, shape, per-hit
+  variation is the whole drums layer — cells, velocities, shape, per-hit
   data, row swings; the kit, the tempo and the kit's swing are the
   family's. One pattern undo step, which takes the LETTER back too (a
   step is tagged with it). **Session-only**, like the Randomise
@@ -695,7 +696,7 @@ library beat no loop or slot holds as `kind` "lib" (`ref {"lib": name}`,
 beat through `load_drum_pattern`). The other readers of the bank are
 untouched: Play's beats tab on the Loops page (`beat_launcher.html`, the
 bank's filled slots while the song's pool is empty), the song's pool built
-from a session (`song_bridge`), the drum lane's loop edit; the reset
+from a session (`song_bridge`), the drums layer's loop edit; the reset
 menu's "Bank beats — Restore factory slots" still puts the factory beats
 back. The routes `/fragment/drums/bank/{load,save}` and
 `/fragment/drums/lib/{save,load,delete}` stay (nothing on the page posts

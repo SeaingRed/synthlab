@@ -251,3 +251,64 @@ def test_a_faders_stem_reuses_its_notes(client):
     client.get("/song/plan.json")
     after = render.NOTE_MEMO.lru.stats()
     assert after["misses"] == before["misses"] and after["hits"] > before["hits"]
+
+
+def test_a_song_still_rendering_asks_for_passes_past_the_sections_own(client):
+    """A head start plays its first section round and round (`HEAD_PASSES`)
+    until the rest is in: pass 5 of a section with one pass is that pass,
+    not a 404 for it and every source of it."""
+    sec = client.get("/song/plan.json?head=1").json()["sections"][0]
+    assert sec["passes"] > 5
+    own = client.get(f"/song/live/{sec['section_id']}.json?p=0").json()
+    far = client.get(f"/song/live/{sec['section_id']}.json?p=5")
+    assert far.status_code == 200
+    n = client.get("/song/plan.json?shape=1").json()["sections"][0]["passes"]
+    assert far.json()["pass"] == 5 % n
+    assert [t["id"] for t in far.json()["tracks"]] == [t["id"] for t in own["tracks"]]
+    url = next(t["url"] for t in far.json()["tracks"] if t.get("url"))
+    assert client.get(url).status_code == 200
+    assert client.get(url.replace("?p=", "?p=5&x=")).status_code == 200
+
+
+def test_a_section_an_edit_removed_is_nothing_not_an_error(client):
+    url = next(
+        t["url"]
+        for t in client.get("/song/live/s1.json").json()["tracks"]
+        if t.get("url")
+    )
+    gone = url.replace("/s1/", "/s9/")
+    for path in (
+        "/song/live/s9.json",
+        "/song/live/s9/kicks.json",
+        "/song/live/s9/t1/voice.json",
+        gone,
+    ):
+        got = client.get(path)
+        assert got.status_code == 204 and not got.content, path
+
+
+def test_a_key_over_the_song_is_told_the_passs_own_kicks(client):
+    from synthlab.studio import song_model as sm
+    from synthlab.studio.fxrack import kick_loop
+
+    the_song = client.app.state.svc.state.song
+    i = sm.section_index(the_song, "s1")
+    parts = sm.section_arrangement(the_song, the_song["sections"][i])
+    want = sorted(kick_loop(parts.flatten().arr)[0])
+    assert want
+    got = client.get("/song/live/s1/kicks.json").json()["hits"]
+    assert got == pytest.approx(want)
+
+
+def test_a_synced_note_under_a_ramp_plays_the_tempo_it_is_held_at():
+    from synthlab.studio import meter, songlive
+    from synthlab.synth import Patch, at_bpm
+
+    p = at_bpm(Patch(lfo_sync="1/4"), 120.0)
+    lane = [(0.0, 1.0, "C3", 1.0, False), (6.0, 1.0, "C3", 1.0, False)]
+    ramp = meter.Clock(120.0, 4.0, (60.0, 8.0, 0.0))
+    first, last = songlive._events(lane, ramp, p, "12-TET", None)
+    assert 1.9 < first["p"]["mod_lfo_rate"] < 2.0  # a cycle a beat, at ~116 bpm
+    assert 1.1 < last["p"]["mod_lfo_rate"] < 1.3
+    steady = songlive._events(lane, meter.Clock(120.0), p, "12-TET", None)
+    assert all("p" not in e for e in steady)

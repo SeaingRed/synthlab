@@ -546,7 +546,7 @@ def test_a_cell_drags_onto_another_ctrl_copies_it_and_ctrl_z_is_one_step(
     MOVE, one edit, so one Ctrl+Z puts it back. Ctrl-drag the synth cell:
     both play the pattern (shared). The rule was the other way round for
     its first week (plain = copy, Alt / Shift = move); the playlist flipped
-    it (docs/song.md, "Drags onto a lane"). A click is still a click (it
+    it (docs/song.md, "Drags onto a track"). A click is still a click (it
     opens the drawer), and a drop on the other kind of track is refused
     with a toast."""
     page, a, b = _two_sections(studio, server)

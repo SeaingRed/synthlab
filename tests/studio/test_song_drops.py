@@ -1,7 +1,7 @@
 """What the Song page's browser drops on the timeline besides loops: the
 Clips tab (`GET /fragment/song/clips`, songshelf.py `clip_rows`), a clip on
 a lane of its own (`own=1`), and a sound on a new track
-(`POST /song/track/add` `sound`). docs/song.md, "Drags onto a lane"."""
+(`POST /song/track/add` `sound`). docs/song.md, "Drags onto a track"."""
 
 import numpy as np
 import pytest
@@ -43,7 +43,7 @@ def test_the_clips_tab_lists_transitions_first_and_no_loops(studio):
     assert html.count("clip-row") == 2 and "kept take" not in html
     assert html.count('data-rise="') == len(songshelf.RISES)
     # never part of the page: it is asked for as the tab opens
-    assert "clip-row" not in client.get("/view/song").text
+    assert "shelf-row clip-row" not in client.get("/view/song").text
 
 
 @pytest.mark.parametrize("bad", [[], 7, {"kind": ["x"], "direction": {}}])

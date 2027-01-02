@@ -416,8 +416,8 @@ wider margins:
   rests; the controls stay in the DOM (the deck, MIDI learn and the form
   post them as before).
 - **No per-layer meter**: the loop is one mixed buffer and the live
-  voice's `load` reports are CPU, not level — a meter per lane needs an
-  analyser per lane. Not built.
+  voice's `load` reports are CPU, not level — a meter per layer needs an
+  analyser per layer. Not built.
 - `bench.js` also: the `.player`.
   (A read-out you can type into is every view's — tweaktype.js — and
   the context menus are menu.js's: a layer, an FX unit, a route, a sound
@@ -508,34 +508,34 @@ new ones. `state.evolve` is runtime only.
 `POST /fragment/hands`, `tests/studio/test_hands.py`,
 `tests/browser/test_hands.py`): two whole sounds under one keyboard, each
 with its own four layers, FX, master chain, macros and variants. Hand 0 is
-**the loop's sound**; hand 1 sounds beside it in the loop, in songs and in
+**the working loop's sound**; hand 1 sounds beside it in the working loop, in songs and in
 exports, on its own notes. The lit one is what Synths edits: the two trade places in the live
 stack (`edit_hand`), so every panel, load and drag works on either with
 nothing knowing about hands. The first press copies the sound, without its
 notes; ✕ goes back to one and keeps the second.
 
-- **Everywhere but Synths and Loops the loop's stack is home**:
+- **Everywhere but Synths and Loops the working loop's stack is home**:
   `routing._hand_before` brings it back on another view, and lends it for one request to a path
-  that works on the loop itself (`_LOOPS_OWN`). A save writes it home too
+  that works on the working loop itself (`_LOOPS_OWN`). A save writes it home too
   (`state.md`, "The second hand").
 - **Which key is whose** (hands.js `other`, asked once a note): a typed key
   by its half of the keyboard, an on-screen or MIDI key by the split point
   (the typing rows' panel, C4 at first). ⇄ trades the halves, with what
   each plays and its octave. A half on the drums, chords or any other
   surface plays that (`keys-and-midi.md`, "Order and halves").
-- **Both hands are live** (`live-voice.md`, "The other hand's lanes"): a
+- **Both hands are live** (`live-voice.md`, "The other hand's layers"): a
   sound with a live version plays it on either hand, and a note held
   through a switch goes on. The pitch wheel, mod wheel and aftertouch
   reach both; the pedal's resonance follows the edited hand alone.
-- **In the loop** (`service/loop.py` `_both_hands`): the other hand's
+- **In the working loop** (`service/loop.py` `_both_hands`): the other hand's
   layers with notes of their own render beside the edited ones, each with
   its layer's FX and its own master chain; a solo counts across both hands.
-  The loop's master chain works on the whole mix, the second hand and the
+  The working loop's master chain works on the whole mix, the second hand and the
   drums in it. **A session whose second hand has no notes renders under the
   keys it always had.** The Loops page shows the two hands in its head:
-  the lit one is whose notes, lanes and launcher the page shows; the beat is
+  the lit one is whose notes, layers and launcher the page shows; the beat is
   shared.
-- **In a song**, → Song puts both hands' lanes in the section, a track each
+- **In a song**, → Song puts both hands' layers in the section, a track each
   (`state/song.py` `_loop_lanes`), and "Open in Perform" gives each its own
   back.
 - **A take with both hands is two loops** (keyrec.js `oneHand`: `notes` and
@@ -564,10 +564,10 @@ The phrase is one bar, so over the beat the mix loops the beat's bars
 
 ### Beat ▾: pick the beat, play over it
 
-**The beat is the loop's beat.** Synths picks which beat loop to play
+**The beat is the working loop's beat.** Synths picks which beat loop to play
 so the synths can be played over the top. There is no second beat for Synths: **Beat ▾** (`beatpick.py`, a
 `.tcluster` beside the phrase in `play_bar.html`) sets the working
-loop's drum lane — the one Perform's rack and the Drums page show, and
+loop's drums layer — the one Perform's rack and the Drums page show, and
 its `title` says so. Its choices, each the move another page already
 makes, through the same state methods:
 
@@ -601,9 +601,9 @@ Any pick but none turns "over the beat" on.
   Drums; a kit's holds the kit, `apply_kit`); a beat too long for the tempo is refused before it is stored
   (`loop_refusal`) and nothing changes.
 - **▶ beat** (`#play-beat`, `data-player="beat"`): the beat alone, looped
-  at the loop's tempo, to play the keys over just the drums. `GET
+  at the working loop's tempo, to play the keys over just the drums. `GET
   /beat.wav` renders the Drums view's ▶ (`svc.render("drums")`: the drum
-  lane, its kit, the drum bus and master FX, over its own bars) and
+  layer, its kit, the drum bus and master FX, over its own bars) and
   redirects to its `/preview/{key}.wav`. The sound bar draws that key on
   `#play-beat` (`data-beat-key`, `svc.beat_key()`: a key, no render — the
   bar's watch holds it), and audio.js (a second looped player beside the
@@ -621,7 +621,7 @@ Any pick but none turns "over the beat" on.
   `arrangement` or `parts`, not a song track's edit — returns
   `render_inputs("drums")`: Synths' ▶ and Space play ▶ beat's very render
   (one cache entry), the cue is `beatpick.label` (transport.js `playsOf`
-  reads `#play-beat`'s `data-plays`). Disabled while the loop has no
+  reads `#play-beat`'s `data-plays`). Disabled while the working loop has no
   beat; a sound's audition and the other bench views fall back to
   `DEFAULT`; Beat ▾'s none (the phrase on its own) puts `DEFAULT` back.
 - Not on a song track's edit (the Hear cluster replaces the phrase).
@@ -781,8 +781,8 @@ recording at once — the loop as it was, its first half backwards an octave
 down, its second half an octave up, its second quarter there and back, all
 coming round with the loop. **They are four slots** (three must be empty)
 sharing a `group`, each a `voice` 1-4 (its colour, turned from the signal's
-hue): level, mute, sound, scenes, the log and the Song's lanes are the
-slots' own. Change, "Play" shows a lane a part; what is under them works on
+hue): level, mute, sound, scenes, the log and the Song's tracks are the
+slots' own. Change, "Play" shows a track a part; what is under them works on
 the one picked. Only the first keeps the notes, so MIDI has them once.
 "Join" clears the other three.
 
@@ -846,8 +846,13 @@ lets it go. A page without the strip lets everything go
 (`htmx:after:swap`). No keyboard letters, because typing plays the keys
 on this page.
 
-**The clock** is the looper's own clock while it runs, else the page
-loop's while ▶ plays, else none (the page's tempo, from now).
+**The clock** is the looper's own clock while it runs, else the song's
+while it plays (`S.songBeat`: the beat last passed and the tempo there),
+else the page loop's while ▶ plays, else none (the page's tempo, from now).
+
+**In the Song page's Sound tab** the strip is in a frame, whose output is
+its own: each hold is passed on to the page round it (`S.outer().pfx.hold`),
+whose set bends the song. A frame that closes with a pad held lets it go.
 
 Native nodes only (biquads, delays, a convolver), built on the first
 press and kept: no worklet, no route, no state. `pfxPlan` is the pure

@@ -1,5 +1,5 @@
 """Dragging a block onto another cell (studio docs/song.md, "Drags onto a
-lane"): a plain drop MOVES it, `POST /song/cell/move` — the destination
+track"): a plain drop MOVES it, `POST /song/cell/move` — the destination
 plays the pattern and the source is cleared in ONE commit, so one Ctrl+Z
 takes back both; with Ctrl or Alt it copies the pattern by reference
 through the existing `POST /song/cell`. (For its first week the rule was

@@ -61,7 +61,9 @@
 // typing row), and the other hand's lanes past this one's master chain.
 // 235 -> 242: a voice node, a chain's end and its clock handed out: the song's
 // live mixer (songlive.js) plays its tracks through the keys' own parts.
-// Budget: <= 242 code lines. (233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
+// Beside a song that plays (its page, or the Sound tab's frame within it) the
+// clock is the pass sounding now: its start, its tempo or ramp, its kicks.
+// Budget: <= 300 code lines. (242 -> 300: the song's clock; 233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
 // 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
@@ -184,7 +186,7 @@
     const u = run.units[0];
     if (run.js) {
       const node = watch(new AudioWorkletNode(ctx, "synthlab-fx", { outputChannelCount: [2], processorOptions: { units: run.units } }));
-      node.port.postMessage({ type: "clock", t0: S.loopStart?.() ?? 0 });
+      node.port.postMessage({ type: "clock", ...time });
       return { inp: node, out: node, fx: node, set: (r) => node.port.postMessage({ type: "units", units: r.units }) };
     }
     if (u.kind === "reverb" || u.kind === "plate" || u.kind === "spring" || u.kind === "convolve") { // effects._reverb / _plate / _spring / _convolve: st * (1 - mix) + conv(st, its ir) * mix
@@ -232,14 +234,65 @@
     return { shape: shape(units), stages };
   }
 
-  // Post the loop's start (a frame on this context's clock) to every clocked unit
-  function clock() {
-    const t0 = S.loopStart?.() ?? 0;
-    for (const c of [...sums.map((m) => m.chain), ...layers.map((l) => l.chain)]) {
-      for (const s of c?.stages || []) s.fx?.port.postMessage({ type: "clock", t0 });
+  // What the keys keep time with: the pass of the song that sounds now — on
+  // its own page, or round the frame this page is in — else the loop.
+  // `tempo`: fx-worklet.js's, null beside the loop (the units hold its own)
+  let time = { t0: 0, tempo: null }, heard = "", turn = 0, bpm = 120, paced = false;
+  const kicks = new Map(); // "section:pass" -> its kicks (null: asked for)
+  S.outer = () => { try { return window.top !== window ? window.top.synthlab ?? null : null; } catch { return null; } };
+  const tempoOf = (plan, s) => { const b = s.bpm || plan.bpm; return { bpm: b, to: s.ramp || b, over: s.cycle_bars * (s.bar_beats || 4) }; };
+  function songNow() {
+    for (const T of [S, S.outer()]) {
+      const c = T?.songClock?.();
+      if (!c?.playing || !c.plan) continue;
+      const t = T.getCtx().currentTime, e = c.at(t, 0.05), s = e && c.plan.sections.find((x) => x.section_id === e.sid);
+      if (!s) continue;
+      const tempo = tempoOf(c.plan, s);
+      return { at: `${e.sid}:${e.pass}`, t0: e.at - e.offset + S.getCtx().currentTime - t, left: e.at + e.dur - e.offset - t, tempo, key: [e.sid, e.pass, e.at, tempo.bpm, tempo.to].join() };
     }
+    return null;
+  }
+  const ducks = () => stack.some((lp) => [lp.fx, lp.master, lp.hand_master].some((c) => c?.some((u) => u.kind === "sidechain")));
+  function kicksOf({ at }) {
+    if (!kicks.has(at) && ducks()) {
+      const [sid, p] = at.split(":");
+      kicks.set(at, null);
+      fetch(`/song/live/${encodeURIComponent(sid)}/kicks.json?p=${p}`).then((r) => (r.status === 200 ? r.json() : { hits: [] }))
+        .then((d) => { kicks.set(at, d.hits); clock(); }, () => kicks.delete(at));
+    }
+    return kicks.get(at) || [];
+  }
+  // Post it to every clocked unit, and again as the song's next pass starts
+  function clock() {
+    const n = songNow();
+    clearTimeout(turn);
+    heard = n?.key ?? "";
+    time = n ? { t0: n.t0, tempo: { ...n.tempo, kicks: kicksOf(n) } } : { t0: S.loopStart?.() ?? 0, tempo: null };
+    if (n) turn = setTimeout(clock, Math.max(20, n.left * 1000));
+    for (const c of [...sums.map((m) => m?.chain), ...layers.map((l) => l.chain)]) clocked(c, time.t0, time.tempo);
   }
   document.addEventListener("loop-clock", clock);
+  document.addEventListener("song-changed", () => kicks.clear());
+  // The tempo `x` s into a pass, and the beat last passed: {t0, beat} (pfx.js's clock)
+  const bpmAt = ({ bpm: b, to, over }, x) => b * Math.exp(x * (to - b) / over / 60);
+  S.songBeat = () => {
+    const n = songNow();
+    if (!n) return null;
+    const x = Math.max(0, S.getCtx().currentTime - n.t0), { bpm: b, to, over } = n.tempo, k = (to - b) / over, beat = 60 / bpmAt(n.tempo, x);
+    const sec = (q) => (Math.abs(k) < 1e-12 ? q * 60 / b : 60 / k * Math.log((b + k * q) / b)), at = Math.abs(k) < 1e-12 ? x * b / 60 : (b * (Math.exp(x * k / 60) - 1)) / k;
+    return { t0: n.t0 + sec(Math.floor(at + 1e-9)), beat };
+  };
+  // A lane's tempo-synced rates and times at the song's tempo now (the patch
+  // holds them at `bpm`, the keys' own): a note struck there plays these
+  const SYNCED = [["lfo_sync", "mod_lfo_rate", 1], ["filter_lfo_sync", "filter_lfo_rate", 1], ...[2, 3, 4, 5, 6].map((k) => [`lfo${k}_sync`, `lfo${k}_rate`, 1]),
+    ...["filter", "env3", "env4"].flatMap((e) => ["attack", "decay", "release"].map((x) => [`${e}_${x}_sync`, `${e}_${x}`, -1]))];
+  function inTime(p) {
+    const r = time.tempo ? bpmAt(time.tempo, Math.max(0, ctx.currentTime - time.t0)) / bpm : 1;
+    if (r === 1 && !paced) return null;
+    paced = true; // (from now on each note says its own, back at the loop's too)
+    const own = SYNCED.filter(([sync]) => p[sync] && p[sync] !== "off").map(([, f, way]) => [f, p[f] * r ** way]);
+    return own.length ? Object.fromEntries(own) : null;
+  }
 
   // /patch.json -> the graph: a voice node per lane (params, gain, chain)
   // and the master chain. The lanes are the view's ▶ set for keys
@@ -257,7 +310,7 @@
   const octaves = (hz, n) => { const k = tuned && n ? midiOf(hz) : 0, to = n && tuned?.[k + 12 * n]; return to ? (hz * to) / tuned[k] : hz * 2 ** n; };
   function setStack(p) {
     if (!ctx || !p) return;
-    tuned = p.tuning_hz || null;
+    tuned = p.tuning_hz || null; bpm = p.bpm || 120;
     edited = p.hand ?? 0;
     const ok = p.worklet_ok !== false, all = (p.layers || []).map((lp) => ({ ...lp, h: lp.hand ? 1 - edited : edited }));
     const mine = ok ? [...(p.heard === false ? [] : [{ ...p, layers: undefined, hand: undefined, edited: true, h: edited }]), ...all.filter((lp) => !lp.hand)]
@@ -293,6 +346,7 @@
     for (const l of old) { drop(l.node); l.chain?.stages.forEach(dropStage); try { l.gain.disconnect(); } catch {} }
     if (ok) masterOf(edited, p.master);
     if (p.hand != null) masterOf(1 - edited, p.hand_master);
+    if (songNow()) clock(); // (a sidechain just added asks for the song's kicks)
     S.pedalResSync?.(p); // the pedal's strings: rewired past a rebuilt chain (pedalres.js)
   }
 
@@ -309,7 +363,7 @@
   }
   // for songlive.js: a chain taken down, and its clocked units' time
   function unchain(c, inp) { if (!c) return; try { inp.disconnect(); } catch {} c.stages.forEach((s) => { try { s.out.disconnect(); } catch {} dropStage(s); }); }
-  const clocked = (c, t0) => { for (const s of c?.stages || []) s.fx?.port.postMessage({ type: "clock", t0 }); };
+  const clocked = (c, t0, tempo = null) => { for (const s of c?.stages || []) s.fx?.port.postMessage({ type: "clock", t0, tempo }); };
 
   const sum = (h) => (sums[h] ??= { inp: ctx.createGain(), chain: null });
   function masterOf(h, units) {
@@ -339,6 +393,7 @@
     return (lp) => lp.h === (r?.h ?? edited) && (!r?.slot || lp.slot === r.slot);
   }
   function post(m) {
+    if (m.type === "noteOn" && (songNow()?.key ?? "") !== heard) clock(); // the song started, stopped or moved on
     const midi = m.freq ? midiOf(m.freq) : 0, hold = m.hold !== false;
     const mine = m.freq ? route(m) : (route(m), () => true);
     const b = m.type === "noteOn" ? { vel: m.vel, hold, lanes: stack.filter((lp) => mine(lp) && lp.mode === "buffer" && !lp.edited &&
@@ -353,6 +408,8 @@
       const out = { ...m, freq: octaves(m.freq, oct) };
       if (m.fromFreq) out.fromFreq = octaves(m.fromFreq, oct);
       if (m.type === "noteOn" && !lp.edited) out.p = lp;
+      const own = m.type === "noteOn" && inTime(out.p ?? lp);
+      if (own) out.p = { ...out.p, ...own };
       l.node.port.postMessage(out);
     });
   }
@@ -376,5 +433,5 @@
     return { port: { postMessage: post } };
   })().catch((e) => { starting = null; throw e; }));
 
-  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, voice, feed: sampler, unchain, clocked, dropNode: drop, tap: () => sums[edited]?.inp } }); // tap: pedalres.js
+  Object.assign(S, { live: { start, setStack, shape, runs, qdb, ready, chain, voice, feed: sampler, unchain, clocked, tempoOf, dropNode: drop, tap: () => sums[edited]?.inp } }); // tap: pedalres.js
 })();

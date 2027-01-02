@@ -23,6 +23,7 @@ from ...sequencer import midi, yield_to_live
 from ...synth import Patch, Synth, at_bpm
 from ...wavetables import live_url as wt_live_url
 from .. import fxlive, voicetables, worklet
+from ..arrange import drum_chance
 from ..fxlive import live_stack
 from ..holdloop import bake_loop, loop_points
 from ..limits import LAYER_SLOTS
@@ -345,6 +346,16 @@ def _float_wav(x, sr: int) -> bytes:
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
+def keys_beat(svc, view: str):
+    """The arrangement whose kicks the live keys duck on: the keys' own — or,
+    when its beat rests hits by chance, every pass the loop `view` plays,
+    each rolled as it is heard (`song_model.loop_passes`)."""
+    arr = fxlive.keys_arr(svc.state)
+    if "drums" in svc.view_parts(view) and drum_chance(arr):
+        return svc.render_inputs(view).arr
+    return arr
+
+
 @router.get("/patch.json")
 def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Response:
     """`rows=1`: the typing rows play one layer each (rowsounds.js), so the
@@ -378,6 +389,7 @@ def patch_json(svc: Svc, view: str = "", live: str = "", rows: str = "") -> Resp
             fxlive.key_lanes(s, keys_view),
             "drums" in svc.view_parts(view),
             all_live=live == "all",  # the A/B dev flag: every lane in the worklet
+            beat=keys_beat(svc, view),
         ),
         # the slots holding a sound, muted or not: a typing row set to an
         # empty one plays the edited layer (rowsounds.js)

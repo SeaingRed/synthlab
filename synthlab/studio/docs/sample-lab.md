@@ -8,7 +8,7 @@ or a stem's region becomes. Index: `README.md`.
 View `/view/lab` ("Lab" in the nav): import a whole song, read its tempo,
 bars and key, separate it into stems, cut regions out as clips and sampler
 sounds — and, from a stem, a playable voice, vocal chops, a drum pattern,
-a kit, or a take on the song. Engine halves: `synthlab/analysis/rhythm.py`
+a kit, or an audio block on the song. Engine halves: `synthlab/analysis/rhythm.py`
 + `key.py` + `voiced.py` + `drumhits.py` (the root `docs/engine.md`) and
 `synthlab/stems.py`. Tests: `tests/studio/test_lab.py`,
 `test_lab_stems.py`, `test_lab_make.py`, `test_lab_chops.py`, `test_lab_clean.py`, `test_lab_ask.py`, `tests/test_stems.py`, `tests/test_stems_runtime.py`,
@@ -121,7 +121,7 @@ lines), the ruler draws it as a band with a handle each edge, and
 `pick_name`: "vocals bars 3-5", "drums-bass bar 2", "mix bar 5.3 (6
 beats)" off the bar lines, "vocals 12.5s (3.0s)" with no grid, in a clip
 name's characters (`files.safe_name`: no "+", no en dash). It is the
-default name of a clip (`/lab/send`), a take (`/lab/place`) and a chop
+default name of a clip (`/lab/send`), an audio block (`/lab/place`) and a chop
 cut from the selection (`/lab/chop op=add`); a typed name (the make
 module's field) still wins.
 
@@ -364,7 +364,7 @@ the source is never written. Steps, in this order, each skipped at its
   is not gated or trimmed away whole.
 - **"session" is the loop's bpm** (`arrangement.bpm`, what `/lab/send`
   fits a clip to) **and "song" the song's** (`song["bpm"]`, what
-  `/lab/place` fits a take to): `labchops.fit_plan`. A fit that cannot
+  `/lab/place` fits an audio block to): `labchops.fit_plan`. A fit that cannot
   run (no tempo, a factor outside `LAB_STRETCH_RANGE`) changes nothing
   and the notes say why.
 - **`notes`** says what each step did in numbers ("gate closed 22% of it
@@ -404,7 +404,7 @@ meta — keeps a **new** clip instead
 clip's content hash changes, so every render that places it re-renders:
 the button's `hx-confirm` says so and names where it is used, from
 `StudioState.clip_usage` in the words the library's delete uses
-(`cliplib.update_note` / `where_used`: takes in the song, the clip lane,
+(`cliplib.update_note` / `where_used`: audio blocks in the song, the clip lane,
 drum rows, revert points, **and the song's undo / redo steps** — or
 "nowhere in this session yet"), and after the write the route runs `StudioService.reset_caches()` — what
 a project import runs — because memos keyed on a clip's name served
@@ -504,7 +504,7 @@ drums alone works"). The one-stem cards carry a ▶ of exactly what they
 read (`.audition` on `lab.stem_url`: the region as that one stem, at
 unity). A card that cannot run says why and offers the way out where
 there is one: a drum pattern on a region not in bars has "snap the
-selection to bars" (`POST /lab/region mode=bars`), a take with no
+selection to bars" (`POST /lab/region mode=bars`), an audio block with no
 sections "Open Song". Their routes are unchanged — they read the region,
 and selecting a chop sets it; the module's name field names what they
 make (empty: `lab.pick_name`).
@@ -576,7 +576,7 @@ voice and vocal-chops cards land on Synths themselves (a whole page,
 |---|---|---|
 | a clip (Keep clip, a chop's Keep) | "Open in Clips" — the drawer, `popovertarget` | `clip`: deleted, while it is the Lab's own from this song (`lab.source` in its meta) and nothing uses it |
 | a beat on the drum grid | "Open on Drums" | `pattern`: the pattern undo step `/lab/drums` pushed (Ctrl+Z on Drums) and the loop's tempo back to `bpm` |
-| a beat in the song's pool / a take | "Open on Song" | `song`: the song's newest undo step, only while it is still the Lab's (`label`: `POOL_LABEL` / `PLACE_LABEL`) — else a toast "undo it on the Song page"; a take's clip is deleted only when nothing holds it, and the song's redo step does, so it stays ("Song's redo puts it back") |
+| a beat in the song's pool / an audio block | "Open on Song" | `song`: the song's newest undo step, only while it is still the Lab's (`label`: `POOL_LABEL` / `PLACE_LABEL`) — else a toast "undo it on the Song page"; an audio block's clip is deleted only when nothing holds it, and the song's redo step does, so it stays ("Song's redo puts it back") |
 | a kit | "Open on Drums" | `kit`: each row back to what it held (`was`), only while it still holds the kit's clip (`now`); a row set by hand since stays |
 
 An Update clip has "Open in Clips" and no undo (it wrote over the clip).
@@ -648,7 +648,7 @@ where the part sounds. ✕ on its head removes it (`POST /lab/part`).
   says it needs it.
 - **Not**: a part is no row of the clip library's Stems group and cannot
   be laid on the song whole (`longaudio` refuses it: a long item names a
-  stem of a model) — keep up to 30 s of it as a clip or a take, or
+  stem of a model) — keep up to 30 s of it as a clip or an audio block, or
   download it.
 
 ## Separation

@@ -64,7 +64,7 @@ shape moved (`song-drawer`), the latency field (`song-topbar`). **Never
 OOB a launcher the click just marked "queued"** (perform.js owns that
 state until `loop-switched`): a beat launch suppresses `launcher`. The
 launcher's region **`slots`** is the exception that is sent: its slots
-change lanes, sounds and stops the answer must draw, so it comes back
+change layers, sounds and stops the answer must draw, so it comes back
 (morphed) with the launch, already drawing the new slot playing, and
 slots.js re-applies its "waiting" mark (`data-q`) over it after every
 swap until `loop-switched` (`loop-and-perform.md`, "Slots and scenes").
@@ -120,7 +120,7 @@ Synths, Perform and Drums paid it before). No file is opened
 **The status strip** (`status-bar`, base.html's top dock) is the other
 one, and a view swap carries it too, out of band and morphed, in the same
 place (`routes/views._view_response`): its tempo and key are the song's
-on Song and Mix and the loop's elsewhere (`status_context(view)`;
+on Song and Mix and the working loop's elsewhere (`status_context(view)`;
 `frontend.md`, "The shell"), so its watch reads the view.
 
 **A region that holds a popover is morphed**: the reset

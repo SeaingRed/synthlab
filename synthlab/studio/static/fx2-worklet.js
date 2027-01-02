@@ -161,16 +161,16 @@
       if (k === "autofilter") { // effects.autofilter_cutoff -> the swept SVF, its coefficients every 64 samples
         const lev = follow(s.f, Math.max(Math.abs(x), Math.abs(y)));
         if (n % 64 === 0 || !s.c) {
-          const e = u.env, w = wave(phase(u.rate, fx.pos(i) / sr, 0), u.shape, u.smooth);
+          const e = u.env, w = wave(phase(1, fx.turns(u, i, fx.pos(i) / sr), 0), u.shape, u.smooth);
           const move = (1 - Math.abs(e)) * w + (e !== 0 ? e * Math.min(1, lev * 10 ** (u.sens / 20)) : 0);
           s.c = svfCoef(u.cutoff * 2 ** (u.depth * move), u.q, sr);
         }
         [a, b] = [x, y].map((v, c) => { const [v1, v2] = svf(s.z, 2 * c, v, s.c);
           return u.mode === "lowpass" ? v2 : u.mode === "highpass" ? v - s.c[0] * v1 - v2 : s.c[0] * v1; });
       } else if (k === "tremolo") { // effects._tremolo: the right channel's LFO `phase` degrees on
-        const t = fx.pos(i) / sr;
-        a = x * (1 - u.depth * wave(phase(u.rate, t, 0), u.shape, u.smooth));
-        b = y * (1 - u.depth * wave(phase(u.rate, t, u.phase / 360), u.shape, u.smooth));
+        const t = fx.turns(u, i, fx.pos(i) / sr);
+        a = x * (1 - u.depth * wave(phase(1, t, 0), u.shape, u.smooth));
+        b = y * (1 - u.depth * wave(phase(1, t, u.phase / 360), u.shape, u.smooth));
         L[i] = a; R[i] = b; continue;
       } else if (k === "tape") { // effects._tape: the wavering head, tanh, the hiss, the bump, the top
         const t = n / sr, [dw, fw, fh] = u.tape_wow, reach = u.wow * dw + u.flutter * fw;

@@ -37,7 +37,7 @@ change's nav link, a menu's row) keeps its own Space; its letters play
 `tests/studio/test_shortcuts.py`). A page declares its one-letter
 shortcuts — `S.shortcuts({ s: fn }, (target) => is it theirs now?)` — and
 never listens for them itself. In order: a field; a take of notes (every
-letter is its); an armed drums lane (its pads' letters); the first shortcut
+letter is its); an armed drums track (its pads' letters); the first shortcut
 whose place it is; the keyboard. It was 37 listeners settled by script
 order: S, I, T, D and N edited the song in the middle of a take, and A, B, C
 and K meant different things in the letters layout. Letters with Ctrl, Alt
@@ -384,7 +384,7 @@ together, and its settings are data attributes wherever they are drawn —
 
 - **Everything played, as heard.** It records `S.getPlayed()`, audio.js's
   bus of what is played by hand: every key, chord, MIDI note and live FX
-  lane of both hands, the talkbox, the Room, the drum pads and the typing
+  layer of both hands, the talkbox, the Room, the drum pads and the typing
   rows' drums, the live vocal, and the Perform FX held over them
   (`S.recTap`). A new source that is played goes to `getPlayed`; an audition
   (a sound's or a clip's ▶) goes to the master and is in no take. Never in
@@ -501,23 +501,23 @@ together, and its settings are data attributes wherever they are drawn —
   says "its audio and a loop, in Loops: Edit it on Perform, or → Song".
 - **Into the selected cell**: on the Loops page a cell of the launcher
   can be selected — a cell's click (a filled one's opens its loop on its
-  lane: `loop-and-perform.md`, "One selection"; an empty one's ＋ keeps
-  the lane) — drawn `aria-selected`, kept per tab (slots.js,
+  layer: `loop-and-perform.md`, "One selection"; an empty one's ＋ keeps
+  the layer) — drawn `aria-selected`, kept per tab (slots.js,
   sessionStorage `synthlab.slotSel`). **Where it lands** is a choice of
   three (`[data-key-how]`, per browser `synthlab.keyRecHow`, overdub
   first): **a new loop** — the selected cell when it is empty, else the
-  lane's next empty one (slots.js's `free`, posted as that row with
+  layer's next empty one (slots.js's `free`, posted as that row with
   `how=new`: never over a loop; none empty, a plain take) — or the filled
   cell **overdub | replace** (disabled while the cell is empty). The deck's
   ▾ shows the three always, with a line saying where this take will go;
-  the dock's **#key-how** shows them while a cell of a lane of notes is
+  the dock's **#key-how** shows them while a cell of a layer of notes is
   selected — on another page (on the Loops page the deck's ▾ is the one
   place: the dock's copy is hidden there, style.css, and its toolbar
   stays one line at 1920). The take is kept as any (its audio and its own loop) and then
   lands (`slotrec.py`, the post's `lane`, `row`, `how`, `bar`): **new /
   replace** — its loop in the cell, launched there (one undo step with the
   slot's change; the old loop stays in the Loops); **overdub** — the
-  cell's loop launched first when its lane is not playing it, then the
+  cell's loop launched first when its layer is not playing it, then the
   take's notes folded onto that loop's own bars from the bar of the loop
   the take began on (`S.loopBar`, slots.js) and merged by `record.merge`'s
   rules (a note on a held step rewrites its velocity; a repeat on its own
@@ -584,8 +584,8 @@ asking for one from silence, as Live does in an empty Set, is not built).
 from what it is, in the sound playing now — and with a slot selected it
 lands there as a new loop when the slot is empty. **A capture never
 overwrites**: a filled slot selected, it
-goes into the lane's next empty slot (the toast says which scene); no
-empty slot in the lane, it stays a loop in the Loops panel and the toast
+goes into the layer's next empty slot (the toast says which scene); no
+empty slot in the layer, it stays a loop in the Loops panel and the toast
 says nothing was replaced (`slotrec.capture_target`). The dock's overdub |
 replace is ⏺ Rec's alone. Not the Loops page's **Scene → Song** in the
 launcher's head (the scenes launched → sections). **Print** (`#arp-print`, "⤓ print" in the keys
@@ -1010,7 +1010,7 @@ to a second row at 1920 comfy (`test_the_toolbar_is_one_row_at_1920`).
   (`data-for`), and a line says what the mode does (`#arp-say`). ⫽ strum has
   the guitar's controls and no rate; ▦ pattern its editor.
 - **▦ pattern** (a seventh mode): the arp pattern — the grid arp's too
-  (`loop-and-perform.md`, "The arp pattern"), the edited lane's —
+  (`loop-and-perform.md`, "The arp pattern"), the edited layer's —
   played by static/arppat.js: its rate (the face says "▦ 1/16"; "grid"
   is the note grid's step), direction, octaves, and each step's on /
   velocity (times the struck one) / transpose (tones of the loop's key) /
@@ -1120,20 +1120,20 @@ in localStorage `synthlab.bend.*`, like typing/hold), MIDI pitch bend
 (midi.js `piano.wheel`), and the XY pad when
 an axis is "Pitch bend" (a performance axis: `/fragment/xy` never writes
 it into the patch, and the pad springs it back on release). Semitones =
-wheel x the edited patch's `bend_range`, so every lane bends the same
+wheel x the edited patch's `bend_range`, so every layer bends the same
 interval: a `{type: "wheel", st}` message to every voice node (livefx.js
-forwards any pitchless message to all lanes; the worklet smooths
+forwards any pitchless message to all layers; the worklet smooths
 `wheel_st` like any param and adds it to the patch's own `pitch_bend x
 bend_range`, per sample after glide/vibrato/pitch env, plus routes to
 "pitch" — in the JS control pass and in voice.ts `control()`, P_SM pair
 13), and keys.js `bendKeys(st)`, which glides every sounding WAV key and
-pre-rendered lane's `playbackRate` (a buffer can only be sped up: its
+pre-rendered layer's `playbackRate` (a buffer can only be sped up: its
 formants move with it). The range menu `#bend-range` (±2/7/12/24,
 client-owned, synced from /patch.json) posts `/fragment/bend-range`
 (sets `bend_range`, its Motion row back OOB). "⏺ bend" (`#bend-rec`)
 samples one loop of the wheel against the playing loop's phase and posts
 it to `/fragment/curve/pitch_bend/set` (whole curve, schema-conformed) —
-the edited lane's curve, like every curve. The per-note `bend` message
+the edited layer's curve, like every curve. The per-note `bend` message
 is only the legato slide between keys.
 
 ## One voice: mono and legato
@@ -1157,7 +1157,7 @@ the grid are the same samples (`tests/studio/test_live_voicing.py`):
 Typing rows, chords and MIDI in reach the worklet through the same
 noteOn / noteOff, so they follow it: a chord on a one-voice patch is its
 last note. Latch / hold keep a key down, so under legato the next key
-glides from it. Per lane: each layer's own patch says.
+glides from it. Per layer: each layer's own patch says.
 
 ## The mod wheel and aftertouch
 
@@ -1243,13 +1243,13 @@ channel pressure (0xd0, the "aftertouch" source) and the sustain pedal
 (CC64). Every message goes to
 `midiLearn.feed` first (below): a learned CC is a dial or a control and
 stops there; CC 1, 64 and 120-127 are never learned. A note-on asks
-`window.synthlab.drumNote` next: while the Song page's drums lane is
+`window.synthlab.drumNote` next: while the Song page's drums track is
 armed, a General MIDI drum note plays (and records) that voice of the
 song's kit instead of a synth note (songtake.js, `song.md`, "Finger
 drums and ✦ Clean up").
 
 **The finger drums' keys** (songtake.js, the Song page with the drums
-lane armed — and only then): A S D F G H J K and Z X C V B N M , are
+track armed — and only then): A S D F G H J K and Z X C V B N M , are
 kick snare hat ohat clap tom rim crash, read on `window` in the capture
 phase, so they go before piano.js's typing rows and its Z / X octave
 keys, and before the page's shortcuts. Not in a text field, not with
@@ -1798,18 +1798,18 @@ add a row before adding a listener.
 | anywhere | Alt+M | the Mix view | mixer.js (clicks the rail's link) |
 | Perform, not a field | **Alt+O** | the Loops panel: open (the search focused) / fold (Alt+L is the keyboard dock's layout). Sliding over the page (below 2200 px, unpinned), Esc inside it or a press outside it folds it | loopspanel.js (window capture; `data-keys` on its ◀) |
 | Perform, not a field (or inside the coach) | **Alt+K** | ✦ Coach: open (the message box focused) / close — the column at the right of the grids (`loop-and-perform.md`, "✦ Coach"); Alt+O, Alt+S and Alt+L were taken | coach.js (window capture; `data-keys` on the head's ✦ Coach) |
-| Perform (not a field): the edited lane; the Song page: the editor drawer holding the keyboard, or no Perform lane head on the page | **Alt+S** | the sound menu (`#sound-pick`, the search focused) for the edited lane's sound / for the drawer's TRACK's sound (`song.md`, "The drawer's sound: change it while it plays") | soundmenu.js (`data-keys` on the lane head's ▾ and on `#drawer-sound`) |
+| Perform (not a field): the edited layer; the Song page: the editor drawer holding the keyboard, or no Perform layer head on the page | **Alt+S** | the sound menu (`#sound-pick`, the search focused) for the edited layer's sound / for the drawer's TRACK's sound (`song.md`, "The drawer's sound: change it while it plays") | soundmenu.js (`data-keys` on the layer head's ▾ and on `#drawer-sound`) |
 | the Song drawer's sound button (`#drawer-sound`), closed | ↑ ↓ | step the track's sound through the menu's order, each heard as it lands (one browse = one Song undo step) | soundmenu.js (`step`; the wheel's `preventDefault` keeps the page from scrolling) |
 | ✦ Coach's 🎙 | hold (pointer, Space or Enter) | record a spoken message, sent when let go (at most 10 s) | coach.js |
 | a Loops panel row (`data-drag-loop`) | drag onto the note grid / the drum grid | its Edit (notes) / Open (a beat), as a click | loopspanel.js (native drag and drop) |
 | a Loops panel row, Perform's launcher slot | a row dragged onto a slot of its kind (a beat: the drums'); a slot dragged onto another (Ctrl or Alt: a copy) | place the loop there; move (copy) the slot | slots.js (native drag and drop; loopspanel.js starts the row's) |
-| Perform's launcher: a filled cell | click, tap, pen tap; Space; Enter | select it — the one selection: its loop opened on its lane (what the editor shows, saved as it is edited), playing there from the next quantise point (bar, 4 bars, the loop's end: the head's choice); the cell already playing is only selected. Never starts the transport | slots.js (`POST /fragment/perform/slot/launch` with `select`) |
-| Perform's launcher: a scene's ▸, a lane's ■ (its head), ■ all | click, tap, pen tap; Enter / Space on the focused one | launch the scene (and make Scene the deck's source) / stop the lane / stop every lane at the next quantise point; an empty slot's ＋ keeps what its lane plays there; ✕ empties a slot | the buttons (htmx posts); slots.js marks them waiting; loopdeck.js |
+| Perform's launcher: a filled cell | click, tap, pen tap; Space; Enter | select it — the one selection: its loop opened on its layer (what the editor shows, saved as it is edited), playing there from the next quantise point (bar, 4 bars, the loop's end: the head's choice); the cell already playing is only selected. Never starts the transport | slots.js (`POST /fragment/perform/slot/launch` with `select`) |
+| Perform's launcher: a scene's ▸, a layer's ■ (its head), ■ all | click, tap, pen tap; Enter / Space on the focused one | launch the scene (and make Scene the deck's source) / stop the layer / stop every layer at the next quantise point; an empty slot's ＋ keeps what its layer plays there; ✕ empties a slot | the buttons (htmx posts); slots.js marks them waiting; loopdeck.js |
 | the Loops page's deck | click; **Space** (▶) | ▶ plays the source — Loop (the selected cell's loop alone), Scene (its row), Song — and is its own stop; ■ stops everything; Loop \| Scene \| Song choose (playing: the new one takes over) | loopdeck.js (transport.js's Space presses ▶) |
 | the keyboard dock (every page), not a field | **Alt+T**; the arp panel's ⤓ print | ⟲ keys capture: what was just played as a loop (into the launcher's selected slot on the Loops page); the keys arp's notes alone | keyrec.js (window capture, with Alt+R) |
-| Perform's launcher: an empty cell | click, Enter / Space | select it — its lane a sketch (the loop open there no longer edited), where ⏺ Rec, ⟲ and print land; again: let it go; its ＋ keeps what its lane plays there | slots.js (`POST /fragment/perform/slot/select`: its lane edited when it has a sound) |
-| Perform's launcher grid (one tab stop, a roving focus over its slots) | arrows; **Shift+Enter**; **Backspace** / **Delete** | move; the focused slot's scene; stop its lane | slots.js (window capture, before piano.js's arrows) |
-| Perform, not a field | **Alt+1…8**; **Alt+0** | launch the launcher's scene N; stop every lane (the jam's keys on Song: one meaning). In the drum pane Alt+1…4 stay the beat's variations (steps.js takes them first) | slots.js (window capture) |
+| Perform's launcher: an empty cell | click, Enter / Space | select it — its layer a sketch (the loop open there no longer edited), where ⏺ Rec, ⟲ and print land; again: let it go; its ＋ keeps what its layer plays there | slots.js (`POST /fragment/perform/slot/select`: its layer edited when it has a sound) |
+| Perform's launcher grid (one tab stop, a roving focus over its slots) | arrows; **Shift+Enter**; **Backspace** / **Delete** | move; the focused slot's scene; stop its layer | slots.js (window capture, before piano.js's arrows) |
+| Perform, not a field | **Alt+1…8**; **Alt+0** | launch the launcher's scene N; stop every layer (the jam's keys on Song: one meaning). In the drum pane Alt+1…4 stay the beat's variations (steps.js takes them first) | slots.js (window capture) |
 | Song page | **Alt+J** | Jam on / off: the launcher in the playlist's place (`#jam-toggle`) | jam.js (window capture: before piano.js hears a J) |
 | launcher pad (`.jam-pad`), scene head (`.jam-scene`), a row's ■ (`.jam-off`) | click, tap, pen tap; Enter / Space on the focused one | queue that cell / the whole column / a stop of that track for the next quantise point. No drag, no long press, no wheel, no hover meaning (a pad's title says what it is) | jam.js (one delegated `click`; the buttons are real buttons) |
 | launcher grid (one tab stop, a roving focus over its buttons) | arrows / Home / End; **Shift+Enter**; **Backspace** / **Delete**; **Escape** | move (an empty cell is stepped over); the focused pad's scene; stop its track; stop all (while no drawer is open — Escape closes that first, song.js) | jam.js |

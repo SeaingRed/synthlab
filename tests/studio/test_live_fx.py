@@ -1102,8 +1102,9 @@ def test_a_live_sidechain_does_not_duck_on_a_kick_that_does_not_sound():
     assert hits({"kick": {"mute": True}}) == []
     assert hits({"snare": {"solo": True}}) == []
     assert hits({"kick": {"prob": 0.0}}) == []
-    # a probability is not followed (the render's rule): every step ducks
-    assert hits({"kick": {"prob": 0.5}}) == [0.0, 1.0]
+    # a kick its chance rests ducks nothing, as in the render
+    rolled = kick_steps(replace(arr, drum_mix={"kick": {"prob": 0.5}}))
+    assert hits({"kick": {"prob": 0.5}}) == [s * 0.125 for s in rolled]
     # drums off (Perform's parts toggle): no kicks, as the render has none
     assert hits({}, drums=False) == []
     for mix in ({}, {"kick": {"mute": True}}, {"snare": {"solo": True}}):

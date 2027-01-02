@@ -141,7 +141,7 @@ drawer it opens.
   clip store's, which counts a loop's audio and the risers in it — "Loops
   6" with 2 loops); the comfy top bar adds "· clips N" (`.clip-count`,
   `cliplib.library`'s `clips`: the clips that are not a loop's audio),
-  which the compact rail leaves out. On Song a row with audio drags onto an audio lane as a
+  which the compact rail leaves out. On Song a row with audio drags onto an audio track as a
   clip row does.
 - **Groups**, from each clip's meta (`cliplib.kind_of`), in this order:
   one per Lab song *and the stems the clip plays* ("WOMAN IN LOVE ·
@@ -586,7 +586,7 @@ file.
   kept as the booth's `tempo` — `auto` (the default), `loop` or `song`.
   **The rule** (`booth.follows`): on auto, the song's tempo when what the
   booth treats is headed for the Song — the take is a clip the song
-  plays (a song take brought in with "Use as take", `song_clip_names`),
+  plays (an audio block brought in with "Use as take", `song_clip_names`),
   or a song track's sound is being edited (`song_edit_track`, the keys'
   own rule, `fxlive.keys_bpm`) — else the loop's (the session's), as
   before. The select names the bpm each means ("auto (the song's, 97
@@ -865,7 +865,7 @@ carries `sampler_live`, the URL of the prepared buffers (`GET
 store doesn't hold is a 404, never an empty payload cached for good). The header
 says `ch`: 1 for a sample whose channels are the same, 2 otherwise (each
 source's left, then its right). livefx.js fetches it once per URL and
-posts it to the lane's node; until it lands `live.ready()` is false and
+posts it to the layer's node; until it lands `live.ready()` is false and
 piano.js keeps the keys on their (warmed) WAVs. **The oscillator is
 `static/sampler-worklet.js`** (`globalThis.synthlabSampler`: `set` splits
 the payload, `read` is `_Source.read` at the live pitch), a module added
@@ -1250,7 +1250,7 @@ all three at 1; their cards were measured again with them on. A sound
 that wants an extra while it is missing is not live (`sampler.live_ok`)
 and its render is the toast; the keys fetch `GET
 /sampler/piano/<id>/extras.bin` (`sampler.extras_url`, /patch.json and
-the lanes' `piano_extras_live`) only while an amount is up.
+the layers' `piano_extras_live`) only while an amount is up.
 
 ### Undo order
 
@@ -1290,7 +1290,7 @@ session) is project.json exactly as `/project.json` serves it, plus
 and every zone's sample under a `sampler_zones` (`sample_refs`)
 (preset files are not part of a project) and `clips/<name>.wav` +
 `.meta.json` for every clip it references (`state.clip_refs`: the lane,
-drum one-shots, song takes and drums track, baselines — the traversal
+drum one-shots, audio blocks and drums track, baselines — the traversal
 `rename_clip_refs`/`remap_clip_refs` use). The bundle is deterministic:
 sorted entries written through `files.zip_write` (a fixed date,
 `ZIP_EPOCH` = 1980-01-01, a fixed creating system and mode — no wall

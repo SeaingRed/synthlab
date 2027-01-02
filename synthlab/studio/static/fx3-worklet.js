@@ -15,7 +15,8 @@
 // them); every head runs on the processor's own sample count, as the
 // engine's on a buffer's. tests/studio/test_live_fx.py runs this under
 // node against effects.py.
-// Budget: <= 150 code lines.
+// Under a tempo that moves (fx-worklet.js) the reverse turns on its beats.
+// Budget: <= 172 code lines (150 -> 172: that).
 
 (() => {
   const kinds = new Set(["reverse", "freeze", "hall", "rezsynth", "harm_bands"]);
@@ -68,10 +69,31 @@
     return s;
   }
 
+  // effects._reverse_in_tempo: a segment is `beats` long wherever it starts.
+  // `from` / `was`: where this half segment and the one before it began
+  function turned(s, L, R, N, n0, fx) {
+    const u = s.u, fb = fbOf(u), mix = u.mix;
+    let t = s.turned;
+    if (!t) { const m = 2 ** Math.ceil(Math.log2(2.2 * u.beats * fx.tempo.slowest * sampleRate + 256)); t = s.turned = { m: m - 1, y: [new Float64Array(m), new Float64Array(m)], half: null, from: -1, was: -1 }; }
+    for (let i = 0; i < N; i++) {
+      const n = n0 + i, c = fx.turns(u, i, 0), half = Math.floor(2 * c + 1e-9), [yl, yr] = t.y;
+      if (half !== t.half) { t.was = t.from; t.from = n; t.half = half; }
+      const w = Math.sin(Math.PI * c) ** 2, even = half % 2 === 0;
+      let a = 0, b = 0;
+      if (t.was >= 0) for (const [start, g] of [[t.from, even ? w : 1 - w], [t.was, even ? 1 - w : w]]) { // the head that turned here, and the one half way through
+        const j = 2 * start - n - 1;
+        if (j >= 0 && n - j <= t.m) { a += g * yl[j & t.m]; b += g * yr[j & t.m]; }
+      }
+      yl[n & t.m] = L[i] + fb * a; yr[n & t.m] = R[i] + fb * b;
+      L[i] = L[i] * (1 - mix) + a * mix; R[i] = R[i] * (1 - mix) + b * mix;
+    }
+  }
+
   // One unit over the block, in place (n0: the processor's first sample's index)
-  function run(s, L, R, N, n0) {
+  function run(s, L, R, N, n0, fx) {
     const u = s.u;
-    if (u.kind === "reverse") { // effects._reverse: a head at p of its segment reads 2p + 1 behind now
+    if (u.kind === "reverse" && fx?.tempo && u.beats) turned(s, L, R, N, n0, fx);
+    else if (u.kind === "reverse") { // effects._reverse: a head at p of its segment reads 2p + 1 behind now
       const d = s.d, h = d >> 1, m = 2 * d, w = s.w, fb = fbOf(u), mix = u.mix, [yl, yr] = s.y;
       for (let i = 0; i < N; i++) {
         const n = n0 + i, pa = n % d, pb = (((n - h) % d) + d) % d, sa = n - 2 * pa - 1, sb = n - 2 * pb - 1;

@@ -407,6 +407,7 @@ EXPECTED_ROUTES = [
     # the pattern editor's ▶ Play on a pool pattern, through a lane's sound
     # the live mixer: a section as one source a track, a lane as notes
     (["GET"], "/song/live/{section_id}.json"),
+    (["GET"], "/song/live/{section_id}/kicks.json"),
     (["GET"], "/song/live/{section_id}/{track_id}.wav"),
     (["GET"], "/song/live/{section_id}/{track_id}/voice.json"),
     (["GET"], "/song/mix/compare/{key}.wav"),
@@ -845,6 +846,7 @@ RENDER_OUTSIDE_LOCK = {
     "/song/plan.json",
     # the live mixer's sources: one stem each (routes/song_live.py)
     "/song/live/{section_id}.json",
+    "/song/live/{section_id}/kicks.json",
     "/song/live/{section_id}/{track_id}.wav",
     "/song/live/{section_id}/{track_id}/voice.json",
     # the mixer's Balance: the song is measured (what is cold renders) from

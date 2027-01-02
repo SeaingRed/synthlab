@@ -51,7 +51,7 @@ and each route is a 2-3 line caller:
   sanctioned way to move somewhere else. htmx 4 keeps the `HX-Push-Url` /
   `HX-Replace-Url` response headers but has no `HX-Trigger`-style
   equivalent for history beyond those two.
-Perform's lane heads use `sounds.find` too (`POST
+Perform's layer heads use `sounds.find` too (`POST
 /fragment/perform/lane/sound`: `StudioState.lane_sound`, one pattern
 undo step, a queued preview), over `sounds.menu` — every sound as one
 menu, base.html's `#lane-sounds`. `adopt(request, sound, how)` and the
@@ -74,9 +74,9 @@ its layers" (`/fragment/breed/adopt`) are the one load a v2 preset takes.
 Its "▶ main only" (`?main=1`) and "Use sound" (`main=1`) are the
 `breed_main` source: the same chain with `layers` None, which
 `render_inputs` and `load_sound` read as "main FX and curves, the
-session's lanes kept" (alone: no layers, gain 1). Every load that brings
+session's layers kept" (alone: no layers, gain 1). Every load that brings
 a chain stashes the stack it replaces in `state.stack_prev` (other
-lanes, main FX, curves; schema'd), and `swap_prev` ("Before last load",
+layers, main FX, curves; schema'd), and `swap_prev` ("Before last load",
 `/fragment/restore_prev`) swaps it back with the patch; any patch-only
 load clears it — except one that drops the last Sound's own FX: a
 chain's main FX are also kept on the lane as `sound_fx`, and a
@@ -554,14 +554,14 @@ and chorus/reverb; pluck short decay, synced delay, -4..-10 dB; air +1
 (+2 via its osc1_octave) BP/HP 4-10 kHz, width, -14..-20 dB). A new
 layer's role fills a gap in the parent main's probe (`_gap_weights`);
 steering biases roles, FX and moves (`STEERS`). Every layer *follows*
-the main lane (see "Following layers" in `lanes-and-layers.md`). Each layer's gain is staged from
+the main layer (see "Following layers" in `lanes-and-layers.md`). Each layer's gain is staged from
 probe RMS to its role's dB under the main (`stage`), so the main stays
 loudest. **One probe of the whole stack** (`measure_stack`: main with
 its FX and curves drawn across the note, each layer at A3 + its octave
 with its FX, summed at its gain); every render memoised by genome
 (`_MEMO`), so children sharing a parent's layer reuse it; a plain stack
 measures exactly as `probe()`. The pick (`genome.pick`, `card_ok`): quiet,
-sub-only (> 85 % under 120 Hz) *and* main-alone gate — the main lane's
+sub-only (> 85 % under 120 Hz) *and* main-alone gate — the main layer's
 own loudest 50 ms >= `MAIN_QUIET_DB` (-30; the quietest preset is -17):
 without it a main high-passed at 6-16 kHz would pass on its layers, floor
 their staged gains at 0.02, and play near-silence from "Use sound" and in
@@ -642,7 +642,7 @@ Sounds**, not factory patches (the factory holds a bare patch): the
 Library's Recipes shelf (`/recipe/{name}/audition.wav`,
 `/fragment/recipe/load`, "＋ Layer" with `source=recipes`), Use = the
 v2-preset load. A recipe with no layers of its own loads with chain
-`layers` None (its FX and curves land, the session's lanes stay), one
+`layers` None (its FX and curves land, the session's layers stay), one
 with layers replaces them. Card numbers (spectrum, centroid,
 brightness rank) are in `presets/recipes_meta.json` from
 `recipes.measure_all` (the whole stack: main + FX + curves across the

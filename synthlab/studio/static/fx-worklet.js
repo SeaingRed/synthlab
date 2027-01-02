@@ -35,7 +35,13 @@
 // 310 -> 314: a unit's band (band-worklet.js, a fifth module in this scope:
 // its state on the unit, the run round the unit's own, its rest when culled;
 // and the utility's state and run, whose twin is there).
-// Budget: <= 355 code lines (316 -> 355: delay feedback insert helper).
+// A tempo that moves: the clock message may carry `tempo` {bpm, to, over,
+// kicks} — one pass of a song section, whose tempo goes from `bpm` to `to`
+// over its `over` beats, then again (fxrack.RampClock). A unit with `beats`
+// (fxlive.live_chain: what it is synced to) then keeps time by it, its LFO
+// by the beat since the pass began; an echo never changes its time under a
+// sound (effects._echoes_in_tempo): a copy of the unit a stretch of the pass.
+// Budget: <= 440 code lines (316 -> 355: delay feedback insert helper; -> 440: the moving tempo).
 
 const TAU = 2 * Math.PI;
 const LOOK = 1 << 15; // history per channel: 0.68 s at 48 kHz (chorus/flanger read ~30 ms back)
@@ -111,6 +117,38 @@ const vox = () => globalThis.synthlabVox; // the pitch shifter and the vocal uni
 const fx2 = (k) => (globalThis.synthlabFx3?.kinds.has(k) ? globalThis.synthlabFx3 : globalThis.synthlabFx2); // fx2-worklet.js's units, and fx3-worklet.js's
 const band = () => globalThis.synthlabBand; // a unit's band (band-worklet.js)
 
+// The clock message's tempo as fxrack.RampClock's questions: positions are
+// samples since the pass began, a pass `N` long
+const ECHOES = new Set(["delay", "tape_echo", "pingpong"]), HANDOVER = 256; // effects._ECHO_FADE
+function tempoOf({ bpm, to = bpm, over, kicks = null }, sr) {
+  const k = (to - bpm) / over, flat = Math.abs(k) < 1e-12;
+  const at = (x) => { // meter.Clock.at: past the ramp's end, its last tempo
+    const h = Math.min(x, over);
+    return (flat ? h * 60 / bpm : 60 / k * Math.log((bpm + k * h) / bpm)) + (x - h) * 60 / to;
+  };
+  const N = nSamples(at(over), sr), spans = new Map();
+  const beat = (p) => { const c = Math.floor(p / N), t = (p - c * N) / sr; return c * over + (flat ? t * bpm / 60 : bpm * (Math.exp(t * k / 60) - 1) / k); };
+  function echoes(beats) { // RampClock.echoes: [first sample, echo time] a stretch
+    if (spans.has(beats)) return spans.get(beats);
+    const out = [], step = Math.max(1, Math.ceil(over / 16));
+    for (let b = 0; b < over - 1e-9; b += step) { const mid = Math.min(b + step / 2, over); out.push([Math.round(at(b) * sr), at(mid + beats) - at(mid)]); }
+    spans.set(beats, out);
+    return out;
+  }
+  function stretch(p, beats) { // the one sample `p` is in: [its echo time, where the next begins]
+    const sp = echoes(beats), c = Math.floor(p / N), q = p - c * N;
+    let j = sp.length - 1;
+    while (j && sp[j][0] > q) j--;
+    return [sp[j][1], c * N + (j + 1 < sp.length ? sp[j + 1][0] : N)];
+  }
+  const pumped = new Map(); // beats -> a pump's triggers in a pass
+  function steps(beats) {
+    if (!pumped.has(beats)) { const out = []; for (let b = 0; b < over - 1e-9; b += beats) out.push(at(b)); pumped.set(beats, out); }
+    return pumped.get(beats);
+  }
+  return { N, kicks, beat, stretch, steps, slowest: 60 / Math.min(bpm, to) };
+}
+
 class SynthlabFx extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -121,7 +159,7 @@ class SynthlabFx extends AudioWorkletProcessor {
     this.set(options?.processorOptions?.units || []);
     this.port.onmessage = (e) => {
       if (e.data.type === "units") this.set(e.data.units);
-      if (e.data.type === "clock") this.clock = Math.round(e.data.t0 * sampleRate);
+      if (e.data.type === "clock") { this.clock = Math.round(e.data.t0 * sampleRate); this.pace(e.data.tempo); }
       if (e.data.type === "dispose") this.dead = true; // replaced by livefx.js: stop processing
     };
   }
@@ -131,7 +169,45 @@ class SynthlabFx extends AudioWorkletProcessor {
   set(units) {
     const same = units.length === this.units.length && units.every((u, i) => u.kind === this.units[i].u.kind);
     this.units = units.map((u, i) => (same ? Object.assign(this.units[i], this.init(u, this.units[i])) : this.init(u, {})));
-    this.tail = this.units.reduce((a, s) => a + s.tail, 0);
+    this.tails();
+  }
+  // (a synced echo rings on for longer at the slowest the tempo gets)
+  tails() { this.tail = this.units.reduce((a, s) => a + s.tail * (this.tempo && s.u.beats && s.u.time ? Math.max(1, s.u.beats * this.tempo.slowest / s.u.time) : 1), 0); }
+
+  // The tempo of a clock message, or none: an echo goes on from the copy that plays
+  pace(t) {
+    const had = this.tempo;
+    this.tempo = t ? tempoOf(t, sampleRate) : null;
+    if (had && !t) for (const s of this.units) {
+      if (s.echo) { const c = s.echo.cur.s; s.echo = null; Object.assign(s, this.init(s.u, c)); }
+      if (s.turned) { s.turned = null; s.y.forEach((v) => v.fill(0)); }
+    }
+    this.tails();
+  }
+  // Cycles of a unit's LFO at sample i of this block: on a tempo that moves, its beat's; else its rate over `t` s
+  turns(u, i, t) { return this.tempo && u.beats ? this.tempo.beat(this.pos(i)) / u.beats : u.rate * t; }
+
+  // effects._echoes_in_tempo: what is played keeps the echo time of the
+  // tempo it was played at. `cur` is the stretch playing now, `next` takes
+  // its input over in the HANDOVER samples before it begins, `old` ring out
+  echoes(s, L, R, N) {
+    const T = this.tempo, u = s.u, p0 = this.pos(0), [sec, edge] = T.stretch(p0, u.beats), is = (c, x) => c && Math.abs(c.sec - x) < 1e-9;
+    const set = (c) => Object.assign(c.s, this.init({ ...u, time: c.sec, beats: 0 }, c.s));
+    const make = (x, from = {}) => ({ sec: x, rest: 0, s: this.init({ ...u, time: x, beats: 0 }, from), x: [new Float64Array(N), new Float64Array(N)] });
+    const e = (s.echo ??= { u, cur: make(sec, s), next: null, old: [] });
+    if (e.u !== u) { e.u = u; [e.cur, e.next, ...e.old].forEach((c) => c && set(c)); }
+    if (!is(e.cur, sec)) { e.old.push(e.cur); e.cur = is(e.next, sec) ? e.next : make(sec); e.next = null; }
+    const then = T.stretch(edge, u.beats)[0], fade = edge - HANDOVER;
+    if (p0 + N > fade && !is(e.cur, then)) e.next ??= make(then);
+    for (let i = 0; i < N; i++) {
+      const g = e.next ? Math.min(1, Math.max(0, (p0 + i - fade + 1) / (HANDOVER + 1))) : 0, h = p0 + i >= edge && e.next ? 1 : g;
+      e.cur.x[0][i] = L[i] * (1 - h); e.cur.x[1][i] = R[i] * (1 - h);
+      if (e.next) { e.next.x[0][i] = L[i] * h; e.next.x[1][i] = R[i] * h; }
+      L[i] = R[i] = 0;
+    }
+    e.old = e.old.filter((c) => (c.rest += N) <= c.s.tail).slice(-8);
+    for (const c of e.old) { c.x[0].fill(0); c.x[1].fill(0); }
+    for (const c of [e.cur, e.next, ...e.old]) if (c) { this.unit(c.s, c.x[0], c.x[1], N); for (let i = 0; i < N; i++) { L[i] += c.x[0][i]; R[i] += c.x[1][i]; } }
   }
 
   init(u, old) {
@@ -213,6 +289,7 @@ class SynthlabFx extends AudioWorkletProcessor {
   run(s, L, R, N) { if (s.bs) band().run(s.bs, L, R, N, (l, r) => this.unit(s, l, r, N)); else this.unit(s, L, R, N); }
   unit(s, L, R, N) {
     const u = s.u, sr = sampleRate, k = u.kind, n0 = this.n;
+    if (this.tempo && u.beats && ECHOES.has(k)) return this.echoes(s, L, R, N);
     if (k === "drive" || k === "fold" || k === "clip") { // effects.drive_shape / sine fold / _clip, blended
       const f = k === "drive" ? this.shape(u) : k === "clip" ? this.clipper(u) : (x) => Math.sin(x * u.amount * Math.PI) * 0.8;
       const m = u.mix;
@@ -351,17 +428,17 @@ class SynthlabFx extends AudioWorkletProcessor {
     const u = s.u, sr = sampleRate, ms = sr * 1e-3, V = u.voices, E = u.ensemble > 0 ? u.ens_ms * u.ensemble : 0;
     for (let i = 0; i < N; i++) {
       s.hL.push(L[i]); s.hR.push(R[i]);
-      const t = (this.n + i) / sr;
+      const t = (this.n + i) / sr, c = this.turns(u, i, t);
       let a = 0, b = 0;
       for (let v = 0; v < V; v++) {
         const ph = TAU * v / V;
         if (E) {
-          a += s.hL.at((u.base + u.depth * Math.sin(TAU * u.rate * t + ph) + E * Math.sin(TAU * u.ens_hz * t + 2 * ph)) * ms);
+          a += s.hL.at((u.base + u.depth * Math.sin(TAU * c + ph) + E * Math.sin(TAU * u.ens_hz * t + 2 * ph)) * ms);
           const p2 = ph + 1.1;
-          b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * (u.rate * 1.07) * t + p2) + E * Math.sin(TAU * u.ens_hz * t + 2 * p2)) * ms);
+          b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * 1.07 * c + p2) + E * Math.sin(TAU * u.ens_hz * t + 2 * p2)) * ms);
         } else {
-          a += s.hL.at((u.base + u.depth * Math.sin(TAU * u.rate * t + ph)) * ms);
-          b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * u.rate * 1.07 * t + ph + 1.1)) * ms);
+          a += s.hL.at((u.base + u.depth * Math.sin(TAU * c + ph)) * ms);
+          b += s.hR.at((u.base * 1.1 + u.depth * Math.sin(TAU * 1.07 * c + ph + 1.1)) * ms);
         }
       }
       L[i] = L[i] * (1 - u.mix) + (a / V) * u.mix; R[i] = R[i] * (1 - u.mix) + (b / V) * u.mix;
@@ -374,9 +451,9 @@ class SynthlabFx extends AudioWorkletProcessor {
     const u = s.u, sr = sampleRate, ms = sr * 1e-3, fb = u.feedback;
     for (let i = 0; i < N; i++) {
       s.hL.push(fb === 0 ? L[i] : feed(s.cL, L[i], fb)); s.hR.push(fb === 0 ? R[i] : feed(s.cR, R[i], fb));
-      const t = (this.n + i) / sr;
-      const a = s.hL.at((u.base + u.depth * Math.sin(TAU * u.rate * t)) * ms);
-      const b = s.hR.at((u.base + u.depth * Math.sin(TAU * u.rate * t + Math.PI / 2)) * ms);
+      const c = this.turns(u, i, (this.n + i) / sr);
+      const a = s.hL.at((u.base + u.depth * Math.sin(TAU * c)) * ms);
+      const b = s.hR.at((u.base + u.depth * Math.sin(TAU * c + Math.PI / 2)) * ms);
       L[i] = L[i] * (1 - u.mix) + a * u.mix; R[i] = R[i] * (1 - u.mix) + b * u.mix;
     }
   }
@@ -391,8 +468,8 @@ class SynthlabFx extends AudioWorkletProcessor {
     for (let i = 0; i < N; i++) {
       const n = this.n + i;
       if (n % 64 === 0 || s.gl === undefined) {
-        const t = n / sr, g = (fc) => { const tn = Math.tan(Math.PI * Math.min(Math.max(fc, 40), sr * 0.45) / sr); return (tn - 1) / (tn + 1); };
-        gl = s.gl = g(mid + span * Math.sin(TAU * u.rate * t)); gr = s.gr = g(mid + span * Math.sin(TAU * u.rate * t + Math.PI / 2));
+        const c = this.turns(u, i, n / sr), g = (fc) => { const tn = Math.tan(Math.PI * Math.min(Math.max(fc, 40), sr * 0.45) / sr); return (tn - 1) / (tn + 1); };
+        gl = s.gl = g(mid + span * Math.sin(TAU * c)); gr = s.gr = g(mid + span * Math.sin(TAU * c + Math.PI / 2));
       }
       let a = L[i], b = R[i];
       for (let j = 0; j < u.stages; j++) { // y = g x + z; z = x - g y (lfilter's DF2T)
@@ -410,11 +487,12 @@ class SynthlabFx extends AudioWorkletProcessor {
   // smoothed by a normalised Hann window (np.convolve, "same")
   gate(s, L, R, N) {
     const u = s.u, P = s.pat.length * s.step, K = s.kernel, w = s.w;
-    const at = (p) => s.pat[Math.floor((((p % P) + P) % P) / s.step)];
+    const T = this.tempo, len = s.pat.length; // (on a tempo that moves, its own 16ths)
+    const at = T ? (p) => s.pat[((Math.floor(T.beat(p) * 4 + 1e-6) % len) + len) % len] : (p) => s.pat[Math.floor((((p % P) + P) % P) / s.step)];
     for (let i = 0; i < N; i++) {
       const p = this.pos(i), q = ((p % s.step) + s.step) % s.step;
       let env = at(p);
-      if (q < w || q >= s.step - w) { env = 0; for (let j = 0; j < K.length; j++) env += K[j] * at(p + j - w); }
+      if (T ? at(p - w) !== env || at(p + w) !== env : q < w || q >= s.step - w) { env = 0; for (let j = 0; j < K.length; j++) env += K[j] * at(p + j - w); }
       const g = 1 - u.depth * (1 - env);
       L[i] *= g; R[i] *= g;
     }
@@ -427,7 +505,8 @@ class SynthlabFx extends AudioWorkletProcessor {
   // before the trigger (a clock is known ahead; a one-sample fall clicks)
   duck(s, L, R, N) {
     const u = s.u, sr = sampleRate, seg = s.seg, att = s.att;
-    const period = u.kind === "pump" ? u.period : u.loop, hits = u.kind === "pump" ? [0] : u.hits;
+    const T = this.tempo, pump = u.kind === "pump", own = T && (pump || T.kicks); // a pass of the song: its beats, or its kicks
+    const period = own ? T.N / sr : pump ? u.period : u.loop, hits = own ? (pump ? T.steps(u.beats) : T.kicks) : pump ? [0] : u.hits;
     if (!hits.length || !(period > 0)) return;
     for (let i = 0; i < N; i++) {
       const p = this.pos(i);

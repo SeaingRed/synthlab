@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Keys played over the song keep its time**: synced effects and sounds
+  follow the section that is playing, its tempo changes included, and a
+  sidechain ducks on that section's kicks.
+- **A sidechain on the keys follows kicks with a chance**: it used to duck
+  on every kick that might play, even on a pass where it rested.
+- **The Perform pads in the Song page's Sound tab bend the song**, not only
+  what the tab itself plays.
+- **No more red 404 lines** in the browser's console when a song first plays
+  or a section is deleted while it plays.
 - **The Assistant can redesign any sound in the song**: on the Song page, ask
   for a bass that is wider, grittier or slower to open and it works on that
   track's synth and effects as it does on Synths, in one undo step. It used to

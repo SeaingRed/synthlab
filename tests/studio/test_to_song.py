@@ -1,5 +1,5 @@
 """From the Loops page to the Song (studio `docs/song.md`, "Bridges",
-"Drags onto a lane" and "The jam"): a scene →
+"Drags onto a track" and "The jam"): a scene →
 a section, a loop dropped on a lane or on the timeline (`/loop/song` with
 `track_id` / `at_bar` / `at_section`), the 8-track cap's choice, "already
 in the song", and ⟲ Capture scenes. Every edit is one song undo step; a

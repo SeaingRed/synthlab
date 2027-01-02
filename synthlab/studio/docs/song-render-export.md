@@ -12,20 +12,20 @@ Index: `README.md`.
 `song_model.section_arrangement` is the one bridge into the engine. It
 builds on `section_loop` and gives `SectionParts` for ONE cycle.
 `cycle_bars` is the lcm of the patterns when that divides the section's
-bars; otherwise it is the whole section, and so is any section holding a
-take, an automation lane or a trimmed block ("Block spans" below). Every
+bars; otherwise it is the whole section, and so is any section holding an
+audio block, an automation lane or a trimmed block ("Block spans" below). Every
 pass is therefore a whole cycle.
 - Legacy-shaped sections stay `flat` False: the scene's own arrangement,
   key for key. Anything else is tiled onto one cycle-long grid.
 - A flat cycle carries `breaks`, so each tiled repeat's first note
   attacks again (`arrange._merge_runs`), and `arp` (the whole pattern's
   pitches with a cycle-counted phase). A loop never sets either.
-- `main_gain` is the main-lane track's gain, applied per note event;
+- `main_gain` is the main track's gain, applied per note event;
   a layer's gain is too (`build_song` passes it to `song.notes`), and
   `RenderInputs.key()` salts `layer_gain_v` only when a layer's gain is
   not 1.0, so every gain-1 key stays as it was without the salt.
 - `render.section_audio` returns the un-folded cycle plus its **tail**:
-  what rings past the cycle's end, at most one cycle long. Takes are cut
+  what rings past the cycle's end, at most one cycle long. Audio blocks are cut
   at the section's end. They are one shared stem (`clips`), except an
   audio track's with a rack or a lane in the section: those are a stem of
   their own, `clips:<track id>`, through the track's chain, which rings
@@ -58,7 +58,7 @@ pass is therefore a whole cycle.
 **A pattern's chance lane and its timing inside a step render as the
 loop's** (`song.md`, "Patterns carry timing and chance"). A
 section whose notes patterns hold any chance, or whose beat rolls
-(`song_model.has_chance`; `drums.md`, "Chance: a hash"), is **one cycle** — `cycle_bars` is its bars, as for a take, a lane or a
+(`song_model.has_chance`; `drums.md`, "Chance: a hash"), is **one cycle** — `cycle_bars` is its bars, as for an audio block, a lane or a
 span — and **always tiled** (`section_arrangement` skips the native
 path): `_flat` / `_tile_layer` tile the chance as `[chance, its step in
 the pattern, where its pass starts]` (`arrange.chance_tile`; a hit's the
@@ -82,7 +82,7 @@ same keys, the same bytes: `test_song_chance.py`). `RENDER_REV` needs
 no bump: a song without chance keeps every key, and one with chance
 keys it.
 
-## Block spans: a lane tiled from its block's first bar
+## Block spans: a track tiled from its block's first bar
 
 **Block spans** (`song.md`, "Block spans"; `tests/studio/
 test_song_spans.py`): `section["spans"] = {track: [at, len]}` — the
@@ -97,12 +97,12 @@ cell's pattern plays bars `[at, at + len)` of each pass, restarting at
   therefore fit `MAX_SECTION_SECONDS`; `check_length`'s refusal says "a
   trimmed block plays it as one pass".
 - **`_flat(..., where=)`**: `where` = {"main", "drums": (lo, hi) bars or
-  None, "layers": [...]}, the block of each lane (None: the whole cycle).
+  None, "layers": [...]}, the block of each track (None: the whole cycle).
   `_tile` / `_tile_keys` / `_tile_layer` take `lo` / `hi` in steps: the
   pattern is tiled from `lo` (its first step lands there), nothing lands
   at or past `hi` — so a held note is cut at the block's end — and
   `breaks` fall on every tile start after the first, so a repeat attacks
-  again. `_tile_curve(..., lo)` restarts the main lane's sound curves at
+  again. `_tile_curve(..., lo)` restarts the main track's sound curves at
   the block's first bar. Without `where` every one of these is the
   plain tiling, key for key: `section_key` moves only for a
   section that has a span.
@@ -180,8 +180,8 @@ note and no chain.
 - **Levels**: every section render records each stem's (peak, RMS) over
   the cycle (`SectionAudio.levels`, by stem name, before the master chain,
   at gain 1). `SongRender._keep_levels` files them by the section's key
-  under the track ids (`SectionParts.tracks`; the shared takes are ONE
-  stem, so every audio track in it with a take in the section shows the
+  under the track ids (`SectionParts.tracks`; the shared audio blocks are ONE
+  stem, so every audio track in it with an audio block in the section shows the
   same level — one with a rack or a lane there has its own) and
   the return ids — `svc.stem_levels`. `/song/plan.json` gives each section
   its `levels: {id: [peak, rms]}` at the song's gain, once it has
@@ -260,7 +260,7 @@ FX included. Keep it that way: never add a second tiling.
   (`_master_audio`, keyed by `section_key` + the cleaned master chain;
   read-only arrays, one master run per section across the plan, its WAVs
   and the export), and `clips.clip_hash` is memoized by file stat. Fetching a
-  plan's WAVs re-keys nothing and reads no take twice.
+  plan's WAVs re-keys nothing and reads no audio block twice.
 - **Caps** (`song_model.length_problem`: `MAX_SONG_SECONDS`, and
   `MAX_SECTION_SECONDS` on a section's cycle) are checked from the
   song's numbers before anything renders — `song_play.check_length`
@@ -285,7 +285,7 @@ across passes, so **under it no two passes of a section are one WAV**.
   item crosses, one tuple of **cuts** per pass: `{source, model, stems,
   levels, frm, a, b, gain}` — `frm` the source sample at the pass's first
   sample, `[a, b)` the item's own extent relative to it, `gain` the
-  item's times its track's (capped at 1.5, as a take's). A muted item, or
+  item's times its track's (capped at 1.5, as an audio block's). A muted item, or
   one on a track the mix silences, gives none.
 - `SectionParts.under` carries one pass's cuts. `render.section_audio`
   adds them onto the cycle after its stems (`longaudio.under`): each
@@ -389,7 +389,7 @@ its `ramp` ([to, over beats, at beats]; `song_model.section_arrangement`).
 `bar_seconds` is a bar's longest under a ramp, so a chunk never passes
 the cap. Under a ramp every note and hit is placed through the clock
 (`arrange.TempoSong`), a note's length is the clock's from where it
-starts, every lane takes the time-ordered path, and a lane drawn in bars
+starts, every track takes the time-ordered path, and a lane drawn in bars
 is read in bars (`meter.warp`).
 
 **The synced FX follow the ramp too** (`fxrack.RampClock`, handed to a unit
@@ -412,9 +412,10 @@ played back sample for sample, its two heads' windows read off the beat.
 time (`arrange._in_tempo`): at the tempo the note is held at, its beats over
 its seconds, so a four-beat note has four cycles of a 1/4 LFO (even ones:
 inside a note the rate does not move); a step's lock or a curve on the same
-field wins. Not followed: the live keys, which play at the opening tempo. A
+field wins. The live keys follow it too: `live-voice.md`, "A tempo that
+moves". A
 chain that follows a ramp has `ramp_fx` in its stem key
-(`render._chain_clock`), a lane whose sound is synced `ramp_sync`
+(`render._chain_clock`), a track whose sound is synced `ramp_sync`
 (`_ramp_synced`), and every ramped section's key `ramp_fx` (`section_key`:
 the master's units follow as well); a section without a ramp keeps its render and its key. A stem key
 carries the meter and the ramp only when set
@@ -427,13 +428,13 @@ engine's `synthlab/midifile.py`; `tests/studio/test_midi_export.py`,
 `test_midi_import.py`, `test_export_formats.py`):
 - **Export is the schedule, never a second reading of the grid.**
   `arrange.note_schedule` is what `build_song` schedules for the synth
-  lanes (playing steps only — nothing hidden past a shrunk grid — held
+  layers (playing steps only — nothing hidden past a shrunk grid — held
   runs, cuts, breaks, swing, velocities, the arp, a chord's notes
-  apart by the lane's `strum`), held for `arrange.NOTE_GATE`; `arrange.drum_hits` is the beat `_schedule_drums`
+  apart by the layer's `strum`), held for `arrange.NOTE_GATE`; `arrange.drum_hits` is the beat `_schedule_drums`
   places (one seeded probability / humanise roll for audio and file).
   A scheduling change belongs in those two, and the file follows.
 - `GET /export/loop.mid`: Perform's `render_inputs` — a track per synth
-  lane that plays (edited lane, then layers; followers resolved), the
+  layer that plays (the edited one, then the others; followers resolved), the
   beat on channel 10 at General MIDI keys (`GM_DRUMS` for the electronic
   kit; on the acoustic kit `midi_bridge.gm_key(row, art, kit)`: snare/side
   37, hat pedal 44, open and half 46, closed and tight 42, toms 48 / 47 /
@@ -451,7 +452,7 @@ engine's `synthlab/midifile.py`; `tests/studio/test_midi_export.py`,
   song's length caps apply. No notes: 404. Not exported, on purpose:
   slides (a plain note — a bend would move every note on the channel),
   the open hat's choke, audio tracks, FX. A drawn `pitch_bend` curve on
-  the main lane is written as the wheel with `bend_range` as RPN 0.
+  the main layer is written as the wheel with `bend_range` as RPN 0.
 - **Meters and tempos**: the loop's file writes its time
   signature; the song's writes the first section's tempo and meter and
   every change after (`midi_bridge._song_clock` -> `MidiFile.tempos` /

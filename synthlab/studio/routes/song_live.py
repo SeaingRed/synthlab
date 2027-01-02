@@ -28,12 +28,20 @@ router = studio_router()
 Pass = Annotated[int, Query(ge=0, le=4096)]
 
 
-def _found(song: dict, section_id: str, p: int) -> int | None:
-    """The section's index, when it is there and has a pass `p`."""
+# what a page asks for that the song no longer holds: an edit came between.
+# Nothing, not an error (a 404 is a red line in the browser's console)
+GONE = 204
+
+
+def _found(song: dict, section_id: str, p: int) -> tuple[int, int] | None:
+    """(the section's index, its pass), or None when an edit removed it. A
+    pass past the section's own count is one of its passes: a song still
+    rendering plays its first section round and round (`song_plan(head=)`:
+    `HEAD_PASSES`), and a section may have lost a repeat meanwhile."""
     i = sm.section_index(song, section_id)
     if i is None:
         return None
-    return i if p < len(sm.section_timeline(song, song["sections"][i])) else None
+    return i, p % max(1, len(sm.section_timeline(song, song["sections"][i])))
 
 
 def _json(payload: dict) -> Response:
@@ -51,9 +59,9 @@ def live_manifest(section_id: str, svc: Svc, p: Pass = 0) -> Response | OutsideL
     level the song plays at now (`svc.heard_gain`; nothing waits for a
     render)."""
     song, master = svc.song_snapshot()
-    index = _found(song, section_id, p)
-    if index is None:
-        return Response(status_code=404)
+    if (found := _found(song, section_id, p)) is None:
+        return Response(status_code=GONE)
+    index, p = found
 
     def run() -> Response:
         gain = svc.heard_gain(song, master, wait=False)
@@ -64,6 +72,17 @@ def live_manifest(section_id: str, svc: Svc, p: Pass = 0) -> Response | OutsideL
     return OutsideLock(run)
 
 
+@router.get("/song/live/{section_id}/kicks.json")
+@render_outside_lock
+def live_kicks(section_id: str, svc: Svc, p: Pass = 0) -> Response | OutsideLock:
+    """The kicks of one pass of a section, in seconds from its start: what a
+    key played over the song ducks on (livefx.js `clock`)."""
+    song, _master = svc.song_snapshot()
+    if (found := _found(song, section_id, p)) is None:
+        return Response(status_code=GONE)
+    return OutsideLock(lambda: _json({"hits": songlive.kicks(song, *found)}))
+
+
 @router.get("/song/live/{section_id}/{track_id}/voice.json")
 @render_outside_lock
 def live_voice(
@@ -71,9 +90,9 @@ def live_voice(
 ) -> Response | OutsideLock:
     """One synth lane of a pass for the live voice (`songlive.voice`)."""
     song, _master = svc.song_snapshot()
-    index = _found(song, section_id, p)
-    if index is None:
-        return Response(status_code=404)
+    if (found := _found(song, section_id, p)) is None:
+        return Response(status_code=GONE)
+    index, p = found
     return OutsideLock(lambda: _json(songlive.voice(song, index, p, track_id)))
 
 
@@ -89,9 +108,9 @@ def live_track_wav(
     name; the page asks for the pass again. Not an error, so not a 409: the
     browser's console lists those in red."""
     song, _master = svc.song_snapshot()
-    index = _found(song, section_id, p)
-    if index is None:
-        return Response(status_code=404)
+    if (found := _found(song, section_id, p)) is None:
+        return Response(status_code=GONE)
+    index, p = found
     root = svc.state.data_dir
 
     def run() -> Response:
@@ -99,10 +118,8 @@ def live_track_wav(
         bare, _ref = songlive.song_of(song)
         parts = songlive.parts_of(bare, index, p)
         key = songlive.track_keys(bare, index, p, parts, root).get(track_id)
-        if key is None:
-            return Response(status_code=404)
-        if k and k != key:
-            return Response(status_code=204)
+        if key is None or (k and k != key):
+            return Response(status_code=GONE)
         with live_render():
             audio = songlive.track_audio(
                 bare, index, p, track_id, stems=svc.stems, clip_root=root

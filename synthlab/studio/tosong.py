@@ -1,5 +1,5 @@
 """Loops and scenes into the song (studio `docs/song.md`, "Bridges" and
-"Drags onto a lane").
+"Drags onto a track").
 
 What `/loop/song` and Perform's scene routes share, on top of the pure
 edits in `song_bridge` (`add_lanes_section`, `add_scene_section`,

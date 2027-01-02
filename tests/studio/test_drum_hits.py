@@ -922,9 +922,8 @@ def test_the_midi_file_holds_the_hits_the_audio_plays():
 
 
 def test_the_sidechain_ducks_where_a_kick_with_per_hit_data_lands():
-    """A chance is followed (this 0.5 rests; the live keys, `rolled` False,
-    duck on it all the same), and so are a nudge and a ratchet; swing is
-    not. Plain kicks stay whole numbers."""
+    """A chance is followed (this 0.5 rests), and so are a nudge and a
+    ratchet; swing is not. Plain kicks stay whole numbers."""
     cells = [["kick", 0], ["kick", 4], ["kick", 8], ["kick", 12], ["kick", 14]]
     arr = _arr(
         cells,
@@ -941,7 +940,6 @@ def test_the_sidechain_ducks_where_a_kick_with_per_hit_data_lands():
     assert rests.pop("kick.12") == "hit"
     want = [15.75, 4, 4.5, *([] if rests else [8.5]), 14]
     assert kick_steps(arr) == want
-    assert kick_steps(arr, rolled=False) == [15.75, 4, 4.5, 8.5, 14]
     assert all(isinstance(s, int) for s in kick_steps(arr) if s in (4, 14))
     times = _kick_times(arr)
     n = len(want)

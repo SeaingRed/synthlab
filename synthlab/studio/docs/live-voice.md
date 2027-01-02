@@ -4,7 +4,7 @@ The AudioWorklet voice (`static/voice-worklet.js`) and everything that
 holds it to the engine: the parity corpus, `/wavetables.bin`, the
 worklet whitelist (`studio/worklet.py`), live layers and FX
 (`fxlive.py`, `livefx.js`, `fx-worklet.js`, `eq-worklet.js`), live
-CPU (pre-rendered lanes, culling, the meter) and the WebAssembly
+CPU (pre-rendered layers, culling, the meter) and the WebAssembly
 engine (`wasm/`). The sampler's live path (`sampler-worklet.js`, and
 `grain-worklet.js` for formant mode; a zone map's pick and round robin,
 "A strike a voice" below) is in `sampler-and-clips.md`;
@@ -141,8 +141,8 @@ so nothing later has to arrive for the note to stop. **A `noteOff` takes a
 that was not there yet, and the note then started with nothing left to end
 it (the arp's stuck notes). `allOff` drops what waits. Nothing else changes: a message with no
 `at` is handled as it always was, and the DSP is untouched (the parity
-corpus never sends one). livefx.js passes `at` through to every lane;
-a pre-rendered lane's buffer (keys.js `laneOn`) starts at `at` too. Held by
+corpus never sends one). livefx.js passes `at` through to every layer;
+a pre-rendered layer's buffer (keys.js `laneOn`) starts at `at` too. Held by
 `tests/studio/test_keys_arp.py` (under node: a timed note is, sample for
 sample, the plain note sent at the quantum nearest its time, rounding
 both ways; an allOff drops it; an `end` is the noteOff, sample for sample;
@@ -193,11 +193,11 @@ server WAV.
 ## Live keys sound like the loop
 
 **Live keys sound like the loop** (`tests/studio/
-test_live_fx.py`, `test_live_layers.py`): **a key sounds on the lanes
+test_live_fx.py`, `test_live_layers.py`): **a key sounds on the layers
 ▶ hears** — `state.audible_layers(state, view, for_keys=True)`, the same
 predicate `render_inputs` renders by (`StudioState.lanes`), so the two
-can't drift. A key is the main lane's note played by hand: it sounds on
-the edited slot, the main lane and every follower, each at its follow
+can't drift. A key is the main layer's note played by hand: it sounds on
+the edited slot, the main layer and every follower, each at its follow
 octave (a follower at -1 plays the key an octave down; an edited
 follower too), its gain and its FX, the sum through the master chain,
 then keys.js's bus. **A plain slot with notes of its own is never
@@ -209,10 +209,10 @@ node, "mod" reaches nothing). `/patch.json?view=<view>` carries the
 stack (`fxlive.live_stack`: `heard`/`slot`/`octave` of the edited slot,
 `layers` [patch + `slot`/`octave`/`gain`/`fx`], `fx`, `gain`,
 `master`, `bpm`, `note_key`, `view`) and folds it into the one verdict:
-`worklet_ok` is false if *any heard* lane or chain can't play live —
+`worklet_ok` is false if *any heard* layer or chain can't play live —
 `worklet_blockers` then names `layer<N>:<field>` or `fx:<kind>` — and
 keys fall back to the WAV: `/note/<pitch>.wav?view=` renders the same
-lanes (`fxlive.key_voices`) at their octaves and gains, dry, one
+layers (`fxlive.key_voices`) at their octaves and gains, dry, one
 buffer (one shared gate, so hold mode loops the whole stack); keys.js
 sends `view` back on every fetch. The keyboard dock is on every page,
 so the keys ask on every page, for that page's ▶ set: an
@@ -243,8 +243,8 @@ spring on `effects.spring_ir`, `?kind=spring&decay&tone&drip`; lowpass/
 highpass = BiquadFilterNode, RBJ Q converted to Web Audio's dB), and
 "offline" (granular, shimmer, compress, vinyl, beat_repeat, stop — the
 last two also in `fxlive.TRANSPORT`: they stutter and stop on the loop's
-grid, so a lane holding one is never pre-rendered as a one-shot; it
-stays "live" like a clock unit's lane and blocks, and keys take the dry
+grid, so a layer holding one is never pre-rendered as a one-shot; it
+stays "live" like a clock unit's layer and blocks, and keys take the dry
 WAV fallback — a held key is never slowed or silenced by where the loop
 happens to be). Units reach the browser
 resolved by `fxrack.resolve_unit` — the one reading of a unit's params,
@@ -259,32 +259,55 @@ builds the graph: a `synthlab-voice` node per layer (tables copied to
 each), consecutive JS units share one `synthlab-fx` node (island 14,
 `fx-worklet.js`), a same-shape chain updates in place (a slider drag
 keeps a delay's tail), a new shape rebuilds. piano.js's `voiceNode` is
-its facade: note messages fan out to every lane, noteOn/bend `freq`
-(and `fromFreq`) times 2**octave (a noteOn carries each lane's own
+its facade: note messages fan out to every layer, noteOn/bend `freq`
+(and `fromFreq`) times 2**octave (a noteOn carries each layer's own
 patch; the edited slot's is piano.js's live one), "mod" reaches the
 edited slot only. **Voice
 caps**: a layer node holds 16 voices; past that it steals the oldest
 released, else the quietest held (never the one just struck), over a
 3 ms fade — and a stolen voice is never revived by a re-hit.
 
-### The other hand's lanes
+### A tempo that moves
+
+The units hold one tempo's numbers (`resolve_unit`: the keys' own). Beside a
+song that plays, the clock is the song's: `livefx.js` `songNow` finds the
+pass sounding now, on the Song page or round the Sound tab's frame
+(`S.outer`; the two pages' audio clocks differ, so the start is carried
+across), and the clock message carries `tempo` `{bpm, to, over, kicks}`,
+again as each pass starts (`tests/studio/test_live_ramp.py`,
+`tests/browser/test_song_clock.py`).
+
+- `fx-worklet.js` `tempoOf` is `fxrack.RampClock`. A unit with `beats` keeps
+  time by it: the gate's 16ths, the pump, a synced LFO's phase (`turns`), and
+  the echoes, one copy of the unit a stretch (`echoes`, as
+  `effects._echoes_in_tempo`); the reverse turns on its beats (`turned`,
+  fx3-worklet.js). Held to the render within 2e-6 of peak, 125 to 70 and to
+  180 bpm.
+- **The kicks** of a pass come from `GET /song/live/{section}/kicks.json?p=`,
+  asked for only while a chain the keys play has a sidechain.
+- **A note's own synced rates** are set as it is struck, at the tempo then
+  (`inTime`): a key's length is not known, so a long one keeps them. The live
+  mixer's notes know theirs (`songlive._paced`, as `arrange._in_tempo`).
+- Keys played from renders (`/note`) stay at the keys' tempo.
+
+### The other hand's layers
 
 With two hands (`synths.md`, "Two hands") `live_stack` adds the other
-hand's lanes (`hand: true`, slots 5-8) and `hand`, which hand is edited
-(`fxlive.hand_layers`). **They are live as the edited hand's are**: a lane
+hand's layers (`hand: true`, slots 5-8) and `hand`, which hand is edited
+(`fxlive.hand_layers`). **They are live as the edited hand's are**: a layer
 whose voice and chain can be live is `mode: "live"` with its own FX, and
 all of them go through their hand's master chain (`hand_master`), summed as
 the edited hand's are. A hand holding a sound with no live version keeps
-rendered lanes (`/note/<pitch>.wav?layer=5..8`), its master chain, less the
+rendered layers (`/note/<pitch>.wav?layer=5..8`), its master chain, less the
 transport-bound units, in each one's own.
-livefx.js keeps a master sum a hand (`sums`) and tags a lane by which hand
+livefx.js keeps a master sum a hand (`sums`) and tags a layer by which hand
 it is, not by which is edited: an `edit_hand` matches every node to the one
-it was, so **a held note outlives the switch**. It picks a note's lanes at
+it was, so **a held note outlives the switch**. It picks a note's layers at
 its start (`route`) and keeps them to its end. Wheels and aftertouch go to
 every node, the bend at the edited patch's range; the pedal's resonance
 rings the edited hand's strings only. **The
-patch's `hand` (0 / 1) is not a lane's `hand`**: `setStack` drops it from
-the edited lane, or the edited hand is taken for the other and is silent.
+patch's `hand` (0 / 1) is not a layer's `hand`**: `setStack` drops it from
+the edited layer, or the edited hand is taken for the other and is silent.
 
 ### The live vocal chain's units
 
@@ -663,7 +686,7 @@ module's f32 output the JS voice's to the bit) and, for a phrase, by
   `warpAt()`. A warped wavetable's mip: the block's peak pitch x the
   warp's steepest slope over its amounts (`warpSlope`), at 4x the rate.
   The warp codes ride konst `K_WARP` (86, 87), the tap count `K_NTAP`.
-- **Your own wavetable** — `/patch.json` (and each layer's lane) names it
+- **Your own wavetable** — `/patch.json` (and each layer's entry) names it
   as `wt_live` (`wavetables.live_url`: none when no wavetable oscillator
   reads one, or this machine doesn't hold it). livefx.js fetches it once
   per URL on the sampler's path and posts a `"wtable"` message (`ready`
@@ -873,32 +896,32 @@ Comb Pluck 8.3 / 7.2, Dual Filter Sweep 14.1 / 10.5, Chaos Pad 17.9 /
 
 **Live CPU** (`test_live_prerender.py`, `test_live_culling.py`):
 three heavy layers held 16 deep took 62% of the audio thread, so **only
-the edited slot runs in the worklet**. Every other lane a key sounds on
-(same `audible_layers(for_keys=True)` set — nothing about *which* lanes
+the edited slot runs in the worklet**. Every other layer a key sounds on
+(same `audible_layers(for_keys=True)` set — nothing about *which* layers
 changed) is `mode: "buffer"` in /patch.json's `layers` and plays
 `/note/{pitch}.wav?view=&layer=N` (1-based slot; 204 for the edited
-slot — a lane switch can land while the keys' warm-up of that lane is in
-flight, and "it plays live now" is no error — 404 for a lane the keys
-don't pre-render): that lane's note at its octave
+slot — a layer switch can land while the keys' warm-up of that layer is in
+flight, and "it plays live now" is no error — 404 for a layer the keys
+don't pre-render): that layer's note at its octave
 and gain **with its own FX baked in** — `render.lane_note`, which is the
 loop's layer stem for a lone note (`stem_fx` is the one FX path for
 both; pinned `array_equal`) — silent tail cut (one
 still over -60 dB there, a vinyl bed, fades over `LANE_FADE`), hold renders looping at
 `loop_points(settle=LANE_SETTLE)` (1 s later with FX, so the room has
 filled). Its key is `fxlive.lane_key` (slot, patch, octave, gain,
-resolved chain), handed out as the lane's `note_key`: an edit of the
-edited slot re-renders no lane. keys.js serves them from the same store
-(`"<slot>:midi|hold"`), warm-up (every visible key, lanes interleaved,
+resolved chain), handed out as the layer's `note_key`: an edit of the
+edited slot re-renders no layer. keys.js serves them from the same store
+(`"<slot>:midi|hold"`), warm-up (every visible key, layers interleaved,
 4 at once), stand-ins and crossfading swaps as the key WAVs; livefx.js
 routes each note (`laneOn`/`laneOff`, into its live master chain; a bend
-re-strikes at the new pitch). A lane with no render at hand plays on its
+re-strikes at the new pitch). A layer with no render at hand plays on its
 voice node as a stand-in if it can (`live_ok`) — `hasLane` fetches the
 missing key then, so Perform/MIDI (nothing warms) go pre-rendered from
-the second press. Buffer lanes block nothing: an offline FX unit on one
-is simply baked in. A lane whose chain holds a **clock** unit (gate /
+the second press. Buffer layers block nothing: an offline FX unit on one
+is simply baked in. A layer whose chain holds a **clock** unit (gate /
 pump / sidechain) stays `"live"` and blocks as before. Dev A/B flag:
 `localStorage["synthlab.allLive"]="1"` or `?alllive` on the page ->
-`/patch.json?live=all`, every lane in the worklet. Browser-checked: the
+`/patch.json?live=all`, every layer in the worklet. Browser-checked: the
 two modes' key levels agree within 0.1 dB.
 
 ### Silence culling

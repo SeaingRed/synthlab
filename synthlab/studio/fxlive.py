@@ -58,9 +58,8 @@ from .. import effects as fx
 from .. import sampler, wavetables
 from ..core import WARP_TAPS
 from ..synth import Patch, at_bpm
-from . import meter as _meter
 from . import song_bridge, worklet
-from .fxrack import FX_UNITS, active, kick_steps, resolve_unit
+from .fxrack import FX_UNITS, active, kick_loop, resolve_unit, synced_beats
 from .limits import LAYER_SLOTS
 from .render import patch_key
 from .state import Arrangement, Lane, audible_layers
@@ -285,7 +284,7 @@ def hand_voices(s) -> list[tuple[tuple[int, Patch, int, float], list]]:
     return out
 
 
-def hand_layers(s, drums: bool, all_live: bool = False) -> list[dict]:
+def hand_layers(s, drums: bool, all_live: bool = False, beat=None) -> list[dict]:
     """`hand_voices` as /patch.json's lanes, marked `hand`: livefx.js sends
     them the other hand's notes alone. The hand's edited lane is live
     (`mode`), as the other's is, when the voice and every unit of its chain
@@ -307,7 +306,7 @@ def hand_layers(s, drums: bool, all_live: bool = False) -> list[dict]:
                 "slot": slot + 1,
                 "octave": octave,
                 "gain": gain,
-                "fx": live_chain(own if live else units, arr, drums),
+                "fx": live_chain(own if live else units, beat or arr, drums),
                 "mode": "live" if live else "buffer",
                 "live_ok": live_ok,
                 "sampler_live": sampler.live_url(p),
@@ -319,13 +318,16 @@ def hand_layers(s, drums: bool, all_live: bool = False) -> list[dict]:
     return out
 
 
-def hand_master(s, drums: bool) -> list[dict]:
+def hand_master(s, drums: bool, beat=None) -> list[dict]:
     """The other hand's master chain: what its live lanes go through."""
     side = _hand_side(s)
-    return live_chain(_keyed(side.fx_master), s.arrangement, drums) if side else []
+    beat = beat or s.arrangement
+    return live_chain(_keyed(side.fx_master), beat, drums) if side else []
 
 
-def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dict:
+def live_stack(
+    s, lanes: list[Lane], drums: bool, all_live: bool = False, beat=None
+) -> dict:
     """/patch.json's picture of what a key sounds through — `lanes`, the
     view's `audible_layers(..., for_keys=True)`, the very predicate its ▶
     renders by: whether the edited slot sounds (`heard`) and at which
@@ -340,8 +342,11 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
     `mode` (`lane_mode`): "buffer" lanes play pre-rendered notes filed
     under `note_key` and block nothing — `live_ok` says whether the
     worklet could stand in for one until its renders land — while "live"
-    ones (and all of them with `all_live`) block as the edited slot does."""
+    ones (and all of them with `all_live`) block as the edited slot does.
+    `beat` is the arrangement the playing loop's beat is (every pass of it,
+    its chances rolled: the kicks a sidechain ducks on), else the keys' own."""
     arr, act = keys_arr(s), s.active_layer
+    beat = beat or arr
     voices = key_voices(s, lanes)
     heard = next((v for v in voices if v[0] == act), None)
     blockers: list[str] = []
@@ -365,7 +370,7 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
                 "slot": slot + 1,
                 "octave": octave,
                 "gain": gain,
-                "fx": live_chain(fx_units, arr, drums),
+                "fx": live_chain(fx_units, beat, drums),
                 "mode": mode,
                 "live_ok": not mine,
                 "sampler_live": sampler.live_url(p),
@@ -382,13 +387,13 @@ def live_stack(s, lanes: list[Lane], drums: bool, all_live: bool = False) -> dic
         "heard": heard is not None,
         "slot": act + 1,
         "octave": heard[2] if heard else 0,
-        "layers": layers + hand_layers(s, drums, all_live),
-        "hand_master": hand_master(s, drums),
+        "layers": layers + hand_layers(s, drums, all_live, beat),
+        "hand_master": hand_master(s, drums, beat),
         # which hand the edited slot belongs to (None: one sound, every key)
         "hand": s.hand_live if s.hand_on and s.song_edit_track is None else None,
-        "fx": live_chain(active.get("fx") or [], arr, drums),
+        "fx": live_chain(active.get("fx") or [], beat, drums),
         "gain": float(active.get("gain", 1.0)),
-        "master": live_chain(s.fx_master, arr, drums),
+        "master": live_chain(s.fx_master, beat, drums),
         "bpm": arr.bpm,
         "note_key": voices_key(voices, act, arr.tuning),
     }
@@ -526,9 +531,11 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
     """A stored chain as the live keys build it: each unit's resolved
     arguments (`fxrack.resolve_unit`, the same numbers the render uses),
     plus what the browser needs to reach it — the reverb's IR URL, the
-    clock of a pump (seconds per beat trigger) or of a sidechain (the kick
-    hits inside the drum loop, none when the view renders no drums: the
-    loop's sidechain ducks on nothing then too, `render.chain_arr`) — and a
+    `beats` of a synced unit (what it is under a tempo that moves: the
+    clock message's `tempo`, fx-worklet.js), the clock of a pump (seconds
+    per beat trigger) or of a sidechain (the kick hits inside the drum
+    loop: `arr` holds every pass it plays; none when the view renders no
+    drums: the loop's sidechain ducks on nothing then too, `render.chain_arr`) — and a
     banded unit's band with the crossover it splits at (band-worklet.js)."""
     out: list[dict] = []
     for u in active(units):
@@ -646,19 +653,16 @@ def live_chain(units, arr: Arrangement, drums: bool) -> list[dict]:
         elif u["kind"] in _FX2:  # the FX2 units' constants (fx2-worklet.js)
             unit |= _FX2[u["kind"]](kw)
         elif u["kind"] == "pump":
-            unit["period"] = max(0.25, float(kw.pop("beats"))) * 60.0 / arr.bpm
+            unit["beats"] = max(0.25, float(kw.pop("beats")))
+            unit["period"] = unit["beats"] * 60.0 / arr.bpm
         elif u["kind"] == "sidechain":
-            # (a bar of its meter, as `fxrack._kick_times`: 3 beats in 3/4)
-            step = (_meter.bar_beats(arr.meter) / arr.drum_steps) * 60.0 / arr.bpm
-            unit["loop"] = arr.drum_bars * arr.drum_steps * step
             # the kicks the render ducks on (`fxrack.kick_steps`): one kept,
-            # hidden, past a shrunk drum grid plays in no loop, and the
-            # worklet repeats every hit each loop, so it ducked where no
-            # kick sounds; a muted or soloed-out kick row leaves none
-            # (a chance is not rolled: the loop plays several passes, each its
-            # own, and the worklet knows one)
-            kicks = kick_steps(arr, rolled=False) if drums else []
-            unit["hits"] = sorted(s * step for s in kicks)
+            # hidden, past a shrunk drum grid plays in no loop, and a muted
+            # or soloed-out kick row leaves none
+            hits, unit["loop"] = kick_loop(arr)
+            unit["hits"] = sorted(hits) if drums else []
+        if beats := synced_beats(u):
+            unit["beats"] = beats
         if u.get("band"):  # its band (band-worklet.js): which, and the crossover
             unit |= {"band": u["band"], "band_split": fx.OTT_SPLIT, "band_q": fx.OTT_Q}
         out.append(unit)

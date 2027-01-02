@@ -359,9 +359,9 @@ arppattern.py's, line for line, loaded after arp.js whose `pick` it uses:
 transition" above — loaded after motion.js; `pagefill.js`, <= 200, is the filled pages' live parts — the Song editor's rows fitted to its pane and its ghost
 repeats, the Mix master's read-outs, a Breed litter's entrance: `song.md`,
 "Song view" and "The mixer"; `sounds-and-breeding.md`, "What a card
-changed"; `soundmenu.js`, <= 155, is the one sound menu — a Song lane's
-list, Perform's lane heads' searchable sound ▾ and what a load
-replaces, Synths' Load's question: `loop-and-perform.md`, "The lane
+changed"; `soundmenu.js`, <= 155, is the one sound menu — a Song track's
+list, Perform's layer heads' searchable sound ▾ and what a load
+replaces, Synths' Load's question: `loop-and-perform.md`, "The layer
 heads"; `letters.js`, <= 91, is the keyboard dock's letters layout — A–G
 play that note, the modifiers held make the chord on it: `keys-and-midi.md`,
 "Letters" — and the typing layouts' switch, loaded after piano.js and
@@ -482,8 +482,8 @@ the song's undo / redo keys and the drawer's "solo this cell" audition:
 `song.md`, "Undo and redo" and "Solo this cell"; its pure key rule
 `songEdit.key` runs under node in `test_song_undo.py`), `songfocus.js`
 (<= 34, one pattern alone: `song.md`, "One pattern alone: focus"), `songdrag.js`
-(<= 140, every drop on a lane of the playlist — a pattern, a block, a
-clip, a take, a whole stem: `song.md`, "Drags onto a lane"; it talks to
+(<= 140, every drop on a track of the playlist — a pattern, a block, a
+clip, a take, a whole stem: `song.md`, "Drags onto a track"; it talks to
 the page only through the DOM and htmx posts) and `songline.js` (<= 300,
 the playlist's time axis: zoom, the ruler's start marker and
 `songFrom()`, following the playhead, the edges of a section, a block, a
@@ -896,13 +896,13 @@ grid area `keys`) gives its edges (`--keys-l` / `--keys-r` on the dock).
 - **Splitters**: `.splitter[data-var]` drags `--dock-w` (Synths dock,
   beside the dock in its grid area because the dock scrolls:
   `data-pane`), `--pool-w` (Song) and `--lane-w` (the Loops page's right
-  column — the lane inspector and Play — its handle on the column's left
+  column — the layer inspector and Play — its handle on the column's left
   seam, `data-edge="left"`),
   read by the grids' own `grid-template-columns`; per browser
   (localStorage), arrows nudge, double-click resets. A drag sets one width
   a frame, saves at its end, and must restyle only the panes: the Song
   page's four variables are `@property … inherits: false` (inherited, a
-  step restyled every element, 0.4 s with a song in it), a lane's `cqh`
+  step restyled every element, 0.4 s with a song in it), a track's `cqh`
   height sits on its row and not its cells, no class goes on the root, and
   the fitted zoom waits for the end (`synthlab.sizing`). The Song page's
   editor pane has two (`views/song.html`, outside every region):
@@ -912,7 +912,7 @@ grid area `keys`) gives its edges (`--keys-l` / `--keys-r` on the dock).
   `data-edge` left / top: it sits on the pane's near edge). dense.css
   reads them only while set (`.song-view[style*="--drawer-w"]`) and
   keeps the playlist its room with `min()`. **Folds**:
-  `[data-fold=<id>]` hides `#id .fold-body` (the drum rack, the keys dock, the Loops page's lane inspector); `data-fold-auto="<media query>"` folds it where the query holds until it is first pressed; `data-fold-page` keeps it per page (the keys dock, every page's: `synthlab.fold.<id>@<view>`, falling back to the one key).
+  `[data-fold=<id>]` hides `#id .fold-body` (the drum rack, the keys dock, the Loops page's layer inspector); `data-fold-auto="<media query>"` folds it where the query holds until it is first pressed; `data-fold-page` keeps it per page (the keys dock, every page's: `synthlab.fold.<id>@<view>`, falling back to the one key).
 - **Tabs**: `[data-tab-of=<id>][data-tab-pick=<name>]`
   shows one part of the box `#id` at a time — `data-tab` on the box, which
   its CSS reads (the Loops page's Play: pads | XY | FX | beats,
@@ -1096,14 +1096,14 @@ is the whole studio (`state.md`, "Reset everything").
   - **except one that takes the height it is given** and fills its place:
     a step grid, the drum XY, a big visualiser (`:has(.grid, #drumxy,
     canvas.ws-vis)`, as for a column's share above), a pane that scrolls
-    inside itself — the sound list, the Loops panel, the lane inspector
-    (its body: the lane, ✦ Coach's chat), the clip list and bench — and
+    inside itself — the sound list, the Loops panel, the layer inspector
+    (its body: the layer, ✦ Coach's chat), the clip list and bench — and
     the Panels form (`#patch`: its columns). Kit's beat is one at
     every width (its steps share the window's height; from 2200 px up to
     96 px, its five lanes stacked under them);
   - **the pages**: Synths and Kit as above; Voice's racks end with
     their content (the bench under them); Loops — the Loops list and the
-    editor's grids fill, and the right column is the lane inspector
+    editor's grids fill, and the right column is the layer inspector
     alone, which fills (its body scrolls; Play is a popover the keyboard
     dock's Tools open, no module of the dock);
     Song — the pool and the playlist scroll inside themselves, the master
@@ -1151,7 +1151,7 @@ is the whole studio (`state.md`, "Reset everything").
   workspace.js's `REV`, bumped when the page's markup moved too far for an
   old layout to fit (a carved tree names modules and places that are
   gone). On load a record under an older key of that page is deleted:
-  Perform is `perform@3` (3: its right column the lane inspector alone,
+  Perform is `perform@3` (3: its right column the layer inspector alone,
   Play and → Song out of the dock), so a layout saved under `perform@2`
   or `perform` (an older
   markup) is dropped, not mis-applied. Synths is `editor@3` (its
@@ -1190,7 +1190,7 @@ is the whole studio (`state.md`, "Reset everything").
   none of the gaps Synths' split closes (a block no member because a
   module or an id'd wrapper holds it; a column with a bare foot): the
   Loops page's Play (a popover, no member) holds pads / XY / FX / beats
-  as its tabs and the lane inspector holds ✦ Coach — both by design (one
+  as its tabs and the layer inspector holds ✦ Coach — both by design (one
   box, its tabs); Drums' `fx.rack` holds one rack (the drum bus), so the
   module is the rack; Clips' three are all members. Mix (its master strip
   holds the master rack) and Voice (its two racks in `#fx-rack`) have
@@ -1626,7 +1626,7 @@ shape, in the dim ink (not a colour), and the count-in glows red (it is
 a take). The exceptions, and why: the meter's ladder (teal, amber
 past 70 %, red past 90 % — the hardware convention), the song's own
 section and pattern colours (data, `song_model.PALETTE`), the roll's
-ghost lanes (mixed from the roles as data colours), the night's nebula (the glow and the signal, one palette).
+ghost layers (mixed from the roles as data colours), the night's nebula (the glow and the signal, one palette).
 
 ### The module: one frame for every section
 
@@ -2348,7 +2348,7 @@ is a `.btn-icon` with an `aria-label` and a `title`.
 - **Nothing is sized for a giant screen**. A wider or taller window gets
   more columns, more bars, more rows — never bigger cells, cards or
   gutters: a step cell tops out at 30 px (dense.css D18 / D25), a song
-  lane at 120, a jam's pad at 150, a Breed spectrum at 120, a Library card starts at 176 px,
+  track at 120, a jam's pad at 150, a Breed spectrum at 120, a Library card starts at 176 px,
   the Visuals stage at 200, a mixer strip stops at 128 with the returns
   beside the last and the master taking the slack. A pane with little in
   it does not take the window: the Song page has no editor pane until a

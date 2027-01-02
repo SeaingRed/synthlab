@@ -24,7 +24,7 @@
 //     frozen track (❄) keep their rendered source.
 // Sources ring past their pass (the tail is in the buffer), so nothing is
 // folded and a pass cut short rings on as a stopped note does.
-// Budget: <= 430 code lines.
+// Budget: <= 436 code lines. (430 -> 436: a ramped pass's tempo)
 
 (() => {
   "use strict";
@@ -150,9 +150,15 @@
       graph.chain = S.live.chain(graph.chain, m.master.fx, graph.sum, graph.out);
       for (const r of m.returns) retChain(ret(r.id), r.fx);
     } catch (e) { console.warn("live mixer: a chain failed", e); }
-    for (const c of [graph.chain, ...[...graph.returns.values()].flatMap((r) => r.segs.flatMap((s) => [s.a, s.b]))]) S.live.clocked(c, t0);
+    for (const c of [graph.chain, ...[...graph.returns.values()].flatMap((r) => r.segs.flatMap((s) => [s.a, s.b]))]) S.live.clocked(c, t0, rampOf(h.e));
     to(graph.out.gain, (held ||= clock().plan?.gain || m.gain));
     voice?.begin(h);
+  }
+
+  // a pass's tempo for its effects, when it moves (else theirs are resolved)
+  function rampOf(e) {
+    const plan = clock().plan, s = plan?.sections.find((x) => x.section_id === e.sid);
+    return s?.ramp ? S.live.tempoOf(plan, s) : null;
   }
 
   // ---- what a pass is made of --------------------------------------------------
@@ -164,7 +170,7 @@
     if (had?.rev === rev) return had;
     const my = rev, asked = performance.now();
     const res = await fetch(`/song/live/${encodeURIComponent(e.sid)}.json?p=${e.pass}`);
-    if (!res.ok) throw new Error(`live ${res.status}`);
+    if (res.status !== 200) throw Object.assign(new Error(`live ${res.status}`), { gone: res.status === 204 }); // (gone: an edit took the section away; the plan on its way says what plays)
     const m = Object.assign(await res.json(), { rev: my, asked });
     const [one, each] = keysOf(e);
     if (m.every) { mans.delete(one); mans.set(each, m); } else mans.set(one, m);
@@ -292,7 +298,7 @@
         l.node.port.postMessage({ type: "params", p: s.patch });
         S.live.feed(l, s.patch.sampler_live); S.live.feed(l, s.patch.piano_extras_live, "extras", "pex"); S.live.feed(l, s.patch.wt_live, "wtable", "wtb");
         try { chain = S.live.chain(chain, s.fx, pre, lane); } catch (e) { console.warn("live voice: its chain failed", e); }
-        S.live.clocked(chain, h.e.at - h.e.offset);
+        S.live.clocked(chain, h.e.at - h.e.offset, rampOf(h.e));
         if (!s.lanes["@level"]) to(lane.gain, 1);
         paint();
       },
@@ -357,7 +363,7 @@
         await Promise.all(m.tracks.filter((t) => t.url && !t.mute && (!solo || t.solo)).map((t) => load(t.url).catch(() => {})));
         if (!clock().playing) return;
         on = true; clock().relive(); choose();
-      } catch (err) { S.toast?.(`The live mixer could not start: ${err?.message || err}`); } finally { entering = null; paint(); }
+      } catch (err) { if (!err?.gone) S.toast?.(`The live mixer could not start: ${err?.message || err}`); } finally { entering = null; paint(); }
     })());
   }
   function off() { on = false; held = 0; choose(); paint(); }

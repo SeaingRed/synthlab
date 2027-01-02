@@ -171,7 +171,7 @@ the pickers', Gemini's, and the one Apply posts back):
 | `sound_mode` | whole, chops, voice (the clip as a sampler: `labmake`) |
 | `snap` | loop (the loop's key), clip (the clip's measured key: the loop moves to it), none (as sung) |
 | `transpose` | -24..24 semitones |
-| `fx` | keep, none, a `fxrack.CHAIN_PRESETS` name (the drum bus for a beat, the lane for notes) |
+| `fx` | keep, none, a `fxrack.CHAIN_PRESETS` name (the drum bus for a beat, the layer for notes) |
 | `slices`, `cut` | → Chop keys: 8, 16 or 32; equal, onsets |
 | `summary`, `why` | Gemini's words, cut to 200 characters, at most four lines |
 
@@ -246,9 +246,9 @@ under the lock as a hand edit writes it:
   `StudioState.apply_pattern`; the drum bus FX; the beat style;
 - notes: `loop_refusal` first, then the note lane, bars and 16 steps
   (`steps_per_bar`), the key if it moved; the sound through `load_sound`
-  (+ `push_undo_step`, as `adopt_audio` does) and the lane's FX; **and a
+  (+ `push_undo_step`, as `adopt_audio` does) and the layer's FX; **and a
   loop** ("turn a sample into a loop": `routes/cliphub.py`
-  `_keep_as_loop`): "<clip> notes" in the Loops list — the lane as
+  `_keep_as_loop`): "<clip> notes" in the Loops list — the layer as
   applied, the sound now playing it, tempo, key, meter — whose audio
   (`take`) is the clip it was made from, so audio → loop is the Loops
   list's one object (`loop-and-perform.md`, "Loops"), open on the grid

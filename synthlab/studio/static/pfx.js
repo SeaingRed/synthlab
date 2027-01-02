@@ -20,7 +20,10 @@
 //   plays, else none (the page's tempo, from now).
 // - Native nodes only, built on the first press. The room joins only while
 //   the wash sounds. pfxPlan is the pure half (tests run it under node).
-// Budget: <= 166 code lines (150 -> 166: a set of the effects for each thing recorded).
+// - In the Song page's Sound tab (this page in its frame) a pad bends the
+//   song as well: the frame passes each hold on to the page round it
+//   (`guest`: what the frame holds there), whose own set plays it.
+// Budget: <= 182 code lines (166 -> 182: the page round a frame; 150 -> 166: a set of the effects for each thing recorded).
 
 (() => {
   const S = (window.synthlab ??= {});
@@ -46,6 +49,7 @@
 
   const X = 0.008, REPLACE = new Set(["lp", "hp", "stutter", "tape"]);
   const on = new Map(); // fx -> {latched}
+  const guest = new Set(); // those of them the framed page holds
   let n = null, washOff = 0; // n: the output's own set, once a pad was pressed
   const taps = new Map(); // what is recorded -> its set
   const sets = () => [...(n ? [n] : []), ...taps.values()];
@@ -54,6 +58,8 @@
   function clock() {
     const lc = S.looperClock?.();
     if (lc) return { t0: lc.t0, beat: 60 / lc.bpm };
+    const song = S.songBeat?.(); // the song, here or round this frame
+    if (song) return song;
     const b = S.tempo?.(), t0 = S.loopStart?.();
     return S.isPlaying?.() && t0 != null && b > 0 ? { t0, beat: 60 / b } : null;
   }
@@ -116,6 +122,7 @@
     const t = now(), c = clock();
     if (REPLACE.has(fx)) for (const k of [...on.keys()]) if (k !== fx && REPLACE.has(k)) stop(k);
     on.set(fx, on.get(fx) || { latched: false });
+    S.outer?.()?.pfx?.hold(fx, true);
     if (fx === "wash") clearTimeout(washOff);
     for (const s of sets()) play(fx, s, t, c);
     paint();
@@ -147,6 +154,8 @@
     }
   }
   function stop(fx) {
+    if (on.has(fx)) S.outer?.()?.pfx?.hold(fx, false);
+    guest.delete(fx);
     if (!on.delete(fx) || !n) return paint();
     const t = now();
     for (const s of sets()) end(fx, s, t);
@@ -192,6 +201,8 @@
     const b = e.target.closest?.("#pfx [data-pfx]");
     if (b && e.detail === 0) latch(b.dataset.pfx);
   });
-  document.addEventListener("htmx:after:swap", () => { if (!root()) stopAll(); else paint(); });
-  S.pfx = { stopAll };
+  document.addEventListener("htmx:after:swap", () => { if (root()) return paint(); for (const k of [...on.keys()]) if (!guest.has(k)) stop(k); });
+  addEventListener("pagehide", stopAll); // (a frame closed with a pad held: the page round it lets go too)
+  const hold = (fx, down) => { if (down) { guest.add(fx); start(fx); } else if (guest.has(fx)) stop(fx); };
+  S.pfx = { stopAll, hold, held: () => [...on.keys()] };
 })();

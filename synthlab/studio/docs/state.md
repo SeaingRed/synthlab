@@ -20,7 +20,7 @@ entry points onto `schema`, the clip-reference traversal),
 `_apply_or_restore`, `_payload`, project export and import,
 `rename_clip_refs`, `save` / `save_soon` / `flush` and their retries),
 `layers.py` (`Layers`: `select_layer` and the per-slot store, the main
-lane, followers, `lanes` / `loop_mix`, the strip's actions),
+layer, followers, `lanes` / `loop_mix`, the strip's actions),
 `history.py` (`History`: the patch undo ring — whose steps are the patch
 or, `push_fx_undo`, one session FX rack's chain before an edit
 (`synths.md`, "Undo of a rack edit") — `stash_for_load`'s step, and
@@ -86,10 +86,10 @@ are loop state, never render input: `other_layers()` hands the renderer
 `render_layer(lay, arr)`, which turns `seq` into render keys (`lanes-and-layers.md`), so
 *which* slot is active is inaudible
 (`test_switching_the_active_layer_never_changes_the_loop`). Curves stay
-the edited lane's only — deliberately: a layer ignores them, in a loop
+the edited layer's only — deliberately: the others ignore them, in a loop
 as in a song. `silent` = muted by the
 song's mix (a solo elsewhere), not by the slot's own mute: `own_mute`
-(song_bridge) is what a lane carries back into the song, and the layer
+(song_bridge) is what a layer carries back into the song, and the layer
 strip's mute (`set_layer_muted`) clears it. `_loop_lanes` includes muted
 layers that have notes, so a round trip keeps their tracks. Loads
 (`stash_for_load`: A/B switches, panel presets, `section_to_loop`) stash
@@ -99,12 +99,12 @@ project import or a section open clears the rings they replace.
 **A Sound's load is one undo step that holds all it replaced**
 (`StudioState.sound_step`, a context manager `load_sound` and
 `load_sound_as` open themselves): the patch (`patch_snapshot`) and, when
-any of it moved, `undo_stack` — every lane, the curves, the master
-chain, the macros and variants, the main lane, "This layer",
-`sound_brought` and the saved loops open on the lanes. Ctrl+Z on Synths
+any of it moved, `undo_stack` — every layer, the curves, the master
+chain, the macros and variants, the main layer, "This layer",
+`sound_brought` and the saved loops open on the layers. Ctrl+Z on Synths
 (`pop_history` → `put_undo_stack`) puts all of it back, as "before last
 load" does. A press that does more than load (a resample empties the
-rack; the clip hub sets the lane's FX; ＋ zone) wraps itself in one
+rack; the clip hub sets the layer's FX; ＋ zone) wraps itself in one
 `sound_step` and the loads inside it join it; a press that moved nothing,
 or raised, pushes nothing. "add" (a new layer in another slot) is no
 sound step. Callers never take a `patch_snapshot` around a load.
@@ -114,7 +114,7 @@ sound step. Callers never take a `patch_snapshot` around a load.
 `state/hands.py` (`Hands`) keeps the stack that is not being edited in
 `_hand_aside` — layers, master chain, macros, variants, undo — and
 `edit_hand` trades it with the live one (`hand_live`, `hand_on`). The file
-always holds the loop's stack where it has always been and the second one
+always holds the working loop's stack where it has always been and the second one
 under `hand` (absent until there has been one: `schema.PAYLOAD_OPTIONAL`):
 `_live_payload` trades home for the write. `other_hand()` and
 `loop_stack()` lend the other stack for one block; the kept stack holds its
@@ -135,12 +135,12 @@ and Done end it. A loop file is conformed by `schema.nodes().LOOP`
 (`take`, `played`, `quantise`, `edited` optional: an older file without
 them reads with their defaults).
 
-**One a lane**: `loop_edit` is
-`{lane: {name, layer, mark, base, row, bars}}` — a lane a layer slot or
+**One a layer**: `loop_edit` is
+`{lane: {name, layer, mark, base, row, bars}}` — a layer slot or
 the drums (`DRUM_LANE`), `row` the launcher's row it plays from (None:
-Edit), `bars` its own length. `lane_state` reads a lane wherever it is
+Edit), `bars` its own length. `lane_state` reads a layer wherever it is
 (the edited slot's from the arrangement, another's from its stash; the
-drums' `DRUM_LOOP_FIELDS`); `mirror_loop_edit` writes each lane that moved
+drums' `DRUM_LOOP_FIELDS`); `mirror_loop_edit` writes each layer that moved
 and no other (an Edit's tempo, key and meter too; a beat's `beat`);
 `loop_edit_of`, `loop_open`, `end_loop_edit(lane)`, `end_loop_edits(name)`,
 `rename_loop_edits` are its API — no unit but history, song and persist
@@ -168,7 +168,7 @@ fixture moved. `stack_prev` carries both in session; its persisted
 schema does not.
 
 **A track edit owns the track's whole sound**: `edit_track` sets aside
-the loop's patch, ring, "before last load" stash (`slot_prev` *and*
+the working loop's patch, ring, "before last load" stash (`slot_prev` *and*
 `stack_prev`: one stash, given back together), curves, active-layer FX
 and sound/fx baselines, puts the track's patch/curves/FX live (baselined
 as the track),
@@ -300,16 +300,16 @@ reset menu. A *scope* is a list of keys (`patch`, `curves`, `layer_fx`,
 disjointness is pinned by a test. `mark_baseline(scope, label)` fires
 from inside `StudioState` on every load/save (`load_preset`,
 `save_preset` — both mark `fx` too for a format-2 file, which carries the
-main-lane FX — `apply_pattern`, `bank_save`, `section_to_loop`,
+main-layer FX — `apply_pattern`, `bank_save`, `section_to_loop`,
 `edit_track`, a first visit to a layer slot) plus every Use
 (`load_sound`, via `svc.adopt`); the `kit` scope owns `arr.drum_samples` with the
 params and mixer; `revert` restores that snapshot, `reset_defaults`
 writes factory values *and* rebaselines. The "sequence" and "pattern"
-baselines carry the loop's **meter** (`_METERED`: no scope owns it, since
-setting it refits the beat and every lane): a revert after a meter change
+baselines carry the working loop's **meter** (`_METERED`: no scope owns it, since
+setting it refits the beat and every layer): a revert after a meter change
 sets it back first, through `set_meter`, then the snapshot; a baseline
-written before that says none and keeps the loop's. Factory values are fitted
-to the meter the loop is in. Baselines persist in
+written before that says none and keeps the working loop's. Factory values are fitted
+to the meter the working loop is in. Baselines persist in
 `state.json`; a session without them baselines itself as "as opened".
 `POST /fragment/reset` (scope + mode, `all` = every scope the view owns)
 answers with `full_view_page` — never `full_page`, which would bounce you

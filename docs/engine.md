@@ -204,7 +204,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   (`cab`, `AMP_CABS`, a list of biquads in `_AMP_SPEAKERS`; "none" is a
   30 Hz high-pass alone). `double` "on": the take left, the same take 17
   ms late right, the delay wandering 2.5 ms (`wander`) — one performance
-  twice, not two. No `mix`: a clean signal beside it is another lane.
+  twice, not two. No `mix`: a clean signal beside it is another layer.
   Causal, silent in silence, a lane on `gain`. Live twin in
   `fx2-worklet.js`, which gets the taps and the filters' (b, a) from
   `fxlive._amp` (made for 44.1 kHz, as the tape's are). Put the gate
@@ -312,7 +312,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   **`Song.render()` peak-normalizes every call** (default 0.89); anything that
   sums multiple renders (the studio's stem cache) must pass `normalize=0` and
   normalize once at the end.
-  **A lane is a `Song.notes` call a pitch**: `notes(pending=)` leaves each
+  **A layer is a `Song.notes` call a pitch**: `notes(pending=)` leaves each
   call's notes for `Song.place`, which renders them together, so a held
   chord uses several cores (a seven-voice pad: 6.8 -> 3.3 s). A filter
   bank's bands render side by side too (`effects.each_band`: the vocoder,
@@ -561,7 +561,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   `docs/render-and-caches.md`, "The loop key").
 - **`tools/sound_audit.py` measures every shipped sound for faults** (915 of
   them, about a minute): one note held and tapped at three octaves, each
-  lane with its own FX — clicks, a tail that stops or never dies, an offset,
+  layer with its own FX — clicks, a tail that stops or never dies, an offset,
   a level out of line with its shelf. Run it after an envelope, filter or FX
   change and after adding sounds. It says where a render is broken, never
   whether a sound is good. Known and left: saw edges on basses played under
@@ -842,7 +842,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   those. A new line glides in from the last note when `glide` > 0 and
   `glide_mode` is "always" (or a key is still down), and on a slide.
   `arrange._timeline_notes` hands a one-voice patch to `_mono_timeline`
-  (`_uses_timeline` takes the patch: a one-voice lane is time-ordered even
+  (`_uses_timeline` takes the patch: a one-voice layer is time-ordered even
   with no slide, arp or strum); `Song.notes` to `_mono_notes`. The poly
   path is untouched. The fields are in every render key that hashes the
   patch.
@@ -1237,7 +1237,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   default, appended): `synth.at_bpm` writes a division's seconds (beats x
   60 / bpm) into the time field just before rendering — the call LFO sync
   already rides, so every place that resolves a synced LFO (the loop's
-  `build_song` / `arrange`, a key's `/note`, `/patch.json`, the lanes'
+  `build_song` / `arrange`, a key's `/note`, `/patch.json`, the layers'
   `key_voices`, genome, recipes) resolves these with it and a live key
   plays the loop's seconds. Sustain is a level, not a time; the amp
   envelope keeps seconds (its release is what lands a note: a release
@@ -1345,7 +1345,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   playhead), so it commutes with `_wrap_tile`'s fold (measured 2e-12);
   `_chain_clock` puts the same two entries in the stem key. Offline and
   transport-bound for the live keys (`fxlive.FX_LIVE`, `TRANSPORT`): a
-  lane holding one stays live and blocks, so a held key takes the dry
+  layer holding one stays live and blocks, so a held key takes the dry
   WAV and is never stopped by where the loop is. A window reads from
   its own start (`pos` is relative), which is what makes every period
   the same samples — keep that. In a song it is *placed* by a lane on
@@ -1373,7 +1373,7 @@ Setup and commands are in `CONTRIBUTING.md`; the studio's notes start at
   fall alone, mono) and `bed` (room tone and dust, **loopable**, no
   fades) — deterministic, exact length, -1 dBFS peak (the bed -18:
   `transitions.PEAK`). The Song page
-  renders them into the clip store as takes
+  renders them into the clip store and places them as audio blocks
   (`POST /song/section/{id}/transition`, `routes/song_record.py`); the
   clip's meta holds the settings, so the same settings re-place the same
   clip instead of rendering it again. `leads_in(kind, direction)` says

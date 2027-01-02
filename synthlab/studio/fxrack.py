@@ -3216,7 +3216,7 @@ _RAMP_ECHOES = frozenset({"delay", "tape_echo", "pingpong", "reverse"})
 _RAMP_CLOCKED = frozenset({"gate", "beat_repeat", "stop"})
 
 
-def _synced_beats(u: dict) -> float:
+def synced_beats(u: dict) -> float:
     """The note length, in beats, a clean unit's `sync` names (0: none)."""
     sync = int(unit_params(u).get("sync", 0))
     if u["kind"] in _RAMP_LFOS:
@@ -3229,7 +3229,7 @@ def follows_ramp(units: list[dict]) -> bool:
     (and played its opening tempo before it could)? In its key: a kick
     sidechain always followed it, a free-running unit has no tempo."""
     return any(
-        u["kind"] in _RAMP_CLOCKED or u["kind"] == "pump" or _synced_beats(u) > 0
+        u["kind"] in _RAMP_CLOCKED or u["kind"] == "pump" or synced_beats(u) > 0
         for u in units
     )
 
@@ -3240,7 +3240,7 @@ def _on_ramp(u: dict, kw: dict, arr: Arrangement) -> dict:
     clock = RampClock(arr)
     if u["kind"] in _RAMP_CLOCKED:
         return kw | {"clock": clock}
-    beats = _synced_beats(u)
+    beats = synced_beats(u)
     if not beats:
         return kw
     name = "rate" if u["kind"] in _RAMP_LFOS else "time"
@@ -3261,6 +3261,20 @@ def _beat_times(arr: Arrangement, beats: float, span: float = 0.0) -> list[float
     return [i * period for i in range(max(256, int(span / period) + 2))]
 
 
+def kick_loop(arr: Arrangement) -> tuple[list[float], float]:
+    """(the kicks a sidechain ducks on, in seconds, the drum loop's length),
+    each where it sounds: under a section's ramp, by its clock."""
+    beats = _meter.bar_beats(getattr(arr, "meter", "4/4"))
+    if getattr(arr, "ramp", None):
+        clock = _meter.arr_clock(arr)
+        step_beats = beats / arr.drum_steps
+        hits = [clock.at(step * step_beats) for step in kick_steps(arr)]
+        return hits, clock.seconds(arr.drum_bars)
+    step_seconds = (beats / arr.drum_steps) * 60.0 / arr.bpm
+    loop = arr.drum_bars * arr.drum_steps * step_seconds
+    return [step * step_seconds for step in kick_steps(arr)], loop
+
+
 def _kick_times(arr: Arrangement, span: float = 0.0) -> list[float]:
     """Kick hits in seconds, on the *drum machine's* clock — the kit has its
     own bars/steps, and reading the synth grid's step count put every
@@ -3268,20 +3282,12 @@ def _kick_times(arr: Arrangement, span: float = 0.0) -> list[float]:
     past the loop (at least 8 times, and past `span` seconds) so a chain
     running over more than one repeat still ducks; _sidechain drops
     whatever lands past the buffer."""
-    beats = _meter.bar_beats(getattr(arr, "meter", "4/4"))
-    step_seconds = (beats / arr.drum_steps) * 60.0 / arr.bpm
-    loop = arr.drum_bars * arr.drum_steps * step_seconds
-    hits = [step * step_seconds for step in kick_steps(arr)]
-    if getattr(arr, "ramp", None):  # a ramped section: where each beat sounds
-        clock = _meter.arr_clock(arr)
-        step_beats = beats / arr.drum_steps
-        loop = clock.seconds(arr.drum_bars)
-        hits = [clock.at(step * step_beats) for step in kick_steps(arr)]
+    hits, loop = kick_loop(arr)
     reps = max(8, int(span / loop) + 2)
     return [t + r * loop for r in range(reps) for t in hits]
 
 
-def kick_steps(arr: Arrangement, rolled: bool = True) -> list[int]:
+def kick_steps(arr: Arrangement) -> list[int]:
     """The kick steps a sidechain ducks on: the ones the drum machine plays,
     inside its own grid (`arrange._schedule_drums` drops the rest). A hit
     kept, hidden, past a shrunk grid used to duck where no kick sounds, and
@@ -3295,10 +3301,9 @@ def kick_steps(arr: Arrangement, rolled: bool = True) -> list[int]:
     (`arrange.drum_rests`, the schedule's own answer) ducks nothing. A
     loop's passes and a section's repeats each roll afresh, and a chunk of
     a cycle rolls what the cycle does, so the chain and the drums agree.
-    `rolled` False (the live keys, which know one pass of a loop that plays
-    several: `fxlive`): every kick that may play, as if all did. The duck
-    is on the grid: no swing, no humanise. For a duck with no audible
-    kick, use the `pump` unit.
+    (The live keys read it over every pass the loop plays:
+    `routes/audio.keys_beat`.) The duck is on the grid: no swing, no
+    humanise. For a duck with no audible kick, use the `pump` unit.
 
     What a hit's data (`arr.drum_hits`) says about WHEN is followed too: a
     **nudged** kick ducks where it lands (a step number with a fraction; one nudged to
@@ -3317,7 +3322,7 @@ def kick_steps(arr: Arrangement, rolled: bool = True) -> list[int]:
     ]
     from .arrange import drum_chance, drum_rests  # lazy: arrange imports state
 
-    if rolled and steps and drum_chance(arr):
+    if steps and drum_chance(arr):
         rests = drum_rests(arr)
         steps = [s for s in steps if f"kick.{s}" not in rests]
     data = getattr(arr, "drum_hits", None)

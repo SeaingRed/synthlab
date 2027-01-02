@@ -206,7 +206,6 @@ def test_a_sidechain_ducks_on_the_kicks_a_probability_lets_play():
     assert 0 < len(played) < 8  # the roll does drop some of them
     step = 4.0 / arr.drum_steps
     assert kick_steps(arr) == [round(b / step) for b, _g in played]
-    assert kick_steps(arr, rolled=False) == list(range(0, 16, 2))
 
 
 def test_a_clip_is_placed_in_the_loop_being_rendered(tmp_path):

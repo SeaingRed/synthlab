@@ -378,36 +378,36 @@ the one before left. The coach's options are listed in the brief by id
 
 **What is sent** (`loopchat.info` + `brief`, text only): the tempo, the
 meter, the key, the swing, the chord lane's chords with their steps; each
-lane that plays notes of its own with its sound's name, a line of how it
+layer that plays notes of its own with its sound's name, a line of how it
 plays (`lane_meta`: its arp — mode and octaves, or the pattern's steps,
 rate and what it ratchets, transposes or rolls — its strum, one voice,
-role, MUTED / soloed / level, the lanes that follow it and at what
+role, MUTED / soloed / level, the layers that follow it and at what
 octave, the saved loop it holds) and its notes twice: as a grid (a row a
 pitch: a velocity digit where a note starts, `=` while it is held) and as
 a list a bar a line (`notes_text`: "step pitch xlength v", the step
-counted across the lane — a model miscounts columns of a 128-step row —
+counted across the layer — a model miscounts columns of a 128-step row —
 with the note's nudge, chance and own feel); the beat as a grid with its
 kit, swing, humanize, the rows' mutes and levels and every hit's chance,
 ratchet, nudge, tune and articulation (`drums_meta`); the launcher's
-scenes, a saved loop a lane (`launcher_text`, at most 8); what the
+scenes, a saved loop a layer (`launcher_text`, at most 8); what the
 coach's rules found (id and title), the last six lines of the thread and
-the message. A 4-lane, 8-bar loop is about 2k tokens. No audio, unless
+the message. A 4-layer, 8-bar loop is about 2k tokens. No audio, unless
 the message was spoken.
 
 **Nothing in it is trusted**: `loopchat.apply` makes each edit on a copy
-of the loop only when it fits — a lane that plays its own notes, a pitch
-in the key (or a tone of the chord there), a step inside the lane, an add
+of the loop only when it fits — a layer that plays its own notes, a pitch
+in the key (or a tone of the chord there), a step inside the layer, an add
 where its pitch is free, a remove / move / velocity / length on a note
 that is there and never onto another of its pitch, a range with notes in
 it, a transpose that lands nothing on a note of the same pitch (by steps
 of the key's scale: `_step_in_key`), a copy between two bars of the
-lane, an arp mode of the schema's ("pattern" only on a lane that has
+layer, an arp mode of the schema's ("pattern" only on a layer that has
 one: a pattern is drawn on the arp panel), a strum within ±60 ms, a
 swing within 0-0.6, a drum row of either kit (`ALL_DRUM_ROWS`), a hit's
 chance 0-1 or ratchet 1-4 — and counts the rest as skipped (the thread
-says how many). A setting on a lane never selected (no `seq` of its
-own: it plays the edited lane's sequencing) gives it a `seq` copied from
-what it played; so does the edited lane's setting changing, so that lane
+says how many). A setting on a layer never selected (no `seq` of its
+own: it plays the edited layer's sequencing) gives it a `seq` copied from
+what it played; so does the edited layer's setting changing, so that layer
 keeps its old arp and strum. The reply and every `why` are scrubbed of the key.
 What fits becomes a **proposal**, never the loop: the player hears it and
 accepts or discards it. A call that fails, or an answer that is not the

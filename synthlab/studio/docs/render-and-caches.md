@@ -3,7 +3,7 @@
 `StudioService.render` (the one entry point), `render.py`'s stems and
 their cache keys, how a loop is made to meet itself, the two WAV
 caches and the note memo. Section and song rendering are in
-`song-render-export.md`; what each lane plays in `lanes-and-layers.md`.
+`song-render-export.md`; what each layer plays in `lanes-and-layers.md`.
 Index: `README.md`.
 
 ## One render entry point
@@ -25,8 +25,8 @@ in every view. Don't call `render_loop`/`render_audio` from a route.
 A render of something not in the session goes through it too, by
 override, never by putting the session in its place and back: a browse
 audition's `patch` / `chain` / `mix`, and a loop's bounce
-(`/loop/bounce`) — `arrangement=` (the edited lane's notes, clock, tempo
-and key, heard as the main lane; a loop view only) and `parts=` (the
+(`/loop/bounce`) — `arrangement=` (the edited layer's notes, clock, tempo
+and key, heard as the main layer; a loop view only) and `parts=` (the
 parts heard instead of `view_parts`), with the loop's sound as `patch` /
 `chain`. Neither override touches the session (`test_key_takes.py` holds
 a bounce's session byte for byte).
@@ -53,8 +53,8 @@ before the renders behind it").
 
 ## Render pipeline (`render.py`): stems and their keys
 
-Render pipeline (`render.py`): the loop renders as **stems** (main lane,
-each layer, drums), each cached in `StemCache` keyed by content hash — a
+Render pipeline (`render.py`): the loop renders as **stems** (main layer,
+each other layer, drums), each cached in `StemCache` keyed by content hash — a
 live tweak re-renders only the section that changed. **The StemCache
 holds float32** (`RENDER_REV` 4; it holds a song section's
 master-processed cycle too): half float64's bytes, measured on a 480 s
@@ -94,7 +94,7 @@ a stem reads goes on the list *and* in that stem's key payload.
 (`tests/studio/test_render_cache_keys.py`): a layer's includes the
 main velocity lane (`_row_events` reads it when the layer has none of its
 own) and the layer dict itself, which carries its own velocities, slides
-and arp (see "Every synth lane plays its own sequencing", `lanes-and-layers.md`), and a stem whose FX hold a
+and arp (see "Every synth layer plays its own sequencing", `lanes-and-layers.md`), and a stem whose FX hold a
 Sidechain adds the kick hits and the drum clock (`_chain_clock`), since
 `build_chain` reads them off the arrangement. Every FX chain is built
 from `chain_arr(inp)`: the arrangement with `drums=[]` when drums aren't
@@ -128,11 +128,11 @@ layer's only on its note steps): no key of a loop without one moved, and
 `RENDER_REV` did not (`tests/studio/test_render_cache_keys.py`,
 "timing inside a step"). **And each note's own feel** (`note_feel`, a
 take as played: `notefeel.of` — set, and no arp; a layer's only on its
-notes' starts, `song_bridge.lane_render`): absent from every key of a lane
+notes' starts, `song_bridge.lane_render`): absent from every key of a layer
 without one (`tests/studio/test_note_feel.py`).
 **A loop with chance is several passes** (`RenderInputs.passes`:
 `song_model.loop_passes` at the end of `svc.render_inputs`
-tiles a loop whose lanes hold a chance lane, or whose beat rolls, to `LOOP_CHANCE_PASSES`
+tiles a loop whose layers hold a chance lane, or whose beat rolls, to `LOOP_CHANCE_PASSES`
 passes, each rolled afresh — `loop-and-perform.md`, "The chance lane"):
 the key gains `"passes"` only then, so no loop without chance moved and
 the one-pass key such a loop had is never served again — a version
@@ -170,7 +170,7 @@ loop's opening attack and leaves a step in level at every wrap. Finished loops a
 audio — there is no free `render_key(...)` function, so an edit
 reproducing the render pipeline by hand must call `RenderInputs.key()`).
 
-### The loop key: `RENDER_REV`, and the drum lane only when it is read
+### The loop key: `RENDER_REV`, and the drums layer only when it is read
 
 A second hand's layers (`synths.md`, "Two hands") enter the loop's inputs as
 more layers, only where they have notes: every other session keeps its keys.
@@ -187,14 +187,14 @@ a new salt per fix; the per-fix salts that exist (`layer_gain_v`,
 `_cycle_fixes`) stay. Rev 1 is the release rule: a gated
 note's release lasts the patch's release time; rev 4 is float32 stems
 (above); rev 6 is a tuning that reaches every note, a choke group in the
-drum stem's key and a duck as long as its audio; rev 7 is a lane's effects
+drum stem's key and a duck as long as its audio; rev 7 is a layer's effects
 ringing to its loop's end wherever its notes stop, and a section chunk's
 curve read over its whole cycle. Stem keys, note keys and
 the voice-take key do not carry it: they address in-memory caches and
 `no-store` responses (a voice take rides `/preview` under a key that
 holds the take's own content).
 
-**A render without the drums part hashes none of the drum lane**
+**A render without the drums part hashes none of the drums layer**
 (`lane_fields("drum")`: grid, kit, clock, swing, humanise, velocities,
 mixer, one-shot slots, the per-hit table and the rows' own swing) — and
 with the drums part the last two are in the key only when set
@@ -204,7 +204,7 @@ re-render the Synths bench and every card audition for identical audio.
 What a chain still reads off the drum clock stays in, by the stem keys'
 own rule: `RenderInputs._chain_clock()` is `_chain_clock` over
 `chain_arr(inp)` for the master chain and, with the synth, the main
-lane's and each layer's — a beat repeat's or a tape stop's period (the
+layer's and each other layer's — a beat repeat's or a tape stop's period (the
 same two entries: gcd(bars, drum_bars),
 whether or not the drums play) and a sidechain's kick list (empty
 without drums) and grid. Absent from the key when no chain reads it
@@ -228,7 +228,7 @@ against cold.
 ## `arrange.py`
 
 `arrange.py` — piano-roll grid → `Song`. Plain per-row scheduling normally;
-arps and 303 slides switch a lane (main or layer) to a time-ordered
+arps and 303 slides switch a layer (main or not) to a time-ordered
 timeline scheduler (`_lane_timeline`).
 
 ### Meter and ramp in the keys

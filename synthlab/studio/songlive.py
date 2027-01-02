@@ -44,6 +44,7 @@ from . import song_model as sm
 from .arrange import NOTE_GATE, _auto_arrays, note_schedule
 from .curves import CURVABLE, GAIN, curve_array, lane_array
 from .fxlive import live_chain, offline_units
+from .fxrack import kick_loop
 from .paramui import UI
 from .render import section_stem, section_stem_keys
 from .song_model import SectionParts
@@ -199,6 +200,13 @@ def manifest(song: dict, master_fx, index: int, at: int, gain: float, root) -> d
     }
 
 
+def kicks(song: dict, index: int, at: int) -> list[float]:
+    """The kicks a sidechain ducks on in pass `at` of a section, as the song
+    plays it (a muted drum track has none), in seconds."""
+    arr = parts_of(song, index, at).flatten().arr
+    return sorted(kick_loop(arr)[0])
+
+
 # --- one lane through the live voice ----------------------------------------------
 
 
@@ -230,10 +238,22 @@ def _sampled(values: np.ndarray, n: int) -> list[float]:
     return [float(f"{v:.6g}") for v in values[at]]
 
 
+def _paced(p: Patch, clock, start: float, seconds: float) -> dict:
+    """What a note of a synced patch sets for itself under a ramp: the rates
+    and times of the tempo it is held at, as the render's (`arrange.
+    _in_tempo`); {} at one tempo."""
+    if not clock.ramp or seconds <= 0:
+        return {}
+    beats = clock.beat_at(clock.at(start) + seconds) - start
+    own, at = vars(at_bpm(p, beats * 60.0 / seconds)), vars(p)
+    return {k: v for k, v in own.items() if v != at[k]}
+
+
 def _events(lane: list, clock, p: Patch, tuning: str, lead) -> list[dict]:
     """A lane's notes for the live voice, in seconds from the pass's start:
     `{t, d (held), f (Hz), v}`, plus `from` / `glide` for a slide, `mute`
-    for a strummed stroke and `p` for a step's locks."""
+    for a strummed stroke and `p` for a step's locks and, under a ramp, its
+    synced rates."""
     out, prev = [], lead
     mono = p.voice_mode != "poly"
     for start, dur, pitch, vel, slide, *lk in sorted(lane, key=lambda e: e[0]):
@@ -248,7 +268,8 @@ def _events(lane: list, clock, p: Patch, tuning: str, lead) -> list[dict]:
             ev["glide"] = p.glide if p.glide > 0 else 0.06
             if mono and out:  # a slide holds the gate into the note it leaves
                 out[-1]["d"] = max(out[-1]["d"], ev["t"] - out[-1]["t"] + 0.005)
-        held = dict(lk[0]) if lk and lk[0] else {}
+        held = _paced(p, clock, start, clock.span(start, dur))
+        held |= dict(lk[0]) if lk and lk[0] else {}
         if mute := held.pop("_mute", 0.0):
             ev["mute"] = float(mute)
         if held:

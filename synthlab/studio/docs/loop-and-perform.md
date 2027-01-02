@@ -1,7 +1,7 @@
 # Perform and the loop editor
 
 The Perform page — named **"Loops"** in the studio ("The Loops page,
-laid out"; the route and the code keep "perform") — (parts, launchers, its CSS grid, the lane inspector), the momentary
+laid out"; the route and the code keep "perform") — (parts, launchers, its CSS grid, the layer inspector), the momentary
 performance FX, and the loop editor shared with Drums and the Song
 drawer: pattern tools, pattern undo, grid range, hidden notes, cuts,
 grid.js — and **the piano roll** (the note grid's tools, selection,
@@ -16,8 +16,8 @@ scenes ("Slots and scenes" below), **beats** (the song
 pool's drums patterns — the bank is the pool:
 `/fragment/perform/launch/{pattern_id}` -> `StudioState.apply_pool_beat`;
 the playing one is matched by content in `svc.pool_beats`) — queued at the
-loop wrap — and a lane's **sound** from its head in the lane inspector
-(every sound there is, searched: "The lane heads (Perform)" below).
+loop wrap — and a layer's **sound** from its head in the layer inspector
+(every sound there is, searched: "The layer heads (Perform)" below).
 Perform has no song strip and no clip placer: it links "Arrange ▸" to
 the Song page, where sections and takes are arranged.
 The Drums view's 8-slot bank is unchanged and still its own. A fresh
@@ -62,7 +62,7 @@ itself:
   drum grid (`rack`), sharing the rest 1.5 : 1 in Both, one of them the
   whole of it in Notes or Drums;
 - **the right column** (`side`, `.perform-side`: no id, so its module is
-  a workspace member of its own): **the lane inspector alone**, the
+  a workspace member of its own): **the layer inspector alone**, the
   column's whole height. Its width is `--lane-w` (300 px dense, 320
   comfy; the splitter on its left seam, 240-560 px). **→ Song** stands in
   the launcher's head ("Loop → Song", beside Scene → Song, and Arrange ▸),
@@ -83,38 +83,38 @@ it is the flowing page (the same three columns from 901 px, one column
 under that: head, strip, launcher, the two grids, the right column, the
 Loops panel).
 
-**The lane inspector** (`#perform-lane`, `data-module="perform.lane"`;
+**The layer inspector** (`#perform-lane`, `data-module="perform.lane"`;
 its body the region **`lane-inspector`**, `fragments/lane_inspector.html`,
 `StudioService.lane_context`, `_w_lane` — exactly what it draws). The
-**selected lane** — the layer slot the note grid, the keys and Synths
+**selected layer** — the layer slot the note grid, the keys and Synths
 edit:
 
-- **the lane heads** ("The lane heads" below), here rather than in the
+- **the layer heads** ("The layer heads" below), here rather than in the
   note grid's controls row (where four heads with long names wrap length,
   pattern and feel onto a second line at 1920 dense): one a line, name ·
   ▾ · M · S, and the next empty slot's "＋ lane N" ▾ last. The ids
-  (`lh<N>-…`), routes and `data-stack` are the lane heads' own;
-- **what plays it**: the launcher's slot on this lane — "▶ 2 Drop ·
+  (`lh<N>-…`), routes and `data-stack` are the layer heads' own;
+- **what plays it**: the launcher's slot on this layer — "▶ 2 Drop ·
   “Acid line v2” ✎" (its scene and loop, as the Loops lists name it; ✎:
   an edit saves to it) — or "the grid's own notes", or that it follows the
-  main lane (at its octave); and the drums' slot, or "stopped";
+  main layer (at its octave); and the drums' slot, or "stopped";
 - **its mix**: level (`/fragment/layer/gain`), Follow and its octave
-  (`/fragment/layer/follow`; not on the main lane) — the layer strip's own
+  (`/fragment/layer/follow`; not on the main layer) — the layer strip's own
   routes;
 - **its FX** by name ("Reverb → Drive", or none) and **FX rack ＋**: the
   workspace's added module (`fx_rack_fragment`, the edited layer's and the
   master's racks), placed at the dock's foot like "+ FX rack" in ⊞ Layout;
-- **Open on Synths ▸**: a nav link to Synths, on this lane's sound (the
-  panels edit the edited lane); the browser's Back (Alt+←) comes back —
+- **Open on Synths ▸**: a nav link to Synths, on this layer's sound (the
+  panels edit the edited layer); the browser's Back (Alt+←) comes back —
   a one-click round trip.
 
-The editor's head says what the grid is and which lane it edits ("One
+The editor's head says what the grid is and which layer it edits ("One
 selection" below: `.ed-head`, in the `transport` region's watch).
 
 **✦ Coach is the inspector's other tab** (Lane | ✦ Coach in its head,
 `data-coach-toggle="close" | "open"`, `data-coach-tab`; coach.js sets
 their `aria-selected`): `#coach-dock` stands in the inspector's body and,
-open, hides the lane (`#coach-dock:not([hidden]) ~ #lane-inspector`) — the
+open, hides the layer (`#coach-dock:not([hidden]) ~ #lane-inspector`) — the
 two never fight for the column. The head's ✦ Coach and **Alt+K** still
 toggle it (an inspector folded to its head opens with it); the coach's
 own head hides there (the tabs are its head). It is a module still: it
@@ -162,7 +162,7 @@ their tools behind **Tools ▾** ("Pattern tools" below); the bars are a
 `.seg`; the how-to line is the tooltip of the (?) in Tools ▾'s view row. The momentary FX are
 `.btn`s named for the shortcut sheet with `data-keys` + `data-key-label`
 (they are held, so they are not commands). Launch cards are commands
-("Launch beat …", "Launch section …"); a lane head's ▾ is "Pick the
+("Launch beat …", "Launch section …"); a layer head's ▾ is "Pick the
 sound of lane N".
 
 ### The deck: one transport for the page
@@ -198,7 +198,7 @@ at the top of the centre:
   at the quantise point; no filled cell selected, or another source, hands
   back the working loop. **Scene** plays the selected cell's row — its
   ▸, launched at the quantise point, unless all of it plays already —
-  or, with none selected, what the lanes play now. **Song** plays the song
+  or, with none selected, what the layers play now. **Song** plays the song
   (song.js's `songClock().play()`, from its marker); an empty song is made
   from the loop first by **make it a song** (`#deck-arrange`, shown on
   the Song source: the old "▶ Whole song", `POST /song/arrange
@@ -213,7 +213,7 @@ at the top of the centre:
   4 / 8 / 16 bars, until ■, **free**: `[data-key-len]`, the dock's select
   `#key-bars` the same preference), **count-in** and **+ beat**, **where
   it lands** — **a new loop** (the selected cell when it is empty, else
-  the lane's next empty one, never over a loop: slots.js's `free`; no cell
+  the layer's next empty one, never over a loop: slots.js's `free`; no cell
   selected, the Loops panel) | **the selected cell: overdub | replace** —
   (above it, **arp: its notes | the keys I held**, `[data-key-arp]`:
   keys-and-midi.md, "⏺ Rec") —
@@ -238,8 +238,8 @@ Every **other** play control on the page is a **▷ listen** (`.lp-play`,
 hollow, in the signal's colour: every Loops list's row — the panel, the
 drawer, the dock's strip): a quiet preview in time, a layer over what
 plays (at half its level while the deck plays), stopped when the deck
-starts — never a transport. The launcher's scene ▸ and lane ■ launch and
-stop lanes; they are not transport keys.
+starts — never a transport. The launcher's scene ▸ and layer ■ launch and
+stop layers; they are not transport keys.
 
 `tests/browser/test_slots.py`
 (`test_select_a_cell_play_it_alone_on_the_deck_and_rec_into_it`),
@@ -248,31 +248,31 @@ stop lanes; they are not transport keys.
 ### One selection
 
 What the editor shows was said three times (a banner, the editing
-lane's name, the launcher) while another cell could be what played. Now
-**the selected cell is what the editor shows** — what the lane inspector
+layer's name, the launcher) while another cell could be what played. Now
+**the selected cell is what the editor shows** — what the layer inspector
 describes, what Loop ▶ plays and where ⏺ Rec lands:
 
 - **A filled cell's click** (or Space / Enter on it) selects it and posts
   its launch with `select` (`/fragment/perform/slot/launch`, the
-  `data-launch` on the cell): its loop goes on its lane, **open for
+  `data-launch` on the cell): its loop goes on its layer, **open for
   edit** (`StudioState.loop_edit`, as `/loop/edit` opens one: every edit
-  saves to it), its lane the edited one, Notes | Drums turned to its kind,
+  saves to it), its layer the edited one, Notes | Drums turned to its kind,
   and it plays there from the quantise point (queued, pulsing, until the
   switch; one pattern undo step, as every launch). The cell already
   playing is only selected: nothing renders. It never starts the
   transport: the deck's ▶ does.
 - **An empty cell's click** selects it (`/fragment/perform/slot/select`):
-  its lane edited when it has a sound, and its lane a **sketch** — the
-  loop open on that lane stops being edited (it keeps every edit, as
+  its layer edited when it has a sound, and its layer a **sketch** — the
+  loop open on that layer stops being edited (it keeps every edit, as
   Done), so what is drawn there next saves to no loop. Again: let it go.
 - **The editor's head** (`.ed-head`, `fragments/transport.html`; the
   drum rack's own in `perform_drums.html`, from `StudioService.
-  drum_editing`): the loop's name, its lane and **saved** (a lit lamp;
+  drum_editing`): the loop's name, its layer and **saved** (a lit lamp;
   Done — its Q is the toolbar's, beside snap) — or **sketch — not saved** with **Save as loop**
   (`[data-save-sketch]`, slots.js: into the selected empty cell of its
-  lane — `/fragment/perform/slot/keep`, which then plays it — else
+  layer — `/fragment/perform/slot/keep`, which then plays it — else
   `/loop/save`, a loop in the Loops panel the grid then edits). The
-  banner ("✎ editing the loop …") and the controls row's lane name are
+  banner ("✎ editing the loop …") and the controls row's layer name are
   gone.
 
 The model did not change: the routes are the launcher's own (select,
@@ -287,7 +287,7 @@ shows one grid large and folds the other to its bar, or both. Client-only: grid.
 `localStorage` `synthlab.rack`) and presses the button in force after
 every settle (the server draws all three unpressed); CSS reads it —
 `style.css` section 35 hides the folded grid (the drums keep their tools
-row; the note grid goes whole, its controls row too — lane, length,
+row; the note grid goes whole, its controls row too — layer, length,
 pattern and feel read as acting on the drums, and the switch is in the
 deck), style.css 42 gives the focused one the editor's whole height
 (`html[data-rack] #view.perform-view`'s rows), and in drums focus the
@@ -477,9 +477,9 @@ import/new session.
 never answers "Nothing to undo in the pattern"): `section_to_loop` — the
 Song page's "Open in Perform" — pushes a step that holds the
 *whole* loop (`SongBridge._whole_loop`: the arrangement with its tempo,
-key and meter, the patch and curves, every layer slot, the main lane, the
+key and meter, the patch and curves, every layer slot, the main layer, the
 drum bus FX, the variations, the bank slot, the six scopes' baselines it
-marks, the other slots' undo rings, the saved loops open on the lanes,
+marks, the other slots' undo rings, the saved loops open on the layers,
 and the launcher's rows and which parts ▶ plays). A launch
 of the launcher is the same kind of step ("Slots and scenes"). Undoing it
 (`restore_whole_loop`) puts all of that back in one go, drops the
@@ -555,7 +555,7 @@ follow layers (moved by the octave), pool patterns (`_NOTE_FIELDS`,
 (reverse maps a cut at c to total - c: the boundary between the same
 two notes), the undo ring. **Absent means none**: an empty `cuts` is
 dropped from `RenderInputs.key()`, from layer dicts and from
-`content_hash`, so no key or dedupe hash moves for a lane without cuts. A cut without a cell is
+`content_hash`, so no key or dedupe hash moves for a layer without cuts. A cut without a cell is
 dropped on every post. Note recording (`record.merge`) cuts each played
 note-on that follows a step of its own pitch: repeated 16ths record as
 notes, not one run.
@@ -642,7 +642,7 @@ and a second move selects exactly the notes the first one moved.
 
 **The guitar hand** (`studio/guitar.py`, `tests/studio/test_guitar.py`):
 `Arrangement.guitar` ({"pattern", "shape"}, in `schema.ARR_OPTIONAL`:
-absent when off) turns a lane's chords into strokes. At each stroke the
+absent when off) turns a layer's chords into strokes. At each stroke the
 notes the grid sounds there are put on six strings (`voice`: `SHAPES`
 open, barre, power, low, up the neck, as played), and the pattern — a bar of
 sixteenths as text, `PATTERNS` — says what the picking hand does: down,
@@ -676,9 +676,9 @@ plays one note a step and is not strummed. The rule is
 `build_song`, a section's chunks and `note_schedule` (the MIDI file)
 read, so the three agree by construction. Four things to keep:
 
-- **A strummed lane takes the timeline path** (`_uses_timeline`), as a
-  lane with slides or an arp does. At 0 it stays on the per-row path and
-  renders the same samples as a lane without the field.
+- **A strummed layer takes the timeline path** (`_uses_timeline`), as a
+  layer with slides or an arp does. At 0 it stays on the per-row path and
+  renders the same samples as a layer without the field.
 - **A slide reads the grid's order, not the strum's.** `_strummed`
   returns the notes in the order the unstrummed list sorts to, and
   `_timeline_notes(ordered=True)` takes it as it stands: a strum moves
@@ -690,7 +690,7 @@ read, so the three agree by construction. Four things to keep:
   carries it only when it plays (`arrange.strum_beats`: set, and no
   arp); a layer dict, a slot's `seq` (`state.model.seq_of` /
   `seq_changes`) and a pattern only when set. A layer strums by its own
-  value, never the main lane's; a follower by the main lane's
+  value, never the main layer's; a follower by the main layer's
   (`follow_layer`).
 - **It is milliseconds, converted at the arrangement's tempo**: the same
   20 ms is a larger part of a step at 170 bpm than at 90.
@@ -702,7 +702,7 @@ side on Perform; the drawer's arp row): it must post WITH the grid, and a
 form that does not carry the field leaves the value alone
 (`routes/patch._merge_arrangement`). It is a feel setting like the swing
 beside it: not a pattern undo step. The stamp still writes simultaneous
-notes; the lane's strum spreads them.
+notes; the layer's strum spreads them.
 
 ### A note's own feel (a take as played)
 
@@ -735,11 +735,11 @@ pitch, a grid step, three finite numbers clamped).
   held length over `NOTE_GATE`, so every reader of the timeline (the gate,
   a mono / legato line, the MIDI file's note-off) gets that length back.
   Start and length are rounded to a billionth of a beat, so a take's own
-  decimals come back as the very floats it posted. A lane with feel takes
+  decimals come back as the very floats it posted. A layer with feel takes
   the timeline path (`_uses_timeline`). An arp ignores it (as the nudge,
   `notefeel.of`); a strum still spreads notes that start together (felt
   ones rarely do); the chance lane rests a felt note whole; a slide on its
-  start step still glides; a following layer plays the main lane's feel at
+  start step still glides; a following layer plays the main layer's feel at
   its octave (`follow_layer`, `notefeel.shifted`); a layer slot keeps its
   own (`seq`, `song_bridge.lane_render` on its notes' starts).
 - **Sections and patterns** carry it as cells (`song.md`, "Patterns carry
@@ -845,10 +845,10 @@ tool (grid.js).
   the top row / PageDown on the bottom row pages it and keeps the
   cursor on the pitch asked for. Notes outside the window are hidden
   notes: kept, played, counted.
-- **Ghosts**: the other lanes' notes on the visible rows, as a dim band
-  in the lane's tint (`.cell.ghost.g<n>`). On Perform: every other slot
+- **Ghosts**: the other layers' notes on the visible rows, as a dim band
+  in the layer's tint (`.cell.ghost.g<n>`). On Perform: every other slot
   that holds a sound and is not muted — a follower's are the main
-  lane's at its octave, what it plays. In the drawer: the section's
+  layer's at its octave, what it plays. In the drawer: the section's
   other synth tracks, regridded to this pattern's steps and tiled over
   its length. Classes on cells the grid already has (`rollview.context`
   -> `marks`): no input, nothing posted, never a render input. "ghosts"
@@ -935,7 +935,7 @@ round trip, in order, and loses nothing.
 
 The Elektron / Bitwig "chance", on melodic loops. **A step's chance**
 — the odds that the notes starting on it play — is
-`Arrangement.note_chance`, `{step: 0..1}`, the edited lane's own (a
+`Arrangement.note_chance`, `{step: 0..1}`, the edited layer's own (a
 layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
 
 - **On the roll**: a row "chance" in the place of "vel" (grids.html
@@ -957,19 +957,19 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
 - **On a hash, never the dice** (drums.md, "Chance: a hash"):
   `arrange.note_roll` is `hit_roll(crc32("notes:" + the pitch classes
   that start on the step), step)`. So a chord plays or rests whole; a
-  following layer an octave away rests what its main lane rests; a chance
+  following layer an octave away rests what its main layer rests; a chance
   raised keeps every note it kept (a note that plays at 0.5 plays at 0.8);
   editing another step leaves this one's roll alone; changing what starts
   on the step rolls it again. **Every pass rolls afresh**: `note_roll(pcs, step,
   at)` also hashes `at`, where the pass of the pattern starts (in steps);
-  the first pass (`at` 0) rolls what the grid always rolled. A tiled lane
+  the first pass (`at` 0) rolls what the grid always rolled. A tiled layer
   carries each step as `[chance, its step in the pattern, at]`
   (`arrange.chance_tile`; `note_plays` reads either form), so a section's
   repeats of a 1-bar riff differ bar to bar and still re-render
   identically (seeded, never the dice). See "The working loop plays four
   passes" below and `song-render-export.md`, "Chance: every pass afresh".
 - **One filter in front of every scheduler**: `arrange._chanced` takes a
-  lane's playing steps and removes each note (a run of a row, split at
+  layer's playing steps and removes each note (a run of a row, split at
   its cuts) whose START step's roll says rest — before the per-row path
   and the timeline alike, so a note that plays sounds exactly as it does
   without chance (`test_the_render_is_the_grid_without_the_rested_notes`)
@@ -989,15 +989,15 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
   step (`PATTERN_FIELDS`).
 - **A saved loop keeps it** (its file's `arr.note_chance`, absent when
   none; `loops.load` hands `lane.note_chance`, {} when none): Edit and a
-  launch put the loop's own on the lane, so a loop without one never
+  launch put the loop's own on the layer, so a loop without one never
   inherits the last loop's; the open loop's mirror writes it back.
 - **The working loop plays four passes**: the browser loops
   ONE WAV, so a loop rendered as one pass would rest the same notes every
-  time round. A loop whose lanes hold any chance (`song_model.
-  loop_chance`: the main lane's, a layer's; a follower rolls its main
-  lane's; the beat's hits, `drums.md`, "Chance: a hash") renders `LOOP_CHANCE_PASSES` (4) passes of its grid as its
+  time round. A loop whose layers hold any chance (`song_model.
+  loop_chance`: the main layer's, another's; a follower rolls its main
+  layer's; the beat's hits, `drums.md`, "Chance: a hash") renders `LOOP_CHANCE_PASSES` (4) passes of its grid as its
   cycle (`song_model.loop_passes`, applied at the end of
-  `svc.render_inputs`: every lane, the beat, the curves, the arp and the
+  `svc.render_inputs`: every layer, the beat, the curves, the arp and the
   takes tiled as a section's flat cycle is; fewer passes when four would
   pass the 72 s loop cap). `RenderInputs.passes` is in its key (only
   then: no other key moves, and a loop with chance never asks for its
@@ -1013,7 +1013,7 @@ layer slot keeps its own in its `seq`; `state.LAYER_SEQ_OPTIONAL`).
   no chance.
 - **The Song carries it**: a song pattern keeps
   `note_chance` (and `note_nudge`) — → Song, a scene's →§, Scene → Song,
-  a drop on a lane, a section opened as the loop and back — and a section
+  a drop on a track, a section opened as the loop and back — and a section
   rolls each pass afresh (`song.md`, "Patterns carry timing and chance").
   The live voice and the loop coach ignore it.
 
@@ -1033,9 +1033,9 @@ hits); and the arp's own settings — **rate** ("grid", the note grid's
 step, or 1/4 … 1/32 with the triplets), **dir** (up, down, up-down, as
 played, random), **oct** (1-4) and **retrig** (note, bar, free).
 
-- **Where it lives**: `Arrangement.arp_pattern`, the edited lane's — a
+- **Where it lives**: `Arrangement.arp_pattern`, the edited layer's — a
   slot keeps its own in its `seq` (`LAYER_SEQ_OPTIONAL`), a follower plays
-  its main lane's (`follow_layer`), a song pattern carries it
+  its main layer's (`follow_layer`), a song pattern carries it
   (`song_bridge._NOTE_OPTIONAL`, `schema` pattern node), a section opened
   as the loop brings it back. **Absent while unset** (`schema.
   ARR_OPTIONAL`): no session file, loop file or key gains it, and every
@@ -1082,12 +1082,12 @@ played, random), **oct** (1-4) and **retrig** (note, bar, free).
   ⚙ open it. A column a step (on, vel %, tr, gate %, chance %, rep — a
   value's share fills its field), the settings above, and the **12
   slots** (`arp_slots`, the session's, absent while none holds one): a
-  filled slot recalls onto the lane, an empty one saves into it, "to N ·
+  filled slot recalls onto the layer, an empty one saves into it, "to N ·
   save" overwrites, ✕ empties. Routes: `POST /fragment/arp/pattern`
   (`action=clear`: back to none), `POST /fragment/arp/slot` (`save`,
   `recall`, `clear`); both `routes/arp.py`, the loop re-rendered only
   while the grid arp plays the pattern.
-- **Limits**: a section renders one cycle (the lcm of its lanes' bars)
+- **Limits**: a section renders one cycle (the lcm of its tracks' bars)
   and repeats it, so "free" starts again there and the rolls repeat with
   it. The chord is the grid's every row, never the notes held at a step
   (a chunk of a long section does not see the notes before it) — but for
@@ -1145,7 +1145,7 @@ step moves together); a one-off change is "print the arp" (below), and
 per-hit exceptions are not built.
 
 - **The notes** (`arrange.arp_view`, grids.html `note_grid`'s `arp`, the
-  `.arp-hit`s): when the edited lane's grid arp plays a pattern of its own
+  `.arp-hit`s): when the edited layer's grid arp plays a pattern of its own
   (`arp_mode` "pattern", not a held take's), every hit of the loop is drawn
   on its pitch row at its real time and length — rate, swing, gate,
   repeats — tagged with its step. **One schedule**: `_pattern_walk` is the
@@ -1185,19 +1185,19 @@ per-hit exceptions are not built.
 
 **A parameter lock** (Elektron's p-lock, `locks.py`): a step's own value
 of one parameter. `Arrangement.note_locks`, `{step: {field: value}}`, the
-edited lane's (a layer slot keeps its own in its `seq`:
+edited layer's (a layer slot keeps its own in its `seq`:
 `LAYER_SEQ_OPTIONAL`).
 
-- **What it plays**: a note STARTING on a locked step plays its lane's
+- **What it plays**: a note STARTING on a locked step plays its layer's
   patch with the step's fields set — for its whole length and release (the
   lock rides the note, never the time: a release lock sets how long it
   rings). An arp note takes the lock of the grid step it falls on; a mono
   line its first note's. A lock wins over a drawn curve on its field. A
-  locked lane takes the timeline path (`_uses_timeline`); `_lane_timeline`
+  locked layer takes the timeline path (`_uses_timeline`); `_lane_timeline`
   puts the step's locks on a note as a 6th element (`_lock_ev`: a sorted
   tuple, so the tuples still sort; a note with none stays a 5-tuple), and
   `_timeline_notes` / `_mono_timeline` render it with `_locked`. A
-  follower never takes the main lane's (its own sound). The MIDI file has
+  follower never takes the main layer's (its own sound). The MIDI file has
   the notes, the live keys the patch: neither plays a lock.
 - **What may be locked** (`locks.RANGES`): every curvable field and the
   two envelopes' times and levels, and the glide — a lock is one value a
@@ -1226,30 +1226,30 @@ edited lane's (a layer slot keeps its own in its `seq`:
 
 `tests/studio/test_note_locks.py`.
 
-### The lane heads (Perform)
+### The layer heads (Perform)
 
-**The lane heads** (pick up the synths you made and switch layers
-quickly): the lane inspector's first cluster (`lane_inspector.html`,
-`.lane-heads`, one a line). A lane IS a layer slot, so the heads are
+**The layer heads** (pick up the synths you made and switch layers
+quickly): the layer inspector's first cluster (`lane_inspector.html`,
+`.lane-heads`, one a line). Each is a layer slot, so the heads are
 the sound's layers 1-4: one a slot that holds a sound (and the edited
 one), each a small well (`.lane-head.seg`, ids `lh<N>-…`) of
 
-- **N name** — which lane this grid, the keys and Synths edit: the
+- **N name** — which layer this grid, the keys and Synths edit: the
   Synths strip's own route (`/fragment/layer/select`, a body morph: the
   page stays), pressed while edited; ↳ when it follows; struck through
   while ▶ does not hear it (`StudioState.audible`: muted, or another
   soloed — its `title` says which);
-- **▾** — the lane's sound: **the one sound menu** (`#sound-pick`,
+- **▾** — the layer's sound: **the one sound menu** (`#sound-pick`,
   soundmenu.js, over base.html's `#lane-sounds`: yours ★ first, the
   factory set, the recipes, the core library's categories, the
   library's families — `sounds.menu`). It opens under the ▾ with the
   search focused: every word typed is matched against the name and its
   group ("acid", "core bass", "factory alien"), **★** keeps the sounds
   you starred on Synths (the favourites: no shelf of their own), ↑ ↓ move, Enter or a click picks, Esc closes; the
-  lane's own sound is marked "now", a sound with layers "layers". The
+  layer's own sound is marked "now", a sound with layers "layers". The
   list is the page's copy as it opens, then `GET /fragment/sound-menu`'s
   (a sound saved since the page loaded: a view swap never redraws
-  base.html). **Alt+S** opens the edited lane's (`data-keys` on its ▾;
+  base.html). **Alt+S** opens the edited layer's (`data-keys` on its ▾;
   on the Song page, the editor drawer's track sound — `song.md`, "The
   drawer's sound: change it while it plays");
 - **M** / **S** — the layer strip's own mute and solo
@@ -1258,14 +1258,14 @@ one), each a small well (`.lane-head.seg`, ids `lh<N>-…`) of
 
 **A pick** posts `POST /fragment/perform/lane/sound` (`index`, `sound`
 = `<source>:<name>` as `sounds.find` knows it, `as`) →
-`StudioState.lane_sound`: the lane becomes the edited one — a load
-lands in the edited lane, `svc.adopt`'s rule — and takes the sound as
+`StudioState.lane_sound`: the layer becomes the edited one — a load
+lands in the edited layer, `svc.adopt`'s rule — and takes the sound as
 **a load that says what it replaces** (`load_sound_as`, below). It is
 **one pattern undo step** holding the whole loop (`_whole_loop`, as a
-section launch: Ctrl+Z on Perform puts the lane's old sound, its other
-lanes, FX and curves back, from whichever lane is edited by then — the
-step selects the lane it was taken on first, `pop_pattern_undo`), and
-the outgoing patch is one sound undo step on that lane's ring too. It
+section launch: Ctrl+Z on Perform puts the layer's old sound, its other
+layers, FX and curves back, from whichever layer is edited by then — the
+step selects the layer it was taken on first, `pop_pattern_undo`), and
+the outgoing patch is one sound undo step on that layer's ring too. It
 answers as a launch does (`_queued`): the loop changes at the wrap,
 the keys at once — the preview's `preview-ready` has piano.js read
 `/patch.json` again, which re-warms the live voice exactly as a Synths
@@ -1275,11 +1275,11 @@ renders differently: no render key moves for an unchanged session.
 **What a load replaces** (`StudioState.LOAD_AS`): a pick asks nothing
 when the stack holds one sound and the picked one brings no layers;
 otherwise `#spk-choice` asks — **replace this layer** (the sound's patch
-with its own FX and curves; the other lanes stay, a layered sound's
-layers stay behind), **replace the whole sound** (the other lanes go:
+with its own FX and curves; the other layers stay, a layered sound's
+layers stay behind), **replace the whole sound** (the other layers go:
 the sound's own layers come in their place, or none —
 `_load_alone`; "before last load" brings the stack back) or **＋ add as
-a layer** (a free slot following the main lane at ±0; the edited lane
+a layer** (a free slot following the main layer at ±0; the edited layer
 stays where it is; off when every slot holds a sound) — the default
 focused, so Enter does what a plain load does: "the whole sound" for a
 sound with layers, "this layer" for any other (`as=""` on the wire is
@@ -1291,13 +1291,13 @@ posts `/fragment/layer/add` with `own=1`: a copy of the edited sound in
 a free slot, selected, **not following** — its own empty grid, which
 sounds as soon as a note is drawn on it — and the page stays on Perform
 (without `own` the route is unchanged: a following layer, landing on
-Synths); its **▾** is a new lane with a sound picked from the menu
+Synths); its **▾** is a new layer with a sound picked from the menu
 instead — the same own empty grid, no question asked (nothing is
-replaced), undone whole by Ctrl+Z. The main lane is pinned first in
-all of them, so what the other lanes play does not move. A lane that does follow (made on Synths, or bred)
+replaced), undone whole by Ctrl+Z. The main layer is pinned first in
+all of them, so what the other layers play does not move. A layer that does follow (made on Synths, or bred)
 shows the `lane-follow-note` with **draw its own** (`/fragment/layer/
 follow` `on=0`), one click and no page change
-(`test_input_matrix.py`). A sound a lane, by
+(`test_input_matrix.py`). A sound a layer, by
 mouse and keyboard, the layers switched, the keys playing each new sound
 and Ctrl+Z: `tests/browser/test_lane_sounds.py`; the routes and the undo:
 `tests/studio/test_lane_sounds.py`.
@@ -1318,7 +1318,7 @@ clip (`studio/loops.py`, `studio_data/loops/<name>.json`,
 |---|---|
 | `arr` | the note lane (bars, steps a bar, cells, cuts, velocities, slides; each note's own feel, `note_feel`, when it has one), the tempo, the key and the meter — `state.model.LOOP_FIELDS`; its grid arp (`arp_mode`, `arp_pattern`: `loops.ARP_FIELDS`) only when it plays one — a take of "the keys I held" |
 | `sound` | the whole sound that played it, with its layers (a format-2 preset's body) |
-| `take` | the clip of its audio (absent on an older loop file, or one saved from the lane until it is rendered) |
+| `take` | the clip of its audio (absent on an older loop file, or one saved from the layer until it is rendered) |
 | `played` | the notes **exactly as played**, `[start, length, midi, velocity]` in beats from the take's first downbeat — never rewritten; the arp's notes as they sounded |
 | `quantise` | the strength the grid holds them at, 0-100 |
 | `edited` | the grid was changed by hand since it was placed |
@@ -1426,7 +1426,7 @@ them). The loop open on the grid by Edit follows: **one pattern undo
 step**, which also carries the tempo and the loop's notes as played back
 (`pop_pattern_undo` restores a step's `arr` fields, `bpm` among them, and
 its `played`) — the transport hears it at once (a `preview-ready`).
-Refused in words: a loop with no take of its own (a capture, a lane saved,
+Refused in words: a loop with no take of its own (a capture, a layer saved,
 a beat, a free loop), one edited on the grid since ("Q places it again"),
 one playing in a launcher slot, a trim of a take under a bar. A take that
 landed in a slot, or that runs past the longest grid (→ Song lays out the
@@ -1484,7 +1484,7 @@ Loops page an Edit of a loop a launcher cell holds selects that cell**
 instead (the one selected that holds it, else the one playing, else the
 first: its click, "One selection" — the editor shows it, it plays there
 from the quantise point, every edit saves to it); a loop in no cell is
-`/loop/edit` as below, on the edited lane. The same rule holds for the
+`/loop/edit` as below, on the edited layer. The same rule holds for the
 menu's Edit, a row dropped on a grid and the palette's "Edit the newest
 loop" (`tests/browser/test_loops_panel.py`,
 `test_a_row_dragged_onto_a_cell_fills_it_and_a_double_click_selects_that_cell`).
@@ -1496,21 +1496,21 @@ A take's row posts `take=` and its first action makes its loop
 that played it) — nothing recorded before is lost. The drawer's search
 reads the Loops too, as the panel's does (`looplib.matches`); a keys take
 is in no clip group (one row, not two). **loop the lane** (1 / 2
-/ 4, the panel's foot) saves this lane as a loop, named by the prompt
+/ 4, the panel's foot) saves this layer as a loop, named by the prompt
 (blank: from what it is); when its bars are the grid's, the grid then
 edits it.
 
 - **Edit** (`POST /loop/edit`; lands on Perform, the whole page): the loop
-  on the edited lane **as the loop** — its notes, its sound with its
+  on the edited layer **as the loop** — its notes, its sound with its
   layers (`load_sound`: one sound undo step), its tempo and key and meter
   (another meter: the loop's other grids fitted first, `set_meter`; refused
   past the loop cap), the octave window where its notes are; **while the
-  edited lane follows the main one it opens on the main lane** (the edited
-  lane moves there, `_to_main_lane`, and the toast says so — `/loop/load`
+  edited layer follows the main one it opens on the main layer** (the edited
+  layer moves there, `_to_main_lane`, and the toast says so — `/loop/load`
   too; it was a refusal, "draw its own first", which read as Edit being
   broken); **one pattern
   undo step, which is the edit's mark**. From then on the grid **is the
-  loop**: `StudioState.loop_edit` (runtime, **one entry a lane** —
+  loop**: `StudioState.loop_edit` (runtime, **one entry a layer** —
   `{lane: {name, layer, mark, base, row, bars}}`: the launcher's
   playing slots are open loops too, "Slots and scenes" below) names it, a
   banner on the note grid says "✎ editing the loop “…” — every change to
@@ -1519,7 +1519,7 @@ edits it.
   "keys-20261106-005322"; so do the
   launcher's slots and every toast that names a loop),
   and after every request (`routing._track_edit_after`, the one choke
-  point, `StudioState.mirror_loop_edit`) the lane's notes, tempo, key and
+  point, `StudioState.mirror_loop_edit`) the layer's notes, tempo, key and
   meter are written back to the loop when they moved (`edited` set when
   the notes did). The list draws the open loop by its name alone
   ("✎ editing", `looplib.watch`), so a stroke on the grid redraws no list.
@@ -1527,22 +1527,22 @@ edits it.
   the notes stay on the grid as the working loop's), when another loop,
   take or section is put on the grid (`/loop/load`, `/take/keys/notes`,
   `section_to_loop` — the Song page's "Open in Perform" —, a loaded
-  session; on its own lane only: another loop on that lane), when the
+  session; on its own layer only: another loop on that layer), when the
   loop is deleted, and
   at **Ctrl+Z past its opening** (`pop_pattern_undo` popping the mark: the
   grid is the working loop's as it was before Edit, and the loop keeps
   every edit made). **Undo** inside the edit is the pattern ring's as
   ever: each Ctrl+Z on Perform is a request, so the loop follows it back.
-  Another lane's edit writes nothing to the loop (the banner says the edit
-  is lane n's): each open loop is mirrored from its own lane — the edited
+  Another layer's edit writes nothing to the loop (the banner says the edit
+  is lane n's): each open loop is mirrored from its own layer — the edited
   slot's from the arrangement, another's from its stash (`lane_state`) —
-  and only when that lane moved, so a request writes the files of the
-  lanes it changed and no others. A Synths sound edit is not the loop's:
+  and only when that layer moved, so a request writes the files of the
+  layers it changed and no others. A Synths sound edit is not the loop's:
   the loop keeps the sound it was recorded with.
 - **→ Song** (`POST /loop/song`, one song undo step; the first loop into an
   empty song sets its tempo and key): **pattern** — a new last section of
   the loop's bars, its notes a pool pattern on a synth track that plays
-  its sound (its other sounding lanes too; a track already playing that
+  its sound (its other sounding layers too; a track already playing that
   sound is reused: `song_bridge.add_lanes_section`, no beat, no drums
   track) — **a take played past its grid is every bar it played**: the
   loop's grid as the first section, then a section for each grid's worth
@@ -1556,15 +1556,15 @@ edits it.
   audio is rendered first (the bounce below) and that clip is its audio
   from then on. A beat → Song is a section holding it on the drums track. Asked, not refused (`tosong.py`, a
   `song-ask` popover): past the song's 24 synth tracks, which track takes
-  a lane — its sound replaced, or kept — and a plain → Song the song
+  a layer — its sound replaced, or kept — and a plain → Song the song
   already holds (`tosong.already`: another section holds all it would),
   "Place it again?". On the Song page a row drags out of the drawer
-  (songdrag.js): a loop of notes onto a synth lane, a beat onto
-  the drums lane — a pattern there from the bar under the pointer, in the
+  (songdrag.js): a loop of notes onto a synth track, a beat onto
+  the drums track — a pattern there from the bar under the pointer, in the
   track's own sound (`/loop/song` `section_id`, `track_id`, `at_bar`) —
   onto a section's head (a new section before or after it,
-  `at_section`), and its audio onto an audio lane as a clip row does.
-  `song.md`, "Bridges" and "Drags onto a lane".
+  `at_section`), and its audio onto an audio track as a clip row does.
+  `song.md`, "Bridges" and "Drags onto a track".
 - **Q** (`POST /loop/quantise`, a pattern undo step when the loop is open
   on the grid): the notes as played placed again at a rate (the meter's
   steps) and a strength (as played, 25, 50, 75, 100%) — **never
@@ -1585,7 +1585,7 @@ edits it.
 Older routes still answer: **→ notes**
 (`/take/keys/notes`: a take's notes and sound onto the grid, quantised
 over the take's length — `keytakes.to_grid`), **→ sample**
-(`/take/keys/sample`: its audio as the lane's sampler sound), a loop's
+(`/take/keys/sample`: its audio as the layer's sampler sound), a loop's
 **→ Perform** (`/loop/load`: a copy on the grid, no edit), **⤓ audio**
 (`/loop/bounce`: the loop's synths rendered — `svc.render("perform",
 patch=, chain=, mix=True, arrangement=, parts=("synth",))` — into the
@@ -1596,15 +1596,15 @@ take). The list does not offer them: Edit and → Song are the flow.
 `test_like_for_like_play_edit_and_song_render_the_same_loop`): a loop's
 ▶ (the render it plays without audio of its own, or at another tempo —
 `takes._render_loop`, which → Song as audio bounces too), its Edit on the
-grid (Perform's render of the edited lane's synths) and its → Song
+grid (Perform's render of the edited layer's synths) and its → Song
 section render the same notes, with the timing as played (Q below 100),
 in the same sound: the patch, a following layer, a layer with notes of
-its own, the main lane's FX and a curve. ▶ and Edit are one render (one
+its own, the main layer's FX and a curve. ▶ and Edit are one render (one
 key); the section is the same samples up to the 16-bit WAVs once it is
 normalized as a loop is (a section is raw: the song normalizes once,
 song-wide, `render._normalize`). Not verified: ▶ at the loop's own tempo
 plays the take's recorded audio — the live voice, which nobody has
-compared by ear to the render. **A lane's FX ring to the
+compared by ear to the render. **A layer's FX ring to the
 loop's end and past it**: `_render_job` runs the chain over the loop's own
 length and 4 beats + 1 s (`Song.render(least=)`), or past the last note when
 that is later, and `_cycle_stems` does the same, so a layer whose notes are
@@ -1612,36 +1612,36 @@ all early in a long loop keeps its delay in ▶, Edit and the song alike. Each
 used to cut it at its own point (`RENDER_REV` 7).
 
 **The loop holds its level** (`studio/looplevel.py`,
-`tests/studio/test_loop_level.py`): a loop's render is normalised, so a lane
+`tests/studio/test_loop_level.py`): a loop's render is normalised, so a layer
 added used to turn every other one down (1.3 to 19.5 dB over typical
-three-lane stacks). No render and no key moved; on Perform alone, while no
+three-layer stacks). No render and no key moved; on Perform alone, while no
 saved loop is open:
 - `svc.ready` answers `preview-ready` with the `gain` (dB) that leaves the
-  lanes where they were. A loop sharing a lane's sound (patch and chain, or
+  layers where they were. A loop sharing a layer's sound (patch and chain, or
   the kit) with the last one heard is that loop edited, and is **held**
   (`svc.loop_held`, of this run, never saved); one sharing none starts
-  afresh, `ROOM` (3 dB) under full: the room lanes still to come use. The
+  afresh, `ROOM` (3 dB) under full: the room layers still to come use. The
   gain stays within `LEAST`..`OVER` (-9..+2 dB): past that the whole loop
-  gives way by the excess alone, and comes back when the lane goes.
-- **A lane added lands no louder than the loudest one there**
-  (`svc.land_layer`: LUFS of its stem on the main lane's notes, its body
+  gives way by the excess alone, and comes back when the layer goes.
+- **A layer added lands no louder than the loudest one there**
+  (`svc.land_layer`: LUFS of its stem on the main layer's notes, its body
   at most 3 dB over the tallest: a pluck as loud as a pad is taller; the
   reference phrase where the grid is empty). A quiet sound is never turned
   up. The cut is a Utility (its `gain`, -24 dB at most) at the end of the
-  sound's own chain, there to see and turn in its rack: the lane's level
+  sound's own chain, there to see and turn in its rack: the layer's level
   feeds the chain, so an amp or a drive gave the cut back and lost its
-  tone. It is the sound's (`sound_fx`): the next sound picked on the lane
-  drops it. + Add layer, Use's "add" and a lane head's ▾ on an empty lane
+  tone. It is the sound's (`sound_fx`): the next sound picked on the layer
+  drops it. + Add layer, Use's "add" and a layer head's ▾ on an empty layer
   or "add" do it; the sound agent and breeding set their own levels.
-- **A sound swapped on a lane plays as loud as the one it replaced**
-  (`svc.lane_voice` before the load, `svc.match_swap` after it; from a lane
-  head's ▾ or any Use pressed on Perform): both on the lane's own notes, by
+- **A sound swapped on a layer plays as loud as the one it replaced**
+  (`svc.lane_voice` before the load, `svc.match_swap` after it; from a layer
+  head's ▾ or any Use pressed on Perform): both on the layer's own notes, by
   the Song page's rule (`soundmatch.trim_for`: LUFS, up to 24 dB either way,
   the peak at most 3 dB over the old one's), kept as the same Utility. Sounds
   tried one after another are all matched to the first (`svc.lane_swaps`, of
   this run), so a swap that hit a limit hands nothing on; a chain of yours
   that stays under a new patch keeps one Utility, not one a swap. Not for a
-  Sound that brings its own layers, nor a loop of one lane.
+  Sound that brings its own layers, nor a loop of one layer.
 - The Coach's ▶ proposed is played against the held level and does not move
   it. Exports, bounces, the Song page and Synths' ▶ are as they were.
 
@@ -1657,7 +1657,7 @@ lifts it all — so the
 owner's riff played 8.9 dB over its take. **No render moved** (every key,
 `RENDER_REV` too): the render reports the gain its normalisation applied
 (`RenderResult.norm_gain_db`), and the players apply `keylevel.playback_db`
-— the key bus's gain for the notes its synth lanes play less that — as a
+— the key bus's gain for the notes its synth layers play less that — as a
 playback gain:
 - **Perform's transport while a saved loop of notes is open** (Edit, a
   launcher slot playing it: `loop_edit` names a note lane) —
@@ -1679,7 +1679,7 @@ The gain for one loop is the bus's power-averaged over its notes
 the keys held then — a release tail, the keys up, at one voice's: a third
 of the patch's release at the note's level): a line of single notes 0.642,
 a held three-note chord 0.642 / 3 ^ 0.25, the rest between; a following
-layer is its main lane's presses (one key, one count). Measured in
+layer is its main layer's presses (one key, one count). Measured in
 Chromium, through the master's analyser (the take's ▶ against the open
 loop on Perform's ▶): a riff of single notes 0.1-0.2 dB apart (it was
 8.2), a held three-note chord 0.4 (it was 5.1). **Not changed**: the keys
@@ -1789,7 +1789,7 @@ tweak it and build on it.
   bank loads one, the active slot following) — the notes, sound and tempo
   stay; on Perform it takes over at the wrap (`preview-ready queue`), from
   another page it lands on Perform. Edit on a beat is Open. A beat
-  loop opened is **open on the drum lane** (`loop_edit[DRUM_LANE]`):
+  loop opened is **open on the drums layer** (`loop_edit[DRUM_LANE]`):
   its edits on the grid save back to it (its `beat`, under the name the
   bank or its style gave it), until a bank slot or a pool beat is put on
   the grid or Ctrl+Z goes past its opening; ✚ Keep keeps the edited beat
@@ -1814,14 +1814,14 @@ tweak it and build on it.
   the session's kit (nothing kept).
 - **Drag** a panel row **onto a launcher cell** of its kind to put it
   there (slots.js: `/fragment/perform/slot/place`; a beat only onto the
-  drums' column, a loop of notes onto a layer lane; the cell under the
+  drums' column, a loop of notes onto a layer; the cell under the
   pointer outlined, `data-drop`) — or onto the note grid (`#transport`)
   or the drum grid (`#perform-drums`): its Edit (notes) or Open (a beat)
   is pressed, as a click (the rule above: a loop a cell holds selects
   that cell); the grid it opens on is outlined while it drags
   (`html[data-lp-drag]`). Onto the Song is the drawer's drag (the Loops
   panel is the Loops page's; the drawer is on every page): a loop onto a
-  lane of its kind or a section's head, its audio onto an audio lane
+  track of its kind or a section's head, its audio onto an audio track
   ("→ Song" above). An idea's **→ Song** makes it a
   section ("Slots and scenes", "To the song").
 
@@ -1845,15 +1845,15 @@ loop coach"), `routes/coach.py`, `fragments/coach_panel.html` (region
 
 **Where.** **✦ Coach** in the page's head tools (a `data-cmd`, **Alt+K**)
 opens `#coach-dock` (`data-module="perform.coach"`): the
-**lane inspector's other tab** (Lane | ✦ Coach in its head; "The Loops
+**layer inspector's other tab** (Lane | ✦ Coach in its head; "The Loops
 page, laid out" above) — open, it stands in the inspector's body in the
-lane's place; closed, `[hidden]`, the lane shows (style.css 14d / 42). A
+layer's place; closed, `[hidden]`, the layer shows (style.css 14d / 42). A
 workspace module still — it pops out and focuses, moving with the
 inspector. Its head, the
 message box and 🎙 are the page's and never redrawn (a message being
 typed survives every edit); the body is the region, whose watch is the
 panel's own context (`loopcoach.context`, memoised on everything it
-reads: the loop, the key, the chord lane, the window, the lane names,
+reads: the loop, the key, the chord lane, the window, the layer names,
 the session's revision). Open / closed is per browser (localStorage
 `synthlab.coach`).
 
@@ -1876,14 +1876,14 @@ and a 4 px rise — and unfolds a new proposal; Accept / Discard fold it
 while they post, and a refused post puts it back.
 
 **The loop as the coach reads it** (`loopcoach.read` / `write`): every
-lane that plays notes of its own (the edited one from the arrangement;
+layer that plays notes of its own (the edited one from the arrangement;
 another slot from its `cells` and its `seq`'s cuts, velocities and
-slides; a following lane plays the main lane's and is none) and the beat
-(`drums`, `drum_vel`, `drum_hits`), each lane's `play` (its arp's mode
+slides; a following layer plays the main layer's and is none) and the beat
+(`drums`, `drum_vel`, `drum_hits`), each layer's `play` (its arp's mode
 and octaves, its strum) and the loop's `swing`. Clocks, key, meter,
 sounds: read, never written. Notes are runs (`notes`, `with_notes`: cells and the cuts
 between two notes of a pitch; a velocity stays on its start step, the
-grid's rule). A lane's timing and chance ride with it (`feel`: the
+grid's rule). A layer's timing and chance ride with it (`feel`: the
 step-keyed `note_nudge` and `note_chance`, the per-note `note_feel`): a
 note the chat moves takes its entries along (`with_notes(carry=)`), and
 written back every entry on no note's start is dropped (`feel_after`,
@@ -1891,22 +1891,22 @@ notefeel.py's rule) — so a note removed leaves none for one drawn on its
 step later.
 
 **Assess** (instant, no network): `RULES`, each at most one finding a
-lane with a one-line why and its fix as a whole new doc — notes **off the
+layer with a one-line why and its fix as a whole new doc — notes **off the
 key** (`takeclean.to_key`), held notes **off the chord** under them (on a
 beat, when the loop has a chord lane), **hidden** notes (off the roll's
 rows: "Show them" moves the rows, `StudioState.show_notes` — the notes
 play, so no note is moved; past the end: the grid's tidy), a **semitone
-rub** inside a lane, a single line's **held note under the next**, a few
+rub** inside a layer, a single line's **held note under the next**, a few
 notes **off the grid** the rest sit on (a beat or an eighth), the **bass
 a sixteenth off the kick**, **one bar that breaks** what the others
 repeat (not a different last bar: a turnaround), an **empty or crowded
 bar**, a big **leap at the seam** (the last note into the first), **two
-lanes in one register**, **flat or erratic velocities**; on the beat,
+layers in one register**, **flat or erratic velocities**; on the beat,
 flat hats and an empty bar. **Clean up all** makes every fix in that
 order, each on what the ones before left (`clean_all`: a second pass
 finds nothing to fix).
 
-**Options** (`loopcoach.options`): the edited lane tighter (the key, rubs,
+**Options** (`loopcoach.options`): the edited layer tighter (the key, rubs,
 smears, the grid), humanised (accents and a seeded jitter), the last bar
 varied (its second half walks up the key into the loop's first note),
 call and response (every other bar answers the one before: its rhythm,
@@ -1919,14 +1919,14 @@ is a **proposal** (`StudioState.coach["proposal"]`: its `base` — the doc
 it was made from — and its `after`): nothing reaches the loop. It is
 drawn on Perform's two grids (`#coach-panel[data-diff]`: coach.js puts
 `.coach-add` — outlined in the AI's violet — and `.coach-del` — dashed in
-red, dimmed — on the cells; another lane's changes are listed, "select
+red, dimmed — on the cells; another layer's changes are listed, "select
 the lane to see it"); **▶ proposed** renders the loop as it would be
 (`loopcoach.with_doc` around `svc.render_inputs("perform")`, then
 `render_preview`: the one cache, so Accept plays the very render ▶
 played), **▶ as is** the loop as it is. **Accept** (refused when the loop
 moved since the proposal: "ask again") is ONE pattern undo step holding
-the whole loop (`StudioState.whole_loop_step`, the lane heads' sound-pick
-mechanism: every lane, the beat, the sounds), so Ctrl+Z on Perform puts
+the whole loop (`StudioState.whole_loop_step`, the layer heads' sound-pick
+mechanism: every layer, the beat, the sounds), so Ctrl+Z on Perform puts
 it all back; an open loop edit saves to its Loop as any edit does
 (`mirror_loop_edit`). **Discard** drops it. Each accepted change stays in
 the thread with **↶ Reverse**, which says which it will do: while its
@@ -1940,8 +1940,8 @@ moves for an unchanged session.
 ### Slots and scenes (the launcher)
 
 (With two hands each hand has a launcher of its own, the lit one's shown;
-the drums lane is one: `synths.md`, "Two hands". A scene launches both
-hands' lanes, and → Song, an idea and a capture hold both.)
+the drums layer is one: `synths.md`, "Two hands". A scene launches both
+hands' layers, and → Song, an idea and a capture hold both.)
 
 Make many ideas, switch quickly: Ableton's Session view on this studio's
 one working loop.
@@ -1950,12 +1950,12 @@ one working loop.
   "perform.slots"`, grid area **`slots`**: the top of the
   centre column at every size, under the deck, the editor under it
   — style.css 41 / 42, dense.css D41). Its head — the quantise, ■
-  all (kept here, not on the deck: it stops lanes, an undo step, where the
+  all (kept here, not on the deck: it stops layers, an undo step, where the
   deck's ■ stops the sound) — is the page's and never redrawn; the grid is the region
   **`slots`** (`fragments/slots.html`, `StudioService.slots_context`,
   `_w_slots`: exactly what it draws).
 - **The model** (`state/slots.py`, the `Slots` mixin; pure helpers
-  `loop_window` / `regrid_lane` in `state/model.py`). **Lanes** are the
+  `loop_window` / `regrid_lane` in `state/model.py`). **Layers** are the
   working loop's: the four layer slots, then the drums (`DRUM_LANE` = 4).
   **Rows** are scenes. The grid is `perform_slots` — persisted, a schema
   node (`schema.PAYLOAD.perform_slots`: rows of `{slots: [5 loop names or
@@ -1966,42 +1966,42 @@ one working loop.
   older file reads as an empty launcher. A slot is a loop's **name**: a
   loop renamed or deleted follows (`slots_renamed`).
 - **Slots compile to the working loop.** A launch (`StudioState.launch`)
-  puts each picked loop on its lane — a loop of notes: its note lane into
+  puts each picked loop on its layer — a loop of notes: its note lane into
   that layer slot (the edited slot's through the arrangement, another's
-  through its cells and `seq`) and its sound (its patch, the main lane's
-  FX and curves: a lane is one layer; the edited slot's as a load, "this
-  layer", one sound undo step); a beat: `apply_pattern` on the drum lane —
-  unmutes the lane, makes it its own (not following) and opens the loop
+  through its cells and `seq`) and its sound (its patch, the main layer's
+  FX and curves: one layer alone; the edited slot's as a load, "this
+  layer", one sound undo step); a beat: `apply_pattern` on the drums layer —
+  unmutes the layer, makes it its own (not following) and opens the loop
   on it (`loop_edit`, `row` = the launcher's row): **the playing slot is
-  the open one**, and an edit on its lane saves to its loop. The render
+  the open one**, and an edit on its layer saves to its loop. The render
   path does not change: an unchanged session (a launcher filled but not
   launched) renders bit-identically, and no render key moves, so
   `RENDER_REV` stays (`test_an_unlaunched_launcher_moves_no_render_key`).
-- **One grid for the lanes.** The note lanes share the arrangement's bars
+- **One grid for the layers.** The note lanes share the arrangement's bars
   and steps a bar: a launch leaves the finest steps of what plays (a whole
-  multiple — one meter's choices are — so every lane is regridded with
-  nothing lost) and the longest bars (a launched loop's own, a lane that
-  keeps playing its slot's, any other heard lane's the grid's). A shorter
-  loop repeats across it (`loop_window`); a lane that keeps playing
+  multiple — one meter's choices are — so every layer is regridded with
+  nothing lost) and the longest bars (a launched loop's own, a layer that
+  keeps playing its slot's, any other heard layer's the grid's). A shorter
+  loop repeats across it (`loop_window`); a layer that keeps playing
   repeats when the grid grows (`patternops.repeat_into`); a shorter grid
   hides what lies past it, never deletes. A slot's loop is written back at
-  its own length while its lane is still a repeat of it, else at the
+  its own length while its layer is still a repeat of it, else at the
   grid's (an edit past its first bars makes the loop that long). Another
   meter is refused (the toast names it); so is a grid past
   `MAX_GRID_STEPS` or a loop past the length cap (`loop_refusal`).
 - **A scene** (a row's ▸, Alt+1…8; the deck's Scene ▶ for the selected
-  cell's row) launches every lane's slot at once —
-  **one render, one undo step**; a lane whose slot there is empty stops
+  cell's row) launches every layer's slot at once —
+  **one render, one undo step**; a layer whose slot there is empty stops
   (as an empty slot of a scene does in every launcher; a slot with no
-  sound has nothing to stop) — **but a lane with no loop in any scene is
+  sound has nothing to stop) — **but a layer with no loop in any scene is
   left alone**: it is not the launcher's (the drums played off the beat
   grid were taken out of the mix by every scene launch, and stayed out;
-  `test_slots.py`). **■** a lane (its head, beside its lamp —
+  `test_slots.py`). **■** a layer (its head, beside its lamp —
   the STOP row is gone; Delete on a slot;
   "■ all", Alt+0) stops it at the quantise point: a layer slot muted, the
   drums out of `perform_parts` — its notes stay, a slot plays it again.
   Every launch and stop is ONE pattern undo step holding the whole loop
-  (`_whole_loop`, as a section opened: the lanes, sounds, tempo, the
+  (`_whole_loop`, as a section opened: the layers, sounds, tempo, the
   launcher's rows, `perform_parts`, the open loops); placing, moving and
   emptying a slot is a step of its own (`{"slots": …}`) that touches
   nothing that plays.
@@ -2012,22 +2012,22 @@ one working loop.
   loop`, per browser: `localStorage` `synthlab.slots`) — computed when the
   render has arrived, so a render that missed one point lands on the next,
   as the jam's. Measured (an i9-14900K desktop, a 4-bar scene of four
-  synth lanes and a beat at 124 bpm, a bar 1935 ms): a cold scene 528 ms,
-  a scene of all new lanes 131 ms, one sharing lanes and the beat (stems
+  synth layers and a beat at 124 bpm, a bar 1935 ms): a cold scene 528 ms,
+  a scene of all new layers 131 ms, one sharing layers and the beat (stems
   cached) 100 ms, a scene already rendered 39 ms (median 42 ms warm) —
   well inside a bar.
 - **The one selection** ("One selection" above). A cell's click (or Space
   or Enter on it) **selects** it: a filled one posts its launch with
-  `select` (`_select`: its lane the edited one — the note grid, the keys
-  and Synths edit it, the lane inspector shows it, as its lane head's
+  `select` (`_select`: its layer the edited one — the note grid, the keys
+  and Synths edit it, the layer inspector shows it, as its layer head's
   name would — before the launch, so the launch's undo step is tagged with
-  that lane; a beat's selects no layer) and its loop is open on its lane,
+  that layer; a beat's selects no layer) and its loop is open on its layer,
   playing there from the quantise point; the cell that **already plays**
   is only selected (nothing renders, no undo step, nothing waits). Notes |
   Drums turns to its kind, from Both too. A refused launch (another meter)
   opens nothing. **A scene's ▸, Alt+1…8, the Stream Deck's scene keys, ■,
   an idea or a section opened never move the editor** — they launch;
-  what you edit is what you picked. An empty slot's ＋ selects its lane
+  what you edit is what you picked. An empty slot's ＋ selects its layer
   once it holds the kept loop. Nothing a cell does starts the transport:
   the deck's ▶ does.
 - **The selected cell**: drawn — `aria-selected` on the cell, the
@@ -2035,15 +2035,15 @@ one working loop.
   and kept in the page per tab (slots.js, sessionStorage
   `synthlab.slotSel`, drawn again after every swap). **An empty cell's
   click selects it** (not ＋: `POST /fragment/perform/slot/select` makes
-  its lane the edited one when that lane has a sound, so the keys play
-  what the slot will hold — a lane with none keeps the edited one, and the
-  take carries that sound there — and its lane a sketch: the loop open on
+  its layer the edited one when that layer has a sound, so the keys play
+  what the slot will hold — a layer with none keeps the edited one, and the
+  take carries that sound there — and its layer a sketch: the loop open on
   it stops being edited; nothing renders, no undo step); a click on the
   selected empty cell lets it go. Its ＋ is a small `.sl-plus` in the
   cell. The selection is what the editor shows, what Loop ▶ plays, and
   where ⏺ Rec, ⟲ keys capture and the keys arp's print land ("Rec into a
   slot", below).
-- **What the cells say**: a lane's head lights its **lamp** while it
+- **What the cells say**: a layer's head lights its **lamp** while it
   sounds (`data-sounding` from the server — not stopped, a sound — lit
   while the output carries signal, `html[data-alive]`); **the cell that
   plays** has the signal's edge and a **ring of its loop's position**
@@ -2052,7 +2052,7 @@ one working loop.
   **a queued cell** has the accent's dashed edge and pulses until its
   launch; **the selected cell** the accent's edge.
 - **The hand** (slots.js, island 76): a click on a cell selects it (as
-  above), an empty slot's **＋** keeps what its lane plays as a new loop
+  above), an empty slot's **＋** keeps what its layer plays as a new loop
   there (open at once: it is what plays), **✕** empties a slot, a row's
   **⤓** keeps the scene as an idea; a Loops panel row drags onto a slot of
   its kind (place), a slot onto another (move; Ctrl or Alt copies). A
@@ -2062,7 +2062,7 @@ one working loop.
   re-applies the wait after every swap; a 422's refusal drops it). The
   grid is one tab stop with a roving focus: arrows move, Space and Enter
   select, Shift+Enter launches the row's scene, Delete / Backspace stop
-  the lane; **Alt+1…8** a scene and **Alt+0** stop all from anywhere on
+  the layer; **Alt+1…8** a scene and **Alt+0** stop all from anywhere on
   Perform but a field (in the drum pane Alt+1…4 stay the beat's
   variations, steps.js). A scene launched from silence starts the loop.
 - **Ideas** (`loops.save_idea`): a scene kept is a loop of kind `idea`
@@ -2072,9 +2072,9 @@ one working loop.
   and the toast says so), listed in the Loops panel's "ideas" (not the
   drawer's or the strip's). **Open** lays it out in the first empty row
   and launches it at its tempo, key and meter (another meter fits every
-  lane first, `set_meter`) — one undo step.
+  layer first, `set_meter`) — one undo step.
 - **Song sections** (the Loops panel's "sections"): **Open**
-  keeps each of the section's synth lanes (its main lane, then the
+  keeps each of the section's synth tracks (its main track, then the
   others, as `section_to_loop` orders them; a fifth goes) as a loop named
   "<section> · <sound>" and its beat as "<section> beat" — one that
   already holds the same notes in the same sound is reused, so opening
@@ -2093,7 +2093,7 @@ one working loop.
   **→ Song on an idea** (the same, `idea`): a new last section named for
   the scene ("Scene N" unnamed) — each slot's loop of notes a pool pattern
   on its own grid, on a synth track that plays its sound (its main layer:
-  a lane is one layer, as a launch plays it; a track that already plays
+  one layer alone, as a launch plays it; a track that already plays
   it is reused), its beat on the drums track (the session's kit makes it
   when the song has none). As long as its longest loop (a shorter one
   goes round in it, as on the launcher), in the scene's meter; a row is
@@ -2102,7 +2102,7 @@ one working loop.
   another tempo keeps it as the section's own (the toast says so). A
   slot's loop in another meter is left out (the toast names it). One
   song undo step (Ctrl+Z on Song). Past 24 synth tracks it asks which
-  track takes each lane that needs one; a scene the song holds already
+  track takes each layer that needs one; a scene the song holds already
   asks whether to place it again.
 - **Scene → Song** (the launcher's head — not "⟲ Capture", which is the
   keys'; palette "Scene →
@@ -2118,7 +2118,7 @@ one working loop.
   (Intro four times = "Intro" ×4), one cut short plays its first bars, a
   rest between two is a "Jam rest". One song undo step; `scenes-captured`
   drops the log (a refusal keeps it). **Only scene launches**: a slot
-  launched alone or a lane stopped in between is not captured. No server
+  launched alone or a layer stopped in between is not captured. No server
   state: the log ends with the page.
   Past 24 synth tracks Capture refuses — → Song a scene first to choose.
 
@@ -2133,11 +2133,11 @@ section | song | capture`. `tests/studio/test_slots.py`,
 Something good just played is never lost, and a take lands where it is
 wanted.
 
-- **⏺ Rec records into the selected slot** of a lane of notes (the deck's
+- **⏺ Rec records into the selected slot** of a layer of notes (the deck's
   ⏺ Rec or the dock's: one control), by **where it lands** — the deck's ▾
   shows it always, the dock's `#key-how` while a cell of notes is
   selected; per browser: **a new loop** (the selected cell when it is
-  empty, else the lane's next empty one: keyrec.js posts that row with
+  empty, else the layer's next empty one: keyrec.js posts that row with
   `how=new`, so it never overwrites; none empty, a plain take), or the
   filled cell **overdub | replace**. An empty cell selected is always a
   new loop there. The take is still its audio and its own
@@ -2145,21 +2145,21 @@ wanted.
   `slotrec.land` (`routes/takes.py` `_landed`): *new / replace* sets the
   slot inside a launch of the take's loop there (`StudioState.launch`'s
   `setup`: ONE undo step, queued for the quantise point, so the take plays
-  from the slot); *overdub* launches the slot's loop first when its lane
+  from the slot); *overdub* launches the slot's loop first when its layer
   is not playing it (a step of its own), then
   `StudioState.overdub_lane` folds the take's notes onto that loop's own
   bars from the bar of the loop the take began on (`bar`, keyrec.js from
   slots.js `S.loopBar`) and merges them by `record.merge`'s rules — a
   shared step's velocity rewritten, a repeat on its own pitch a cut — the
-  held steps of a long note kept (never cuts); the lane is laid back over
+  held steps of a long note kept (never cuts); the layer is laid back over
   the grid as a launch lays it (what lies past the grid stays hidden), ONE
-  whole-loop pattern undo step, and the loop open on the lane saves it
+  whole-loop pattern undo step, and the loop open on the layer saves it
   (`mirror_loop_edit`) at its own length. A refusal (another meter) keeps
   the take as a loop and says why in the toast. **A take with both hands
   lands both**, in the same undo step: the other hand's loop goes to the same
-  lane and scene of its own launcher, launched or merged as the edited one's
+  layer and scene of its own launcher, launched or merged as the edited one's
   is. What that slot already holds — the page does not show it — is kept
-  unless the take replaces; the part then plays on its lane from no slot, and
+  unless the take replaces; the part then plays on its layer from no slot, and
   the toast says so. An overdub where that hand has no loop launches its part
   folded onto the loop's bars (`slotrec._other_part`). A beat's slot, no slot,
   or a take a page change ended: a plain take (its loop in the Loops
@@ -2170,7 +2170,7 @@ wanted.
   posted to `POST /take/keys/capture`: a loop with no audio at the page's
   tempo, landing in the selected slot as a new loop when it is empty —
   **a capture never overwrites**: with a
-  filled slot selected it lands in the lane's next empty slot (after it,
+  filled slot selected it lands in the layer's next empty slot (after it,
   round to the first scene; `slotrec.capture_target`, the toast saying
   "The selected slot holds a loop: this went into scene N"), and with
   none empty it is a loop in the Loops panel only ("Lane N has no empty
@@ -2302,11 +2302,11 @@ sized into a loop.
   the start moves by it after swing, the END stays where it was (as a
   strum's), never under an eighth of a step; a note moved before the
   loop's first beat wraps to its end (the loop is a circle, as a drum hit's
-  nudge). A nudged lane takes the timeline path (`_uses_timeline`); an arp
+  nudge). A nudged layer takes the timeline path (`_uses_timeline`); an arp
   ignores it (`arrange.nudge_of`). The chance lane (`note_chance`) is
   rolled first (`_chanced`): a note that plays then moves by its nudge. A layer slot holds its own (`seq`, its
   `note_nudge`; `song_bridge.lane_render` carries it on the layer dict only
-  on its note steps), a follower the main lane's. The roll draws a nudged
+  on its note steps), a follower the main layer's. The roll draws a nudged
   note's start cell off its step line (`.cell.nudged`, `--nudge`, its
   `title` says how far). Every tool keeps it with its note (a move or a
   shift carries it from the start step, a reverse mirrors it early for
@@ -2332,7 +2332,7 @@ from selected chords (the keys arp plays one live: `keys-and-midi.md`,
 "The keys arp"); a chord edge dragged on Perform's chord lane (its
 tiles' 1-7, menu and split do the work; the Song page's edge is
 songline.js's bar axis); a section opened in Perform bringing its chords
-onto the loop's lane (it brings its notes; the generators still follow
+onto the loop's layer (it brings its notes; the generators still follow
 the song's chords there while the loop has none of its own); a change of
 steps that keeps time
 (`regrid`: 4 -> 16 still keeps step numbers); the chopped sampler's
@@ -2358,7 +2358,7 @@ says "12 · 1/8T". **The bar cap**: bars x steps still fits
 (16 x 24 = 384), and 1/8T all six (16 x 12 = 192); a take longer than its
 grid keeps the rest as played (→ Song lays it out). Two grids meet on their
 least common multiple when the meter has it (`meter.common_steps`: 12 and 8
-on 24), else on the finer (12 and 16 on 16: a triplet lane launched beside
+on 24), else on the finer (12 and 16 on 16: a triplet layer launched beside
 a straight one goes onto the straight grid, its starts on the nearest lines
 there; launched alone it keeps its 12). A start moved between grids is
 `meter.regrid_start` (whole multiples as they always were). Swing on a
@@ -2386,13 +2386,13 @@ the tool bar's "⚄ write" menu, ⚄ (again), busier, sparser. Pure half:
 `gen/loop.py`; `tests/studio/test_gen_loop.py`.
 
 - **Where it lands**: in the octaves the roll shows. Every kind fits two
-  octaves from a root of the key, so the lane is moved by whole octaves
+  octaves from a root of the key, so the layer is moved by whole octaves
   until that root is the window's bottom row; from the six-row view the
   route opens the two-octave one (`ROWS_NEEDED`). The window itself is
   not moved — a "bass" written with the window high is not a bass.
 - **What it replaces**: what the grid shows; what it hides (other rows,
   steps past the end) is kept, the rule of every pattern tool. On a grid
-  that is not 16 steps a bar the lane is moved as a song's layer is
+  that is not 16 steps a bar the layer is moved as a song's layer is
   (`song_model._regrid`).
 - **The harmony**: the loop's own chord track ("The chord lane" below)
   when it has one; else the song's when the loop is in the song's key
@@ -2408,7 +2408,7 @@ the tool bar's "⚄ write" menu, ⚄ (again), busier, sparser. Pure half:
   roll's pattern undo step (`StudioState.gen_again(key, lane)` /
   `gen_done`, shared with the beat's fills: one memo, the last
   generator's); busier and sparser are a step each, and need a 16-step
-  grid. A follower lane and a lane with its arp on refuse with a reason.
+  grid. A follower layer and a layer with its arp on refuse with a reason.
 - **It plays**: the answer's `preview-ready` carries `autoplay`
   (`routing.autoplay`).
 
@@ -2496,6 +2496,6 @@ hides the bug).
 
 **The clip lane has no placer on Perform**: `Arrangement.clips`
 still renders (a section opened in Perform brings its takes), but clips
-are placed as takes on the Song page's audio tracks, from the clip
+are placed as audio blocks on the Song page's audio tracks, from the clip
 library drawer's "Place" (`sampler-and-clips.md`, "The clip library";
 `song.md`, "Recording"). That drawer is on every page.
