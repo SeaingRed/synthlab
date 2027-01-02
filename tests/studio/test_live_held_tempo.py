@@ -133,6 +133,85 @@ def test_a_held_note_goes_back_to_the_loops_tempo(tmp_path):
     assert np.argmax(turns) * 100 / 4000 == pytest.approx(2.0, abs=0.1)  # 120 bpm
 
 
+ENDS = """
+globalThis.sampleRate = 44100; globalThis.currentTime = 0;
+globalThis.AudioWorkletProcessor = class {
+  constructor() { this.port = { onmessage: null, postMessage() {} }; } };
+let Voice; globalThis.registerProcessor = (_n, c) => { Voice = c; };
+const fs = require("fs"), { p, runs } = JSON.parse(fs.readFileSync(process.argv[3]));
+for (const f of ["voice", "sampler", "grain"])
+  (0, eval)(fs.readFileSync(process.argv[2] + "/" + f + "-worklet.js", "utf8"));
+process.stdout.write(JSON.stringify(runs.map((r) => {
+  const v = new Voice(), post = (data) => v.port.onmessage({ data });
+  const out = [[new Float32Array(128), new Float32Array(128)]];
+  const at = r.clocks.map((c) => ({ ...c }));
+  let on = false;
+  for (let i = 0; i * 128 < (r.end + 0.1) * 44100; i++) {
+    globalThis.currentTime = i * 128 / 44100;
+    while (at.length && at[0].t0 <= currentTime) post({ type: "clock", ...at.shift() });
+    if (!on) post({ type: "noteOn", id: "k", freq: 220, vel: 1, p,
+      ...(r.own ? { end: r.end } : {}) });
+    on = true;
+    if (!r.own && !r.off && currentTime >= r.end) {
+      post({ type: "noteOff", id: "k" }); r.off = true; }
+    v.process([], out);
+  }
+  return ["filter", "env3", "env4"].map((e) => v.T[e + "_release"]);
+})));
+"""
+
+
+@node
+@pytest.mark.parametrize("own", [True, False], ids=["arp", "key"])
+def test_a_release_lasts_its_beats_from_where_the_note_ends(tmp_path, own):
+    """An arp's note carries its own end (`end`), a key is let go: either way a
+    synced release is the song's beats from there, over the ramp's end too, in
+    the next pass at that one's tempo, and at the loop's once the song stops."""
+    p = at_bpm(
+        SWELL.tweak(
+            release=0.3, filter_release_sync="1/4", env3_release_sync="1/16",
+            env4_release=0.4,
+        ),
+        120.0,
+    )  # fmt: skip
+    clock = meter.arr_clock(Arrangement(bpm=120.0, bars=1, ramp=[60.0, 4.0, 0.0]))
+    over = clock.at(4.0)
+    ramp = {"t0": 0, "at": 120.0, "tempo": {"bpm": 120.0, "to": 60.0, "over": 4.0}}
+    fast = {"t0": over, "at": 120.0, "tempo": {"bpm": 150.0, "to": 150.0, "over": 4.0}}
+    stop = {"t0": 1.0, "at": 120.0, "tempo": None}
+    late = over - 0.3
+    runs = [
+        {"end": 1.2, "clocks": [ramp]},
+        {"end": late, "clocks": [ramp]},
+        {"end": over + 0.2, "clocks": [ramp, fast]},
+        {"end": 1.5, "clocks": [ramp, stop]},
+        {"end": 1.5, "clocks": []},
+    ]
+    spec = {"p": p.to_json(), "runs": [{**r, "own": own} for r in runs]}
+    (tmp_path / "e.cjs").write_text(ENDS, encoding="utf-8")
+    (tmp_path / "e.json").write_text(json.dumps(spec), encoding="utf-8")
+    cmd = [
+        "node",
+        str(tmp_path / "e.cjs"),
+        str(WORKLET.parent),
+        str(tmp_path / "e.json"),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=30)
+    got = json.loads(res.stdout)
+
+    def beats(n, t):
+        return clock.at(clock.beat_at(t) + n) - t
+
+    left = 4.0 - clock.beat_at(late)  # of the quarter, before the ramp ends
+    near = {"abs": 0.004}  # the block a note ends on
+    assert got[0] == pytest.approx([beats(1, 1.2), beats(0.25, 1.2), 0.4], **near)
+    assert got[1][0] == pytest.approx(0.3 + (1 - left), **near)  # then 60 bpm
+    assert got[2] == pytest.approx([0.4, 0.1, 0.4], **near)
+    assert got[3] == pytest.approx([0.5, 0.125, 0.4])
+    assert got[4] == got[3]
+    assert got[0][0] > 0.6  # not the half second it was struck with
+
+
 @pytest.fixture
 def client(tmp_path):
     return TestClient(create_app(data_dir=tmp_path))

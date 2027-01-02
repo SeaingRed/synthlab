@@ -290,8 +290,9 @@ again as each pass starts (`tests/studio/test_live_ramp.py`,
   and `keepTime` sets them each block, their phases running on (`byPhase`: the
   stepped shape steps on its whole cycles). A render gives a note one rate, its
   beats over its seconds (`arrange._in_tempo`): the two meet where it ends. Its
-  synced envelope times are the beats from where it is struck, its releases
-  from where it is let go (livefx.js `inTime`). The live mixer's notes know
+  synced envelope times are the beats from where it is struck (livefx.js
+  `inTime`), its releases from where it ends, by a key or, an arp's note, by
+  its own `end` (`letGo`). The live mixer's notes know
   their length and are sent the render's own (`songlive._paced`).
 - **Keys played from renders** are rendered at the song's tempo
   (`/note?bpm=`), over a ramp the nearest 2 % step of it: `keytempo.js` asks

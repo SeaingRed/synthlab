@@ -17,7 +17,7 @@ SPY = """() => {
   window.sent = [];
   const post = MessagePort.prototype.postMessage;
   MessagePort.prototype.postMessage = function (m, ...rest) {
-    if (["clock", "noteOn", "noteOff"].includes(m?.type)) window.sent.push(m);
+    if (["clock", "noteOn"].includes(m?.type)) window.sent.push(m);
     return post.call(this, m, ...rest);
   };
 }"""
@@ -51,8 +51,7 @@ def test_a_key_over_a_ramp_keeps_the_songs_time(studio, server):
           synthlab.ensureCtx();
           const p = await (await fetch("/patch.json?view=editor")).json();
           Object.assign(p, { lfo_sync: "1/4", mod_lfo_rate: p.bpm / 60,
-            filter_attack_sync: "1/4", filter_attack: 60 / p.bpm,
-            filter_release_sync: "1/4", filter_release: 60 / p.bpm });
+            filter_attack_sync: "1/4", filter_attack: 60 / p.bpm });
           const fx = { kind: "sidechain", depth: 0.5, attack: 0.01, release: 0.1,
             loop: 2, hits: [] };
           p.master = [fx];
@@ -76,11 +75,6 @@ def test_a_key_over_a_ramp_keeps_the_songs_time(studio, server):
         "async () => (await (await fetch('/patch.json')).json()).bpm"
     )
     assert told and all(m["at"] == keys_bpm for m in told)
-    page.wait_for_timeout(700)
-    frame.evaluate("() => keys.port.postMessage({ type: 'noteOff', id: 'k' })")
-    off = frame.evaluate("() => sent.findLast((m) => m.type === 'noteOff').p")
-    assert low <= off["filter_release"] <= high
-    assert off["filter_release"] > note["filter_attack"]  # the song slowed meanwhile
     page.click("#song-stop")
     frame.evaluate(
         "() => keys.port.postMessage({ type: 'noteOn', id: 'j', freq: 330, vel: 1 })"

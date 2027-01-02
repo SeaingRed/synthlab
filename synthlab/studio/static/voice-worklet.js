@@ -125,7 +125,7 @@
 // osc2 in OR2: the ring per channel, cross-FM by its mean), grain_pos
 // routed per sample (GP). JS on both engines, as the sampler's read is:
 // post() still runs in the module.
-// Budget: <= 1419 code lines (1402 -> 1419: a held note keeps a moving tempo, keepTime; 1400 -> 1402: a note that knows its end, let go before it is due; 1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
+// Budget: <= 1437 code lines (1419 -> 1437: a note's release in the song's beats, letGo; 1402 -> 1419: a held note keeps a moving tempo, keepTime; 1400 -> 1402: a note that knows its end, let go before it is due; 1393 -> 1400: a hand on the strings, feel.muted; 1390 -> 1393: `bent`, core._eased; 1367 -> 1390: chord_min/maj/7th and filter_table filters).
 
 const D = { // Patch defaults for anything a message left out
   osc1: "saw", osc1_level: 0.8, osc1_octave: 0, osc1_detune: 0, osc2: null, osc2_level: 0.5,
@@ -176,6 +176,7 @@ const SOURCES = { lfo: 1, fenv: 2, aenv: 3, velocity: 4, lfo2: 5, lfo3: 6, env3:
 const LFOS = [2, 3, 4, 5, 6];
 // the rates a tempo moves while a note is held (keepTime): [its sync, the rate]
 const PACED = [["lfo_sync", "mod_lfo_rate"], ["filter_lfo_sync", "filter_lfo_rate"], ...LFOS.map((k) => [`lfo${k}_sync`, `lfo${k}_rate`])];
+const LETGO = ["filter_release", "env3_release", "env4_release"]; // the times a let-go note takes, each with its `_sync` (letGo)
 // the filters (core.filt): every type's code in xpost (voice.ts the
 // same), its SVF q's, the comb's ring and limits, the diode's bias, the bell
 const XT = { ladder: 0, lowpass: 1, highpass: 2, bandpass: 3, notch: 4, none: 5, lowpass24: 6,
@@ -429,7 +430,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
       return;
     }
     if (m.type === "noteOff") {
-      if (m.p) this.take(m.p); // its synced releases, at the tempo it is let go at (livefx.js)
+      if (this.byPhase) this.letGo();
       // let go before it was due: it never starts (it did, and nothing was left to end it)
       if (this.due?.length) this.due = this.due.filter((d) => d.type !== "noteOn" || d.id !== m.id);
       const v = this.voices.get(m.id), ks = this.keys, i = ks.findIndex((k) => k.id === m.id);
@@ -741,6 +742,25 @@ class SynthlabVoice extends AudioWorkletProcessor {
   take(p) { // a patch, or some of one
     Object.assign(this.T, p); this.dirty = true;
     for (const [, f] of PACED) if (f in p) this.base[f] = p[f];
+    for (const f of LETGO) if (f in p) this.base[f] = p[f];
+  }
+
+  // the song's tempo `dt` s from now (past its pass: the one it ended on)
+  tempoAt(dt) {
+    const c = this.tempo, b = c.bpm * Math.exp(Math.max(0, currentTime + dt - c.t0) * (c.to - c.bpm) / c.over / 60);
+    return Math.min(Math.max(b, Math.min(c.bpm, c.to)), Math.max(c.bpm, c.to));
+  }
+
+  // A note ends, by a key or by its own `end`: its synced releases last their
+  // beats from here (at a beat's slope k: 60 / k ln(b1 / b0) s to b1, the rest at `to`)
+  letGo() {
+    const c = this.tempo, T = this.T, b = c ? this.tempoAt(0) : 0, k = c ? (c.to - c.bpm) / c.over : 0;
+    for (const f of LETGO) {
+      if ((T[`${f}_sync`] ?? "off") === "off") continue;
+      const own = (this.base[f] ??= T[f]), beats = c ? own * c.at / 60 : 0;
+      const on = k ? Math.min(beats, (c.to - b) / k) : 0; // the beats of it the ramp still moves over
+      T[f] = c ? (on ? 60 / k * Math.log((b + k * on) / b) : 0) + (beats - on) * 60 / (k ? c.to : b) : own;
+    }
   }
 
   // Beside a song ({bpm, to, over (beats), t0, at: the tempo the patch's rates
@@ -749,8 +769,7 @@ class SynthlabVoice extends AudioWorkletProcessor {
   keepTime(N) {
     const c = this.tempo, T = this.T;
     if (!c) return;
-    const now = c.bpm * Math.exp(Math.max(0, currentTime + N / (2 * sampleRate) - c.t0) * (c.to - c.bpm) / c.over / 60);
-    const r = N ? Math.min(Math.max(now, Math.min(c.bpm, c.to)), Math.max(c.bpm, c.to)) / c.at : 1;
+    const r = N ? this.tempoAt(N / (2 * sampleRate)) / c.at : 1;
     for (const [sync, f] of PACED) if ((T[sync] ?? "off") !== "off") T[f] = (this.base[f] ??= T[f]) * r;
     if (this.lrt) LFOS.forEach((k) => { this.lrt[k] = +T[`lfo${k}_rate`]; });
   }

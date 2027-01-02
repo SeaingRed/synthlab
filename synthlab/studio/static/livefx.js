@@ -63,7 +63,7 @@
 // live mixer (songlive.js) plays its tracks through the keys' own parts.
 // Beside a song that plays (its page, or the Sound tab's frame within it) the
 // clock is the pass sounding now: its start, its tempo or ramp, its kicks.
-// Budget: <= 318 code lines. (300 -> 318: a held note and its envelopes over a ramp; 242 -> 300: the song's clock; 233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
+// Budget: <= 314 code lines. (300 -> 314: a held note and its envelopes over a ramp; 242 -> 300: the song's clock; 233 + the tuning under a layer's octave; 205 + the load handed to the flight recorder; + a piano's int16 set;
 // 210: that set handed over whole, never kept twice; 212: every worklet module by its revved URL, `S.worklet`)
 
 (() => {
@@ -291,15 +291,15 @@
   };
   // A lane's synced envelope times from `at` on, as the song's beats fall (the
   // patch holds them at `bpm`, the keys' own): a struck note's attack and the
-  // decay after it, a let-go one's release. Its synced LFOs the voice paces
-  // itself, for as long as it is held (voice-worklet.js keepTime).
-  function inTime(p, at, parts) {
+  // decay after it. Its synced LFOs and its releases the voice times itself,
+  // while it is held and as it ends (voice-worklet.js keepTime, letGo).
+  function inTime(p, at) {
     if (!time.tempo && !paced) return null;
     paced = true; // (from now on each note says its own, back at the loop's too)
     const r = time.tempo ? ramp(time.tempo) : null, x = Math.max(0, Math.max(at || 0, ctx.currentTime) - time.t0), own = {};
     for (const e of ["filter", "env3", "env4"]) {
       let q = r?.beat(x), gone = 0;
-      for (const part of parts) {
+      for (const part of ["attack", "decay"]) {
         const f = `${e}_${part}`;
         if (p[`${f}_sync`] && p[`${f}_sync`] !== "off") {
           if (r) { q += p[f] * bpm / 60; own[f] = r.sec(q) - x - gone; } else own[f] = p[f];
@@ -420,15 +420,11 @@
     layers.forEach((l, i) => {
       const lp = stack[i], oct = lp.octave || 0;
       if ((m.type === "mod" && !lp.edited) || !mine(lp) || (m.freq && b?.lanes.includes(lp))) return;
-      if (!m.freq) { // noteOff, allOff, mod
-        const p = m.type === "noteOff" && inTime(lp, m.at, ["release"]);
-        l.node.port.postMessage(p ? { ...m, p } : m);
-        return;
-      }
+      if (!m.freq) { l.node.port.postMessage(m); return; } // noteOff, allOff, mod
       const out = { ...m, freq: octaves(m.freq, oct) };
       if (m.fromFreq) out.fromFreq = octaves(m.fromFreq, oct);
       if (m.type === "noteOn" && !lp.edited) out.p = lp;
-      const own = m.type === "noteOn" && inTime(out.p ?? lp, m.at, ["attack", "decay"]);
+      const own = m.type === "noteOn" && inTime(out.p ?? lp, m.at);
       if (own) out.p = { ...out.p, ...own };
       l.node.port.postMessage(out);
     });

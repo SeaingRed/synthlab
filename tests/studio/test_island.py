@@ -713,7 +713,8 @@ def test_voice_worklet_served_within_budget_and_not_a_script_tag(tmp_path):
     # 1393 -> 1400: a hand on the strings (feel.muted: rls, dcs, pluckInit's mute)
     # 1400 -> 1402: a note that knows its end, and one let go before it is due
     # 1402 -> 1419: a held note keeps a moving tempo (keepTime)
-    assert len(_code_lines(WORKLET)) <= 1419
+    # 1419 -> 1437: a release in the song's beats, however a note ends (letGo)
+    assert len(_code_lines(WORKLET)) <= 1437
     sampler_js = WORKLET.with_name("sampler-worklet.js")
     assert client.get("/static/sampler-worklet.js").status_code == 200
     # + the zone map, + an int16 instrument, + the piano's extras (67 -> 87)
