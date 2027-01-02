@@ -13,8 +13,8 @@
   <a class="skip-link btn btn-s" href="#perform-drum-grid" data-focus="#perform-drum-grid .cell[tabindex='0']">Skip to the drum grid</a>
   <header class="view-head">
     <h1>Loops</h1>
-    <p class="view-sub">Make and play ideas: the launcher's slots and scenes over the editor, the selected lane beside them.</p>
-    <div id="head-how" class="pop head-how" popover><p class="view-how">The deck at the top is the page's one transport: ▶ (Space) plays its source — Loop (the selected cell's loop alone), Scene (its row) or Song — and ⏺ Rec records, its ▾ saying how long and where the take lands. Drag loops from the Loops panel (Alt+O) onto the launcher's cells; double-click one (or Enter) to edit it, right-click it for the rest. A click on a cell selects it: its loop opens in the editor on its lane (Notes or Drums as the cell is) and plays there from the next bar, and every edit saves to it — an empty cell's lane is a sketch until "Save as loop" (Alt+1…8 launch a scene, Alt+0 stops every lane). The lane inspector at the right holds the selected lane's sound, layers, level and FX, and ✦ Coach (Alt+K). Pads in the keyboard dock's Tools opens Play: the pads (Q W E R / A S D F with the keyboard dock's typing → pads; Alt+P), the drum XY, the performance FX and the beats. The editors' Tools ▾ hold the pattern tools a click away.</p></div>
+    <p class="view-sub">Make and play ideas: the launcher's slots and scenes over the editor, the selected layer beside them.</p>
+    <div id="head-how" class="pop head-how" popover><p class="view-how">The deck at the top is the page's one transport: ▶ (Space) plays its source — Loop (the selected cell's loop alone), Scene (its row) or Song — and ⏺ Rec records, its ▾ saying how long and where the take lands. Drag loops from the Loops panel (Alt+O) onto the launcher's cells; double-click one (or Enter) to edit it, right-click it for the rest. A click on a cell selects it: its loop opens in the editor on its layer (Notes or Drums as the cell is) and plays there from the next bar, and every edit saves to it — an empty cell's layer is a sketch until "Save as loop" (Alt+1…8 launch a scene, Alt+0 stops every layer). The layer inspector at the right holds the selected layer's sound, level and FX, and ✦ Coach (Alt+K). Pads in the keyboard dock's Tools opens Play: the pads (Q W E R / A S D F with the keyboard dock's typing → pads; Alt+P), the drum XY, the performance FX and the beats. The editors' Tools ▾ hold the pattern tools a click away.</p></div>
     {# (the typing switch, and typing → keys | pads, are the keyboard
        dock's: its QWERTY group, on this page too — fragments/piano.html) #}
     {% include "fragments/hands.html" %}
@@ -34,7 +34,7 @@
       {#- ✦ Coach: the lane inspector's other tab (coach.js; Alt+K) -#}
       <button type="button" class="btn btn-s coach-open" data-coach-toggle aria-controls="coach-dock" aria-expanded="false"
               data-cmd="Loop coach: open / close" data-cmd-group="Pattern" data-keys="Alt+K"
-              title="✦ Coach: what it finds in this loop and a fix for each, other versions, and a chat — nothing changes until you Accept (Alt+K). It opens in the lane inspector, at the right"><span class="is-ai">✦</span> Coach</button>
+              title="✦ Coach: what it finds in this loop and a fix for each, other versions, and a chat — nothing changes until you Accept (Alt+K). It opens in the layer inspector, at the right"><span class="is-ai">✦</span> Coach</button>
       {% include "fragments/reset_menu.html" %}
     </div>
   </header>
@@ -63,9 +63,9 @@
     {#- what ▶ plays: Loop | Scene | Song (per browser; loopdeck.js) -#}
     <div class="seg deck-src" role="group" aria-label="what ▶ plays">
       <button type="button" data-deck-src="loop" aria-pressed="true" data-cmd="Deck plays: the loop" data-cmd-group="Transport"
-              title="Loop: the selected cell's loop alone, in its own sound — or, with no filled cell selected, the working loop (every lane, as the editor holds it)">Loop</button>
+              title="Loop: the selected cell's loop alone, in its own sound — or, with no filled cell selected, the working loop (every layer, as the editor holds it)">Loop</button>
       <button type="button" data-deck-src="scene" aria-pressed="false" data-cmd="Deck plays: the scene" data-cmd-group="Transport"
-              title="Scene: the selected cell's row — every lane's slot of that scene, launched at the quantise point — or, with none selected, what the lanes play now">Scene</button>
+              title="Scene: the selected cell's row — every layer's slot of that scene, launched at the quantise point — or, with none selected, what the layers play now">Scene</button>
       <button type="button" data-deck-src="song" aria-pressed="false" data-cmd="Deck plays: the song" data-cmd-group="Transport"
               title="Song: the song from its start (an empty song: this loop made into one first — “make it a song”)">Song</button>
     </div>
@@ -76,7 +76,7 @@
     <button type="button" id="deck-arrange" class="btn btn-s btn-ghost loop-arrange" hx-post="/song/arrange" hx-vals='{"source": "loop"}' hx-swap="none"
             data-cmd="Make this loop a song" data-cmd-group="Song"
             {% if song_filled %}hx-confirm="Replace the song with the loop, arranged? Ctrl+Z on Song brings it back."{% endif %}
-            title="Lay this loop down as a whole song — intro, verse, build, drop, break, drop, outro, by muting, thinning and filtering its lanes — and play it on the Song page{% if song_filled %} (it replaces the song: Ctrl+Z on Song brings it back){% endif %}">make it a song</button>
+            title="Lay this loop down as a whole song — intro, verse, build, drop, break, drop, outro, by muting, thinning and filtering its layers — and play it on the Song page{% if song_filled %} (it replaces the song: Ctrl+Z on Song brings it back){% endif %}">make it a song</button>
     {#- ⏺ Rec: the keyboard dock's ⏺ Rec, the same control (keyrec.js: the
         same take, lit together); its ▾ holds everything a take is set by -#}
     <div class="deck-rec" role="group" aria-label="record">
@@ -103,7 +103,7 @@
         </span>
         <span class="caps menu-cap">lands in</span>
         <span class="seg deck-how" role="group" aria-label="where the take lands">
-          <button type="button" data-key-how="new" aria-pressed="true" title="a new loop: in the selected cell when it is empty, else the lane's next empty one (never over a loop) — with no cell selected, the Loops panel">a new loop</button>
+          <button type="button" data-key-how="new" aria-pressed="true" title="a new loop: in the selected cell when it is empty, else the layer's next empty one (never over a loop) — with no cell selected, the Loops panel">a new loop</button>
           <button type="button" data-key-how="overdub" aria-pressed="false" title="the selected cell, overdubbed: the take's notes merged into its loop from the bar it began on (one undo step; the take is kept too)">overdub</button>
           <button type="button" data-key-how="replace" aria-pressed="false" title="the selected cell, replaced: the take's loop takes it and plays from it (the old loop stays in the Loops)">replace</button>
         </span>
@@ -116,7 +116,7 @@
         <hr class="menu-sep">
         <button type="button" class="menu-item" data-key-capture popovertarget="deck-rec-menu" popovertargetaction="hide"
                 data-cmd="Keep what I just played" data-cmd-group="Transport"
-                title="⟲ what you just played on the keys or MIDI — without ⏺ Rec — as a loop: the last bars the length says, or (until ■) the latest phrase. Into the selected cell when it is empty, else the lane's next empty one: it never overwrites a loop">⟲ Keep what I just played <kbd>Alt+T</kbd></button>
+                title="⟲ what you just played on the keys or MIDI — without ⏺ Rec — as a loop: the last bars the length says, or (until ■) the latest phrase. Into the selected cell when it is empty, else the layer's next empty one: it never overwrites a loop">⟲ Keep what I just played <kbd>Alt+T</kbd></button>
         <button type="button" class="btn btn-s btn-rec live-rec" data-live-rec aria-pressed="false" data-max-seconds="{{ limits.MAX_LIVE_TAKE_SECONDS | int }}"
                 aria-label="record everything you hear, then trim it into a loop"
                 title="record everything you hear, exactly as you hear it, up to {{ limits.MAX_LIVE_TAKE_SECONDS | int }} s — then trim either end back and make it a loop (Alt+E)">⏺ {{ limits.MAX_LIVE_TAKE_SECONDS | int }}s</button>
@@ -233,7 +233,7 @@
       the deck (grid area `slots`), the editor under it. -#}
   <section id="perform-slots" class="slots-module module" data-module="perform.slots" aria-label="Launcher">
     <header class="sl-head" data-ws-head>
-      <h2 class="caps" title="Lanes (the loop's layer slots, then the drums) × scenes. Drag a loop from the Loops panel onto a cell, or ＋ keeps what a lane plays as one. A click on a cell selects it: the editor shows its loop, it plays on its lane from the next bar (or 4 bars, or the loop's end) and every edit saves to it; the deck's Loop ▶ plays it alone. A scene's ▸ launches its row and leaves the editor where it is; a lane's ■ (its head) stops it. Alt+1…8 a scene, Alt+0 stops all; Ctrl+Z takes a launch back">Launcher</h2>
+      <h2 class="caps" title="Layers (the loop's own, then the drums) × scenes. Drag a loop from the Loops panel onto a cell, or ＋ keeps what a layer plays as one. A click on a cell selects it: the editor shows its loop, it plays on its layer from the next bar (or 4 bars, or the loop's end) and every edit saves to it; the deck's Loop ▶ plays it alone. A scene's ▸ launches its row and leaves the editor where it is; a layer's ■ (its head) stops it. Alt+1…8 a scene, Alt+0 stops all; Ctrl+Z takes a launch back">Launcher</h2>
       <div class="seg sl-quant" role="group" aria-label="launch on">
         <span class="caps sl-say" aria-hidden="true">on</span>
         <button type="button" data-sl-q="1" aria-pressed="true" title="launch on the next bar line">bar</button>
@@ -242,7 +242,7 @@
       </div>
       <button type="button" class="btn btn-s btn-stop sl-stop-all" hx-post="/fragment/perform/slot/stop" hx-vals='{"lane": "all"}' hx-swap="none"
               data-cmd="Stop all" data-cmd-group="Launch" data-keys="Alt+0"
-              title="stop every lane at the next quantise point (Alt+0): the notes stay, a slot plays them again">■ all</button>
+              title="stop every layer at the next quantise point (Alt+0): the notes stay, a slot plays them again">■ all</button>
       {#- Scene → Song (not "⟲ Capture": that is the keys'): the scenes launched since the page opened, as they
           were played (slots.js keeps the log: no server state), into the
           song as sections in order — one song undo step -#}
@@ -278,7 +278,7 @@
   <div class="perform-side">
     {#- its width (--lane-w; it was the pads' --pads-w): the handle on its
         left seam, the column growing as it is dragged left -#}
-    <div class="splitter" data-var="--lane-w" data-scope=".perform-view" data-edge="left" data-min="240" data-max="560" role="separator" aria-orientation="vertical" aria-label="resize the lane inspector's column" title="drag to resize · double-click resets" tabindex="0"></div>
+    <div class="splitter" data-var="--lane-w" data-scope=".perform-view" data-edge="left" data-min="240" data-max="560" role="separator" aria-orientation="vertical" aria-label="resize the layer inspector's column" title="drag to resize · double-click resets" tabindex="0"></div>
 
     {#- The lane inspector: the selected lane —
         the lane the grid, the keys and Synths edit — its sound ▾ and the
@@ -290,14 +290,14 @@
         two never fight for the column — Lane | ✦ Coach in its head, the
         page head's ✦ Coach and Alt+K open the coach (coach.js), Lane goes
         back. Its head's "Inspector" folds it to that head. -#}
-    <section id="perform-lane" class="inspector module" data-module="perform.lane" aria-label="Lane inspector">
+    <section id="perform-lane" class="inspector module" data-module="perform.lane" aria-label="Layer inspector">
       <header class="insp-head" data-ws-head>
         <button type="button" class="fold insp-fold" data-fold="perform-lane" aria-expanded="true"
-                data-cmd="Lane inspector: fold / open" data-cmd-group="View"
-                title="fold the lane inspector to its head — press again to open it"><span class="insp-word">Inspector</span></button>
+                data-cmd="Layer inspector: fold / open" data-cmd-group="View"
+                title="fold the layer inspector to its head — press again to open it"><span class="insp-word">Inspector</span></button>
         <div class="seg insp-tabs fold-body" role="tablist" aria-label="the inspector shows">
           <button type="button" role="tab" data-coach-toggle="close" data-coach-tab="lane" aria-controls="lane-inspector" aria-selected="true"
-                  title="the selected lane: its sound, layers, level and FX">Lane</button>
+                  title="the selected layer: its sound, level and FX">Layer</button>
           <button type="button" role="tab" data-coach-toggle="open" data-coach-tab="coach" aria-controls="coach-dock" aria-selected="false"
                   title="✦ Coach: what it finds in the loop, the options, the chat (Alt+K)"><span class="is-ai">✦</span> Coach</button>
         </div>
@@ -313,9 +313,9 @@
             localStorage `synthlab.coach`). -#}
         <section id="coach-dock" class="coach module" data-module="perform.coach" aria-label="Loop coach" hidden>
           <header class="coach-head">
-            <h2 class="coach-title" title="Reads the loop — every lane's notes, the beat, the key, the chord lane — and says what it finds. A fix, Clean up all, an option or a chat reply is a proposal: shown on the grids (added notes outlined, removed ones struck), heard with ▶, and changes the loop only on Accept">✦ Coach</h2>
+            <h2 class="coach-title" title="Reads the loop — every layer's notes, the beat, the key, the chord lane — and says what it finds. A fix, Clean up all, an option or a chat reply is a proposal: shown on the grids (added notes outlined, removed ones struck), heard with ▶, and changes the loop only on Accept">✦ Coach</h2>
             <button type="button" class="btn btn-ghost btn-icon btn-s" data-coach-toggle aria-controls="coach-dock" aria-expanded="true"
-                    aria-label="close the coach" title="close the coach: back to the lane (Alt+K)">✕</button>
+                    aria-label="close the coach" title="close the coach: back to the layer (Alt+K)">✕</button>
           </header>
           {% include "fragments/coach_panel.html" %}
           {#- one Gemini call a message (loopchat.py): the server answers within its

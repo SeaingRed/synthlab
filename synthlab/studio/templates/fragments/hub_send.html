@@ -56,7 +56,7 @@
     <button type="button" class="btn btn-s" hx-post="/song/section/{{ b.place.section | urlencode }}/clip"
             hx-vals='{{ {"clip": b.clip} | tojson }}' hx-include="#hub-place" hx-swap="none"
             data-cmd="Place the clip in the song" data-cmd-group="Clip hub"
-            title="place it as a take at that section and bar (Ctrl+Z on Song undoes it). on the Loops page the song's sections open as scenes: a placed clip plays when its section does">Place</button>
+            title="place it as an audio block at that section and bar (Ctrl+Z on Song undoes it). on the Loops page the song's sections open as scenes: a placed clip plays when its section does">Place</button>
     {% else %}
     <span class="hub-none">the song has no section yet — add one on Song</span>
     {% endif %}

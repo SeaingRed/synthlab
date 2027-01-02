@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **One name for each thing on screen**: what you stack on the Loops page is a
+  layer, a row of the song is a track, and a lane is only ever a row of values
+  (velocity, chance, energy, automation). Audio placed in a section is an audio
+  block wherever it came from; a take is only something you recorded. So
+  "+ lane" on the Song page reads "+ track", "Lane inspector" reads "Layer
+  inspector", and an audio track's Takes tab is Audio.
 - **Keys played over the song keep its time**: synced effects and sounds
   follow the section that is playing, its tempo changes included, and a
   sidechain ducks on that section's kicks. A note held through a tempo change

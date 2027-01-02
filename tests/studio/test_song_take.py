@@ -245,7 +245,7 @@ def test_a_placed_take_moves_within_its_section_in_one_undo_step(client):
     assert (a["clip"], a["at_bar"], a["track_id"]) == ("loop", 1, "ta")
     assert trigger(r)["studio-toast"]["message"] == "Moved loop to Intro, bar 2."
     assert "s1" in trigger(r)["song-changed"]["sections"]
-    assert _undo_title(client) == "move take"
+    assert _undo_title(client) == "move audio block"
     assert post(client, "/song/undo").status_code == 200
     assert _takes(client, "s1")[0]["at_bar"] == 0
 
@@ -286,7 +286,7 @@ def test_a_placed_take_is_removed_and_its_clip_stays_in_the_store(client):
     assert r.status_code == 200
     assert _takes(client, "s1") == []
     assert trigger(r)["studio-toast"]["message"] == "Removed loop from Intro."
-    assert _undo_title(client) == "remove take"
+    assert _undo_title(client) == "remove audio block"
     data_dir = client.app.state.studio.data_dir
     assert (data_dir / "clips" / "loop.wav").is_file()
     post(client, "/song/undo")  # Ctrl+Z brings the reference back

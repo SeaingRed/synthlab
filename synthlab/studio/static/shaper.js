@@ -126,7 +126,7 @@
     const loopSec = st.bars * st.data.bar_beats * 60 / st.bpm;
     out("stretch", st.mode === "fit" ? `×${(loopSec / Math.max(0.01, st.b - st.a)).toFixed(2)}` : "");
     const sel = S.slotSel?.();
-    out("into", sel && sel.kind !== "beat" ? `→ lane ${sel.lane + 1}, scene ${sel.row + 1}${sel.filled ? ` (${how()})` : ""}` : "→ the Loops panel");
+    out("into", sel && sel.kind !== "beat" ? `→ layer ${sel.lane + 1}, scene ${sel.row + 1}${sel.filled ? ` (${how()})` : ""}` : "→ the Loops panel");
   }
   const how = () => { try { return localStorage.getItem("synthlab.keyRecHow") === "replace" ? "replace" : "overdub"; } catch { return "overdub"; } };
 

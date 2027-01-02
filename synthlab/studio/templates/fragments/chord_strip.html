@@ -21,7 +21,7 @@
 {% set top = cs.scope == "song" %}
 <div {% if top %}id="chord-strip"{% endif %} class="chord-strip" role="group" aria-label="Chords of {{ cs.name }}"
      data-scope="{{ cs.scope }}" data-chords="{{ cs.label }}">
-  <span class="caps" title="The harmony the generators follow: chords by degree of {{ song.root[:-1] }} {{ song.scale_name | replace('_', ' ') }}, so a key change carries it. It makes no sound of its own · the chords are the tiles over the lanes: click one to change it, drag its left edge to move where it starts">chords</span>
+  <span class="caps" title="The harmony the generators follow: chords by degree of {{ song.root[:-1] }} {{ song.scale_name | replace('_', ' ') }}, so a key change carries it. It makes no sound of its own · the chords are the tiles over the tracks: click one to change it, drag its left edge to move where it starts">chords</span>
   <form class="chord-form" hx-post="/song/chords" hx-trigger="change, submit" hx-sync="this:queue last" hx-swap="none">
     <input type="hidden" name="scope" value="{{ cs.scope }}">
     <input type="hidden" name="op" value="preset">

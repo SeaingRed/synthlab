@@ -69,7 +69,7 @@
       <span class="seg">
         {%- for i, filled, say in ap.slots %}<button type="button" class="ap-slot"{% if filled %} data-filled{% endif %}
                 hx-post="/fragment/arp/slot" hx-vals='{"slot": "{{ i }}", "action": "{{ 'recall' if filled else 'save' }}"}' hx-swap="none"
-                title="{% if filled %}Slot {{ i + 1 }}: {{ say }} — click to play it (the edited lane's pattern){% else %}Slot {{ i + 1 }} is empty — click to save this pattern into it{% endif %}">{{ i + 1 }}</button>{% endfor %}</span>
+                title="{% if filled %}Slot {{ i + 1 }}: {{ say }} — click to play it (the edited layer's pattern){% else %}Slot {{ i + 1 }} is empty — click to save this pattern into it{% endif %}">{{ i + 1 }}</button>{% endfor %}</span>
       <label title="Save this pattern into a slot, over what it holds">to
         <select class="field field-s" name="slot" id="ap-save-to" aria-label="slot to save into">
           {% for i, filled, say in ap.slots %}<option value="{{ i }}">{{ i + 1 }}{{ ' •' if filled }}</option>{% endfor %}

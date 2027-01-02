@@ -268,7 +268,7 @@ def test_a_song_edit_leaves_the_clips_out(client):
     )
     r = client.post(f"/song/section/{sec}/repeats", data={"repeats": "4"}, headers=hold)
     assert 'id="clip-rows"' in r.text and "data-stub" in r.text
-    assert "takes in the song" in _uses(r.text)["hit 03"]
+    assert "audio blocks in the song" in _uses(r.text)["hit 03"]
     assert "hit 04" not in _uses(r.text)
 
 

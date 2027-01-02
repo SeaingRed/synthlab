@@ -117,7 +117,7 @@ def test_the_main_lane_cannot_follow_itself(tmp_path):
     client = _client(tmp_path)
     s = _two_layers(client)
     r = _post(client, "/fragment/layer/follow", {"index": "0", "octave": "-1"})
-    assert r.status_code == 422 and "main lane" in r.text
+    assert r.status_code == 422 and "main layer" in r.text
     assert "follow" not in s.layers[0]
     strip = client.app.state.svc.layer_context()["strip"]
     assert strip[0]["main"] and strip[0]["editing"]

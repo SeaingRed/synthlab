@@ -787,7 +787,7 @@ def _commit(
         where = "Kit"
     else:
         if s.follows(s.active_layer):
-            return svc.toast("This lane follows the main one: “draw its own” first.")
+            return svc.toast("This layer follows the main one: “draw its own” first.")
         asked = replace(s.arrangement, **fields)
         refusal = loop_refusal(s.arrangement, asked)
         if refusal:

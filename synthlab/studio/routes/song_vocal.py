@@ -170,7 +170,7 @@ def take_words(request: Request, clip: str, form: StrForm, svc: Svc) -> Response
     clip = clip_safe(clip)
     loaded = clips.load_clip(svc.state.data_dir, clip)
     if loaded is None:
-        return svc.toast("No such take.")
+        return svc.toast("No such clip.")
     audio, sr = loaded
     text = form.get("text", "")
     was = lyrics.clean((clips.read_meta(svc.state.data_dir, clip) or {}).get("words"))
@@ -194,7 +194,7 @@ def take_hear(request: Request, clip: str, svc: Svc) -> Response | OutsideLock:
         return svc.toast(f"Gemini can't listen: {why}. You can type the words.")
     loaded = clips.load_clip(svc.state.data_dir, clip)
     if loaded is None:
-        return svc.toast("No such take.")
+        return svc.toast("No such clip.")
 
     def run() -> Response:
         try:
@@ -208,7 +208,7 @@ def take_hear(request: Request, clip: str, svc: Svc) -> Response | OutsideLock:
                 clips.read_meta(svc.state.data_dir, clip) is None
                 and not (clips.clip_dir(svc.state.data_dir) / f"{clip}.wav").exists()
             ):
-                return svc.toast("That take is gone.")
+                return svc.toast("That clip is gone.")
             _save(svc, clip, words)
         said = f"{plural(len(words), 'word')} on {clip}: check them."
         return edit_answer({"studio-toast": {"message": said}})
@@ -233,7 +233,7 @@ def track_hear(request: Request, track_id: str, svc: Svc) -> Response | OutsideL
             if not (clips.read_meta(root, a["clip"]) or {}).get("words"):
                 names[a["clip"]] = None
     if not names:
-        return svc.toast("Every take here has its words already.")
+        return svc.toast("Every clip here has its words already.")
     todo = list(names)[:MAX_HEARD]
 
     def one(clip: str) -> int | AgentError:
@@ -257,10 +257,10 @@ def track_hear(request: Request, track_id: str, svc: Svc) -> Response | OutsideL
         if not sung:
             return svc.toast(str(wrong[0]) if wrong else "Gemini heard no words here.")
         said = (
-            f"{plural(sum(sung), 'word')} on {plural(len(sung), 'take')}: check them."
+            f"{plural(sum(sung), 'word')} on {plural(len(sung), 'clip')}: check them."
         )
         if wrong:
-            said += f" {plural(len(wrong), 'take')} failed: {wrong[0]}"
+            said += f" {plural(len(wrong), 'clip')} failed: {wrong[0]}"
         if len(names) > len(todo):
             said += f" {len(names) - len(todo)} left: press it again."
         return edit_answer({"studio-toast": {"message": said}})
@@ -279,7 +279,7 @@ def _placed(song: dict, form: dict) -> tuple[dict, dict]:
         bar, skip = int(form.get("at_bar", "")), form.get("skip")
         skip = float(skip) if skip else None
     except ValueError:
-        raise sm.SongError("That take is no longer there.") from None
+        raise sm.SongError("That audio block is no longer there.") from None
     at = sm._take_at(sec, form.get("track_id", ""), form.get("clip", ""), bar, skip)
     return sec, sec["audio"][at]
 
@@ -307,7 +307,7 @@ def _voiced(audio, sr: int) -> tuple[float, float]:
     x = np.abs(audio).max(axis=1) if audio.ndim == 2 else np.abs(audio)
     loud = np.flatnonzero(x > QUIET * x.max()) if len(x) else ()
     if not len(loud) or x.max() < 1e-4:
-        raise sm.SongError("There is only silence on this take.")
+        raise sm.SongError("There is only silence in this clip.")
     return max(0.0, loud[0] / sr - BREATH), (loud[-1] + 1) / sr + BREATH
 
 
@@ -332,7 +332,7 @@ def take_trim(request: Request, form: StrForm, svc: Svc) -> Response:
         if op == "silence":
             loaded = clips.load_clip(root, clip)
             if loaded is None:
-                raise sm.SongError("No such take.")
+                raise sm.SongError("No such clip.")
             lo, hi = (t * pace for t in _voiced(*loaded))
         elif op == "set":
             lo = _beat(form, "from")
@@ -350,7 +350,7 @@ def take_trim(request: Request, form: StrForm, svc: Svc) -> Response:
         }.get(op, f"{clip} plays {got['secs']:.2f} s.")
         return {"studio-toast": {"message": said}}
 
-    return commit_song(svc, change, label="trim take", then=then)
+    return commit_song(svc, change, label="trim audio block", then=then)
 
 
 def _track_words(svc, track_id: str, but: str) -> list[str]:

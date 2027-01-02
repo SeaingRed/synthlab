@@ -70,7 +70,7 @@ def test_use_with_layers_confirms_when_it_replaces_lanes(tmp_path):
     s.layers[1] = {**s.layers[1], "patch": s.patch.to_json(), "cells": [["A1", 0]]}
     s.layers[2] = {**s.layers[2], "patch": s.patch.to_json(), "cells": [["C2", 1]]}
     html = _deep(client)
-    assert html.count("replaces 2 lanes holding notes of their own") == 8
+    assert html.count("replaces 2 layers holding notes of their own") == 8
     # "Use sound" keeps your lanes: it never asks
     for block in re.findall(
         r'<button class="btn btn-s t-use alt".*?</button>', html, re.S

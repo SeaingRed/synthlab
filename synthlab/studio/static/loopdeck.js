@@ -43,7 +43,7 @@
   let alone = null, raf = 0; // the cell the deck plays alone; the meter's frame
 
   // ---- what ▶ plays, and the read-outs --------------------------------------
-  const lane = (s) => (s.kind === "beat" ? "the drums" : `lane ${s.lane + 1}`);
+  const lane = (s) => (s.kind === "beat" ? "the drums" : `layer ${s.lane + 1}`);
   function says() {
     const s = sel();
     if (src === "loop" && s?.filled) return `“${s.name}” alone · ${lane(s)}`;

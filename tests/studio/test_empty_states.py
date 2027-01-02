@@ -59,7 +59,7 @@ EXEMPT = {
     "fragments/song_drawer.html: No effects: th": "an effect never starts the song",
     "fragments/mixer_return.html: No effects: wh": "its + add is beside it",
     "fragments/song_drawer.html: Nothing on thi": "its + add is beside it",
-    "fragments/song_drawer.html: No takes on {{": "the next step is a recording",
+    "fragments/song_drawer.html: No audio on {{": "the next step is a recording",
     "fragments/projects.html: No songs yet.": "a list of saved work: Save fills it",
     "views/library.html: No library yet": (
         "an install fault (presets/library.json is missing), not an empty page"

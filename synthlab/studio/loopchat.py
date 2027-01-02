@@ -54,17 +54,18 @@ MAX_EDITS = 64  # an 8- or 16-bar grid: thinning the hats is dozens
 HISTORY = 6  # thread lines the model sees
 
 SYSTEM = """You are a producer sitting beside someone writing a short loop in \
-a step sequencer (a piano roll for each synth lane, a drum grid). They ask you \
+a step sequencer (a piano roll for each synth layer, a drum grid). They ask you \
 things about it in plain words: to change it ("make the bass follow the kick", \
 "less busy in bar 3"), or why something sounds off. Answer like a musician: \
 specific, short, naming bar and beat.
 
 You may propose edits; the player hears them and accepts or discards them, so \
 propose what they asked for and nothing else. Rules:
-- Steps count from 0 across the whole lane; bars are split by '|' in the grids. \
+- Steps count from 0 across the whole layer; bars are split by '|' in the grids. \
 A digit 1-9 is a note starting there (its velocity), '=' the note held on, '.' \
 nothing.
-- Lanes are named by number ("1", "2" ...) as in the grids; the beat is "drums".
+- Layers are named by number ("1", "2" ...) as in the grids (an edit's \
+`lane`); the beat is "drums".
 - add: pitch (like A3), step, length in steps, velocity 0-1. remove: the note \
 of that pitch sounding at that step. move: the note of that pitch at that step \
 to to_step and/or to_pitch. velocity: the note starting at that step. length: \
@@ -73,22 +74,22 @@ the note of that pitch at that step made `length` steps long.
 transpose (those notes `by` steps of the key's scale, + up), ramp (their \
 velocities from velocity to to_velocity). copy: bar to to_bar (1-based), the \
 destination bar replaced.
-- How a lane plays: arp (mode off/up/down/updown, value = octaves 1-3; \
-"pattern" only where the lane has one), strum (value: ms between a chord's \
-notes, -60..60, 0 off). swing (any lane): the loop's swing, value 0-0.6.
+- How a layer plays: arp (mode off/up/down/updown, value = octaves 1-3; \
+"pattern" only where the layer has one), strum (value: ms between a chord's \
+notes, -60..60, 0 off). swing (any layer): the loop's swing, value 0-0.6.
 - Drums: voice (one of the listed), step; add / remove / velocity / chance \
 (value 0-1) / ratchet (value 1-4 hits in the step); clear / ramp over a range \
 (voice optional: every row); copy bar to to_bar.
 - `option` may name one of the coach's own options by its id (they are \
 listed): it is made first, then your fixes and edits on top. Use one when it \
 does what was asked (busier, sparser, a fill...) rather than many edits.
-- Each lane also lists its notes by bar: "step pitch xlength v(1-9)", \
+- Each layer also lists its notes by bar: "step pitch xlength v(1-9)", \
 with its nudge (a share of a step early/late), its chance and its own feel \
 (played between the lines) when it has them. Use those step numbers.
-- A lane with an arp: its grid holds the chord(s) the arp walks, not the \
-line heard; edit the chord tones, or say what to change in the arp. A lane \
-"followed by" another is doubled there (that lane plays these notes). A \
-MUTED lane is silent.
+- A layer with an arp: its grid holds the chord(s) the arp walks, not the \
+line heard; edit the chord tones, or say what to change in the arp. A layer \
+"followed by" another is doubled there (that layer plays these notes). A \
+MUTED layer is silent.
 - Stay in the key unless asked; keep what the player clearly meant.
 - `fixes` may name findings of the coach's own checks by their id to apply \
 them as they stand (they are listed); use them when one does what was asked.
@@ -275,7 +276,7 @@ def lane_meta(state, i: int) -> list[str]:
                 if octave
                 else ""
             )
-            out.append(f"followed by lane {j + 1}{where}")
+            out.append(f"followed by layer {j + 1}{where}")
     if e := state.loop_edit_of(i):
         out.append(f'holds the saved loop "{e["name"]}" (edits save to it)')
     return out
@@ -336,7 +337,7 @@ def launcher_text(state) -> list[str]:
     out = []
     for r, row in enumerate((state.perform_slots or [])[:8]):
         held = [
-            f"{'drums' if k == state.DRUM_LANE else f'lane {k + 1}'}: {n}"
+            f"{'drums' if k == state.DRUM_LANE else f'layer {k + 1}'}: {n}"
             for k, n in enumerate(row.get("slots") or [])
             if n
         ]
@@ -418,7 +419,7 @@ def brief(info: dict, message: str, spoken: bool = False) -> str:
     ]
     for lane in info["lanes"]:
         lines.append(
-            f"Lane {lane['lane']}{' (the one being edited)' if lane['edited'] else ''}"
+            f"Layer {lane['lane']}{' (the one being edited)' if lane['edited'] else ''}"
             f" — sound: {lane['name'] or 'untitled'}"
         )
         if lane.get("meta"):
@@ -432,7 +433,7 @@ def brief(info: dict, message: str, spoken: bool = False) -> str:
         lines.append("  " + "; ".join(info["drums_meta"]))
     lines += [info["drums"], ""]
     if info.get("launcher"):
-        lines += ["Launcher scenes (saved loops by lane):", *info["launcher"], ""]
+        lines += ["Launcher scenes (saved loops by layer):", *info["launcher"], ""]
     if info["findings"]:
         lines.append("The coach's checks found (id: what):")
         lines += [f"- {x}" for x in info["findings"]]

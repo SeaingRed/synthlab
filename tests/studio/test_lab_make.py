@@ -534,7 +534,7 @@ def test_a_take_on_the_song_undoes_with_its_clip_unless_the_song_moved_on(beat):
     beat.app.state.svc.state.song_undo()  # the section, undone on Song
     r = beat.post("/lab/undo", data=fields, headers=LAB)
     assert r.status_code == 200 and "song-changed" in r.headers["HX-Trigger"]
-    assert "Undone: the take is off the song" in _said(r)
+    assert "Undone: the audio block is off the song" in _said(r)
     assert fields["clip"] not in json.dumps(_song(beat))
     # its clip stays while the song's redo step holds it: a redo must never
     # bring back a reference to a deleted file

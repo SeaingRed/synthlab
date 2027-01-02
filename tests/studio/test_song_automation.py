@@ -146,7 +146,7 @@ def test_a_drums_cell_automates_its_level_only_and_an_audio_track_its_takes():
         sm.set_lane(s, sid, ids["drums"], "cutoff", RISE)
     # an audio track's lanes (its level, its rack's units) move its takes:
     # a section without one of them has nothing to automate
-    with pytest.raises(sm.SongError, match="no take in Build"):
+    with pytest.raises(sm.SongError, match="no audio in Build"):
         sm.set_lane(s, sid, ids["vox"], "gain", RISE)
     with pytest.raises(sm.SongError, match="automate that"):
         sm.set_lane(s, sid, ids["vox"], "cutoff", RISE)
@@ -711,7 +711,7 @@ def test_the_graph_posts_a_whole_lane_and_the_ends_keep_what_lies_between(studio
         ({"target": "cutoff"}, "No such lane edit"),
         ({"op": "add", "target": "cutoff", "track_id": "td"}, "automate that"),
         ({"op": "add", "target": "cutoff", "track_id": "ta"}, "automate that"),
-        ({"op": "add", "target": "gain", "track_id": "ta"}, "no take in"),
+        ({"op": "add", "target": "gain", "track_id": "ta"}, "no audio in"),
         ({"op": "add", "target": "gain", "track_id": "t2"}, "empty"),  # s1 has no t2
         ({"op": "add", "target": "gain", "track_id": "zz"}, "No such track"),
         ({"op": "add", "target": "gain", "section_id": "zz"}, "No such section"),

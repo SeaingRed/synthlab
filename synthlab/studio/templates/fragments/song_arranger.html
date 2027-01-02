@@ -58,7 +58,7 @@
     <hr class="menu-sep">
     <button data-cmd="Add the working loop to the song" type="button" class="menu-item" data-i="loop" data-d="What is on the Loops page, at the end" hx-post="/song/from-loop" hx-swap="none"
             popovertarget="arr-add-pop" popovertargetaction="hide"
-            title="The loop you have on the Loops page becomes a new section at the end">My loop, as a new section</button>
+            title="The working loop, as the Loops page has it, becomes a new section at the end">My loop, as a new section</button>
     <button type="button" id="arr-insert" class="menu-item" data-i="plus" data-d="Everything after it moves four bars later" hx-post="/song/bars" hx-vals='{"op": "insert", "bars": "4"}' hx-include="#mark-bar" hx-swap="none"
             {% if not stems %}popovertarget="arr-add-pop" popovertargetaction="hide"{% endif %} data-cmd="Insert 4 bars at the marker" data-cmd-group="Song" data-keys="I"
             {% if stems %}hx-confirm="Insert 4 empty bars at the marker?{{ stays }}"{% endif %}
@@ -83,7 +83,7 @@
       ("chords", "chord", "Chords", "The chord track the generators follow", "", "Timeline: chords on / off"),
       ("auto", "curve", "Automation", "Every track's lanes, under it", "A", "Timeline: automation on / off"),
       ("energy", "energy", "Energy", "How full each section is meant to be", "", "Timeline: energy on / off"),
-      ("compact", "compact", "Compact lanes", "One thin row a track, so more fit", "C", "Timeline: compact on / off")] %}
+      ("compact", "compact", "Compact tracks", "One thin row each, so more fit", "C", "Timeline: compact on / off")] %}
     <button type="button" class="menu-item menu-check" data-i="{{ icon }}" data-d="{{ line }}" data-song-show="{{ key }}" aria-pressed="false" data-cmd="{{ cmd }}" data-cmd-group="Song"
             title="{{ word }}: show or hide">{{ word }}{% if keycap %} <kbd>{{ keycap }}</kbd>{% endif %}</button>
     {% endfor %}
@@ -289,7 +289,7 @@
                     <label>bright <input type="range" name="brightness" min="0" max="1" step="0.05" value="0.6"></label>
                     <label>tail <input type="range" name="tail" min="0" max="1" step="0.05" value="0.4"></label>
                     <button type="submit" class="btn btn-s menu-btn"
-                            title="Render it into the clip store and place it as a take on {{ 'an audio track' if audio_tracks else 'a new FX audio track' }}">Add transition</button>
+                            title="Render it into the clip store and place it as an audio block on {{ 'an audio track' if audio_tracks else 'a new FX audio track' }}">Add transition</button>
                   </form>
                   {#- structure (routes/song_arr.py): cut it at the
                       ruler's marker, a pass a section, bars before or after it,
@@ -317,7 +317,7 @@
                     <button type="button" class="btn btn-s menu-btn" hx-post="/song/section/{{ sec.id }}/op" hx-vals='{"op": "duplicate", "unique": "1"}'
                             hx-swap="none" title="A copy after it with patterns of its own: change it freely">Duplicate as a variation</button>
                     <button type="button" class="btn btn-s menu-btn" hx-post="/song/section/{{ sec.id }}/to-loop"
-                            hx-swap="none" title="Load this section into the loop and go to the Loops page">Open in Loops</button>
+                            hx-swap="none" title="Load this section into the working loop and go to the Loops page">Open in Loops</button>
                     <button type="button" class="btn btn-s btn-danger menu-btn danger" hx-post="/song/section/{{ sec.id }}/delete"
                             hx-swap="none" hx-confirm="Delete the section {{ sec.name }}? Its patterns stay in the pool.">Delete</button>
                   </div>
@@ -434,7 +434,7 @@
                   <div class="menu-row">
                     <button type="button" class="btn btn-s menu-btn track-fx" data-take-open="fx" data-cmd="{{ t.name }}: effects and lanes" data-cmd-group="Song"
                             hx-post="/song/drawer" hx-vals='{{ {"section_id": ns.at, "track_id": t.id} | tojson }}' hx-swap="none"
-                            title="The rack every take on {{ t.name }} plays through, and its automation lanes, in the inspector">Effects and lanes…</button>
+                            title="The rack every audio block on {{ t.name }} plays through, and its automation lanes, in the inspector">Effects and lanes…</button>
                   </div>
                   {% endif %}
                   {% endif %}
@@ -476,7 +476,7 @@
                   {% if t.kind == "audio" %}
                   <div class="menu-row">
                     <button type="button" class="btn btn-s btn-ai menu-btn" hx-post="/song/track/{{ t.id }}/hear" hx-swap="none" hx-disable="this" {% if not gemini %}disabled{% endif %}
-                            title="{{ 'Gemini listens to every take here that has no words yet (their audio is sent) and writes them down on the timeline' if gemini else 'Needs a Gemini key (GEMINI_API_KEY in .env)' }}">✦ Write down the words</button>
+                            title="{{ 'Gemini listens to every clip here that has no words yet (their audio is sent) and writes them down on the timeline' if gemini else 'Needs a Gemini key (GEMINI_API_KEY in .env)' }}">✦ Write down the words</button>
                   </div>
                   {% endif %}
                   <div class="menu-row">
@@ -577,7 +577,7 @@
               {% if art.wave %}<i class="wave" style="--wave: url('{{ art.wave }}')" aria-hidden="true"></i>{% endif %}
               <button type="button" class="take-name" popovertarget="takemenu-{{ sec.id }}-{{ t.id }}-{{ loop.index0 }}"
                       title="{% if sung %}“{{ sung | map(attribute='text') | join(' / ') }}” · {% endif %}{{ art.name }}{% if art.name != a.clip %} ({{ a.clip }}){% endif %} · bar {{ a.at_bar + 1 }} of {{ sec.name }}{% if own > room %} · cut at the section's end{% endif %} · drag to move it (Ctrl: copy), Delete removes it"
-                      aria-label="take {{ a.clip }}, bar {{ a.at_bar + 1 }} of {{ sec.name }}: options">{{ art.name }}{% if art.tag %} <small>{{ art.tag }}</small>{% endif %}{% if (a.turns or 1) > 1 %} <small>×{{ a.turns }}</small>{% endif %}{% if a.fx %} <small class="take-fx-n" title="{{ a.fx | length }} effects of its own">fx {{ a.fx | length }}</small>{% endif %}</button>
+                      aria-label="audio block {{ a.clip }}, bar {{ a.at_bar + 1 }} of {{ sec.name }}: options">{{ art.name }}{% if art.tag %} <small>{{ art.tag }}</small>{% endif %}{% if (a.turns or 1) > 1 %} <small>×{{ a.turns }}</small>{% endif %}{% if a.fx %} <small class="take-fx-n" title="{{ a.fx | length }} effects of its own">fx {{ a.fx | length }}</small>{% endif %}</button>
               {#- the words sung on it, a line where it is sung -#}
               {% if sung %}<span class="take-words" aria-label="Words">{% for ln in sung %}<span class="take-line" data-at="{{ ln.at | round(4) }}" data-len="{{ ln.len | round(4) }}" style="--x: {{ (ln.at * 100) | round(2) }}%; --w: {{ (ln.room * 100) | round(2) }}%" title="{{ ln.text }}">{{ ln.text }}</span>{% endfor %}</span>{% endif %}
               {% if a.turn %}<span class="take-edge" aria-hidden="true" title="Pull: go round more times (or fewer)"></span>
@@ -585,11 +585,11 @@
               {#- its menu is fetched as it opens (fragments/take_menu.html, songstack.js):
                   written here, 124 takes' were a quarter of the page -#}
               <div id="takemenu-{{ sec.id }}-{{ t.id }}-{{ loop.index0 }}" class="pop menu-pop take-menu" popover role="group"
-                   aria-label="take {{ a.clip }} options" hx-morph-skip-children
+                   aria-label="audio block {{ a.clip }} options" hx-morph-skip-children
                    data-menu="/fragment/song/take/menu?{{ take | urlencode }}"></div>
             </div>
             {% for k in range(1, sec.repeats) %}<i class="echo take-echo" style="--at: {{ a.at_bar + off }}; --len: {{ tlen }}; --turn: {{ a.turn or once }};{% if into %} --into: {{ into | round(4) }};{% endif %} --pass: {{ k }}; --pattern-color: {{ track_colors[t.id] }}" aria-hidden="true">{% if art.wave %}<i class="wave" style="--wave: url('{{ art.wave }}')"></i>{% endif %}</i>{% endfor %}
-            {% else %}<span class="cell-empty" aria-label="{{ sec.name }}, {{ t.name }}: no takes">—</span>{% endfor %}
+            {% else %}<span class="cell-empty" aria-label="{{ sec.name }}, {{ t.name }}: no audio">—</span>{% endfor %}
           </td>
           {% else %}
           {% set pid = sec.cells.get(t.id) %}
@@ -746,7 +746,7 @@
           {% for sec in song.sections %}
           <td class="arr-cell arr-takes" data-section-id="{{ sec.id }}" data-track-id=""
               style="--bars: {{ sec.bars }}; --reps: {{ sec.repeats }}{% if song_time %}; --bs: {{ song_time[sec.id].bs }}{% endif %}"
-              aria-label="{{ sec.name }}: drop a loop, a clip or a sound here for a lane of its own"><span class="new-lane-says">{{ "Drop here for a new lane" if loop.first else "" }}</span></td>
+              aria-label="{{ sec.name }}: drop a loop, a clip or a sound here for a track of its own"><span class="new-lane-says">{{ "Drop for a new track" if loop.first else "" }}</span></td>
           {% endfor %}
           <td class="arr-add-col" aria-hidden="true"></td>
         </tr>
@@ -772,11 +772,11 @@
     <button type="button" class="menu-item danger if-filled" data-i="trash" hx-post="/song/cell" hx-include="#cell-menu [name$=_id]" hx-vals='{"pattern_id": ""}' hx-swap="none" popovertarget="cell-menu" popovertargetaction="hide">Clear it <kbd>Del</kbd></button>
   </div>
   {#- an audio lane's own, where no take stands -#}
-  <div id="lane-menu" class="pop menu ctx-menu" popover role="group" aria-label="This audio lane">
+  <div id="lane-menu" class="pop menu ctx-menu" popover role="group" aria-label="This audio track">
     <input type="hidden" name="section_id" data-from="sectionId">
     <input type="hidden" name="track_id" data-from="trackId">
     <button type="button" class="menu-item" data-i="mic" data-d="The microphone: a bar counts in, then this section loops" data-rec-here popovertarget="lane-menu" popovertargetaction="hide">Record here</button>
-    <button type="button" class="menu-item" data-i="lib" data-d="Drag one of them onto this lane" data-shelf-tab="clips" popovertarget="lane-menu" popovertargetaction="hide">Transitions and recordings</button>
+    <button type="button" class="menu-item" data-i="lib" data-d="Drag one of them onto this track" data-shelf-tab="clips" popovertarget="lane-menu" popovertargetaction="hide">Transitions and recordings</button>
   </div>
   {#- the playlist tools' three shared menus (menu.js opens the one a
       pressed thing names in `data-ctx-pop` and fills its hidden fields
@@ -930,7 +930,7 @@
   <footer class="arr-foot">
     {{ add_track() }}
     <button data-cmd="Add the working loop to the song" type="button" class="btn btn-s menu-btn" hx-post="/song/from-loop" hx-swap="none"
-            title="The loop you have on the Loops page becomes a new section at the end">Add loop to song</button>
+            title="The working loop, as the Loops page has it, becomes a new section at the end">Add loop to song</button>
   </footer>
   {% endif %}
 </section>

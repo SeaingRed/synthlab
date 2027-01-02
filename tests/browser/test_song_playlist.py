@@ -1114,7 +1114,7 @@ def test_a_placed_take_is_dragged_to_another_bar_copied_and_removed(studio, serv
     # grabbed by its second bar and dropped on bar 4: it starts at bar 3
     _drag(page, _bar_x(page, chip, 1), _bar_x(page, "#cell-s2-ta", 3))
     _wait(page, lambda: _takes(server, "s2") == [("hit", 2, "ta")], "the take stayed")
-    _says(page, "Undo: move take (Ctrl+Z)")
+    _says(page, "Undo: move audio block (Ctrl+Z)")
     page.wait_for_selector(f'{chip}[data-at-bar="2"]')
 
     # to another section
@@ -1139,7 +1139,7 @@ def test_a_placed_take_is_dragged_to_another_bar_copied_and_removed(studio, serv
     page.locator("#cell-s1-ta .take-name").focus()
     page.keyboard.press("Delete")
     _wait(page, lambda: _takes(server, "s1") == [], "Delete removed nothing")
-    _says(page, "Undo: remove take (Ctrl+Z)")
+    _says(page, "Undo: remove audio block (Ctrl+Z)")
     page.wait_for_function("() => document.activeElement?.matches('.arranger-grid')")
 
     # the menu: its bar field moves the take, Remove takes it off

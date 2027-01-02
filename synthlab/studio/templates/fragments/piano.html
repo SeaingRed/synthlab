@@ -24,7 +24,7 @@
       {% for r in [2, 7, 12, 24] %}<option value="{{ r }}">±{{ r }}</option>{% endfor %}
     </select>
     <button type="button" id="bend-rec" class="btn btn-s btn-rec" aria-pressed="false" data-cmd="Record a pitch bend loop"
-            title="Record one loop of pitch bend as this lane's Pitch bend curve (the loop must be playing)">⏺ bend</button>
+            title="Record one loop of pitch bend as this layer's Pitch bend curve (the loop must be playing)">⏺ bend</button>
     {# The arrow bend's settings (piano.js arrowsBend/glideTo; per browser,
        like typing/hold): hold ↑/↓ to glide the wheel over "rise", let go
        and it glides home over "release". A popover anchored to its button
@@ -465,14 +465,14 @@
           filled cell overdubbed | replaced (per browser) -#}
       <span class="seg key-how" id="key-how" role="group" aria-label="⏺ Rec into the selected cell" hidden>
         <button type="button" data-key-how="new" aria-pressed="true" data-cmd="Rec lands as a new loop"
-                title="A new loop: in the selected cell when it is empty, else the lane's next empty one — it never overwrites a loop — and it plays from there">new</button>
+                title="A new loop: in the selected cell when it is empty, else the layer's next empty one — it never overwrites a loop — and it plays from there">new</button>
         <button type="button" data-key-how="overdub" aria-pressed="false" data-cmd="Rec into a filled slot: overdub"
                 title="Overdub: the take's notes merge into the selected cell's loop, from the bar it began on (a repeated note is a cut) — one undo step; the take is kept too">overdub</button>
         <button type="button" data-key-how="replace" aria-pressed="false" data-cmd="Rec into a filled slot: replace"
                 title="Replace: the take's loop takes the selected cell and plays from it (the old loop stays in the Loops)">replace</button>
       </span>
       <button type="button" id="key-capture" class="btn btn-s btn-icon" data-key-capture data-cmd="Capture what you just played on the keys" data-keys="Alt+T" aria-label="capture what you just played"
-              title="⟲ Capture (Alt+T): what you just played on the keys or MIDI — without ⏺ Rec — as a loop: the last bars the length says, or (to ■) the latest phrase from its bar line, rounded up to 1, 2, 4 or 8 bars. Notes only, at the tempo playing; into the selected slot when it is empty, else the lane's next empty slot — it never overwrites a loop">⟲</button>
+              title="⟲ Capture (Alt+T): what you just played on the keys or MIDI — without ⏺ Rec — as a loop: the last bars the length says, or (to ■) the latest phrase from its bar line, rounded up to 1, 2, 4 or 8 bars. Notes only, at the tempo playing; into the selected slot when it is empty, else the layer's next empty slot — it never overwrites a loop">⟲</button>
       <button type="button" id="key-count" class="btn btn-s" data-key-count aria-pressed="true" data-cmd="Rec: count one bar in first, on / off"
               title="Count one bar in before ⏺ Rec records (lit): the loop's bar when it plays, else four blips at the tempo"><i class="led" aria-hidden="true"></i>count-in</button>
       <select id="key-bars" class="field field-s" aria-label="how long a take is"

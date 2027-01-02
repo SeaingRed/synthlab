@@ -625,7 +625,7 @@ def test_a_reply_lands_in_the_thread_and_its_checked_edits_are_the_proposal(
     assert r.status_code == 200
     asked = fake.asked["contents"]
     assert "why does bar 2 sound off?" in asked and "A major" in asked
-    assert "Lane 2" in asked and "Sub bass" in asked and "kick" in asked
+    assert "Layer 2" in asked and "Sub bass" in asked and "kick" in asked
     assert "off_key:0" in asked  # the coach's own findings, by id
     reply = _ctx(client)["thread"][-1]
     assert reply["kind"] == "coach" and reply["skipped"] == 3
@@ -752,7 +752,7 @@ def test_apply_checks_every_edit():
 def test_the_brief_is_text_with_the_lanes_as_grids(client):
     info = loopchat.info(_st(client))
     text = loopchat.brief(info, "hello")
-    assert "Lane 1 (the one being edited)" in text and "Beat (drums):" in text
+    assert "Layer 1 (the one being edited)" in text and "Beat (drums):" in text
     assert re.search(r"A3 +[1-9=.|]+", text)
     assert "The player says: hello" in text
 
@@ -840,11 +840,11 @@ def test_the_brief_says_how_each_lane_plays(client):
     text = loopchat.brief(loopchat.info(s), "less busy")
     assert "swing 0.2" in text
     assert "arp: up over 2 octave(s)" in text and "strummed (0.25" in text
-    assert "followed by lane 3 1 octave(s) up" in text
+    assert "followed by layer 3 1 octave(s) up" in text
     assert "MUTED" in text and "level -6.0 dB" in text
     assert "bar 1: 0 A3 x1" in text and "nudge +0.15 chance 50%" in text
     assert "kit: acoustic" in text and "snare 4: chance 0.5, ratchet 2" in text
-    assert 'scene 1 "A": lane 2: sub line, drums: beat one' in text
+    assert 'scene 1 "A": layer 2: sub line, drums: beat one' in text
 
 
 # --- the chat's wider edits -----------------------------------------------------------

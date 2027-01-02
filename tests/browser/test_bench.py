@@ -249,7 +249,7 @@ def test_a_right_click_lists_the_rows_own_buttons(studio, server):
         "Edit in the panels",
         "Mute",
         "Solo",
-        "Follow the main lane",
+        "Follow the main layer",
         "Clear the layer",
     ]
     # then the layer strip's own (menu.js: a section's menu)

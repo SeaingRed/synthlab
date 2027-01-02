@@ -8,6 +8,6 @@
 <a class="btn btn-s btn-ghost tsn-go" {{ view_link("/view/song") }}>Open Song ▸</a>
 {% if offer %}
 <button type="button" class="btn btn-s tsn-kit" hx-post="/song/drums/loop-kit" hx-target="closest .to-song-note" hx-swap="innerHTML"
-        data-cmd="Put the loop's kit on the song's drums" data-cmd-group="Song"
+        data-cmd="Put the working loop's kit on the song's drums" data-cmd-group="Song"
         title="The song's {{ offer.track }} track plays its own kit; this puts the loop's ({{ offer.kit }}) on it — every section's beat then goes through it (Ctrl+Z on Song takes it back)">Use {{ offer.kit }} on {{ offer.track }}</button>
 {% endif %}

@@ -234,12 +234,12 @@
       keeps its focus. -#}
   {% set rack = "/song/track/" ~ d.track.id ~ "/fx" %}
   <fieldset class="fx-scope drawer-fx" aria-label="{{ d.track.name }} effects">
-    <legend><span class="panel-name" title="Every take on {{ d.track.name }} plays through these, in every section">{{ d.track.name }} FX</span>
+    <legend><span class="panel-name" title="Every audio block on {{ d.track.name }} plays through these, in every section">{{ d.track.name }} FX</span>
       {{ adder(rack, {}, d.track.name, d.rack_units, d.rack | length, d.rack_max) }}
     </legend>
     {% set r = {"url": rack, "vals": {}, "id": "trk-" ~ d.track.id, "title": d.track.name ~ " FX",
                 "value": 'hx-swap="none"', "shape": 'hx-swap="none"', "out": "mix", "edges": true} %}
-    {% call units(d.rack, r) %}<p class="empty-state fx-none">No effects: the takes play dry.
+    {% call units(d.rack, r) %}<p class="empty-state fx-none">No effects: the audio plays dry.
       <button type="button" class="btn btn-s empty-fx" data-cmd="Add a reverb to {{ d.track.name }}" data-cmd-group="Effects"
               hx-post="{{ rack }}" hx-vals='{{ {"op": "add", "kind": "reverb"} | tojson }}' hx-swap="none"
               title="Put a reverb on this track (heard when the song plays)">＋ Reverb</button></p>{% endcall %}
@@ -248,14 +248,14 @@
       sits, its level, its words, and effects of its own, which run on it
       alone before the track's (POST /song/take/fx) -#}
   <div class="drawer-takes">
-    <div class="take-list" role="group" aria-label="Takes on {{ d.track.name }}">
+    <div class="take-list" role="group" aria-label="Audio blocks on {{ d.track.name }}">
       {% set dumb = d.takes | rejectattr("clip", "in", take_words[none]) | map(attribute="clip") | unique | list | length %}
       {% if dumb %}<button type="button" class="btn btn-s btn-ai take-hear-all" hx-post="/song/track/{{ d.track.id }}/hear" hx-swap="none" hx-disable="this" {% if not gemini %}disabled{% endif %}
-              title="{{ "Gemini listens to every take here that has no words yet (their audio is sent) and writes them down" if gemini else "Needs a Gemini key (GEMINI_API_KEY in .env)" }}">✦ Write down the words of {{ dumb }}</button>{% endif %}
+              title="{{ "Gemini listens to every clip here that has no words yet (their audio is sent) and writes them down" if gemini else "Needs a Gemini key (GEMINI_API_KEY in .env)" }}">✦ Write down the words of {{ dumb }}</button>{% endif %}
       {% for k in d.takes %}
       <div class="take-item">
       {% if k.hear %}<button type="button" class="btn btn-icon btn-s btn-ghost btn-toggle take-hear" data-cell-solo="{{ k.hear }}" data-solo-once data-solo-label="{{ k.name }}" aria-pressed="false"
-              aria-label="play {{ k.name }}, {{ k.section }} bar {{ k.bar }}" title="Hear this take alone, through its effects and {{ d.track.name }}'s"><span class="when-off">▶</span><span class="when-on">■</span></button>{% endif %}
+              aria-label="play {{ k.name }}, {{ k.section }} bar {{ k.bar }}" title="Hear this audio block alone, through its effects and {{ d.track.name }}'s"><span class="when-off">▶</span><span class="when-on">■</span></button>{% endif %}
       <button type="button" class="take-row" draggable="true" data-clip="{{ k.clip }}" data-bars="{{ k.turn or take_bars.get(k.clip, 1) }}" aria-pressed="{{ 'true' if d.take and k.at == d.take.at else 'false' }}"
               hx-post="/song/drawer" hx-vals='{{ k.at | tojson }}' hx-swap="none" title="{{ k.name }}: {{ k.section }}, bar {{ k.bar }} · drag it onto the timeline for another">
         <b>{{ k.name }}</b><small>{{ k.section }} · bar {{ k.bar }}{% if k.fx %} · {{ k.fx | length }} fx{% endif %}</small>
@@ -263,7 +263,7 @@
         {%- if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')" aria-hidden="true"></i>{% endif %}</button>
       </div>
       {% else %}
-      <p class="empty-state">No takes on {{ d.track.name }} yet. Arm it with ● and record, or drag a clip or a loop onto its row.</p>
+      <p class="empty-state">No audio on {{ d.track.name }} yet. Arm it with ● and record, or drag a clip or a loop onto its row.</p>
       {% endfor %}
     </div>
     {% if d.take %}
@@ -276,9 +276,9 @@
           lands; another take picked while it loops is the one heard -#}
       {% if k.hear %}
       <div class="take-stage">
-        <button type="button" class="btn btn-play btn-toggle take-play" data-cmd="Play this take alone" data-cmd-group="Song" aria-pressed="false"
+        <button type="button" class="btn btn-play btn-toggle take-play" data-cmd="Play this audio block alone" data-cmd-group="Song" aria-pressed="false"
                 data-cell-solo="{{ k.hear }}" data-solo-pattern="take" data-solo-secs="{{ k.secs }}" data-solo-from="{{ k.from }}" data-solo-label="{{ k.name }}"
-                title="Loop {{ k.name }} alone, through its effects and {{ d.track.name }}'s: every edit is heard as it lands"><span class="when-off">▶ Take</span><span class="when-on">■ Stop</span></button>
+                title="Loop {{ k.name }} alone, through its effects and {{ d.track.name }}'s: every edit is heard as it lands"><span class="when-off">▶ Block</span><span class="when-on">■ Stop</span></button>
         {#- the whole clip; what is outside the two handles is not played
             (songtrim.js, POST /song/take/trim) -#}
         {% set secs_of = 60 / (k.fit or k.bpm) %}
@@ -286,7 +286,7 @@
           {% if k.wave %}<i class="wave" style="--wave: url('{{ k.wave }}')" aria-hidden="true"></i>{% endif %}<i class="take-at" aria-hidden="true" hidden></i>
           {% if not k.turn and k.own %}<i class="take-off take-off-l" aria-hidden="true"></i><i class="take-off take-off-r" aria-hidden="true"></i>
           {% for side, v, name in [("l", k.lo, "starts"), ("r", k.hi, "stops")] %}<span class="take-trim take-trim-{{ side }}" role="slider" tabindex="0" aria-label="where {{ k.name }} {{ name }}" aria-valuemin="0" aria-valuemax="{{ (k.own * secs_of) | round(2) }}" aria-valuenow="{{ (v * secs_of) | round(2) }}" aria-valuetext="{{ (v * secs_of) | round(2) }} seconds"
-                title="Drag: where the take {{ name }} (← → by 0.02 s, Shift by 0.2). The recording is never cut"></span>{% endfor %}{% endif %}</div>
+                title="Drag: where it {{ name }} (← → by 0.02 s, Shift by 0.2). The recording is never cut"></span>{% endfor %}{% endif %}</div>
       </div>
       {% endif %}
       <div class="take-edit-forms take-menu">
@@ -299,12 +299,12 @@
       </div>
       <div class="take-edit-words take-menu">{{ take_forms.words(x, take_words[none].get(k.clip, ""), gemini) }}{{ take_forms.sing(k.at, x, d.ai, gemini) }}</div>
       <fieldset class="fx-scope take-rack" aria-label="{{ k.name }}'s own effects">
-        <legend><span class="panel-name" title="On this take alone, before {{ d.track.name }}'s effects">{{ k.name }} FX</span>
-          {{ adder("/song/take/fx", k.at, "this take", d.rack_units, d.take_rack | length, d.rack_max) }}
+        <legend><span class="panel-name" title="On this audio block alone, before {{ d.track.name }}'s effects">{{ k.name }} FX</span>
+          {{ adder("/song/take/fx", k.at, "this audio block", d.rack_units, d.take_rack | length, d.rack_max) }}
         </legend>
         {% set r = {"url": "/song/take/fx", "vals": k.at, "id": "take", "title": k.name ~ " FX",
                     "value": 'hx-swap="none"', "shape": 'hx-swap="none"', "out": d.track.name, "edges": true} %}
-        {% call units(d.take_rack, r) %}<p class="empty-state fx-none">Nothing on this take alone. {{ d.track.name }}'s effects still apply.</p>{% endcall %}
+        {% call units(d.take_rack, r) %}<p class="empty-state fx-none">Nothing on this audio block alone. {{ d.track.name }}'s effects still apply.</p>{% endcall %}
       </fieldset>
     </div>
     {% endif %}
@@ -392,7 +392,7 @@
       <button type="submit" class="btn btn-s menu-btn" title="Add a lane: it starts flat, where the sound rests">+ Lane</button>
     </form>
     {% elif d.audio and d.section and d.takes | selectattr('section', 'equalto', d.section.name) | list | length == 0 %}
-    <span class="drawer-plays" title="An audio track's lanes move its takes in this section">no take of {{ d.track.name }} in {{ d.section.name }} to automate</span>
+    <span class="drawer-plays" title="An audio track's lanes move its audio in this section">no audio of {{ d.track.name }} in {{ d.section.name }} to automate</span>
     {% endif %}
   </div>
   {% elif cell %}

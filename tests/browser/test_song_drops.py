@@ -72,7 +72,7 @@ def test_a_loop_and_a_sound_go_where_they_can_play(studio, server):
     page.mouse.move(src[0] + 6, src[1] + 4, steps=3)
     page.mouse.move(*dst, steps=6)
     page.wait_for_selector("#drop-say")
-    assert page.text_content("#drop-say") == "on a lane of its own"
+    assert page.text_content("#drop-say") == "on a track of its own"
     with page.expect_response("**/loop/song"):
         page.mouse.up()
     _wait(page, lambda: len(s.song["tracks"]) == 3, "a lane of its own")

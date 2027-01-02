@@ -162,7 +162,7 @@ def _detail(clip: dict) -> str:
 
 # what an undo step that holds the clip does, by what is about to happen to it
 _UNDO_DELETE = "Ctrl+Z would bring it back, silent"
-_UNDO_UPDATE = "Ctrl+Z brings the take back with the new audio"
+_UNDO_UPDATE = "Ctrl+Z brings the audio block back with the new audio"
 
 
 def where_used(use: dict | None, undo_note: str = _UNDO_DELETE) -> str:
@@ -180,7 +180,9 @@ def where_used(use: dict | None, undo_note: str = _UNDO_DELETE) -> str:
 
     where = []
     if use.get("song"):
-        where.append(n(use["song"], "take in the song", "takes in the song"))
+        where.append(
+            n(use["song"], "audio block in the song", "audio blocks in the song")
+        )
     if use.get("lane"):
         where.append(
             n(use["lane"], "place on the clip lane", "places on the clip lane")

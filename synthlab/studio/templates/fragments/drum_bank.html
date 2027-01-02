@@ -34,7 +34,7 @@
       open a section's patterns into the loop (Perform plays them) -#}
   {% if not arrangement.drums and song_sections %}
   <p class="grid-hint" role="note">
-    <span>This grid is the loop's beat, and it is empty. Your song's beats are its patterns — open a section into the loop:</span>
+    <span>This grid is the working loop's beat, and it is empty. Your song's beats are its patterns — open a section into the working loop:</span>
     {% for sid, sname in song_sections %}
     <button type="button" class="btn btn-s" hx-post="/song/section/{{ sid }}/to-loop" hx-swap="none"
             data-cmd="Open the song's {{ sname }} into the loop" data-cmd-group="Song"

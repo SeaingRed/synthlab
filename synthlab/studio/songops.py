@@ -399,7 +399,7 @@ def _split_pass(
                 continue  # between two turns of a loop: each part keeps its own
             if a["at_bar"] < k < a["at_bar"] + own - EPS:
                 raise SongError(
-                    f"The take {a['clip']} plays across bar {k + 1} of "
+                    f"The audio block {a['clip']} plays across bar {k + 1} of "
                     f"{sec['name']}: move it, or cut at its start."
                 )
     made: dict[tuple, str] = {}

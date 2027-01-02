@@ -48,7 +48,7 @@
     </div>
     <button data-cmd="Add a layer" type="button" id="ls-add" class="ls-add btn btn-s" hx-post="/fragment/layer/add"
             hx-target="body" hx-swap="innerMorph"
-            {% if not can_add %}disabled title="Every layer holds a sound — clear one (✕), or press ＋ on a sound in the list to replace this one"{% else %}title="Copy this sound into a new layer that follows the main lane (or press ＋ on a sound in the list)"{% endif %}>+ Add layer</button>
+            {% if not can_add %}disabled title="Every layer holds a sound — clear one (✕), or press ＋ on a sound in the list to replace this one"{% else %}title="Copy this sound into a new layer that follows the main layer (or press ＋ on a sound in the list)"{% endif %}>+ Add layer</button>
   </div>
   <ol class="ls-rows">
     {% for r in strip %}
@@ -96,19 +96,19 @@
       <span class="l-follow">
         {% if r.main %}
         <button type="button" id="l{{ r.index }}-follow" class="btn btn-s l-tog l-fbtn" disabled
-                aria-pressed="false" aria-label="follow main (layer {{ n }} is the main lane)"
-                title="The main lane — the others follow it">Follow</button>
+                aria-pressed="false" aria-label="follow main (layer {{ n }} is the main layer)"
+                title="The main layer — the others follow it">Follow</button>
         {% else %}
-        <button type="button" id="l{{ r.index }}-follow" class="btn btn-s l-tog l-fbtn" data-menu="Follow the main lane" data-cmd="Layer {{ n }}: follow the main lane, on / off" data-cmd-group="Layers"
+        <button type="button" id="l{{ r.index }}-follow" class="btn btn-s l-tog l-fbtn" data-menu="Follow the main layer" data-cmd="Layer {{ n }}: follow the main layer, on / off" data-cmd-group="Layers"
                 hx-post="/fragment/layer/follow" hx-swap="none"
                 hx-vals='{"index": "{{ r.index }}", "on": "{{ '0' if r.octave is not none else '1' }}", "octave": "0"}'
                 aria-pressed="{{ 'true' if r.octave is not none else 'false' }}"
-                aria-label="layer {{ n }} follows the main lane's notes"
-                title="Play the main lane's notes (the phrase here)">Follow</button>
+                aria-label="layer {{ n }} follows the main layer's notes"
+                title="Play the main layer's notes (the phrase here)">Follow</button>
         <label><span class="visually-hidden">layer {{ n }} follows at octave</span>
           <select class="field field-s" id="l{{ r.index }}-oct" name="octave" hx-post="/fragment/layer/follow"
                   hx-include="this" hx-trigger="change" hx-sync="this:queue last" hx-swap="none"
-                  hx-vals='{"index": "{{ r.index }}", "on": "1"}' title="Octave from the main lane">
+                  hx-vals='{"index": "{{ r.index }}", "on": "1"}' title="Octave from the main layer">
             {% for o in (-2, -1, 0, 1) %}
             <option value="{{ o }}" {% if (r.octave if r.octave is not none else 0) == o %}selected{% endif %}>{{ ("+" if o > 0 else "−" if o < 0 else "±") ~ (o | abs) }} oct</option>
             {% endfor %}

@@ -89,7 +89,7 @@ def capture_target(s: StudioState, form) -> tuple[tuple | None, str]:
     free = free_row(s, lane, row)
     if free is None:
         return None, (
-            f"Lane {lane + 1} has no empty slot: it is only in the Loops panel "
+            f"Layer {lane + 1} has no empty slot: it is only in the Loops panel "
             "(nothing was replaced)."
         )
     return (lane, free, "new", bar), (
@@ -149,7 +149,7 @@ def _title(s: StudioState, name: str) -> str:
 
 
 def _word(s: StudioState, lane: int, row: int) -> str:
-    return f"lane {lane + 1}, scene {row + 1}"
+    return f"layer {lane + 1}, scene {row + 1}"
 
 
 def _other_part(s: StudioState, two: str, at: tuple, others, bars: int) -> dict | None:

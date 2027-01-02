@@ -438,7 +438,7 @@ def song_boundary(request: Request, form: StrForm, svc: Svc) -> Response:
             sec = the_section(song, m["section_id"])
             if len(sec["audio"]) >= limits.MAX_LANE_CLIPS:
                 raise sm.SongError(
-                    f"A section holds at most {limits.MAX_LANE_CLIPS} takes."
+                    f"A section holds at most {limits.MAX_LANE_CLIPS} audio blocks."
                 )
             bar = max(0, sec["bars"] - spec["bars"]) if m["leads"] else 0
             sm.place_take(song, sec["id"], track, name, bar)

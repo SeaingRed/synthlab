@@ -86,11 +86,11 @@ the waveform (the signal colour over a scope's graticule) takes the height the r
 under 120 px, and Send to and Make from it stand side by side.
 
 - **facts**: kind, source, length, tempo and key (with how sure the
-  measured tempo is), where it is used ("in use: 2 takes in the song" —
+  measured tempo is), where it is used ("in use: 2 audio blocks in the song" —
   `cliplib.where_used_short`, as the list row says it, in the dim text
   colour: what plays it, never the undo ring's count, which is how a
   delete is weighed; held only by undo steps: "in the song's undo
-  history". It read "used: 2 takes in the song, 9 undo steps…", amber);
+  history". It read "used: 2 audio blocks in the song, 9 undo steps…", amber);
 - **the player**: the shared `.player` (bench.js: ▶ / ⏸, the bar as a
   seek control — click, ← →), its bar drawn as the clip's waveform, the
   played share washed (`--at`); **⟲** loops it (cliphub.js, kept across a

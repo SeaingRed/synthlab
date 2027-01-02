@@ -83,7 +83,7 @@ chain's main FX are also kept on the lane as `sound_fx`, and a
 patch-only load while the rack still equals them empties the rack (and
 stashes it), so a card's highpass doesn't ride onto every Library sound
 after it; a rack you changed stays. "Use with its layers" carries
-`hx-confirm` when `lanes_with_notes()` > 0 ("replaces 2 lanes"). The
+`hx-confirm` when `lanes_with_notes()` > 0 ("replaces 2 layers"). The
 depth select (`#depth`, `/fragment/breed/depth`, `state.breed_depth`,
 default single) saves on change like `#wildness`; the generation buttons
 include both.

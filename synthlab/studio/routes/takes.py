@@ -718,7 +718,7 @@ def _lane_refused(svc) -> Response | None:
     lane follows the main one (its notes are the main lane's), else None."""
     s: StudioState = svc.state
     if s.follows(s.active_layer):
-        return svc.toast("This lane follows the main one: “draw its own” first.")
+        return svc.toast("This layer follows the main one: “draw its own” first.")
     return None
 
 
@@ -1341,8 +1341,8 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
             return svc.toast(f"“{name}” has no notes, and its audio is gone.")
         if at_track is not None:
             return svc.toast(
-                f"“{name}” has no notes, only audio: drop it on an audio lane, "
-                "or under the lanes for one of its own."
+                f"“{name}” has no notes, only audio: drop it on an audio track, "
+                "or under the tracks for one of its own."
             )
         audio = True
     title = looplib.titles(s.data_dir).get(name, name)
@@ -1459,7 +1459,7 @@ def loop_song(request: Request, form: StrForm, svc: Svc) -> Response:
         bars = plural(song["sections"][n - 1]["bars"], "bar")
         said.append(f"Added “{title}” to the song {how}: section {n}, {bars}{apart}.")
 
-    where = "on a lane of" if lane_drop or layer else "to"
+    where = "on a track of" if lane_drop or layer else "to"
     try:
         label = f"add loop “{title}” {where} the song"
         then = lambda: {"loop-placed": placed}  # noqa: E731
@@ -1558,11 +1558,11 @@ def _onto_lane(s, song, index, form, loop, arr, title) -> str:
     sid, tid = form.get("section_id", ""), form.get("track_id", "")
     i, j = sm.section_index(song, sid), sm.track_index(song, tid)
     if i is None or j is None:
-        raise sm.SongError("That lane is gone.")
+        raise sm.SongError("That track is gone.")
     track = song["tracks"][j]
     beat = loop["kind"] == "beat"
     if track["kind"] != ("drums" if beat else "synth"):
-        what = "A beat goes on the drums" if beat else "Notes go on a synth lane"
+        what = "A beat goes on the drums" if beat else "Notes go on a synth track"
         raise sm.SongError(f"{what}, not on {track['name']}.")
     meter = loop["meter"]
     if beat:

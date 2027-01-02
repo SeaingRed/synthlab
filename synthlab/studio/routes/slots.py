@@ -55,7 +55,7 @@ def _shown(s: StudioState, name: str) -> str:
 
 
 def _lane_word(s: StudioState, lane: int) -> str:
-    return "the drums" if lane == s.DRUM_LANE else f"lane {lane + 1}"
+    return "the drums" if lane == s.DRUM_LANE else f"layer {lane + 1}"
 
 
 def _launched(svc: StudioService, said: str) -> Response:
@@ -151,7 +151,7 @@ def slot_place(request: Request, form: StrForm, svc: Svc) -> Response:
             "That loop is gone." if lp is None else "An idea opens as a scene."
         )
     if (at[0] == s.DRUM_LANE) != (lp["kind"] == "beat"):
-        where = "the drums" if lp["kind"] == "beat" else "a lane of notes"
+        where = "the drums" if lp["kind"] == "beat" else "a layer of notes"
         return svc.toast(f"“{_shown(s, lp['name'])}” goes in {where}.")
     s.set_slot(*at, lp["name"])
     s.save()
@@ -294,7 +294,7 @@ def slot_move(request: Request, form: StrForm, svc: Svc) -> Response:
     if s.slot_at(*frm) is None:
         return svc.toast("That slot is empty.")
     if (frm[0] == s.DRUM_LANE) != (to[0] == s.DRUM_LANE):
-        return svc.toast("A beat stays in the drums, notes in a lane of notes.")
+        return svc.toast("A beat stays in the drums, notes in a layer of notes.")
     if frm != to:
         s.move_slot(frm, to, keep=form.get("copy") == "1")
         s.save()
@@ -383,7 +383,7 @@ def slot_stop(request: Request, form: StrForm, svc: Svc) -> Response:
             other = {i: None for i in range(s.DRUM_LANE) if not s.lane_stopped(i)}
     if not (picks or other):
         return svc.toast("Nothing plays there.")
-    who = "Every lane" if raw == "all" else _lane_word(s, lanes[0]).capitalize()
+    who = "Every layer" if raw == "all" else _lane_word(s, lanes[0]).capitalize()
     return _launch(svc, picks, None, f"{who} stops. Ctrl+Z takes it back.", other=other)
 
 

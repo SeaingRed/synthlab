@@ -614,7 +614,7 @@ take still answers them). `tests/studio/test_key_takes.py` holds the
 take routes, `tests/studio/test_loops.py` the loop each makes,
 `tests/browser/test_key_takes.py` the journeys (a take on the loop is
 whole bars; the beat is not in it; one Rec -> Loops -> Edit on Perform ->
-an edit saves -> → Song -> the song plays it; ✕; loop the lane),
+an edit saves -> → Song -> the song plays it; ✕; loop the layer),
 `tests/browser/test_keyboard_dock.py` the dock's own. Nobody has listened
 to a take: the feel of the bar-line start and the latency correction on a
 real interface are unchecked.

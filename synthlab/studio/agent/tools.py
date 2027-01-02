@@ -239,7 +239,7 @@ def _declarations() -> list[dict]:
         {
             "name": "add_layer",
             "description": (
-                "Stack a new layer that follows the main lane's notes. `role` makes "
+                "Stack a new layer that follows the main layer's notes. `role` makes "
                 "it to a recipe (sub: sine an octave down, low-passed; pad: slow, "
                 "wide, soft; pluck: short with an echo; air: a thin bright band an "
                 "octave up). The base is a copy of the edited sound, or `from_sound` "
@@ -267,7 +267,7 @@ def _declarations() -> list[dict]:
         },
         {
             "name": "set_layer",
-            "description": "Mix one layer: level, mute, solo, follow the main lane.",
+            "description": "Mix one layer: level, mute, solo, follow the main layer.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -633,7 +633,7 @@ def t_set_layer(state, svc, args: dict) -> dict:
             state.set_follow(i, None)
             done.append("follow off")
         elif i == state.main_index():
-            notes.append(f"layer {i + 1} is the main lane: it can't follow itself")
+            notes.append(f"layer {i + 1} is the main layer: it can't follow itself")
         else:
             o = 0 if octave is None else int(_number(octave, "follow_octave"))
             o = min(FOLLOW_OCTAVES[-1], max(FOLLOW_OCTAVES[0], o))

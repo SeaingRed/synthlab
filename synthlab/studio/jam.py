@@ -304,7 +304,7 @@ class _Writer:
                 self.loose = True
         if len(audio) > limits.MAX_LANE_CLIPS:
             raise SongError(
-                f"A section holds at most {limits.MAX_LANE_CLIPS} takes: "
+                f"A section holds at most {limits.MAX_LANE_CLIPS} audio blocks: "
                 "launch fewer audio pads at once."
             )
         sec["cells"] = cells

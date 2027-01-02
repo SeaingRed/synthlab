@@ -17,10 +17,10 @@
     <i class="led" data-on aria-hidden="true"></i>
     Editing the kit of the song's <strong>{{ song_edit.name }}</strong> track ·
     <a {{ view_link("/view/song") }}>← back to Song</a> ·
-    <span class="teb-plays">the grid below is the loop's beat, not the song's</span>
+    <span class="teb-plays">the grid below is the working loop's beat, not the song's</span>
   </p>
   {% elif song_edit %}
-  <p class="teb-line" title="Changes here play in every section on this track. Leaving Synths ends the edit — Library, Breed and the other views load sounds into the loop, not the track.">
+  <p class="teb-line" title="Changes here play in every section on this track. Leaving Synths ends the edit — Library, Breed and the other views load sounds into the working loop, not the track.">
     <i class="led" data-on aria-hidden="true"></i>
     Editing <strong>{{ song_edit.name }}</strong> track ·
     <a {{ view_link("/view/song") }}>← back to Song</a> ·

@@ -19,9 +19,9 @@
     <button type="button" class="btn btn-icon btn-s btn-ghost audition" data-note="/clip/{{ r.name | urlencode }}.wav" tabindex="-1" data-menu="▷ Listen" aria-label="listen to {{ r.label }}" title="▷ listen">▷</button>
     <span class="shelf-pic" aria-hidden="true">{% if r.wave %}<i class="wave" style="--wave: url('{{ r.wave }}')"></i>{% endif %}</span>
     <span class="shelf-text"><span class="shelf-name"><span>{{ r.label }}</span></span><small class="shelf-facts">{{ r.facts }}</small></span>
-    <button type="button" class="btn btn-icon btn-s shelf-add" data-shelf-add="layer" tabindex="-1" data-menu="＋ In the selected section" aria-label="add {{ r.label }} to the selected section" title="＋ in the selected section, on a free audio lane">＋</button>
+    <button type="button" class="btn btn-icon btn-s shelf-add" data-shelf-add="layer" tabindex="-1" data-menu="＋ In the selected section" aria-label="add {{ r.label }} to the selected section" title="＋ in the selected section, on a free audio track">＋</button>
   </li>
-  {% else %}<li class="empty-state shelf-empty"><p>No transitions or recordings kept yet. Make one above, or right-click an audio lane and press Record here.</p>
+  {% else %}<li class="empty-state shelf-empty"><p>No transitions or recordings kept yet. Make one above, or right-click an audio track and press Record here.</p>
     {% include "fragments/empty_play.html" %}</li>{% endfor %}
 </ul>
 <p class="shelf-none">Nothing matches. Clear the search or pick All.</p>

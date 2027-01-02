@@ -171,7 +171,7 @@ def test_a_chat_reply_proposes_edits_accept_then_reverse_as_a_new_step(
     assert "why does bar 1 sound off?" in gemini["contents"]
     assert box.input_value() == ""  # emptied once answered
     page.wait_for_selector(".coach-prop")
-    assert "lane 2" in page.locator(".coach-prop").inner_text()
+    assert "layer 2" in page.locator(".coach-prop").inner_text()
     page.click(".coach-prop button:has-text('Accept')")
     _wait(page, lambda: _doc(server) != before, "the accept")
     with server.state.lock:

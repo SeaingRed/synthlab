@@ -269,9 +269,11 @@ def place_take(
     times it goes round)."""
     sec, track = _section(song, section_id), _track(song, track_id)
     if track["kind"] != "audio":
-        raise SongError("Takes go on an audio track.")
+        raise SongError("Audio goes on an audio track.")
     if len(sec["audio"]) >= limits.MAX_LANE_CLIPS:
-        raise SongError(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
+        raise SongError(
+            f"A section holds at most {limits.MAX_LANE_CLIPS} audio blocks."
+        )
     bar = min(max(0, int(at_bar)), sec["bars"] - 1)
     sec["audio"].append(
         {
@@ -295,7 +297,7 @@ def _take_at(section: dict, track_id, clip: str, at_bar: int, skip=None) -> int:
             continue
         if skip is None or abs((a.get("skip") or 0.0) - skip) < 1e-3:
             return i
-    raise SongError("That take is no longer there.")
+    raise SongError("That audio block is no longer there.")
 
 
 def edit_take_fx(
@@ -352,9 +354,11 @@ def move_take(
     i = _take_at(src, track_id, clip, at_bar, skip)
     track = _track(song, to_track)
     if track["kind"] != "audio":
-        raise SongError("Takes go on an audio track.")
+        raise SongError("Audio goes on an audio track.")
     if dst is not src and len(dst["audio"]) >= limits.MAX_LANE_CLIPS:
-        raise SongError(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
+        raise SongError(
+            f"A section holds at most {limits.MAX_LANE_CLIPS} audio blocks."
+        )
     take = src["audio"].pop(i)
     take["track_id"] = track["id"]
     take["at_bar"] = min(max(0, int(to_bar)), dst["bars"] - 1)
@@ -510,7 +514,7 @@ def set_cell(song: dict, section_id, track_id, pattern_id: str | None) -> None:
     track = _track(song, track_id)
     want = CELL_KIND.get(track["kind"])
     if want is None:
-        raise SongError("Audio tracks hold takes, not patterns.")
+        raise SongError("Audio tracks hold audio, not patterns.")
     if pattern_id is None:
         sec["cells"][track_id] = None
         _drop_lanes(sec, track_id)  # a lane rides a cell that plays
@@ -712,7 +716,7 @@ def new_cell_pattern(song: dict, section_id, track_id, name: str = "") -> str:
     _section(song, section_id)
     kind = CELL_KIND.get(_track(song, track_id)["kind"])
     if kind is None:
-        raise SongError("Audio tracks hold takes, not patterns.")
+        raise SongError("Audio tracks hold audio, not patterns.")
     pid = new_pattern(song, kind, name)
     m = section_meter(song, _section(song, section_id))
     if m != _meter.DEFAULT:  # written in its section's bar
@@ -1002,8 +1006,8 @@ def set_lane(song: dict, section_id, track_id, target, points) -> None:
     if not lanes_live(sec, track):
         if track["kind"] == "audio":
             raise SongError(
-                f"{track['name']} has no take in {sec['name']}: "
-                "its lanes move its takes."
+                f"{track['name']} has no audio in {sec['name']}: "
+                "its lanes move its audio."
             )
         raise SongError("That cell is empty.")
     try:
@@ -1576,7 +1580,7 @@ def length_problem(song: dict) -> str | None:
                 if sec.get("spans")
                 else "its tempo ramp plays it as one pass"
                 if sec.get("ramp")
-                else "its take or automation plays it as one pass"
+                else "its audio or automation plays it as one pass"
             )
             return (
                 f"Section “{sec['name']}” renders a {cycle:.0f}s cycle — the "

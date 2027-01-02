@@ -24,21 +24,21 @@
    (htmx.ajax sweeps every named input): what a button posts is its
    hx-vals. #}
 {% set sl = slots %}
-<div id="slots" class="sl-grid" role="grid" aria-label="Launcher: lanes by scenes" style="--sl-lanes: {{ sl.lanes | length }}"
+<div id="slots" class="sl-grid" role="grid" aria-label="Launcher: layers by scenes" style="--sl-lanes: {{ sl.lanes | length }}"
      {% if oob %}hx-swap-oob="outerMorph"{% endif %}>
   <div class="sl-row sl-heads" role="row">
     <span class="sl-corner caps" role="columnheader">scene</span>
     {% for ln in sl.lanes %}
     <span class="sl-lane{% if ln.stopped %} is-stopped{% endif %}{% if ln.edited %} is-edited{% endif %}" role="columnheader" data-lane="{{ ln.i }}"
           {%- if not ln.quiet %} data-sounding{% endif %}
-          title="{{ 'the drum lane' if ln.kind == 'beat' else 'lane ' ~ ln.label ~ (': ' ~ ln.sound if ln.sound else ': no sound yet') }}{{ ' — stopped' if ln.stopped else ' — its lamp lights while it sounds' }}{{ ' — edited on the grid' if ln.edited else '' }}">
+          title="{{ 'the drum layer' if ln.kind == 'beat' else 'layer ' ~ ln.label ~ (': ' ~ ln.sound if ln.sound else ': no sound yet') }}{{ ' — stopped' if ln.stopped else ' — its lamp lights while it sounds' }}{{ ' — edited on the grid' if ln.edited else '' }}">
       <i class="led sl-lamp" aria-hidden="true"></i>
       <span class="sl-lane-name">{{ ln.label }}{% if ln.sound %} <small>{{ ln.sound }}</small>{% endif %}</span>
       <button type="button" class="btn btn-s btn-stop btn-icon sl-stop" hx-post="/fragment/perform/slot/stop" hx-swap="none"
               hx-vals='{{ {"lane": ln.i} | tojson }}' aria-pressed="{{ 'true' if ln.stopped else 'false' }}"
-              data-cmd="{{ 'Stop the drums' if ln.kind == 'beat' else 'Stop lane ' ~ ln.label }}" data-cmd-group="Launch"
-              aria-label="stop {{ 'the drums' if ln.kind == 'beat' else 'lane ' ~ ln.label }}"
-              title="■ stop {{ 'the drums' if ln.kind == 'beat' else 'lane ' ~ ln.label }} at the next quantise point (its notes stay: a cell plays it again; Delete on a cell){{ ' — stopped' if ln.stopped else '' }}">■</button>
+              data-cmd="{{ 'Stop the drums' if ln.kind == 'beat' else 'Stop layer ' ~ ln.label }}" data-cmd-group="Launch"
+              aria-label="stop {{ 'the drums' if ln.kind == 'beat' else 'layer ' ~ ln.label }}"
+              title="■ stop {{ 'the drums' if ln.kind == 'beat' else 'layer ' ~ ln.label }} at the next quantise point (its notes stay: a cell plays it again; Delete on a cell){{ ' — stopped' if ln.stopped else '' }}">■</button>
     </span>
     {% endfor %}
     <span class="sl-corner" aria-hidden="true"></span>
@@ -50,7 +50,7 @@
             hx-vals='{{ {"row": r} | tojson }}' {% if row.on %}data-state="on"{% endif %}{% if not row.filled %} disabled{% endif %}
             data-cmd="Launch scene {{ r + 1 }}" data-cmd-group="Launch" data-keys="Alt+{{ r + 1 }}"
             aria-label="launch scene {{ r + 1 }}{{ ' ' ~ row.name if row.name else '' }}"
-            title="{{ (row.name ~ ' — ') if row.name else '' }}launch every lane's slot of scene {{ r + 1 }}{{ ', both hands,' if row.other else '' }} at the quantise point (Alt+{{ r + 1 }}): a lane with an empty slot here stops. The deck's Scene source plays the selected cell's row">▸ {{ r + 1 }}{% if row.name %} <small>{{ row.name }}</small>{% endif %}
+            title="{{ (row.name ~ ' — ') if row.name else '' }}launch every layer's slot of scene {{ r + 1 }}{{ ', both hands,' if row.other else '' }} at the quantise point (Alt+{{ r + 1 }}): a layer with an empty slot here stops. The deck's Scene source plays the selected cell's row">▸ {{ r + 1 }}{% if row.name %} <small>{{ row.name }}</small>{% endif %}
       {#- the other hand's half of the scene: launched with it -#}
       {%- if row.other %}<i class="sl-other" title="the other hand's half, launched with it: {{ row.other.loops | join(', ') }}. Switch hands to see its slots">{{ '◨' if row.other.hand else '◧' }}{{ row.other.loops | length }}</i>{% endif %}</button>
     {% for c in row.cells %}
@@ -64,8 +64,8 @@
           one already playing is only selected) -#}
       <button type="button" class="sl-slot{% if c.gone %} is-gone{% endif %}"
               draggable="true" tabindex="-1" data-menu="Select the cell" data-launch='{{ vs }}'
-              aria-label="{{ 'playing: ' if c.playing else '' }}{{ c.title }} on {{ 'the drums' if lane.kind == 'beat' else 'lane ' ~ lane.label }}"
-              title="{{ c.title }}{% if c.bars %} · {{ c.bars | plural('bar') }}{% endif %}{% if c.gone %} — gone from the Loops{% endif %} — click: select it — the editor shows it, it plays on its lane from the next quantise point{% if c.playing %} (it plays){% endif %} and every edit saves to it; the deck's Loop ▶ plays it alone; drag onto a cell: move it (Ctrl copies){% if lane.kind != 'beat' %}. Selected, ⏺ Rec overdubs or replaces it, or makes a new loop beside it (Rec ▾){% endif %}"><i class="sl-ring" aria-hidden="true"></i>{{ c.title }}</button>
+              aria-label="{{ 'playing: ' if c.playing else '' }}{{ c.title }} on {{ 'the drums' if lane.kind == 'beat' else 'layer ' ~ lane.label }}"
+              title="{{ c.title }}{% if c.bars %} · {{ c.bars | plural('bar') }}{% endif %}{% if c.gone %} — gone from the Loops{% endif %} — click: select it — the editor shows it, it plays on its layer from the next quantise point{% if c.playing %} (it plays){% endif %} and every edit saves to it; the deck's Loop ▶ plays it alone; drag onto a cell: move it (Ctrl copies){% if lane.kind != 'beat' %}. Selected, ⏺ Rec overdubs or replaces it, or makes a new loop beside it (Rec ▾){% endif %}"><i class="sl-ring" aria-hidden="true"></i>{{ c.title }}</button>
       <button type="button" class="sl-x" hx-post="/fragment/perform/slot/clear" hx-swap="none" hx-vals='{{ v }}' tabindex="-1"
               data-menu="Empty the slot" aria-label="empty the slot of {{ c.title }}" title="empty this slot (the loop stays in the Loops; Ctrl+Z puts it back)">✕</button>
       {% else %}
@@ -73,12 +73,12 @@
           sketch, where ⏺ Rec, ⟲ Keep and the keys arp's print land; ＋
           keeps what its lane plays as a loop here -#}
       <button type="button" class="sl-slot sl-empty" tabindex="-1" data-menu="Select the cell"
-              aria-label="empty cell, {{ 'the drums' if lane.kind == 'beat' else 'lane ' ~ lane.label }}, scene {{ r + 1 }}: select it"
-              title="{% if lane.kind == 'beat' %}an empty cell of the drums: select it to sketch a beat on the drum grid (✚ Keep saves it), drag a beat from the Loops panel here, or ＋ keep what the drum grid plays{% else %}select this cell: the editor sketches on its lane (saved to no loop until “Save as loop”), and ⏺ Rec (Alt+R), ⟲ Keep (Alt+T) and the keys arp's print land here as a new loop that plays from it — or drag a loop from the Loops panel here{% endif %}"></button>
+              aria-label="empty cell, {{ 'the drums' if lane.kind == 'beat' else 'layer ' ~ lane.label }}, scene {{ r + 1 }}: select it"
+              title="{% if lane.kind == 'beat' %}an empty cell of the drums: select it to sketch a beat on the drum grid (✚ Keep saves it), drag a beat from the Loops panel here, or ＋ keep what the drum grid plays{% else %}select this cell: the editor sketches on its layer (saved to no loop until “Save as loop”), and ⏺ Rec (Alt+R), ⟲ Keep (Alt+T) and the keys arp's print land here as a new loop that plays from it — or drag a loop from the Loops panel here{% endif %}"></button>
       <button type="button" class="sl-plus" hx-post="/fragment/perform/slot/keep" hx-swap="none" hx-vals='{{ vs }}' tabindex="-1"
-              data-menu="Keep what the lane plays here"
-              aria-label="keep what {{ 'the drums play' if lane.kind == 'beat' else 'lane ' ~ lane.label ~ ' plays' }} as a loop here"
-              title="＋ keep what {{ 'the drum grid plays' if lane.kind == 'beat' else 'lane ' ~ lane.label ~ ' plays' }} as a loop in this slot">＋</button>
+              data-menu="Keep what the layer plays here"
+              aria-label="keep what {{ 'the drums play' if lane.kind == 'beat' else 'layer ' ~ lane.label ~ ' plays' }} as a loop here"
+              title="＋ keep what {{ 'the drum grid plays' if lane.kind == 'beat' else 'layer ' ~ lane.label ~ ' plays' }} as a loop in this slot">＋</button>
       {% endif %}
     </div>
     {% endfor %}

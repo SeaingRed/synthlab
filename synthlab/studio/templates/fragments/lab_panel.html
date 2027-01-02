@@ -443,7 +443,7 @@
     <input type="hidden" name="source" value="{{ src.id }}">
     <div class="lab-make-head">
       <h3 id="lab-make-h" class="caps">More from {{ src.region.label }}</h3>
-      <label title="the name of what is made (a sound, a take); empty = what it plays and where"><span class="caps">name</span>
+      <label title="the name of what is made (a sound, an audio block); empty = what it plays and where"><span class="caps">name</span>
         <input type="text" class="field field-s" name="name" maxlength="60" placeholder="{{ src.pick_name }}"></label>
     </div>
     <div class="lab-cards">
@@ -518,7 +518,7 @@
       </div>
     </article>
     <article class="lab-card module" id="make-take">
-      <h4>Song take <span class="lab-from" title="what the lanes feed: the ticked stems at their levels, else the recording">from {{ src.what }}</span></h4>
+      <h4>Song audio <span class="lab-from" title="what the lanes feed: the ticked stems at their levels, else the recording">from {{ src.what }}</span></h4>
       <p class="lab-meta">Time-stretched to Song ({{ '%g' | format(lab.song.bpm) }} bpm) on track 1.</p>
       {% if lab.song.sections %}
       <div class="lab-card-do">
@@ -546,7 +546,7 @@
         <button type="button" class="btn btn-ghost btn-s" id="lab-whole" data-cmd="Lay the whole song on a Song track"
                 hx-post="/song/long" hx-swap="none" hx-include="closest form" {% if src.parts_picked %}disabled{% endif %}
                 hx-vals='{"op": "add", "source": "{{ src.id }}", "mix": "lanes", "bar_base": "1"}'
-                title="{% if src.parts_picked %}A pulled part goes on the song as a take: pick bars, then → Song. {% endif %}Or all of it: what is ticked (nothing ticked: the recording), full length and as recorded, on the song's first audio track from the bar above — a repeat of a section plays the next bars. It is not stretched{% if src.grid.set %}: bar 1 at {{ src.offset }} s lands on the bar line{% endif %}.">or the whole song, unstretched</button>
+                title="{% if src.parts_picked %}A pulled part goes on the song as an audio block: pick bars, then → Song. {% endif %}Or all of it: what is ticked (nothing ticked: the recording), full length and as recorded, on the song's first audio track from the bar above — a repeat of a section plays the next bars. It is not stretched{% if src.grid.set %}: bar 1 at {{ src.offset }} s lands on the bar line{% endif %}.">or the whole song, unstretched</button>
         <label title="A whole stem is never stretched: it is in time only when the Song page's tempo is its own"><input type="checkbox" class="check" name="tempo" checked> the Song page takes {{ 'its ' ~ src.bpm if src.grid.set else 'its' }} bpm</label>
       </div>
     </article>

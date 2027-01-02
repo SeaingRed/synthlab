@@ -49,7 +49,7 @@ class _Lane:
         self.sec = sm._section(song, section_id)
         self.track = sm._track(song, track_id)
         if self.track["kind"] != "audio":
-            raise sm.SongError("Takes go on an audio track.")
+            raise sm.SongError("Audio goes on an audio track.")
         self.tid, self.lengths = track_id, lengths
         clock = sm.section_clock(song, self.sec)
         self.bb, self.bpm = clock.bar_beats, clock.bpm
@@ -238,7 +238,7 @@ def trim(take: dict, lo: float, hi: float | None, own: float, bb: float, end: fl
     lo = max(lo, 0.0, -zero)  # (never before its section)
     hi = own if hi is None else min(hi, own)
     if hi - lo < LEAST or zero + lo > end - LEAST:
-        raise sm.SongError("That leaves nothing of the take to hear.")
+        raise sm.SongError("That leaves nothing of it to hear.")
     at = zero + lo
     take["at_bar"] = int((at + EPS) // bb)
     for k, v in (

@@ -92,7 +92,7 @@ edit:
 - **the layer heads** ("The layer heads" below), here rather than in the
   note grid's controls row (where four heads with long names wrap length,
   pattern and feel onto a second line at 1920 dense): one a line, name ·
-  ▾ · M · S, and the next empty slot's "＋ lane N" ▾ last. The ids
+  ▾ · M · S, and the next empty slot's "＋ layer N" ▾ last. The ids
   (`lh<N>-…`), routes and `data-stack` are the layer heads' own;
 - **what plays it**: the launcher's slot on this layer — "▶ 2 Drop ·
   “Acid line v2” ✎" (its scene and loop, as the Loops lists name it; ✎:
@@ -111,7 +111,7 @@ edit:
 The editor's head says what the grid is and which layer it edits ("One
 selection" below: `.ed-head`, in the `transport` region's watch).
 
-**✦ Coach is the inspector's other tab** (Lane | ✦ Coach in its head,
+**✦ Coach is the inspector's other tab** (Layer | ✦ Coach in its head,
 `data-coach-toggle="close" | "open"`, `data-coach-tab`; coach.js sets
 their `aria-selected`): `#coach-dock` stands in the inspector's body and,
 open, hides the layer (`#coach-dock:not([hidden]) ~ #lane-inspector`) — the
@@ -163,7 +163,7 @@ their tools behind **Tools ▾** ("Pattern tools" below); the bars are a
 `.btn`s named for the shortcut sheet with `data-keys` + `data-key-label`
 (they are held, so they are not commands). Launch cards are commands
 ("Launch beat …", "Launch section …"); a layer head's ▾ is "Pick the
-sound of lane N".
+sound of layer N".
 
 ### The deck: one transport for the page
 
@@ -190,7 +190,7 @@ at the top of the centre:
   its own sound; a beat through the session's kit) at the page's tempo
   and answers `X-Preview-Url`, which the deck hands audio.js as a
   `preview-ready` of its own (`deck: true`, named "“Acid line” alone ·
-  lane 1": Now playing says so); with no filled cell selected, the working
+  layer 1": Now playing says so); with no filled cell selected, the working
   loop. While a cell plays alone, every preview the server answers (an
   edit, a launch) is held — audio.js asks `S.deckHold` — and the cell
   asked for again: an edit saves to its loop (the open loop's mirror), so
@@ -218,7 +218,7 @@ at the top of the centre:
   (above it, **arp: its notes | the keys I held**, `[data-key-arp]`:
   keys-and-midi.md, "⏺ Rec") —
   shown always, never a hidden mode, with a line saying where this take
-  will go ("overdub “Acid line” · lane 1, scene 1"), then **⟲ Keep what I
+  will go ("overdub “Acid line” · layer 1, scene 1"), then **⟲ Keep what I
   just played** (Alt+T: keys capture) and **⏺ resample** (`#jam-rec`:
   the mix as audio, to a clip). The Loops panel's "⏺ free" is gone: free
   is a length.
@@ -1495,7 +1495,7 @@ A take's row posts `take=` and its first action makes its loop
 (`routes/takes.py` `_loop_named`: from its notes as played and the sound
 that played it) — nothing recorded before is lost. The drawer's search
 reads the Loops too, as the panel's does (`looplib.matches`); a keys take
-is in no clip group (one row, not two). **loop the lane** (1 / 2
+is in no clip group (one row, not two). **loop the layer** (1 / 2
 / 4, the panel's foot) saves this layer as a loop, named by the prompt
 (blank: from what it is); when its bars are the grid's, the grid then
 edits it.
@@ -1534,7 +1534,7 @@ edits it.
   every edit made). **Undo** inside the edit is the pattern ring's as
   ever: each Ctrl+Z on Perform is a request, so the loop follows it back.
   Another layer's edit writes nothing to the loop (the banner says the edit
-  is lane n's): each open loop is mirrored from its own layer — the edited
+  is layer n's): each open loop is mirrored from its own layer — the edited
   slot's from the arrangement, another's from its stash (`lane_state`) —
   and only when that layer moved, so a request writes the files of the
   layers it changed and no others. A Synths sound edit is not the loop's:
@@ -1716,7 +1716,7 @@ tweak it and build on it.
 - **What is the page's, what is the region's.** The head, ◀, the pin, the
   search box and the kind / ★ / sort buttons are the page's — never
   redrawn, no `name` on any of them (htmx.ajax sweeps named inputs) — and
-  the list under them (the tags in use, the rows, "loop the lane") is the
+  the list under them (the tags in use, the rows, "loop the layer") is the
   region `loops-panel` (`_w_loops_panel`: `looplib.watch` with the bank).
   The filter is a style rule loopspanel.js writes (`#lp-filter`, outside
   the list) over the rows' `data-find` / `data-what` / `data-star` /
@@ -1746,7 +1746,7 @@ tweak it and build on it.
   cell, so they line up down any list (the Loops panel, the dock's strip,
   the drawer); a cell a row lacks holds its column empty. The words
   spelt out (`row["detail"]`, "2 bars · 1/16 · 124 bpm · A minor") are
-  the cells' tooltip. The panel's narrow column drops the "bpm" unit. "loop the lane" with a blank name and ✚ Keep name
+  the cells' tooltip. The panel's narrow column drops the "bpm" unit. "loop the layer" with a blank name and ✚ Keep name
   theirs the same way. A beat: its bank or style name, "beat", tempo and
   bars ("Techno beat · 124 · 1b").
 - **Search** (`looplib.matches`, the drawer's too): every word must be in
@@ -1845,7 +1845,7 @@ loop coach"), `routes/coach.py`, `fragments/coach_panel.html` (region
 
 **Where.** **✦ Coach** in the page's head tools (a `data-cmd`, **Alt+K**)
 opens `#coach-dock` (`data-module="perform.coach"`): the
-**layer inspector's other tab** (Lane | ✦ Coach in its head; "The Loops
+**layer inspector's other tab** (Layer | ✦ Coach in its head; "The Loops
 page, laid out" above) — open, it stands in the inspector's body in the
 layer's place; closed, `[hidden]`, the layer shows (style.css 14d / 42). A
 workspace module still — it pops out and focuses, moving with the
@@ -2173,7 +2173,7 @@ wanted.
   filled slot selected it lands in the layer's next empty slot (after it,
   round to the first scene; `slotrec.capture_target`, the toast saying
   "The selected slot holds a loop: this went into scene N"), and with
-  none empty it is a loop in the Loops panel only ("Lane N has no empty
+  none empty it is a loop in the Loops panel only ("Layer N has no empty
   slot … nothing was replaced"). The dock's overdub | replace is ⏺ Rec's
   alone; the keys arp's print is a capture and follows the same rule.
   Not the launcher head's "Scene → Song" (the scenes as sections).

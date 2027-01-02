@@ -61,7 +61,7 @@ MAX_LINES = 6  # a proposal's change lines shown
 
 
 def lane_name(slot: int) -> str:
-    return f"lane {slot + 1}"
+    return f"layer {slot + 1}"
 
 
 def _where(step: int, spb: int, beat: int) -> str:
@@ -659,7 +659,7 @@ def r_rub(doc, f: Facts, key: str) -> Finding | None:
         _title(
             f,
             key,
-            f"{_plural(len(gone), 'semitone rub')} inside the lane ({a.pitch} "
+            f"{_plural(len(gone), 'semitone rub')} inside the layer ({a.pitch} "
             f"against {b.pitch} at {_where(b.start, f.spb, f.beat)})",
         ),
         "Two notes a semitone apart at once sound like a mistake, not a chord; "
@@ -774,7 +774,7 @@ def r_velocity(doc, f: Facts, key: str) -> Finding | None:
                 f"(spread {round(statistics.pstdev(vels) * 100)}%)",
             ),
             "Big jumps in level from note to note read as mistakes; they are drawn "
-            "towards the lane's middle, accents kept.",
+            "towards the layer's middle, accents kept.",
             _lane_after(doc, key, {**lane, "velocities": new}),
         )
     return None
@@ -1450,7 +1450,7 @@ def diff(before: dict, after: dict, f: Facts) -> dict:
         hidden = (
             ""
             if int(k) == f.active
-            else " (not on the grid: select the lane to see it)"
+            else " (not on the grid: select the layer to see it)"
         )
         lines.append(f"{lane_name(int(k))}: {what}{hidden}")
     if drums:

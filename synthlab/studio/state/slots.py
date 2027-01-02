@@ -316,7 +316,7 @@ class Slots:
             said = lp.get("title", lp["name"])
             if (lane == DRUM_LANE) != (lp["kind"] == "beat") or lp["kind"] == "idea":
                 kind = "a beat" if lp["kind"] == "beat" else "notes"
-                return f"“{said}” is {kind}: it goes in a lane of its kind."
+                return f"“{said}” is {kind}: it goes in a layer of its kind."
             if lp["meter"] != a.meter:
                 return f"“{said}” is in {lp['meter']}: the loop is in {a.meter}."
         bars, spb = self._grid_for(picks, other)

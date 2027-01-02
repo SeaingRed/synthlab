@@ -52,7 +52,7 @@
     <table class="jam-grid" style="--scenes: {{ song.sections | length }}; --rows: {{ song.tracks | length }}">
       <thead>
         <tr>
-          <th scope="col" class="jam-corner"><span class="caps">lane</span></th>
+          <th scope="col" class="jam-corner"><span class="caps">track</span></th>
           {#- the first nine scenes are commands (the palette, Alt+1..9, a
               Stream Deck key). Written out: deck.js binds a key to a
               command's literal name, and a test holds every name it uses
@@ -67,7 +67,7 @@
             <button type="button" class="jam-scene" id="jam-scene-{{ sec.id }}" data-jam="scene" data-section-id="{{ sec.id }}" tabindex="-1"
                     aria-pressed="false"{% if sec.id in song_timed %} aria-disabled="true"{% endif %}
                     {% if loop.index in cmds %}{{ cmds[loop.index] | safe }} data-cmd-group="Jam"{% endif %}
-                    title="Launch {{ sec.name }}: every lane's part of it, on the next quantise point{% if loop.index <= 9 %} (Alt+{{ loop.index }}){% endif %}{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
+                    title="Launch {{ sec.name }}: every track's part of it, on the next quantise point{% if loop.index <= 9 %} (Alt+{{ loop.index }}){% endif %}{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
               <span class="jam-scene-name">▶ {{ sec.name }}</span>
               <span class="jam-scene-len">{{ sec.bars }} bar{{ "" if sec.bars == 1 else "s" }}</span>
             </button>
@@ -97,7 +97,7 @@
                     data-section-id="{{ sec.id }}" data-track-id="{{ t.id }}" aria-pressed="false"{% if sec.id in song_timed %} aria-disabled="true"{% endif %}
                     style="--pattern-color: {{ track_colors[t.id] }}"
                     aria-label="{{ t.name }}: {{ name }}, from {{ sec.name }}"
-                    title="{{ t.name }} plays {{ name }} (its part of {{ sec.name }}) from the next quantise point · Shift+Enter: the whole scene · Backspace: stop the lane{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
+                    title="{{ t.name }} plays {{ name }} (its part of {{ sec.name }}) from the next quantise point · Shift+Enter: the whole scene · Backspace: stop the track{% if sec.id in song_timed %} · not in the jam: {{ sec.name }} keeps its own meter or tempo, and the jam plays every pad on the song's one bar clock{% endif %}">
               <span class="jam-pic" aria-hidden="true">
                 {%- if p %}<svg class="cell-thumb-{{ p.kind }}" viewBox="0 0 1 1" preserveAspectRatio="none"><use href="#thumb-{{ pid }}" width="1" height="1"/></svg>
                 {%- elif art.wave %}<i class="wave" style="--wave: url('{{ art.wave }}')"></i>{% endif -%}
@@ -119,7 +119,7 @@
         </tr>
         {% endfor %}
         <tr class="jam-new-lane">
-          <th scope="row" class="jam-head"><span class="jam-name">+ lane</span></th>
+          <th scope="row" class="jam-head"><span class="jam-name">+ track</span></th>
           {% for sec in song.sections %}<td class="jam-cell" data-section-id="{{ sec.id }}" data-track-id="" data-kind="new"><span class="jam-none">drop a loop</span></td>{% endfor %}
           <td class="jam-new-scene"></td>
           <td class="jam-end"></td>

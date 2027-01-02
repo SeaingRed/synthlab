@@ -23,7 +23,7 @@
   </span>
   <div class="insp-tabs" role="tablist" aria-label="Inspector">
     {% for key, word, tip in [
-      ("pattern", "Takes" if i.kind == "audio" else "Pattern", "Every recording on this track: where each sits, its words, its own effects" if i.kind == "audio" else "The block's notes or steps, its length and its automation"),
+      ("pattern", "Audio" if i.kind == "audio" else "Pattern", "Every audio block on this track: where each sits, its words, its own effects" if i.kind == "audio" else "The block's notes or steps, its length and its automation"),
       ("sound", "Kit" if i.kind == "drums" else "Sound", "Its kit, every voice of it" if i.kind == "drums" else "Its synth: every knob, heard as it turns while the song plays"),
       ("fx", "FX", "Its effects, in order"),
       ("mix", "Mix", "Its level, pan, sends, duck and EQ, and the returns")] %}

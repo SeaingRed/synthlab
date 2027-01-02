@@ -14,8 +14,8 @@
 //   `data-insp-to` the tab); whatever else opens the sound dock lands on
 //   Sound, a double-click on a block on Pattern (songfocus.js fills the
 //   page with it).
-// - A take double-clicked, or "Edit this take…" in its menu, is the one the
-//   Takes tab edits.
+// - An audio block double-clicked, or "Edit this audio block…" in its menu, is the one the
+//   Audio tab edits.
 // - B, A, C and K on the timeline: browser, automation, compact lanes, keyboard. A letter
 //   anywhere else is a note.
 // - A track's ∿ shows its automation alone; "automate…" adds the picked

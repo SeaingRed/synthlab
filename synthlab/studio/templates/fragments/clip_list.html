@@ -46,11 +46,11 @@
     {%- endif %}</h3>
   <ul class="cd-clips">
     {% for c in g.clips %}
-    {#- on Song a row drags out of the drawer onto an audio lane
+    {#- on Song a row drags out of the drawer onto an audio track
         (songdrag.js): it lands as a take at the bar under the pointer,
         `data-bars` long in the drop's preview -#}
     <li class="cd-clip" data-name="{{ c.name }}" data-ctx="{{ c.name }}"{% if lib.view == "song" %} draggable="true" data-bars="{{ clip_bars.get(c.name, 1) }}"
-        title="Drag onto an audio lane of the song"{% endif %}>
+        title="Drag onto an audio track of the song"{% endif %}>
       <button type="button" class="btn btn-icon btn-s audition sc-play" data-note="/clip/{{ c.name | urlencode }}.wav"
               data-menu="Hear" aria-label="hear clip {{ c.name }}">▶</button>
       <span class="sc-name">{{ c.name }} <small>{{ c.detail }}</small></span>
@@ -73,7 +73,7 @@
                 hx-post="/song/section/{{ lib.place.section | urlencode }}/clip"
                 hx-vals='{{ {"clip": c.name} | tojson }}' hx-include="{{ keep }}" hx-swap="none"
                 data-menu="Place in the song"
-                title="place this clip as a take: the section, bar and track chosen above (Ctrl+Z undoes it)"
+                title="place this clip as an audio block: the section, bar and track chosen above (Ctrl+Z undoes it)"
                 aria-label="place clip {{ c.name }} in the song">Place</button>
         {% endif %}
         {% if c.lab and c.lab.href %}
@@ -106,7 +106,7 @@
                 popovertarget="clip-drawer" popovertargetaction="hide"
                 hx-vals='{{ {"name": c.name} | tojson }}' hx-target="body" hx-swap="innerMorph"
                 data-menu="To the Loops page as notes"
-                title="its notes onto the Loops page's note grid, the lane you edit (Ctrl+Z undoes it)"
+                title="its notes onto the Loops page's note grid, the layer you edit (Ctrl+Z undoes it)"
                 aria-label="take {{ c.name }}'s notes onto the Loops page's grid">→ notes</button>
         {% endif %}
         <details class="ren">
@@ -159,10 +159,10 @@
         <span class="caps">{{ set.count }} stems</span>
         {% for stem in set.stems %}
         {% if lib.view == "song" %}
-        {#- a stem drags onto an audio lane too: the whole stem from the
+        {#- a stem drags onto an audio track too: the whole stem from the
             bar under the pointer (POST /song/long, op=add) -#}
         <span class="cd-stem" draggable="true" data-source="{{ s.id }}" data-model="{{ set.model }}" data-stem="{{ stem }}"
-              title="Drag onto an audio lane: the whole {{ stem }} stem from that bar">
+              title="Drag onto an audio track: the whole {{ stem }} stem from that bar">
         {% endif %}
         <a class="cd-dl" download href="/lab/{{ s.id }}/stem/{{ stem | urlencode }}.flac?model={{ set.model | urlencode }}"
            title="download the whole {{ stem }} stem (FLAC)">{{ stem }}</a>

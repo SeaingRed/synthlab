@@ -179,7 +179,7 @@ drum grid keeps `BAR_CHOICES`: its node would call 8 bars invalid, so
 Perform" opens a notes pattern of 8 or 16 bars whole (`song_bridge.to_loop`:
 the note grid holds it) and a longer drum pattern as its first four bars
 (the rest stays, hidden past the drum grid); lanes of other lengths are
-cut at the main lane's bars, at least 4, as they always were at 4. The
+cut at the main layer's bars, at least 4, as they always were at 4. The
 drawer offers 8 and 16 only where they fit, and finer steps shorten a
 pattern to the longest that does.
 
@@ -194,7 +194,7 @@ edit (`edit_track` / `mirror_patch_to_track`). The Song page's drawer
 edits pool patterns by id and never touches the working loop.
 `section_to_loop` runs `section_loop` (the render bridge)
 then `song_bridge.to_loop`, which turns the pieces into loop state:
-a layer whose pattern has other bars/steps than the main lane's is
+a layer whose pattern has other bars/steps than the main layer's is
 regridded (`song_model._regrid`) and every track tiled onto one grid of
 lcm(track bars) (capped at 4) — the working loop has one step grid; each layer
 gets its pattern's `seq`, its track's `curves`, and `silent` when only
@@ -1617,7 +1617,7 @@ puts a **launcher** in the playlist's place — a column a section (a
 an audio track's audio blocks, drawn (the notes, or the waveform) under its name. It is a mode of the Song page, not a view: `jam-on` on `#view`
 (jam.js) and style.css section 29 swap the launcher for the arranger's
 other children; the loop shelf stays beside it, and a loop dropped on a
-pad, the "+ lane" row or "+ scene" (or its ＋) is a pad that plays from the
+pad, the "+ track" row or "+ scene" (or its ＋) is a pad that plays from the
 next quantise point (`loop-placed`). The launcher is included inside `#song-arranger`, so
 every song edit redraws it with the playlist and jam.js lays what sounds
 back over the new markup; it is rendered only when a pad would be, so an
@@ -1837,7 +1837,7 @@ swap to `/view/song` cues no loop preview. Its regions build
 
 ### The inspector
 
-(A track of audio blocks has **Takes | FX | Mix**: Takes lists every audio block of the
+(A track of audio blocks has **Audio | FX | Mix**: Audio lists every audio block of the
 track by section, and the open one's level, fades, words and its own
 effects — `fragments/take_forms.html`, `POST /song/take/fx`. Its pane is a
 container, `takes`: the list stands beside the picked audio block, over it when
@@ -1845,7 +1845,7 @@ narrow, and the wave and the words take the height that is left, so
 nothing is cut off under the playlist or beside it.)
 
 **Hearing one thing from the inspector** (`songedit.js`, one player):
-▶ in an audio block's row plays it once; **▶ Take** loops the picked one, hears
+▶ in an audio block's row plays it once; **▶ Block** loops the picked one, hears
 every edit as it lands and follows the pick; **▶ Track** (an audio track,
 or a track opened with no block) is all the track plays in the open
 section, or in the first where it plays; ▶ Block as before. An audio block is
@@ -1996,7 +1996,7 @@ under the top dock and nothing on it scrolls the page:
 - **track heads are two rows**: its number, the name, mute / solo / arm and ⋯; under
   them the fader over its meter, pan, the sound (its menu), "fx N" (the
   inspector's FX) and ∿ (its automation rows). The add-track form is the
-  head of the "+ lane" row, which stays at the pane's foot and left edge.
+  head of the "+ track" row, which stays at the pane's foot and left edge.
 
 **Context menus** (a right click, which is also a pen's barrel button):
 grid.js opens the popover a pressed element names in `data-ctx`,
@@ -2515,7 +2515,7 @@ acts only on a drag it saw start (its own `from`) — never on
 | a loop row of the shelf or the drawer (notes or a beat) | a track of its kind | `POST /loop/song` (`section_id`, `track_id`, `at_bar`) |
 | a loop row | a section's head, the + column, the jam's + scene | `POST /loop/song` `at_section` |
 | a loop row with audio | an audio track | `POST /loop/song` `layer=1` (`track_id`, `at_bar`): "A loop's audio" |
-| a loop row | the "+ lane" strip under the tracks, the jam's "+ lane" row | `POST /loop/song` `layer=1`: a track of its own |
+| a loop row | the "+ track" strip under the tracks, the jam's "+ track" row | `POST /loop/song` `layer=1`: a track of its own |
 | a loop row | a pad of the jam | as its track, from bar 1; it plays (`loop-placed`) |
 
 **A loop out of the drawer**: on the Song page the
@@ -2576,7 +2576,7 @@ slot's loop is the drawer's row, a whole scene goes by →§.
   needs a pointer press outside the popover, and a drag begins with the
   press inside it. Driven in Chromium, a track under the drawer included
   (`test_a_clip_dragged_out_of_the_library_drawer_lands_at_the_bar_
-  under_the_pointer`). Under the tracks a "+ lane" strip always
+  under_the_pointer`). Under the tracks a "+ track" strip always
   stands: a loop dropped on it gets a track of its own; a clip or a stem
   makes the first audio track there (with one, `data-has-audio`, they go
   on it).

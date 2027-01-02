@@ -238,7 +238,7 @@ def test_an_audio_tracks_rack_and_lanes_round_trip(tmp_path):
 def test_an_audio_rows_lanes_need_a_take_there_and_never_a_field(tmp_path):
     s, sid, tid = _vox(tmp_path)
     other = sm.add_section(s, "Break", 2)
-    with pytest.raises(sm.SongError, match="no take in Break"):
+    with pytest.raises(sm.SongError, match="no audio in Break"):
         sm.set_lane(s, other, tid, "gain", RISE)
     with pytest.raises(sm.SongError, match="automate that"):
         sm.set_lane(s, sid, tid, "cutoff", RISE)  # a sound's field: none here
@@ -392,7 +392,7 @@ def test_a_cutoff_lane_from_the_drawer_on_the_audio_row(studio):
     # Verse has no take of Vox: a lane there would move nothing, so none is offered
     r = post(studio, "/song/drawer", {"section_id": "s2", "track_id": "ta"})
     drawer = r.text.split('id="song-drawer"')[1].split("</section>")[0]
-    assert "lane-add" not in drawer and "no take of Vox" in drawer
+    assert "lane-add" not in drawer and "no audio of Vox" in drawer
 
 
 def test_the_arranger_opens_an_audio_tracks_rack_and_marks_its_lanes(studio):

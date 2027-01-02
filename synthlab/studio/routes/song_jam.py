@@ -36,8 +36,8 @@ MAX_EVENTS_CHARS = 128 * limits.MAX_JAM_EVENTS  # an event is ~70 characters
 TOO_MANY = f"A jam holds at most {limits.MAX_JAM_EVENTS} launches: capture sooner."
 UNREADABLE = "The jam's log could not be read."
 LOOSE = (
-    " A lane, a take or a trimmed block stayed behind where a part is not a whole"
-    " pass of its section."
+    " An automation lane, an audio block or a trimmed block stayed behind where a"
+    " part is not a whole pass of its section."
 )
 
 

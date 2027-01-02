@@ -194,7 +194,7 @@ def test_every_kind_of_track_that_can_take_a_lane():
             moves.apply(s, sid, tid, move)
         assert len(_lanes(s, sid, tid)) == 4
     # an audio track with no take in the section: refused in words
-    with pytest.raises(moves.MoveError, match="no take"):
+    with pytest.raises(moves.MoveError, match="no audio"):
         moves.apply(s, sid, ids["vox"], "drop_cut")
     # with a take it takes all four
     _sec(s, sid)["audio"] = [{"track_id": ids["vox"], "clip": "take", "at_bar": 0}]
@@ -277,7 +277,7 @@ def test_the_route_refuses_in_words_and_changes_nothing(mclient):
         c, "/song/section/nope/move", {"track": c.ids["lead"], "move": "wash_out"}
     )
     refused(bad, "No such section")
-    refused(_move(c, track=c.ids["vox"], move="drop_cut"), "no take")
+    refused(_move(c, track=c.ids["vox"], move="drop_cut"), "no audio")
     assert song(c) == before
     _full(song(c), c.ids["lead"])
     before = copy.deepcopy(song(c))

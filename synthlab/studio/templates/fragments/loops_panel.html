@@ -24,12 +24,12 @@
   <p class="kt-empty">No loops yet — ⏺ Rec in the keyboard dock records the keys over the loop: its audio and an editable loop, together. ✚ Keep on the drum rack keeps a beat.</p>
   {% endif %}
   <p class="kt-lane">
-    <span class="caps">loop the lane</span>
+    <span class="caps">loop the layer</span>
     {% for n in lp.loop_bars %}
     <button type="button" class="btn btn-s barchip" hx-post="/loop/save" hx-swap="none"
             hx-vals='{{ {"lane": "1", "bars": n} | tojson }}' hx-prompt="Name the loop (blank: named from what it is)"
-            {% if loop.first %}data-cmd="Save the lane as a loop" data-cmd-group="Loops"{% endif %}
-            title="save the lane you edit as a loop of {{ n | plural('bar') }}: its grid, the sound with its layers, the tempo and key">{{ n }}</button>
+            {% if loop.first %}data-cmd="Save the layer as a loop" data-cmd-group="Loops"{% endif %}
+            title="save the layer you edit as a loop of {{ n | plural('bar') }}: its grid, the sound with its layers, the tempo and key">{{ n }}</button>
     {% endfor %}
   </p>
 </div>

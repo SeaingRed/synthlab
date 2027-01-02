@@ -391,7 +391,7 @@ def test_capture_says_when_a_lane_stayed_behind(client):
     r = post(client, [{"bar": 0, "scene": "s4"}], 3)
     said = json.loads(r.headers["HX-Trigger"])["studio-toast"]["message"]
     assert said.startswith("1 section added from the jam.")
-    assert "a take or a trimmed block stayed behind" in said
+    assert "an audio block or a trimmed block stayed behind" in said
 
 
 @pytest.mark.parametrize(

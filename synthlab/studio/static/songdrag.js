@@ -56,7 +56,7 @@
 // 60 -> 140: every drop on a lane, where there was one (cell onto cell).
 // 140 -> 175: a loop dropped on a lane or the timeline, and the song's questions.
 // 175 -> 190: a loop's audio on a lane and under the lanes, and the jam's pads.
-// 190 -> 196: a sound dropped on a synth lane.
+// 190 -> 196: a sound dropped on a synth track.
 // 196 -> 232: nothing is refused for its lane, transitions, and the drop that waits.
 // Budget: <= 232 code lines.
 
@@ -84,7 +84,7 @@
   const post = (path, values) => S().post(path, values);
   const strip = (sid) => document.querySelector(`.arr-new-audio .arr-cell[data-section-id="${CSS.escape(sid)}"]`); // under the lanes: a lane of its own
   const lane = (sid, kind) => $(`cell-${sid}-${document.querySelector(`.arr-track[data-kind="${kind}"]`)?.id.slice(4)}`);
-  const OWN = "on a lane of its own";
+  const OWN = "on a track of its own";
 
   // What a drop at `e` would do: {td, ok, copy, ask, at, len, send(copy)} —
   // the lane cell, whether it takes this, the preview (bars from the cell's
@@ -149,7 +149,7 @@
     }
     const kind = td.dataset.kind || "audio", tid = td.dataset.trackId, own = !tid || kind === "audio";
     const ok = own || (!f.audio && fit(td));
-    const no = f.audio ? "This loop is audio: drop it on an audio lane" : f.what === "beat" ? "A beat goes on the drums lane" : "Notes go on a synth lane";
+    const no = f.audio ? "This loop is audio: drop it on an audio track" : f.what === "beat" ? "A beat goes on the drums track" : "Notes go on a synth track";
     return { td, ok, no, copy: true, send: () => ["/loop/song", { ...f.ref, as: "auto", section_id: td.dataset.sectionId, track_id: tid, at_bar: bar, ...(own ? { layer: 1 } : {}) }] };
   }
   // a loop over a section's head (or the + column): a new section at that place in the running order

@@ -15,7 +15,7 @@
             aria-label="hear {{ t.name | default(t.id) }}">
       <span class="t-head"><span class="t-play" aria-hidden="true">▶</span><span class="t-name">{{ t.name | default(t.id) }}</span></span>
       {% if t.chips %}
-      <span class="t-chips" title="the sound's parts: the main lane and the layers that play its notes">{% for c in t.chips %}<i class="chip role-{{ c.role }}">{{ c.role | upper }}{% if c.role == "main" %} {{ c.label }}{% elif c.label %} {{ c.label }}{% endif %}</i>{% endfor %}</span>
+      <span class="t-chips" title="the sound's parts: the main layer and the layers that play its notes">{% for c in t.chips %}<i class="chip role-{{ c.role }}">{{ c.role | upper }}{% if c.role == "main" %} {{ c.label }}{% elif c.label %} {{ c.label }}{% endif %}</i>{% endfor %}</span>
       {% endif %}
       <svg class="sig t-spec" viewBox="{{ t.spectrum | sig_box }}" preserveAspectRatio="none" aria-hidden="true"><path d="{{ t.spectrum | default([]) | sig_path }}"/></svg>
       {# measured on one A3 note. Sub: the share of energy under 120 Hz.
@@ -72,13 +72,13 @@
       <button class="btn btn-s t-use" hx-post="/fragment/breed/adopt" hx-vals='{"id": "{{ t.id }}"}'
               hx-target="body" hx-swap="innerMorph" data-menu="Use with its layers"
               data-cmd="Use card {{ loop.index }} with its layers" data-cmd-hint="{{ t.name }}"
-              {% if busy_lanes %}hx-confirm="This sound brings its own layers: it replaces {{ busy_lanes }} lane{{ 's' if busy_lanes != 1 }} holding notes of {{ 'their' if busy_lanes != 1 else 'its' }} own on Synths (Before last load brings them back). Use it?"{% endif %}
-              title="The whole sound — its layers replace the other lanes on Synths"
+              {% if busy_lanes %}hx-confirm="This sound brings its own layers: it replaces {{ busy_lanes }} layer{{ 's' if busy_lanes != 1 }} holding notes of {{ 'their' if busy_lanes != 1 else 'its' }} own on Synths (Before last load brings them back). Use it?"{% endif %}
+              title="The whole sound — its layers replace the other layers on Synths"
               aria-label="use {{ t.name }} with its layers on Synths">Use with its layers</button>
       <button class="btn btn-s t-use alt" hx-post="/fragment/breed/adopt" hx-vals='{"id": "{{ t.id }}", "main": "1"}'
               hx-target="body" hx-swap="innerMorph" data-menu="Use the main sound"
               data-cmd="Use card {{ loop.index }}: the main sound" data-cmd-hint="{{ t.name }}"
-              title="The main sound with its effects and curves; your other lanes stay"
+              title="The main sound with its effects and curves; your other layers stay"
               aria-label="use {{ t.name }} main sound on Synths">Use sound</button>
       {% else %}
       <button class="btn btn-s t-use" hx-post="/fragment/breed/adopt" hx-vals='{"id": "{{ t.id }}"}'

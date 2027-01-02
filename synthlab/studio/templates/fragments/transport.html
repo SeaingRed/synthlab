@@ -18,7 +18,7 @@
   <p class="lane-follow-note" role="note">Layer {{ lane_follow.layer }} follows Layer {{ lane_follow.main }}'s notes{% if lane_follow.octave %} {{ lane_follow.octave | octave_label }}{% endif %}: this grid is its own and plays only with Follow off.
     <button type="button" class="btn btn-s" hx-post="/fragment/layer/follow" hx-swap="none"
             hx-vals='{"index": "{{ lane_follow.layer - 1 }}", "on": "0"}'
-            title="Follow off: this lane plays the notes drawn on this grid" data-cmd="Draw this lane's own notes" data-cmd-group="Pattern">draw its own</button></p>
+            title="Follow off: this layer plays the notes drawn on this grid" data-cmd="Draw this layer's own notes" data-cmd-group="Pattern">draw its own</button></p>
   {%- endif %}
   {#- The editor's head (loop-and-perform.md, "One selection"): what this
         grid is — the loop open on the edited lane (`StudioState.loop_edit`:
@@ -34,19 +34,19 @@
     <div class="ed-head{% if here %} is-saved{% endif %}" role="group" aria-label="what the editor shows" data-lane="{{ active_layer }}" data-bars="{{ arrangement.bars }}">
       <span class="caps ed-cap">editing</span>
       {% if here -%}
-      <span class="ed-name" title="the loop “{{ loop_edit.title }}” is open on lane {{ active_layer + 1 }}: every change to these notes saves to it">“{{ loop_edit.title }}”</span>
-      <span class="ed-lane" title="lane {{ active_layer + 1 }} plays {{ patch.name }}"><b>{{ active_layer + 1 }}</b> {{ patch.name }}</span>
+      <span class="ed-name" title="the loop “{{ loop_edit.title }}” is open on layer {{ active_layer + 1 }}: every change to these notes saves to it">“{{ loop_edit.title }}”</span>
+      <span class="ed-lane" title="layer {{ active_layer + 1 }} plays {{ patch.name }}"><b>{{ active_layer + 1 }}</b> {{ patch.name }}</span>
       <span class="ed-state lp-on"><i class="led" data-on aria-hidden="true"></i>saved</span>
       <button type="button" class="btn btn-s btn-ghost lp-done" hx-post="/loop/edit/done" hx-swap="none"
               title="stop editing the loop: it keeps every change, and the notes stay on the grid as a sketch"
               data-cmd="Done editing the loop" data-cmd-group="Loops">Done</button>
       {%- else -%}
       <span class="ed-name ed-sketch" title="the working grid: what you draw here plays, but saves to no loop until “Save as loop”">sketch</span>
-      <span class="ed-lane" title="lane {{ active_layer + 1 }} plays {{ patch.name }}"><b>{{ active_layer + 1 }}</b> {{ patch.name }}</span>
+      <span class="ed-lane" title="layer {{ active_layer + 1 }} plays {{ patch.name }}"><b>{{ active_layer + 1 }}</b> {{ patch.name }}</span>
       <span class="ed-state"><i class="led" aria-hidden="true"></i>not saved</span>
       <button type="button" class="btn btn-s ed-save" data-save-sketch
               data-cmd="Save the sketch as a loop" data-cmd-group="Loops"
-              title="save this lane as a loop: into the selected empty cell of this lane (it plays from it), else into the Loops panel — named from what it is, the grid then edits it">Save as loop</button>
+              title="save this layer as a loop: into the selected empty cell of this layer (it plays from it), else into the Loops panel — named from what it is, the grid then edits it">Save as loop</button>
       {%- endif %}
     </div>
     <fieldset class="tcluster"><legend>pattern</legend>

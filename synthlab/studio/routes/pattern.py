@@ -270,7 +270,7 @@ def gen_notes(request: Request, form: StrForm, svc: Svc) -> Response:
     seed %= limits.SEED_MODULO
     amount = min(1.0, max(0.05, amount)) if amount == amount else 0.25
     if s.follows(s.active_layer):
-        return svc.toast("This lane follows the main one: “draw its own” first.")
+        return svc.toast("This layer follows the main one: “draw its own” first.")
     a = s.arrangement
     writes = kind in gl.LABELS
     span = max(_span(s, form), gl.ROWS_NEEDED) if writes else _span(s, form)

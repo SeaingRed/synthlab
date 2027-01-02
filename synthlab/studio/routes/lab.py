@@ -1115,7 +1115,9 @@ def lab_undo(form: StrForm, svc: Svc) -> Response:
         old = s.song
         s.song_undo()
         moved = song_moved(svc, old, f"Undid: {label}")
-        what_it_was = "beat in the song's pool" if label == POOL_LABEL else "take"
+        what_it_was = (
+            "beat in the song's pool" if label == POOL_LABEL else "audio block"
+        )
         said = f"Undone: the {what_it_was} is off the song."
         # the take's clip stays while the redo step holds it (Song's redo
         # must not bring back a reference to a deleted file)

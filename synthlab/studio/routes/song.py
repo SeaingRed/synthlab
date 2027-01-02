@@ -451,7 +451,7 @@ def section_bars(request: Request, section_id: str, form: StrForm, svc: Svc):
         last = max(sec["audio"], key=lambda a: a["at_bar"], default=None)
         if last is not None and bars <= last["at_bar"]:
             raise sm.SongError(
-                f"{sec['name']} can't end before its take {last['clip']}, "
+                f"{sec['name']} can't end before its audio block {last['clip']}, "
                 f"which starts at bar {last['at_bar'] + 1}."
             )
         # ... and so does a trimmed block: one that would be left with no
@@ -1795,7 +1795,10 @@ def _sent_note(svc: StudioService, old: dict, sid: str, pooled: list) -> dict:
     )
     offer = None
     if track is not None and _loop_kit_differs(svc, track):
-        offer = {"track": track["name"], "kit": beatpick.kit_of(s) or "the loop's kit"}
+        offer = {
+            "track": track["name"],
+            "kit": beatpick.kit_of(s) or "the working loop's kit",
+        }
         said += f". Its beat plays through the song's {track['name']} kit"
     return {"said": said + ".", "offer": offer}
 
@@ -1813,19 +1816,20 @@ def song_drums_loop_kit(request: Request, form: StrForm, svc: Svc) -> Response:
     if i is None:
         return svc.toast("The song has no drums track.")
     if not _loop_kit_differs(svc, old["tracks"][i]):
-        return svc.toast("The song's drums already play the loop's kit.")
+        return svc.toast("The song's drums already play the working loop's kit.")
     arr = s.loop_arr_dict()
     try:
         s.edit_song(
             lambda song: song_bridge.apply_kit(song["tracks"][i], arr),
-            label="the loop's kit on the drums",
+            label="the working loop's kit on the drums",
         )
     except sm.SongError as err:
         return svc.toast(str(err))
     name = s.song["tracks"][i]["name"]
     said = (
-        f"The song's {name} track plays {beatpick.kit_of(s) or 'the loop’s kit'} "
-        "now: every section's beat goes through it (Ctrl+Z on Song takes it back)."
+        f"The song's {name} track plays "
+        f"{beatpick.kit_of(s) or 'the working loop’s kit'} now: every "
+        "section's beat goes through it (Ctrl+Z on Song takes it back)."
     )
     resp = edit_landed(svc, old, extra={"studio-toast": {"message": said}})
     html = svc.templates.get_template("fragments/to_song_note.html").render(

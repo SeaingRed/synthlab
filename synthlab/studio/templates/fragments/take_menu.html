@@ -7,9 +7,9 @@
 <div class="menu-row">
   <button type="button" class="btn btn-s menu-btn take-fx" data-take-open="fx" hx-post="/song/drawer"
           hx-vals='{{ {"section_id": at.section_id, "track_id": at.track_id} | tojson }}' hx-swap="none"
-          title="{{ track }}'s rack (every take on it plays through it) and its lanes in {{ x.section }}, in the inspector"
+          title="{{ track }}'s rack (every audio block on it plays through it) and its lanes in {{ x.section }}, in the inspector"
           aria-label="effects and lanes of {{ track }} in {{ x.section }}">Effects and lanes</button>
   <button type="button" class="btn btn-s menu-btn" data-take-open="pattern" hx-post="/song/drawer" hx-vals='{{ at | tojson }}' hx-swap="none"
-          title="This take alone: its level, its words and its own effects (or double-click it)">Edit this take…</button>
+          title="This audio block alone: its level, its words and its own effects (or double-click it)">Edit this audio block…</button>
 </div>
 <div class="menu-row">{{ take_forms.leave(at, x) }}</div>

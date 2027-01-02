@@ -27,7 +27,7 @@
         <small class="shelf-facts"><b>{{ r.long }}</b> bar{{ "" if r.long == 1 else "s" }}{% if r.facts.bpm %} · {{ r.facts.bpm }}{% endif %}{% if r.facts.key %} · {{ r.facts.key }}{% endif %}{% if r.silent %} · <em>silent</em>{% elif r.is != "notes" %} · {{ r.is }}{% endif %}</small>
       </span>
       <button type="button" class="btn btn-icon btn-s shelf-add" data-shelf-add="layer" tabindex="-1" data-menu="＋ Over the selected section"
-              aria-label="add {{ r.title }} over the selected section" title="＋ over the selected section, on a lane of its own (in the jam: a new pad, playing from the next bar)">＋</button>
+              aria-label="add {{ r.title }} over the selected section" title="＋ over the selected section, on a track of its own (in the jam: a new pad, playing from the next bar)">＋</button>
       <span class="shelf-acts">
         <button type="button" data-shelf-add="section" data-menu="＋ As a new section at the end">section</button>
         <button type="button" data-shelf-add="audio" data-menu="＋ As audio, over the selected section">audio</button>

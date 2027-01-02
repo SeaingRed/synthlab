@@ -1038,7 +1038,7 @@ def layer_follow(request: Request, form: StrForm, svc: Svc) -> Response:
             return Response(status_code=422)
         if index == s.main_index():
             return svc.toast(
-                f"Layer {index + 1} is the main lane — the other layers follow it."
+                f"Layer {index + 1} is the main layer — the other layers follow it."
             )
     s.set_follow(index, octave)
     s.save()

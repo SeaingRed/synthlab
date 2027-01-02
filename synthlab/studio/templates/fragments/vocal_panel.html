@@ -75,7 +75,7 @@
       {% if vx.sections %}
       <button type="button" class="btn btn-s btn-ghost" hx-post="/take/vocal/song" hx-vals='{{ {"name": t.name} | tojson }}' hx-include="#vox-section" hx-swap="none"
               data-cmd="Live vocal: the take to the Song" data-cmd-group="Voice"
-              title="place “{{ t.name }}” as a take at the first bar of the section below, on the song's first audio track (Ctrl+Z on Song undoes it)">→ Song</button>
+              title="place “{{ t.name }}” as an audio block at the first bar of the section below, on the song's first audio track (Ctrl+Z on Song undoes it)">→ Song</button>
       {% endif %}
     </li>
     {% endfor %}

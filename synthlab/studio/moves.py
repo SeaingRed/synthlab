@@ -111,7 +111,7 @@ def apply(song: dict, section_id: str, track_id: str, move: str) -> str:
     sec = _by_id(work["sections"], "section", section_id)
     track = _by_id(work["tracks"], "track", track_id)
     if not sm.lanes_live(sec, track):
-        what = "take" if track["kind"] == "audio" else "pattern"
+        what = "audio" if track["kind"] == "audio" else "pattern"
         raise MoveError(f"{track['name']} has no {what} in {sec['name']}.")
 
     added = ""

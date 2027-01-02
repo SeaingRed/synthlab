@@ -75,13 +75,13 @@
       stretched to their height for three lines of text -#}
   <article class="start-card start-loop" aria-label="From my loop">
     <h4 class="start-name">From my loop</h4>
-    <p class="start-facts">{{ loop_info.bars }} bar{{ "" if loop_info.bars == 1 else "s" }} · {{ loop_info.lanes }} lane{{ "" if loop_info.lanes == 1 else "s" }}{% if loop_info.drums %} + beat{% endif %}</p>
+    <p class="start-facts">{{ loop_info.bars }} bar{{ "" if loop_info.bars == 1 else "s" }} · {{ loop_info.lanes }} layer{{ "" if loop_info.lanes == 1 else "s" }}{% if loop_info.drums %} + beat{% endif %}</p>
     <p class="start-facts start-what">what plays on the Loops page, arranged: intro, verse, build, drop, break, drop, outro</p>
     <span class="start-go">
       <button type="button" class="btn start-btn" data-cmd="Make this loop a song" data-cmd-group="Song"
               hx-post="/song/arrange" hx-vals='{"source": "loop"}' hx-include="#start-opts-{{ sheet }} [name=seed]" hx-swap="none"
               {% if song.sections %}hx-confirm="Replace the song with the loop, arranged? Ctrl+Z brings back the song you had before the starters."{% endif %}
-              title="Lay the working loop down as a whole song — by muting, thinning and filtering its lanes, with a fill, a riser and an impact — and play it">▶ Arrange</button>
+              title="Lay the working loop down as a whole song — by muting, thinning and filtering its layers, with a fill, a riser and an impact — and play it">▶ Arrange</button>
     </span>
   </article>
   <p class="start-foot">Each part can be rolled again afterwards (a track’s ⋯ menu) · Ctrl+Z takes the whole song back</p>

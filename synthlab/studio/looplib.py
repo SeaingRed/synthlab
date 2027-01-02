@@ -138,7 +138,7 @@ def _idea_row(lp: dict) -> dict:
         root=lp["root"],
         scale=lp["scale"],
         meter=lp["meter"],
-        more=[plural(lp["notes"], "lane")],
+        more=[plural(lp["notes"], "layer")],
     )
     return {
         **lp,

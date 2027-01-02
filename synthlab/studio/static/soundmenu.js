@@ -131,7 +131,7 @@
     if (stack() < 2 && !layered) return send(value, "");
     for (const id of ["spk-head", "spk-list", "spk-none"]) $(id).hidden = true;
     $("spk-choice").hidden = false;
-    $("spk-say").textContent = `“${name}”${at.lane != null ? ` into lane ${at.lane + 1}` : ""}: what does it replace?${at.lib ? " The whole sound plays as previewed: no other layers or master FX, the keys at full touch, no Room or strum (Before last load brings it all back)." : ""}`;
+    $("spk-say").textContent = `“${name}”${at.lane != null ? ` into layer ${at.lane + 1}` : ""}: what does it replace?${at.lib ? " The whole sound plays as previewed: no other layers or master FX, the keys at full touch, no Room or strum (Before last load brings it all back)." : ""}`;
     $("spk-choice").dataset.value = value;
     $("spk-choice").querySelector('[data-as="add"]').disabled = stack() >= 4; // every slot holds a sound
     $("spk-choice").querySelector(`[data-as="${layered || at.lib ? "whole" : "layer"}"]`).focus();
@@ -169,7 +169,7 @@
     endBrowse();
     at = { ...what, opener };
     $("spk-choice").hidden = true;
-    $("spk-for").textContent = at.card ? "Load" : at.track ? `${at.trackName} · every section` : at.name ? `lane ${at.lane + 1} · ${at.name}` : `a new lane ${at.lane + 1}`;
+    $("spk-for").textContent = at.card ? "Load" : at.track ? `${at.trackName} · every section` : at.name ? `layer ${at.lane + 1} · ${at.name}` : `a new layer ${at.lane + 1}`;
     p.showPopover({ source: opener });
     if (at.card) return pick("", at.card.closest("[data-name]").dataset.name, at.layered);
     for (const id of ["spk-head", "spk-list"]) $(id).hidden = false;

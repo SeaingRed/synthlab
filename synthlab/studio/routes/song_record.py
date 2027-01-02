@@ -503,7 +503,9 @@ def song_take(request: Request, form: RawForm, upload: ClipUpload, svc: Svc):
     held = s.song["sections"][si]["audio"]
     if not stacked and len(held) >= limits.MAX_LANE_CLIPS:
         # refused before anything is written: no orphan clip in the store
-        return svc.toast(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
+        return svc.toast(
+            f"A section holds at most {limits.MAX_LANE_CLIPS} audio blocks."
+        )
     save_clip(s.data_dir, name, audio, sr=sr, meta={"source": "take"})
     name = clip_safe(name)
 
@@ -555,9 +557,9 @@ def song_take_rename(request: Request, clip: str, form: StrForm, svc: Svc):
     s = svc.state
     old, raw = clip_safe(clip), form.get("name", "").strip()
     if not (clip_dir(s.data_dir) / f"{old}.wav").exists():
-        return svc.toast("No such take.")
+        return svc.toast("No such clip.")
     if not raw:
-        return svc.toast("A take needs a name.")
+        return svc.toast("A clip needs a name.")
     new = clip_safe(raw)
     if new != old and not rename_clip(s.data_dir, old, new):
         return svc.toast(f"There is already a clip called “{new}”.")
@@ -591,7 +593,7 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
       clip was made at (refused when the clip does not say); else it plays
       at its own speed.
 
-    One undo step each ("move take" / "remove take"). A take that is no
+    One undo step each ("move audio block" / "remove audio block"). A take that is no
     longer there, or a refused destination, is a 422 toast."""
     op = form.get("op", "")
     if op not in ("move", "remove", "level", "turns", "fit"):
@@ -639,7 +641,7 @@ def song_take_edit(request: Request, form: StrForm, svc: Svc) -> Response:
     def then():
         return {"studio-toast": {"message": said["text"]}}
 
-    return commit_song(svc, change, label=f"{op} take", then=then)
+    return commit_song(svc, change, label=f"{op} audio block", then=then)
 
 
 @router.post("/song/take/fx")
@@ -837,11 +839,13 @@ def song_transition(request: Request, section_id: str, form: StrForm, svc: Svc):
     except sm.SongError as err:
         return svc.toast(str(err))
     if len(sec["audio"]) >= limits.MAX_LANE_CLIPS:
-        return svc.toast(f"A section holds at most {limits.MAX_LANE_CLIPS} takes.")
+        return svc.toast(
+            f"A section holds at most {limits.MAX_LANE_CLIPS} audio blocks."
+        )
     audio_tracks = [t["id"] for t in s.song["tracks"] if t["kind"] == "audio"]
     tid = form.get("track_id", "")
     if tid and tid not in audio_tracks:
-        return svc.toast("Riser and impact takes go on an audio track.")
+        return svc.toast("Risers and impacts go on an audio track.")
     if not tid and not audio_tracks and len(s.song["tracks"]) >= limits.MAX_TRACKS:
         return svc.toast(f"A song holds at most {limits.MAX_TRACKS} tracks.")
     name, wrote = _transition_clip(s.data_dir, spec)

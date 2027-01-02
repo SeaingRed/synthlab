@@ -125,7 +125,7 @@ def test_two_modules_share_a_place_as_tabs(studio):
         at=(4, 4),
     )
     tabs = page.locator("ws-tabs .ws-tab")
-    assert tabs.all_text_contents() == ["Lane inspector", "Launcher"]
+    assert tabs.all_text_contents() == ["Layer inspector", "Launcher"]
     assert (
         _mod(page, "perform.slots").is_visible()
         and not _mod(page, "perform.lane").is_visible()

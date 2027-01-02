@@ -11,8 +11,8 @@ load-bearing; tests and other docs quote it.
 
 The words (take, loop, layer, track, lane, scene…) are `GLOSSARY.md`'s, at
 the repo root. Two things to know: code names keep older words (`lane_render`,
-`MAX_LANE_CLIPS`, `section["audio"]` "takes"), and so do some on-screen
-labels ("+ lane"), quoted here as they read; and "the loop" on its own, in the
+`MAX_LANE_CLIPS`, `section["audio"]` "takes"), while every on-screen label
+uses the glossary's, quoted here as it reads; and "the loop" on its own, in the
 render and live-voice notes, is the working loop.
 
 ## Rules every studio edit needs

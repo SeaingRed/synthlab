@@ -435,7 +435,7 @@ def test_place_lands_a_take_and_ctrl_z_removes_it(client):
         '<option value="s2" selected>' in drawer
         and '<option value="1" selected>' in drawer
     )
-    assert "1 take in the song" in drawer
+    assert "1 audio block in the song" in drawer
     assert _st(client).song_undo_state()["undo"] == "place clip"
     assert client.post("/song/undo", headers=_hx("song")).status_code == 200
     assert json.dumps(_st(client).song) == before
@@ -550,7 +550,7 @@ def test_an_unused_clip_deletes_as_before_and_a_used_one_says_where(client):
     s.arrangement.drum_samples = {"kick": "hit"}
     s.arrangement.clips = [{"clip": "hit", "at_bar": 0, "gain": 1.0}]
     said = _confirm(client, "loop")
-    assert "“loop” is in use" in said and "2 takes in the song" in said
+    assert "“loop” is in use" in said and "2 audio blocks in the song" in said
     # each place was one song edit: both steps' "before" hold fewer takes,
     # and the second's holds the first
     assert "1 undo step of the song" in said

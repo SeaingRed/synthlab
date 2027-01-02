@@ -132,7 +132,7 @@
       data-tags="{{ r.tags | join(' ') }}"{% if r.star %} data-star{% endif %}{% if r.kind == "loop" and not scene %} data-loop-name="{{ r.name }}"{% endif %}
       {%- if can_drag %} draggable="true"{% if r.audio %} data-name="{{ r.audio }}" data-bars="{{ clip_bars.get(r.audio, 1) }}"{% endif %}
       {%- if r.what in ("notes", "beat") %} data-drag-loop='{{ v }}' data-loop-bars="{{ r.bars or 1 }}"{% endif %}
-      title="Drag it onto the song: {{ 'a beat onto the drums lane' if beat else 'its notes onto a synth lane' }} (a pattern from that bar) or onto a section's head (a new section there){% if r.audio %}; its audio onto an audio lane{% endif %} · double-click: {{ 'open it' if beat else 'edit it' }} · right-click: every action"
+      title="Drag it onto the song: {{ 'a beat onto the drums track' if beat else 'its notes onto a synth track' }} (a pattern from that bar) or onto a section's head (a new section there){% if r.audio %}; its audio onto an audio track{% endif %} · double-click: {{ 'open it' if beat else 'edit it' }} · right-click: every action"
       {#- (no title on the panel's rows: a tip on every row the pointer
           crosses; the panel's head says what a row does) -#}
       {%- elif panel and not r.editing and not scene %} draggable="true" data-drag-loop='{{ v }}'{% endif %}>
@@ -171,7 +171,7 @@
       {#- an idea or a section: a new scene of the launcher, launched -#}
       <button type="button" class="btn btn-s lp-edit lp-open lp-scene" hx-post="{{ '/fragment/perform/scene/idea' if r.what == 'idea' else '/fragment/perform/scene/section' }}" hx-swap="none"
               hx-vals='{{ v }}' data-menu="Open as a scene"
-              title="lay it out as a scene of the launcher (the first empty row{% if r.what == 'section' %}: each of its lanes and its beat kept as a loop{% endif %}) and play it at the next quantise point — its tempo and key too (Ctrl+Z takes it back)">Open</button>
+              title="lay it out as a scene of the launcher (the first empty row{% if r.what == 'section' %}: each of its layers and its beat kept as a loop{% endif %}) and play it at the next quantise point — its tempo and key too (Ctrl+Z takes it back)">Open</button>
       {% if r.what == "idea" %}
       <button type="button" class="btn btn-s lp-to-song" hx-post="/fragment/perform/scene/song" hx-swap="none"
               hx-vals='{{ {"idea": r.name} | tojson }}' data-menu="→ Song: a section"
@@ -204,7 +204,7 @@
         <button type="button" class="btn btn-s" hx-post="/loop/song" hx-swap="none" data-menu="as audio"
                 hx-vals='{{ (r.ref | combine({"as": "audio"})) | tojson }}'{% if newest %} data-cmd="Newest loop → Song as audio" data-cmd-group="Loops"{% endif %}
                 aria-label="{{ r.name }} into the song as audio"
-                title="a new section: its audio as played, a take on an audio track{% if not r.audio %} (rendered from its notes first){% endif %} (Ctrl+Z on Song undoes it)">audio</button>
+                title="a new section: its audio as played, an audio block on an audio track{% if not r.audio %} (rendered from its notes first){% endif %} (Ctrl+Z on Song undoes it)">audio</button>
       </span>
       {% endif %}
       {% if not r.editing and r.played and r.rates %}

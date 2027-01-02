@@ -211,7 +211,7 @@ def test_place_lands_a_take_and_ctrl_z_takes_it_back(library):
     page.click(f"{_row('groove')} .del summary")
     page.click(f"{_row('groove')} .del button")
     said = confirm_it(page, ok=False)
-    assert "1 take in the song" in said, said
+    assert "1 audio block in the song" in said, said
     assert "groove" in [c["name"] for c in list_clips(state.data_dir)]  # dismissed
     # Esc closes the drawer; Ctrl+Z on the page then takes the take back
     page.keyboard.press("Escape")

@@ -579,7 +579,7 @@ def test_gemini_writes_a_tracks_words_down_once(client, monkeypatch):
     sent = _gemini(monkeypatch, {"lines": [line]})
     r = post(client, "/song/track/ta/hear")
     assert r.status_code == 200 and len(sent) == 2
-    assert "4 words on 2 takes" in trigger(r)["studio-toast"]["message"]
+    assert "4 words on 2 clips" in trigger(r)["studio-toast"]["message"]
     refused(post(client, "/song/track/ta/hear"))
     assert len(sent) == 2  # they have their words: nothing is sent again
     assert post(client, "/song/take/v1/hear").status_code == 200 and len(sent) == 3

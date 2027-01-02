@@ -307,10 +307,12 @@ def test_update_with_the_clip_placed_re_renders_the_song_and_says_where(
     usage = s.clip_usage()[name]
     assert usage == {"song": 2, "undo": 1}
     row = _row(client.get("/view/lab").text, chop["id"])
-    where = "2 takes in the song, 1 undo step of the song"
+    where = "2 audio blocks in the song, 1 undo step of the song"
     confirm = re.search(r'hx-confirm="([^"]*)"', row).group(1)
     assert f"Write over the clip “{name}”" in confirm
-    assert f"everywhere it is used: {where} (Ctrl+Z brings the take back" in confirm
+    assert (
+        f"everywhere it is used: {where} (Ctrl+Z brings the audio block back" in confirm
+    )
     assert f"used: {where}" in row
     # the drawer's delete says the same places about the same clip
     asks = re.search(r'hx-confirm="([^"]*)"', _clip_row(_drawer(client), name)).group(1)
@@ -334,12 +336,12 @@ def test_update_with_the_clip_placed_re_renders_the_song_and_says_where(
     assert after.status_code == 200 and after.content != before.content
     # the song still holds it, by name, and the drawer (re-sent) still says so
     assert s.clip_usage()[name] == usage
-    assert "2 takes in the song" in r.text
+    assert "2 audio blocks in the song" in r.text
 
 
 def test_a_clip_only_an_undo_step_holds_is_named_by_update_too(client):
     """The count the Lab half took from the live session alone missed this
-    one: placed, then undone — Ctrl+Shift+Z brings the take back."""
+    one: placed, then undone — Ctrl+Shift+Z brings the audio block back."""
     chop, name = _kept(client)
     client.post("/song/section/s1/clip", data={"clip": name}, headers=_hx("song"))
     client.post("/song/undo", headers=_hx("song"))
