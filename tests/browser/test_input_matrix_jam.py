@@ -620,7 +620,7 @@ def test_a_scene_brings_its_clock_and_a_pad_waits_for_it(studio, server):
     _wait(page, lambda: set(sounding(page).values()) == {"s2"}, "the 3/4 scene")
     assert bar() == pytest.approx(1.0)
     turned = (page.evaluate(f"() => {J}.t0()") - t0) / 1.2
-    assert turned == pytest.approx(round(turned), abs=1e-6) and turned >= 1
+    assert turned == pytest.approx(round(turned), abs=1e-6) and round(turned) >= 1
     wait_started(page)
     assert other.get_attribute("aria-disabled") is None
     assert page.locator(pad("s1", "t1")).get_attribute("aria-disabled") == "true"

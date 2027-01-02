@@ -300,7 +300,8 @@ def test_from_the_strip_delete_and_the_bin_loops_the_lane_it_then_edits(studio, 
     studio.nav("perform")
     studio.settle()
     bars = server.state.arrangement.bars  # the grid's own: the loop is the grid
-    page.locator(f'#loops-panel .kt-lane .barchip:text-is("{bars}")').click()
+    plain = '.barchip[data-cmd="Save the layer as a loop"]'
+    page.locator(f'#loops-panel .kt-lane {plain}:text-is("{bars}")').click()
     with page.expect_response("**/loop/save"):
         name_it(page, "hook")
     page.wait_for_selector('#loops-panel [data-ctx="loop hook"]')
