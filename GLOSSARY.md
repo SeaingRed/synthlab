@@ -64,8 +64,14 @@ _Avoid_: Loop
 Audio placed in a section, whether it came from a take, a loop or a riser.
 _Avoid_: Placed take, take
 
+### The Sample Lab
+
+**Lab lane**:
+A row of the Sample Lab showing one sound source of an imported recording over time: the whole mix, a stem, or a part pulled out of it. On the Lab page it is just "lane".
+_Avoid_: Track, layer
+
 ### Values over time
 
 **Lane**:
 A row of values over time, such as velocity, chance or automation.
-_Avoid_: Using "lane" for a layer or a track
+_Avoid_: Using "lane" for a layer or a track, or, outside the Sample Lab, for a Lab lane
